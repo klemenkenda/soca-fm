@@ -20,7 +20,7 @@ from .common import RateLimiter, already_done, get_session, jsonstat_frame, save
 
 NAME = "eurostat"
 DOMAIN = "socio"
-DESCRIPTION = "Eurostat datasets for SI / SI NUTS3 (weekly deaths, degree days, energy, STS, labour)"
+DESCRIPTION = "Eurostat datasets for SI / SI NUTS3 (weekly deaths, degree days, energy incl. retail prices, STS, labour)"
 AUTH = None
 
 API = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data"
@@ -40,6 +40,10 @@ DEFAULT_DATASETS = {
     "ei_bssi_m_r2": "business & consumer sentiment, monthly",
     "tour_occ_nim": "tourist nights, monthly",
     "prc_hicp_minr": "HICP index (ECOICOP 2), monthly",
+    "nrg_pc_204": "household electricity prices by consumption band and tax level, semi-annual (2007S2→)",
+    "nrg_pc_202": "household gas prices by consumption band and tax level, semi-annual (2007S2→)",
+    "nrg_pc_205": "non-household electricity prices by consumption band and tax level, semi-annual (2007S2→)",
+    "nrg_pc_203": "non-household gas prices by consumption band and tax level, semi-annual (2007S2→)",
 }
 log = logging.getLogger(__name__)
 

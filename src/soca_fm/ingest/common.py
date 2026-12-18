@@ -290,6 +290,7 @@ _PERIOD_PATTERNS = [
     (r"^(\d{4})-(\d{2})$", lambda y, m: f"{y}-{m}-01"),          # Eurostat 2000-01
     (r"^(\d{4})Q([1-4])$", lambda y, q: f"{y}-{3 * int(q) - 2:02d}-01"),
     (r"^(\d{4})-Q([1-4])$", lambda y, q: f"{y}-{3 * int(q) - 2:02d}-01"),
+    (r"^(\d{4})-?S([12])$", lambda y, h: f"{y}-{6 * int(h) - 5:02d}-01"),  # semesters 2024-S1, 2024S2
     (r"^(\d{4})$", lambda y: f"{y}-01-01"),
 ]
 
@@ -297,7 +298,7 @@ _PERIOD_PATTERNS = [
 def parse_period(code: str) -> pd.Timestamp | None:
     """Statistical period code -> period-start timestamp.
 
-    Handles 2000M01, 2000-01, 2000Q1, 2000-Q1, 2000, 2026-W40 (ISO week, Monday),
+    Handles 2000M01, 2000-01, 2000Q1, 2000-Q1, 2000-S1, 2000, 2026-W40 (ISO week, Monday),
     and plain ISO dates. Trailing annotations like ' (provisional data)' are ignored.
     """
     import re
