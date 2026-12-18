@@ -52,6 +52,7 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 | 12-18 12:30 | Google Earth Engine login found on sentinel (from 2026-06); `earthengine-api` installed. Blocked on a registered Cloud project ID (`EE_PROJECT`). Would replace ORNL for MODIS and CDSE for S1/S5P |
 | 12-18 12:31 | `ENTSOE_TOKEN` added and tested (6/6 query types return data); **ENTSO-E lane running** 2015→ (~170 year-long requests, ~16 s each, ~45 min). API limit is 400 requests/min per user (temporary ban above that), no daily quota; we stay far below |
 | 12-18 12:38 | **NAP poller for 15 live feeds running** (`nap --loop-minutes 15`): road weather ×3, wind, travel times, FCD (9,716 segments), parking, truck parking, EV charging, events ×2, roadworks, border delays, VMS/TMP raw. First poll ≈ 16,000 values in 6–11 s (D-018) |
+| 12-18 12:50 | **Earth Engine lanes running** (project from wheat-detector): MODIS ×6 products for regions + towns (~1 h), Sentinel-1 VV/VH and Sentinel-5P ×6 for regions (~2.5 h). One-month test: all 13 products return data (D-019) |
 | *next* | GEE for MODIS + S1/S5P once `EE_PROJECT` is set; restart Open-Meteo; CMEMS registration |
 
 ---
@@ -78,7 +79,7 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 | **Open-Meteo CAMS Europe** | `open_meteo --api aq` | ~0.1° CAMS: PM, NO₂, O₃, SO₂, CO, NH₃, dust, AOD, **pollen** (alder, birch, grass, ragweed) | hourly, 2013-06→ | – (non-commercial) | P | ✅ |
 | **CAMS Europe forecasts as issued** (ADS) | `copernicus_cds --product cams_eu_forecast` | ensemble AQ forecasts 0–96 h over SI | 2023-12-12→ | CDSAPI_KEY | F/B | 🧪 |
 | **CAMS Europe reanalysis** (ADS) | `copernicus_cds --product cams_eu_reanalysis` | validated reanalysis, Europe-wide monthly files (large) | 2013–2025 | CDSAPI_KEY | P | 🧪 |
-| **Sentinel-5P NO₂ / CO** (CDSE) | `cdse_stats --products s5p_no2,s5p_co` | daily tropospheric columns aggregated per statistical region | daily, 2018→ | CDSE_CLIENT_ID/SECRET | P | ⏳ blocked by CDSE quota; alternative: GEE `COPERNICUS/S5P/OFFL/L3_*` |
+| **Sentinel-5P NO₂ / CO** (CDSE) | `cdse_stats --products s5p_no2,s5p_co` | daily tropospheric columns aggregated per statistical region | daily, 2018→ | CDSE_CLIENT_ID/SECRET | P | 🔄 via Earth Engine (`gee`, NO₂, CO, O₃, SO₂, HCHO, aerosol index), downloading |
 
 ## 4. Meteorology
 
@@ -156,8 +157,8 @@ Access test 12-18 12:40: **33/34 return data** (one sample of each kept in `soca
 
 | Source | Script | Content | Coverage | Auth | Status |
 |---|---|---|---|---|---|
-| **MODIS / VIIRS** (ORNL DAAC) | `modis_ornl` | NDVI/EVI (250 m, 16-day), LST day/night (1 km, 8-day), LAI/FPAR, ET, GPP at points | 2000→ | – | ❌ ORNL refuses bulk requests; moving to Google Earth Engine (`MODIS/061/*`) |
-| **Sentinel-2 NDVI, Sentinel-1 backscatter** (CDSE Statistical API) | `cdse_stats --products s2_ndvi,s1_vv` | per statistical region: mean, std and percentiles; cloud-masked | P10D / P6D, 2015/2017→ | CDSE_CLIENT_ID/SECRET | ⬇️ S2 NDVI complete; S1 blocked by the free-tier processing-unit quota (alternative: GEE `COPERNICUS/S1_GRD`) |
+| **MODIS / VIIRS** (ORNL DAAC) | `modis_ornl` | NDVI/EVI (250 m, 16-day), LST day/night (1 km, 8-day), LAI/FPAR, ET, GPP at points | 2000→ | – | 🔄 via Google Earth Engine (`gee`), since ORNL refuses bulk requests |
+| **Sentinel-2 NDVI, Sentinel-1 backscatter** (CDSE Statistical API) | `cdse_stats --products s2_ndvi,s1_vv` | per statistical region: mean, std and percentiles; cloud-masked | P10D / P6D, 2015/2017→ | CDSE_CLIENT_ID/SECRET | ⬇️ S2 NDVI complete; S1 now via Earth Engine (`gee --products s1`, downloading) |
 | CLMS Global Land (NDVI 300 m, LAI, SWI, snow, lake water temperature), HR-VPP | 📝 via openEO `aggregate_spatial` | | 2014→ | CDSE account | 📝 |
 | **Copernicus Marine** (Adriatic near Koper) | `cmems` | SST L4, sea-surface height, waves (reanalysis + NRT) | 1982/1987/1993→ | CMEMS account | 🧪 |
 | **EMSC earthquakes** | `seismic` | event list for the SI box, plus daily counts and max magnitude | 1998→ | – | ✅ |
@@ -221,7 +222,7 @@ Snapshot **12-18 12:13**:
 Disk: 747 GB free on D:. Growth since 03:16: series 6,927 → 44,457, rows 81.8 M → 415.8 M (ARSO 30/10-min stations, ERA5-Land points via CDS, ECMWF complete, SiStat tables).
 
 Needs attention:
-- **MODIS (ORNL)**: the relaunch with 3 workers was still refused (HTTP 400, 160 errors) and holds only 1 series. Next: a single worker with long backoff, or switch to NASA AppEEARS (uses the Earthdata token already on sentinel).
+- **MODIS**: ORNL refused bulk requests; replaced by Earth Engine (`gee`, D-019), downloading since 12:50.
 - **Open-Meteo**: the lane started 02:45 has been silent for ~9 h. It runs the old code that slept on the hourly quota; restart it with the fixed downloader.
 - **NAP**: approved 12-18 12:24. Counters archived by `traffic --what nap`; the other 15 live feeds by `nap --loop-minutes 15` since 12:38 (§7b, D-018).
 
@@ -235,7 +236,7 @@ State checked **12-18 12:35** (key names only; values are never printed or commi
 | `CDSE_CLIENT_ID` / `CDSE_CLIENT_SECRET` | ✅ imported, tested; ⚠ **free-tier processing units used up** 12-18 12:13 (S2 NDVI done, S1/S5P blocked) | Sentinel-2 NDVI, Sentinel-1 VV, Sentinel-5P NO₂/CO per NUTS3 region; `cdse` lane running | dataspace.copernicus.eu → Sentinel Hub dashboard → OAuth client |
 | `NAP_USERNAME` / `NAP_PASSWORD` | ✅ imported, login works; **all 34 dataset permissions granted** (until 2029-12-18) | live traffic counters, FCD, travel times, events, roadworks, road weather, wind, parking, truck parking, EV charging, border delays, VMS, …; counter poller archiving every 15 min (`data/logs/nap_poller.log`) | nap.si B2B registration + per-dataset permission in the NAP profile |
 | `EARTHDATA_USERNAME` / `EARTHDATA_TOKEN` | ✅ imported, not yet used | planned: MODIS via NASA AppEEARS (replacement for the ORNL service that refuses our requests) | urs.earthdata.nasa.gov → generate token |
-| `EE_PROJECT` (+ Earth Engine login in `~/.config/earthengine`) | ⏳ login present (2026-06), **project ID missing** | MODIS (MOD13Q1, MOD11A1, MCD15A3H, MOD16A2, MOD17A2H), Sentinel-1 GRD and Sentinel-5P L3 statistics without ORNL limits or the CDSE quota | code.earthengine.google.com (project name, top right) or register a noncommercial project at developers.google.com/earth-engine/guides/access |
+| `EE_PROJECT` (+ Earth Engine login in `~/.config/earthengine`) | ✅ set 12-18 (same project as wheat-detector), tested; `gee` lanes running | MODIS (MOD13Q1, MOD11A1, MCD15A3H, MOD16A2, MOD17A2H), Sentinel-1 GRD and Sentinel-5P L3 statistics without ORNL limits or the CDSE quota | code.earthengine.google.com (project name, top right) or register a noncommercial project at developers.google.com/earth-engine/guides/access |
 | `ENTSOE_TOKEN` | ✅ imported and tested 12-18; `entsoe` lane running | ENTSO-E load and day-ahead load forecast, generation per type, wind/solar forecasts, prices, cross-border flows, hydro reservoirs | transparency.entsoe.eu account, then e-mail transparency@entsoe.eu "Restful API access" |
 | `COPERNICUSMARINE_SERVICE_USERNAME` / `_PASSWORD` | ❌ missing | CMEMS SST, sea level, waves | marine.copernicus.eu registration |
 | `OPEN_METEO_API_KEY` | optional, not set | commercial use of Open-Meteo; removes the quota bottleneck | open-meteo.com paid plan |

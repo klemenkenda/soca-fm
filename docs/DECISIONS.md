@@ -152,3 +152,16 @@ Only DATEX II v3.3 versions are parsed; the v2.3 duplicates and the large counte
 Each poll is staged as one small table per feed; at the first poll of a new UTC day the previous day is merged into `<feed>_<YYYYMMDD>.parquet` and repeated measurements (same series and timestamp seen in several polls) are dropped. A gzip copy of the raw payload is kept for the small feeds (weather, wind, parking, events, roadworks, border delays, TMP; VMS hourly), so categorical content (road-surface state, event descriptions, VMS texts) can be parsed later. Expected size is roughly 100 MB/day.
 
 **Consequences.** The archive starts on 2026-12-18, so these series are short for pre-training; they matter mainly for evaluation and as covariates in the most recent period. Stations reporting stale readings (some road-weather stations last updated weeks ago) appear with their own measurement time, not the poll time. [RQ?] Does a short, dense, recent multi-sensor archive help a foundation model more than long, sparse series?
+
+## D-019: Earth Engine for MODIS, Sentinel-1 and Sentinel-5P (2026-12-18)
+
+**Context.** ORNL DAAC refused our MODIS requests (host limit of 10 concurrent requests, then HTTP 400 even at 3 workers), and the free CDSE Statistical API quota ran out after Sentinel-2 NDVI.
+
+**Decision.** Zonal statistics are computed in Google Earth Engine (`python -m soca_fm.ingest gee`) under the Cloud project already used by the wheat-detector work:
+- MODIS (MOD13Q1 NDVI/EVI, MOD11A1 day/night LST, MCD15A3H LAI/FPAR, MOD16A2GF ET/PET, MOD17A2H GPP, MOD10A1 snow cover) for the 12 NUTS3 regions and the 20 representative towns. A town is a buffer of 1.5 native pixels, so a pixel centre always falls inside.
+- Sentinel-1 GRD (IW mode, VV and VH in dB) per region, separately for ascending and descending passes, since backscatter depends on viewing geometry.
+- Sentinel-5P OFFL L3 (NO₂, CO, O₃, SO₂, HCHO, aerosol index) per region.
+
+Each image is reduced to the mean and the number of valid pixels per zone, at native resolution (S1 at 100 m). Several images on the same day and zone (overlapping orbits) are merged into a pixel-weighted daily mean. The valid-pixel count is kept in `n_pixels`, never used to drop rows. Values are in physical units (scale factors applied; LST in °C).
+
+**Consequences.** The Sentinel-1 series from Earth Engine (terrain-corrected, dB) differ from the CDSE Statistical API product, and Sentinel-2 NDVI stays from CDSE. The two sources are not mixed within a series: series ids are prefixed `gee:` and `cdse:`. LAI, ET and GPP have no values over built-up areas, water and bare rock, so 3 of the 32 zones (likely Koper, Ljubljana centre, Kredarica) are empty for those products.
