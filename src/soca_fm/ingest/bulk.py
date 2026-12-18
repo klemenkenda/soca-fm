@@ -53,6 +53,7 @@ PROFILES: dict[str, dict[str, list[str]]] = {
             "eurostat",
             "traffic --what pldp,bikes",
             "seismic",
+            "police_accidents",
             "static --layers nuts,lau,dem,hydrobasins,hydrorivers,eobs_elev",
         ],
         "nasa": [
@@ -62,6 +63,8 @@ PROFILES: dict[str, dict[str, list[str]]] = {
         "published": [
             "published --datasets core",
             "published --datasets grassland_mowing,greendatai_water,pm_exposure_ljubljana",
+            "published --convert --datasets core",
+            "eobs",
         ],
         "ecmwf": ["ecmwf_opendata --hours 0 --params 2t,tp,10u,10v,msl,ssrd,tcc "
                   "--steps 0,6,12,18,24,30,36,42,48,54,60,66,72,84,96,120,144,168,192,216,240"],

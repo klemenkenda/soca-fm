@@ -11,11 +11,12 @@ dependencies = [
 
 [project.optional-dependencies]
 parquet = ["pyarrow>=14"]
+grids = ["xarray", "netCDF4", "dask"]
 nwp = ["eccodes>=2.37"]
 cds = ["cdsapi>=0.7.2", "xarray", "netCDF4"]
 marine = ["copernicusmarine>=2"]
 test = ["pytest>=8"]
-all = ["pyarrow>=14", "eccodes>=2.37", "cdsapi>=0.7.2", "xarray", "netCDF4", "copernicusmarine>=2"]
+all = ["pyarrow>=14", "dask", "eccodes>=2.37", "cdsapi>=0.7.2", "xarray", "netCDF4", "copernicusmarine>=2"]
 
 [project.scripts]
 soca-fm-ingest = "soca_fm.ingest.cli:main"
