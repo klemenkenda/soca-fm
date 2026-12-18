@@ -113,7 +113,7 @@ button:hover { border-color: rgba(139, 92, 246, .6); transform: translateY(-1px)
 
 /* ---------------------------------------------------------------- tabs */
 .tabbar {
-  position: sticky; top: 0; z-index: 5; padding: 10px 40px; margin-bottom: -10px;
+  position: sticky; top: 0; z-index: 5; padding: 10px max(40px, calc((100% - 1520px) / 2)); margin-bottom: -10px;
   background: linear-gradient(180deg, var(--tabbar-bg) 70%, var(--tabbar-fade));
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
 }

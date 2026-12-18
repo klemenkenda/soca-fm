@@ -100,7 +100,7 @@ def stations(sess, d1: dt.date, d2: dt.date, types: str, timeout: float = 120) -
     return df
 
 
-def station_ids_cached(d1: dt.date, d2: dt.date, types: str) -> list[str]:
+def station_ids_cached(d1: dt.date, d2: dt.date, types: str, dataset: str = "*") -> list[str]:
     """Station ids without waiting on WebMet: the cached list, else the ids already archived.
     A stale or missing cache is refreshed in the background (one request, no retries)."""
     import threading
@@ -119,8 +119,8 @@ def station_ids_cached(d1: dt.date, d2: dt.date, types: str) -> list[str]:
     d = source_dir(NAME)
     if not d.exists():
         return []
-    seen = {p.stem.split("_")[1] for p in d.glob("*_*_*.parquet")}
-    seen |= {p.name.split("_")[1] for p in (d / "_empty").glob("*_*_*")}
+    seen = {p.stem.split("_")[1] for p in d.glob(f"{dataset}_*_*.parquet")}
+    seen |= {p.name.split("_")[1] for p in (d / "_empty").glob(f"{dataset}_*_*")}
     return sorted(seen)
 
 
@@ -237,7 +237,7 @@ def progress(args) -> tuple[int, int]:
     group, vars_, types, chunk, dstart = DATASETS[args.dataset]
     types = args.station_types or types
     start, end = parse_date(args.start or dstart), parse_date(args.end, yesterday())
-    ids = station_ids_cached(start, end, types)
+    ids = station_ids_cached(start, end, types, args.dataset)
     if args.stations != "all":
         ids = [i for i in ids if i in args.stations.split(",")]
     names = [f"{args.dataset}_{sid}_{y}" for sid in ids for y in range(start.year, end.year + 1)]

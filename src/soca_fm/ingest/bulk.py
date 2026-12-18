@@ -85,6 +85,9 @@ PROFILES: dict[str, dict[str, list[str]]] = {
         "entsoe": ["entsoe"],
         "cdse": ["cdse_stats"],
         "cmems": ["cmems"],
+        # Earth Engine: MODIS and Sentinel-1/5P zonal statistics (separate lanes, separate quotas)
+        "gee_modis": ["gee --products mod13q1,mod11a1,mcd15a3h,mod16a2,mod17a2h,mod10a1"],
+        "gee_sentinel": ["gee --products s5p_no2,s5p_co,s1,s5p_o3,s5p_aer,s5p_so2,s5p_hcho"],
     },
     "daily": {  # short-window feeds that must be captured regularly
         "live": ["arso_live --feeds aq,meteo,hydro", "arso_hydro --mode recent",
