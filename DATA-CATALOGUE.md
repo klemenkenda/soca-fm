@@ -51,7 +51,8 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 | 12-18 12:24 | **NAP approved all 34 datasets** (granted until 2029-12-18). First live counter snapshot archived (6,212 readings); poller continues every 15 min. Dataset access codes collected from nap.si metadata (§7b) |
 | 12-18 12:30 | Google Earth Engine login found on sentinel (from 2026-06); `earthengine-api` installed. Blocked on a registered Cloud project ID (`EE_PROJECT`). Would replace ORNL for MODIS and CDSE for S1/S5P |
 | 12-18 12:31 | `ENTSOE_TOKEN` added and tested (6/6 query types return data); **ENTSO-E lane running** 2015→ (~170 year-long requests, ~16 s each, ~45 min). API limit is 400 requests/min per user (temporary ban above that), no daily quota; we stay far below |
-| *next* | NAP poller extended to all dynamic datasets; GEE for MODIS + S1/S5P once `EE_PROJECT` is set; restart Open-Meteo; CMEMS registration |
+| 12-18 12:38 | **NAP poller for 15 live feeds running** (`nap --loop-minutes 15`): road weather ×3, wind, travel times, FCD (9,716 segments), parking, truck parking, EV charging, events ×2, roadworks, border delays, VMS/TMP raw. First poll ≈ 16,000 values in 6–11 s (D-018) |
+| *next* | GEE for MODIS + S1/S5P once `EE_PROJECT` is set; restart Open-Meteo; CMEMS registration |
 
 ---
 
@@ -132,7 +133,7 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 
 ### 7b. NAP datasets granted (B2B codes for `https://b2b.nap.si/data/<code>`)
 
-Granted 12-18 until 2029-12-18. Codes come from the "Access URL" on each dataset's nap.si metadata page. **Bold** = changes over time, polled into the archive; the rest are reference tables, fetched once.
+Granted 12-18 until 2029-12-18. Codes come from the "Access URL" on each dataset's nap.si metadata page. **Bold** = changes over time; archived every 15 min by `python -m soca_fm.ingest nap --loop-minutes 15` (counters: `traffic --what nap`); the rest are reference tables, fetched once.
 
 Access test 12-18 12:40: **33/34 return data** (one sample of each kept in `soca-fm-scratch/nap_samples/` on sentinel). SIRI answers 403 on `/data/`: it is a separate API (`b2b.siri.api.en.pdf`). Snapshot sizes: counters DATEX v3.3 ≈ 32 MB, travel times ≈ 9 MB, EV charging status ≈ 2.3 MB, road weather ≈ 0.3–2.2 MB, others < 1 MB. Big reference files: FCD locations ≈ 109 MB, road network ≈ 130 MB (fetch once). A 15-min poll of all dynamic sets is ≈ 50 MB raw (≈ 5 GB/day before compression), so the archive stores parsed tidy values plus gzip raw for the small feeds only.
 
@@ -222,7 +223,7 @@ Disk: 747 GB free on D:. Growth since 03:16: series 6,927 → 44,457, rows 81.8 
 Needs attention:
 - **MODIS (ORNL)**: the relaunch with 3 workers was still refused (HTTP 400, 160 errors) and holds only 1 series. Next: a single worker with long backoff, or switch to NASA AppEEARS (uses the Earthdata token already on sentinel).
 - **Open-Meteo**: the lane started 02:45 has been silent for ~9 h. It runs the old code that slept on the hourly quota; restart it with the fixed downloader.
-- **NAP**: approved 12-18 12:24; the counter poller now archives every 15 min. Readers for the other 33 datasets are being added (§7b).
+- **NAP**: approved 12-18 12:24. Counters archived by `traffic --what nap`; the other 15 live feeds by `nap --loop-minutes 15` since 12:38 (§7b, D-018).
 
 ## 10. Credentials (in `configs/secrets.env` on sentinel, gitignored)
 

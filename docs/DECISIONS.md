@@ -135,3 +135,20 @@ Format: `D-<nnn> | date | area`, followed by **Decision**, **Context**, **Altern
 - **E-OBS v34** (0.1°, daily 1950–2025): complements SLOCLIM (P/T only) with RH, pressure, wind and radiation. It is extracted at the standard point sets. Licence is research/non-commercial, flagged per series.
 - **Police traffic accidents** (2009→): aggregated to daily counts nationally, per severity and per administrative unit (58 units, explicit zeros). These are a mobility/socio target candidate and a weather-impact signal.
 - **S5P 1 km grid** (published): turned out to be *annual* means per cell (2019–2024). It is kept raw as a static/annual covariate and not converted to series.
+
+## D-018: Archiving NAP live road data (2026-12-18)
+
+**Context.** NAP (nap.si) publishes only the current state of each road-data feed; there is no history. Permission for 34 datasets was granted on 2026-12-18 (valid until 2029-12-18).
+
+**Decision.** A poller (`python -m soca_fm.ingest nap --loop-minutes 15`) fetches 15 dynamic feeds every 15 minutes and parses them into the tidy schema:
+- road weather (DARS, DRSI-1, DRSI-2), wind, motorway travel times, FCD segment travel times: one series per station or segment and quantity, at the measurement time reported by the feed;
+- public and truck parking: vacant spaces, vehicles, occupancy per facility;
+- EV charging (Prometej): number of charging points per status, per site and nationally, at poll time;
+- events, TISA events, roadworks: number of active situation records per type, nationally, at poll time;
+- border delays: numeric properties per crossing (the feed is empty in December).
+
+Only DATEX II v3.3 versions are parsed; the v2.3 duplicates and the large counters DATEX feed (32 MB/poll, same data as the GeoJSON counters archived by `traffic --what nap`) are not polled. FCD keeps only travel time (free-flow time is static and stored in metadata; delay is derivable). Timestamps without an offset (FCD) are read as Europe/Ljubljana.
+
+Each poll is staged as one small table per feed; at the first poll of a new UTC day the previous day is merged into `<feed>_<YYYYMMDD>.parquet` and repeated measurements (same series and timestamp seen in several polls) are dropped. A gzip copy of the raw payload is kept for the small feeds (weather, wind, parking, events, roadworks, border delays, TMP; VMS hourly), so categorical content (road-surface state, event descriptions, VMS texts) can be parsed later. Expected size is roughly 100 MB/day.
+
+**Consequences.** The archive starts on 2026-12-18, so these series are short for pre-training; they matter mainly for evaluation and as covariates in the most recent period. Stations reporting stale readings (some road-weather stations last updated weeks ago) appear with their own measurement time, not the poll time. [RQ?] Does a short, dense, recent multi-sensor archive help a foundation model more than long, sparse series?
