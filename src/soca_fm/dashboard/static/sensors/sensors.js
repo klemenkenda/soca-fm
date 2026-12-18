@@ -37,11 +37,11 @@ const domainLabel = (d) => DOMAIN_LABEL[d] || String(d).replace(/_/g, " ");
 const leafKey = (s, [src, g]) => [s.category, s.domain, src, g].join("|");
 
 // ------------------------------------------------------------------ map
-// Slovenia fills the view at the widest zoom; panning stays near the country
+// opens on the whole country; one zoom level further out is allowed; panning stays near the country
 let SI_BOUNDS = L.latLngBounds([45.42, 13.37], [46.88, 16.61]);
 const map = L.map("map", { preferCanvas: true, zoomControl: true, attributionControl: true, zoomSnap: 0.25,
                            maxBounds: SI_BOUNDS.pad(0.7), maxBoundsViscosity: 0.9 });
-// widest zoom = the whole country fits, by width or by height, whichever is limiting;
+// country fit = the whole country fits, by width or by height, whichever is limiting;
 // recomputed whenever the map area changes size (window, side panel opening/closing)
 let fitZoom = null;   // zoom of the last whole-country fit; while the user stays there, keep refitting
 function fitZoomLimit() {
