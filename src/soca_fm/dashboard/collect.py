@@ -49,6 +49,8 @@ def source_info() -> dict[str, dict]:
     import soca_fm.ingest as pkg
     out = {}
     for m in pkgutil.iter_modules(pkg.__path__):
+        if m.name.startswith("_") or m.name in ("cli", "common", "geo", "bulk"):
+            continue                     # __main__ would run the ingest CLI on import
         try:
             mod = importlib.import_module(f"soca_fm.ingest.{m.name}")
         except Exception:  # optional dependency missing
