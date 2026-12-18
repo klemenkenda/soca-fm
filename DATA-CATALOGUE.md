@@ -53,6 +53,7 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 | 12-18 12:31 | `ENTSOE_TOKEN` added and tested (6/6 query types return data); **ENTSO-E lane running** 2015→ (~170 year-long requests, ~16 s each, ~45 min). API limit is 400 requests/min per user (temporary ban above that), no daily quota; we stay far below |
 | 12-18 12:38 | **NAP poller for 15 live feeds running** (`nap --loop-minutes 15`): road weather ×3, wind, travel times, FCD (9,716 segments), parking, truck parking, EV charging, events ×2, roadworks, border delays, VMS/TMP raw. First poll ≈ 16,000 values in 6–11 s (D-018) |
 | 12-18 12:50 | **Earth Engine lanes running** (project from wheat-detector): MODIS ×6 products for regions + towns (~1 h), Sentinel-1 VV/VH and Sentinel-5P ×6 for regions (~2.5 h). One-month test: all 13 products return data (D-019) |
+| 12-18 12:57 | **ARSO live loop running** (`arso_live --loop`): hourly AQ (7-day feed) and new daily AQ statistics every 6 h, meteo and hydro every 30 min; snapshots merged per day |
 | *next* | GEE for MODIS + S1/S5P once `EE_PROJECT` is set; restart Open-Meteo; CMEMS registration |
 
 ---
@@ -75,7 +76,9 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 | Source | Script | Content | Resolution / coverage | Auth | Role | Status |
 |---|---|---|---|---|---|---|
 | **EEA Air Quality Download Service** (ARSO-reported) | `eea_aq` | all SI sampling points: PM10, PM2.5, NO₂, O₃, SO₂, CO, NOx, benzene; validity/verification flags kept | hourly or daily. Airbase 2002–2012, E1a verified 2013→2025, E2a current year | – | T/P | ✅ (the service only answers per-year queries; handled) |
-| **ARSO AQ XML** (7-day window) | `arso_live --feeds aq` | 24 stations, hourly, with coordinates and station names | hourly, rolling 7 days | – | T/P | ✅ schedule daily |
+| **ARSO AQ XML** (7-day window) | `arso_live --feeds aq` (in `--loop`: every 6 h) | 24 stations, hourly PM10, PM2.5, NO₂, NOx, O₃, SO₂, CO, benzene, with coordinates and station names | hourly, rolling 7 days; **archived continuously since 12-18** | – | T/P | ✅ looping |
+| **ARSO AQ daily statistics XML** | `arso_live --feeds aq_daily` (in `--loop`: every 6 h) | ARSO's official daily values per station: PM10/PM2.5/SO₂ daily mean, max hourly NO₂/O₃/SO₂, max 8-h O₃/CO (series `arso:aq:<station>:<pollutant>:1d_mean|1d_max1h|1d_max8h`) | daily, previous day only; archived since 12-18 | – | T/P | ✅ looping |
+| ARSO AQ archive and forecasts | – | monthly PM10/PM2.5, metals, PAH, ions, VOC reports and the PM10 model forecast are published as PDF/images only | | | | ✖ not machine-readable; the hourly history comes from `eea_aq` (ARSO-reported) |
 | **Open-Meteo CAMS Europe** | `open_meteo --api aq` | ~0.1° CAMS: PM, NO₂, O₃, SO₂, CO, NH₃, dust, AOD, **pollen** (alder, birch, grass, ragweed) | hourly, 2013-06→ | – (non-commercial) | P | ✅ |
 | **CAMS Europe forecasts as issued** (ADS) | `copernicus_cds --product cams_eu_forecast` | ensemble AQ forecasts 0–96 h over SI | 2023-12-12→ | CDSAPI_KEY | F/B | 🧪 |
 | **CAMS Europe reanalysis** (ADS) | `copernicus_cds --product cams_eu_reanalysis` | validated reanalysis, Europe-wide monthly files (large) | 2013–2025 | CDSAPI_KEY | P | 🧪 |
