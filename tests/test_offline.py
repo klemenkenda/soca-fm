@@ -264,3 +264,42 @@ def test_arso_hydro_sea_columns():
     assert ah._var("Hitrost morskega toka 2m pod glad. [cm/s]") == "current_speed_2m_cms"
     assert ah._var("Hitrost morskega toka 10m pod glad. [cm/s]") == "current_speed_10m_cms"
     assert {b["sifra"] for b in ah.SEA_BUOYS} == {"9400", "9410"}
+
+
+def test_outline_bands(monkeypatch):
+    import pytest
+    pytest.importorskip("shapely")
+    from shapely.geometry import Point, shape
+    from soca_fm.ingest import geo
+    square = {"type": "Polygon", "coordinates": [[[14.0, 46.0], [15.0, 46.0], [15.0, 46.5], [14.0, 46.5], [14.0, 46.0]]]}
+    monkeypatch.setattr(geo, "country_outline", lambda: square)
+    out = geo.outline_bands((10, 20))
+    b10, b20 = (shape(b["geometry"]) for b in out["bands"])
+    assert b10.contains(Point(15.12, 46.25)) and not b10.contains(Point(15.15, 46.25))   # ~9 km vs ~11.6 km east
+    assert b20.contains(b10)
+    assert not b10.contains(Point(15.1, 46.6))   # corner is rounded: (7.7 km, 11 km) -> 13.5 km away
+
+
+def test_semantics_table_and_lookup():
+    import csv
+    from soca_fm import semantics as s
+    rows = list(csv.DictReader(s.TABLE.open(encoding="utf-8", newline="")))
+    keys = [(r["source"], r["variable"]) for r in rows]
+    assert len(keys) == len(set(keys)), "duplicate (source, variable) rows"
+    for r in rows:
+        assert r["outdoor"] in ("yes", "no", ""), r
+        assert r["kind"] in ("", "measured", "model", "forecast", "satellite", "derived", "statistic", "metadata"), r
+        if r["valid_min"] and r["valid_max"]:
+            assert float(r["valid_min"]) < float(r["valid_max"]), r
+    assert keys[-1] == ("*", "*")   # catch-all last
+    t = s.lookup("arso_meteo", {"series_id": "arso:meteo:1:t2m", "variable": "t2m"})
+    assert t["long_name"].startswith("Air temperature") and t["outdoor"] == "yes" and t["matched"]
+    assert not s.check(-60, t) and not s.check(60, t) and s.check(-20, t) and s.check(float("nan"), t)
+    w = s.lookup("arso_hydro", {"series_id": "arso_hydro:1:water_temp_c", "kind": "ground"})
+    assert w["setting"] == "ground water" and "ground" in w["long_name"]
+    p = s.lookup("goriva", {"series_id": "goriva:x:price_dizel"})
+    assert p["outdoor"] == "" and p["valid_min"] == 0.3 and "price_dizel" in p["long_name"]
+    st = s.lookup("sistat", {"series_id": "sistat:T:0/1", "table_title": "Deaths", "dims": {"SEX": "Males"}})
+    assert st["long_name"] == "Deaths: Males" and st["kind"] == "statistic"
+    u = s.lookup("nowhere", {"series_id": "nowhere:x:foo", "unit": "kg"})
+    assert not u["matched"] and u["long_name"] == "foo" and u["unit"] == "kg"

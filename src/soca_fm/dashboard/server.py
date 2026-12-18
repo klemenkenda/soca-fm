@@ -96,9 +96,9 @@ class Handler(BaseHTTPRequestHandler):
                 elif what == "site":
                     r = State.sensors.site(q.get("id", ""))
                     self._json(r) if r else self._json({"error": "unknown site"}, 404)
-                elif what == "outline":
-                    from ..ingest.geo import country_outline
-                    State.outline = State.outline if getattr(State, "outline", None) else country_outline()
+                elif what == "outline":   # border + rounded bands for the fading veil
+                    from ..ingest.geo import outline_bands
+                    State.outline = State.outline if getattr(State, "outline", None) else outline_bands()
                     self._json(State.outline)
                 elif what == "series":
                     r = State.sensors.readings(q.get("id", ""), q.get("start"), q.get("end"),
