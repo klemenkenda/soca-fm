@@ -1,5 +1,5 @@
 [project]
-name = "sitsfm"
+name = "soca-fm"
 version = "0.1.0"
 description = "Downloaders for Slovenian time series (meteo, hydro, air, energy, economy, satellite) for time-series foundation model training"
 requires-python = ">=3.10"
@@ -13,10 +13,11 @@ dependencies = [
 parquet = ["pyarrow>=14"]
 cds = ["cdsapi>=0.7.2", "xarray", "netCDF4"]
 marine = ["copernicusmarine>=2"]
+test = ["pytest>=8"]
 all = ["pyarrow>=14", "cdsapi>=0.7.2", "xarray", "netCDF4", "copernicusmarine>=2"]
 
 [project.scripts]
-sitsfm-ingest = "sitsfm.ingest.cli:main"
+soca-fm-ingest = "soca_fm.ingest.cli:main"
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -24,3 +25,6 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

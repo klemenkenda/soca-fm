@@ -6,8 +6,12 @@ Legal basis: Zakon o praznikih in dela prostih dnevih (ZPDPD).
 - 14 August (dan solidarnosti) is a public holiday from 2023, not work-free.
 - Some holidays (e.g. 15 Sept, 25 Oct, 23 Nov, 23 Sept, 17 Aug) are public holidays
   but not work-free; they are listed with work_free=False.
-School holidays vary by year/region and come from a separate source (see
-docs/DATA_SOURCES.md).
+Optional network sources (``--official``, ``--school``):
+- OPSI official list 2000–2030 (podatki.gov.si dataset
+  'seznam-praznikov-in-dela-prostih-dni-v-republiki-sloveniji') — used to
+  cross-check the computed calendar (differences are logged).
+- OpenHolidays API school holidays (2019→), nationwide + eastern/western
+  winter-holiday split → cal:si:school_holiday, cal:si:school_holiday_{east,west}.
 
 Output: raw/calendar/calendar_daily.* with one row per (series_id, date):
   cal:si:work_free, cal:si:public_holiday, cal:si:weekend, cal:si:dst,
@@ -20,7 +24,14 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
-from .common import save_frame, write_series_meta
+import logging
+
+from .common import get_session, save_frame, save_raw, write_series_meta
+
+log = logging.getLogger(__name__)
+OPSI_HOLIDAYS = ("https://podatki.gov.si/dataset/ada88e06-14a2-49c4-8748-3311822e3585/resource/"
+                 "eb8b25ea-5c00-4817-a670-26e1023677c6/download/seznampraznikovindelaprostihdni20002030.csv")
+OPENHOLIDAYS = "https://openholidaysapi.org/SchoolHolidays"
 
 NAME = "calendar"
 DOMAIN = "calendar"
@@ -101,7 +112,57 @@ def build(start: dt.date, end: dt.date) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["series_id", "timestamp", "value"])
 
 
+def check_official(sess, start: dt.date, end: dt.date) -> None:
+    """Compare computed work-free holidays with the official OPSI list."""
+    r = sess.get(OPSI_HOLIDAYS, timeout=60)
+    r.raise_for_status()
+    save_raw(r.content, NAME, "opsi_prazniki_2000_2030.csv")
+    import io
+    off = pd.read_csv(io.BytesIO(r.content), sep=";", encoding="utf-8-sig", dtype=str)
+    off["date"] = pd.to_datetime(off["DATUM"], format="%d.%m.%Y").dt.date
+    wf_col = next(c for c in off.columns if c.startswith("DELA_PROST"))
+    official = {d for d, w in zip(off["date"], off[wf_col]) if str(w).strip().lower() == "da"}
+    computed = {d for y in range(max(start.year, 2000), min(end.year, 2030) + 1)
+                for d, _, wf in holidays(y) if wf}
+    official = {d for d in official if start <= d <= end}
+    computed = {d for d in computed if start <= d <= end}
+    if official == computed:
+        log.info("computed holidays match the official OPSI list (%d days)", len(official))
+    else:
+        log.warning("holiday mismatch: only official=%s only computed=%s",
+                    sorted(official - computed)[:20], sorted(computed - official)[:20])
+
+
+def school_holidays(sess, start: dt.date, end: dt.date) -> pd.DataFrame:
+    """Daily 0/1 series for school holidays (OpenHolidays API, 2019→)."""
+    rows = []
+    for y in range(max(start.year, 2019), end.year + 1):
+        r = sess.get(OPENHOLIDAYS, params={"countryIsoCode": "SI", "languageIsoCode": "SL",
+                                           "validFrom": f"{y}-01-01", "validTo": f"{y}-12-31"},
+                     headers={"Accept": "application/json"}, timeout=60)
+        r.raise_for_status()
+        for h in r.json():
+            subs = [s_.get("shortName") or s_.get("code") for s_ in h.get("subdivisions", [])]
+            rows.append((h["startDate"], h["endDate"], h.get("nationwide", True), ",".join(subs)))
+    days = pd.date_range(max(start, dt.date(2019, 1, 1)), end, freq="D")
+    flags = {k: pd.Series(0.0, index=days) for k in ("school_holiday", "school_holiday_east",
+                                                     "school_holiday_west")}
+    for a, b, nationwide, subs in rows:
+        rng = (days >= pd.Timestamp(a)) & (days <= pd.Timestamp(b))
+        east = nationwide or "VR" in subs.upper() or "EAST" in subs.upper()
+        west = nationwide or not east
+        flags["school_holiday"][rng] = 1.0
+        if east:
+            flags["school_holiday_east"][rng] = 1.0
+        if west:
+            flags["school_holiday_west"][rng] = 1.0
+    return pd.concat([pd.DataFrame({"series_id": f"cal:si:{k}", "timestamp": v.index, "value": v.values})
+                      for k, v in flags.items()])
+
+
 def add_arguments(p):
+    p.add_argument("--official", action="store_true", help="cross-check with the official OPSI list")
+    p.add_argument("--school", action="store_true", help="add school-holiday series (OpenHolidays, 2019→)")
     p.add_argument("--start", default="1990-01-01")
     p.add_argument("--end", default=f"{dt.date.today().year + 2}-12-31",
                    help="calendar is known-future: default extends 2 years ahead")
@@ -111,6 +172,18 @@ def run(args):
     start, end = dt.date.fromisoformat(args.start), dt.date.fromisoformat(args.end)
     df = build(start, end)
     save_frame(df, NAME, "calendar_daily")
+    sess = get_session() if (args.official or args.school) else None
+    if args.official:
+        check_official(sess, start, end)
+    if args.school:
+        sh = school_holidays(sess, start, end)
+        save_frame(sh, NAME, "school_holidays_daily")
+        write_series_meta(NAME, [
+            {"series_id": f"cal:si:{k}", "domain": DOMAIN, "freq": "1D", "unit": "bool",
+             "covariate_type": "known_future", "description": d}
+            for k, d in [("school_holiday", "any school holiday (OpenHolidays, 2019→)"),
+                         ("school_holiday_east", "school holiday incl. eastern-region winter break"),
+                         ("school_holiday_west", "school holiday incl. western-region winter break")]])
     write_series_meta(NAME, [
         {"series_id": f"cal:si:{k}", "domain": DOMAIN, "freq": "1D", "unit": u,
          "covariate_type": "known_future", "description": desc}

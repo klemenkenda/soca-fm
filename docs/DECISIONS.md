@@ -1,0 +1,88 @@
+# SOČA-FM decision log
+
+This log records methodological and engineering decisions for the SOČA-FM paper. Each entry gives the context, the decision, the alternatives considered and the rationale, so the methods section can be reconstructed and every choice can be revisited. Research questions (RQs) are defined separately (*to be written*); decisions that bear on a future RQ are tagged **[RQ?]**.
+
+Format: `D-<nnn> | date | area`, followed by **Decision**, **Context**, **Alternatives**, **Rationale** and **Consequences**.
+
+---
+
+### D-001 | 2026-12-18 | data: scope of the corpus
+- **Decision:** Prioritise hydrology, air quality and meteorology as targets. Energy, marine, mobility and socio-economic series are collected as covariates or optional targets. Satellite and reanalysis products serve as covariates and as an extended pretraining corpus.
+- **Context:** PROPOSAL §2.1 and §4.1. The digital twin is environmental.
+- **Alternatives:** A broad "everything Slovenian" corpus (economy, finance) for maximum diversity.
+- **Rationale:** Training data should match the downstream tasks. Macro indicators are kept only as a small, cheap diversity set (SiStat, Eurostat), not as a focus.
+- **Consequences:** Economic and finance sources (ECB, BSI, SBITOP) are noted but not prioritised. **[RQ?]** Does adding out-of-domain Slovenian series help or hurt?
+
+### D-002 | 2026-12-18 | data: acquisition only through versioned scripts
+- **Decision:** Every dataset is obtained by a script in `src/soca_fm/ingest/` (`python -m soca_fm.ingest <source>`). No manual downloads.
+- **Context:** User requirement; reproducibility for the paper.
+- **Alternatives:** Ad-hoc notebooks or manual portal downloads.
+- **Rationale:** The corpus must be re-creatable from code plus credentials. The scripts are idempotent and resumable: chunk-level skip-if-exists, plus "empty" markers for closed chunks that have no data.
+- **Consequences:** Data not available through an API (the ALADIN-SI archive, historical hourly DRSI traffic counts) is listed as a "request" item and enters only through a documented `manual/` folder.
+
+### D-003 | 2026-12-18 | data: raw storage schema
+- **Decision:** Raw layer is in tidy long format, `series_id | timestamp (UTC) | value [| quality_flag]`, one Parquet file per chunk. Each source also has a `series.jsonl` metadata file (unit, frequency, coordinates, station, covariate type). `series_id` = `<source>:<…>:<variable>`.
+- **Context:** PROPOSAL §4.2 canonical data model.
+- **Alternatives:** Wide per-station CSVs; Zarr; a database.
+- **Rationale:** Long format is source-agnostic, append-friendly and maps directly onto TSFM loaders such as AutoGluon/Chronos `item_id/timestamp/target`. Parquet is compact and typed. Quality flags are kept and never used to drop rows (PROPOSAL §4.2).
+- **Consequences:** Canonicalisation (resampling, aggregation rules, covariate alignment) is a separate later step, not done at ingest.
+
+### D-004 | 2026-12-18 | data: time handling
+- **Decision:** All timestamps are stored in UTC. Source-specific conventions are converted at ingest:
+  - ARSO WebMet uses **fixed CET (UTC+1, no DST)**, so 1 h is subtracted. This was verified: 10-minute steps stay uniform across the DST change.
+  - ARSO hydro and AQ local times are also treated as CET.
+  - Daily and monthly values keep their **period-start label** (local calendar day) and are not shifted.
+  - AQ hourly values from ARSO XML are labelled by the **end** of the averaging hour; this is recorded in the metadata.
+- **Rationale:** Prevents silent 1–2 h misalignment between targets and covariates, which matters for 1–72 h horizons.
+
+### D-005 | 2026-12-18 | data: known-future covariates must be as-issued forecasts
+- **Decision:** Collect archived *issued* NWP and flood/AQ forecasts:
+  - Open-Meteo Previous Runs (`previous_day1..7`; ECMWF IFS and ICON from 2024).
+  - ECMWF open data GRIB2 on AWS (from 2023-01-18).
+  - EFAS forecasts (from 2018) and CAMS Europe forecasts (from 2023-12).
+
+  Reanalysis (ERA5/ERA5-Land, CAMS reanalysis) is labelled as a *past* covariate or an "oracle" upper bound only.
+- **Context:** PROPOSAL §4.3 (leakage).
+- **Alternatives:** Use ERA5 as a stand-in for forecasts.
+- **Rationale:** Training on observed or reanalysed future weather overstates skill in operation.
+- **Consequences:** The archived-forecast period is short (2023/2024→). This supports the two-stage training plan in PROPOSAL §4.3. **[RQ?]** How much skill comes from as-issued vs. oracle covariates?
+
+### D-006 | 2026-12-18 | data: air-quality history from EEA, not ARSO
+- **Decision:** The historical hourly and daily AQ record comes from the EEA Air Quality Download Service (Airbase 2002–2012, E1a verified 2013→, E2a current). ARSO XML is snapshotted only to bridge the most recent days.
+- **Context:** ARSO's own AQ archive is available only as PDFs.
+- **Rationale:** EEA holds the officially reported ARSO data in machine-readable form, with validity and verification flags.
+- **Quirk recorded:** The service returns **no files for multi-year windows or `aggregationType=null`**. The script therefore queries per year and per aggregation type and de-duplicates.
+
+### D-007 | 2026-12-18 | data: hydrology archive gap
+- **Decision:** Use the ARSO validated daily archive (to 2024-12-31) and run the hourly 30-day pages regularly to build the recent record.
+- **Context:** No machine source covers 2025-01 to "last 30 days".
+- **Consequences:** Train/validation/test splits for hydrology must respect the gap. An ARSO data request may close it. The sub-daily hydro history before our own archive starts is unavailable.
+
+### D-008 | 2026-12-18 | data: spatial sampling for gridded products
+- **Decision:** Gridded or reanalysis products are extracted at three point sets:
+  - 20 representative towns and stations (alpine, karst, coast, Pannonian);
+  - the area-weighted centroids of the **12 NUTS3 statistical regions** (GISCO 2021);
+  - a regular 0.25° grid clipped to the border (39 points; 0.1° gives 232).
+
+  Zonal satellite statistics use the 12 NUTS3 polygons.
+- **Alternatives:** Full grids (TB-scale); municipalities (212) everywhere.
+- **Rationale:** PROPOSAL §7 says to extract points early rather than store grids. The sets cover the climatic diversity at low cost, and finer grids can be added via `--points grid:0.1`.
+
+### D-009 | 2026-12-18 | data: Open-Meteo licence caveat
+- **Decision:** Use Open-Meteo for fast research extraction (ERA5/ERA5-Land, CAMS, previous runs). Keep CDS ERA5-timeseries and ADS scripts as the licence-clean path.
+- **Rationale:** The free Open-Meteo API is non-commercial. If the digital twin is deployed commercially, the CDS route (CC BY) or a paid key (`OPEN_METEO_API_KEY`) is needed.
+
+### D-010 | 2026-12-18 | engineering: package name and layout
+- **Decision:** Package `soca_fm` under `src/`, with ingest modules in `src/soca_fm/ingest/` (one module per source, auto-discovered by the CLI).
+- **Context:** PROPOSAL §8 and the project name SOČA-FM.
+
+### D-011 | 2026-12-18 | infrastructure: execution host
+- **Decision:** Bulk downloads, tests and later training run on **sentinel**:
+  - Hardware: Xeon W-2145, 8 cores / 16 threads; 256 GB RAM; RTX 2080 Ti 11 GB; CUDA 13.1.
+  - Storage: code and data in `D:\Users\Klemen\soca-fm`, about 765 GB free.
+- **Consequences:** 11 GB VRAM allows zero-shot inference and fine-tuning of small and medium TSFMs (Chronos-2 ~120M, TTM, TimesFM ~200M with care). Larger continued pretraining belongs on Vega (PROPOSAL §7).
+
+### D-012 | 2026-12-18 | data: calendar is computed, then validated
+- **Decision:** Slovenian public holidays and work-free days are computed from law (ZPDPD rules, Easter algorithm, the 2013–2016 exception for 2 January) and cross-checked against the official OPSI list.
+- **Result:** 416 work-free days for 2000–2027 are identical. School holidays come from OpenHolidays (2019→, east/west winter-break split).
+- **Rationale:** The calendar is a known-future covariate and must extend beyond any published list.

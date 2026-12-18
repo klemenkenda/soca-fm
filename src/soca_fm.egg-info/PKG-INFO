@@ -1,0 +1,22 @@
+Metadata-Version: 2.4
+Name: soca-fm
+Version: 0.1.0
+Summary: Downloaders for Slovenian time series (meteo, hydro, air, energy, economy, satellite) for time-series foundation model training
+Requires-Python: >=3.10
+Requires-Dist: requests>=2.31
+Requires-Dist: pandas>=2.0
+Requires-Dist: numpy
+Provides-Extra: parquet
+Requires-Dist: pyarrow>=14; extra == "parquet"
+Provides-Extra: cds
+Requires-Dist: cdsapi>=0.7.2; extra == "cds"
+Requires-Dist: xarray; extra == "cds"
+Requires-Dist: netCDF4; extra == "cds"
+Provides-Extra: marine
+Requires-Dist: copernicusmarine>=2; extra == "marine"
+Provides-Extra: all
+Requires-Dist: pyarrow>=14; extra == "all"
+Requires-Dist: cdsapi>=0.7.2; extra == "all"
+Requires-Dist: xarray; extra == "all"
+Requires-Dist: netCDF4; extra == "all"
+Requires-Dist: copernicusmarine>=2; extra == "all"

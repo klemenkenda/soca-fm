@@ -60,10 +60,8 @@ def list_stations(sess, kind: str) -> pd.DataFrame:
     for val, label in _options(r.text, "p_vodotok"):
         rr = sess.get(url, params={"p_vodotok": val}, timeout=60)
         rr.encoding = rr.apparent_encoding or "utf-8"
-        years = [int(y) for y, _ in _options(rr.text, "p_od_leto") if y.isdigit()]
         for sifra, sname in _options(rr.text, "p_postaja"):
-            rows.append({"sifra": sifra, "station_name": sname, "water_body": label, "kind": kind,
-                         "first_year": min(years, default=None), "last_year": max(years, default=None)})
+            rows.append({"sifra": sifra, "station_name": sname, "water_body": label, "kind": kind})
     return pd.DataFrame(rows).drop_duplicates("sifra")
 
 

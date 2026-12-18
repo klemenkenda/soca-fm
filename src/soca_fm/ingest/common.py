@@ -10,7 +10,7 @@ plus one ``series.jsonl`` metadata file per source with one JSON record per
 ``series_id`` (source, variable, unit, freq, lat/lon or region, description...).
 
 Files land in ``<DATA_DIR>/raw/<source>/``.  DATA_DIR defaults to ``./data``
-and can be overridden with the ``SITSFM_DATA_DIR`` environment variable.
+and can be overridden with the ``SOCA_FM_DATA_DIR`` environment variable.
 Parquet is used when ``pyarrow`` is installed, otherwise gzipped CSV.
 
 Downloads are resumable: ``already_done()`` lets a source skip chunks whose
@@ -33,14 +33,14 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-DATA_DIR = Path(os.environ.get("SITSFM_DATA_DIR", PROJECT_ROOT / "data"))
+DATA_DIR = Path(os.environ.get("SOCA_FM_DATA_DIR", PROJECT_ROOT / "data"))
 RAW_DIR = DATA_DIR / "raw"
 CACHE_DIR = DATA_DIR / "_cache"
 SECRETS_FILE = PROJECT_ROOT / "configs" / "secrets.env"
 
-USER_AGENT = "sitsfm-ingest/0.1 (research time-series downloader)"
+USER_AGENT = "soca-fm-ingest/0.1 (research time-series downloader)"
 
-log = logging.getLogger("sitsfm.ingest")
+log = logging.getLogger("soca_fm.ingest")
 
 try:  # optional parquet support
     import pyarrow  # noqa: F401

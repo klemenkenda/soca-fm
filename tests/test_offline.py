@@ -1,0 +1,87 @@
+"""Offline unit tests: parsers, calendar, period codes, geography helpers."""
+import datetime as dt
+
+import pandas as pd
+import pytest
+
+from soca_fm.ingest import arso_meteo, calendar_si, cli, entsoe, energy_charts
+from soca_fm.ingest.common import chunk_dates, jsonstat_frame, parse_period, tidy
+
+
+def test_all_sources_register():
+    mods = cli.discover()
+    for name, m in mods.items():
+        for attr in ("NAME", "DOMAIN", "DESCRIPTION", "AUTH", "add_arguments", "run"):
+            assert hasattr(m, attr), f"{name} lacks {attr}"
+    assert {"arso_meteo", "arso_hydro", "eea_aq", "open_meteo", "calendar"} <= set(mods)
+
+
+@pytest.mark.parametrize("code,expected", [
+    ("2000M01", "2000-01-01"), ("2026-W40", "2026-09-28"), ("2025Q3", "2025-07-01"),
+    ("2024-07", "2024-07-01"), ("2019", "2019-01-01"), ("2001M02 (provisional data)", "2001-02-01"),
+])
+def test_parse_period(code, expected):
+    assert str(parse_period(code).date()) == expected
+
+
+def test_chunk_dates_cover_range():
+    chunks = list(chunk_dates(dt.date(2024, 1, 1), dt.date(2024, 3, 5), 31))
+    assert chunks[0][0] == dt.date(2024, 1, 1) and chunks[-1][1] == dt.date(2024, 3, 5)
+    assert all((b - a).days < 31 for a, b in chunks)
+
+
+def test_easter_and_holidays():
+    assert calendar_si.easter(2024) == dt.date(2024, 3, 31)
+    assert calendar_si.easter(2025) == dt.date(2025, 4, 20)
+    wf = {d for d, _, w in calendar_si.holidays(2015) if w}
+    assert dt.date(2015, 1, 2) not in wf          # not work-free 2013–2016
+    assert dt.date(2017, 1, 2) in {d for d, _, w in calendar_si.holidays(2017) if w}
+
+
+def test_calendar_dst():
+    df = calendar_si.build(dt.date(2024, 3, 30), dt.date(2024, 4, 1))
+    dst = df[df.series_id == "cal:si:dst"].value.tolist()
+    assert dst == [0.0, 1.0, 1.0]
+
+
+def test_webmet_js_literal_and_time():
+    payload = ('<pujs><![CDATA[AcademaPUJS.set( { gen:"x(\'yyyy-MM-dd HH:mm\')", '
+               'params:{p0:{ pid:"2", name:"t2m", unit:"°C"}}, '
+               'points:{_1828:{_117812160:{p0:"11.9"}, _117812170:{p0:"12.0"}}}})]]></pujs>')
+    obj = arso_meteo.js_literal_to_obj(payload)
+    df = arso_meteo.parse_data(obj, "halfhourly")
+    # 117812160 min after 1800-01-01 = 2024-01-01 00:00 CET = 2023-12-31 23:00 UTC
+    assert df.timestamp.iloc[0] == pd.Timestamp("2023-12-31 23:00", tz="UTC")
+    assert set(df.series_id) == {"arso:meteo:halfhourly:1828:t2m"}
+
+
+def test_jsonstat_day_dimension():
+    js = {"id": ["MESEC", "DAN V MESECU"], "size": [1, 3], "role": {"time": ["MESEC"]},
+          "dimension": {"MESEC": {"category": {"index": {"2024M02": 0}}},
+                        "DAN V MESECU": {"category": {"index": {"0": 0, "1": 1, "30": 2}}}},
+          "value": [100, 5, 7]}
+    df, _ = jsonstat_frame(js, "sistat:X", day_dim="DAN V MESECU")
+    assert df.timestamp.tolist() == [pd.Timestamp("2024-02-01")]   # total & 30 Feb dropped
+
+
+def test_entsoe_xml():
+    xml = """<?xml version="1.0"?><GL_MarketDocument xmlns="urn:iec62325.351:tc57wg16:451-6:generationloaddocument:3:0">
+    <TimeSeries><MktPSRType><psrType>B16</psrType></MktPSRType><Period>
+    <timeInterval><start>2024-01-01T00:00Z</start><end>2024-01-01T02:00Z</end></timeInterval>
+    <resolution>PT60M</resolution><Point><position>1</position><quantity>5</quantity></Point>
+    <Point><position>2</position><quantity>7</quantity></Point></Period></TimeSeries></GL_MarketDocument>"""
+    df = entsoe.parse_xml(xml, "generation")
+    assert df.series_id.unique().tolist() == ["entsoe:si:generation:solar"]
+    assert df.timestamp.iloc[1] == pd.Timestamp("2024-01-01 01:00", tz="UTC")
+
+
+def test_energy_charts_parse():
+    js = {"unix_seconds": [0, 3600], "production_types": [{"name": "Hydro Run-of-River", "data": [1, 2]}]}
+    df = energy_charts.parse("public_power", js)
+    assert df.series_id.iloc[0] == "ec:si:public_power:hydro_run_of_river"
+
+
+def test_tidy():
+    w = pd.DataFrame({"st": ["a", "a"], "t": ["2024-01-01", "2024-01-02"], "x": [1, 2], "y": [3, 4]})
+    out = tidy(w, "st", "t", ["x", "y"], "p")
+    assert set(out.series_id) == {"p:a:x", "p:a:y"} and len(out) == 4

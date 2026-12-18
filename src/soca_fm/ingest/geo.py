@@ -148,8 +148,8 @@ def grid_points(step_deg: float = 0.25) -> list[Point]:
 
 
 def resolve_points(spec: str) -> list[Point]:
-    """CLI helper. spec ∈ {'towns', 'regions', 'grid:0.25', 'all'} or
-    comma-separated combination."""
+    """CLI helper. spec ∈ {'towns', 'regions', 'grid:0.25', 'all', '<town id>',
+    '<NUTS3 id>'} or a comma-separated combination."""
     out: list[Point] = []
     for part in spec.split(","):
         part = part.strip()
@@ -162,6 +162,10 @@ def resolve_points(spec: str) -> list[Point]:
             out += grid_points(step)
         elif part == "all":
             out += TOWNS + region_centroids() + grid_points(0.25)
+        elif part in {t.id for t in TOWNS}:
+            out += [t for t in TOWNS if t.id == part]
+        elif part.startswith("SI0"):
+            out += [c for c in region_centroids() if c.id == part]
         else:
-            raise ValueError(f"unknown point set {part!r}")
+            raise ValueError(f"unknown point set {part!r} (towns|regions|grid[:step]|all|<town id>|<NUTS3 id>)")
     return out

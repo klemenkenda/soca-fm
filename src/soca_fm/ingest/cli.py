@@ -1,6 +1,6 @@
-"""Command-line entry point: ``python -m sitsfm.ingest <source> [options]``.
+"""Command-line entry point: ``python -m soca_fm.ingest <source> [options]``.
 
-``python -m sitsfm.ingest list`` shows all sources, domains and auth requirements.
+``python -m soca_fm.ingest list`` shows all sources, domains and auth requirements.
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ def discover() -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     mods = discover()
-    p = argparse.ArgumentParser(prog="python -m sitsfm.ingest", description=__doc__,
+    p = argparse.ArgumentParser(prog="python -m soca_fm.ingest", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("-v", "--verbose", action="store_true")
     sub = p.add_subparsers(dest="source", required=True)

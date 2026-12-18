@@ -9,5 +9,5 @@ A source module defines::
     add_arguments(parser) -> None
     run(args) -> None
 
-Run with ``python -m sitsfm.ingest <source> [options]``; ``list`` shows all.
+Run with ``python -m soca_fm.ingest <source> [options]``; ``list`` shows all.
 """

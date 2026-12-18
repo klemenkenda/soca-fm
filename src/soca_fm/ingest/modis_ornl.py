@@ -1,0 +1,84 @@
+"""MODIS / VIIRS land products at points — ORNL DAAC MODIS Web Service, no auth.
+
+  https://modis.ornl.gov/rst/api/v1/<product>/subset?latitude=&longitude=&band=&startDate=A2024001&endDate=..
+     &kmAboveBelow=0&kmLeftRight=0     (Accept: application/json; keep ≤10 dates per request)
+Products (46 available, list: /rst/api/v1/products): NDVI/EVI (MOD13Q1, 250 m, 16-day),
+LST (MOD11A2, 1 km, 8-day), LAI/FPAR (MOD15A2H), ET (MOD16A2GF), GPP (MOD17A2H),
+VIIRS NDVI (VNP13A1), SMAP soil moisture (SPL3SMP_E). Raw integer values are stored;
+the per-band scale factor is recorded in series metadata.
+Daily MOD11A1 / MOD10A1 (snow) are not in this service → AppEEARS (Earthdata login).
+"""
+from __future__ import annotations
+
+import datetime as dt
+import logging
+
+import pandas as pd
+
+from .common import (RateLimiter, already_done, get_session, save_frame, write_series_meta)
+from .geo import resolve_points
+
+NAME = "modis_ornl"
+DOMAIN = "satellite"
+DESCRIPTION = "MODIS/VIIRS point series (NDVI, EVI, LST, LAI, ET, GPP) via ORNL DAAC web service (2000→)"
+AUTH = None
+
+API = "https://modis.ornl.gov/rst/api/v1"
+DEFAULT = {
+    "MOD13Q1": ["250m_16_days_NDVI", "250m_16_days_EVI"],
+    "MOD11A2": ["LST_Day_1km", "LST_Night_1km"],
+    "MOD15A2H": ["Lai_500m", "Fpar_500m"],
+    "MOD16A2GF": ["ET_500m"],
+    "MOD17A2H": ["Gpp_500m"],
+}
+log = logging.getLogger(__name__)
+
+
+def dates(sess, product: str, lat: float, lon: float) -> list[str]:
+    r = sess.get(f"{API}/{product}/dates", params={"latitude": lat, "longitude": lon},
+                 headers={"Accept": "application/json"}, timeout=60)
+    r.raise_for_status()
+    return [d["modis_date"] for d in r.json()["dates"]]
+
+
+def subset(sess, product, band, lat, lon, d0, d1) -> dict:
+    r = sess.get(f"{API}/{product}/subset", params={
+        "latitude": lat, "longitude": lon, "band": band, "startDate": d0, "endDate": d1,
+        "kmAboveBelow": 0, "kmLeftRight": 0}, headers={"Accept": "application/json"}, timeout=120)
+    r.raise_for_status()
+    return r.json()
+
+
+def add_arguments(p):
+    p.add_argument("--products", default=",".join(DEFAULT))
+    p.add_argument("--points", default="towns,regions")
+    p.add_argument("--from-year", type=int, default=2000)
+    p.add_argument("--force", action="store_true")
+
+
+def run(args):
+    sess, lim = get_session(), RateLimiter(0.5)
+    for pt in resolve_points(args.points):
+        for product in args.products.split(","):
+            name = f"{product}_{pt.id}"
+            if already_done(NAME, name) and not args.force:
+                continue
+            with lim:
+                all_dates = [d for d in dates(sess, product, pt.lat, pt.lon)
+                             if int(d[1:5]) >= args.from_year]
+            rows, meta = [], {}
+            for band in DEFAULT.get(product, []):
+                for i in range(0, len(all_dates), 10):
+                    chunk = all_dates[i:i + 10]
+                    with lim:
+                        js = subset(sess, product, band, pt.lat, pt.lon, chunk[0], chunk[-1])
+                    sid = f"modis:{product}:{pt.id}:{band}"
+                    meta[sid] = {"scale": js.get("scale"), "unit": js.get("units")}
+                    for s in js.get("subset", []):
+                        rows.append((sid, s["calendar_date"], s["data"][0] if s["data"] else None))
+            df = pd.DataFrame(rows, columns=["series_id", "timestamp", "value"])
+            save_frame(df, NAME, name)
+            write_series_meta(NAME, [
+                {"series_id": sid, "domain": DOMAIN, "product": product, "point_id": pt.id,
+                 "point_name": pt.name, "lat": pt.lat, "lon": pt.lon, "band": sid.split(":")[-1],
+                 "raw_integer": True, **m} for sid, m in meta.items()])
