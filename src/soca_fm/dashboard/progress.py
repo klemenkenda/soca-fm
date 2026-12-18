@@ -24,6 +24,12 @@ def _norm(cmd: str) -> str:
     return " ".join(cmd.split())
 
 
+def _has_data(source: str) -> bool:
+    """The source's raw folder holds saved series (it ran at some point, maybe by hand)."""
+    d = DATA_DIR / "raw" / source
+    return d.is_dir() and any(f.suffix in (".parquet", ".gz", ".csv") for f in d.iterdir())
+
+
 _MODS: dict = {}
 
 
@@ -153,6 +159,10 @@ class Planner:
         now = time.time()
         running = {_norm(p["command"]): p for p in processes if p["kind"] == "download"}
         managers = [_norm(p["command"]) for p in processes if p["kind"] == "lane manager"]
+        # commands that a live lane will still run; None = lane lists unknown (older collector)
+        lane_cmds = None
+        if any("lane_commands" in p for p in processes):
+            lane_cmds = {c for p in processes for c in p.get("lane_commands", [])}
         lanes = lane_logs()
         limits = log_limits()
         by_source: dict[str, dict] = {}
@@ -197,12 +207,15 @@ class Planner:
                 it["eta_hours"] = (left / rate) if rate and rate > 0 and left > 0 else None
             if live:
                 it["state"], it["pid"], it["started"] = "running", running[live]["pid"], running[live]["started"]
+                it["running_command"] = live
             elif state:
                 it["state"] = state
             elif r and r[1] and r[0] + it["open"] >= r[1]:
                 it["state"] = "complete"     # only still-open periods (current year, last days) remain
             elif r:
                 it["state"] = "incomplete"
+            elif exit_code is None and _has_data(it["source"]):
+                it["state"], it["note"] = "finished", "ran outside its lane (data on disk)"
             else:
                 it["state"] = "finished" if exit_code == 0 else ("failed" if exit_code else "not run")
             items.append(it)
@@ -214,7 +227,8 @@ class Planner:
                 for c in cmds:
                     n = _norm(c)
                     ex = info["exits"].get(n) if info else None
-                    queued = alive and ex is None and running_as(n) is None
+                    queued = (alive and ex is None and running_as(n) is None
+                              and (lane_cmds is None or n in lane_cmds))
                     add(c, prof, lane, "queued" if queued else None, ex)
         for cmd, p in running.items():   # downloads started outside the profiles (gee, pollers, …)
             if cmd not in seen:
@@ -276,8 +290,9 @@ class Planner:
             it["log"] = logname
             it["recent"] = [re.sub(r"https?://\S+", "<url>", _sanitize(l))[:220] for l in mine[-6:]]
         for it in items:   # pollers loop forever: no 'remaining'
-            if "--loop" in it["command"]:
-                it["state"] = "live" if it["command"] in running else it["state"]
+            cmd_live = it.get("running_command") or it["command"]
+            if "--loop" in cmd_live or "--repeat-minutes" in cmd_live:
+                it["state"] = "live" if cmd_live in running else it["state"]
                 it.pop("eta_hours", None)
         try:
             SAMPLES.parent.mkdir(parents=True, exist_ok=True)

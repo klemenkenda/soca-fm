@@ -35,6 +35,7 @@ import datetime as dt
 import io
 import logging
 import re
+import time
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -214,11 +215,19 @@ def run(args):
                 p = {**params, "securityToken": token,
                      "periodStart": f"{a:%Y%m%d}0000",
                      "periodEnd": f"{b + dt.timedelta(days=1):%Y%m%d}0000"}
-                try:
-                    with lim:
-                        r = sess.get(API, params=p, timeout=300)
-                except Exception as e:   # never log the request URL: it carries the token
-                    log.error("%s %s: %s", q, a, type(e).__name__)
+                r, err = None, None
+                for attempt in range(4):   # transient 5xx/599 from ENTSO-E: retry before giving up
+                    try:
+                        with lim:
+                            r = sess.get(API, params=p, timeout=300)
+                        err = None
+                    except Exception as e:   # never log the request URL: it carries the token
+                        r, err = None, type(e).__name__
+                    if r is not None and r.status_code < 500:
+                        break
+                    time.sleep(20 * (attempt + 1))
+                if r is None:
+                    log.error("%s %s: %s", q, a, err)
                     failed = True
                     continue
                 if r.status_code == 401:
