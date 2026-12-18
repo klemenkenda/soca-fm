@@ -1,0 +1,307 @@
+"use strict";
+// SOČA·FM sensor explorer: tree filter → map → site drawer (latest readings + chart).
+const $ = (s) => document.querySelector(s);
+const el = (tag, attrs = {}, text) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) if (v != null) e.setAttribute(k, v);
+  if (text != null) e.textContent = text;
+  return e;
+};
+const PALETTES = {
+  dark: ["#8b5cf6", "#22d3ee", "#34d399", "#fbbf24", "#f472b6", "#60a5fa", "#a3e635", "#fb7185", "#c084fc", "#2dd4bf", "#f97316", "#94a3b8"],
+  light: ["#7c3aed", "#0891b2", "#059669", "#d97706", "#db2777", "#2563eb", "#65a30d", "#e11d48", "#9333ea", "#0d9488", "#ea580c", "#64748b"],
+};
+const CAT_ORDER = ["In-situ sensors", "Published datasets", "Satellite", "Models & reanalysis", "National & statistics"];
+const theme = () => (document.documentElement.dataset.theme === "light" ? "light" : "dark");
+const fmtInt = (n) => (n == null ? "—" : Math.round(n).toLocaleString("en-US"));
+function fmtVal(v) {
+  if (v == null || Number.isNaN(v)) return "—";
+  const a = Math.abs(v);
+  if (a !== 0 && (a < 0.001 || a >= 1e6)) return v.toExponential(2);
+  return v.toLocaleString("en-US", { maximumSignificantDigits: 4 });
+}
+function ago(iso) {
+  if (!iso) return "—";
+  const m = (Date.now() - new Date(iso).getTime()) / 60000;
+  if (m < 1) return "just now";
+  if (m < 60) return Math.round(m) + " min ago";
+  if (m < 48 * 60) return Math.round(m / 60) + " h ago";
+  if (m < 60 * 24 * 400) return Math.round(m / 1440) + " d ago";
+  return new Date(iso).toISOString().slice(0, 10);
+}
+
+const S = { sites: [], byId: {}, checked: new Set(), open: new Set(["In-situ sensors"]), search: "",
+            domainColor: {}, site: null, seriesId: null, range: 365, markers: {}, chart: null };
+const leafKey = (s, g) => [s.category, s.domain, s.source, g].join("|");
+
+// ------------------------------------------------------------------ map
+const map = L.map("map", { preferCanvas: true, zoomControl: true, attributionControl: true }).setView([46.12, 14.82], 8);
+let tiles;
+function setTiles() {
+  if (tiles) map.removeLayer(tiles);
+  tiles = L.tileLayer(`https://{s}.basemaps.cartocdn.com/${theme() === "light" ? "light_all" : "dark_all"}/{z}/{x}/{y}{r}.png`, {
+    maxZoom: 19, subdomains: "abcd",
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+  }).addTo(map);
+}
+setTiles();
+const layer = L.layerGroup().addTo(map);
+const renderer = L.canvas({ padding: 0.3 });
+
+function markerStyle(s, selected) {
+  const c = S.domainColor[s.domain] || "#94a3b8";
+  const model = s.category === "Models & reanalysis", sat = s.category === "Satellite";
+  return { renderer, radius: selected ? 9 : sat ? 7 : model ? 5 : 4.5, color: selected ? (theme() === "light" ? "#0f172a" : "#fff") : c,
+           weight: selected ? 3 : model || sat ? 2 : 1, fillColor: c, fillOpacity: model || sat ? 0.15 : 0.85, opacity: 0.95 };
+}
+
+function visible(s) {
+  if (S.search && !(`${s.name} ${s.source} ${s.id}`.toLowerCase().includes(S.search))) return false;
+  return s.groups.some((g) => S.checked.has(leafKey(s, g)));
+}
+
+function drawMap() {
+  layer.clearLayers();
+  S.markers = {};
+  let onMap = 0;
+  const nomap = [];
+  for (const s of S.sites) {
+    if (!visible(s)) continue;
+    if (s.lat == null || s.lon == null) { nomap.push(s); continue; }
+    const m = L.circleMarker([s.lat, s.lon], markerStyle(s, S.site?.id === s.id));
+    m.bindTooltip(`<b>${esc(s.name)}</b><br><span style="opacity:.7">${esc(s.source)} · ${s.n} series</span>`,
+                  { className: "site-tip", direction: "top", offset: [0, -6] });
+    m.on("click", () => openSite(s.id));
+    m.addTo(layer);
+    S.markers[s.id] = m;
+    onMap++;
+  }
+  $("#shown").textContent = `${fmtInt(onMap)} on map`;
+  const ul = $("#nomap"); ul.textContent = "";
+  nomap.sort((a, b) => a.source.localeCompare(b.source) || a.name.localeCompare(b.name)).slice(0, 400).forEach((s) => {
+    const li = el("li"); li.append(el("span", {}, s.name), el("span", { class: "muted" }, s.source));
+    li.addEventListener("click", () => openSite(s.id)); ul.append(li);
+  });
+  $("#nomap-n").textContent = `(${fmtInt(nomap.length)})`;
+}
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function drawLegend() {
+  const L_ = $("#legend"); L_.textContent = "";
+  Object.entries(S.domainColor).forEach(([d, c]) => {
+    const sp = el("span"); const sw = el("i", { class: "sw" }); sw.style.background = c; sw.style.color = c;
+    sp.append(sw, d.replace("_", " ")); L_.append(sp);
+  });
+  const hint = el("span"); hint.textContent = "● sensor  ○ model / satellite"; L_.append(hint);
+}
+
+// ------------------------------------------------------------------ tree
+function buildTree() {
+  const root = {};
+  for (const s of S.sites) for (const g of s.groups) {
+    const path = [s.category, s.domain, s.source, g];
+    let n = root;
+    path.forEach((p, i) => {
+      n[p] = n[p] || { _sites: new Set(), _key: path.slice(0, i + 1).join("|") };
+      n[p]._sites.add(s.id);
+      n = n[p];
+    });
+  }
+  return root;
+}
+function leavesUnder(key) {
+  const out = [];
+  for (const s of S.sites) for (const g of s.groups) { const k = leafKey(s, g); if (k === key || k.startsWith(key + "|")) out.push(k); }
+  return out;
+}
+function drawTree() {
+  const tree = buildTree();
+  const box = $("#tree"); box.textContent = "";
+  const render = (node, lvl) => {
+    const ul = el("ul");
+    const keys = Object.keys(node).filter((k) => !k.startsWith("_"));
+    keys.sort((a, b) => lvl === 0 ? CAT_ORDER.indexOf(a) - CAT_ORDER.indexOf(b) : node[b]._sites.size - node[a]._sites.size || a.localeCompare(b));
+    for (const k of keys) {
+      const n = node[k], key = n._key, isLeaf = lvl === 3;
+      const li = el("li", { class: "lvl" + lvl, role: "treeitem" });
+      const row = el("div", { class: "node" });
+      const tw = el("span", { class: "tw" + (isLeaf ? " leaf" : "") + (S.open.has(key) ? " open" : "") }, "›");
+      const leaves = leavesUnder(key);
+      const on = leaves.filter((x) => S.checked.has(x)).length;
+      const cb = el("input", { type: "checkbox" });
+      cb.checked = on === leaves.length; cb.indeterminate = on > 0 && on < leaves.length;
+      cb.addEventListener("change", () => { leaves.forEach((x) => cb.checked ? S.checked.add(x) : S.checked.delete(x)); saveFilter(); drawTree(); drawMap(); });
+      row.append(tw, cb);
+      if (lvl === 1) { const sw = el("i", { class: "sw" }); sw.style.background = S.domainColor[k]; row.append(sw); }
+      const lbl = el("span", { class: "lbl", title: k }, lvl === 1 ? k.replace("_", " ") : k);
+      row.append(lbl, el("span", { class: "cnt" }, fmtInt(n._sites.size)));
+      const toggle = () => { if (isLeaf) return; S.open.has(key) ? S.open.delete(key) : S.open.add(key); drawTree(); };
+      tw.addEventListener("click", toggle); lbl.addEventListener("click", toggle);
+      li.append(row);
+      if (!isLeaf && S.open.has(key)) li.append(render(n, lvl + 1));
+      ul.append(li);
+    }
+    return ul;
+  };
+  box.append(render(tree, 0));
+}
+function saveFilter() { localStorage.setItem("soca-sensor-off", JSON.stringify(allLeaves().filter((k) => !S.checked.has(k)))); }
+const allLeaves = () => [...new Set(S.sites.flatMap((s) => s.groups.map((g) => leafKey(s, g))))];
+
+// ------------------------------------------------------------------ drawer
+async function openSite(id, seriesId) {
+  const s = S.byId[id];
+  const prev = S.site?.id;
+  S.site = s; $("#drawer").hidden = false;
+  if (prev && S.markers[prev]) S.markers[prev].setStyle(markerStyle(S.byId[prev], false));
+  if (S.markers[id]) { S.markers[id].setStyle(markerStyle(s, true)); S.markers[id].bringToFront(); }
+  if (s.lat != null && !map.getBounds().contains([s.lat, s.lon])) map.panTo([s.lat, s.lon]);
+  setTimeout(() => map.invalidateSize(), 50);
+  $("#site-head").innerHTML = `<h2 class="site-title">${esc(s.name)}</h2><p class="muted small">loading series…</p>`;
+  const d = await fetch(`/api/sensors/site?id=${encodeURIComponent(id)}`).then((r) => r.json());
+  if (S.site?.id !== id) return;   // user clicked elsewhere meanwhile
+  S.detail = d;
+  renderSite(d);
+  const pick = seriesId && d.series.find((x) => x.id === seriesId) ? seriesId
+    : (d.series.find((x) => x.latest_value != null) || d.series[0])?.id;
+  if (pick && (S.seriesId !== pick || prev !== id)) selectSeries(pick);
+  location.hash = `site=${encodeURIComponent(id)}` + (pick ? `&s=${encodeURIComponent(pick)}` : "");
+}
+
+function renderSite(d) {
+  const facts = [d.source, d.category, d.domain.replace("_", " ")];
+  if (d.lat != null) facts.push(`${d.lat.toFixed(4)}, ${d.lon.toFixed(4)}`);
+  if (d.elevation != null) facts.push(`${Math.round(d.elevation)} m`);
+  Object.values(d.extra || {}).forEach((v) => facts.push(String(v)));
+  const head = $("#site-head"); head.textContent = "";
+  head.append(el("h2", { class: "site-title" }, d.name));
+  const f = el("div", { class: "site-facts" });
+  facts.forEach((t, i) => { const p = el("span", { class: "pill" }); if (i === 0) { const sw = el("i", { class: "sw" }); sw.style.background = S.domainColor[d.domain]; p.append(sw); } p.append(t); f.append(p); });
+  head.append(f);
+  $("#series-n").textContent = `(${d.series.length})`;
+  drawSeriesList();
+}
+
+function drawSeriesList() {
+  const d = S.detail; if (!d) return;
+  const q = $("#series-filter").value.trim().toLowerCase();
+  const box = $("#series"); box.textContent = "";
+  d.series.filter((x) => !q || `${x.variable} ${x.group} ${x.id} ${x.statistic}`.toLowerCase().includes(q)).slice(0, 500).forEach((x) => {
+    const r = el("div", { class: "srow" + (x.id === S.seriesId ? " on" : ""), title: x.id });
+    const stale = x.latest_time && (Date.now() - new Date(x.latest_time).getTime()) > 3 * 864e5;
+    r.append(el("div", { class: "var" }, x.variable + (x.statistic && !x.variable.includes(x.statistic) ? ` · ${x.statistic}` : "")),
+             el("div", { class: "val" }, x.latest_value != null ? `${fmtVal(x.latest_value)} ${x.unit || ""}` : "—"),
+             el("div", { class: "grp" }, [x.group, x.freq].filter(Boolean).join(" · ")),
+             el("div", { class: "when" + (stale ? " stale" : "") }, x.latest_time ? ago(x.latest_time) : "no data"));
+    r.addEventListener("click", () => selectSeries(x.id));
+    box.append(r);
+  });
+}
+
+// ------------------------------------------------------------------ chart
+async function selectSeries(id) {
+  S.seriesId = id;
+  drawSeriesList();
+  const x = S.detail?.series.find((v) => v.id === id);
+  if (S.site) location.hash = `site=${encodeURIComponent(S.site.id)}&s=${encodeURIComponent(id)}`;
+  $("#chart-title").textContent = x ? `${x.variable}${x.unit ? " [" + x.unit + "]" : ""}` : id;
+  await loadChart();
+}
+
+async function loadChart() {
+  const id = S.seriesId; if (!id) return;
+  const x = S.detail?.series.find((v) => v.id === id);
+  const lastIso = x?.last || x?.latest_time;
+  const end = lastIso ? new Date(lastIso.endsWith("Z") || lastIso.includes("+") ? lastIso : lastIso + "Z") : new Date();
+  const qs = new URLSearchParams({ id, max: String(Math.min(4000, Math.max(600, $("#chart").clientWidth * 2))) });
+  if (S.range) qs.set("start", new Date(end.getTime() - S.range * 864e5).toISOString().slice(0, 19));
+  const d = await fetch(`/api/sensors/series?${qs}`).then((r) => r.json());
+  if (S.seriesId !== id) return;
+  $("#chart-sub").textContent = d.n ? ` · ${fmtInt(d.n)} readings` + (d.aggregated ? ` · shown as ${Math.round(d.bucket_s / 3600 * 10) / 10} h means with min–max band` : "") : "";
+  drawChart(d, x);
+}
+
+function drawChart(d, meta) {
+  const box = $("#chart");
+  if (S.chart) { S.chart.destroy(); S.chart = null; }
+  box.textContent = "";
+  if (!d.t?.length) { box.append(el("div", { class: "empty muted" }, "No readings in this range.")); return; }
+  const dark = theme() === "dark";
+  const c = dark ? "#22d3ee" : "#0891b2", band = dark ? "rgba(139,92,246,.22)" : "rgba(124,58,237,.16)";
+  const axis = { stroke: dark ? "#8b90a3" : "#5b6478", grid: { stroke: dark ? "rgba(255,255,255,.06)" : "rgba(15,23,42,.07)" },
+                 ticks: { stroke: dark ? "rgba(255,255,255,.1)" : "rgba(15,23,42,.12)" }, font: "11px JetBrains Mono, monospace" };
+  const unit = meta?.unit || "";
+  const series = [{}, { label: meta?.variable || "value", stroke: c, width: 1.6, points: { show: d.t.length < 120 },
+                         value: (u, v) => v == null ? "—" : `${fmtVal(v)} ${unit}` }];
+  const data = [d.t, d.v];
+  let bands;
+  if (d.aggregated) {
+    series.push({ label: "min", stroke: "transparent", value: (u, v) => fmtVal(v) }, { label: "max", stroke: "transparent", value: (u, v) => fmtVal(v) });
+    data.push(d.lo, d.hi);
+    bands = [{ series: [3, 2], fill: band }];
+  }
+  const opts = { width: box.clientWidth, height: 260, series, bands, cursor: { drag: { x: true, y: false } },
+                 axes: [{ ...axis }, { ...axis, size: 60, values: (u, vals) => vals.map(fmtVal) }],
+                 scales: { x: { time: true } }, legend: { live: true } };
+  S.chart = new uPlot(opts, data, box);
+}
+
+// ------------------------------------------------------------------ boot & refresh
+async function loadSites(first) {
+  const sites = await fetch("/api/sensors/sites").then((r) => r.json());
+  S.sites = sites.sort((a, b) => a.name.localeCompare(b.name));
+  S.byId = Object.fromEntries(S.sites.map((s) => [s.id, s]));
+  const domains = [...new Set(S.sites.map((s) => s.domain))].sort();
+  const pal = PALETTES[theme()];
+  S.domainColor = Object.fromEntries(domains.map((d, i) => [d, pal[i % pal.length]]));
+  if (first) {
+    const off = new Set(JSON.parse(localStorage.getItem("soca-sensor-off") || "null") ||
+      allLeaves().filter((k) => k.startsWith("Models") || k.startsWith("National")));
+    allLeaves().forEach((k) => { if (!off.has(k)) S.checked.add(k); });
+  } else {   // keep choices, switch on leaves that are new since the last load
+    const known = new Set(JSON.parse(localStorage.getItem("soca-sensor-known") || "[]"));
+    allLeaves().forEach((k) => { if (!known.has(k)) S.checked.add(k); });
+  }
+  localStorage.setItem("soca-sensor-known", JSON.stringify(allLeaves()));
+  const n = S.sites.reduce((a, s) => a + s.n, 0);
+  $("#updated").textContent = `${fmtInt(S.sites.length)} sites · ${fmtInt(n)} series`;
+  drawTree(); drawMap(); drawLegend();
+}
+
+async function refreshOpen() {   // new data keeps arriving: refresh the open site and chart
+  if (!S.site) return;
+  const d = await fetch(`/api/sensors/site?id=${encodeURIComponent(S.site.id)}`).then((r) => r.json()).catch(() => null);
+  if (!d || S.site?.id !== d.id) return;
+  S.detail = d; drawSeriesList();
+  if (S.seriesId) loadChart();
+}
+
+$("#search").addEventListener("input", (e) => { S.search = e.target.value.trim().toLowerCase(); drawMap(); });
+$("#series-filter").addEventListener("input", drawSeriesList);
+$("#all-on").addEventListener("click", () => { allLeaves().forEach((k) => S.checked.add(k)); saveFilter(); drawTree(); drawMap(); });
+$("#all-off").addEventListener("click", () => { S.checked.clear(); saveFilter(); drawTree(); drawMap(); });
+$("#close").addEventListener("click", () => {
+  $("#drawer").hidden = true; if (S.site && S.markers[S.site.id]) S.markers[S.site.id].setStyle(markerStyle(S.site, false));
+  S.site = null; S.seriesId = null; history.replaceState(null, "", location.pathname); setTimeout(() => map.invalidateSize(), 50);
+});
+document.querySelectorAll("#ranges button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll("#ranges button").forEach((x) => x.classList.toggle("on", x === b));
+  S.range = +b.dataset.r; loadChart();
+}));
+$("#theme").addEventListener("click", () => {
+  const next = theme() === "light" ? "dark" : "light";
+  document.documentElement.dataset.theme = next; localStorage.setItem("soca-theme", next);
+  setTiles();
+  const pal = PALETTES[next];
+  Object.keys(S.domainColor).forEach((d, i) => (S.domainColor[d] = pal[i % pal.length]));
+  drawTree(); drawMap(); drawLegend(); if (S.detail) renderSite(S.detail); if (S.seriesId) loadChart();
+});
+let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => S.seriesId && loadChart(), 250); });
+
+(async () => {
+  await loadSites(true);
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("site") && S.byId[h.get("site")]) openSite(h.get("site"), h.get("s"));
+  setInterval(refreshOpen, 60000);
+  setInterval(() => loadSites(false), 10 * 60000);
+})();

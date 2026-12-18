@@ -1,0 +1,92 @@
+/* Sensor explorer — full-height app layout on top of /style.css (theme variables, header) */
+body.app { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+body.app::before { display: none; }
+.top.slim { max-width: none; padding: 14px 24px; flex: none; border-bottom: 1px solid var(--line); }
+.top.slim .logo { width: 38px; height: 38px; }
+.top.slim h1 { font-size: 19px; }
+
+.explorer { flex: 1; min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr) auto; }
+.muted { color: var(--muted); }
+.small { font-size: 11.5px; }
+
+/* ---------------------------------------------------------------- sidebar + tree */
+.side { border-right: 1px solid var(--line); padding: 14px 12px; overflow: auto; background: var(--panel); }
+.side input[type=search], #series-filter {
+  width: 100%; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line-strong);
+  background: var(--chip-bg); color: var(--fg); font: 13px var(--sans); outline: none;
+}
+.side input[type=search]:focus, #series-filter:focus { border-color: var(--violet); }
+.side-actions { display: flex; gap: 6px; align-items: center; margin: 10px 0 8px; }
+.side-actions button { padding: 4px 10px; font-size: 11.5px; }
+.side-actions .muted { margin-left: auto; font-size: 11.5px; }
+.tree ul { list-style: none; margin: 0; padding: 0 0 0 14px; }
+.tree > ul { padding-left: 0; }
+.tree li { margin: 1px 0; }
+.node { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 8px; font-size: 12.5px; cursor: default; }
+.node:hover { background: var(--hover-row); }
+.node .tw { width: 14px; text-align: center; color: var(--dim); cursor: pointer; user-select: none; transition: transform .15s; flex: none; }
+.node .tw.open { transform: rotate(90deg); }
+.node .tw.leaf { visibility: hidden; }
+.node input { margin: 0; accent-color: var(--violet); cursor: pointer; }
+.node .lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.node .cnt { font: 11px var(--mono); color: var(--dim); }
+.node .sw { width: 8px; height: 8px; }
+.tree li.lvl0 > .node { font-weight: 600; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
+.nomap { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 10px; }
+.nomap h3 { font-size: 12px; margin: 0 0 2px; }
+.nomap ul { list-style: none; margin: 6px 0 0; padding: 0; max-height: 240px; overflow: auto; }
+.nomap li { padding: 4px 6px; border-radius: 8px; font-size: 12px; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
+.nomap li:hover { background: var(--hover-row); }
+
+/* ---------------------------------------------------------------- map */
+.mapwrap { position: relative; min-width: 0; }
+#map { position: absolute; inset: 0; background: var(--bg-2); }
+.leaflet-container { font-family: var(--sans); }
+.leaflet-tooltip.site-tip { background: var(--tip-bg); color: var(--fg); border: 1px solid var(--line-strong); border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.25); font-size: 12px; padding: 6px 10px; }
+.leaflet-tooltip.site-tip::before { display: none; }
+.leaflet-control-attribution { font-size: 10px; }
+:root[data-theme="dark"] .leaflet-control-attribution { background: rgba(13,15,22,.7) !important; color: var(--muted); }
+:root[data-theme="dark"] .leaflet-control-attribution a { color: var(--cyan); }
+:root[data-theme="dark"] .leaflet-bar a { background: #141722; color: var(--fg); border-color: var(--line-strong); }
+.legend-float { position: absolute; left: 12px; bottom: 22px; z-index: 500; padding: 8px 12px; border-radius: 12px;
+  background: var(--tip-bg); border: 1px solid var(--line-strong); font-size: 11.5px; display: flex; flex-wrap: wrap; gap: 4px 12px; max-width: 60%; }
+.legend-float span { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+
+/* ---------------------------------------------------------------- drawer */
+.drawer { width: min(560px, 46vw); border-left: 1px solid var(--line); background: var(--panel); overflow: auto; padding: 18px 20px 30px; position: relative; }
+.drawer[hidden] { display: none; }
+.drawer .close { position: absolute; right: 14px; top: 12px; width: 30px; height: 30px; padding: 0; font-size: 18px; line-height: 1; }
+.site-title { margin: 0 34px 2px 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+.site-facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 14px; }
+.site-facts .pill { font-size: 11px; }
+.chart-card { border: 1px solid var(--line); border-radius: 14px; padding: 12px 12px 6px; background: var(--chip-bg); margin-bottom: 16px; }
+.chart-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 6px; }
+.chart-top b { display: block; font-size: 13px; }
+.ranges { display: flex; gap: 4px; flex: none; }
+.ranges button { padding: 3px 8px; font-size: 11px; border-radius: 8px; }
+.ranges button.on { border-color: var(--violet); color: var(--violet); }
+#chart { min-height: 260px; position: relative; }
+#chart .empty { padding: 90px 0; text-align: center; }
+.series-h { font-size: 13px; margin: 6px 0 8px; }
+#series-filter { margin-bottom: 8px; }
+.series-list { display: flex; flex-direction: column; gap: 2px; }
+.srow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 8px 10px; border-radius: 10px; cursor: pointer; border: 1px solid transparent; }
+.srow:hover { background: var(--hover-row); }
+.srow.on { border-color: var(--violet); background: var(--hover-row); }
+.srow .var { font-weight: 600; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.srow .grp { font-size: 11px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.srow .val { text-align: right; font: 500 13px var(--mono); white-space: nowrap; }
+.srow .when { text-align: right; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.srow .when.stale { color: var(--amber); }
+.uplot { font-family: var(--mono); }
+.u-legend { font-size: 11px; color: var(--muted); }
+.u-select { background: rgba(139, 92, 246, .15); }
+
+@media (max-width: 1000px) {
+  .explorer { grid-template-columns: 1fr; grid-template-rows: auto 50vh auto; overflow: auto; }
+  body.app { overflow: auto; height: auto; }
+  .side { max-height: 40vh; border-right: 0; }
+  .mapwrap { min-height: 50vh; }
+  .drawer { width: auto; }
+}

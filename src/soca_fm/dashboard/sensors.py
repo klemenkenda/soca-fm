@@ -1,0 +1,254 @@
+"""Sensor explorer backend: sites on a map, their series, and readings straight from the archive.
+
+Sites are built from every source's series.jsonl (rebuilt when those change). A site is one
+place of one source (station, point, zone, counter); its series are the variables measured
+there. Readings are read from the archive's tidy Parquet tables, located through the
+dashboard inventory's per-file series sets, so new files are picked up at the next scan
+(staged poller snapshots included).
+"""
+from __future__ import annotations
+
+import json
+import logging
+import threading
+import time
+from pathlib import Path
+
+import pandas as pd
+
+from ..ingest.common import DATA_DIR
+
+RAW = DATA_DIR / "raw"
+log = logging.getLogger("soca_fm.dashboard.sensors")
+
+# top level of the tree: what kind of "sensor" a source is
+CATEGORY = {
+    "arso_hydro": "In-situ sensors", "arso_live": "In-situ sensors", "arso_meteo": "In-situ sensors",
+    "nap": "In-situ sensors", "eea_aq": "In-situ sensors", "traffic": "In-situ sensors",
+    "published": "Published datasets",
+    "copernicus_cds": "Models & reanalysis", "eobs": "Models & reanalysis", "nasa_power": "Models & reanalysis",
+    "open_meteo": "Models & reanalysis", "ecmwf_opendata": "Models & reanalysis",
+    "gee": "Satellite", "cdse_stats": "Satellite", "modis_ornl": "Satellite",
+}
+SITE_KEYS = ("station_id", "point_id", "station", "zone", "site", "station_code", "region")
+NAME_KEYS = ("station_name", "point_name", "zone_name", "region_name", "site_name", "name", "station_code")
+GROUP_KEYS = ("dataset", "product", "kind", "api", "table")
+VAR_KEYS = ("variable", "pollutant", "param", "band", "statistic")
+
+
+def _f(x):
+    try:
+        v = float(x)
+        return v if v == v else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _zone_coords() -> dict[str, tuple[float, float]]:
+    """NUTS3 region centroids and town points (ids as used by gee/cdse zones)."""
+    out = {}
+    try:
+        from ..ingest.geo import TOWNS, region_centroids
+        for p in list(region_centroids()) + list(TOWNS):
+            out[p.id] = (p.lat, p.lon)
+            if getattr(p, "name", None):
+                out.setdefault(p.name, (p.lat, p.lon))
+    except Exception as e:  # geo layers not cached yet
+        log.warning("zone coordinates unavailable: %s", e)
+    return out
+
+
+class SensorIndex:
+    def __init__(self, inventory=None):
+        self.inventory = inventory          # collect.Inventory (per-file series sets)
+        self.lock = threading.Lock()
+        self.sites: dict[str, dict] = {}
+        self.series: dict[str, dict] = {}   # series_id -> meta (+ site id)
+        self._sig = None
+        self._zones = None
+
+    # ------------------------------------------------------------------ catalogue
+    def _signature(self):
+        sig = []
+        for f in sorted(RAW.glob("*/series.jsonl")):
+            try:
+                st = f.stat()
+                sig.append((f.parent.name, st.st_size, st.st_mtime))
+            except OSError:
+                pass
+        return tuple(sig)
+
+    def refresh(self) -> None:
+        sig = self._signature()
+        if sig == self._sig:
+            return
+        with self.lock:
+            if sig == self._sig:
+                return
+            t0 = time.time()
+            if self._zones is None:
+                self._zones = _zone_coords()
+            sites, series = {}, {}
+            for src, _, _ in sig:
+                path = RAW / src / "series.jsonl"
+                try:
+                    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+                except OSError:
+                    continue
+                for line in lines:
+                    try:
+                        m = json.loads(line)
+                    except ValueError:
+                        continue
+                    sid = m.get("series_id")
+                    if not sid:
+                        continue
+                    key = next((str(m[k]) for k in SITE_KEYS if m.get(k) not in (None, "")), None) or "SI"
+                    site_id = f"{src}:{key}"
+                    s = sites.get(site_id)
+                    if s is None:
+                        lat, lon = _f(m.get("lat")), _f(m.get("lon"))
+                        if lat is None and self._zones:
+                            z = self._zones.get(key) or self._zones.get(str(m.get("zone_name") or ""))
+                            if z:
+                                lat, lon = z
+                        name = next((str(m[k]) for k in NAME_KEYS if m.get(k)), None) or key
+                        if key == "SI" and name == "SI":
+                            name = "Slovenia"
+                        cat = CATEGORY.get(src, "National & statistics")
+                        if lat is None and cat == "In-situ sensors":
+                            cat = "In-situ sensors"   # stays in the tree, just not on the map
+                        s = sites[site_id] = {
+                            "id": site_id, "name": name, "source": src, "category": cat,
+                            "domain": m.get("domain") or "other", "lat": lat, "lon": lon,
+                            "elevation": _f(m.get("elevation")), "groups": set(), "n": 0,
+                            "extra": {k: m[k] for k in ("water_body", "station_type", "road", "zone_type", "kind")
+                                      if m.get(k)},
+                        }
+                    grp = next((str(m[k]) for k in GROUP_KEYS if m.get(k)), None) or "all"
+                    s["groups"].add(grp)
+                    s["n"] += 1
+                    var = next((str(m[k]) for k in VAR_KEYS if m.get(k)), None) or sid.rsplit(":", 1)[-1]
+                    series[sid] = {"id": sid, "site": site_id, "group": grp, "variable": var,
+                                   "unit": m.get("unit") or "", "freq": m.get("freq") or "",
+                                   "description": m.get("description") or "",
+                                   "statistic": m.get("statistic") or ""}
+            for s in sites.values():
+                s["groups"] = sorted(s["groups"])
+            self.sites, self.series, self._sig = sites, series, sig
+            log.info("sensor index: %d sites, %d series (%.1f s)", len(sites), len(series), time.time() - t0)
+
+    def site_list(self) -> list[dict]:
+        self.refresh()
+        return [{k: s[k] for k in ("id", "name", "source", "category", "domain", "lat", "lon", "groups", "n")}
+                for s in self.sites.values()]
+
+    # ------------------------------------------------------------------ readings
+    def _files(self, source: str, ids: set[str]) -> list[tuple[str, tuple]]:
+        """(path, cache entry) of archive tables containing any of ids."""
+        inv = self.inventory
+        if inv is None:
+            return []
+        prefix = str(RAW / source) + ("\\" if "\\" in str(RAW) else "/")
+        out = []
+        for path, c in list(inv.cache.items()):
+            if path.startswith(prefix) and path.endswith(".parquet") and not ids.isdisjoint(c[5]):
+                out.append((path, c))
+        return out
+
+    @staticmethod
+    def _read(paths, ids, start=None, end=None) -> pd.DataFrame:
+        import pyarrow.parquet as pq
+        frames = []
+        flt = [("series_id", "in", list(ids))]
+        for p in paths:
+            try:
+                t = pq.read_table(p, columns=["series_id", "timestamp", "value"], filters=flt)
+            except Exception as e:   # file being written / schema without 'value'
+                log.debug("skip %s: %s", p, e)
+                continue
+            if t.num_rows:
+                frames.append(t.to_pandas())
+        if not frames:
+            return pd.DataFrame(columns=["series_id", "timestamp", "value"])
+        df = pd.concat(frames, ignore_index=True)
+        df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True, errors="coerce")
+        df["value"] = pd.to_numeric(df["value"], errors="coerce")
+        if start is not None:
+            df = df[df["timestamp"] >= start]
+        if end is not None:
+            df = df[df["timestamp"] <= end]
+        return df.dropna(subset=["timestamp"])
+
+    def site(self, site_id: str) -> dict | None:
+        self.refresh()
+        s = self.sites.get(site_id)
+        if not s:
+            return None
+        sers = [v for v in self.series.values() if v["site"] == site_id]
+        ids = {v["id"] for v in sers}
+        files = self._files(s["source"], ids)
+        # latest value per series: read only the file(s) with the newest data for it
+        newest: dict[str, tuple] = {}
+        span: dict[str, list] = {}
+        for path, c in files:
+            for sid in ids & c[5]:
+                if c[4] is not None and (sid not in newest or c[4] > newest[sid][1][4]):
+                    newest[sid] = (path, c)
+                lo, hi = span.get(sid, [None, None])
+                if c[3] is not None and (lo is None or c[3] < lo):
+                    lo = c[3]
+                if c[4] is not None and (hi is None or c[4] > hi):
+                    hi = c[4]
+                span[sid] = [lo, hi]
+        by_file: dict[str, set] = {}
+        for sid, (path, _) in newest.items():
+            by_file.setdefault(path, set()).add(sid)
+        latest = {}
+        for path, sids in by_file.items():
+            df = self._read([path], sids)
+            if df.empty:
+                continue
+            df = df.dropna(subset=["value"]).sort_values("timestamp").groupby("series_id").tail(1)
+            for r in df.itertuples():
+                latest[r.series_id] = (r.timestamp.isoformat(), float(r.value))
+        out = []
+        for v in sorted(sers, key=lambda v: (v["group"], v["variable"], v["id"])):
+            lt = latest.get(v["id"])
+            lo, hi = span.get(v["id"], [None, None])
+            out.append({**v, "latest_time": lt[0] if lt else None, "latest_value": lt[1] if lt else None,
+                        "first": str(lo)[:19] if lo is not None else None,
+                        "last": str(hi)[:19] if hi is not None else None})
+        return {**{k: s[k] for k in s if k != "groups"}, "groups": s["groups"], "series": out}
+
+    def readings(self, series_id: str, start: str | None = None, end: str | None = None,
+                 max_points: int = 2000) -> dict | None:
+        self.refresh()
+        meta = self.series.get(series_id)
+        if not meta:
+            return None
+        src = self.sites[meta["site"]]["source"]
+        a = pd.Timestamp(start, tz="UTC") if start else None
+        b = pd.Timestamp(end, tz="UTC") if end else None
+        files = [p for p, c in self._files(src, {series_id})
+                 if not ((a is not None and c[4] is not None and pd.Timestamp(c[4]).tz_localize(None) < a.tz_localize(None))
+                         or (b is not None and c[3] is not None and pd.Timestamp(c[3]).tz_localize(None) > b.tz_localize(None)))]
+        df = self._read(files, {series_id}, a, b)
+        df = df.drop_duplicates("timestamp", keep="last").sort_values("timestamp")
+        n = len(df)
+        res = {"series": meta, "n": n, "aggregated": False}
+        if n == 0:
+            return {**res, "t": [], "v": []}
+        t = df["timestamp"].astype("int64") // 10**9
+        if n <= max_points:
+            return {**res, "t": t.tolist(), "v": [None if x != x else x for x in df["value"].tolist()]}
+        # bucket to ~max_points/2 intervals: mean line + min/max band
+        nb = max(1, max_points // 2)
+        t0, t1 = int(t.iloc[0]), int(t.iloc[-1])
+        width = max(1, (t1 - t0) // nb + 1)
+        g = df.assign(b=(t - t0) // width).groupby("b")["value"]
+        agg = pd.DataFrame({"v": g.mean(), "lo": g.min(), "hi": g.max()})
+        tt = (t0 + agg.index.to_numpy() * width + width // 2).tolist()
+        clean = lambda s: [None if x != x else float(x) for x in s.tolist()]
+        return {**res, "aggregated": True, "bucket_s": int(width), "t": tt,
+                "v": clean(agg["v"]), "lo": clean(agg["lo"]), "hi": clean(agg["hi"])}

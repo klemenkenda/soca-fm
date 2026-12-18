@@ -294,3 +294,10 @@ footer { position: relative; z-index: 1; text-align: center; color: var(--dim); 
 .limit-box.server, .limit-box.auth { border-color: rgba(251, 113, 133, .45); background: rgba(251, 113, 133, .08); }
 .loglines { margin: 0 4px; padding: 10px 12px; border-radius: 10px; background: var(--chip-bg); border: 1px solid var(--line);
             font: 11px/1.6 var(--mono); color: var(--muted); white-space: pre-wrap; word-break: break-all; max-height: 180px; overflow: auto; }
+
+/* shared app navigation (both dashboards) */
+.appnav { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--tabs-bg); border: 1px solid var(--line-strong); }
+.appnav a { padding: 6px 14px; border-radius: 9px; color: var(--muted); font-weight: 500; font-size: 13px; }
+.appnav a:hover { color: var(--fg); text-decoration: none; }
+.appnav a.active { color: #fff; background: linear-gradient(135deg, rgba(139,92,246,.9), rgba(34,211,238,.75)); }
+

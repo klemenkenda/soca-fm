@@ -27,6 +27,7 @@ log = logging.getLogger("soca_fm.dashboard")
 class State:
     inventory = None            # collect.Inventory, created lazily (imports pandas)
     planner = None              # progress.Planner (what is still to download)
+    sensors = None              # sensors.SensorIndex (sensor explorer)
     live: dict = {}
     live_at = 0.0
     lock = threading.Lock()
@@ -69,6 +70,25 @@ class Handler(BaseHTTPRequestHandler):
                             "scanning": bool(inv and inv.scanning), "scan_progress": inv.progress if inv else "",
                             "live": live_status(),
                             "progress": State.planner.snapshot if State.planner else None, "server_time": time.strftime("%Y-%m-%dT%H:%M:%S")})
+            elif path.startswith("/api/sensors/"):
+                from urllib.parse import parse_qs, urlparse
+                q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+                if State.sensors is None:
+                    from .sensors import SensorIndex
+                    State.sensors = SensorIndex(State.inventory)
+                State.sensors.inventory = State.inventory
+                what = path[len("/api/sensors/"):]
+                if what == "sites":
+                    self._json(State.sensors.site_list())
+                elif what == "site":
+                    r = State.sensors.site(q.get("id", ""))
+                    self._json(r) if r else self._json({"error": "unknown site"}, 404)
+                elif what == "series":
+                    r = State.sensors.readings(q.get("id", ""), q.get("start"), q.get("end"),
+                                               min(5000, int(q.get("max", 2000))))
+                    self._json(r) if r else self._json({"error": "unknown series"}, 404)
+                else:
+                    self._json({"error": "unknown endpoint"}, 404)
             elif path == "/api/progress":
                 self._json(State.planner.snapshot if State.planner else None)
             elif path == "/api/history":
@@ -87,6 +107,13 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"started": True})
             else:
                 rel = "index.html" if path in ("/", "") else path.lstrip("/")
+                if rel.endswith("/"):
+                    rel += "index.html"
+                elif (STATIC / rel).is_dir():   # /sensors -> /sensors/ (relative asset paths)
+                    self.send_response(301)
+                    self.send_header("Location", path + "/")
+                    self.end_headers()
+                    return
                 f = (STATIC / rel).resolve()
                 if STATIC.resolve() not in f.parents or not f.is_file():
                     return self._send(404, b"not found", "text/plain")
