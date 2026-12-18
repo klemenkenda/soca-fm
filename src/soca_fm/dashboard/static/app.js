@@ -1,0 +1,341 @@
+// SOČA-FM data collection dashboard. Plain JS + SVG, no external libraries.
+"use strict";
+
+const $ = (s) => document.querySelector(s);
+const NS = "http://www.w3.org/2000/svg";
+const PALETTE = ["#2f6fb0", "#2e7d4f", "#b7791f", "#7b4bb3", "#c0392b", "#16878a", "#8a6d3b", "#d35d8e",
+                 "#5b6f8a", "#6b8e23", "#a0522d", "#4682b4"];
+const STATUS = {
+  "Live": "var(--live)", "Downloading": "var(--run)", "Updated": "var(--ok)", "Idle": "var(--axis)",
+  "Empty": "var(--bad)",
+};
+let state = null, sortKey = "rows", sortAsc = false, domainColor = {};
+
+// ------------------------------------------------------------------ formatting
+const fmtInt = (n) => (n == null ? "—" : Math.round(n).toLocaleString("en-US"));
+function fmtShort(n) {
+  if (n == null) return "—";
+  const a = Math.abs(n);
+  if (a >= 1e9) return (n / 1e9).toFixed(a >= 1e10 ? 0 : 1) + " B";
+  if (a >= 1e6) return (n / 1e6).toFixed(a >= 1e7 ? 0 : 1) + " M";
+  if (a >= 1e3) return (n / 1e3).toFixed(a >= 1e4 ? 0 : 1) + " k";
+  return String(Math.round(n));
+}
+function fmtBytes(b) {
+  if (b == null) return "—";
+  const u = ["B", "kB", "MB", "GB", "TB"];
+  let i = 0;
+  while (b >= 1000 && i < u.length - 1) { b /= 1000; i++; }
+  return (b >= 100 || i === 0 ? b.toFixed(0) : b.toFixed(1)) + " " + u[i];
+}
+function ago(iso) {
+  if (!iso) return "—";
+  const m = (Date.now() - new Date(iso).getTime()) / 60000;
+  if (m < 1) return "just now";
+  if (m < 60) return Math.round(m) + " min ago";
+  if (m < 48 * 60) return Math.round(m / 60) + " h ago";
+  return Math.round(m / 1440) + " d ago";
+}
+const idle = (min) => (min < 60 ? Math.round(min) + " min" : min < 2880 ? Math.round(min / 60) + " h" : Math.round(min / 1440) + " d");
+function el(tag, attrs = {}, text) {
+  const e = tag.startsWith("svg:") ? document.createElementNS(NS, tag.slice(4)) : document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+// ------------------------------------------------------------------ tooltip
+const tip = $("#tip");
+function showTip(ev, title, lines) {
+  tip.replaceChildren(el("b", {}, title), ...lines.map((l) => el("span", {}, l)));
+  tip.hidden = false;
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + w > innerWidth - 8) x = ev.clientX - w - 14;
+  if (y + h > innerHeight - 8) y = ev.clientY - h - 14;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+const hideTip = () => (tip.hidden = true);
+
+// ------------------------------------------------------------------ status per source
+function enrich(s) {
+  const procs = s.live.processes.filter((p) => p.kind === "download");
+  const pollers = s.live.pollers || {};
+  const srcs = (s.inventory?.sources || []).map((r) => {
+    const running = procs.filter((p) => p.source === r.source ||
+      (r.source === "traffic" && p.command.startsWith("traffic")));
+    const fresh = r.last_write && (Date.now() - new Date(r.last_write).getTime()) < 864e5;
+    let status = "Idle";
+    if (!r.rows) status = running.length ? "Downloading" : "Empty";
+    else if (running.length && pollers[r.source]) status = "Live";
+    else if (running.length) status = "Downloading";
+    else if (fresh) status = "Updated";
+    return { ...r, status, running };
+  });
+  const domains = [...new Set(srcs.map((r) => r.domain || "other"))].sort();
+  domainColor = Object.fromEntries(domains.map((d, i) => [d, PALETTE[i % PALETTE.length]]));
+  return srcs;
+}
+
+// ------------------------------------------------------------------ charts
+function measure(svg, labels) {
+  const t = el("svg:text", { class: "lbl" });
+  svg.appendChild(t);
+  let w = 0;
+  for (const l of labels) { t.textContent = l; w = Math.max(w, t.getComputedTextLength()); }
+  t.remove();
+  return w;
+}
+
+function hbar(container, rows, { value, label, color, log = false, fmt = fmtShort, tipLines }) {
+  container.replaceChildren();
+  if (!rows.length) return container.appendChild(el("p", { class: "empty" }, "No data yet."));
+  const W = container.clientWidth || 500, bh = 16, gap = 6;
+  const svg = el("svg:svg", { role: "img" });
+  container.appendChild(svg);
+  const lw = Math.min(measure(svg, rows.map(label)) + 10, W * 0.4);
+  const m = { l: lw, r: 48, t: 4, b: 22 };
+  const H = m.t + m.b + rows.length * (bh + gap);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H);
+  const vmax = Math.max(...rows.map(value));
+  const lo = log ? Math.max(1, Math.pow(10, Math.floor(Math.log10(Math.max(1, Math.min(...rows.map(value).filter((v) => v > 0))))))) : 0;
+  const x = (v) => {
+    if (log) return m.l + (Math.log10(Math.max(v, lo)) - Math.log10(lo)) / (Math.log10(vmax * 1.2) - Math.log10(lo)) * (W - m.l - m.r);
+    return m.l + v / (vmax * 1.05) * (W - m.l - m.r);
+  };
+  // grid
+  const ticks = [];
+  if (log) for (let p = Math.log10(lo); p <= Math.log10(vmax * 1.2); p++) ticks.push(Math.pow(10, p));
+  else for (let i = 0; i <= 4; i++) ticks.push(vmax * 1.05 * i / 4);
+  for (const tv of ticks) {
+    const xx = x(tv);
+    svg.appendChild(el("svg:line", { x1: xx, x2: xx, y1: m.t, y2: H - m.b, class: "gridline" }));
+    svg.appendChild(el("svg:text", { x: xx, y: H - 6, "text-anchor": "middle" }, fmtShort(tv)));
+  }
+  rows.forEach((r, i) => {
+    const y = m.t + i * (bh + gap), v = value(r);
+    svg.appendChild(el("svg:text", { x: m.l - 6, y: y + bh / 2 + 4, "text-anchor": "end", class: "lbl" }, label(r)));
+    const rect = el("svg:rect", { x: m.l, y, height: bh, rx: 2, width: Math.max(1, x(v) - m.l) });
+    rect.style.fill = color(r);
+    rect.addEventListener("pointermove", (ev) => showTip(ev, label(r), tipLines(r)));
+    rect.addEventListener("pointerleave", hideTip);
+    svg.appendChild(rect);
+    svg.appendChild(el("svg:text", { x: x(v) + 4, y: y + bh / 2 + 4 }, fmt(v)));
+  });
+  svg.setAttribute("aria-label", "Horizontal bar chart");
+}
+
+function coverage(container, rows) {
+  container.replaceChildren();
+  const d = rows.filter((r) => r.first && r.last).map((r) => ({ ...r, a: new Date(r.first), b: new Date(r.last) }))
+    .sort((u, v) => u.a - v.a);
+  if (!d.length) return container.appendChild(el("p", { class: "empty" }, "No data yet."));
+  const W = container.clientWidth || 500, bh = 16, gap = 6;
+  const svg = el("svg:svg", { role: "img", "aria-label": "Time coverage per source" });
+  container.appendChild(svg);
+  const lw = Math.min(measure(svg, d.map((r) => r.source)) + 10, W * 0.4);
+  const m = { l: lw, r: 12, t: 4, b: 22 };
+  const H = m.t + m.b + d.length * (bh + gap);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H);
+  const t0 = Math.min(...d.map((r) => +r.a)), t1 = Math.max(...d.map((r) => +r.b), Date.now());
+  const x = (t) => m.l + (t - t0) / (t1 - t0) * (W - m.l - m.r);
+  const y0 = new Date(t0).getUTCFullYear(), y1 = new Date(t1).getUTCFullYear();
+  const step = Math.max(1, Math.ceil((y1 - y0) / Math.max(2, Math.floor((W - m.l) / 60))));
+  for (let yr = Math.ceil(y0 / step) * step; yr <= y1; yr += step) {
+    const xx = x(Date.UTC(yr, 0, 1));
+    svg.appendChild(el("svg:line", { x1: xx, x2: xx, y1: m.t, y2: H - m.b, class: "gridline" }));
+    svg.appendChild(el("svg:text", { x: xx, y: H - 6, "text-anchor": "middle" }, yr));
+  }
+  const now = x(Date.now());
+  svg.appendChild(el("svg:line", { x1: now, x2: now, y1: m.t, y2: H - m.b, class: "axis", "stroke-dasharray": "3 3" }));
+  d.forEach((r, i) => {
+    const y = m.t + i * (bh + gap);
+    svg.appendChild(el("svg:text", { x: m.l - 6, y: y + bh / 2 + 4, "text-anchor": "end", class: "lbl" }, r.source));
+    const rect = el("svg:rect", { x: x(+r.a), y, height: bh, rx: 2, width: Math.max(2, x(+r.b) - x(+r.a)) });
+    rect.style.fill = domainColor[r.domain || "other"];
+    rect.addEventListener("pointermove", (ev) => showTip(ev, r.source, [`${r.first} → ${r.last}`, `${fmtInt(r.series)} series · ${fmtShort(r.rows)} rows`]));
+    rect.addEventListener("pointerleave", hideTip);
+    svg.appendChild(rect);
+  });
+}
+
+function growth(container, hist) {
+  container.replaceChildren();
+  const pts = hist.map((h) => ({ t: new Date(h.t), v: h.rows })).filter((p) => !isNaN(p.t));
+  if (pts.length < 2) {
+    return container.appendChild(el("p", { class: "empty" },
+      pts.length ? `One scan so far (${fmtShort(pts[0].v)} rows). The line appears after the next scan.` : "No scans yet."));
+  }
+  const W = container.clientWidth || 500, H = 220, m = { l: 52, r: 12, t: 10, b: 24 };
+  const svg = el("svg:svg", { role: "img", "aria-label": "Total rows over time", viewBox: `0 0 ${W} ${H}`, height: H });
+  container.appendChild(svg);
+  const t0 = +pts[0].t, t1 = +pts[pts.length - 1].t;
+  const vmin = Math.min(...pts.map((p) => p.v)) * 0.98, vmax = Math.max(...pts.map((p) => p.v)) * 1.02;
+  const x = (t) => m.l + (t - t0) / Math.max(1, t1 - t0) * (W - m.l - m.r);
+  const y = (v) => H - m.b - (v - vmin) / Math.max(1, vmax - vmin) * (H - m.t - m.b);
+  for (let i = 0; i <= 4; i++) {
+    const v = vmin + (vmax - vmin) * i / 4;
+    svg.appendChild(el("svg:line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: "gridline" }));
+    svg.appendChild(el("svg:text", { x: m.l - 6, y: y(v) + 4, "text-anchor": "end" }, fmtShort(v)));
+  }
+  const fmtT = (t) => new Date(t).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  [t0, t1].forEach((t, i) => svg.appendChild(el("svg:text", { x: x(t), y: H - 6, "text-anchor": i ? "end" : "start" }, fmtT(t))));
+  const path = el("svg:path", { d: pts.map((p, i) => (i ? "L" : "M") + x(+p.t) + "," + y(p.v)).join(" "), fill: "none",
+                                 "stroke-width": 2 });
+  path.style.stroke = "var(--run)";
+  svg.appendChild(path);
+  pts.forEach((p) => {
+    const c = el("svg:circle", { cx: x(+p.t), cy: y(p.v), r: 3 });
+    c.style.fill = "var(--run)";
+    c.addEventListener("pointermove", (ev) => showTip(ev, fmtT(+p.t), [fmtInt(p.v) + " rows"]));
+    c.addEventListener("pointerleave", hideTip);
+    svg.appendChild(c);
+  });
+}
+
+// ------------------------------------------------------------------ tables
+function pill(text, color) {
+  const s = el("span", { class: "pill" });
+  const sw = el("span", { class: "sw" }); sw.style.background = color;
+  s.append(sw, el("span", {}, text));
+  return s;
+}
+
+function sourcesTable(srcs) {
+  const tb = $("#tbl-sources tbody");
+  tb.replaceChildren();
+  const rows = srcs.slice().sort((a, b) => {
+    const va = a[sortKey] ?? "", vb = b[sortKey] ?? "";
+    const c = typeof va === "number" && typeof vb === "number" ? va - vb : String(va).localeCompare(String(vb));
+    return sortAsc ? c : -c;
+  });
+  for (const r of rows) {
+    const tr = tb.insertRow();
+    const td = (v, cls) => { const c = tr.insertCell(); if (cls) c.className = cls; c.textContent = v; return c; };
+    td(r.source);
+    tr.insertCell().appendChild(pill(r.domain || "—", domainColor[r.domain || "other"]));
+    tr.insertCell().appendChild(pill(r.status, STATUS[r.status]));
+    td(fmtInt(r.series), "num"); td(fmtInt(r.rows), "num"); td(r.first || "—"); td(r.last || "—");
+    td(fmtBytes(r.size_bytes), "num"); td(fmtInt(r.files), "num"); td(ago(r.last_write));
+    td(r.description || "", "desc");
+  }
+  document.querySelectorAll("#tbl-sources th").forEach((th) => {
+    th.classList.toggle("sorted", th.dataset.k === sortKey);
+    th.classList.toggle("asc", th.dataset.k === sortKey && sortAsc);
+  });
+}
+
+function procsTable(procs) {
+  const tb = $("#tbl-procs tbody");
+  tb.replaceChildren();
+  if (!procs.length) { tb.insertRow().insertCell().textContent = "No ingest processes running."; return; }
+  for (const p of procs) {
+    const tr = tb.insertRow();
+    tr.insertCell().textContent = p.pid;
+    tr.insertCell().textContent = p.started ? p.started.replace("T", " ") : "—";
+    tr.insertCell().appendChild(pill(p.kind, p.kind === "download" ? "var(--run)" : "var(--axis)"));
+    const c = tr.insertCell(); c.className = "mono"; c.textContent = p.command;
+  }
+}
+
+function logsTable(logs) {
+  const tb = $("#tbl-logs tbody");
+  tb.replaceChildren();
+  for (const l of logs) {
+    const tr = tb.insertRow();
+    tr.insertCell().textContent = l.log;
+    const c1 = tr.insertCell(); c1.className = "num"; c1.textContent = idle(l.minutes_idle);
+    const c2 = tr.insertCell(); c2.className = "num"; c2.textContent = fmtInt(l.saved_recent);
+    const c3 = tr.insertCell(); c3.className = "num" + (l.errors_recent ? " err" : ""); c3.textContent = fmtInt(l.errors_recent);
+    const c4 = tr.insertCell(); c4.className = "mono"; c4.textContent = l.last;
+  }
+}
+
+// ------------------------------------------------------------------ render
+function render(s, hist) {
+  const inv = s.inventory, live = s.live;
+  const srcs = enrich(s);
+  const tot = inv?.totals;
+  const procs = live.processes.filter((p) => p.kind === "download");
+  const byStatus = (st) => srcs.filter((r) => r.status === st).length;
+  $("#t-rows").textContent = fmtShort(tot?.rows);
+  $("#t-series").textContent = fmtInt(tot?.series);
+  $("#t-sources").textContent = fmtInt(tot?.sources);
+  $("#t-sources-s").textContent = tot ? `${byStatus("Live")} live · ${byStatus("Downloading")} downloading` : " ";
+  $("#t-size").textContent = fmtBytes(tot?.size_bytes);
+  $("#t-files").textContent = tot ? fmtInt(tot.files) + " files" : " ";
+  $("#t-running").textContent = fmtInt(procs.length);
+  $("#t-running-s").textContent = "download processes";
+  $("#t-free").textContent = fmtBytes(live.disk.free_bytes);
+  $("#t-free-s").textContent = "of " + fmtBytes(live.disk.total_bytes);
+  if (tot) {
+    const lede = $("#lede");
+    lede.replaceChildren("Sentinel holds ", el("b", {}, fmtShort(tot.rows)), " rows in ", el("b", {}, fmtInt(tot.series)),
+      " time series from ", el("b", {}, fmtInt(tot.sources)), " sources (", el("b", {}, fmtBytes(tot.size_bytes)),
+      "). ", el("b", {}, fmtInt(procs.length)), " download processes are running; ",
+      el("b", {}, fmtInt(byStatus("Live"))), " live pollers keep growing the archive.");
+  } else {
+    $("#lede").textContent = s.scanning ? `First inventory scan in progress (${s.scan_progress}). Numbers appear when it finishes.` : "No inventory yet.";
+  }
+  $("#updated").textContent = inv ? `Inventory ${ago(inv.generated)}${s.scanning ? " · rescanning " + s.scan_progress : ""}` : "";
+
+  const withRows = srcs.filter((r) => r.rows > 0).sort((a, b) => b.rows - a.rows);
+  hbar($("#c-rows"), withRows, { value: (r) => r.rows, label: (r) => r.source, log: true,
+    color: (r) => domainColor[r.domain || "other"],
+    tipLines: (r) => [`${fmtInt(r.rows)} rows · ${fmtInt(r.series)} series`, `${r.domain || "—"} · ${r.status}`, fmtBytes(r.size_bytes)] });
+  $("#legend-domains").replaceChildren(...Object.entries(domainColor).map(([d, c]) => {
+    const li = el("li"); const sw = el("span", { class: "sw" }); sw.style.background = c; li.append(sw, d); return li;
+  }));
+  coverage($("#c-cover"), srcs);
+  growth($("#c-growth"), hist);
+  const dom = {};
+  for (const r of srcs) dom[r.domain || "other"] = (dom[r.domain || "other"] || 0) + r.rows;
+  const total = Object.values(dom).reduce((a, b) => a + b, 0) || 1;
+  hbar($("#c-domains"), Object.entries(dom).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([d, v]) => ({ d, v })),
+    { value: (r) => r.v, label: (r) => r.d, color: (r) => domainColor[r.d], fmt: (v) => (100 * v / total).toFixed(1) + " %",
+      tipLines: (r) => [`${fmtInt(r.v)} rows`, (100 * r.v / total).toFixed(1) + " % of all rows"] });
+
+  sourcesTable(srcs);
+  procsTable(live.processes);
+  logsTable(live.logs);
+
+  $("#creds").replaceChildren(...live.credentials.map((c) => {
+    const li = el("li", { class: c.configured ? "" : "off" });
+    li.append(pill(c.name, c.configured ? "var(--ok)" : "var(--axis)"));
+    return li;
+  }));
+  const dk = live.disk;
+  $("#disk-path").textContent = dk.path;
+  $("#disk-bar").style.width = (100 * dk.used_bytes / dk.total_bytes).toFixed(1) + "%";
+  $("#disk-text").textContent = `${fmtBytes(dk.used_bytes)} used · ${fmtBytes(dk.free_bytes)} free · ${fmtBytes(dk.total_bytes)} total`;
+  $("#version").textContent = live.version || "—";
+  $("#scan-info").textContent = inv ? `${inv.generated.replace("T", " ")} (${inv.scan_seconds} s)` : "pending";
+}
+
+async function load() {
+  try {
+    const [s, h] = await Promise.all([fetch("/api/status").then((r) => r.json()), fetch("/api/history").then((r) => r.json())]);
+    state = { s, h };
+    render(s, h);
+  } catch (e) {
+    $("#lede").textContent = "Could not load status: " + e;
+  }
+}
+
+document.querySelectorAll("#tbl-sources th").forEach((th) => th.addEventListener("click", () => {
+  if (sortKey === th.dataset.k) sortAsc = !sortAsc; else { sortKey = th.dataset.k; sortAsc = false; }
+  if (state) sourcesTable(enrich(state.s));
+}));
+$("#refresh").addEventListener("click", load);
+$("#rescan").addEventListener("click", (e) => { e.preventDefault(); fetch("/api/rescan").then(load); });
+const tabs = document.querySelectorAll(".tabs a");
+const sections = [...tabs].map((a) => document.querySelector(a.getAttribute("href")));
+addEventListener("scroll", () => {
+  let cur = 0;
+  sections.forEach((s, i) => { if (s.getBoundingClientRect().top < 120) cur = i; });
+  tabs.forEach((a, i) => a.classList.toggle("active", i === cur));
+}, { passive: true });
+let rt;
+addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => state && render(state.s, state.h), 200); });
+load();
+setInterval(load, 60000);

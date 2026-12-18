@@ -16,6 +16,7 @@ nwp = ["eccodes>=2.37"]
 cds = ["cdsapi>=0.7.2", "xarray", "netCDF4"]
 marine = ["copernicusmarine>=2"]
 gee = ["earthengine-api>=1.0"]
+dashboard = ["cryptography>=41"]
 test = ["pytest>=8"]
 all = ["pyarrow>=14", "dask", "eccodes>=2.37", "cdsapi>=0.7.2", "xarray", "netCDF4", "copernicusmarine>=2", "earthengine-api>=1.0"]
 

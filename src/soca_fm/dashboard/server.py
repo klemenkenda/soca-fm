@@ -1,4 +1,7 @@
-"""SOČA-FM data collection dashboard: `python -m soca_fm.dashboard --port 80`.
+"""SOČA-FM data collection dashboard: `python -m soca_fm.dashboard` (HTTP 80 + HTTPS 443).
+
+HTTPS uses data/dashboard/tls/cert.pem + key.pem; a self-signed pair is created on first
+start. Replace both files with a CA-issued certificate and restart to drop the warning.
 
 Standard library only (http.server). Serves static/ and a small JSON API:
   /api/status     inventory snapshot + live status (processes, logs, disk, credentials)
@@ -11,6 +14,7 @@ import argparse
 import json
 import logging
 import mimetypes
+import ssl
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -98,7 +102,10 @@ def scanner(interval_min: float):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--host", default="0.0.0.0")
-    p.add_argument("--port", type=int, default=80)
+    p.add_argument("--port", type=int, default=80, help="HTTP port (0 = off)")
+    p.add_argument("--https-port", type=int, default=443, help="HTTPS port (0 = off)")
+    p.add_argument("--cert", default=None, help="PEM certificate (default data/dashboard/tls/cert.pem)")
+    p.add_argument("--key", default=None, help="PEM private key (default data/dashboard/tls/key.pem)")
     p.add_argument("--scan-minutes", type=float, default=15, help="inventory rescan interval")
     p.add_argument("--no-scan", action="store_true", help="serve only (no inventory scanning)")
     a = p.parse_args(argv)
@@ -106,6 +113,24 @@ def main(argv=None):
                         datefmt="%H:%M:%S")
     if not a.no_scan:
         threading.Thread(target=scanner, args=(a.scan_minutes,), daemon=True).start()
-    srv = ThreadingHTTPServer((a.host, a.port), Handler)
-    log.info("dashboard on http://%s:%d/", a.host, a.port)
-    srv.serve_forever()
+    servers = []
+    if a.https_port:
+        from ..ingest.common import DATA_DIR
+        from .tls import default_hostnames, ensure_self_signed
+        cert = Path(a.cert) if a.cert else DATA_DIR / "dashboard" / "tls" / "cert.pem"
+        key = Path(a.key) if a.key else DATA_DIR / "dashboard" / "tls" / "key.pem"
+        if ensure_self_signed(cert, key, default_hostnames()):
+            log.info("created self-signed certificate %s", cert)
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+        ctx.load_cert_chain(cert, key)
+        s = ThreadingHTTPServer((a.host, a.https_port), Handler)
+        s.socket = ctx.wrap_socket(s.socket, server_side=True, do_handshake_on_connect=False)
+        servers.append(s)
+        log.info("dashboard on https://%s:%d/", a.host, a.https_port)
+    if a.port:
+        servers.append(ThreadingHTTPServer((a.host, a.port), Handler))
+        log.info("dashboard on http://%s:%d/", a.host, a.port)
+    for s in servers[1:]:
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+    servers[0].serve_forever()
