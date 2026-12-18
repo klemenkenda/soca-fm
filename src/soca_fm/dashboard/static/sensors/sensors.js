@@ -32,6 +32,8 @@ function ago(iso) {
 
 const S = { sites: [], byId: {}, checked: new Set(), open: new Set(["In-situ sensors"]), search: "",
             domainColor: {}, site: null, seriesId: null, range: 365, markers: {}, chart: null };
+const DOMAIN_LABEL = { aq: "air quality" };   // display names; keys stay (saved filters use them)
+const domainLabel = (d) => DOMAIN_LABEL[d] || String(d).replace(/_/g, " ");
 const leafKey = (s, [src, g]) => [s.category, s.domain, src, g].join("|");
 
 // ------------------------------------------------------------------ map
@@ -91,7 +93,7 @@ function drawLegend() {
   const L_ = $("#legend"); L_.textContent = "";
   Object.entries(S.domainColor).forEach(([d, c]) => {
     const sp = el("span"); const sw = el("i", { class: "sw" }); sw.style.background = c; sw.style.color = c;
-    sp.append(sw, d.replace("_", " ")); L_.append(sp);
+    sp.append(sw, domainLabel(d)); L_.append(sp);
   });
   const hint = el("span"); hint.textContent = "● sensor  ○ model / satellite  ◌ approximate position"; L_.append(hint);
 }
@@ -134,7 +136,7 @@ function drawTree() {
       cb.addEventListener("change", () => { leaves.forEach((x) => cb.checked ? S.checked.add(x) : S.checked.delete(x)); saveFilter(); drawTree(); drawMap(); });
       row.append(tw, cb);
       if (lvl === 1) { const sw = el("i", { class: "sw" }); sw.style.background = S.domainColor[k]; row.append(sw); }
-      const lbl = el("span", { class: "lbl", title: k }, lvl === 1 ? k.replace("_", " ") : k);
+      const lbl = el("span", { class: "lbl", title: k }, lvl === 1 ? domainLabel(k) : k);
       row.append(lbl, el("span", { class: "cnt" }, fmtInt(n._sites.size)));
       const toggle = () => { if (isLeaf) return; S.open.has(key) ? S.open.delete(key) : S.open.add(key); drawTree(); };
       tw.addEventListener("click", toggle); lbl.addEventListener("click", toggle);
@@ -170,7 +172,7 @@ async function openSite(id, seriesId) {
 }
 
 function renderSite(d) {
-  const facts = [(d.sources || [d.source]).join(" + "), d.category, d.domain.replace("_", " ")];
+  const facts = [(d.sources || [d.source]).join(" + "), d.category, domainLabel(d.domain)];
   if (d.lat != null) facts.push((d.approx ? "≈ " : "") + `${d.lat.toFixed(4)}, ${d.lon.toFixed(4)}` + (d.approx ? " (approximate: settlement)" : ""));
   if (d.elevation != null) facts.push(`${Math.round(d.elevation)} m`);
   Object.values(d.extra || {}).forEach((v) => facts.push(String(v)));
