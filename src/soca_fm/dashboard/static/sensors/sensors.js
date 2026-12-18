@@ -40,7 +40,7 @@ const leafKey = (s, [src, g]) => [s.category, s.domain, src, g].join("|");
 // Slovenia fills the view at the widest zoom; panning stays near the country
 let SI_BOUNDS = L.latLngBounds([45.42, 13.37], [46.88, 16.61]);
 const map = L.map("map", { preferCanvas: true, zoomControl: true, attributionControl: true, zoomSnap: 0.25,
-                           maxBounds: SI_BOUNDS.pad(0.12), maxBoundsViscosity: 0.9 });
+                           maxBounds: SI_BOUNDS.pad(0.7), maxBoundsViscosity: 0.9 });
 // widest zoom = the whole country fits, by width or by height, whichever is limiting;
 // recomputed whenever the map area changes size (window, side panel opening/closing)
 let fitZoom = null;   // zoom of the last whole-country fit; while the user stays there, keep refitting
@@ -48,7 +48,7 @@ function fitZoomLimit() {
   map.options.minZoom = 0;   // getBoundsZoom never returns less than the current minZoom
   const z = map.getBoundsZoom(SI_BOUNDS, false, L.point(12, 12));
   const atFit = fitZoom == null || map.getZoom() <= fitZoom + 0.01;
-  map.setMinZoom(z);
+  map.setMinZoom(z - 1);   // one level beyond the whole-country view
   if (atFit || map.getZoom() < z) { map.setView(SI_BOUNDS.getCenter(), z, { animate: false }); fitZoom = z; }
 }
 fitZoomLimit();
@@ -82,7 +82,7 @@ function drawMask() {
 fetch("/api/sensors/outline").then((r) => r.json()).then((g) => {
   outline = g; drawMask();
   SI_BOUNDS = L.geoJSON(g.border).getBounds();   // exact extent
-  map.setMaxBounds(SI_BOUNDS.pad(0.12)); fitZoomLimit();
+  map.setMaxBounds(SI_BOUNDS.pad(0.7)); fitZoomLimit();
 }).catch(() => {});
 // background maps (no API keys)
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
