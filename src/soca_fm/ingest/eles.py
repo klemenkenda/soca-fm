@@ -116,6 +116,7 @@ def run_grid(sess, start: dt.date):
     write_series_meta(NAME, [
         {"series_id": f"eles:si:{var}", "domain": DOMAIN, "freq": "1h", "unit": "MW",
          "variable": var, "label": label, "region": "SI", "dataset": "transmission_grid",
+         "site_name": "ELES transmission grid (Slovenia)",
          "csv_column": col, "covariate_type": cov,
          "timestamp_note": "UTC start of the hour; source hours H01..H24 are local wall clock",
          "provenance": "ELES d.o.o., https://www.eles.si/prevzem-in-proizvodnja (CSV export)"}
