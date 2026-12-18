@@ -109,7 +109,11 @@ class Inventory:
             for i, sdir in enumerate(dirs):
                 self.progress = f"{sdir.name} ({i + 1}/{len(dirs)})"
                 tables = list(sdir.glob("*.parquet")) + list(sdir.glob("*.csv.gz"))
+                # pollers (nap, arso_live) stage snapshots in _polls/<day>/ until the daily merge
+                staged = set(sdir.glob("_polls/*/*.parquet"))
+                tables += sorted(staged)
                 n_rows, tmin, tmax, sids, newest = 0, None, None, set(), 0.0
+                staged_rows, staged_files = 0, 0
                 for t in tables:
                     try:
                         st = t.stat()
@@ -128,6 +132,9 @@ class Inventory:
                         self.cache[key] = c
                     newest = max(newest, c[1])
                     n_rows += c[2]
+                    if t in staged:
+                        staged_rows += c[2]
+                        staged_files += 1
                     if c[3] is not None and not pd.isna(c[3]):
                         tmin = c[3] if tmin is None else min(tmin, c[3])
                         tmax = c[4] if tmax is None else max(tmax, c[4])
@@ -146,7 +153,7 @@ class Inventory:
                     "source": sdir.name, "domain": meta.get("domain", ""),
                     "description": meta.get("description", ""), "auth": meta.get("auth", ""),
                     "tables": len(tables), "files": n_files, "size_bytes": size,
-                    "series": len(sids), "rows": n_rows,
+                    "series": len(sids), "rows": n_rows, "staged_rows": staged_rows, "staged_files": staged_files,
                     "first": tmin.isoformat()[:10] if tmin is not None else None,
                     "last": tmax.isoformat()[:10] if tmax is not None else None,
                     "last_write": dt.datetime.fromtimestamp(newest).isoformat(timespec="seconds") if newest else None,

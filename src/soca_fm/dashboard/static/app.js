@@ -229,7 +229,13 @@ function sourcesTable(srcs) {
     td(r.source);
     tr.insertCell().appendChild(pill(r.domain || "—", domainColor[r.domain || "other"]));
     tr.insertCell().appendChild(pill(r.status, STATUS[r.status]));
-    td(fmtInt(r.series), "num"); td(fmtInt(r.rows), "num"); td(r.first || "—", "date"); td(r.last || "—", "date");
+    td(fmtInt(r.series), "num");
+    const rc = td(fmtInt(r.rows), "num");
+    if (r.staged_rows) {
+      const n = el("small", { class: "staged", title: "Poller snapshots waiting for the daily merge (after midnight UTC); repeated observations are de-duplicated then" },
+                   `incl. ${fmtShort(r.staged_rows)} staged`);
+      rc.append(n);
+    } td(r.first || "—", "date"); td(r.last || "—", "date");
     td(fmtBytes(r.size_bytes), "num"); td(fmtInt(r.files), "num"); td(ago(r.last_write));
     td(r.description || "", "desc");
   }

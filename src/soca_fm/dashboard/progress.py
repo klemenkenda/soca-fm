@@ -8,7 +8,6 @@ Progress samples persist in data/dashboard/progress_samples.json so rates surviv
 from __future__ import annotations
 
 import argparse
-import importlib
 import json
 import logging
 import re
@@ -25,10 +24,23 @@ def _norm(cmd: str) -> str:
     return " ".join(cmd.split())
 
 
+_MODS: dict = {}
+
+
+def _modules() -> dict:
+    """Ingest modules by their CLI name (NAME), as the ingest CLI discovers them."""
+    if not _MODS:
+        from ..ingest.cli import discover
+        _MODS.update(discover())
+    return _MODS
+
+
 def plan(cmd: str) -> tuple[int, int] | None:
     """(done, total) for one ingest command, None if its module has no progress()."""
     parts = cmd.split()
-    mod = importlib.import_module(f"soca_fm.ingest.{parts[0]}")
+    mod = _modules().get(parts[0])
+    if mod is None:
+        return None
     if not hasattr(mod, "progress"):
         return None
     p = argparse.ArgumentParser(add_help=False)

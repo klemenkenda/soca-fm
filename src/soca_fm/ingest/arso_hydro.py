@@ -187,6 +187,9 @@ def progress(args) -> tuple[int, int]:
     from .common import already_done as _done
     if args.mode not in ("archive", "recent"):
         return 0, 0
+    from .common import CACHE_DIR
+    if not (CACHE_DIR / "arso_hydro_stations.csv").exists():   # never query ARSO from the dashboard
+        return 0, 0
     st = _station_table(None, args.kinds.split(","))
     if args.stations != "all":
         st = st[st["sifra"].isin(args.stations.split(","))]

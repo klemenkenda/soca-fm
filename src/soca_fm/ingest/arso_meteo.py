@@ -101,20 +101,27 @@ def stations(sess, d1: dt.date, d2: dt.date, types: str, timeout: float = 120) -
 
 
 def station_ids_cached(d1: dt.date, d2: dt.date, types: str) -> list[str]:
-    """Station ids from the cache (≤1 day old), else one quick request, else the ids already archived."""
+    """Station ids without waiting on WebMet: the cached list, else the ids already archived.
+    A stale or missing cache is refreshed in the background (one request, no retries)."""
+    import threading
     import time
     f = _station_cache(d1, d2, types)
-    if f.exists() and time.time() - f.stat().st_mtime < 86400:
+    if not f.exists() or time.time() - f.stat().st_mtime > 86400:
+        def refresh():
+            import requests
+            try:
+                stations(requests.Session(), d1, d2, types, timeout=60)
+            except Exception as e:
+                log.debug("station list refresh failed: %s", e)
+        threading.Thread(target=refresh, daemon=True).start()
+    if f.exists():
         return json.loads(f.read_text())
-    try:
-        return sorted(stations(get_session(), d1, d2, types, timeout=30)["id"].astype(str))
-    except Exception:
-        if f.exists():
-            return json.loads(f.read_text())
-        d = source_dir(NAME)
-        seen = {p.stem.split("_")[1] for p in d.glob("*_*_*.parquet")} | \
-               {p.name.split("_")[1] for p in (d / "_empty").glob("*_*_*")} if d.exists() else set()
-        return sorted(seen)
+    d = source_dir(NAME)
+    if not d.exists():
+        return []
+    seen = {p.stem.split("_")[1] for p in d.glob("*_*_*.parquet")}
+    seen |= {p.name.split("_")[1] for p in (d / "_empty").glob("*_*_*")}
+    return sorted(seen)
 
 
 def parse_data(obj: dict, dataset: str) -> pd.DataFrame:
