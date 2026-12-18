@@ -92,7 +92,7 @@ def _when(hms: str, mtime: float) -> float:
     return t.timestamp()
 
 
-def log_limits(max_age_h: float = 3) -> dict[str, dict[str, dict]]:
+def log_limits(max_age_h: float = 24) -> dict[str, dict[str, dict]]:
     """{log file name: {source: limit}} where the source's newest line in that log is a limit message."""
     from .collect import _sanitize, _tail
     out: dict[str, dict[str, dict]] = {}
@@ -207,10 +207,22 @@ class Planner:
         for cmd, p in running.items():   # downloads started outside the profiles (gee, pollers, …)
             if cmd not in seen:
                 add(cmd, state=None)
-        for it in items:   # attach limits: the lane's own log, else the source's newest log line
-            if it["state"] not in ("running", "live"):
-                continue
+        def lane_info(it):
+            """The lane log, unless the command now runs on its own (process newer than that log)."""
             info = lanes.get((it["profile"], it["lane"])) if it["lane"] else None
+            if info and it.get("started"):
+                try:
+                    import datetime as dt
+                    if dt.datetime.fromisoformat(str(it["started"])[:19]).timestamp() > info["mtime"]:
+                        return None
+                except ValueError:
+                    pass
+            return info
+
+        for it in items:   # attach limits: the lane's own log, else the source's newest log line
+            if it["state"] not in ("running", "live", "incomplete"):
+                continue
+            info = lane_info(it)
             h = (limits.get(info["log"], {}).get(it["source"]) if info else None) or \
                 (None if info else by_source.get(it["source"]))
             if h:
@@ -226,14 +238,21 @@ class Planner:
         for it in items:
             if it["state"] in ("complete", "finished", "not run"):
                 continue
-            info = lanes.get((it["profile"], it["lane"])) if it["lane"] else None
-            logname = info["log"] if info else src_log.get(it["source"])
-            if not logname:   # downloads started outside a lane: newest log that mentions the source
+            info = lane_info(it)
+            logname = info["log"] if info else (src_log.get(it["source"]) if it["state"] != "running" else None)
+            if not logname:   # downloads started outside a lane: newest log that mentions it
                 tag = (f"soca_fm.ingest.{it['source']}", f"[{it['source']}]")
+                vals = [w for w in it["command"].split()[1:] if not w.startswith("-") and "," not in w]
+                fallback = None
                 for f in recent_logs:
-                    if any(any(x in l for x in tag) for l in _tail(f, 16384)):
+                    tail = _tail(f, 16384)
+                    if not any(any(x in l for x in tag) for l in tail):
+                        continue
+                    if not vals or any(v in l for v in vals for l in tail):
                         logname = f.name
                         break
+                    fallback = fallback or f.name
+                logname = logname or fallback
             if not logname:
                 continue
             lines = [l for l in _tail(DATA_DIR / "logs" / logname, 32768) if l.strip()]
