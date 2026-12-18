@@ -98,3 +98,17 @@ def test_arso_aq_daily_parser():
     assert got == {"arso:aq:E403:pm10:1d_mean": 15.0, "arso:aq:E403:pm25:1d_mean": 13.0,
                    "arso:aq:E403:o3:1d_max8h": 66.0}
     assert str(df.timestamp.iloc[0]) == "2026-12-17 00:00:00+00:00"
+
+
+def test_cams_radiation_csv():
+    from types import SimpleNamespace
+    from soca_fm.ingest.copernicus_cds import parse_point_csv
+    raw = ("# Coding: utf-8\n# File format version: 2\n#\n"
+           "# Observation period;TOA;Clear sky GHI;GHI;Reliability\n"
+           "2004-02-01T00:00:00.0/2004-02-01T01:00:00.0;0.0000;0.0000;0.0000;1.0000\n"
+           "2004-02-01T10:00:00.0/2004-02-01T11:00:00.0;512.3;400.1;250.5;1.0000\n").encode()
+    df = parse_point_csv(raw, "cams_solar_ts", SimpleNamespace(id="ljubljana"))
+    assert set(df["series_id"]) == {f"cds:cams_solar_ts:ljubljana:{c}" for c in ("TOA", "Clear_sky_GHI", "GHI", "Reliability")}
+    ghi = df[df["series_id"].str.endswith(":GHI")].sort_values("timestamp")
+    assert ghi["value"].tolist() == [0.0, 250.5]
+    assert str(ghi["timestamp"].iloc[1]) == "2004-02-01 10:00:00+00:00"

@@ -127,6 +127,19 @@ def request_for(product: str, start: dt.date, end: dt.date, point=None, year=Non
     raise KeyError(product)
 
 
+def _read_cds_csv(b: bytes) -> pd.DataFrame:
+    """ERA5 timeseries: plain CSV. CAMS radiation: ';'-separated, header on the last '#' line."""
+    text = b.decode("utf-8", "replace")
+    if text.startswith("#"):
+        lines = text.splitlines()
+        hdr = [l for l in lines if l.startswith("#") and ";" in l]
+        if hdr:
+            cols = [c.strip() for c in hdr[-1].lstrip("# ").split(";")]
+            body = "\n".join(l for l in lines if l and not l.startswith("#"))
+            return pd.read_csv(io.StringIO(body), sep=";", names=cols, header=None)
+    return pd.read_csv(io.BytesIO(b), comment="#")
+
+
 def parse_point_csv(content: bytes, product: str, point) -> pd.DataFrame:
     """Timeseries datasets return CSV (sometimes zipped: one CSV per variable)."""
     if content[:2] == b"PK":
@@ -136,7 +149,7 @@ def parse_point_csv(content: bytes, product: str, point) -> pd.DataFrame:
         blobs = [content]
     frames = []
     for b in blobs:
-        df = pd.read_csv(io.BytesIO(b), comment="#")
+        df = _read_cds_csv(b)
         tcol = next(c for c in df.columns
                     if c.lower() in ("valid_time", "time", "date", "observation period"))
         ts = pd.to_datetime(df[tcol].astype(str).str.split("/").str[0], utc=True, errors="coerce")
@@ -144,7 +157,7 @@ def parse_point_csv(content: bytes, product: str, point) -> pd.DataFrame:
             if c == tcol or c.lower() in ("latitude", "longitude", "lat", "lon"):
                 continue
             if pd.api.types.is_numeric_dtype(df[c]):
-                frames.append(pd.DataFrame({"series_id": f"cds:{product}:{point.id}:{c}",
+                frames.append(pd.DataFrame({"series_id": f"cds:{product}:{point.id}:{c.replace(' ', '_')}",
                                             "timestamp": ts, "value": df[c]}))
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
