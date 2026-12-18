@@ -7,7 +7,7 @@ Earth Engine computes the statistics server-side; we download only the numbers.
 Zones
   regions   the 12 NUTS3 statistical regions (polygons) → mean over the region
   towns     the 20 representative towns of geo.TOWNS → mean in a small buffer
-            (MODIS only; buffer = 1 native pixel radius)
+            (MODIS only; buffer radius = 1.5 native pixels, so a pixel centre always falls inside)
 
 Each image is reduced to ``mean`` and ``count`` (valid pixels) per zone. Values are
 stored in physical units (scale factors applied); ``n_pixels`` is kept as an extra
@@ -96,7 +96,7 @@ def zones(ee, kind: str, native_m: int):
                                     {"zone": nid, "zone_type": "region", "zone_name": r["name"]}))
     if kind in ("towns", "both"):
         for t in TOWNS:
-            feats.append(ee.Feature(ee.Geometry.Point([t.lon, t.lat]).buffer(native_m),
+            feats.append(ee.Feature(ee.Geometry.Point([t.lon, t.lat]).buffer(1.5 * native_m),
                                     {"zone": t.id, "zone_type": "town", "zone_name": t.name}))
     return ee.FeatureCollection(feats)
 
