@@ -199,31 +199,25 @@ Needs attention:
 - **Open-Meteo**: the lane started 02:45 has been silent for ~9 h. It runs the old code that slept on the hourly quota; restart it with the fixed downloader.
 - **NAP**: the poller is running and gets 401 until NAP approves the 34 requested datasets.
 
-## 10. Credentials needed (put in `configs/secrets.env` on sentinel)
+## 10. Credentials (in `configs/secrets.env` on sentinel, gitignored)
 
-| Variable | Where to get it | Unlocks |
-|---|---|---|
-| `ENTSOE_TOKEN` | transparency.entsoe.eu account, then e-mail transparency@entsoe.eu "Restful API access" | ENTSO-E load forecasts, reservoirs, … |
-| `CDSAPI_KEY` | ECMWF account → personal access token (same for CDS/ADS/EWDS); accept each dataset's licence | ERA5 timeseries, EFAS/GloFAS, CAMS forecasts and reanalysis |
-| `CDSE_CLIENT_ID` / `CDSE_CLIENT_SECRET` | dataspace.copernicus.eu → Sentinel Hub dashboard → OAuth client | Sentinel-2/1/5P regional statistics |
-| `COPERNICUSMARINE_SERVICE_USERNAME` / `_PASSWORD` | marine.copernicus.eu registration | CMEMS SST / sea level / waves |
-| `NAP_USERNAME` / `NAP_PASSWORD` | nap.si B2B registration | live traffic counters |
-| `OPEN_METEO_API_KEY` (optional) | open-meteo.com paid plan | commercial use of Open-Meteo; removes the quota bottleneck |
+State checked **12-18 12:30** (key names only; values are never printed or committed):
 
-**State on sentinel (12-18 11:55):**
-
-| Credential | State |
-|---|---|
-| `CDSAPI_KEY` | ✅ working. Test requests succeeded for all 8 CDS/ADS/EWDS datasets; lanes `cds_points`, `cds_floods`, `cds_cams` running |
-| `CDSE_CLIENT_ID/SECRET` | ✅ new OAuth client works; `cdse` lane running (S2 NDVI, S1 VV, S5P NO₂/CO × 12 NUTS3 × 2015/17/18→) |
-| `EARTHDATA_USERNAME/TOKEN` | present (not yet used) |
-| `NAP_USERNAME/PASSWORD` | ✅ login works (OAuth2 token). Permission requested 12-18 for 34 datasets (counters ×4, FCD ×3, travel times, events, roadworks, road weather ×7, parking, EV charging status, SIRI, border delays, AlertC/road network tables); **awaiting NAP approval**. 15-min poller already running: it logs 401 until approval, then archives automatically (`data/logs/nap_poller.log`) |
-| `ENTSOE_TOKEN`, CMEMS | ⏳ pending registration / approval |
+| Variable | State | Unlocks | Where it comes from |
+|---|---|---|---|
+| `CDSAPI_KEY` | ✅ imported, tested on all 8 CDS/ADS/EWDS datasets | ERA5(-Land) timeseries, GloFAS/EFAS, CAMS forecasts and reanalysis; lanes `cds_points`, `cds_floods`, `cds_cams` running | ECMWF account → personal access token (same for CDS/ADS/EWDS); accept each dataset's licence |
+| `CDSE_CLIENT_ID` / `CDSE_CLIENT_SECRET` | ✅ imported (new OAuth client), tested | Sentinel-2 NDVI, Sentinel-1 VV, Sentinel-5P NO₂/CO per NUTS3 region; `cdse` lane running | dataspace.copernicus.eu → Sentinel Hub dashboard → OAuth client |
+| `NAP_USERNAME` / `NAP_PASSWORD` | ✅ imported, OAuth2 login works; ⏳ **dataset permissions awaiting NAP approval** (34 requested 12-18) | live traffic counters, FCD, travel times, events, road weather, parking, border delays, …; 15-min poller running (logs 401 until approval, `data/logs/nap_poller.log`) | nap.si B2B registration + per-dataset permission in the NAP profile |
+| `EARTHDATA_USERNAME` / `EARTHDATA_TOKEN` | ✅ imported, not yet used | planned: MODIS via NASA AppEEARS (replacement for the ORNL service that refuses our requests) | urs.earthdata.nasa.gov → generate token |
+| `ENTSOE_TOKEN` | ❌ missing | ENTSO-E load forecasts, reservoirs, cross-border flows | transparency.entsoe.eu account, then e-mail transparency@entsoe.eu "Restful API access" |
+| `COPERNICUSMARINE_SERVICE_USERNAME` / `_PASSWORD` | ❌ missing | CMEMS SST, sea level, waves | marine.copernicus.eu registration |
+| `OPEN_METEO_API_KEY` | optional, not set | commercial use of Open-Meteo; removes the quota bottleneck | open-meteo.com paid plan |
 
 Notes:
 - The CAMS EU forecast requests are split into 8-day chunks, because ADS limits a request to 5,000 fields (days × variables × lead hours).
 - GloFAS uses the renamed EWDS fields (`year/month/day`, `timespan`, `average_river_discharge_in_the_last_24_hours`).
-- Over SSH, pasting into `edit`/`nano` crashes them. To add secrets, use a `Read-Host` one-liner (see the conversation notes) or Notepad over RDP.
+- Over SSH, pasting into `edit`/`nano` crashes them. To add a secret, run this at a plain PowerShell prompt (replace `NAME`):
+  `$f='D:\Users\Klemen\soca-fm\configs\secrets.env'; $v=Read-Host 'NAME'; (@(Get-Content $f | ? {$_ -notmatch '^NAME='}) + "NAME=$v") | Set-Content $f -Encoding ASCII`
 
 ## 11. Licences (summary)
 
