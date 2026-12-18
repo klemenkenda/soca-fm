@@ -33,7 +33,15 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 | 12-18 02:05 | Open-Meteo (ERA5 / CAMS / archived forecasts), Copernicus CDS/ADS/EWDS, ECMWF open data, CDSE Sentinel statistics, CMEMS, MODIS, NASA POWER, EMSC seismic, static layers |
 | 12-18 02:07 | Official holiday cross-check passes (416 work-free days 2000–2027 identical to the OPSI list); school holidays added |
 | 12-18 02:10 | Test suite (offline + `--network` smoke tests); this catalogue |
-| *next* | Search for published SI datasets (Koprivec/Kenda EO dataset and others) → set up on sentinel (tests, GPU check) → bulk downloads |
+| 12-18 02:15 | Published SI datasets found (Zenodo/PANGAEA, see §8b); `published` downloader with md5 checks |
+| 12-18 02:20 | sentinel set up (`D:\Users\Klemen\soca-fm`, Python 3.12 venv, torch cu128). 27/27 tests pass. GPU: RTX 2080 Ti, FP16 43.6 TFLOPS, Chronos-2 smoke test 0.67 s. ⚠ CUDA sysmem fallback is ON, so oversize models spill to RAM silently |
+| 12-18 02:23 | **Bulk downloads started on sentinel** (`bulk --profile noauth`, 8 parallel lanes) |
+| 12-18 02:35 | Fixes from the first run: ECMWF bucket layout changes (`0p4-beta` → `ifs/0p25`) with S3 SlowDown backoff; MODIS 503 backoff; race-safe cache; ARSO hydro empty columns |
+| 12-18 02:40 | ECMWF fields are now **cropped to SI at download** (16×9 points, ~40 kB/run instead of ~100 MB) in the issue-time schema |
+| 12-18 02:43 | Published datasets converted to the tidy schema (groundwater, building energy, transformers, household, Telraam ×2, hydro inflows) |
+| 12-18 02:45 | Open-Meteo hit the free hourly quota; requests slimmed (D-014) and the downloader now waits for quota reset |
+| 12-18 02:47 | New sources: **police traffic accidents** (daily, 2009→) and **E-OBS** 0.1° gridded observations |
+| *next* | Monitor lanes → SLOCLIM/E-OBS extraction → inventory (§9) → final report |
 
 ---
 
@@ -74,14 +82,15 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 | **ERA5 / ERA5-Land timeseries** (CDS) | `copernicus_cds --product era5land_ts / era5_ts` | official point time series (incl. boundary-layer height) | hourly, 1940/1950→ | CDSAPI_KEY | P | 🧪 (licence-clean alternative to Open-Meteo) |
 | **NASA POWER** | `nasa_power` | MERRA-2 + CERES: T, precipitation, RH, wind, pressure, all-sky/clear-sky radiation, soil wetness | daily, 1981→, ~0.5° | – | P | ✅ |
 | CAMS solar radiation | `copernicus_cds --product cams_solar_ts` | point irradiance (GHI, DNI, …) | 1 h, 2004→ | CDSAPI_KEY | P | 🧪 |
-| E-OBS 0.1° gridded observations | 📝 (direct S3 NetCDF, ~4.7 GB/variable) | Tmean/min/max, precipitation, pressure, RH, wind, radiation | daily, 1950→ | – | P | 📝 |
+| **E-OBS v34** 0.1° gridded observations | `eobs` | Tmean/min/max, precipitation, pressure, RH, wind, radiation at towns + regions + 0.25° grid | daily, 1950→2025 | – (research / non-commercial) | P | ✅ (~12 GB NetCDF per variable, kept in `raw/eobs/files`) |
+| **SLOCLIM v2** (published, see §8b) | `published --datasets sloclim_v2` then `--convert` | 500 m daily P, Tmax, Tmin over SI, extracted at the standard point sets | daily, 1950→2024 | – | P, pretraining | ⬇️ |
 
 ## 5. Weather forecasts as issued (known-future covariates; PROPOSAL §4.3)
 
 | Source | Script | Content | Coverage | Auth | Status |
 |---|---|---|---|---|---|
-| **Open-Meteo Previous Runs** | `open_meteo --api prevruns` | `<var>_previous_dayN`: the value as forecast N = 1..7 days earlier. ECMWF IFS 0.25°, ICON-EU, ICON-D2 (≤2 days), GFS | IFS/ICON from **2024**; GFS earlier with gaps | – (non-commercial) | ✅ |
-| **ECMWF open data** (AWS bucket) | `ecmwf_opendata` | IFS 0.25° (and AIFS) GRIB2 as issued, 00/12 UTC runs, steps 0–240 h, selected surface fields via byte ranges | **2023-01-18→** | – | ✅ endpoint; bulk run planned |
+| **Open-Meteo Previous Runs** | `open_meteo --api prevruns` | `<var>_previous_dayN`: the value as forecast N days earlier. Default ECMWF IFS 0.25°, T2m/precipitation/wind/SW radiation, leads 1,2,3,5,7 (D-014) | IFS/ICON from **2024** | – (non-commercial) | ✅ ⬇️ quota-limited (several days) |
+| **ECMWF open data** (AWS bucket) | `ecmwf_opendata` | IFS as issued (0.4° until 2024-01, then 0.25°), 00 UTC runs, steps 0–240 h. 2t, tp, 10u/10v, msl, sp, 2d, ssrd are fetched via byte ranges and **cropped to SI ±0.5°** → `series_id, timestamp (valid), value, issue_time` | **2023-01-18→** | – | ✅ ⬇️ in progress (~25 s/run) |
 | Open-Meteo Historical Forecast | `open_meteo --api histfc` | stitched short-lead forecasts (≈ analysis, *not* fixed-lead) | 2022→ (model dependent) | – | ✅ (use only as a proxy) |
 | **ALADIN-SI archive** (ARSO) | 📝 | operational ARSO NWP as issued | needs a data agreement with ARSO (PROPOSAL §11 Q2) | agreement | 📝 |
 | EFAS / CAMS issued forecasts | see §2/§3 | | | CDSAPI_KEY | 🧪 |
@@ -107,6 +116,8 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 | SiStat mortality / natality | `sistat --tables 05L1018S,05J1031S` | **daily** deaths and births | 2000→ | – | ✅ |
 | SiStat tourism, industry, CPI, employment, retail, construction | `sistat` (default table set) | monthly, national / regional / municipal | 2000s→ | – | ✅ |
 | Eurostat | `eurostat` | weekly deaths, monthly heating/cooling degree days (**incl. all 12 NUTS3**, 1980→), electricity and gas supply, STS indices, unemployment, sentiment, HICP | weekly / monthly | – | ✅ |
+| **Police traffic accidents** (policija.si) | `police_accidents` | every recorded accident, aggregated to daily counts: national total, per severity class, and per administrative unit (58 UEs) | daily, 2009→ (updated ~yearly) | – | ✅ ⬇️ |
+| Telraam citizen traffic counters (published) | see §8b | hourly / 15-min pedestrians, bikes, cars, heavy vehicles, V85 speed | Ljubljana 2020–21, Nova Gorica 2025–26 | – | ⬇️ |
 | Hourly DRSI counts, historical | 📝 | not public; request from DRSI (gp.drsi@gov.si) | | request | 📝 |
 
 ## 8. Satellite / Earth observation and static layers
@@ -120,13 +131,50 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 | **EMSC earthquakes** | `seismic` | event list for the SI box, plus daily counts and max magnitude | 1998→ | – | ✅ |
 | **Static** | `static` | NUTS 0–3 and LAU (212 municipalities) boundaries, Copernicus DEM 30 m tiles, HydroBASINS, HydroRIVERS, E-OBS elevation | – | – | ✅ |
 | CORINE land cover, EU-Hydro | 📝 | CLMS download needs a service key | | CLMS key | 📝 |
-| Published SI research datasets (EO dataset by Koprivec, Kenda et al., and others) | *being researched* | | | | 📝 |
+| Published SI research datasets | `published` | see §8b | | – | ⬇️ |
+
+### 8b. Published Slovenian research datasets (`published`)
+
+Downloaded from Zenodo / PANGAEA with checksum verification, then converted with `published --convert`. Series IDs are `published:<dataset>:…`.
+
+| Key | Record | Content | Coverage | Tidy result | Role |
+|---|---|---|---|---|---|
+| `land_patch_samples` | PANGAEA 10.1594/PANGAEA.914271: **Šircelj, Kenda, Koprivec (2020)**, *Land Patch Samples* | Sentinel-2 temporal **features** (FASTENER) per land patch with LULC labels, SI 2017 | 1.4 GB ARFF | kept raw; features, not raw sequences, so usable as an EO evaluation set | eval |
+| `eolearn_si2019_sample` (optional) | eo-learn Slovenia 2019 EOPatches (S3) | full S2 time stacks per patch | ~375 GB total; not downloaded | – | optional |
+| `gw_ljubljana` | Zenodo 21789430 | groundwater level at **53 piezometers** (Ljubljansko polje / barje) | daily 2015→2026 | 182,719 rows / 53 series | **T** (hydro) |
+| `sloclim_v2` | Zenodo 20661640 | SLOCLIM 500 m gridded P/Tmax/Tmin | daily 1950→2024 (16 GB) | extracted at towns, regions, 0.1° grid | P / pretraining |
+| `energy_ljubljana` | Zenodo 7624644 | 3 buildings (waterpark, logistics, office): electricity, heat, water sub-meters; 900 kW PV plant | hourly 2011→2022 | 417,922 rows / 44 series | T (energy) |
+| `stream_transformers` | Zenodo 20927130 (+20927801) | 12 MV/LV transformers, active and reactive power, anonymised parameters | 15-min, 2025 | 838,368 rows / 24 series | T (energy) |
+| `household_load` | Zenodo 19183126 | one household, A+ energy | 15-min, 2024–2025 | 67,200 rows | T (energy) |
+| `telraam_ljubljana` | Zenodo 20276042 | Telraam counter, Gruberjevo nabrežje | hourly, 2020-11→2021-08 | 85,552 rows / 20 series | P (mobility) |
+| `telraam_nova_gorica` | Zenodo 21977130 | 26 Telraam segments, Nova Gorica | hourly, 2025-05→2026-04 | 3.2 M rows / 130 series | P (mobility) |
+| `hydro_inflows` | Zenodo 15853524 | ML run-of-river inflow **projections** (RCP2.6/4.5/8.5 × 9 GCM/RCM) | daily 2020→2071 | 26 SI series | scenario, *not* observation |
+| `s5p_grid_si` | Zenodo 15207219 | Sentinel-5P air quality on a 1 km SI grid + LULC | yearly files 2018→2024 | raw (converter TODO) | P (AQ) |
+| `uremovic_sparse` | Zenodo 17091212 | sparse sensor dataset (7z, ~1 GB) | – | raw (converter TODO) | ? |
+| optional | grassland mowing (23801219), GREENDATAI water (17650117), PM exposure Ljubljana (10401258) | | | raw | P |
+| excluded | Ashcroft rescued observations (PANGAEA 887091) | **CC BY-NC**, excluded from the core corpus | | | |
 
 ---
 
 ## 9. Inventory: downloaded data on sentinel
 
-*To be filled by `python -m soca_fm.ingest inventory` after bulk downloads (series count, rows, time span and size per source).*
+*Full table: `docs/INVENTORY.md` (regenerate with `python -m soca_fm.ingest inventory` on sentinel).*
+
+Snapshot 12-18 02:44 (downloads in progress):
+
+| Source | Files | Size | State |
+|---|---|---|---|
+| arso_hydro | 1,420 | 108 MB | archive done; recent mode running |
+| arso_meteo | 2,295 | 6 MB | running (daily network, then 30/10-min) |
+| eea_aq | 549 | 304 MB | ✅ done (Airbase + E1a + E2a, hourly + daily) |
+| energy_charts / sistat / eurostat / calendar | 127+ | 5 MB | running |
+| nasa_power | 33 | 26 MB | ✅ done |
+| modis_ornl | – | – | restarted after ORNL 503s |
+| open_meteo | – | – | waiting for quota reset (D-014) |
+| ecmwf_opendata | growing | ~40 kB/run | running, 2023-01→ |
+| published | 54 | 21 GB | ✅ downloaded; converted |
+| police_accidents | 18 years | small | ✅ done |
+| eobs | – | ~95 GB raw | started |
 
 ## 10. Credentials needed (put in `configs/secrets.env` on sentinel)
 
@@ -137,7 +185,13 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 | `CDSE_CLIENT_ID` / `CDSE_CLIENT_SECRET` | dataspace.copernicus.eu → Sentinel Hub dashboard → OAuth client | Sentinel-2/1/5P regional statistics |
 | `COPERNICUSMARINE_SERVICE_USERNAME` / `_PASSWORD` | marine.copernicus.eu registration | CMEMS SST / sea level / waves |
 | `NAP_USERNAME` / `NAP_PASSWORD` | nap.si B2B registration | live traffic counters |
-| `OPEN_METEO_API_KEY` (optional) | open-meteo.com paid plan | commercial use of Open-Meteo |
+| `OPEN_METEO_API_KEY` (optional) | open-meteo.com paid plan | commercial use of Open-Meteo; removes the quota bottleneck |
+
+**State on sentinel (12-18):**
+- `configs/secrets.env` exists (gitignored).
+- `EARTHDATA_USERNAME/TOKEN` were copied from `wheat-detector/.env` and work.
+- `CDSE_CLIENT_ID/SECRET` from the same file are **rejected (401 invalid_client)**: the client was probably deleted or expired, so a new OAuth client is needed.
+- There is **no CDS/ADS key** on sentinel: `CDSAPI_KEY` is the single most valuable credential to add.
 
 ## 11. Licences (summary)
 
@@ -146,3 +200,6 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 - **Open-Meteo**: data CC BY 4.0, but the free API is **non-commercial**. For a licence-clean pipeline, prefer CDS ERA5 for production.
 - **ENTSO-E**: attribution.
 - **EMSC, NASA**: attribution.
+- **E-OBS**: free for research and non-commercial use; cite the E-OBS dataset and ECA&D.
+- **Published datasets**: CC BY 4.0 unless noted. Ashcroft rescued observations are CC BY-NC and excluded. eo-learn EOPatches have no explicit licence.
+- **Police accidents**: open data, attribution "Policija RS".
