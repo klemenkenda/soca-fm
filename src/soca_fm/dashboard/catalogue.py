@@ -7,6 +7,10 @@
   /api/catalogue/series?source=X&q=&variable=&sort=&desc=1&offset=&limit=[&format=csv]
                                        the source's series: metadata joined with per-series
                                        statistics; searchable, sortable, paged, CSV export
+  /api/catalogue/browse?q=&theme=&quantity=&source=&item=&offset=&limit=
+                                       all sources together: the groups (theme, quantity, source,
+                                       item) matching the text, for the browse graph, and the
+                                       matching series, best match first
 
 Everything is read from files the dashboard already keeps (inventory.json, series.jsonl,
 profiles/) and cached by file modification time; nothing here touches the raw tables.
@@ -16,7 +20,9 @@ from __future__ import annotations
 import importlib
 import inspect
 import json
+import logging
 import threading
+import time
 from pathlib import Path
 
 import pandas as pd
@@ -27,8 +33,9 @@ from .profile import PROFILES
 from .sensors import CATEGORY, GROUP_KEYS, NAME_KEYS, SITE_KEYS, VAR_KEYS
 
 RAW = DATA_DIR / "raw"
+log = logging.getLogger("soca_fm.dashboard.catalogue")
 _lock = threading.Lock()
-_cache: dict[tuple, tuple[float, object]] = {}
+_cache: dict[tuple, tuple[tuple, object]] = {}
 SKIP_FIELDS = {"series_id", "source"}
 SEM_COLS = ["long_name", "quantity", "setting", "outdoor", "kind", "valid_min", "valid_max"]
 SERIES_COLS = ["series_id", "name", "variable", "long_name", "unit", "quantity", "setting", "outdoor", "kind",
@@ -43,8 +50,8 @@ def _mtime(p: Path) -> float:
         return 0.0
 
 
-def _cached(key: tuple, path: Path, fn):
-    mt = _mtime(path)
+def _cached(key: tuple, path: Path, fn, extra: tuple = ()):
+    mt = (_mtime(path), *extra)
     with _lock:
         hit = _cache.get(key)
         if hit and hit[0] == mt:
@@ -117,10 +124,10 @@ def _series_frame(source: str) -> pd.DataFrame:
                 "group": next((str(m[k]) for k in GROUP_KEYS if m.get(k)), None),
                 "lat": pd.to_numeric(m.get("lat"), errors="coerce"),
                 "lon": pd.to_numeric(m.get("lon"), errors="coerce"),
-                "site": f"{source}:{key}",
+                "site": f"{source}:{key}", "title": m.get("table_title") or m.get("dataset_title"),
             })
         meta = pd.DataFrame(rows, columns=["series_id", "name", "variable", "unit", "freq_meta", "group",
-                                           "lat", "lon", "site", *SEM_COLS])
+                                           "lat", "lon", "site", "title", *SEM_COLS])
         if prof_p.exists():
             prof = pd.read_parquet(prof_p)
             prof = prof.rename(columns={"variable": "variable_p", "unit": "unit_p"})
@@ -130,6 +137,13 @@ def _series_frame(source: str) -> pd.DataFrame:
             df["first"] = pd.to_datetime(df["tmin"], unit="us", utc=True)
             df["last"] = pd.to_datetime(df["tmax"], unit="us", utc=True)
             df = df.drop(columns=["variable_p", "unit_p", "tmin", "tmax"])
+            # series in the data but not in series.jsonl: describe them from their variable
+            bare = df["long_name"].isna() & df["variable"].notna()
+            for var in df.loc[bare, "variable"].unique():
+                sem, at = semantics.lookup(source, {"variable": var}), bare & (df["variable"] == var)
+                for k in (*SEM_COLS, "unit"):
+                    if sem[k] not in (None, ""):
+                        df.loc[at, k] = sem[k]
         else:
             df = meta
             for c in ("freq", "n", "first", "last", "completeness", "max_gap_s", "n_missing", "n_out", "min", "max",
@@ -137,19 +151,137 @@ def _series_frame(source: str) -> pd.DataFrame:
                 df[c] = None
         df["freq"] = df["freq"].fillna(df["freq_meta"]) if "freq_meta" in df else df["freq"]
         df["site"] = df["site"].fillna(source + ":SI")
-        df["search"] = (df["series_id"].astype(str) + " " + df["name"].fillna("").astype(str) + " "
+        df["search"] = _fold(df["series_id"].astype(str) + " " + df["name"].fillna("").astype(str) + " "
                         + df["variable"].fillna("").astype(str) + " " + df["long_name"].fillna("").astype(str) + " "
-                        + df["quantity"].fillna("").astype(str) + " " + df["setting"].fillna("").astype(str)).str.lower()
+                        + df["quantity"].fillna("").astype(str) + " " + df["setting"].fillna("").astype(str))
         return df.sort_values("series_id").reset_index(drop=True)
-    # keyed on the profile's mtime and validated against series.jsonl's: either change rebuilds
-    return _cached(("series", source, _mtime(prof_p)), meta_p if meta_p.exists() else prof_p, build)
+    # a change of series.jsonl, the profile or the semantic table rebuilds
+    return _cached(("series", source), meta_p, build, (_mtime(prof_p), _mtime(semantics.TABLE)))
+
+
+def _fold(s: pd.Series) -> pd.Series:
+    """Lower case without diacritics, so that "bezigrad" finds "Bežigrad"."""
+    return s.str.normalize("NFKD").str.encode("ascii", "ignore").str.decode("ascii").str.lower()
+
+
+def _words(q: str) -> list[str]:
+    return _fold(pd.Series([q], dtype=object)).iloc[0].split()
+
+
+# ---------------------------------------------------------------------------- browse (all sources)
+THEME_OF_SETTING = {
+    "surface water": "Rivers & groundwater", "ground water": "Rivers & groundwater", "sea": "Sea",
+    "soil": "Land, soil & snow", "land surface": "Land, soil & snow", "snow": "Land, soil & snow",
+    "road surface": "Traffic & mobility", "traffic": "Traffic & mobility",
+    "power grid": "Energy", "gas grid": "Energy", "building": "Energy", "market": "Prices & markets",
+    "socio-economic": "Economy & society", "calendar": "Calendar", "seismic": "Earthquakes",
+}
+AIR_QUALITY = {"mass concentration", "column density", "pollen concentration", "aerosol index"}
+DIMS = ("theme", "quantity", "source", "item")
+_all: dict = {"sig": None, "df": None, "groups": None, "busy": False}
+_all_lock = threading.Lock()
+
+
+def _theme(setting, quantity) -> str:
+    if quantity in AIR_QUALITY:
+        return "Air quality"
+    return THEME_OF_SETTING.get(setting) or ("Weather" if setting in ("air", "atmosphere column") else "Other")
+
+
+def _browse_frame(source: str) -> pd.DataFrame:
+    df = _series_frame(source)
+    stat = (df["kind"] == "statistic") & df["title"].notna()   # one item per table, not per table cell
+    item = df["title"].where(stat, df["variable"]).fillna("—").astype(str)
+    label = df["title"].where(stat, df["long_name"]).fillna(item).astype(str)
+    quantity = df["quantity"].where(df["quantity"].fillna("") != "", None)
+    quantity = quantity.fillna(df["kind"].map({"statistic": "official statistics"})).fillna("not described")
+    theme = [_theme(s, q) for s, q in zip(df["setting"], quantity)]
+    out = df.assign(source=source, theme=theme, quantity=quantity, item=source + ":" + item, item_label=label)
+    out["head"] = _fold(df["name"].fillna("").astype(str) + " " + label + " " + quantity)
+    out["search"] = df["search"] + " " + source + " " + _fold(pd.Series(theme, index=df.index, dtype=object)) + " " + out["head"]
+    return out
+
+
+def _groups(df: pd.DataFrame) -> list[dict]:
+    g = df.groupby(list(DIMS), sort=False).agg(n=("series_id", "size"), label=("item_label", "first")).reset_index()
+    return json.loads(g.to_json(orient="records"))
+
+
+def _all_series() -> dict:
+    """Every source's series in one frame. Pollers touch series.jsonl often and a rebuild takes
+    seconds, so an outdated frame is served while a thread builds the next one."""
+    names = sorted({p.parent.name for p in RAW.glob("*/series.jsonl")} | {p.parent.name for p in PROFILES.glob("*/series.parquet")})
+    sig = (_mtime(semantics.TABLE), *((n, _mtime(RAW / n / "series.jsonl"), _mtime(PROFILES / n / "series.parquet")) for n in names))
+
+    def build():
+        t0, frames = time.time(), []
+        for n in names:
+            try:
+                frames.append(_browse_frame(n))
+            except Exception:
+                log.exception("browse: %s left out", n)
+        frames = [f for f in frames if len(f)]
+        df = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=[*SERIES_COLS, *DIMS, "item_label", "head", "search"])
+        _all.update(df=df, groups=_groups(df), sig=sig)
+        log.info("browse: %d series of %d sources (%.1f s)", len(df), len(frames), time.time() - t0)
+
+    def background():
+        try:
+            build()
+        except Exception:
+            log.exception("browse rebuild failed")
+        finally:
+            _all["busy"] = False
+
+    with _all_lock:
+        if _all["df"] is None:
+            build()
+        elif _all["sig"] != sig and not _all["busy"]:
+            _all["busy"] = True
+            threading.Thread(target=background, daemon=True).start()
+        return {"df": _all["df"], "groups": _all["groups"]}
+
+
+def browse(q: str = "", sel: dict | None = None, offset: int = 0, limit: int = 25) -> dict:
+    a = _all_series()
+    df, groups, words = a["df"], a["groups"], _words(q)
+    if words:
+        for w in words:
+            df = df[df["search"].str.contains(w, regex=False)]
+        groups = _groups(df)
+    for k, v in (sel or {}).items():
+        if k in DIMS and v:
+            df = df[df[k] == v]
+    score = pd.Series(0, index=df.index)
+    for w in words:   # words found in the name / meaning count before words found in ids
+        score += df["head"].str.contains(w, regex=False).astype(int)
+    df = df.assign(_score=score, _n=pd.to_numeric(df["n"], errors="coerce")) \
+        .sort_values(["_score", "_n"], ascending=False, na_position="last", kind="stable")
+    page = df.iloc[offset:offset + limit]
+    rows = _records(page)
+    for r, s in zip(rows, page["source"]):
+        r["source"] = s
+    return {"total": len(df), "offset": offset, "groups": groups, "rows": rows}
+
+
+def coverage(source: str, top: int = 40) -> dict:
+    """First to last timestamp per variable (per table for statistics), largest first."""
+    df = _browse_frame(source).dropna(subset=["first", "last"])
+    if df.empty:
+        return {"items": [], "total": 0}
+    g = df.groupby("item", sort=False).agg(label=("item_label", "first"), variable=("variable", "first"), kind=("kind", "first"),
+                                           first=("first", "min"), last=("last", "max"), n=("series_id", "size"))
+    g = g.sort_values("n", ascending=False, kind="stable")
+    items = [{"label": r.label, "variable": None if r.kind == "statistic" else r.variable, "n": int(r.n),
+              "first": str(r.first)[:10], "last": str(r.last)[:10]} for r in g.head(top).itertuples()]
+    return {"items": items, "total": len(g)}
 
 
 def series(source: str, q: str = "", variable: str = "", sort: str = "series_id", desc: bool = False,
            offset: int = 0, limit: int = 50) -> dict:
     df = _series_frame(source)
     if q:
-        for word in q.lower().split():
+        for word in _words(q):
             df = df[df["search"].str.contains(word, regex=False)]
     if variable:
         df = df[df["variable"] == variable]

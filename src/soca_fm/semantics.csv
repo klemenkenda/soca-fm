@@ -2,7 +2,7 @@ source,variable,long_name,quantity,unit,setting,outdoor,kind,valid_min,valid_max
 arso_hydro,water_temp_c,Water temperature ({kind} water),water temperature,°C,{kind} water,yes,measured,-1,35,same code for rivers and groundwater; setting from the series kind
 arso_hydro,discharge_m3s,River discharge,discharge,m3/s,surface water,yes,measured,0,6000,Sava at Čatež peaks ~3000 m3/s
 arso_hydro,water_level_cm,Water level above gauge zero ({kind} water),water level,cm,{kind} water,yes,measured,-1000,3000,9998/9999 are missing-value codes
-arso_hydro,gw_level_m_asl,Groundwater level (height above sea level),groundwater level,m a.s.l.,groundwater,yes,measured,0,1500,hourly series carry negative values (likely depth below surface in cm): hidden until the downloader separates them
+arso_hydro,gw_level_m_asl,Groundwater level (height above sea level),groundwater level,m a.s.l.,ground water,yes,measured,0,1500,hourly series carry negative values (likely depth below surface in cm): hidden until the downloader separates them
 arso_hydro,gladina_morja_[cm],Sea level at the Koper tide gauge,sea level,cm,sea,yes,measured,50,500,relative to the gauge datum
 arso_hydro,temperatura_morja_[°c],Sea temperature at the Koper tide gauge,water temperature,°C,sea,yes,measured,0,35,
 arso_hydro,elektroprevodnost_vode_[us],Electrical conductivity of water,electrical conductivity,µS/cm,surface water,yes,measured,0,5000,
@@ -36,7 +36,7 @@ arso_live,no2,Nitrogen dioxide (NO₂),mass concentration,µg/m3,air,yes,measure
 arso_live,nox,Nitrogen oxides (NOx as NO₂),mass concentration,µg/m3,air,yes,measured,-5,5000,small negatives are instrument noise near zero
 arso_live,o3,Ozone (O₃),mass concentration,µg/m3,air,yes,measured,-5,1000,small negatives are instrument noise near zero
 arso_live,so2,Sulphur dioxide (SO₂),mass concentration,µg/m3,air,yes,measured,-5,5000,small negatives are instrument noise near zero
-arso_live,co,Carbon monoxide (CO),mass concentration,mg/m3,air,yes,measured,-5,100,small negatives are instrument noise near zero
+arso_live,co,Carbon monoxide (CO),mass concentration,mg/m3,air,yes,measured,-0.5,100,small negatives are instrument noise near zero
 arso_live,benzen,Benzene (C₆H₆),mass concentration,µg/m3,air,yes,measured,-5,200,small negatives are instrument noise near zero
 arso_meteo,t2m,Air temperature at 2 m (30-min mean),air temperature,°C,air,yes,measured,-50,50,
 arso_meteo,t2m_termin,Air temperature at 2 m (instantaneous),air temperature,°C,air,yes,measured,-50,50,
@@ -64,7 +64,7 @@ eea_aq,NO2,Nitrogen dioxide (NO₂),mass concentration,µg/m3,air,yes,measured,-
 eea_aq,NOX,Nitrogen oxides (NOx as NO₂),mass concentration,µg/m3,air,yes,measured,-5,5000,small negatives are instrument noise near zero
 eea_aq,O3,Ozone (O₃),mass concentration,µg/m3,air,yes,measured,-5,1000,small negatives are instrument noise near zero
 eea_aq,SO2,Sulphur dioxide (SO₂),mass concentration,µg/m3,air,yes,measured,-5,5000,Šoštanj and Trbovlje had very high historical SO₂; small negatives are instrument noise near zero
-eea_aq,CO,Carbon monoxide (CO),mass concentration,mg/m3,air,yes,measured,-5,100,small negatives are instrument noise near zero
+eea_aq,CO,Carbon monoxide (CO),mass concentration,mg/m3,air,yes,measured,-0.5,100,small negatives are instrument noise near zero
 eea_aq,C6H6,Benzene (C₆H₆),mass concentration,µg/m3,air,yes,measured,-5,200,small negatives are instrument noise near zero
 nap,airTemperature,Air temperature (road weather station),air temperature,°C,air,yes,measured,-50,50,
 nap,dewPointTemperature,Dew point temperature,dew point,°C,air,yes,measured,-60,35,
@@ -219,7 +219,7 @@ seismic,event_count,Earthquakes in and around Slovenia (EMSC),count,events,seism
 seismic,max_magnitude,Maximum earthquake magnitude (EMSC),magnitude,M,seismic,yes,measured,-1,10,
 calendar,days_to_easter,Days to Easter Sunday,days,days,calendar,,derived,-366,366,
 calendar,*,Calendar flag: {description},flag,bool,calendar,,derived,0,1,
-published,gw_level_m_asl,Groundwater level (height above sea level),groundwater level,m a.s.l.,groundwater,yes,measured,0,1500,
+published,gw_level_m_asl,Groundwater level (height above sea level),groundwater level,m a.s.l.,ground water,yes,measured,0,1500,
 published,pcp,Daily precipitation (SLOCLIM gridded),precipitation,mm,air,yes,model,0,500,
 published,tmax,Daily maximum air temperature (SLOCLIM gridded),air temperature,°C,air,yes,model,-50,50,
 published,tmin,Daily minimum air temperature (SLOCLIM gridded),air temperature,°C,air,yes,model,-50,50,
@@ -260,4 +260,19 @@ nib_buoy,wind_gust_ms,Wind gust (buoy Vida),wind speed,m/s,air,yes,measured,0,80
 nib_buoy,wind_dir_deg,Mean wind direction (buoy Vida),wind direction,°,air,yes,measured,0,360,direction the wind blows from
 nib_buoy,air_temp_c,Air temperature (buoy Vida),air temperature,°C,air,yes,measured,-30,50,
 nib_buoy,rh_pct,Relative humidity (buoy Vida),relative humidity,%,air,yes,measured,0,100,
+eles,production_nuclear_nek,{label},power,MW,power grid,,measured,0,800,whole plant; ~700 MW net
+eles,*_forecast,{label},power,MW,power grid,,forecast,0,5000,
+eles,*,{label},power,MW,power grid,,measured,0,5000,
+borzen,*price*,{label},price,EUR/MWh,market,,measured,,,imbalance prices reach +-10000 EUR/MWh
+borzen,sipx,{label},price,EUR/MWh,market,,measured,-500,4000,EU harmonised bidding limits
+borzen,balancing_index_quantity,{label},energy,MWh,market,,measured,0,5000,
+borzen,forecast_*,{label},power,MW,power grid,,forecast,0,5000,
+entsog,gas_flow_*,Natural gas flow at {station_name} ({direction}),gas flow,kWh/d,gas grid,,measured,0,,
+entsoe,price_day_ahead,Day-ahead electricity price ({region}),price,EUR/MWh,market,,measured,-500,4000,EU harmonised bidding limits
+entsoe,sched_*,Scheduled commercial exchange ({variable}),power,MW,power grid,,measured,0,,
+entsoe,*,{dataset}: {variable},electricity market data,,power grid,,measured,,,imbalance; installed capacity; generation per unit
+traffic,veh_per_h,Traffic flow (motorway counter),traffic volume,vehicles/h,traffic,yes,measured,0,10000,
+traffic,speed_kmh,Mean vehicle speed (motorway counter),speed,km/h,traffic,yes,measured,0,250,
+traffic,gap_s,Mean gap between vehicles (motorway counter),time gap,s,traffic,yes,measured,0,,
+traffic,occupancy_x10,Road occupancy (motorway counter),occupancy,0.1 %,traffic,yes,measured,0,1000,stored as percent x 10
 *,*,{variable},,,,,,,,no semantic row yet

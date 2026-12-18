@@ -342,3 +342,39 @@ def test_arso_meteo_pacer_pauses_after_outage(monkeypatch):
     with pacer:   # next request first waits out the outage
         pass
     assert slept[-2:] == [am.OUTAGE_PAUSE_MIN * 60, 3] and pacer.fails == 0
+
+
+def test_catalogue_browse(tmp_path, monkeypatch):
+    import json
+    from soca_fm import semantics
+    from soca_fm.dashboard import catalogue as c
+    monkeypatch.setattr(c, "RAW", tmp_path / "raw")
+    monkeypatch.setattr(c, "PROFILES", tmp_path / "profiles")
+    monkeypatch.setattr(c, "_cache", {})
+    monkeypatch.setattr(c, "_all", {"sig": None, "df": None, "groups": None, "busy": False})
+    table = tmp_path / "semantics.csv"
+    table.write_text(semantics.TABLE.read_text(encoding="utf-8"), encoding="utf-8")
+    monkeypatch.setattr(semantics, "TABLE", table)
+    data = {
+        "arso_meteo": [{"series_id": "arso:meteo:1:t2m", "variable": "t2m", "station_id": "1", "station_name": "Ljubljana Bežigrad"},
+                       {"series_id": "arso:meteo:2:p", "variable": "p", "station_id": "2", "station_name": "Koper"}],
+        "sistat": [{"series_id": "sistat:T:0/1", "table": "T", "table_title": "Deaths", "dims": {"SEX": "Males"}},
+                   {"series_id": "sistat:T:0/2", "table": "T", "table_title": "Deaths", "dims": {"SEX": "Females"}}],
+        "newsource": [{"series_id": "new:x:foo"}]}
+    for src, ms in data.items():
+        (tmp_path / "raw" / src).mkdir(parents=True)
+        (tmp_path / "raw" / src / "series.jsonl").write_text("\n".join(json.dumps(m) for m in ms), encoding="utf-8")
+    r = c.browse()
+    assert r["total"] == 5 and {g["source"] for g in r["groups"]} == set(data)
+    deaths = [g for g in r["groups"] if g["source"] == "sistat"]
+    assert len(deaths) == 1 and deaths[0]["n"] == 2 and deaths[0]["label"] == "Deaths"   # one item per table
+    r = c.browse("bezigrad temperature")   # no diacritics; words from name and meaning
+    assert [x["series_id"] for x in r["rows"]] == ["arso:meteo:1:t2m"] and r["rows"][0]["source"] == "arso_meteo"
+    r = c.browse("", {"theme": "Weather", "item": "arso_meteo:p"})
+    assert r["total"] == 1 and len(r["groups"]) == 4   # a selection filters the rows, not the graph's groups
+    assert c.browse("no such thing")["rows"] == []
+    # an edited range shows without a restart
+    import os
+    table.write_text(table.read_text(encoding="utf-8").replace("air temperature,°C,air,yes,measured,-50,50", "air temperature,°C,air,yes,measured,-44,50"), encoding="utf-8")
+    os.utime(table, (2e9, 2e9))
+    assert c.series("arso_meteo", "t2m")["rows"][0]["valid_min"] == -44

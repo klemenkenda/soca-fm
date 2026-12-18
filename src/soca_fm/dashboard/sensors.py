@@ -80,6 +80,8 @@ class SensorIndex:
                 sig.append((f.parent.name, st.st_size, st.st_mtime))
             except OSError:
                 pass
+        # edits to the semantic table rebuild the index too (not a source: it has no series.jsonl)
+        sig.append(("_semantics", 0, semantics.TABLE.stat().st_mtime))
         return tuple(sig)
 
     def refresh(self) -> None:

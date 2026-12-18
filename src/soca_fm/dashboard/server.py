@@ -114,6 +114,14 @@ class Handler(BaseHTTPRequestHandler):
                 what = path[len("/api/catalogue/"):]
                 if what == "sources":
                     self._json(catalogue.sources(snap))
+                elif what == "browse":
+                    self._json(catalogue.browse(q.get("q", ""), {k: q.get(k) for k in catalogue.DIMS},
+                                                max(0, int(q.get("offset", 0))), min(200, max(1, int(q.get("limit", 25))))))
+                elif what == "coverage":
+                    name = q.get("name", "")
+                    if not catalogue.source(name, snap):
+                        return self._json({"error": "unknown source"}, 404)
+                    self._json(catalogue.coverage(name))
                 elif what == "source":
                     r = catalogue.source(q.get("name", ""), snap)
                     self._json(r) if r else self._json({"error": "unknown source"}, 404)
@@ -286,7 +294,8 @@ def main(argv=None):
         threading.Thread(target=planner, daemon=True).start()
         threading.Thread(target=store_keeper, daemon=True).start()
         threading.Thread(target=profile_keeper, daemon=True).start()
-        from . import tiles
+        from . import catalogue, tiles
+        threading.Thread(target=catalogue.browse, daemon=True).start()   # first build takes ~10 s: do it before a visitor
         threading.Thread(target=tiles.prefetch, daemon=True).start()
     servers = []
     if a.https_port:

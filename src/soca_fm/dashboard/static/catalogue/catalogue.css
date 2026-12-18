@@ -137,3 +137,34 @@
 /* semantic layer: values outside the plausible range */
 .tbl td.bad { color: var(--bad); font-weight: 600; }
 #q-lists { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+
+/* browse: text search + graph over all sources */
+.bsearch { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.bsearch input {
+  flex: 1 1 320px; min-width: 0; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--line-strong);
+  background: var(--chip-bg); color: var(--fg); font: 15px var(--sans);
+}
+.bsearch input:focus-visible { outline: 2px solid var(--violet); outline-offset: 1px; }
+.chips { margin-top: 10px; }
+.chips .pill { cursor: pointer; }
+.bgraph-wrap { overflow-x: auto; margin-top: 10px; }
+.bgraph { position: relative; display: flex; justify-content: space-between; gap: 72px; min-width: 760px; align-items: flex-start; }
+.bgraph svg { position: absolute; inset: 0; pointer-events: none; }
+.bgraph path { fill: none; opacity: .32; transition: opacity .12s; }
+.bgraph svg.tracing path { opacity: .06; }
+.bgraph svg.tracing path.hot { opacity: .9; }
+.gcol { position: relative; flex: 0 1 290px; min-width: 0; display: grid; gap: 4px; }
+.gcol h4 { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.gcol .gnode {
+  display: flex; align-items: center; gap: 6px; width: 100%; padding: 5px 10px; border-radius: 8px; text-align: left; cursor: pointer;
+  font: 500 12.5px var(--sans); color: var(--fg); background: var(--panel-solid); border: 1px solid var(--line-strong); box-shadow: none; transform: none;
+}
+.gnode span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gnode em { font: 11px var(--mono); color: var(--muted); }
+.gnode .catdot { margin-right: 0; flex: none; }
+.gcol .gnode:hover, .gcol .gnode.on { border-color: var(--violet); }
+.gcol .gnode.on { box-shadow: 0 0 0 1px var(--violet); font-weight: 650; }
+.gcol .gnode.off { color: var(--muted); }
+.tbl .linkbtn { padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tbl td .d.mono { font-family: var(--mono); font-size: 11px; word-break: break-all; }
+#b-results { margin-top: 14px; }

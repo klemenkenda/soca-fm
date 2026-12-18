@@ -49,23 +49,32 @@
   <!-- ======================================================= all sources -->
   <section id="view-all">
     <p class="lede">Every source collected for SOČA·FM, with the script that downloads it, the metadata of its series and an
-      exploratory profile of the values. Pick a source to explore it; all numbers come from the archive on sentinel.</p>
+      exploratory profile of the values. Search, or follow the graph from a theme to a single series and its chart; all numbers come from the archive on sentinel.</p>
     <div class="tiles" id="tiles-all"></div>
 
-    <div class="card">
-      <div class="card-h">
-        <h2>Coverage over time</h2>
-        <div class="legend" id="cov-legend"></div>
+    <div class="card" id="browse">
+      <div class="bsearch">
+        <input id="b-q" type="search" placeholder="Search all data: station, place, variable, quantity, source, id…" aria-label="Search all data" autocomplete="off">
+        <span class="muted" id="b-n" aria-live="polite"></span>
       </div>
-      <p class="muted small">First to last timestamp of each source. Hover a bar for details, click it to open the source.</p>
-      <div id="coverage" class="coverage"></div>
+      <div class="chips" id="b-chips"></div>
+      <div class="bgraph-wrap"><div class="bgraph" id="b-graph"><p class="empty">Loading the graph…</p></div></div>
+      <div id="b-panel" class="ser-panel" hidden></div>
+      <div id="b-results" hidden>
+        <div class="tablewrap">
+          <table class="tbl" id="b-table">
+            <thead><tr><th>Name</th><th>Variable</th><th>Source</th><th>Step</th><th class="num">Readings</th><th>First</th><th>Last</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="pager"><button id="b-more" type="button">Show more</button></div>
+      </div>
     </div>
 
     <div class="card">
       <div class="card-h">
         <h2>Sources <span class="muted" id="src-n"></span></h2>
         <div class="filters">
-          <input id="src-q" type="search" placeholder="Search sources…" autocomplete="off">
           <select id="src-cat" aria-label="Category"><option value="">All categories</option></select>
           <select id="src-dom" aria-label="Domain"><option value="">All domains</option></select>
         </div>
@@ -99,6 +108,11 @@
 
     <div id="sec-eda">
       <div id="eda-missing" class="card notice" hidden></div>
+      <div class="card" id="sec-cov" hidden>
+        <h3>Coverage over time <span class="muted" id="cov-n"></span></h3>
+        <p class="muted small">First to last timestamp per variable. Hover a bar for details, click it to list its series.</p>
+        <div id="coverage" class="coverage"></div>
+      </div>
       <div class="grid2" id="eda-time">
         <div class="card"><h3>Rows per month</h3><p class="muted small">How much data the archive holds for each month.</p><div id="ch-rows" class="tchart"></div></div>
         <div class="card"><h3>Active series per month</h3><p class="muted small">Series whose first–last span covers the month.</p><div id="ch-active" class="tchart"></div></div>
