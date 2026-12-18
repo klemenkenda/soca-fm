@@ -127,9 +127,12 @@ class SensorIndex:
                             "sources": set(), "n": 0,
                             "extra": {k: m[k] for k in ("water_body", "station_type", "road", "zone_type", "kind")
                                       if m.get(k)},
+                            "approx": str(m.get("coord_source") or "").startswith("approximate"),
                         }
-                    if s["lat"] is None and _f(m.get("lat")) is not None:   # first series had no coordinates
+                    if _f(m.get("lat")) is not None and (s["lat"] is None or (s.get("approx") and not
+                            str(m.get("coord_source") or "").startswith("approximate"))):   # prefer official coords
                         s["lat"], s["lon"] = _f(m.get("lat")), _f(m.get("lon"))
+                        s["approx"] = str(m.get("coord_source") or "").startswith("approximate")
                     grp = next((str(m[k]) for k in GROUP_KEYS if m.get(k)), None) or ("live" if src == "arso_live" else "all")
                     s["groups"].add(grp)
                     s["leaves"].add((src, grp))
@@ -164,7 +167,7 @@ class SensorIndex:
                 agg = sites[agg_id] = {
                     "id": agg_id, "name": f"{src} · {grp} — {len(members):,} locations without coordinates", "source": src,
                     "category": members[0]["category"], "domain": members[0]["domain"], "lat": None, "lon": None,
-                    "elevation": None, "groups": set(), "leaves": set(), "sources": {src}, "n": 0, "extra": {},
+                    "elevation": None, "groups": set(), "leaves": set(), "sources": {src}, "n": 0, "extra": {}, "approx": False,
                     "members": len(members)}
                 for m in members:
                     agg["groups"] |= m["groups"]
@@ -185,7 +188,7 @@ class SensorIndex:
 
     def site_list(self) -> list[dict]:
         self.refresh()
-        return [{k: s[k] for k in ("id", "name", "source", "sources", "category", "domain", "lat", "lon", "leaves", "n")}
+        return [{k: s.get(k) for k in ("id", "name", "source", "sources", "category", "domain", "lat", "lon", "leaves", "n", "approx")}
                 for s in self.sites.values()]
 
     # ------------------------------------------------------------------ readings

@@ -51,6 +51,7 @@ const renderer = L.canvas({ padding: 0.3 });
 function markerStyle(s, selected) {
   const c = S.domainColor[s.domain] || "#94a3b8";
   const model = s.category === "Models & reanalysis", sat = s.category === "Satellite";
+  if (s.approx && !selected) return { renderer, radius: 5, color: c, weight: 1.5, dashArray: "2 2", fillColor: c, fillOpacity: 0.2, opacity: 0.9 };
   return { renderer, radius: selected ? 9 : sat ? 7 : model ? 5 : 4.5, color: selected ? (theme() === "light" ? "#0f172a" : "#fff") : c,
            weight: selected ? 3 : model || sat ? 2 : 1, fillColor: c, fillOpacity: model || sat ? 0.15 : 0.85, opacity: 0.95 };
 }
@@ -69,7 +70,7 @@ function drawMap() {
     if (!visible(s)) continue;
     if (s.lat == null || s.lon == null) { nomap.push(s); continue; }
     const m = L.circleMarker([s.lat, s.lon], markerStyle(s, S.site?.id === s.id));
-    m.bindTooltip(`<b>${esc(s.name)}</b><br><span style="opacity:.7">${esc(s.sources.join(" + "))} · ${s.n} series</span>`,
+    m.bindTooltip(`<b>${esc(s.name)}</b><br><span style="opacity:.7">${esc(s.sources.join(" + "))} · ${s.n} series${s.approx ? " · approximate position" : ""}</span>`,
                   { className: "site-tip", direction: "top", offset: [0, -6] });
     m.on("click", () => openSite(s.id));
     m.addTo(layer);
@@ -92,7 +93,7 @@ function drawLegend() {
     const sp = el("span"); const sw = el("i", { class: "sw" }); sw.style.background = c; sw.style.color = c;
     sp.append(sw, d.replace("_", " ")); L_.append(sp);
   });
-  const hint = el("span"); hint.textContent = "● sensor  ○ model / satellite"; L_.append(hint);
+  const hint = el("span"); hint.textContent = "● sensor  ○ model / satellite  ◌ approximate position"; L_.append(hint);
 }
 
 // ------------------------------------------------------------------ tree
@@ -170,7 +171,7 @@ async function openSite(id, seriesId) {
 
 function renderSite(d) {
   const facts = [(d.sources || [d.source]).join(" + "), d.category, d.domain.replace("_", " ")];
-  if (d.lat != null) facts.push(`${d.lat.toFixed(4)}, ${d.lon.toFixed(4)}`);
+  if (d.lat != null) facts.push((d.approx ? "≈ " : "") + `${d.lat.toFixed(4)}, ${d.lon.toFixed(4)}` + (d.approx ? " (approximate: settlement)" : ""));
   if (d.elevation != null) facts.push(`${Math.round(d.elevation)} m`);
   Object.values(d.extra || {}).forEach((v) => facts.push(String(v)));
   const head = $("#site-head"); head.textContent = "";
