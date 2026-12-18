@@ -41,14 +41,14 @@ const leafKey = (s, [src, g]) => [s.category, s.domain, src, g].join("|");
 let SI_BOUNDS = L.latLngBounds([45.42, 13.37], [46.88, 16.61]);
 const map = L.map("map", { preferCanvas: true, zoomControl: true, attributionControl: true, zoomSnap: 0.25,
                            maxBounds: SI_BOUNDS.pad(0.12), maxBoundsViscosity: 0.9 });
-map.fitBounds(SI_BOUNDS, { padding: [8, 8] });
 // widest zoom = the whole country fits, by width or by height, whichever is limiting;
 // recomputed whenever the map area changes size (window, side panel opening/closing)
+let fitZoom = null;   // zoom of the last whole-country fit; while the user stays there, keep refitting
 function fitZoomLimit() {
   const z = map.getBoundsZoom(SI_BOUNDS, false, L.point(12, 12));
-  const wasAtLimit = map.getZoom() <= map.getMinZoom() + 0.01;
+  const atFit = fitZoom == null || map.getZoom() <= fitZoom + 0.01;
   map.setMinZoom(z);
-  if (wasAtLimit || map.getZoom() < z) map.fitBounds(SI_BOUNDS, { padding: [6, 6], animate: false });
+  if (atFit || map.getZoom() < z) { map.setView(SI_BOUNDS.getCenter(), z, { animate: false }); fitZoom = z; }
 }
 fitZoomLimit();
 let fzT;
@@ -71,7 +71,7 @@ function drawMask() {
 }
 fetch("/api/sensors/outline").then((r) => r.json()).then((g) => {
   outline = g; drawMask();
-  SI_BOUNDS = mask.getBounds().constructor === L.LatLngBounds ? L.geoJSON(g).getBounds() : SI_BOUNDS;   // exact extent
+  SI_BOUNDS = L.geoJSON(g).getBounds();   // exact extent
   map.setMaxBounds(SI_BOUNDS.pad(0.12)); fitZoomLimit();
 }).catch(() => {});
 // background maps (no API keys); "grey" follows the light/dark theme
