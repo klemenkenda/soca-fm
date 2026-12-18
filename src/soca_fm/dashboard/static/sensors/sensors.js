@@ -38,17 +38,21 @@ const leafKey = (s, [src, g]) => [s.category, s.domain, src, g].join("|");
 
 // ------------------------------------------------------------------ map
 // Slovenia fills the view at the widest zoom; panning stays near the country
-const SI_BOUNDS = L.latLngBounds([45.42, 13.37], [46.88, 16.61]);
+let SI_BOUNDS = L.latLngBounds([45.42, 13.37], [46.88, 16.61]);
 const map = L.map("map", { preferCanvas: true, zoomControl: true, attributionControl: true, zoomSnap: 0.25,
                            maxBounds: SI_BOUNDS.pad(0.12), maxBoundsViscosity: 0.9 });
 map.fitBounds(SI_BOUNDS, { padding: [8, 8] });
+// widest zoom = the whole country fits, by width or by height, whichever is limiting;
+// recomputed whenever the map area changes size (window, side panel opening/closing)
 function fitZoomLimit() {
-  const z = map.getBoundsZoom(SI_BOUNDS, false, L.point(16, 16));
+  const z = map.getBoundsZoom(SI_BOUNDS, false, L.point(12, 12));
+  const wasAtLimit = map.getZoom() <= map.getMinZoom() + 0.01;
   map.setMinZoom(z);
-  if (map.getZoom() < z) map.setZoom(z);
+  if (wasAtLimit || map.getZoom() < z) map.fitBounds(SI_BOUNDS, { padding: [6, 6], animate: false });
 }
 fitZoomLimit();
-addEventListener("resize", () => setTimeout(() => { map.invalidateSize(); fitZoomLimit(); }, 120));
+let fzT;
+new ResizeObserver(() => { clearTimeout(fzT); fzT = setTimeout(() => { map.invalidateSize(); fitZoomLimit(); }, 80); }).observe($("#map"));
 
 // everything outside Slovenia under a veil, so the country stands out
 map.createPane("mask").style.zIndex = 350;   // above tiles, below markers
@@ -65,7 +69,11 @@ function drawMask() {
     color: light ? "#475569" : "#a5b4fc", weight: 1.8, opacity: 0.9,
   }).addTo(map);
 }
-fetch("/api/sensors/outline").then((r) => r.json()).then((g) => { outline = g; drawMask(); }).catch(() => {});
+fetch("/api/sensors/outline").then((r) => r.json()).then((g) => {
+  outline = g; drawMask();
+  SI_BOUNDS = mask.getBounds().constructor === L.LatLngBounds ? L.geoJSON(g).getBounds() : SI_BOUNDS;   // exact extent
+  map.setMaxBounds(SI_BOUNDS.pad(0.12)); fitZoomLimit();
+}).catch(() => {});
 // background maps (no API keys); "grey" follows the light/dark theme
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
 const ESRI_ATTR = 'Tiles &copy; <a href="https://www.esri.com">Esri</a>';
