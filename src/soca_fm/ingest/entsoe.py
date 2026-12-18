@@ -20,7 +20,7 @@ import xml.etree.ElementTree as ET
 import pandas as pd
 
 from .common import (RateLimiter, already_done, chunk_years, get_secret, get_session,
-                     parse_date, save_frame, write_series_meta, yesterday)
+                     mark_empty, parse_date, save_frame, write_series_meta, yesterday)
 
 NAME = "entsoe"
 DOMAIN = "energy"
@@ -120,7 +120,12 @@ def run(args):
                 continue
             if r.status_code == 401:
                 raise RuntimeError("ENTSO-E authentication failed — check ENTSOE_TOKEN")
+            # closed chunk (ended >30 days ago) with no data: remember it, so resumes and the
+            # dashboard treat it as done instead of waiting for data that does not exist
+            closed = b < yesterday() - dt.timedelta(days=30)
             if r.status_code == 400 and "No matching data" in r.text:
+                if closed:
+                    mark_empty(NAME, name)
                 continue
             if r.status_code != 200:
                 log.error("%s %s: HTTP %s (will retry on the next run)", q, a.year, r.status_code)
@@ -130,6 +135,8 @@ def run(args):
             except Exception as e:
                 log.error("%s %s: unparsable response (%s)", q, a.year, type(e).__name__)
                 continue
+            if df.empty and closed and "No matching data" in r.text:
+                mark_empty(NAME, name)
             if not df.empty:
                 df = df.drop_duplicates(["series_id", "timestamp"], keep="last")
                 save_frame(df, NAME, name)
