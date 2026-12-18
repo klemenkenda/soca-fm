@@ -303,8 +303,8 @@ def conv_telraam_nova_gorica(d):
 
 def conv_hydro_inflows(d):
     df = _pd.read_parquet(d / "aggregate_hydropower_inflows.pq")
-    df = df[df["country"].isin(["Slovenia", "SI"])]
-    df["series_id"] = "published:hydro_inflows:si:" + df["rcp"] + ":" + df["model"].map(_slug)
+    df = df[df["country"].astype(str).isin(["Slovenia", "SI"])].copy()
+    df["series_id"] = "published:hydro_inflows:si:" + df["rcp"].astype(str) + ":" + df["model"].astype(str).map(_slug)
     out = _pd.DataFrame({"series_id": df["series_id"], "timestamp": _pd.to_datetime(df["DateTime"]), "value": df["value"]})
     meta = [{"series_id": s, "domain": "energy", "dataset": "hydro_inflows", "unit": "MWh/day", "freq": "1D",
              "kind": "climate scenario projection (not observation)", "licence": "CC-BY-4.0"}
