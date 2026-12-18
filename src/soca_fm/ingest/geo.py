@@ -75,6 +75,20 @@ def region_geojson(nuts_id: str) -> dict:
     return {"type": "MultiPolygon", "coordinates": nuts3_regions()[nuts_id]["polygons"]}
 
 
+COUNTRY_URL = ("https://gisco-services.ec.europa.eu/distribution/v2/nuts/geojson/"
+               "NUTS_RG_03M_2021_4326_LEVL_0.geojson")
+
+
+def country_outline() -> dict:
+    """Slovenia's border (NUTS0, 1:3M, EPSG:4326) as a GeoJSON geometry — for map display."""
+    import json
+    path = cached_download(COUNTRY_URL, "NUTS_RG_03M_2021_4326_LEVL_0.geojson")
+    for f in json.loads(path.read_text(encoding="utf-8"))["features"]:
+        if f["properties"].get("NUTS_ID") == "SI":
+            return f["geometry"]
+    return country_geojson()
+
+
 def country_geojson() -> dict:
     polys = [p for r in nuts3_regions().values() for p in r["polygons"]]
     return {"type": "MultiPolygon", "coordinates": polys}

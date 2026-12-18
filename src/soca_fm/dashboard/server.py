@@ -83,6 +83,10 @@ class Handler(BaseHTTPRequestHandler):
                 elif what == "site":
                     r = State.sensors.site(q.get("id", ""))
                     self._json(r) if r else self._json({"error": "unknown site"}, 404)
+                elif what == "outline":
+                    from ..ingest.geo import country_outline
+                    State.outline = State.outline if getattr(State, "outline", None) else country_outline()
+                    self._json(State.outline)
                 elif what == "series":
                     r = State.sensors.readings(q.get("id", ""), q.get("start"), q.get("end"),
                                                min(5000, int(q.get("max", 2000))))
@@ -135,7 +139,7 @@ def store_keeper(interval_min: float = 10):
     proc = None
     while True:
         try:
-            if proc is None or proc.poll() is not None:
+            if (proc is None or proc.poll() is not None) and not series_store.building():
                 store = series_store.Store()
                 todo = [s for s in series_store.sources() if series_store.needs_build(s, store)]
                 if todo:

@@ -37,16 +37,77 @@ const domainLabel = (d) => DOMAIN_LABEL[d] || String(d).replace(/_/g, " ");
 const leafKey = (s, [src, g]) => [s.category, s.domain, src, g].join("|");
 
 // ------------------------------------------------------------------ map
-const map = L.map("map", { preferCanvas: true, zoomControl: true, attributionControl: true }).setView([46.12, 14.82], 8);
-let tiles;
-function setTiles() {
-  if (tiles) map.removeLayer(tiles);
-  tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+// Slovenia fills the view at the widest zoom; panning stays near the country
+const SI_BOUNDS = L.latLngBounds([45.42, 13.37], [46.88, 16.61]);
+const map = L.map("map", { preferCanvas: true, zoomControl: true, attributionControl: true, zoomSnap: 0.25,
+                           maxBounds: SI_BOUNDS.pad(0.12), maxBoundsViscosity: 0.9 });
+map.fitBounds(SI_BOUNDS, { padding: [8, 8] });
+function fitZoomLimit() {
+  const z = map.getBoundsZoom(SI_BOUNDS, false, L.point(16, 16));
+  map.setMinZoom(z);
+  if (map.getZoom() < z) map.setZoom(z);
+}
+fitZoomLimit();
+addEventListener("resize", () => setTimeout(() => { map.invalidateSize(); fitZoomLimit(); }, 120));
+
+// everything outside Slovenia under a veil, so the country stands out
+map.createPane("mask").style.zIndex = 350;   // above tiles, below markers
+let mask, outline;
+function drawMask() {
+  if (!outline) return;
+  if (mask) map.removeLayer(mask);
+  const polys = outline.type === "Polygon" ? [outline.coordinates] : outline.coordinates;
+  const holes = polys.map((p) => p[0].map(([x, y]) => [y, x]));
+  const light = theme() === "light";
+  mask = L.polygon([[[-89, -179], [-89, 179], [89, 179], [89, -179]], ...holes], {
+    renderer: L.svg({ pane: "mask" }), pane: "mask", interactive: false,
+    fillColor: light ? "#ffffff" : "#05070c", fillOpacity: light ? 0.62 : 0.55,
+    color: light ? "#334155" : "#a5b4fc", weight: 1.4, opacity: 0.8,
   }).addTo(map);
 }
+fetch("/api/sensors/outline").then((r) => r.json()).then((g) => { outline = g; drawMask(); }).catch(() => {});
+// background maps (no API keys); "grey" follows the light/dark theme
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+const ESRI_ATTR = 'Tiles &copy; <a href="https://www.esri.com">Esri</a>';
+const BASEMAPS = {
+  grey: { label: "Grey", layers: () => theme() === "light"
+    ? [[ESRI + "Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", 16], [ESRI + "Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", 16]]
+    : [[ESRI + "Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", 16], [ESRI + "Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", 16]],
+    attr: ESRI_ATTR + " &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors" },
+  terrain: { label: "Terrain", layers: () => [[ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", 19]],
+    attr: ESRI_ATTR + " &mdash; Esri, HERE, Garmin, USGS, &copy; OpenStreetMap contributors" },
+  satellite: { label: "Satellite", layers: () => [[ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", 19]],
+    attr: ESRI_ATTR + " &mdash; Esri, Maxar, Earthstar Geographics" },
+  osm: { label: "OpenStreetMap", layers: () => [["https://tile.openstreetmap.org/{z}/{x}/{y}.png", 19]], darken: true,
+    attr: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' },
+};
+let tiles = [];
+let basemap = BASEMAPS[localStorage.getItem("soca-basemap")] ? localStorage.getItem("soca-basemap") : "grey";
+function setTiles() {
+  tiles.forEach((l) => map.removeLayer(l));
+  const b = BASEMAPS[basemap];
+  tiles = b.layers().map(([url, maxNative], i) => L.tileLayer(url, { maxZoom: 19, maxNativeZoom: maxNative,
+                                                                  attribution: i === 0 ? b.attr : "" }).addTo(map));
+  document.documentElement.classList.toggle("tiles-darken", !!b.darken);
+}
 setTiles();
+const BaseCtl = L.Control.extend({
+  options: { position: "topright" },
+  onAdd() {
+    const box = L.DomUtil.create("div", "leaflet-bar basemap-ctl");
+    for (const [k, b] of Object.entries(BASEMAPS)) {
+      const a = L.DomUtil.create("button", k === basemap ? "on" : "", box);
+      a.type = "button"; a.textContent = b.label; a.title = `Background: ${b.label}`;
+      L.DomEvent.on(a, "click", (ev) => {
+        L.DomEvent.stop(ev); basemap = k; localStorage.setItem("soca-basemap", k); setTiles();
+        box.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === a));
+      });
+    }
+    L.DomEvent.disableClickPropagation(box);
+    return box;
+  },
+});
+new BaseCtl().addTo(map);
 const layer = L.layerGroup().addTo(map);
 const renderer = L.canvas({ padding: 0.3 });
 
@@ -358,7 +419,7 @@ $("#theme").addEventListener("click", () => {
   setTiles();
   const pal = PALETTES[next];
   Object.keys(S.domainColor).forEach((d, i) => (S.domainColor[d] = pal[i % pal.length]));
-  drawTree(); drawMap(); drawLegend(); if (S.detail) renderSite(S.detail); if (S.seriesId) loadChart(true);
+  drawTree(); drawMap(); drawLegend(); drawMask(); if (S.detail) renderSite(S.detail); if (S.seriesId) loadChart(true);
 });
 let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => S.seriesId && loadChart(true), 250); });
 

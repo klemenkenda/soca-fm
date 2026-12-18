@@ -239,6 +239,17 @@ def needs_build(source: str, store: Store | None = None, max_age_h: float = 6, m
     return bool(changed or removed) and time.time() - man["built"] > max_age_h * 3600
 
 
+LOCK = STORE / ".building"
+
+
+def building(max_age_s: float = 2700) -> bool:
+    """A build is running (its lock is refreshed after every source)."""
+    try:
+        return time.time() - LOCK.stat().st_mtime < max_age_s
+    except OSError:
+        return False
+
+
 def sources() -> list[str]:
     return sorted(p.name for p in RAW.glob("*") if p.is_dir() and not p.name.startswith("_"))
 
@@ -252,13 +263,18 @@ def main(argv=None):
                         datefmt="%H:%M:%S")
     srcs = sources() if a.sources == "all" else a.sources.split(",")
     store = Store()
-    for s in srcs:
-        if a.if_needed and not needs_build(s, store):
-            continue
-        try:
-            build(s)
-        except Exception:
-            log.exception("%s: build failed", s)
+    STORE.mkdir(parents=True, exist_ok=True)
+    try:
+        for s in srcs:
+            LOCK.write_text(f"{os.getpid()} {s}")
+            if a.if_needed and not needs_build(s, store):
+                continue
+            try:
+                build(s)
+            except Exception:
+                log.exception("%s: build failed", s)
+    finally:
+        LOCK.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

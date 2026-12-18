@@ -41,7 +41,7 @@ body.app::before { display: none; }
 /* ---------------------------------------------------------------- map */
 main.mapwrap { position: relative; min-width: 0; max-width: none; margin: 0; padding: 0; display: block; }
 /* OSM tiles; darkened for the dark theme */
-:root[data-theme="dark"] .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.85) saturate(.6); }
+:root[data-theme="dark"].tiles-darken .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.85) saturate(.6); }
 #map { position: absolute; inset: 0; background: var(--bg-2); }
 .leaflet-container { font-family: var(--sans); }
 .leaflet-tooltip.site-tip { background: var(--tip-bg); color: var(--fg); border: 1px solid var(--line-strong); border-radius: 10px;
@@ -92,3 +92,11 @@ main.mapwrap { position: relative; min-width: 0; max-width: none; margin: 0; pad
   .mapwrap { min-height: 50vh; }
   .drawer { width: auto; }
 }
+
+/* background map switcher */
+.basemap-ctl { display: flex; background: var(--panel-solid, #fff); border-radius: 8px; overflow: hidden; }
+.basemap-ctl button { border: 0; background: transparent; color: var(--fg, #111); font: 500 11px/1 Inter, system-ui, sans-serif;
+  padding: 7px 9px; cursor: pointer; }
+.basemap-ctl button + button { border-left: 1px solid var(--line, rgba(0,0,0,.1)); }
+.basemap-ctl button:hover { background: rgba(124,58,237,.08); }
+.basemap-ctl button.on { background: var(--violet, #7c3aed); color: #fff; }
