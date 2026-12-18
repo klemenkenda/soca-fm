@@ -95,8 +95,8 @@ def get_session(retries: int = 5, backoff: float = 1.5, retry_429: bool = True) 
         total=retries,
         backoff_factor=backoff,
         status_forcelist=((429,) if retry_429 else ()) + (500, 502, 503, 504),
+        respect_retry_after_header=retry_429,  # else urllib3 silently sleeps on 429 Retry-After
         allowed_methods=frozenset({"GET", "POST", "HEAD"}),
-        respect_retry_after_header=True,
         raise_on_status=False,  # return the final response; callers check status
     )
     adapter = HTTPAdapter(max_retries=retry, pool_maxsize=16)

@@ -61,23 +61,34 @@ def add_arguments(p):
     p.add_argument("--products", default=",".join(DEFAULT))
     p.add_argument("--points", default="towns,regions")
     p.add_argument("--from-year", type=int, default=2000)
+    p.add_argument("--workers", type=int, default=4)
     p.add_argument("--force", action="store_true")
 
 
 def run(args):
-    sess, lim = get_session(), RateLimiter(1.0)
-    for pt in resolve_points(args.points):
-        for product in args.products.split(","):
+    from concurrent.futures import ThreadPoolExecutor
+
+    lim = RateLimiter(0.5)
+    jobs = [(pt, product) for pt in resolve_points(args.points) for product in args.products.split(",")]
+    with ThreadPoolExecutor(max_workers=args.workers) as ex:  # ORNL is slow (~5 s/request), not strict
+        for f in [ex.submit(_one, pt, product, args, lim) for pt, product in jobs]:
+            f.result()
+
+
+def _one(pt, product, args, lim):
+    sess = get_session()
+    if True:
+        if True:
             name = f"{product}_{pt.id}"
             if already_done(NAME, name) and not args.force:
-                continue
+                return
             try:
                 with lim:
                     all_dates = [d for d in dates(sess, product, pt.lat, pt.lon)
                                  if int(d[1:5]) >= args.from_year]
             except Exception as e:
                 log.error("%s %s: dates failed (%s) — skipping, re-run to resume", product, pt.id, e)
-                continue
+                return
             rows, meta, failed = [], {}, False
             for band in DEFAULT.get(product, []):
                 for i in range(0, len(all_dates), 10):
@@ -96,7 +107,7 @@ def run(args):
             df = pd.DataFrame(rows, columns=["series_id", "timestamp", "value"])
             if failed:  # save under a partial name so a re-run retries the full set
                 save_frame(df, NAME, name + "_partial")
-                continue
+                return
             save_frame(df, NAME, name)
             write_series_meta(NAME, [
                 {"series_id": sid, "domain": DOMAIN, "product": product, "point_id": pt.id,
