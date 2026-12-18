@@ -76,6 +76,8 @@ LIMITS = [  # (pattern, kind, human reason)
     (re.compile(r"ACCESS_INSUFFICIENT_PROCESSING_UNITS|processing units", re.I), "quota", "processing units used up"),
     (re.compile(r"quota", re.I), "quota", "quota reached"),
     (re.compile(r"\b429\b|Too Many Requests|rate.?limit", re.I), "rate", "rate limited (HTTP 429)"),
+    (re.compile(r"\b401\b|Unauthori[sz]ed|token (?:signature )?expired|authentication failed", re.I), "auth",
+     "not authorised (token expired or invalid)"),
     (re.compile(r"\b50[234]\b|Bad Gateway|Service Unavailable|Gateway Time-?out", re.I), "server", "server errors (HTTP 5xx)"),
 ]
 _LINE = re.compile(r"^(\d\d:\d\d:\d\d) +(\w+) +(?:soca_fm\.ingest\.(\w+)|soca_fm\.ingest: \[(\w+)\])")

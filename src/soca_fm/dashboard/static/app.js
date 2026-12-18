@@ -276,7 +276,7 @@ function logsTable(logs) {
 const REM_STATES = ["limited", "running", "queued", "incomplete", "live", "failed", "complete", "finished", "not run"];
 const expanded = new Set();
 const hhmm = (sec) => new Date(sec * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-const LIMIT_LABEL = { quota: "quota hit", rate: "rate limited", server: "server errors" };
+const LIMIT_LABEL = { quota: "quota hit", rate: "rate limited", server: "server errors", auth: "auth failed" };
 const REM_COLOR = () => ({ limited: theme() === "light" ? "#d97706" : "#fbbf24", running: STATUS.Downloading, live: STATUS.Live, queued: STATUS.Idle,
   incomplete: theme() === "light" ? "#d97706" : "#fbbf24", failed: STATUS.Empty, complete: STATUS.Updated,
   finished: STATUS.Updated, "not run": STATUS.Idle });

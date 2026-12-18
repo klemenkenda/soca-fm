@@ -116,12 +116,16 @@ def run(args):
                 name = f"{product}_{reg}_{y}"
                 if already_done(NAME, name) and not args.force:
                     continue
-                if (dt.datetime.now() - tok_t).seconds > 3000:
+                if (dt.datetime.now() - tok_t).total_seconds() > 480:   # CDSE tokens live 10 min
                     tok, tok_t = token(sess), dt.datetime.now()
                 a, b = max(start, dt.date(y, 1, 1)), min(end, dt.date(y, 12, 31))
-                with lim:
-                    r = sess.post(STATS_URL, json=body(product, geom, a, b),
-                                  headers={"Authorization": f"Bearer {tok}"}, timeout=600)
+                for attempt in range(2):
+                    with lim:
+                        r = sess.post(STATS_URL, json=body(product, geom, a, b),
+                                      headers={"Authorization": f"Bearer {tok}"}, timeout=600)
+                    if r.status_code != 401 or attempt:
+                        break
+                    tok, tok_t = token(sess), dt.datetime.now()   # expired mid-request: renew, retry once
                 if r.status_code >= 400:
                     log.error("%s %s %s: %s", product, reg, y, r.text[:300])
                     continue
