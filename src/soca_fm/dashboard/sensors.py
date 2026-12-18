@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from .. import semantics
 from ..ingest.common import DATA_DIR
 
 RAW = DATA_DIR / "raw"
@@ -142,10 +143,13 @@ class SensorIndex:
                     s["sources"].add(src)
                     s["n"] += 1
                     var = next((str(m[k]) for k in VAR_KEYS if m.get(k)), None) or sid.rsplit(":", 1)[-1]
+                    sem = semantics.lookup(src, m)   # flat: long name, quantity, setting, outdoor, kind, range
                     series[sid] = {"id": sid, "site": site_id, "source": src, "group": grp, "variable": var,
-                                   "unit": m.get("unit") or "", "freq": m.get("freq") or "",
+                                   "unit": sem["unit"], "freq": m.get("freq") or "",
                                    "description": m.get("description") or "",
-                                   "statistic": m.get("statistic") or ""}
+                                   "statistic": m.get("statistic") or "",
+                                   **{k: sem[k] for k in ("long_name", "quantity", "setting", "outdoor", "kind",
+                                                          "valid_min", "valid_max")}}
             # one site per physical station when sources use different codes (match by place, ~500 m):
             # ARSO live meteo (text codes) -> meteo archive; EEA air quality (EoI codes) -> ARSO live AQ
             for frm, dom, into in (("arso_live", "meteo", "arso_meteo"), ("eea_aq", "aq", "arso_live")):
@@ -323,6 +327,7 @@ class SensorIndex:
             lt = latest.get(v["id"])
             lo, hi = span.get(v["id"], [None, None])
             out.append({**v, "latest_time": lt[0] if lt else None, "latest_value": lt[1] if lt else None,
+                        "latest_ok": semantics.check(lt[1], v) if lt else True,
                         "first": str(lo)[:19] if lo is not None else None,
                         "last": str(hi)[:19] if hi is not None else None})
         return {**s, "series": out}
@@ -347,8 +352,18 @@ class SensorIndex:
         if stored is not None and len(stored):
             df = pd.concat([stored, df], ignore_index=True) if len(df) else stored   # delta last: wins duplicates
         df = df.drop_duplicates("timestamp", keep="last").sort_values("timestamp")
+        # semantic layer: values outside the physically plausible range are errors -> hidden, counted
+        lo, hi = meta.get("valid_min"), meta.get("valid_max")
+        out = pd.Series(False, index=df.index)
+        if lo is not None:
+            out |= df["value"] < lo
+        if hi is not None:
+            out |= df["value"] > hi
+        n_out = int(out.sum())
+        if n_out:
+            df = df.assign(value=df["value"].mask(out))
         n = len(df)
-        res = {"series": meta, "n": n, "aggregated": False}
+        res = {"series": meta, "n": n, "aggregated": False, "n_out": n_out, "valid": [lo, hi]}
         if n == 0:
             return {**res, "t": [], "v": []}
         # seconds since epoch, whatever the datetime unit (pandas 2 keeps ms/us from Parquet)

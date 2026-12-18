@@ -311,6 +311,12 @@ function renderSite(d) {
   if (d.lat != null) facts.push((d.approx ? "≈ " : "") + `${d.lat.toFixed(4)}, ${d.lon.toFixed(4)}` + (d.approx ? " (approximate: settlement)" : ""));
   if (d.elevation != null) facts.push(`${Math.round(d.elevation)} m`);
   Object.values(d.extra || {}).forEach((v) => facts.push(String(v)));
+  // semantic layer: where the series measure (outdoor air, river water, ...) and what kind of data
+  const settings = [...new Set(d.series.map((x) => x.setting).filter(Boolean))];
+  const outdoor = d.series.some((x) => x.outdoor === "yes"), indoor = d.series.some((x) => x.outdoor === "no");
+  if (settings.length) facts.push((outdoor && !indoor ? "outdoor · " : indoor && !outdoor ? "indoor · " : "") + settings.slice(0, 4).join(", ") + (settings.length > 4 ? " …" : ""));
+  const kinds = [...new Set(d.series.map((x) => x.kind).filter(Boolean))];
+  if (kinds.length) facts.push(kinds.join(" + "));
   const head = $("#site-head"); head.textContent = "";
   head.append(el("h2", { class: "site-title" }, d.name));
   const f = el("div", { class: "site-facts" });
@@ -324,16 +330,27 @@ function drawSeriesList() {
   const d = S.detail; if (!d) return;
   const q = $("#series-filter").value.trim().toLowerCase();
   const box = $("#series"); box.textContent = "";
-  d.series.filter((x) => !q || `${x.location || ""} ${x.variable} ${x.group} ${x.id} ${x.statistic}`.toLowerCase().includes(q)).slice(0, 500).forEach((x) => {
-    const r = el("div", { class: "srow" + (x.id === S.seriesId ? " on" : ""), title: x.id });
+  d.series.filter((x) => !q || `${x.location || ""} ${x.long_name || ""} ${x.variable} ${x.quantity || ""} ${x.setting || ""} ${x.group} ${x.id} ${x.statistic}`.toLowerCase().includes(q)).slice(0, 500).forEach((x) => {
+    const r = el("div", { class: "srow" + (x.id === S.seriesId ? " on" : ""), title: semTip(x) });
     const stale = x.latest_time && (Date.now() - new Date(x.latest_time).getTime()) > 3 * 864e5;
-    r.append(el("div", { class: "var" }, (x.location ? x.location + " · " : "") + x.variable + (x.statistic && !x.variable.includes(x.statistic) ? ` · ${x.statistic}` : "")),
-             el("div", { class: "val" }, x.latest_value != null ? `${fmtVal(x.latest_value)} ${x.unit || ""}` : "—"),
-             el("div", { class: "grp" }, [x.source, x.group, x.freq].filter(Boolean).join(" · ")),
+    r.append(el("div", { class: "var" }, (x.location ? x.location + " · " : "") + (x.long_name || x.variable) + (x.statistic && !x.variable.includes(x.statistic) ? ` · ${x.statistic}` : "")),
+             el("div", { class: "val" + (x.latest_ok === false ? " bad" : "") }, x.latest_value != null ? `${fmtVal(x.latest_value)} ${x.unit || ""}` + (x.latest_ok === false ? " ⚠" : "") : "—"),
+             el("div", { class: "grp" }, [x.variable !== x.long_name ? x.variable : "", x.setting, x.source, x.group, x.freq].filter(Boolean).join(" · ")),
              el("div", { class: "when" + (stale ? " stale" : "") }, x.latest_time ? ago(x.latest_time) : "no data"));
     r.addEventListener("click", () => selectSeries(x.id));
     box.append(r);
   });
+}
+
+function rangeText(x) {   // plausible range from the semantic layer
+  const lo = x?.valid_min, hi = x?.valid_max;
+  if (lo == null && hi == null) return "";
+  return `${lo == null ? "−∞" : fmtVal(lo)} … ${hi == null ? "∞" : fmtVal(hi)}${x.unit ? " " + x.unit : ""}`;
+}
+function semTip(x) {
+  return [x.long_name, x.quantity && `quantity: ${x.quantity}`, x.setting && `setting: ${x.setting}` + (x.outdoor ? ` (outdoor: ${x.outdoor})` : ""),
+          x.kind && `data: ${x.kind}`, rangeText(x) && `plausible range: ${rangeText(x)}`,
+          x.latest_ok === false && "latest value is outside the plausible range", x.id].filter(Boolean).join("\n");
 }
 
 // ------------------------------------------------------------------ chart
@@ -342,7 +359,7 @@ async function selectSeries(id) {
   drawSeriesList();
   const x = S.detail?.series.find((v) => v.id === id);
   if (S.site) location.hash = `site=${encodeURIComponent(S.site.id)}&s=${encodeURIComponent(id)}`;
-  $("#chart-title").textContent = x ? `${x.variable}${x.unit ? " [" + x.unit + "]" : ""}` : id;
+  $("#chart-title").textContent = x ? `${x.long_name || x.variable}${x.unit ? " [" + x.unit + "]" : ""}` : id;
   await loadChart();
 }
 
@@ -359,7 +376,8 @@ async function loadChart(quiet) {   // quiet: background refresh of the same ser
   try { d = await fetch(`/api/sensors/series?${qs}`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
   catch (e) { if (my === chartReq && !quiet) chartPlaceholder(`Could not load readings (${e.message}).`); return; }
   if (my !== chartReq || S.seriesId !== id) return;   // a newer request (series, range, site) superseded this one
-  $("#chart-sub").textContent = d.n ? ` · ${fmtInt(d.n)} readings` + (d.aggregated ? ` · shown as ${Math.round(d.bucket_s / 3600 * 10) / 10} h means with min–max band` : "") : "";
+  $("#chart-sub").textContent = d.n ? ` · ${fmtInt(d.n)} readings` + (d.aggregated ? ` · shown as ${Math.round(d.bucket_s / 3600 * 10) / 10} h means with min–max band` : "")
+    + (rangeText(x) ? ` · plausible ${rangeText(x)}` : "") + (d.n_out ? ` · ${fmtInt(d.n_out)} outside, hidden` : "") : "";
   drawChart(d, x);
 }
 
@@ -373,7 +391,7 @@ function drawChart(d, meta) {
   const axis = { stroke: dark ? "#8b90a3" : "#5b6478", grid: { stroke: dark ? "rgba(255,255,255,.06)" : "rgba(15,23,42,.07)" },
                  ticks: { stroke: dark ? "rgba(255,255,255,.1)" : "rgba(15,23,42,.12)" }, font: "11px JetBrains Mono, monospace" };
   const unit = meta?.unit || "";
-  const series = [{}, { label: meta?.variable || "value", stroke: c, width: 1.6, points: { show: d.t.length < 120 },
+  const series = [{}, { label: meta?.long_name || meta?.variable || "value", stroke: c, width: 1.6, points: { show: d.t.length < 120 },
                          value: (u, v) => v == null ? "—" : `${fmtVal(v)} ${unit}` }];
   const data = [d.t, d.v];
   let bands;
