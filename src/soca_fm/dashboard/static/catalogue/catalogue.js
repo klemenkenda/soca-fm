@@ -497,7 +497,7 @@ function drawSeriesChart(d, meta) {
   if (!d.t?.length) { box.append(el("p", { class: "empty" }, "No readings in this range.")); return; }
   const axis = { stroke: cssVar("--muted"), grid: { stroke: cssVar("--grid") }, ticks: { stroke: cssVar("--grid") }, font: "11px JetBrains Mono, monospace" };
   const unit = meta.unit || "";
-  const series = [{}, { label: meta.variable || "value", stroke: cssVar("--seq"), width: 2, points: { show: d.t.length < 120 },
+  const series = [{}, { label: meta.long_name || meta.variable || "value", stroke: cssVar("--seq"), width: 2, points: { show: d.t.length < 120 },
                         value: (u, v) => (v == null ? "—" : `${fmtNum(v)} ${unit}`) }];
   // break the line where readings are missing: a gap > 5× the median spacing gets a null point
   const dts = d.t.slice(1).map((t, i) => t - d.t[i]).sort((a, b) => a - b);

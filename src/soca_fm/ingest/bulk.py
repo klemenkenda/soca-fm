@@ -86,6 +86,7 @@ PROFILES: dict[str, dict[str, list[str]]] = {
         ],
         "cds_cams": ["copernicus_cds --product cams_eu_forecast"],
         "entsoe": ["entsoe"],
+        "entsoe_units": ["entsoe --queries gen_units"],   # A73: one request per day, ~4400 requests
         "cdse": ["cdse_stats"],
         "cmems": ["cmems"],
         # Earth Engine: MODIS and Sentinel-1/5P zonal statistics (separate lanes, separate quotas)

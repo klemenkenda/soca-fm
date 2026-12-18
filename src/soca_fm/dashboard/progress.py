@@ -170,9 +170,19 @@ class Planner:
                     return True
             return False
 
+        def running_as(cmd):
+            """The running command for ``cmd``: exact, or the same command with extra flags
+            (e.g. a standalone ``eles --loop-minutes 360`` serving the lane entry ``eles``)."""
+            if cmd in running:
+                return cmd
+            return next((k for k in running if k.startswith(cmd + " ")), None)
+
         def add(cmd, prof=None, lane=None, state=None, exit_code=None):
             cmd = _norm(cmd)
             seen.add(cmd)
+            live = running_as(cmd)
+            if live:
+                seen.add(live)
             it = {"command": cmd, "source": cmd.split()[0], "profile": prof, "lane": lane, "exit": exit_code}
             try:
                 r = plan(cmd)
@@ -185,8 +195,8 @@ class Planner:
                 it["rate_per_h"] = rate
                 left = r[1] - r[0] - it["open"]
                 it["eta_hours"] = (left / rate) if rate and rate > 0 and left > 0 else None
-            if cmd in running:
-                it["state"], it["pid"], it["started"] = "running", running[cmd]["pid"], running[cmd]["started"]
+            if live:
+                it["state"], it["pid"], it["started"] = "running", running[live]["pid"], running[live]["started"]
             elif state:
                 it["state"] = state
             elif r and r[1] and r[0] + it["open"] >= r[1]:
@@ -204,7 +214,7 @@ class Planner:
                 for c in cmds:
                     n = _norm(c)
                     ex = info["exits"].get(n) if info else None
-                    queued = alive and ex is None and n not in running
+                    queued = alive and ex is None and running_as(n) is None
                     add(c, prof, lane, "queued" if queued else None, ex)
         for cmd, p in running.items():   # downloads started outside the profiles (gee, pollers, …)
             if cmd not in seen:
