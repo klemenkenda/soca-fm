@@ -50,8 +50,8 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 | 12-18 12:20 | CDSE free account **out of processing units** after all 120 Sentinel-2 NDVI files; Sentinel-1 and 5P requests now return 403 |
 | 12-18 12:24 | **NAP approved all 34 datasets** (granted until 2029-12-18). First live counter snapshot archived (6,212 readings); poller continues every 15 min. Dataset access codes collected from nap.si metadata (§7b) |
 | 12-18 12:30 | Google Earth Engine login found on sentinel (from 2026-06); `earthengine-api` installed. Blocked on a registered Cloud project ID (`EE_PROJECT`). Would replace ORNL for MODIS and CDSE for S1/S5P |
-| 12-18 12:35 | `ENTSOE_TOKEN` added on sentinel; API test running |
-| *next* | ENTSO-E lane; NAP poller extended to all dynamic datasets; GEE for MODIS + S1/S5P once `EE_PROJECT` is set; restart Open-Meteo; CMEMS registration |
+| 12-18 12:31 | `ENTSOE_TOKEN` added and tested (6/6 query types return data); **ENTSO-E lane running** 2015→ (~170 year-long requests, ~16 s each, ~45 min). API limit is 400 requests/min per user (temporary ban above that), no daily quota; we stay far below |
+| *next* | NAP poller extended to all dynamic datasets; GEE for MODIS + S1/S5P once `EE_PROJECT` is set; restart Open-Meteo; CMEMS registration |
 
 ---
 
@@ -110,7 +110,7 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 | Source | Script | Content | Coverage | Auth | Status |
 |---|---|---|---|---|---|
 | **energy-charts.info** (Fraunhofer ISE) | `energy_charts` | SI load, residual load, generation per type (nuclear, hydro run-of-river, pumped storage, lignite, gas, solar, wind, biomass, …), day-ahead price, cross-border flows AT/HR/HU/IT | hourly 2015→ (price 15-min since 2025-10) | – | ✅ |
-| **ENTSO-E Transparency** | `entsoe` | actual load **plus day-ahead load forecast (as issued)**, generation per type, wind/solar forecasts, prices, flows, weekly hydro reservoir filling | 2015→ | ENTSOE_TOKEN (free; request by e-mail) | 🧪 token added 12-18, test running |
+| **ENTSO-E Transparency** | `entsoe` | actual load **plus day-ahead load forecast (as issued)**, generation per type, wind/solar forecasts, prices, flows, weekly hydro reservoir filling | 2015→ | ENTSOE_TOKEN (free; request by e-mail) | 🔄 downloading since 12-18 12:31 |
 | SiStat electricity / fuels | `sistat --tables 1817601S,1818001S,1817607S` | monthly electricity balance, consumption by municipality | 2000s→ | – | ✅ |
 
 ## 7. Mobility, socio-economic and calendar covariates
@@ -235,7 +235,7 @@ State checked **12-18 12:35** (key names only; values are never printed or commi
 | `NAP_USERNAME` / `NAP_PASSWORD` | ✅ imported, login works; **all 34 dataset permissions granted** (until 2029-12-18) | live traffic counters, FCD, travel times, events, roadworks, road weather, wind, parking, truck parking, EV charging, border delays, VMS, …; counter poller archiving every 15 min (`data/logs/nap_poller.log`) | nap.si B2B registration + per-dataset permission in the NAP profile |
 | `EARTHDATA_USERNAME` / `EARTHDATA_TOKEN` | ✅ imported, not yet used | planned: MODIS via NASA AppEEARS (replacement for the ORNL service that refuses our requests) | urs.earthdata.nasa.gov → generate token |
 | `EE_PROJECT` (+ Earth Engine login in `~/.config/earthengine`) | ⏳ login present (2026-06), **project ID missing** | MODIS (MOD13Q1, MOD11A1, MCD15A3H, MOD16A2, MOD17A2H), Sentinel-1 GRD and Sentinel-5P L3 statistics without ORNL limits or the CDSE quota | code.earthengine.google.com (project name, top right) or register a noncommercial project at developers.google.com/earth-engine/guides/access |
-| `ENTSOE_TOKEN` | ✅ imported 12-18; API test running | ENTSO-E load and day-ahead load forecast, generation per type, wind/solar forecasts, prices, cross-border flows, hydro reservoirs | transparency.entsoe.eu account, then e-mail transparency@entsoe.eu "Restful API access" |
+| `ENTSOE_TOKEN` | ✅ imported and tested 12-18; `entsoe` lane running | ENTSO-E load and day-ahead load forecast, generation per type, wind/solar forecasts, prices, cross-border flows, hydro reservoirs | transparency.entsoe.eu account, then e-mail transparency@entsoe.eu "Restful API access" |
 | `COPERNICUSMARINE_SERVICE_USERNAME` / `_PASSWORD` | ❌ missing | CMEMS SST, sea level, waves | marine.copernicus.eu registration |
 | `OPEN_METEO_API_KEY` | optional, not set | commercial use of Open-Meteo; removes the quota bottleneck | open-meteo.com paid plan |
 
