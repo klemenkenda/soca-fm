@@ -112,3 +112,35 @@ def test_cams_radiation_csv():
     ghi = df[df["series_id"].str.endswith(":GHI")].sort_values("timestamp")
     assert ghi["value"].tolist() == [0.0, 250.5]
     assert str(ghi["timestamp"].iloc[1]) == "2004-02-01 10:00:00+00:00"
+
+
+def test_arso_hydro_wfs_coords():
+    import json as _json
+    from types import SimpleNamespace
+    import pandas as pd
+    from soca_fm.ingest import arso_hydro as ah
+    caps = (b'<wfs:WFS_Capabilities xmlns:wfs="http://www.opengis.net/wfs/2.0"><wfs:FeatureTypeList>'
+            b'<wfs:FeatureType><wfs:Name>arso:MM_HID_POVR_VOD_MV</wfs:Name></wfs:FeatureType>'
+            b'<wfs:FeatureType><wfs:Name>arso:CESTE</wfs:Name></wfs:FeatureType></wfs:FeatureTypeList></wfs:WFS_Capabilities>')
+    feats = {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "geometry": {"type": "Point", "coordinates": [13.9, 46.2]}, "properties": {"SIFRA": f"{s}.0", "IME": n}}
+        for s, n in [(8492, "Grahovo"), (8500, "Bača pri Modreju"), (1111, "X"), (2222, "Y"), (3333, "Z"), (4444, "W")]]}
+
+    class Sess:
+        def get(self, url, params=None, timeout=None):
+            if params["request"] == "GetCapabilities":
+                return SimpleNamespace(status_code=200, content=caps, raise_for_status=lambda: None, headers={})
+            assert params["typeNames"] == "arso:MM_HID_POVR_VOD_MV"
+            return SimpleNamespace(status_code=200, headers={"content-type": "application/json;charset=UTF-8"},
+                                   json=lambda: feats)
+
+    st = pd.DataFrame({"sifra": ["8492", "8500", "9999", "1111", "2222", "3333", "4444"],
+                       "station_name": ["Grahovo", "Bača pri Modreju", "Q", "X", "Y", "Z", "W"],
+                       "lat": [46.0, 46.15559, None, None, None, None, None],
+                       "lon": [14.0, 13.77555, None, None, None, None, None],
+                       "coord_source": ["approximate (settlement)", "hidro_podatki_zadnji", None, None, None, None, None]})
+    out = ah.wfs_coords(Sess(), st).set_index("sifra")
+    assert out.loc["8492", "lat"] == 46.2 and out.loc["8492", "coord_source"] == "wfs:arso:MM_HID_POVR_VOD_MV"
+    assert out.loc["8500", "lat"] == 46.15559 and out.loc["8500", "coord_source"] == "hidro_podatki_zadnji"
+    assert pd.isna(out.loc["9999", "lat"])
+    assert out.loc["1111", "lon"] == 13.9

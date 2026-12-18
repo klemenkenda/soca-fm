@@ -188,6 +188,63 @@ def add_inspire_coords(sess, st: pd.DataFrame) -> pd.DataFrame:
 
 
 GEONAMES_SI = "https://download.geonames.org/export/dump/SI.zip"   # CC BY 4.0
+WFS = "https://gis.arso.gov.si/geoserver/ows"   # ARSO GIS ("Atlas okolja"); layer names discovered
+WFS_LAYER_HINTS = ("HIDR", "HID_", "POV_VOD", "PODZ", "VODOMER", "MM_HID")
+
+
+def wfs_layers(sess) -> list[str]:
+    """Hydrological-station feature types offered by ARSO's WFS (raises if the service is down)."""
+    r = sess.get(WFS, params={"service": "WFS", "version": "2.0.0", "request": "GetCapabilities"}, timeout=60)
+    r.raise_for_status()
+    root = ET.fromstring(r.content)
+    names = [e.text for e in root.iter() if e.tag.endswith("}Name") and e.text and
+             any(h in e.text.upper() for h in WFS_LAYER_HINTS)]
+    return sorted(set(names))
+
+
+def wfs_coords(sess, st: pd.DataFrame) -> pd.DataFrame:
+    """Official coordinates from ARSO's WFS for stations whose position is missing or approximate.
+    The id attribute is whichever property matches most archive šifre; GeoJSON in EPSG:4326."""
+    st = st.copy()
+    ids = set(st["sifra"].astype(str))
+    names = {_norm_name(n): s for n, s in zip(st["station_name"], st["sifra"].astype(str))}
+    found: dict[str, tuple[float, float, str]] = {}
+    for layer in wfs_layers(sess):
+        r = sess.get(WFS, params={"service": "WFS", "version": "2.0.0", "request": "GetFeature",
+                                  "typeNames": layer, "outputFormat": "application/json",
+                                  "srsName": "EPSG:4326"}, timeout=180)
+        if r.status_code != 200 or not r.headers.get("content-type", "").startswith("application/json"):
+            log.warning("WFS layer %s: HTTP %s %s", layer, r.status_code, r.headers.get("content-type"))
+            continue
+        feats = [f for f in r.json().get("features", []) if (f.get("geometry") or {}).get("type") == "Point"]
+        if not feats:
+            continue
+        props = feats[0].get("properties", {}).keys()
+        def score(k):
+            return sum(str(f["properties"].get(k, "")).strip().split(".")[0] in ids for f in feats)
+        key = max(props, key=score, default=None)
+        by_id = key is not None and score(key) >= max(5, len(feats) // 10)
+        n0 = len(found)
+        for f in feats:
+            lon, lat = f["geometry"]["coordinates"][:2]   # GeoJSON: lon, lat
+            if not (45 < lat < 47.5 and 13 < lon < 17):
+                continue
+            sid = str(f["properties"].get(key, "")).strip().split(".")[0] if by_id else None
+            if sid not in ids:   # fall back to the station name
+                nm = next((str(v) for k, v in f["properties"].items() if "IME" in k.upper() or "NAZIV" in k.upper()
+                           or "NAME" in k.upper()), "")
+                sid = names.get(_norm_name(nm)) or names.get(_norm_name(nm.split(" - ")[0]))
+            if sid and sid not in found:
+                found[sid] = (lat, lon, f"wfs:{layer}")
+        log.info("WFS %s: %d features, id field %s, %d stations matched", layer, len(feats),
+                 key if by_id else "(by name)", len(found) - n0)
+    upd = st["sifra"].astype(str).map(found)
+    want = upd.notna() & (st["lat"].isna() | st["coord_source"].astype(str).str.startswith("approximate"))
+    st.loc[want, "lat"] = [v[0] for v in upd[want]]
+    st.loc[want, "lon"] = [v[1] for v in upd[want]]
+    st.loc[want, "coord_source"] = [v[2] for v in upd[want]]
+    log.info("WFS: official coordinates for %d stations (replacing approximate/missing)", int(want.sum()))
+    return st
 
 
 def _place(name: str) -> str:
@@ -265,6 +322,8 @@ def add_arguments(p):
     p.add_argument("--from-year", type=int, default=1900)
     p.add_argument("--to-year", type=int, default=dt.date.today().year)
     p.add_argument("--force", action="store_true")
+    p.add_argument("--wait-wfs", type=float, default=0, metavar="HOURS",
+                   help="stations mode: retry every HOURS until ARSO's WFS answers, then update and exit")
 
 
 def _station_table(sess, kinds, refresh=False) -> pd.DataFrame:
@@ -281,6 +340,10 @@ def _station_table(sess, kinds, refresh=False) -> pd.DataFrame:
         st["lat"], st["lon"] = pd.to_numeric(st["lat"], errors="coerce"), pd.to_numeric(st["lon"], errors="coerce")
         st = add_inspire_coords(sess, st)
         st = add_settlement_coords(sess, st)
+        try:
+            st = wfs_coords(sess, st)
+        except Exception as e:   # ARSO GIS portal often down (503)
+            log.warning("ARSO WFS unavailable (%s) — positions stay approximate where marked", e)
         st.to_csv(path, index=False)
     return st[st["kind"].isin(kinds)]
 
@@ -288,6 +351,15 @@ def _station_table(sess, kinds, refresh=False) -> pd.DataFrame:
 def run(args):
     sess, lim = get_session(), RateLimiter(0.5)
     kinds = args.kinds.split(",")
+    if args.mode == "stations" and args.wait_wfs:
+        import time
+        while True:
+            try:
+                log.info("ARSO WFS answers: %d station layers", len(wfs_layers(sess)))
+                break
+            except Exception as e:
+                log.info("ARSO WFS still unavailable (%s); next try in %.1f h", e, args.wait_wfs)
+                time.sleep(args.wait_wfs * 3600)
     st = _station_table(sess, kinds, refresh=(args.mode == "stations"))
     if args.mode == "stations":
         n = update_series_coords(st)
