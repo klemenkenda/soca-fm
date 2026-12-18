@@ -79,7 +79,8 @@ fetch("/api/sensors/outline").then((r) => r.json()).then((g) => {
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
 const ESRI_ATTR = 'Tiles &copy; <a href="https://www.esri.com">Esri</a>';
 const BASEMAPS = {
-  gurs: { label: "GURS", layers: () => [["/tiles/gurs-topo/{z}/{x}/{y}.jpg", 17]], cls: "tiles-gurs",
+  // GURS tiles come through our cache; Esri terrain underneath fills tiles GURS has not delivered yet
+  gurs: { label: "GURS", layers: () => [[ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", 19], ["/tiles/gurs-topo/{z}/{x}/{y}.jpg", 17]], cls: "tiles-gurs",
     attr: '&copy; <a href="https://www.e-prostor.gov.si/">Geodetska uprava RS</a> (DPK, DTK 50), CC BY 4.0' },
   terrain: { label: "Terrain", cls: "tiles-terrain", layers: () => [[ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", 19]],
     attr: ESRI_ATTR + " &mdash; Esri, HERE, Garmin, USGS, &copy; OpenStreetMap contributors" },

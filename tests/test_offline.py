@@ -193,7 +193,8 @@ def test_gurs_tiles_area_and_layers():
     from soca_fm.dashboard import tiles
     assert tiles.in_slovenia(9, 276, 181)          # Ljubljana area
     assert not tiles.in_slovenia(9, 10, 10)         # far away: not proxied
-    assert tiles.layer_for("gurs-topo", 8).endswith("DPK1000")
+    assert tiles.layer_for("gurs-topo", 8).endswith("DPK2500")
+    assert tiles.layer_for("gurs-topo", 9).endswith("DPK1000")
     assert tiles.layer_for("gurs-topo", 14).endswith("DTK50")
     assert tiles.layer_for("other", 10) is None
     w, s, e, n = tiles._tile_bounds(0, 0, 0)

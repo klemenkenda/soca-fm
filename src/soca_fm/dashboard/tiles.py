@@ -5,7 +5,7 @@ answers 504 after 30 s. The dashboard therefore fetches each 256 px tile once (w
 retries), stores it under data/dashboard/tiles/<map>/<z>/<x>/<y>.jpg and serves it from
 there; a background job pre-fetches the country at low zoom levels, gently.
 
-Map "gurs-topo" picks the GURS layer by zoom: DPK 1000 → DPK 500 → DPK 250 → DTK 50.
+Map "gurs-topo" picks the GURS layer by zoom: DPK 2500 → 1000 → 500 → 250 → DTK 50.
 Only tiles over Slovenia are served. Data: © GURS, CC BY 4.0.
 """
 from __future__ import annotations
@@ -32,7 +32,10 @@ _upstream = threading.BoundedSemaphore(4)   # be gentle with the GURS server
 def layer_for(name: str, z: int) -> str | None:
     if name != "gurs-topo":
         return None
-    if z <= 9:
+    # each overview map renders only within its scale range (z8 ≈ 1:2.2M, z9 ≈ 1:1.1M)
+    if z <= 8:
+        return "SI.GURS.DK:DPK2500"
+    if z == 9:
         return "SI.GURS.DK:DPK1000"
     if z == 10:
         return "SI.GURS.DK:DPK500"
@@ -89,7 +92,7 @@ def tile(name: str, z: int, x: int, y: int) -> bytes | None:
     return None
 
 
-def prefetch(name: str = "gurs-topo", zooms=range(7, 13), pause_s: float = 0.8) -> None:
+def prefetch(name: str = "gurs-topo", zooms=range(8, 13), pause_s: float = 0.8) -> None:
     """Fill the cache for the whole country at overview zooms (runs once per start, skips cached tiles)."""
     def xy(z, lon, lat):
         n = 1 << z
