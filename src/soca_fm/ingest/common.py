@@ -96,6 +96,7 @@ def get_session(retries: int = 5, backoff: float = 1.5) -> requests.Session:
         status_forcelist=(429, 500, 502, 503, 504),
         allowed_methods=frozenset({"GET", "POST", "HEAD"}),
         respect_retry_after_header=True,
+        raise_on_status=False,  # return the final response; callers check status
     )
     adapter = HTTPAdapter(max_retries=retry, pool_maxsize=16)
     s.mount("http://", adapter)

@@ -1,0 +1,120 @@
+"""Bulk download orchestrator: run many sources as parallel *lanes*.
+
+Each lane is a sequence of ingest commands run one after another (so one API
+host is never hit by two of our processes at once); lanes run in parallel as
+subprocesses. Every command is resumable, so re-running a profile continues
+where it stopped. Logs: <DATA_DIR>/logs/bulk_<profile>_<lane>_<timestamp>.log
+
+  python -m soca_fm.ingest bulk --profile noauth          # everything without credentials
+  python -m soca_fm.ingest bulk --profile noauth --dry-run
+  python -m soca_fm.ingest bulk --profile credentials     # needs configs/secrets.env
+"""
+from __future__ import annotations
+
+import datetime as dt
+import logging
+import subprocess
+import sys
+import time
+
+from .common import DATA_DIR
+
+NAME = "bulk"
+DOMAIN = "meta"
+DESCRIPTION = "Run a download profile (parallel lanes of ingest commands, resumable, logged)"
+AUTH = None
+
+PROFILES: dict[str, dict[str, list[str]]] = {
+    "noauth": {
+        # meteo: WebMet backend is slow (≤1 month/request for 10-min data)
+        "arso_meteo": [
+            "arso_meteo --dataset daily --station-types 3",          # 48 main stations 1948→
+            "arso_meteo --dataset halfhourly --start 2015-01-01 --workers 3",
+            "arso_meteo --dataset monthly",
+            "arso_meteo --dataset daily --station-types 1,2",        # ~1000 clim./precip. stations
+            "arso_meteo --dataset halfhourly --start 1991-01-01 --end 2014-12-31 --workers 3",
+        ],
+        "arso_hydro": [
+            "arso_hydro --mode archive",
+            "arso_hydro --mode recent",
+            "arso_live --feeds aq,meteo,hydro",
+        ],
+        "eea_aq": ["eea_aq --datasets 1,2,3"],
+        "open_meteo": [  # free tier ≈10k weighted calls/day → most valuable first
+            "open_meteo --api prevruns --points towns,regions",
+            "open_meteo --api aq --points towns,regions",
+            "open_meteo --api archive --points towns --start 2000-01-01",
+            "open_meteo --api archive --points regions --start 2000-01-01",
+        ],
+        "stats_energy": [
+            "calendar --official --school",
+            "energy_charts",
+            "sistat",
+            "eurostat",
+            "traffic --what pldp,bikes",
+            "seismic",
+            "static --layers nuts,lau,dem,hydrobasins,hydrorivers,eobs_elev",
+        ],
+        "nasa": [
+            "nasa_power --points towns,regions",
+            "modis_ornl --points towns,regions",
+        ],
+        "ecmwf": ["ecmwf_opendata --hours 0 --params 2t,tp,10u,10v,msl,ssrd,tcc "
+                  "--steps 0,6,12,18,24,30,36,42,48,54,60,66,72,84,96,120,144,168,192,216,240"],
+    },
+    "credentials": {
+        "cds": [
+            "copernicus_cds --product era5land_ts --points towns,regions",
+            "copernicus_cds --product era5_ts --points towns,regions",
+            "copernicus_cds --product efas_historical",
+            "copernicus_cds --product glofas_historical",
+            "copernicus_cds --product efas_forecast",
+            "copernicus_cds --product cams_eu_forecast",
+        ],
+        "entsoe": ["entsoe"],
+        "cdse": ["cdse_stats"],
+        "cmems": ["cmems"],
+    },
+    "daily": {  # short-window feeds that must be captured regularly
+        "live": ["arso_live --feeds aq,meteo,hydro", "arso_hydro --mode recent",
+                 "eea_aq --datasets 1"],
+    },
+}
+log = logging.getLogger(__name__)
+
+
+def add_arguments(p):
+    p.add_argument("--profile", default="noauth", choices=list(PROFILES))
+    p.add_argument("--lanes", default=None, help="comma-separated subset of lanes")
+    p.add_argument("--dry-run", action="store_true")
+
+
+def run(args):
+    lanes = PROFILES[args.profile]
+    if args.lanes:
+        lanes = {k: v for k, v in lanes.items() if k in args.lanes.split(",")}
+    stamp = dt.datetime.now().strftime("%Y%m%dT%H%M")
+    logdir = DATA_DIR / "logs"
+    logdir.mkdir(parents=True, exist_ok=True)
+    if args.dry_run:
+        for lane, cmds in lanes.items():
+            print(f"[{lane}]")
+            for c in cmds:
+                print(f"  python -m soca_fm.ingest {c}")
+        return
+    # each lane = one child python that runs its commands sequentially
+    procs = {}
+    for lane, cmds in lanes.items():
+        script = ";".join(
+            f"import subprocess,sys; r=subprocess.run([sys.executable,'-X','utf8','-m','soca_fm.ingest',*{c.split()!r}]);"
+            f"print('### exit', r.returncode, {c!r}, flush=True)" for c in cmds)
+        f = open(logdir / f"bulk_{args.profile}_{lane}_{stamp}.log", "w", encoding="utf-8")
+        procs[lane] = (subprocess.Popen([sys.executable, "-X", "utf8", "-c", script],
+                                        stdout=f, stderr=subprocess.STDOUT), f)
+        log.info("lane %s started (%d commands) → %s", lane, len(cmds), f.name)
+    while procs:
+        time.sleep(30)
+        for lane in [k for k, (p, _) in procs.items() if p.poll() is not None]:
+            p, f = procs.pop(lane)
+            f.close()
+            log.info("lane %s finished (exit %s)", lane, p.returncode)

@@ -115,7 +115,8 @@ def run(args):
     for i in range(0, len(pts), args.batch):
         batch = pts[i:i + args.batch]
         for a, b in chunk_years(start, end):
-            name = f"{api}_{models.replace(',', '+')}_{batch[0].id}-{batch[-1].id}_{a.year}"
+            span = batch[0].id if len(batch) == 1 else f"{batch[0].id}-{batch[-1].id}"
+            name = f"{api}_{models.replace(',', '+')}_{span}_{a.year}"
             if already_done(NAME, name) and not args.force:
                 continue
             params = build_params(api, batch, a, b, variables, models, args.prev_days)
@@ -126,6 +127,10 @@ def run(args):
             if r.status_code == 400:
                 log.error("%s %s: %s", api, a.year, r.text[:300])
                 continue
+            if r.status_code == 429:  # minutely/hourly/daily quota exhausted
+                log.error("Open-Meteo quota exhausted (%s); stopping — re-run later to resume",
+                          r.text[:200])
+                return
             r.raise_for_status()
             df = parse(r.json(), batch, api)
             save_frame(df, NAME, name)
