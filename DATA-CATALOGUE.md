@@ -47,7 +47,11 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 | 12-18 11:45 | CDS key and new CDSE OAuth client added and tested; lanes `cds_points`, `cds_floods`, `cds_cams`, `cdse` launched (GloFAS field names and CAMS 8-day chunks fixed) |
 | 12-18 12:00 | NAP account registered; permission requested for 34 datasets; OAuth2 login works; 15-min poller waits for approval |
 | 12-18 12:13 | **Second inventory: 44,457 series, 415.8 M rows, 64 GB.** ECMWF complete (2023-01 → today). Problems: MODIS refused by ORNL; Open-Meteo lane stalled (§9) |
-| *next* | Restart Open-Meteo with the fixed code; MODIS via AppEEARS or slower retry; ENTSO-E and CMEMS credentials; NAP readers once approved |
+| 12-18 12:20 | CDSE free account **out of processing units** after all 120 Sentinel-2 NDVI files; Sentinel-1 and 5P requests now return 403 |
+| 12-18 12:24 | **NAP approved all 34 datasets** (granted until 2029-12-18). First live counter snapshot archived (6,212 readings); poller continues every 15 min. Dataset access codes collected from nap.si metadata (§7b) |
+| 12-18 12:30 | Google Earth Engine login found on sentinel (from 2026-06); `earthengine-api` installed. Blocked on a registered Cloud project ID (`EE_PROJECT`). Would replace ORNL for MODIS and CDSE for S1/S5P |
+| 12-18 12:35 | `ENTSOE_TOKEN` added on sentinel; API test running |
+| *next* | ENTSO-E lane; NAP poller extended to all dynamic datasets; GEE for MODIS + S1/S5P once `EE_PROJECT` is set; restart Open-Meteo; CMEMS registration |
 
 ---
 
@@ -73,7 +77,7 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 | **Open-Meteo CAMS Europe** | `open_meteo --api aq` | ~0.1° CAMS: PM, NO₂, O₃, SO₂, CO, NH₃, dust, AOD, **pollen** (alder, birch, grass, ragweed) | hourly, 2013-06→ | – (non-commercial) | P | ✅ |
 | **CAMS Europe forecasts as issued** (ADS) | `copernicus_cds --product cams_eu_forecast` | ensemble AQ forecasts 0–96 h over SI | 2023-12-12→ | CDSAPI_KEY | F/B | 🧪 |
 | **CAMS Europe reanalysis** (ADS) | `copernicus_cds --product cams_eu_reanalysis` | validated reanalysis, Europe-wide monthly files (large) | 2013–2025 | CDSAPI_KEY | P | 🧪 |
-| **Sentinel-5P NO₂ / CO** (CDSE) | `cdse_stats --products s5p_no2,s5p_co` | daily tropospheric columns aggregated per statistical region | daily, 2018→ | CDSE_CLIENT_ID/SECRET | P | 🧪 |
+| **Sentinel-5P NO₂ / CO** (CDSE) | `cdse_stats --products s5p_no2,s5p_co` | daily tropospheric columns aggregated per statistical region | daily, 2018→ | CDSE_CLIENT_ID/SECRET | P | ⏳ blocked by CDSE quota; alternative: GEE `COPERNICUS/S5P/OFFL/L3_*` |
 
 ## 4. Meteorology
 
@@ -106,7 +110,7 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 | Source | Script | Content | Coverage | Auth | Status |
 |---|---|---|---|---|---|
 | **energy-charts.info** (Fraunhofer ISE) | `energy_charts` | SI load, residual load, generation per type (nuclear, hydro run-of-river, pumped storage, lignite, gas, solar, wind, biomass, …), day-ahead price, cross-border flows AT/HR/HU/IT | hourly 2015→ (price 15-min since 2025-10) | – | ✅ |
-| **ENTSO-E Transparency** | `entsoe` | actual load **plus day-ahead load forecast (as issued)**, generation per type, wind/solar forecasts, prices, flows, weekly hydro reservoir filling | 2015→ | ENTSOE_TOKEN (free; request by e-mail) | 🧪 |
+| **ENTSO-E Transparency** | `entsoe` | actual load **plus day-ahead load forecast (as issued)**, generation per type, wind/solar forecasts, prices, flows, weekly hydro reservoir filling | 2015→ | ENTSOE_TOKEN (free; request by e-mail) | 🧪 token added 12-18, test running |
 | SiStat electricity / fuels | `sistat --tables 1817601S,1818001S,1817607S` | monthly electricity balance, consumption by municipality | 2000s→ | – | ✅ |
 
 ## 7. Mobility, socio-economic and calendar covariates
@@ -117,7 +121,7 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 | School holidays | `calendar --school` | school holidays, with the east/west winter-break split | 2019→ | – | ✅ |
 | **DRSI traffic: PLDP** | `traffic --what pldp` | annual average daily traffic per counting site × 9 vehicle classes (~980 sites) | annual, CSV 2018→ (xls 1997–2017 stored raw) | – | ✅ |
 | DRSI bicycle counters | `traffic --what bikes` | daily cyclists at ~36 sites | daily, 2025 | – | ✅ |
-| **NAP real-time traffic counters** | `traffic --what nap --loop-minutes 15` | vehicles/h, speed, gap, occupancy per lane, all DARS/DRSI counters | 5-min live only: **we build the archive** | NAP account (nap.si/en/registration) + per-dataset permission; OAuth2 bearer token | 🧪 poller running on sentinel, waiting for permission |
+| **NAP real-time traffic counters** | `traffic --what nap --loop-minutes 15` | vehicles/h, speed, gap, occupancy per lane, all DARS/DRSI counters | 5-min live only: **we build the archive** | NAP account (nap.si/en/registration) + per-dataset permission; OAuth2 bearer token | ✅ archiving every 15 min since 12-18 12:24 |
 | SiStat motorway traffic | `sistat --tables 2284803S,2284804S` | monthly vehicles per motorway counting place | 2022→ | – | ✅ |
 | SiStat mortality / natality | `sistat --tables 05L1018S,05J1031S` | **daily** deaths and births | 2000→ | – | ✅ |
 | SiStat tourism, industry, CPI, employment, retail, construction | `sistat` (default table set) | monthly, national / regional / municipal | 2000s→ | – | ✅ |
@@ -126,12 +130,33 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 | Telraam citizen traffic counters (published) | see §8b | hourly / 15-min pedestrians, bikes, cars, heavy vehicles, V85 speed | Ljubljana 2020–21, Nova Gorica 2025–26 | – | ⬇️ |
 | Hourly DRSI counts, historical | 📝 | not public; request from DRSI (gp.drsi@gov.si) | | request | 📝 |
 
+### 7b. NAP datasets granted (B2B codes for `https://b2b.nap.si/data/<code>`)
+
+Granted 12-18 until 2029-12-18. Codes come from the "Access URL" on each dataset's nap.si metadata page. **Bold** = changes over time, polled into the archive; the rest are reference tables, fetched once.
+
+Access test 12-18 12:40: **33/34 return data** (one sample of each kept in `soca-fm-scratch/nap_samples/` on sentinel). SIRI answers 403 on `/data/`: it is a separate API (`b2b.siri.api.en.pdf`). Snapshot sizes: counters DATEX v3.3 ≈ 32 MB, travel times ≈ 9 MB, EV charging status ≈ 2.3 MB, road weather ≈ 0.3–2.2 MB, others < 1 MB. Big reference files: FCD locations ≈ 109 MB, road network ≈ 130 MB (fetch once). A 15-min poll of all dynamic sets is ≈ 50 MB raw (≈ 5 GB/day before compression), so the archive stores parsed tidy values plus gzip raw for the small feeds only.
+
+| Group | Datasets → code |
+|---|---|
+| Traffic counters | **slovene GeoJSON** `b2b.counters.geojson.sl_SI` (archived), **english GeoJSON** `b2b.counters.geojson.en_US`, **XML** `b2b.counters`, **DATEX v3.3** `b2b.counters.datexii33`, locations `b2b.counters.datexii33.locations` |
+| Floating car data | **status** `b2b.fcd.datexii33.status`, locations `b2b.fcd.datexii33.locations`, **TPEG-TFP** `b2b.fcd.tpeg.tfp` |
+| Travel times | **motorways** `b2b.traveltimes.promet.datexii33` |
+| Events / roadworks | **events v3.3** `b2b.events.datexii33`, **TISA events** `b2b.srti.datexii33`, **roadworks v3.3** `b2b.roadworks.datexii33` |
+| Road weather | **DARS v3.3** `b2b.weather.dars.datexii33`, **DARS v2.3** `b2b.weather.dars`, **DRSI 1/2 v3.3** `b2b.weather.drsi1.datexii33` / `b2b.weather.drsi2.datexii33`, stations 1/2 `b2b.weather.drsi1` / `b2b.weather.drsi2` |
+| Wind | **v3.3** `b2b.wind.datexii33`, **v2.3** `b2b.wind` |
+| Parking | **public, dynamic** `b2b.sipark.datexii33.status`, public static `b2b.sipark.datexii33.table`, **truck, dynamic** `b2b.truckparking.datexii3.status`, truck table `b2b.truckparking.datexii3.table` |
+| EV charging (Prometej IDACS) | **status** `b2b.prometej.energyInfrastructureStatusPublication`, table `b2b.prometej.energyInfrastructureTablePublication` |
+| Border delays | **GeoJSON** `b2b.borderdelays.geojson`, **JSON** `b2b.borderdelays.json` |
+| DARS operations | **VMS status** `b2b.dars.vms.datexii3.status`, **TMP active strategies** `b2b.dars.tmp.datexii3.operations` |
+| Public transport | SIRI dynamic API `b2b.siri.api` (separate API, see `b2b.siri.api.en.pdf`); local journey planner `b2b.ojp.openapi` |
+| Reference | AlertC location table `b2b.alertc-ltef`, road network `b2b.road-network.gdb`, number of lanes `b2b.dars.road-lanes.geojson` |
+
 ## 8. Satellite / Earth observation and static layers
 
 | Source | Script | Content | Coverage | Auth | Status |
 |---|---|---|---|---|---|
-| **MODIS / VIIRS** (ORNL DAAC) | `modis_ornl` | NDVI/EVI (250 m, 16-day), LST day/night (1 km, 8-day), LAI/FPAR, ET, GPP at points | 2000→ | – | ✅ |
-| **Sentinel-2 NDVI, Sentinel-1 backscatter** (CDSE Statistical API) | `cdse_stats --products s2_ndvi,s1_vv` | per statistical region: mean, std and percentiles; cloud-masked | P10D / P6D, 2015/2017→ | CDSE_CLIENT_ID/SECRET | 🧪 |
+| **MODIS / VIIRS** (ORNL DAAC) | `modis_ornl` | NDVI/EVI (250 m, 16-day), LST day/night (1 km, 8-day), LAI/FPAR, ET, GPP at points | 2000→ | – | ❌ ORNL refuses bulk requests; moving to Google Earth Engine (`MODIS/061/*`) |
+| **Sentinel-2 NDVI, Sentinel-1 backscatter** (CDSE Statistical API) | `cdse_stats --products s2_ndvi,s1_vv` | per statistical region: mean, std and percentiles; cloud-masked | P10D / P6D, 2015/2017→ | CDSE_CLIENT_ID/SECRET | ⬇️ S2 NDVI complete; S1 blocked by the free-tier processing-unit quota (alternative: GEE `COPERNICUS/S1_GRD`) |
 | CLMS Global Land (NDVI 300 m, LAI, SWI, snow, lake water temperature), HR-VPP | 📝 via openEO `aggregate_spatial` | | 2014→ | CDSE account | 📝 |
 | **Copernicus Marine** (Adriatic near Koper) | `cmems` | SST L4, sea-surface height, waves (reanalysis + NRT) | 1982/1987/1993→ | CMEMS account | 🧪 |
 | **EMSC earthquakes** | `seismic` | event list for the SI box, plus daily counts and max magnitude | 1998→ | – | ✅ |
@@ -197,19 +222,20 @@ Disk: 747 GB free on D:. Growth since 03:16: series 6,927 → 44,457, rows 81.8 
 Needs attention:
 - **MODIS (ORNL)**: the relaunch with 3 workers was still refused (HTTP 400, 160 errors) and holds only 1 series. Next: a single worker with long backoff, or switch to NASA AppEEARS (uses the Earthdata token already on sentinel).
 - **Open-Meteo**: the lane started 02:45 has been silent for ~9 h. It runs the old code that slept on the hourly quota; restart it with the fixed downloader.
-- **NAP**: the poller is running and gets 401 until NAP approves the 34 requested datasets.
+- **NAP**: approved 12-18 12:24; the counter poller now archives every 15 min. Readers for the other 33 datasets are being added (§7b).
 
 ## 10. Credentials (in `configs/secrets.env` on sentinel, gitignored)
 
-State checked **12-18 12:30** (key names only; values are never printed or committed):
+State checked **12-18 12:35** (key names only; values are never printed or committed):
 
 | Variable | State | Unlocks | Where it comes from |
 |---|---|---|---|
 | `CDSAPI_KEY` | ✅ imported, tested on all 8 CDS/ADS/EWDS datasets | ERA5(-Land) timeseries, GloFAS/EFAS, CAMS forecasts and reanalysis; lanes `cds_points`, `cds_floods`, `cds_cams` running | ECMWF account → personal access token (same for CDS/ADS/EWDS); accept each dataset's licence |
-| `CDSE_CLIENT_ID` / `CDSE_CLIENT_SECRET` | ✅ imported (new OAuth client), tested | Sentinel-2 NDVI, Sentinel-1 VV, Sentinel-5P NO₂/CO per NUTS3 region; `cdse` lane running | dataspace.copernicus.eu → Sentinel Hub dashboard → OAuth client |
-| `NAP_USERNAME` / `NAP_PASSWORD` | ✅ imported, OAuth2 login works; ⏳ **dataset permissions awaiting NAP approval** (34 requested 12-18) | live traffic counters, FCD, travel times, events, road weather, parking, border delays, …; 15-min poller running (logs 401 until approval, `data/logs/nap_poller.log`) | nap.si B2B registration + per-dataset permission in the NAP profile |
+| `CDSE_CLIENT_ID` / `CDSE_CLIENT_SECRET` | ✅ imported, tested; ⚠ **free-tier processing units used up** 12-18 12:13 (S2 NDVI done, S1/S5P blocked) | Sentinel-2 NDVI, Sentinel-1 VV, Sentinel-5P NO₂/CO per NUTS3 region; `cdse` lane running | dataspace.copernicus.eu → Sentinel Hub dashboard → OAuth client |
+| `NAP_USERNAME` / `NAP_PASSWORD` | ✅ imported, login works; **all 34 dataset permissions granted** (until 2029-12-18) | live traffic counters, FCD, travel times, events, roadworks, road weather, wind, parking, truck parking, EV charging, border delays, VMS, …; counter poller archiving every 15 min (`data/logs/nap_poller.log`) | nap.si B2B registration + per-dataset permission in the NAP profile |
 | `EARTHDATA_USERNAME` / `EARTHDATA_TOKEN` | ✅ imported, not yet used | planned: MODIS via NASA AppEEARS (replacement for the ORNL service that refuses our requests) | urs.earthdata.nasa.gov → generate token |
-| `ENTSOE_TOKEN` | ❌ missing | ENTSO-E load forecasts, reservoirs, cross-border flows | transparency.entsoe.eu account, then e-mail transparency@entsoe.eu "Restful API access" |
+| `EE_PROJECT` (+ Earth Engine login in `~/.config/earthengine`) | ⏳ login present (2026-06), **project ID missing** | MODIS (MOD13Q1, MOD11A1, MCD15A3H, MOD16A2, MOD17A2H), Sentinel-1 GRD and Sentinel-5P L3 statistics without ORNL limits or the CDSE quota | code.earthengine.google.com (project name, top right) or register a noncommercial project at developers.google.com/earth-engine/guides/access |
+| `ENTSOE_TOKEN` | ✅ imported 12-18; API test running | ENTSO-E load and day-ahead load forecast, generation per type, wind/solar forecasts, prices, cross-border flows, hydro reservoirs | transparency.entsoe.eu account, then e-mail transparency@entsoe.eu "Restful API access" |
 | `COPERNICUSMARINE_SERVICE_USERNAME` / `_PASSWORD` | ❌ missing | CMEMS SST, sea level, waves | marine.copernicus.eu registration |
 | `OPEN_METEO_API_KEY` | optional, not set | commercial use of Open-Meteo; removes the quota bottleneck | open-meteo.com paid plan |
 
