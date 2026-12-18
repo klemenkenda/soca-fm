@@ -43,6 +43,7 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 | 12-18 02:47 | New sources: **police traffic accidents** (daily, 2009→) and **E-OBS** 0.1° gridded observations |
 | 12-18 03:00 | ECMWF parallelised (8 workers, ~3.5 h for 2023→now); MODIS parallelised; SLOCLIM extracted (792 series, 21.7 M rows) |
 | 12-18 03:16 | **First inventory: 6,927 series, 81.8 M rows, 48 GB** (§9, `docs/INVENTORY.md`) |
+| 12-18 03:30 | E-OBS complete (8 variables). ECMWF at 2023-06 (~3.4 runs/min). Open-Meteo prevruns at 53 monthly chunks (quota-paced). ARSO 30/10-min station archive running. MODIS relaunched with 3 workers: ORNL caps a host at **10 concurrent requests** and answers 400 above that |
 | *next* | Let long lanes finish (ECMWF, Open-Meteo, MODIS, ARSO sub-daily); re-run `inventory`; add credentials (§10) for CDS / CDSE / ENTSO-E |
 
 ---
@@ -172,7 +173,7 @@ Snapshot **12-18 03:16** (downloads still running for ECMWF, Open-Meteo, MODIS, 
 | eea_aq | 182 | 11.8 M | 1996 → 2026-12-18 | 304 MB | ✅ |
 | energy_charts | 22 | 2.0 M | 2015 → 2026-12-17 | 9 MB | ✅ (price chunks finishing) |
 | nasa_power | 384 | 6.4 M | 1981 → 2026-12-17 | 26 MB | ✅ |
-| eobs | 355 | 9.9 M | 1950 → 2026-06 | 22 GB (raw NetCDF) | 5 of 8 variables |
+| eobs | ~570 | ~16 M | 1950 → 2026-06 | ~35 GB (raw NetCDF) | ✅ all 8 variables |
 | open_meteo | 100 | 2.1 M | 2024-02 → | 3 MB | prevruns running (quota-paced) |
 | ecmwf_opendata | 360 | 0.8 M | 2023-01 → 2023-05 | 5 MB | running, ~6 runs/min |
 | modis_ornl | 1 | 830 | | | restarted with 4 workers (ORNL ~5 s/request → ~1 day) |
