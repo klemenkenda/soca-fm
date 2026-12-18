@@ -126,6 +126,31 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": str(e)}, 500)
 
 
+def store_keeper(interval_min: float = 10):
+    """Keep the sensor explorer's series store fresh: one low-priority build process at a time."""
+    import subprocess
+    import sys
+    from ..ingest.common import DATA_DIR
+    from . import series_store
+    proc = None
+    while True:
+        try:
+            if proc is None or proc.poll() is not None:
+                store = series_store.Store()
+                todo = [s for s in series_store.sources() if series_store.needs_build(s, store)]
+                if todo:
+                    logf = open(DATA_DIR / "logs" / "series_store.log", "a", encoding="utf-8")
+                    proc = subprocess.Popen(
+                        [sys.executable, "-X", "utf8", "-m", "soca_fm.dashboard.series_store", "--sources", ",".join(todo)],
+                        stdout=logf, stderr=subprocess.STDOUT, cwd=str(DATA_DIR.parent),
+                        creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
+                    logf.close()
+                    log.info("series store: building %s (pid %d)", ",".join(todo), proc.pid)
+        except Exception:
+            log.exception("series store keeper failed")
+        time.sleep(interval_min * 60)
+
+
 def planner(interval_min: float = 2):
     from . import collect
     from .progress import Planner
@@ -187,6 +212,7 @@ def main(argv=None):
     if not a.no_scan:
         threading.Thread(target=scanner, args=(a.scan_minutes,), daemon=True).start()
         threading.Thread(target=planner, daemon=True).start()
+        threading.Thread(target=store_keeper, daemon=True).start()
     servers = []
     if a.https_port:
         from ..ingest.common import DATA_DIR

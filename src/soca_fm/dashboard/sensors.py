@@ -66,6 +66,8 @@ class SensorIndex:
         self.series: dict[str, dict] = {}   # series_id -> meta (+ site id)
         self._sig = None
         self._zones = None
+        from .series_store import Store
+        self.store = Store()        # read-optimised copy (series_store.py); delta files read directly
 
     # ------------------------------------------------------------------ catalogue
     def _signature(self):
@@ -240,32 +242,41 @@ class SensorIndex:
             sers = sorted(sers, key=lambda v: v["id"])[:3000]
         ids = {v["id"] for v in sers}
         files = []
-        for src in {v["source"] for v in sers}:
-            files += self._files(src, {v["id"] for v in sers if v["source"] == src})
-        # latest value per series: read only the file(s) with the newest data for it
         newest: dict[str, tuple] = {}
         span: dict[str, list] = {}
+        latest = {}
+        for src in {v["source"] for v in sers}:
+            sids = {v["id"] for v in sers if v["source"] == src}
+            # span and latest value of what the store holds come from its manifest
+            for sid in sids:
+                inf = self.store.info(src, sid)
+                if inf:
+                    span[sid] = [inf[0], inf[1]]
+                    if inf[2] is not None:
+                        latest[sid] = (inf[2].isoformat(), float(inf[3]))
+            files += self.store.delta(src, self._files(src, sids))
+        # delta: only files newer than the store build (or no store yet)
         for path, c in files:
             for sid in ids & c[5]:
                 if c[4] is not None and (sid not in newest or c[4] > newest[sid][1][4]):
                     newest[sid] = (path, c)
                 lo, hi = span.get(sid, [None, None])
-                if c[3] is not None and (lo is None or c[3] < lo):
+                if c[3] is not None and (lo is None or pd.Timestamp(c[3]) < pd.Timestamp(lo)):
                     lo = c[3]
-                if c[4] is not None and (hi is None or c[4] > hi):
+                if c[4] is not None and (hi is None or pd.Timestamp(c[4]) > pd.Timestamp(hi)):
                     hi = c[4]
                 span[sid] = [lo, hi]
         by_file: dict[str, set] = {}
         for sid, (path, _) in newest.items():
             by_file.setdefault(path, set()).add(sid)
-        latest = {}
         for path, sids in by_file.items():
             df = self._read([path], sids)
             if df.empty:
                 continue
             df = df.dropna(subset=["value"]).sort_values("timestamp").groupby("series_id").tail(1)
             for r in df.itertuples():
-                latest[r.series_id] = (r.timestamp.isoformat(), float(r.value))
+                if r.series_id not in latest or r.timestamp.isoformat() >= latest[r.series_id][0]:
+                    latest[r.series_id] = (r.timestamp.isoformat(), float(r.value))
         out = []
         for v in sorted(sers, key=lambda v: (v["group"], v["variable"], v["id"])):
             lt = latest.get(v["id"])
@@ -284,10 +295,16 @@ class SensorIndex:
         src = meta["source"]
         a = pd.Timestamp(start, tz="UTC") if start else None
         b = pd.Timestamp(end, tz="UTC") if end else None
-        files = [p for p, c in self._files(src, {series_id})
+        stored = self.store.read(src, series_id, a, b)
+        cand = self._files(src, {series_id})
+        if stored is not None:
+            cand = self.store.delta(src, cand)
+        files = [p for p, c in cand
                  if not ((a is not None and c[4] is not None and pd.Timestamp(c[4]).tz_localize(None) < a.tz_localize(None))
                          or (b is not None and c[3] is not None and pd.Timestamp(c[3]).tz_localize(None) > b.tz_localize(None)))]
         df = self._read(files, {series_id}, a, b)
+        if stored is not None and len(stored):
+            df = pd.concat([stored, df], ignore_index=True) if len(df) else stored   # delta last: wins duplicates
         df = df.drop_duplicates("timestamp", keep="last").sort_values("timestamp")
         n = len(df)
         res = {"series": meta, "n": n, "aggregated": False}

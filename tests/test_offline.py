@@ -144,3 +144,30 @@ def test_arso_hydro_wfs_coords():
     assert out.loc["8500", "lat"] == 46.15559 and out.loc["8500", "coord_source"] == "hidro_podatki_zadnji"
     assert pd.isna(out.loc["9999", "lat"])
     assert out.loc["1111", "lon"] == 13.9
+
+
+def test_series_store_roundtrip(tmp_path, monkeypatch):
+    import pandas as pd
+    from soca_fm.dashboard import series_store as ss
+    raw = tmp_path / "raw" / "src"
+    raw.mkdir(parents=True)
+    monkeypatch.setattr(ss, "RAW", tmp_path / "raw")
+    monkeypatch.setattr(ss, "STORE", tmp_path / "store")
+    monkeypatch.setattr(ss, "ROW_GROUP", 4)
+    monkeypatch.setattr(ss, "BUCKET_ROWS", 10)   # force several buckets
+    ts = pd.date_range("2020-01-01", periods=12, freq="D", tz="UTC")
+    for i in range(3):   # series spread over files
+        pd.DataFrame({"series_id": [f"s{j}" for j in range(4) for _ in range(4)],
+                      "timestamp": list(ts[i * 4:(i + 1) * 4]) * 4,
+                      "value": [float(j * 100 + i * 4 + k) for j in range(4) for k in range(4)]}
+                     ).to_parquet(raw / f"part{i}.parquet")
+    man = ss.build("src")
+    assert man["rows"] == 48 and len(man["series"]) == 4
+    st = ss.Store()
+    df = st.read("src", "s2")
+    assert len(df) == 12 and df["value"].is_monotonic_increasing and set(df["series_id"]) == {"s2"}
+    tmin, tmax, lt, lv, n = st.info("src", "s3")
+    assert n == 12 and lv == 311.0 and tmax == ts[-1]
+    assert not ss.needs_build("src", st)
+    files = [(str(p), (p.stat().st_size, p.stat().st_mtime)) for p in raw.glob("*.parquet")]
+    assert st.delta("src", files) == []
