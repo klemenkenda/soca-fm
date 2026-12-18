@@ -149,7 +149,7 @@ Downloaded from Zenodo / PANGAEA with checksum verification, then converted with
 | `telraam_ljubljana` | Zenodo 20276042 | Telraam counter, Gruberjevo nabrežje | hourly, 2020-11→2021-08 | 85,552 rows / 20 series | P (mobility) |
 | `telraam_nova_gorica` | Zenodo 21977130 | 26 Telraam segments, Nova Gorica | hourly, 2025-05→2026-04 | 3.2 M rows / 130 series | P (mobility) |
 | `hydro_inflows` | Zenodo 15853524 | ML run-of-river inflow **projections** (RCP2.6/4.5/8.5 × 9 GCM/RCM) | daily 2020→2071 | 26 SI series | scenario, *not* observation |
-| `s5p_grid_si` | Zenodo 15207219 | Sentinel-5P air quality on a 1 km SI grid + LULC | yearly files 2018→2024 | raw (converter TODO) | P (AQ) |
+| `s5p_grid_si` | Zenodo 15207219 | Sentinel-5P air quality on a 1 km SI grid + LULC | **annual** means per 1 km cell, 2019–2024, plus LULC shares, roads, population | raw only (static/annual covariate, D-017) | S |
 | `uremovic_sparse` | Zenodo 17091212 | sparse sensor dataset (7z, ~1 GB) | – | raw (converter TODO) | ? |
 | optional | grassland mowing (23801219), GREENDATAI water (17650117), PM exposure Ljubljana (10401258) | | | raw | P |
 | excluded | Ashcroft rescued observations (PANGAEA 887091) | **CC BY-NC**, excluded from the core corpus | | | |
@@ -171,7 +171,7 @@ Snapshot 12-18 02:44 (downloads in progress):
 | nasa_power | 33 | 26 MB | ✅ done |
 | modis_ornl | – | – | restarted after ORNL 503s |
 | open_meteo | – | – | waiting for quota reset (D-014) |
-| ecmwf_opendata | growing | ~40 kB/run | running, 2023-01→ |
+| ecmwf_opendata | growing | ~40 kB/run | running with 8 parallel workers (~3 runs/min, ~7 h for 2023→2026) |
 | published | 54 | 21 GB | ✅ downloaded; converted |
 | police_accidents | 18 years | small | ✅ done |
 | eobs | – | ~95 GB raw | started |

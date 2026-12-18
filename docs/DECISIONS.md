@@ -122,3 +122,16 @@ Format: `D-<nnn> | date | area`, followed by **Decision**, **Context**, **Altern
   - Land Patch Samples (Šircelj, Kenda, Koprivec 2020; S2 temporal *features*, so evaluation labels rather than sequences).
 - **Excluded or optional:** CC-BY-NC data (Ashcroft rescued observations); the eo-learn EOPatches, which have no stated licence and total 375 GB.
 - **Data-quality note:** Telraam local timestamps in ISO format were initially parsed day-first. That silently dropped about 60% of the Ljubljana rows (34.6k vs. 85.6k), and it was fixed. Converters now detect ISO formats explicitly.
+
+### D-016 | 2026-12-18 | data: NWP forecasts stored cropped, in issue-time schema
+- **Context:** Global IFS fields cost ~0.7 MB each, which is ~100 MB per run and ~150 GB for 2023→2026 at 00z. Only Slovenia ±0.5° is needed.
+- **Decision:** Decode each GRIB2 message at download time and keep the 0.25° (0.4° before 2024-02) cells in 45–47.3 N, 13–17 E. Rows are stored as `series_id = ecmwf:<lat>_<lon>:<param>`, `timestamp = valid time`, `value`, `issue_time`, `model`. The model layout is detected per run, because the bucket moved from `0p4-beta` to `ifs/0p25`. Raw GRIB is kept only with `--keep-grib`.
+- **Consequences:**
+  - ~40 kB per run.
+  - The resolution change in 2024 is a known discontinuity, recorded per row in `model`. [RQ?: does the model need resolution-invariant NWP covariates?]
+  - Point and catchment aggregation happens later, in the dataset layer.
+
+### D-017 | 2026-12-18 | data: additional sources added overnight
+- **E-OBS v34** (0.1°, daily 1950–2025): complements SLOCLIM (P/T only) with RH, pressure, wind and radiation. It is extracted at the standard point sets. Licence is research/non-commercial, flagged per series.
+- **Police traffic accidents** (2009→): aggregated to daily counts nationally, per severity and per administrative unit (58 units, explicit zeros). These are a mobility/socio target candidate and a weather-impact signal.
+- **S5P 1 km grid** (published): turned out to be *annual* means per cell (2019–2024). It is kept raw as a static/annual covariate and not converted to series.
