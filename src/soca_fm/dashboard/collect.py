@@ -204,15 +204,22 @@ def processes() -> list[dict]:
     except Exception as e:
         log.warning("process listing failed: %s", e)
         return []
-    pids = {r[0] for r in rows if "soca_fm.ingest" in r[2]}
+    # The venv launcher (Scripts\python.exe) starts the real interpreter as a child with the
+    # same command line: skip a process whose parent runs exactly the same command.
+    by_pid = {r[0]: r[2] for r in rows}
     for pid, ppid, cl, start in rows:
         m = re.search(r"soca_fm\.ingest\s+(.*)$", cl)
-        if not m or ppid in pids:           # skip the venv launcher's child duplicate
+        if not m or _cmd_tail(by_pid.get(ppid, "")) == _cmd_tail(cl):
             continue
         args = _sanitize(m.group(1).split(" >")[0].strip())
         out.append({"pid": pid, "started": start, "command": args, "source": args.split()[0] if args else "",
                     "kind": "lane manager" if args.startswith("bulk") else "download"})
     return sorted(out, key=lambda p: p["started"] or "")
+
+
+def _cmd_tail(cl: str) -> str:
+    m = re.search(r"soca_fm\.ingest\s+(.*)$", cl or "")
+    return m.group(1).strip() if m else ""
 
 
 def _tail(path: Path, n_bytes: int = 65536) -> list[str]:
