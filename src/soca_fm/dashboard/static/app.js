@@ -121,13 +121,13 @@ function hbar(container, rows, { value, label, color, log = false, fmt = fmtShor
   }
   rows.forEach((r, i) => {
     const y = m.t + i * (bh + gap), v = value(r);
-    svg.appendChild(el("svg:text", { x: m.l - 6, y: y + bh / 2 + 4, "text-anchor": "end", class: "lbl" }, label(r)));
+    svg.appendChild(el("svg:text", { x: m.l - 6, y: y + bh / 2, "text-anchor": "end", "dominant-baseline": "central", class: "lbl" }, label(r)));
     const rect = el("svg:rect", { x: m.l, y, height: bh, rx: 4, width: Math.max(2, x(v) - m.l), class: "bar" });
     rect.style.fill = color(r); rect.style.color = color(r); rect.style.fillOpacity = 0.9;
     rect.addEventListener("pointermove", (ev) => showTip(ev, label(r), tipLines(r)));
     rect.addEventListener("pointerleave", hideTip);
     svg.appendChild(rect);
-    svg.appendChild(el("svg:text", { x: x(v) + 6, y: y + bh / 2 + 4, class: "val" }, fmt(v)));
+    svg.appendChild(el("svg:text", { x: x(v) + 6, y: y + bh / 2, "dominant-baseline": "central", class: "val" }, fmt(v)));
   });
   svg.setAttribute("aria-label", "Horizontal bar chart");
 }
@@ -157,7 +157,7 @@ function coverage(container, rows) {
   svg.appendChild(el("svg:line", { x1: now, x2: now, y1: m.t, y2: H - m.b, class: "axis", "stroke-dasharray": "3 3" }));
   d.forEach((r, i) => {
     const y = m.t + i * (bh + gap);
-    svg.appendChild(el("svg:text", { x: m.l - 6, y: y + bh / 2 + 4, "text-anchor": "end", class: "lbl" }, r.source));
+    svg.appendChild(el("svg:text", { x: m.l - 6, y: y + bh / 2, "text-anchor": "end", "dominant-baseline": "central", class: "lbl" }, r.source));
     const rect = el("svg:rect", { x: x(+r.a), y, height: bh, rx: 4, width: Math.max(3, x(+r.b) - x(+r.a)), class: "bar" });
     rect.style.fill = domainColor[r.domain || "other"]; rect.style.color = domainColor[r.domain || "other"];
     rect.style.fillOpacity = 0.9;
@@ -184,7 +184,7 @@ function growth(container, hist) {
   for (let i = 0; i <= 4; i++) {
     const v = vmin + (vmax - vmin) * i / 4;
     svg.appendChild(el("svg:line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: "gridline" }));
-    svg.appendChild(el("svg:text", { x: m.l - 6, y: y(v) + 4, "text-anchor": "end" }, fmtShort(v)));
+    svg.appendChild(el("svg:text", { x: m.l - 6, y: y(v), "text-anchor": "end", "dominant-baseline": "central" }, fmtShort(v)));
   }
   const fmtT = (t) => new Date(t).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
   [t0, t1].forEach((t, i) => svg.appendChild(el("svg:text", { x: x(t), y: H - 6, "text-anchor": i ? "end" : "start" }, fmtT(t))));
