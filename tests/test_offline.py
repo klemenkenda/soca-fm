@@ -85,3 +85,16 @@ def test_tidy():
     w = pd.DataFrame({"st": ["a", "a"], "t": ["2024-01-01", "2024-01-02"], "x": [1, 2], "y": [3, 4]})
     out = tidy(w, "st", "t", ["x", "y"], "p")
     assert set(out.series_id) == {"p:a:x", "p:a:y"} and len(out) == 4
+
+
+def test_arso_aq_daily_parser():
+    from xml.etree import ElementTree as ET
+    from soca_fm.ingest import arso_live
+    xml = """<arsopodatki><postaja sifra="E403" wgs84_dolzina="14.51" wgs84_sirina="46.07">
+    <merilno_mesto>LJ Bežigrad</merilno_mesto><datum>2026-12-17</datum><pm10_dnevna>15</pm10_dnevna>
+    <pm2.5_dnevna>13</pm2.5_dnevna><o3_max_8urna>66</o3_max_8urna><no2_max_urna></no2_max_urna></postaja></arsopodatki>"""
+    df, meta = arso_live.parse_aq_daily(ET.fromstring(xml))
+    got = dict(zip(df.series_id, df.value))
+    assert got == {"arso:aq:E403:pm10:1d_mean": 15.0, "arso:aq:E403:pm25:1d_mean": 13.0,
+                   "arso:aq:E403:o3:1d_max8h": 66.0}
+    assert str(df.timestamp.iloc[0]) == "2026-12-17 00:00:00+00:00"

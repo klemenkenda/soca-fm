@@ -6,26 +6,34 @@ sub-daily data for the recent period (and going forward):
 
   aq     ones_zrak_urni_podatki_7dni.xml   hourly PM10/PM2.5/NO2/NOx/O3/SO2/CO/benzene,
                                            ~24 stations, last 7 days       → run ≥ weekly
+  aq_daily ones_zrak_dnevni_podatki_zadnji.xml  ARSO's official daily statistics for the
+                                           previous day: PM10/PM2.5/SO2 daily means, max hourly
+                                           NO2/O3/SO2, max 8-h O3/CO, ~24 stations → daily
   meteo  observationAms_si_latest.xml      ~92 automatic stations, latest obs
                                            → every 30 min (arso_meteo archive lags ~1 day)
   hydro  hidro_podatki_zadnji.xml          ~193 river/sea gauges, latest value
                                            → every 30 min (or arso_hydro --mode recent weekly)
 
 Raw XML snapshots are kept under raw/arso_live/files/ and parsed to tidy frames.
-Suggested schedule (Windows Task Scheduler / cron):
-  python -m soca_fm.ingest arso_live --feeds aq            daily
-  python -m soca_fm.ingest arso_live --feeds meteo,hydro   every 30 min
-  python -m soca_fm.ingest arso_hydro --mode recent        weekly
+Either schedule single runs (Task Scheduler / cron), or keep one process running:
+  python -m soca_fm.ingest arso_live --loop                every feed at its own interval
+                                                           (EVERY_MIN: aq, aq_daily 6 h; meteo, hydro 30 min)
+In loop mode each snapshot is staged under raw/arso_live/_polls/<day>/ and at the first
+poll of a new UTC day the previous day is merged into <feed>_<YYYYMMDD>.parquet with
+repeated values (overlapping windows) removed.
 """
 from __future__ import annotations
 
 import datetime as dt
+import gzip
 import logging
+import shutil
+import time
 import xml.etree.ElementTree as ET
 
 import pandas as pd
 
-from .common import get_session, save_frame, save_raw, write_series_meta
+from .common import get_session, save_frame, save_raw, source_dir, write_series_meta
 
 NAME = "arso_live"
 DOMAIN = "aq"
@@ -34,10 +42,15 @@ AUTH = None
 
 FEEDS = {
     "aq": "https://www.arso.gov.si/xml/zrak/ones_zrak_urni_podatki_7dni.xml",
+    "aq_daily": "https://www.arso.gov.si/xml/zrak/ones_zrak_dnevni_podatki_zadnji.xml",
     "meteo": "https://meteo.arso.gov.si/uploads/probase/www/observ/surface/text/sl/observationAms_si_latest.xml",
     "hydro": "https://www.arso.gov.si/xml/vode/hidro_podatki_zadnji.xml",
 }
 AQ_VARS = ["pm10", "pm2.5", "no2", "nox", "o3", "so2", "co", "benzen"]
+AQ_DAILY_VARS = ["pm10_dnevna", "pm2.5_dnevna", "so2_dnevna", "no2_max_urna", "o3_max_urna", "so2_max_urna",
+                 "o3_max_8urna", "co_max_8urna"]
+DAILY_STAT = {"dnevna": "mean", "max_urna": "max1h", "max_8urna": "max8h"}
+EVERY_MIN = {"aq": 360, "aq_daily": 360, "meteo": 30, "hydro": 30}
 METEO_VARS = ["t", "rh", "p", "msl", "dd_val", "ff_val", "ffavg_val", "ffmax_val", "rr_val",
               "gSunRadavg", "difSunRadavg", "snow", "vis_val", "tw"]
 HYDRO_VARS = {"vodostaj": "water_level_cm", "pretok": "discharge_m3s", "temp_vode": "water_temp_c"}
@@ -74,6 +87,31 @@ def parse_aq(root):
                              "lat": p.get("wgs84_sirina"), "lon": p.get("wgs84_dolzina"),
                              "pollutant": v, "unit": "mg/m3" if v == "co" else "µg/m3",
                              "freq": "1h", "time_label": "end of hour"}
+    return pd.DataFrame(rows, columns=["series_id", "timestamp", "value"]), list(meta.values())
+
+
+def parse_aq_daily(root):
+    """Previous day's official statistics; timestamp = the (CET) day at 00:00 UTC."""
+    rows, meta = [], {}
+    for p in root.iter("postaja"):
+        sifra = p.get("sifra")
+        day = pd.to_datetime(p.findtext("datum") or "", errors="coerce")
+        if pd.isna(day):
+            continue
+        ts = day.tz_localize("UTC")
+        for v in AQ_DAILY_VARS:
+            val = _num(p.findtext(v))
+            if val is None:
+                continue
+            pol, stat = v.split("_", 1)
+            stat = DAILY_STAT[stat]
+            sid = f"arso:aq:{sifra}:{pol.replace('.', '')}:1d_{stat}"
+            rows.append((sid, ts, val))
+            meta[sid] = {"series_id": sid, "domain": "aq", "station_id": sifra,
+                         "station_name": p.findtext("merilno_mesto"),
+                         "lat": p.get("wgs84_sirina"), "lon": p.get("wgs84_dolzina"),
+                         "pollutant": pol, "statistic": stat, "unit": "mg/m3" if pol == "co" else "µg/m3",
+                         "freq": "1d", "time_label": "calendar day (CET)"}
     return pd.DataFrame(rows, columns=["series_id", "timestamp", "value"]), list(meta.values())
 
 
@@ -116,20 +154,65 @@ def parse_hydro(root):
     return pd.DataFrame(rows, columns=["series_id", "timestamp", "value"]), list(meta.values())
 
 
-PARSERS = {"aq": parse_aq, "meteo": parse_meteo, "hydro": parse_hydro}
+PARSERS = {"aq": parse_aq, "aq_daily": parse_aq_daily, "meteo": parse_meteo, "hydro": parse_hydro}
 
 
 def add_arguments(p):
-    p.add_argument("--feeds", default="aq,meteo,hydro")
+    p.add_argument("--feeds", default="aq,aq_daily,meteo,hydro")
+    p.add_argument("--loop", action="store_true",
+                   help="keep running; poll each feed every EVERY_MIN minutes, merge snapshots daily")
+
+
+def _snapshot(sess, feed: str, staged: bool) -> int:
+    now = dt.datetime.now(dt.timezone.utc)
+    stamp = now.strftime("%Y%m%dT%H%M")
+    r = sess.get(FEEDS[feed], timeout=120)
+    r.raise_for_status()
+    save_raw(gzip.compress(r.content) if staged else r.content, NAME,
+             f"{feed}/{stamp[:8]}/{feed}_{stamp}.xml" + (".gz" if staged else ""))
+    df, meta = PARSERS[feed](ET.fromstring(r.content))
+    write_series_meta(NAME, meta)
+    if not staged:
+        save_frame(df, NAME, f"{feed}_{stamp}")
+    elif not df.empty:
+        d = source_dir(NAME) / "_polls" / stamp[:8]
+        d.mkdir(parents=True, exist_ok=True)
+        df.assign(fetched=pd.Timestamp(now)).to_parquet(d / f"{feed}_{stamp}.parquet", index=False)
+    return len(df)
+
+
+def compact(before: dt.date) -> None:
+    root = source_dir(NAME) / "_polls"
+    if not root.exists():
+        return
+    for d in sorted(p for p in root.iterdir() if p.is_dir()):
+        day = dt.datetime.strptime(d.name, "%Y%m%d").date()
+        if day >= before:
+            continue
+        for feed in sorted({f.name.rsplit("_", 1)[0] for f in d.glob("*.parquet")}):
+            df = pd.concat([pd.read_parquet(f) for f in sorted(d.glob(f"{feed}_*.parquet"))], ignore_index=True)
+            # later snapshots may carry corrected values → keep the latest
+            df = df.sort_values("fetched").drop_duplicates(["series_id", "timestamp"], keep="last")
+            save_frame(df, NAME, f"{feed}_{day:%Y%m%d}")
+        shutil.rmtree(d)
 
 
 def run(args):
     sess = get_session()
-    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M")
-    for feed in args.feeds.split(","):
-        r = sess.get(FEEDS[feed], timeout=120)
-        r.raise_for_status()
-        save_raw(r.content, NAME, f"{feed}/{stamp[:8]}/{feed}_{stamp}.xml")
-        df, meta = PARSERS[feed](ET.fromstring(r.content))
-        save_frame(df, NAME, f"{feed}_{stamp}")
-        write_series_meta(NAME, meta)
+    feeds = [f.strip() for f in args.feeds.split(",") if f.strip()]
+    if not args.loop:
+        for feed in feeds:
+            _snapshot(sess, feed, staged=False)
+        return
+    last: dict[str, float] = {}
+    while True:
+        compact(before=dt.datetime.now(dt.timezone.utc).date())
+        for feed in feeds:
+            if time.time() - last.get(feed, 0) >= EVERY_MIN[feed] * 60:
+                try:
+                    n = _snapshot(sess, feed, staged=True)
+                    log.info("[arso_live] %s: %d values", feed, n)
+                except Exception as e:  # keep the loop alive
+                    log.error("[arso_live] %s failed: %s", feed, e)
+                last[feed] = time.time()
+        time.sleep(60)
