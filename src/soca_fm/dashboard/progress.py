@@ -197,6 +197,7 @@ class Planner:
                 it["eta_hours"] = (left / rate) if rate and rate > 0 and left > 0 else None
             if live:
                 it["state"], it["pid"], it["started"] = "running", running[live]["pid"], running[live]["started"]
+                it["running_command"] = live
             elif state:
                 it["state"] = state
             elif r and r[1] and r[0] + it["open"] >= r[1]:
@@ -276,8 +277,9 @@ class Planner:
             it["log"] = logname
             it["recent"] = [re.sub(r"https?://\S+", "<url>", _sanitize(l))[:220] for l in mine[-6:]]
         for it in items:   # pollers loop forever: no 'remaining'
-            if "--loop" in it["command"]:
-                it["state"] = "live" if it["command"] in running else it["state"]
+            cmd_live = it.get("running_command") or it["command"]
+            if "--loop" in cmd_live:
+                it["state"] = "live" if cmd_live in running else it["state"]
                 it.pop("eta_hours", None)
         try:
             SAMPLES.parent.mkdir(parents=True, exist_ok=True)
