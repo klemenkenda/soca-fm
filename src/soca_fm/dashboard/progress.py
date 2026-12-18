@@ -81,9 +81,9 @@ class Planner:
     def _rate(self, cmd: str, done: int, now: float) -> float | None:
         """Chunks per hour over the last ≤6 h of samples."""
         s = [x for x in self.samples.get(cmd, []) if now - x[0] < 24 * 3600]
-        if not s or s[-1][1] != done or now - s[-1][0] > 1800:
+        if not s or s[-1][1] != done or now - s[-1][0] > 600:
             s.append([now, done])
-        self.samples[cmd] = s[-200:]
+        self.samples[cmd] = s[-400:]
         recent = [x for x in s if now - x[0] <= 6 * 3600]
         if len(recent) < 2 or recent[-1][0] - recent[0][0] < 600:
             return None

@@ -69,6 +69,8 @@ class Handler(BaseHTTPRequestHandler):
                             "scanning": bool(inv and inv.scanning), "scan_progress": inv.progress if inv else "",
                             "live": live_status(),
                             "progress": State.planner.snapshot if State.planner else None, "server_time": time.strftime("%Y-%m-%dT%H:%M:%S")})
+            elif path == "/api/progress":
+                self._json(State.planner.snapshot if State.planner else None)
             elif path == "/api/history":
                 from . import collect
                 self._json(collect.history())
@@ -97,14 +99,14 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": str(e)}, 500)
 
 
-def planner(interval_min: float = 10):
+def planner(interval_min: float = 2):
     from . import collect
     from .progress import Planner
     State.planner = Planner()
     while True:
         try:
             snap = State.planner.run(collect.processes())
-            log.info("download plan: %d/%d chunks done in %d commands (%.0f s)", snap["done"], snap["total"],
+            log.debug("download plan: %d/%d chunks done in %d commands (%.0f s)", snap["done"], snap["total"],
                      len(snap["items"]), snap["seconds"])
         except Exception:
             log.exception("download plan failed")

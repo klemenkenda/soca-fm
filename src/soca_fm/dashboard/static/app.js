@@ -290,7 +290,8 @@ function remaining(pr) {
   $("#rem-sub").textContent = `${fmtInt(left)} of ${fmtInt(pr.total)} chunks left · ${open.length} unfinished commands` +
     (etas.length ? ` · running ones done in ~${fmtEta(Math.max(...etas))}` : "");
   $("#rem-bar").style.width = pct.toFixed(1) + "%";
-  $("#rem-cap").textContent = `Chunks planned by each download command vs chunks on disk · planned ${ago(pr.generated)} · ETA from the last 6 h`;
+  $("#rem-cap").textContent = "Chunks planned by each download command vs chunks on disk · re-planned every 2 min · rate and ETA from the last 6 h (shown after 10 min of measurements) · ";
+  $("#rem-cap").append(el("span", { id: "rem-when" }, "updated " + ago(pr.generated)));
   const counts = Object.fromEntries(REM_STATES.map((s) => [s, items.filter((i) => i.state === s).length]));
   const f = $("#rem-filter"); f.textContent = "";
   [["open", `Open (${open.length})`], ["all", `All (${items.length})`],
@@ -422,3 +423,12 @@ let rt;
 addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => state && render(state.s, state.h), 200); });
 load();
 setInterval(load, 60000);
+// the download plan changes every 2 min: poll it separately (small JSON)
+async function loadProgress() {
+  try {
+    const pr = await fetch("/api/progress").then((r) => r.json());
+    if (state && pr) { state.s.progress = pr; remaining(pr); }
+  } catch (e) { /* keep the last view */ }
+}
+setInterval(loadProgress, 30000);
+setInterval(() => { if (state?.s?.progress) $("#rem-when").textContent = "updated " + ago(state.s.progress.generated); }, 5000);
