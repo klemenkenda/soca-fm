@@ -240,5 +240,13 @@ def progress(args) -> tuple[int, int]:
     ids = station_ids_cached(start, end, types, args.dataset)
     if args.stations != "all":
         ids = [i for i in ids if i in args.stations.split(",")]
-    names = [f"{args.dataset}_{sid}_{y}" for sid in ids for y in range(start.year, end.year + 1)]
-    return sum(_done(NAME, n) for n in names), len(names)
+    # a year ending within 30 days is still open: run() fetches it again later and never marks it empty
+    cutoff = yesterday() - dt.timedelta(days=30)
+    done = opn = 0
+    for sid in ids:
+        for y in range(start.year, end.year + 1):
+            if _done(NAME, f"{args.dataset}_{sid}_{y}"):
+                done += 1
+            elif min(end, dt.date(y, 12, 31)) >= cutoff:
+                opn += 1
+    return done, len(ids) * (end.year - start.year + 1), opn

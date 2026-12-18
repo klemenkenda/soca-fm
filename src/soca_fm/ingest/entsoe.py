@@ -112,14 +112,24 @@ def run(args):
             p = {**params, "securityToken": token,
                  "periodStart": f"{a:%Y%m%d}0000",
                  "periodEnd": f"{b + dt.timedelta(days=1):%Y%m%d}0000"}
-            with lim:
-                r = sess.get(API, params=p, timeout=300)
+            try:
+                with lim:
+                    r = sess.get(API, params=p, timeout=300)
+            except Exception as e:   # never log the request URL: it carries the token
+                log.error("%s %s: %s", q, a.year, type(e).__name__)
+                continue
             if r.status_code == 401:
                 raise RuntimeError("ENTSO-E authentication failed — check ENTSOE_TOKEN")
             if r.status_code == 400 and "No matching data" in r.text:
                 continue
-            r.raise_for_status()
-            df = parse_xml(r.text, q)
+            if r.status_code != 200:
+                log.error("%s %s: HTTP %s (will retry on the next run)", q, a.year, r.status_code)
+                continue
+            try:
+                df = parse_xml(r.text, q)
+            except Exception as e:
+                log.error("%s %s: unparsable response (%s)", q, a.year, type(e).__name__)
+                continue
             if not df.empty:
                 df = df.drop_duplicates(["series_id", "timestamp"], keep="last")
                 save_frame(df, NAME, name)

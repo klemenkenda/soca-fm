@@ -287,7 +287,7 @@ function remaining(pr) {
   $("#rem-pct").textContent = pr.total ? pct.toFixed(1) + " %" : "—";
   const left = pr.total - pr.done;
   const etas = items.filter((i) => i.state === "running" && i.eta_hours != null).map((i) => i.eta_hours);
-  $("#rem-sub").textContent = `${fmtInt(left)} of ${fmtInt(pr.total)} chunks left · ${open.length} commands open` +
+  $("#rem-sub").textContent = `${fmtInt(left)} of ${fmtInt(pr.total)} chunks left · ${open.length} unfinished commands` +
     (etas.length ? ` · running ones done in ~${fmtEta(Math.max(...etas))}` : "");
   $("#rem-bar").style.width = pct.toFixed(1) + "%";
   $("#rem-cap").textContent = `Chunks planned by each download command vs chunks on disk · planned ${ago(pr.generated)} · ETA from the last 6 h`;
@@ -310,16 +310,18 @@ function remaining(pr) {
     const c0 = tr.insertCell(); c0.className = "cmd"; c0.textContent = i.command;
     if (i.error) c0.append(el("small", {}, i.error));
     tr.insertCell().textContent = i.lane ? `${i.profile}/${i.lane}` : "—";
-    tr.insertCell().appendChild(pill(i.state, colors[i.state] || STATUS.Idle));
+    tr.insertCell().appendChild(pill(i.state === "complete" ? "up to date" : i.state, colors[i.state] || STATUS.Idle));
     const cp = tr.insertCell();
+    const opn = i.open || 0, closed = (i.total || 0) - opn;
     if (i.total) {
-      const p = i.done / i.total;
+      const p = closed > 0 ? Math.min(1, i.done / closed) : 1;
       const m = el("div", { class: "mini" + (p >= 1 ? " full" : "") }); const bar = el("i"); bar.style.width = (100 * p).toFixed(1) + "%";
       m.append(bar); cp.append(el("span", { class: "s" }, (100 * p).toFixed(p < 0.995 ? 1 : 0) + " %"), m);
+      if (opn) cp.append(el("small", { class: "open-note", title: "Periods still running (current year, last days): fetched again by the next run, not missing" }, `+ ${fmtInt(opn)} open period${opn > 1 ? "s" : ""}`));
     } else cp.textContent = i.state === "live" ? "continuous" : "—";
     const num = (t) => { const c = tr.insertCell(); c.className = "num"; c.textContent = t; };
     num(i.total ? `${fmtInt(i.done)} / ${fmtInt(i.total)}` : "—");
-    num(i.total ? fmtInt(i.total - i.done) : "—");
+    num(i.total ? fmtInt(Math.max(0, i.total - i.done - opn)) : "—");
     num(i.rate_per_h != null ? i.rate_per_h.toFixed(1) + "/h" : "—");
     num(i.state === "running" || i.state === "queued" ? fmtEta(i.eta_hours) : "—");
   });

@@ -221,5 +221,8 @@ def progress(args) -> tuple[int, int]:
     for key in [k.strip() for k in args.products.split(",") if k.strip()]:
         p_start = PRODUCTS[key][4]
         start = max(parse_date(args.start or p_start), parse_date(p_start))
-        names += [f"{key}_{a:%Y%m%d}_{b:%Y%m%d}" for a, b in chunk_dates(start, end, args.chunk_days)]
-    return sum(_done(NAME, n) for n in names), len(names)
+        names += [(f"{key}_{a:%Y%m%d}_{b:%Y%m%d}", b >= end - dt.timedelta(days=10))
+                  for a, b in chunk_dates(start, end, args.chunk_days)]
+    done = sum(_done(NAME, n) for n, _ in names)
+    opn = sum(1 for n, o in names if o and not _done(NAME, n))   # recent window: composites not out yet
+    return done, len(names), opn

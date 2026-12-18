@@ -114,17 +114,18 @@ class Planner:
             except Exception as e:  # network hiccup, missing table, …
                 r, it["error"] = None, f"{type(e).__name__}: {e}"[:200]
             if r:
-                it["done"], it["total"] = r
+                it["done"], it["total"] = r[0], r[1]
+                it["open"] = r[2] if len(r) > 2 else 0
                 rate = self._rate(cmd, r[0], now)
                 it["rate_per_h"] = rate
-                left = r[1] - r[0]
+                left = r[1] - r[0] - it["open"]
                 it["eta_hours"] = (left / rate) if rate and rate > 0 and left > 0 else None
             if cmd in running:
                 it["state"], it["pid"], it["started"] = "running", running[cmd]["pid"], running[cmd]["started"]
             elif state:
                 it["state"] = state
-            elif r and r[1] and r[0] >= r[1]:
-                it["state"] = "complete"
+            elif r and r[1] and r[0] + it["open"] >= r[1]:
+                it["state"] = "complete"     # only still-open periods (current year, last days) remain
             elif r:
                 it["state"] = "incomplete"
             else:
@@ -152,7 +153,7 @@ class Planner:
             SAMPLES.write_text(json.dumps(self.samples))
         except OSError:
             pass
-        done = sum(i.get("done", 0) for i in items if i["state"] != "live")
+        done = sum(i.get("done", 0) + i.get("open", 0) for i in items if i["state"] != "live")
         total = sum(i.get("total", 0) for i in items if i["state"] != "live")
         self.snapshot = {"generated": time.strftime("%Y-%m-%dT%H:%M:%S"), "items": items,
                          "done": done, "total": total, "seconds": round(time.time() - now, 1)}
