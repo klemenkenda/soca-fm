@@ -5,3 +5,4 @@ __pycache__/
 *.part
 .cdsapirc
 .venv/
+*.egg-info/
