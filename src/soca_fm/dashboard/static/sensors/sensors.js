@@ -61,8 +61,8 @@ function drawMask() {
   const light = theme() === "light";
   mask = L.polygon([[[-89, -179], [-89, 179], [89, 179], [89, -179]], ...holes], {
     renderer: L.svg({ pane: "mask" }), pane: "mask", interactive: false,
-    fillColor: light ? "#ffffff" : "#05070c", fillOpacity: light ? 0.62 : 0.55,
-    color: light ? "#334155" : "#a5b4fc", weight: 1.4, opacity: 0.8,
+    fillColor: light ? "#ffffff" : "#03040a", fillOpacity: light ? 0.8 : 0.68,
+    color: light ? "#475569" : "#a5b4fc", weight: 1.8, opacity: 0.9,
   }).addTo(map);
 }
 fetch("/api/sensors/outline").then((r) => r.json()).then((g) => { outline = g; drawMask(); }).catch(() => {});
