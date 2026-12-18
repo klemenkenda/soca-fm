@@ -70,6 +70,13 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/history":
                 from . import collect
                 self._json(collect.history())
+            elif path.startswith("/.well-known/acme-challenge/"):
+                from .acme_cert import CHALLENGES
+                token = path.rsplit("/", 1)[-1]
+                f = CHALLENGES / token
+                if not token.replace("-", "").replace("_", "").isalnum() or not f.is_file():
+                    return self._send(404, b"not found", "text/plain")
+                self._send(200, f.read_bytes(), "text/plain")
             elif path == "/api/rescan":
                 if State.inventory and not State.inventory.scanning:
                     threading.Thread(target=State.inventory.scan, daemon=True).start()
@@ -97,6 +104,27 @@ def scanner(interval_min: float):
         except Exception:
             log.exception("inventory scan failed")
         time.sleep(interval_min * 60)
+
+
+def cert_watcher(ctx: ssl.SSLContext, cert: Path, key: Path):
+    """Reload the certificate when the files change; renew Let's Encrypt certs < 30 days."""
+    from . import acme_cert
+    mtime, last_renew_try = cert.stat().st_mtime, 0.0
+    while True:
+        time.sleep(600)
+        try:
+            if acme_cert.is_acme_cert() and time.time() - last_renew_try > 86400:
+                left = acme_cert.days_left(cert)
+                if left is not None and left < 30:
+                    last_renew_try = time.time()
+                    log.info("certificate expires in %.0f days, renewing", left)
+                    acme_cert.issue(json.loads((cert.parent / "issuer.json").read_text())["domain"])
+            if cert.stat().st_mtime != mtime:
+                ctx.load_cert_chain(cert, key)
+                mtime = cert.stat().st_mtime
+                log.info("reloaded certificate %s", cert)
+        except Exception:
+            log.exception("certificate check failed")
 
 
 def main(argv=None):
@@ -127,6 +155,7 @@ def main(argv=None):
         s = ThreadingHTTPServer((a.host, a.https_port), Handler)
         s.socket = ctx.wrap_socket(s.socket, server_side=True, do_handshake_on_connect=False)
         servers.append(s)
+        threading.Thread(target=cert_watcher, args=(ctx, cert, key), daemon=True).start()
         log.info("dashboard on https://%s:%d/", a.host, a.https_port)
     if a.port:
         servers.append(ThreadingHTTPServer((a.host, a.port), Handler))
