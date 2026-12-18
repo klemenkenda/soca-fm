@@ -122,7 +122,7 @@ function hbar(container, rows, { value, label, color, log = false, fmt = fmtShor
   rows.forEach((r, i) => {
     const y = m.t + i * (bh + gap), v = value(r);
     svg.appendChild(el("svg:text", { x: m.l - 6, y: y + bh / 2, "text-anchor": "end", "dominant-baseline": "central", class: "lbl" }, label(r)));
-    const rect = el("svg:rect", { x: m.l, y, height: bh, rx: 4, width: Math.max(2, x(v) - m.l), class: "bar" });
+    const rect = el("svg:rect", { x: m.l, y, height: bh, rx: 4, width: Math.max(2, x(v) - m.l), class: "mark" });
     rect.style.fill = color(r); rect.style.color = color(r); rect.style.fillOpacity = 0.9;
     rect.addEventListener("pointermove", (ev) => showTip(ev, label(r), tipLines(r)));
     rect.addEventListener("pointerleave", hideTip);
@@ -158,7 +158,7 @@ function coverage(container, rows) {
   d.forEach((r, i) => {
     const y = m.t + i * (bh + gap);
     svg.appendChild(el("svg:text", { x: m.l - 6, y: y + bh / 2, "text-anchor": "end", "dominant-baseline": "central", class: "lbl" }, r.source));
-    const rect = el("svg:rect", { x: x(+r.a), y, height: bh, rx: 4, width: Math.max(3, x(+r.b) - x(+r.a)), class: "bar" });
+    const rect = el("svg:rect", { x: x(+r.a), y, height: bh, rx: 4, width: Math.max(3, x(+r.b) - x(+r.a)), class: "mark" });
     rect.style.fill = domainColor[r.domain || "other"]; rect.style.color = domainColor[r.domain || "other"];
     rect.style.fillOpacity = 0.9;
     rect.addEventListener("pointermove", (ev) => showTip(ev, r.source, [`${r.first} → ${r.last}`, `${fmtInt(r.series)} series · ${fmtShort(r.rows)} rows`]));

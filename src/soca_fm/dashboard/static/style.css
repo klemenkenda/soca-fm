@@ -184,8 +184,8 @@ h2.mt { margin-top: 22px; }
 .chart text.val { fill: var(--muted); font: 11px var(--mono); }
 .gridline { stroke: var(--grid); }
 .axis { stroke: var(--axis); }
-.chart rect.bar { transition: opacity .15s, filter .15s; }
-.chart rect.bar:hover { filter: brightness(1.25) drop-shadow(0 0 8px currentColor); }
+.chart rect.mark { transition: opacity .15s, filter .15s; }
+.chart rect.mark:hover { filter: brightness(1.25) drop-shadow(0 0 8px currentColor); }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; list-style: none; margin: 14px 0 0; padding: 0; font-size: 12px; color: var(--muted); }
 .legend li { display: flex; align-items: center; gap: 7px; }
 .sw { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; box-shadow: 0 0 10px currentColor; }
