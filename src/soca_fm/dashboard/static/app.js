@@ -3,11 +3,10 @@
 
 const $ = (s) => document.querySelector(s);
 const NS = "http://www.w3.org/2000/svg";
-const PALETTE = ["#2f6fb0", "#2e7d4f", "#b7791f", "#7b4bb3", "#c0392b", "#16878a", "#8a6d3b", "#d35d8e",
-                 "#5b6f8a", "#6b8e23", "#a0522d", "#4682b4"];
+const PALETTE = ["#8b5cf6", "#22d3ee", "#34d399", "#fbbf24", "#f472b6", "#60a5fa", "#a3e635", "#fb7185",
+                 "#c084fc", "#2dd4bf", "#f97316", "#94a3b8"];
 const STATUS = {
-  "Live": "var(--live)", "Downloading": "var(--run)", "Updated": "var(--ok)", "Idle": "var(--axis)",
-  "Empty": "var(--bad)",
+  "Live": "#8b5cf6", "Downloading": "#22d3ee", "Updated": "#34d399", "Idle": "#64748b", "Empty": "#fb7185",
 };
 let state = null, sortKey = "rows", sortAsc = false, domainColor = {};
 
@@ -90,7 +89,7 @@ function measure(svg, labels) {
 function hbar(container, rows, { value, label, color, log = false, fmt = fmtShort, tipLines }) {
   container.replaceChildren();
   if (!rows.length) return container.appendChild(el("p", { class: "empty" }, "No data yet."));
-  const W = container.clientWidth || 500, bh = 16, gap = 6;
+  const W = container.clientWidth || 500, bh = 18, gap = 7;
   const svg = el("svg:svg", { role: "img" });
   container.appendChild(svg);
   const lw = Math.min(measure(svg, rows.map(label)) + 10, W * 0.4);
@@ -115,12 +114,12 @@ function hbar(container, rows, { value, label, color, log = false, fmt = fmtShor
   rows.forEach((r, i) => {
     const y = m.t + i * (bh + gap), v = value(r);
     svg.appendChild(el("svg:text", { x: m.l - 6, y: y + bh / 2 + 4, "text-anchor": "end", class: "lbl" }, label(r)));
-    const rect = el("svg:rect", { x: m.l, y, height: bh, rx: 2, width: Math.max(1, x(v) - m.l) });
-    rect.style.fill = color(r);
+    const rect = el("svg:rect", { x: m.l, y, height: bh, rx: 4, width: Math.max(2, x(v) - m.l), class: "bar" });
+    rect.style.fill = color(r); rect.style.color = color(r); rect.style.fillOpacity = 0.9;
     rect.addEventListener("pointermove", (ev) => showTip(ev, label(r), tipLines(r)));
     rect.addEventListener("pointerleave", hideTip);
     svg.appendChild(rect);
-    svg.appendChild(el("svg:text", { x: x(v) + 4, y: y + bh / 2 + 4 }, fmt(v)));
+    svg.appendChild(el("svg:text", { x: x(v) + 6, y: y + bh / 2 + 4, class: "val" }, fmt(v)));
   });
   svg.setAttribute("aria-label", "Horizontal bar chart");
 }
@@ -130,7 +129,7 @@ function coverage(container, rows) {
   const d = rows.filter((r) => r.first && r.last).map((r) => ({ ...r, a: new Date(r.first), b: new Date(r.last) }))
     .sort((u, v) => u.a - v.a);
   if (!d.length) return container.appendChild(el("p", { class: "empty" }, "No data yet."));
-  const W = container.clientWidth || 500, bh = 16, gap = 6;
+  const W = container.clientWidth || 500, bh = 18, gap = 7;
   const svg = el("svg:svg", { role: "img", "aria-label": "Time coverage per source" });
   container.appendChild(svg);
   const lw = Math.min(measure(svg, d.map((r) => r.source)) + 10, W * 0.4);
@@ -151,8 +150,9 @@ function coverage(container, rows) {
   d.forEach((r, i) => {
     const y = m.t + i * (bh + gap);
     svg.appendChild(el("svg:text", { x: m.l - 6, y: y + bh / 2 + 4, "text-anchor": "end", class: "lbl" }, r.source));
-    const rect = el("svg:rect", { x: x(+r.a), y, height: bh, rx: 2, width: Math.max(2, x(+r.b) - x(+r.a)) });
-    rect.style.fill = domainColor[r.domain || "other"];
+    const rect = el("svg:rect", { x: x(+r.a), y, height: bh, rx: 4, width: Math.max(3, x(+r.b) - x(+r.a)), class: "bar" });
+    rect.style.fill = domainColor[r.domain || "other"]; rect.style.color = domainColor[r.domain || "other"];
+    rect.style.fillOpacity = 0.9;
     rect.addEventListener("pointermove", (ev) => showTip(ev, r.source, [`${r.first} → ${r.last}`, `${fmtInt(r.series)} series · ${fmtShort(r.rows)} rows`]));
     rect.addEventListener("pointerleave", hideTip);
     svg.appendChild(rect);
@@ -180,13 +180,18 @@ function growth(container, hist) {
   }
   const fmtT = (t) => new Date(t).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
   [t0, t1].forEach((t, i) => svg.appendChild(el("svg:text", { x: x(t), y: H - 6, "text-anchor": i ? "end" : "start" }, fmtT(t))));
-  const path = el("svg:path", { d: pts.map((p, i) => (i ? "L" : "M") + x(+p.t) + "," + y(p.v)).join(" "), fill: "none",
-                                 "stroke-width": 2 });
-  path.style.stroke = "var(--run)";
-  svg.appendChild(path);
+  const defs = el("svg:defs");
+  defs.innerHTML = '<linearGradient id="gArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b5cf6" stop-opacity=".45"/>' +
+    '<stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></linearGradient>' +
+    '<linearGradient id="gLine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#22d3ee"/></linearGradient>';
+  svg.appendChild(defs);
+  const line = pts.map((p, i) => (i ? "L" : "M") + x(+p.t) + "," + y(p.v)).join(" ");
+  svg.appendChild(el("svg:path", { d: `${line} L${x(t1)},${H - m.b} L${x(t0)},${H - m.b} Z`, fill: "url(#gArea)" }));
+  svg.appendChild(el("svg:path", { d: line, fill: "none", stroke: "url(#gLine)", "stroke-width": 2.5,
+                                     "stroke-linejoin": "round", "stroke-linecap": "round" }));
   pts.forEach((p) => {
-    const c = el("svg:circle", { cx: x(+p.t), cy: y(p.v), r: 3 });
-    c.style.fill = "var(--run)";
+    const c = el("svg:circle", { cx: x(+p.t), cy: y(p.v), r: 3.5, stroke: "#07080c", "stroke-width": 1.5 });
+    c.style.fill = "#22d3ee";
     c.addEventListener("pointermove", (ev) => showTip(ev, fmtT(+p.t), [fmtInt(p.v) + " rows"]));
     c.addEventListener("pointerleave", hideTip);
     svg.appendChild(c);
@@ -196,7 +201,7 @@ function growth(container, hist) {
 // ------------------------------------------------------------------ tables
 function pill(text, color) {
   const s = el("span", { class: "pill" });
-  const sw = el("span", { class: "sw" }); sw.style.background = color;
+  const sw = el("span", { class: "sw" }); sw.style.background = color; sw.style.color = color;
   s.append(sw, el("span", {}, text));
   return s;
 }
@@ -233,7 +238,7 @@ function procsTable(procs) {
     const tr = tb.insertRow();
     tr.insertCell().textContent = p.pid;
     tr.insertCell().textContent = p.started ? p.started.replace("T", " ") : "—";
-    tr.insertCell().appendChild(pill(p.kind, p.kind === "download" ? "var(--run)" : "var(--axis)"));
+    tr.insertCell().appendChild(pill(p.kind, p.kind === "download" ? "#22d3ee" : "#64748b"));
     const c = tr.insertCell(); c.className = "mono"; c.textContent = p.command;
   }
 }
@@ -277,14 +282,14 @@ function render(s, hist) {
   } else {
     $("#lede").textContent = s.scanning ? `First inventory scan in progress (${s.scan_progress}). Numbers appear when it finishes.` : "No inventory yet.";
   }
-  $("#updated").textContent = inv ? `Inventory ${ago(inv.generated)}${s.scanning ? " · rescanning " + s.scan_progress : ""}` : "";
+  $("#updated").textContent = inv ? `LIVE · scanned ${ago(inv.generated)}${s.scanning ? " · rescanning" : ""}` : "LIVE · first scan…";
 
   const withRows = srcs.filter((r) => r.rows > 0).sort((a, b) => b.rows - a.rows);
   hbar($("#c-rows"), withRows, { value: (r) => r.rows, label: (r) => r.source, log: true,
     color: (r) => domainColor[r.domain || "other"],
     tipLines: (r) => [`${fmtInt(r.rows)} rows · ${fmtInt(r.series)} series`, `${r.domain || "—"} · ${r.status}`, fmtBytes(r.size_bytes)] });
   $("#legend-domains").replaceChildren(...Object.entries(domainColor).map(([d, c]) => {
-    const li = el("li"); const sw = el("span", { class: "sw" }); sw.style.background = c; li.append(sw, d); return li;
+    const li = el("li"); const sw = el("span", { class: "sw" }); sw.style.background = c; sw.style.color = c; li.append(sw, d); return li;
   }));
   coverage($("#c-cover"), srcs);
   growth($("#c-growth"), hist);
@@ -301,7 +306,7 @@ function render(s, hist) {
 
   $("#creds").replaceChildren(...live.credentials.map((c) => {
     const li = el("li", { class: c.configured ? "" : "off" });
-    li.append(pill(c.name, c.configured ? "var(--ok)" : "var(--axis)"));
+    li.append(pill(c.name, c.configured ? "#34d399" : "#64748b"));
     return li;
   }));
   const dk = live.disk;

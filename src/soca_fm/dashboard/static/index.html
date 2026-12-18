@@ -3,20 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SOČA-FM data collection</title>
+<meta name="color-scheme" content="dark">
+<title>SOČA·FM — data collection</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%238b5cf6'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cpath d='M5 20c3-8 6-8 8-2s5 6 8-2 4-6 6-4' stroke='white' stroke-width='2.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
 <header class="top">
-  <div>
-    <h1>SOČA-FM data collection</h1>
-    <p class="lede" id="lede">Loading…</p>
+  <div class="brand">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 26 26" fill="none"><path d="M2 16c2.5-7 5-7 7-2s4.5 5 7-2 3.5-5 8-3" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>
+    </div>
+    <div>
+      <h1>SOČA<span class="dot">·</span>FM</h1>
+      <p class="sub">Time-series data collection for Slovenia · sentinel.ijs.si</p>
+    </div>
   </div>
   <div class="meta">
-    <span id="updated"></span>
+    <span class="live-badge"><span class="pulse"></span><span id="updated">connecting…</span></span>
     <button id="refresh" type="button" title="Reload status now">Refresh</button>
   </div>
 </header>
+
+<div class="lede-wrap"><p class="lede" id="lede">Loading…</p></div>
 
 <nav class="tabs" aria-label="Sections">
   <a href="#overview" class="active">Overview</a>
@@ -28,46 +40,47 @@
 <main>
   <section id="overview">
     <div class="tiles">
-      <div class="tile"><p class="k">Rows</p><p class="v" id="t-rows">—</p><p class="s">observations in tidy tables</p></div>
-      <div class="tile"><p class="k">Time series</p><p class="v" id="t-series">—</p><p class="s">distinct series ids</p></div>
+      <div class="tile"><p class="k">Rows</p><p class="v" id="t-rows">—</p><p class="s">observations stored</p></div>
+      <div class="tile"><p class="k">Time series</p><p class="v" id="t-series">—</p><p class="s">distinct series</p></div>
       <div class="tile"><p class="k">Sources</p><p class="v" id="t-sources">—</p><p class="s" id="t-sources-s">&nbsp;</p></div>
       <div class="tile"><p class="k">On disk</p><p class="v" id="t-size">—</p><p class="s" id="t-files">&nbsp;</p></div>
-      <div class="tile"><p class="k">Running now</p><p class="v" id="t-running">—</p><p class="s" id="t-running-s">&nbsp;</p></div>
+      <div class="tile"><p class="k">Running</p><p class="v" id="t-running">—</p><p class="s" id="t-running-s">&nbsp;</p></div>
       <div class="tile"><p class="k">Disk free</p><p class="v" id="t-free">—</p><p class="s" id="t-free-s">&nbsp;</p></div>
     </div>
 
     <div class="grid2">
       <div class="card">
         <h2>Rows per source</h2>
-        <p class="cap">Logarithmic scale, coloured by domain.</p>
+        <p class="cap">Log scale · coloured by domain</p>
         <div class="chart" id="c-rows"></div>
         <ul class="legend" id="legend-domains"></ul>
       </div>
       <div class="card">
         <h2>Time coverage</h2>
-        <p class="cap">First to last timestamp per source. Forecasts and climate scenarios run past today (dashed line).</p>
+        <p class="cap">First → last timestamp · dashed line = now (forecasts and scenarios run ahead)</p>
         <div class="chart" id="c-cover"></div>
       </div>
     </div>
 
     <div class="grid2">
       <div class="card">
-        <h2>Growth of the archive</h2>
-        <p class="cap">Total rows at each inventory scan (every 15 min).</p>
+        <h2>Archive growth</h2>
+        <p class="cap">Total rows at each inventory scan (every 15 min)</p>
         <div class="chart small" id="c-growth"></div>
       </div>
       <div class="card">
         <h2>Rows by domain</h2>
-        <p class="cap">Share of all rows.</p>
+        <p class="cap">Share of all stored rows</p>
         <div class="chart small" id="c-domains"></div>
       </div>
     </div>
   </section>
 
   <section id="sources">
+    <p class="section-title">Sources</p>
     <div class="card">
-      <h2>Sources</h2>
-      <p class="cap">Click a column to sort. "Live" = a poller is running and the archive grows; "Downloading" = a download job is running; "Updated" = written in the last 24 h.</p>
+      <h2>All sources</h2>
+      <p class="cap">Click a column to sort · <b>Live</b> poller running · <b>Downloading</b> job running · <b>Updated</b> written in the last 24 h</p>
       <div class="tablewrap">
         <table class="tbl" id="tbl-sources">
           <thead><tr>
@@ -84,9 +97,10 @@
   </section>
 
   <section id="jobs">
+    <p class="section-title">Jobs</p>
     <div class="card">
       <h2>Running processes</h2>
-      <p class="cap">Every <code>python -m soca_fm.ingest …</code> process on sentinel.</p>
+      <p class="cap">Every <code>python -m soca_fm.ingest …</code> process on sentinel</p>
       <div class="tablewrap">
         <table class="tbl" id="tbl-procs">
           <thead><tr><th>PID</th><th>Started</th><th>Kind</th><th>Command</th></tr></thead>
@@ -96,7 +110,7 @@
     </div>
     <div class="card">
       <h2>Recent logs</h2>
-      <p class="cap">Logs written in the last 48 h. Errors and saves are counted in the last 64 kB of each log.</p>
+      <p class="cap">Written in the last 48 h · saves and errors counted in the last 64 kB of each log</p>
       <div class="tablewrap">
         <table class="tbl" id="tbl-logs">
           <thead><tr><th>Log</th><th class="num">Idle</th><th class="num">Saved</th><th class="num">Errors</th><th>Last line</th></tr></thead>
@@ -107,24 +121,26 @@
   </section>
 
   <section id="system">
+    <p class="section-title">System</p>
     <div class="grid2">
       <div class="card">
         <h2>Credentials</h2>
-        <p class="cap">Which keys are configured in <code>configs/secrets.env</code> (names only).</p>
+        <p class="cap">Configured in <code>configs/secrets.env</code> · names only, never values</p>
         <ul class="chips" id="creds"></ul>
       </div>
       <div class="card">
-        <h2>Disk</h2>
+        <h2>Storage</h2>
         <p class="cap" id="disk-path"></p>
         <div class="bar"><div class="bar-used" id="disk-bar"></div></div>
         <p class="s" id="disk-text"></p>
-        <h2 class="mt">Version</h2>
-        <p class="s"><code id="version"></code> · inventory scan <span id="scan-info"></span></p>
+        <h2 class="mt">Build</h2>
+        <p class="s"><code id="version"></code> · inventory <span id="scan-info"></span></p>
         <p class="s"><a href="/api/status">/api/status</a> · <a href="/api/history">/api/history</a> · <a href="#" id="rescan">rescan now</a></p>
       </div>
     </div>
   </section>
 </main>
+<footer>SOČA·FM · Jožef Stefan Institute · data collected only through <code>python -m soca_fm.ingest</code></footer>
 <div class="tip" id="tip" hidden></div>
 <script src="/app.js"></script>
 </body>
