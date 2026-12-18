@@ -12,6 +12,12 @@ Payload is a JS object literal inside XML CDATA (``AcademaPUJS.set({...})``).
 Time keys = minutes since 1800-01-01 00:00 in FIXED CET (UTC+1, no DST).
 The backend times out after ~15 s (HTTP 502): chunk 10-min data by ≤1 month
 and daily data by ≤5 years, requests sequential. Lag ≈ 1 day.
+Politeness: one worker by default and a pause of --pause seconds (default 3) after
+every response; a 502 is retried at most twice. After OUTAGE_AFTER consecutive
+failures the run pauses OUTAGE_PAUSE_MIN minutes and tries again (the backend was
+down for a whole day on 2026-12-18), rather than walking through every station.
+A station-year with any failed chunk is neither saved nor marked empty, so the next
+run fetches it again: saved years are complete, empty markers mean "no data".
 License: free reuse with attribution "Vir: ARSO" (ZDMHOSS čl. 14).
 """
 from __future__ import annotations
@@ -20,11 +26,13 @@ import datetime as dt
 import json
 import logging
 import re
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pandas as pd
 
-from .common import (source_dir, RateLimiter, already_done, get_session, mark_empty, parse_date,
+from .common import (source_dir, already_done, get_session, mark_empty, parse_date,
                      save_frame, write_series_meta, yesterday)
 
 NAME = "arso_meteo"
@@ -44,6 +52,8 @@ DATASETS = {
     # Tmean, mean Tmax, mean Tmin, abs Tmax, abs Tmin, precip total, max daily precip, sunshine, cloud, max snow
     "monthly": ("monthlyData0", "101,105,106,108,110,136,137,129,133,140", "1,2,3", 35 * 365, "1948-01-01"),
 }
+OUTAGE_AFTER = 5          # consecutive failed requests that count as a backend outage
+OUTAGE_PAUSE_MIN = 15     # minutes to wait before trying again
 STATION_TYPES = {"1": "precipitation", "2": "climatological", "3": "main", "4": "automatic"}
 log = logging.getLogger(__name__)
 
@@ -146,15 +156,40 @@ def parse_data(obj: dict, dataset: str) -> pd.DataFrame:
     return df[["series_id", "timestamp", "value"]]
 
 
+class Pacer:
+    """Serialises requests, sleeps `pause` s after each response, and waits out outages:
+    after OUTAGE_AFTER consecutive failures every worker pauses OUTAGE_PAUSE_MIN minutes."""
+
+    def __init__(self, pause: float):
+        self.pause = pause
+        self.fails = 0
+        self.lock = threading.Lock()
+
+    def __enter__(self):
+        self.lock.acquire()
+        if self.fails >= OUTAGE_AFTER:
+            log.warning("WebMet: %d consecutive failures — backend down? pausing %d min",
+                        self.fails, OUTAGE_PAUSE_MIN)
+            time.sleep(OUTAGE_PAUSE_MIN * 60)
+            self.fails = OUTAGE_AFTER - 1   # one more failure pauses again
+        return self
+
+    def __exit__(self, exc_type, *exc):
+        self.fails = self.fails + 1 if exc_type else 0
+        time.sleep(self.pause)
+        self.lock.release()
+        return False
+
+
 def fetch(sess, lim, dataset: str, vars_: str, station: str, a: dt.date, b: dt.date):
     group = DATASETS[dataset][0]
     with lim:
         r = sess.get(f"{BASE}/data.xml", params={
             "lang": "si", "vars": vars_, "group": group, "type": dataset, "id": station,
             "d1": a.isoformat(), "d2": b.isoformat()}, timeout=60)
-    if r.status_code == 502:
-        raise TimeoutError(f"502 for {station} {a}..{b}: reduce --chunk-days")
-    r.raise_for_status()
+        if r.status_code == 502:
+            raise TimeoutError(f"502 for {station} {a}..{b} (backend timeout or outage)")
+        r.raise_for_status()
     r.encoding = "utf-8"
     obj = js_literal_to_obj(r.text)
     return obj, parse_data(obj, dataset)
@@ -169,7 +204,9 @@ def add_arguments(p):
     p.add_argument("--station-types", default=None, help="override, e.g. '3' for main stations")
     p.add_argument("--vars", default=None, help="override var pids, comma-separated")
     p.add_argument("--chunk-days", type=int, default=None)
-    p.add_argument("--workers", type=int, default=2, help="parallel stations (keep small)")
+    p.add_argument("--workers", type=int, default=1,
+                   help="parallel stations; requests stay serialised, so >1 only overlaps parsing")
+    p.add_argument("--pause", type=float, default=3.0, help="seconds to wait after each response")
     p.add_argument("--force", action="store_true")
     p.add_argument("--list-stations", action="store_true")
 
@@ -180,10 +217,16 @@ def run(args):
     types = args.station_types or types
     chunk = args.chunk_days or chunk
     start, end = parse_date(args.start or dstart), parse_date(args.end, yesterday())
-    sess = get_session()
-    lim = RateLimiter(0.5)
+    sess = get_session(retries=2)
+    lim = Pacer(args.pause)
 
-    st = stations(sess, start, end, types)
+    while True:   # the station list comes from WebMet too: wait out an outage
+        try:
+            st = stations(sess, start, end, types)
+            break
+        except Exception as e:
+            log.warning("WebMet station list unavailable (%s); retrying in %d min", str(e)[:120], OUTAGE_PAUSE_MIN)
+            time.sleep(OUTAGE_PAUSE_MIN * 60)
     if args.list_stations:
         print(st.to_string())
         return
@@ -200,7 +243,7 @@ def run(args):
             if already_done(NAME, name) and not args.force:
                 continue
             ys, ye = max(start, dt.date(year, 1, 1)), min(end, dt.date(year, 12, 31))
-            parts, cur = [], ys
+            parts, failed, cur = [], 0, ys
             while cur <= ye:
                 nxt = min(cur + dt.timedelta(days=chunk - 1), ye)
                 try:
@@ -208,12 +251,15 @@ def run(args):
                 except Exception as e:
                     log.error("station %s %s..%s: %s", sid, cur, nxt, e)
                     df, obj = pd.DataFrame(), {}
+                    failed += 1
                 if not df.empty:
                     parts.append(df)
                     for p in obj.get("params", {}).values():
                         meta[f"arso:meteo:{args.dataset}:{sid}:{p['name']}"] = (p.get("unit"), p.get("l"), p.get("pid"))
                 cur = nxt + dt.timedelta(days=1)
-            if parts:
+            if failed:   # incomplete: keep nothing, the next run refetches the whole year
+                log.warning("station %s %d: %d chunk(s) failed — year not saved, will retry", sid, year, failed)
+            elif parts:
                 save_frame(pd.concat(parts), NAME, name)
             elif ye < yesterday() - dt.timedelta(days=30):
                 mark_empty(NAME, name)  # don't re-query closed years without data

@@ -223,7 +223,7 @@ def progress(args):
 
 
 def run(args):
-    sess, lim = _session(), RateLimiter(1.0)
+    sess, lim = _session(), RateLimiter(3.0)
     now = dt.datetime.now()
     this_year = now.year
     groups = args.groups.split(",")

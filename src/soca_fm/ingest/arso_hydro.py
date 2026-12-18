@@ -42,7 +42,7 @@ import xml.etree.ElementTree as ET
 import pandas as pd
 from bs4 import BeautifulSoup
 
-from .common import (RateLimiter, already_done, get_session, save_frame, save_raw,
+from .common import (RateLimiter, already_done, get_session, mark_empty, save_frame, save_raw,
                      write_series_meta)
 
 NAME = "arso_hydro"
@@ -351,6 +351,7 @@ def add_arguments(p):
     p.add_argument("--from-year", type=int, default=1900)
     p.add_argument("--to-year", type=int, default=dt.date.today().year)
     p.add_argument("--force", action="store_true")
+    p.add_argument("--pause", type=float, default=3.0, help="min seconds between requests to ARSO")
     p.add_argument("--wait-wfs", type=float, default=0, metavar="HOURS",
                    help="stations mode: retry every HOURS until ARSO's WFS answers, then update and exit")
 
@@ -381,7 +382,7 @@ def _station_table(sess, kinds, refresh=False) -> pd.DataFrame:
 
 
 def run(args):
-    sess, lim = get_session(), RateLimiter(0.5)
+    sess, lim = get_session(), RateLimiter(args.pause)
     kinds = args.kinds.split(",")
     if args.mode == "stations" and args.wait_wfs:
         import time
@@ -420,6 +421,8 @@ def run(args):
                 log.error("%s %s: %s", s["kind"], s["sifra"], e)
                 continue
         if df.empty:
+            if args.mode == "archive":   # station listed but no archived values at all (e.g. 5400)
+                mark_empty(NAME, name)
             continue
         save_frame(df, NAME, name)
         write_series_meta(NAME, [

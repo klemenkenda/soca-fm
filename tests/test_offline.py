@@ -303,3 +303,42 @@ def test_semantics_table_and_lookup():
     assert st["long_name"] == "Deaths: Males" and st["kind"] == "statistic"
     u = s.lookup("nowhere", {"series_id": "nowhere:x:foo", "unit": "kg"})
     assert not u["matched"] and u["long_name"] == "foo" and u["unit"] == "kg"
+
+
+def test_arso_meteo_failed_chunk_not_saved_or_marked_empty(tmp_path, monkeypatch):
+    import argparse
+    from soca_fm.ingest import arso_meteo as am, common
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    monkeypatch.setattr(common, "HAS_PARQUET", False)
+    monkeypatch.setattr(am, "stations", lambda *a, **k: pd.DataFrame([{"id": "1", "name": "X", "type": "4"}]))
+
+    def fake_fetch(sess, lim, dataset, vars_, sid, a, b):
+        if a.year == 2019 and a.month == 3:
+            raise TimeoutError("502")
+        df = pd.DataFrame({"series_id": ["arso:meteo:halfhourly:1:t"], "timestamp": [pd.Timestamp(a, tz="UTC")],
+                           "value": [1.0]})
+        return {"params": {}}, df
+    monkeypatch.setattr(am, "fetch", fake_fetch)
+    p = argparse.ArgumentParser()
+    am.add_arguments(p)
+    am.run(p.parse_args(["--dataset", "halfhourly", "--start", "2019-01-01", "--end", "2020-12-31", "--pause", "0"]))
+    assert not common.already_done("arso_meteo", "halfhourly_1_2019")     # failed chunk: retried next run
+    assert common.already_done("arso_meteo", "halfhourly_1_2020")
+    assert not (tmp_path / "arso_meteo" / "_empty" / "halfhourly_1_2019").exists()
+
+
+def test_arso_meteo_pacer_pauses_after_outage(monkeypatch):
+    from soca_fm.ingest import arso_meteo as am
+    slept = []
+    monkeypatch.setattr(am.time, "sleep", lambda s: slept.append(s))
+    pacer = am.Pacer(pause=3)
+    for _ in range(am.OUTAGE_AFTER):
+        try:
+            with pacer:
+                raise TimeoutError("502")
+        except TimeoutError:
+            pass
+    assert slept == [3] * am.OUTAGE_AFTER
+    with pacer:   # next request first waits out the outage
+        pass
+    assert slept[-2:] == [am.OUTAGE_PAUSE_MIN * 60, 3] and pacer.fails == 0

@@ -29,10 +29,10 @@ PROFILES: dict[str, dict[str, list[str]]] = {
         # meteo: WebMet backend is slow (≤1 month/request for 10-min data)
         "arso_meteo": [
             "arso_meteo --dataset daily --station-types 3",          # 48 main stations 1948→
-            "arso_meteo --dataset halfhourly --start 2015-01-01 --workers 3",
+            "arso_meteo --dataset halfhourly --start 2015-01-01",
             "arso_meteo --dataset monthly",
             "arso_meteo --dataset daily --station-types 1,2",        # ~1000 clim./precip. stations
-            "arso_meteo --dataset halfhourly --start 1991-01-01 --end 2014-12-31 --workers 3",
+            "arso_meteo --dataset halfhourly --start 1991-01-01 --end 2014-12-31",
         ],
         "arso_hydro": [
             "arso_hydro --mode archive",
