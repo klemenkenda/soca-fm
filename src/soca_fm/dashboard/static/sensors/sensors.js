@@ -186,10 +186,10 @@ function drawSeriesList() {
   const d = S.detail; if (!d) return;
   const q = $("#series-filter").value.trim().toLowerCase();
   const box = $("#series"); box.textContent = "";
-  d.series.filter((x) => !q || `${x.variable} ${x.group} ${x.id} ${x.statistic}`.toLowerCase().includes(q)).slice(0, 500).forEach((x) => {
+  d.series.filter((x) => !q || `${x.location || ""} ${x.variable} ${x.group} ${x.id} ${x.statistic}`.toLowerCase().includes(q)).slice(0, 500).forEach((x) => {
     const r = el("div", { class: "srow" + (x.id === S.seriesId ? " on" : ""), title: x.id });
     const stale = x.latest_time && (Date.now() - new Date(x.latest_time).getTime()) > 3 * 864e5;
-    r.append(el("div", { class: "var" }, x.variable + (x.statistic && !x.variable.includes(x.statistic) ? ` · ${x.statistic}` : "")),
+    r.append(el("div", { class: "var" }, (x.location ? x.location + " · " : "") + x.variable + (x.statistic && !x.variable.includes(x.statistic) ? ` · ${x.statistic}` : "")),
              el("div", { class: "val" }, x.latest_value != null ? `${fmtVal(x.latest_value)} ${x.unit || ""}` : "—"),
              el("div", { class: "grp" }, [x.group, x.freq].filter(Boolean).join(" · ")),
              el("div", { class: "when" + (stale ? " stale" : "") }, x.latest_time ? ago(x.latest_time) : "no data"));

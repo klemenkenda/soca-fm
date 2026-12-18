@@ -133,6 +133,28 @@ class SensorIndex:
                                    "unit": m.get("unit") or "", "freq": m.get("freq") or "",
                                    "description": m.get("description") or "",
                                    "statistic": m.get("statistic") or ""}
+            # many sites without coordinates (road segments, counters, …): one entry per source/dataset
+            nogeo: dict[tuple, list] = {}
+            for s in sites.values():
+                if s["lat"] is None and s["category"] != "National & statistics":
+                    nogeo.setdefault((s["source"], min(s["groups"])), []).append(s)
+            for (src, grp), members in nogeo.items():
+                if len(members) <= 50:
+                    continue
+                agg_id = f"{src}:{grp}:*"
+                agg = sites[agg_id] = {
+                    "id": agg_id, "name": f"{grp} — {len(members):,} locations without coordinates", "source": src,
+                    "category": members[0]["category"], "domain": members[0]["domain"], "lat": None, "lon": None,
+                    "elevation": None, "groups": set(), "n": 0, "extra": {}, "members": len(members)}
+                for m in members:
+                    agg["groups"] |= m["groups"]
+                    agg["n"] += m["n"]
+                    del sites[m["id"]]
+                ids = {m["id"] for m in members}
+                for v in series.values():
+                    if v["site"] in ids:
+                        v["location"] = v["site"].split(":", 1)[1]
+                        v["site"] = agg_id
             for s in sites.values():
                 s["groups"] = sorted(s["groups"])
             self.sites, self.series, self._sig = sites, series, sig
@@ -186,6 +208,8 @@ class SensorIndex:
         if not s:
             return None
         sers = [v for v in self.series.values() if v["site"] == site_id]
+        if len(sers) > 3000:   # aggregated road segments etc.: latest values for the first 3000 only
+            sers = sorted(sers, key=lambda v: v["id"])[:3000]
         ids = {v["id"] for v in sers}
         files = self._files(s["source"], ids)
         # latest value per series: read only the file(s) with the newest data for it
