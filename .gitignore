@@ -1,0 +1,6 @@
+data/
+configs/secrets.env
+__pycache__/
+*.pyc
+*.part
+.cdsapirc

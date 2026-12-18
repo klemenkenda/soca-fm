@@ -1,0 +1,195 @@
+"""ARSO meteorological archive (WebMet "Arhiv"), no auth.
+
+  locations.xml?d1=..&d2=..&type=<station types>&lang=si          station list
+  data.xml?lang=si&vars=<pids>&group=<gid>&type=<dataset>&id=<ids>&d1=..&d2=..
+
+Datasets (station types: 4 automatic, 3 main, 2 climatological, 1 precipitation):
+  halfhourly  automatic stations — 30-min until 2020, 10-min from 2021 (type 4)
+  daily       1948→ (types 1,2,3)
+  monthly     1948→ (types 1,2,3)
+
+Payload is a JS object literal inside XML CDATA (``AcademaPUJS.set({...})``).
+Time keys = minutes since 1800-01-01 00:00 in FIXED CET (UTC+1, no DST).
+The backend times out after ~15 s (HTTP 502): chunk 10-min data by ≤1 month
+and daily data by ≤5 years, requests sequential. Lag ≈ 1 day.
+License: free reuse with attribution "Vir: ARSO" (ZDMHOSS čl. 14).
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import logging
+import re
+from concurrent.futures import ThreadPoolExecutor
+
+import pandas as pd
+
+from .common import (RateLimiter, already_done, get_session, mark_empty, parse_date,
+                     save_frame, write_series_meta, yesterday)
+
+NAME = "arso_meteo"
+DOMAIN = "meteo"
+DESCRIPTION = "ARSO station archive: 10/30-min automatic stations (1990s→), daily/monthly climate (1948→)"
+AUTH = None
+
+BASE = "https://meteo.arso.gov.si/webmet/archive"
+EPOCH = pd.Timestamp("1800-01-01")
+
+# dataset -> (group, default var pids, default station types, chunk days, default start)
+DATASETS = {
+    # p mean, T2m inst/mean/min/max, RH inst, precip, wind mean/dir/max, global/diffuse rad
+    "halfhourly": ("halfhourlyData0", "12,2,15,16,17,4,26,21,23,24,27,28", "4", 31, "1991-01-01"),
+    # Tmean, Tmax, Tmin, Tmin5cm, precip 24h@07, snow total, new snow, sunshine, cloud, RH, p, wind
+    "daily": ("dailyData0", "35,38,36,37,85,88,89,41,46,40,33,43", "1,2,3", 5 * 365, "1948-01-01"),
+    # Tmean, mean Tmax, mean Tmin, abs Tmax, abs Tmin, precip total, max daily precip, sunshine, cloud, max snow
+    "monthly": ("monthlyData0", "101,105,106,108,110,136,137,129,133,140", "1,2,3", 35 * 365, "1948-01-01"),
+}
+STATION_TYPES = {"1": "precipitation", "2": "climatological", "3": "main", "4": "automatic"}
+log = logging.getLogger(__name__)
+
+
+# --------------------------------------------------------------------------- #
+def js_literal_to_obj(text: str):
+    """Parse the ``AcademaPUJS.set({...})`` JS object literal into Python."""
+    m = re.search(r"AcademaPUJS\.set\(\s*(\{.*\})\s*\)", text, re.S)
+    if not m:
+        raise ValueError("unexpected WebMet payload: " + text[:200])
+    src, out, i, n = m.group(1), [], 0, len(m.group(1))
+    while i < n:  # quote bare keys outside of string literals
+        c = src[i]
+        if c == '"':
+            j = i + 1
+            while src[j] != '"':
+                j += 2 if src[j] == "\\" else 1
+            out.append(src[i:j + 1])
+            i = j + 1
+        elif c.isalpha() or c == "_":
+            j = i
+            while j < n and (src[j].isalnum() or src[j] == "_"):
+                j += 1
+            k = j
+            while k < n and src[k].isspace():
+                k += 1
+            word = src[i:j]
+            out.append(f'"{word}"' if k < n and src[k] == ":" else word)
+            i = j
+        else:
+            out.append(c)
+            i += 1
+    return json.loads("".join(out))
+
+
+def stations(sess, d1: dt.date, d2: dt.date, types: str) -> pd.DataFrame:
+    r = sess.get(f"{BASE}/locations.xml", params={"d1": d1.isoformat(), "d2": d2.isoformat(),
+                                                   "type": types, "lang": "si"}, timeout=120)
+    r.raise_for_status()
+    r.encoding = "utf-8"
+    pts = js_literal_to_obj(r.text).get("points", {})
+    df = pd.DataFrame([{"id": k.lstrip("_"), **v} for k, v in pts.items()])
+    return df
+
+
+def parse_data(obj: dict, dataset: str) -> pd.DataFrame:
+    params = obj.get("params", {})
+    rows = []
+    for sid, recs in obj.get("points", {}).items():
+        st = sid.lstrip("_")
+        for tkey, vals in recs.items():
+            minutes = int(tkey.lstrip("_"))
+            for pk, v in vals.items():
+                if pk in params:
+                    rows.append((st, minutes, params[pk]["name"], v))
+    if not rows:
+        return pd.DataFrame()
+    df = pd.DataFrame(rows, columns=["station", "minutes", "var", "value"])
+    local_cet = EPOCH + pd.to_timedelta(df["minutes"], unit="min")
+    if dataset == "halfhourly":  # instantaneous → true UTC
+        df["timestamp"] = (local_cet - pd.Timedelta(hours=1)).dt.tz_localize("UTC")
+    else:  # daily/monthly: period label (local calendar day/month)
+        df["timestamp"] = local_cet.dt.normalize().dt.tz_localize("UTC")
+    df["series_id"] = f"arso:meteo:{dataset}:" + df["station"] + ":" + df["var"]
+    return df[["series_id", "timestamp", "value"]]
+
+
+def fetch(sess, lim, dataset: str, vars_: str, station: str, a: dt.date, b: dt.date):
+    group = DATASETS[dataset][0]
+    with lim:
+        r = sess.get(f"{BASE}/data.xml", params={
+            "lang": "si", "vars": vars_, "group": group, "type": dataset, "id": station,
+            "d1": a.isoformat(), "d2": b.isoformat()}, timeout=60)
+    if r.status_code == 502:
+        raise TimeoutError(f"502 for {station} {a}..{b}: reduce --chunk-days")
+    r.raise_for_status()
+    r.encoding = "utf-8"
+    obj = js_literal_to_obj(r.text)
+    return obj, parse_data(obj, dataset)
+
+
+# --------------------------------------------------------------------------- #
+def add_arguments(p):
+    p.add_argument("--dataset", default="halfhourly", choices=list(DATASETS))
+    p.add_argument("--start", default=None, help="default: dataset start (see module doc)")
+    p.add_argument("--end", default=None, help="default: yesterday")
+    p.add_argument("--stations", default="all", help="'all' or comma-separated WebMet ids")
+    p.add_argument("--station-types", default=None, help="override, e.g. '3' for main stations")
+    p.add_argument("--vars", default=None, help="override var pids, comma-separated")
+    p.add_argument("--chunk-days", type=int, default=None)
+    p.add_argument("--workers", type=int, default=2, help="parallel stations (keep small)")
+    p.add_argument("--force", action="store_true")
+    p.add_argument("--list-stations", action="store_true")
+
+
+def run(args):
+    group, vars_, types, chunk, dstart = DATASETS[args.dataset]
+    vars_ = args.vars or vars_
+    types = args.station_types or types
+    chunk = args.chunk_days or chunk
+    start, end = parse_date(args.start or dstart), parse_date(args.end, yesterday())
+    sess = get_session()
+    lim = RateLimiter(0.5)
+
+    st = stations(sess, start, end, types)
+    if args.list_stations:
+        print(st.to_string())
+        return
+    if args.stations != "all":
+        st = st[st["id"].isin(args.stations.split(","))]
+    log.info("%d stations, %s → %s", len(st), start, end)
+    write_series_meta(NAME, [])  # ensure file exists
+
+    def do_station(row):
+        sid = row["id"]
+        meta = {}
+        for year in range(start.year, end.year + 1):
+            name = f"{args.dataset}_{sid}_{year}"
+            if already_done(NAME, name) and not args.force:
+                continue
+            ys, ye = max(start, dt.date(year, 1, 1)), min(end, dt.date(year, 12, 31))
+            parts, cur = [], ys
+            while cur <= ye:
+                nxt = min(cur + dt.timedelta(days=chunk - 1), ye)
+                try:
+                    obj, df = fetch(sess, lim, args.dataset, vars_, sid, cur, nxt)
+                except Exception as e:
+                    log.error("station %s %s..%s: %s", sid, cur, nxt, e)
+                    df, obj = pd.DataFrame(), {}
+                if not df.empty:
+                    parts.append(df)
+                    for p in obj.get("params", {}).values():
+                        meta[f"arso:meteo:{args.dataset}:{sid}:{p['name']}"] = (p.get("unit"), p.get("l"), p.get("pid"))
+                cur = nxt + dt.timedelta(days=1)
+            if parts:
+                save_frame(pd.concat(parts), NAME, name)
+            elif ye < yesterday() - dt.timedelta(days=30):
+                mark_empty(NAME, name)  # don't re-query closed years without data
+        return row, meta
+
+    with ThreadPoolExecutor(max_workers=args.workers) as ex:
+        for row, meta in ex.map(do_station, [r for _, r in st.iterrows()]):
+            write_series_meta(NAME, [
+                {"series_id": k, "domain": DOMAIN, "dataset": args.dataset, "station_id": row["id"],
+                 "station_name": row.get("name"), "station_type": STATION_TYPES.get(str(row.get("type"))),
+                 "lat": row.get("lat"), "lon": row.get("lon"), "elevation": row.get("alt"),
+                 "unit": u, "description": l, "pid": pid,
+                 "freq": {"halfhourly": "10min (2021→) / 30min", "daily": "1D", "monthly": "1M"}[args.dataset]}
+                for k, (u, l, pid) in meta.items()])

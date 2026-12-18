@@ -1,0 +1,50 @@
+"""Command-line entry point: ``python -m sitsfm.ingest <source> [options]``.
+
+``python -m sitsfm.ingest list`` shows all sources, domains and auth requirements.
+"""
+from __future__ import annotations
+
+import argparse
+import importlib
+import pkgutil
+import sys
+
+from .common import setup_logging
+
+
+def discover() -> dict:
+    mods = {}
+    pkg = importlib.import_module(__package__)
+    for info in pkgutil.iter_modules(pkg.__path__):
+        if info.name.startswith("_") or info.name in {"cli", "common", "geo"}:
+            continue
+        m = importlib.import_module(f"{__package__}.{info.name}")
+        if hasattr(m, "NAME") and hasattr(m, "run"):
+            mods[m.NAME] = m
+    return dict(sorted(mods.items()))
+
+
+def main(argv: list[str] | None = None) -> int:
+    mods = discover()
+    p = argparse.ArgumentParser(prog="python -m sitsfm.ingest", description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("-v", "--verbose", action="store_true")
+    sub = p.add_subparsers(dest="source", required=True)
+    sub.add_parser("list", help="list available sources")
+    for name, m in mods.items():
+        sp = sub.add_parser(name, help=m.DESCRIPTION, description=m.DESCRIPTION)
+        m.add_arguments(sp)
+    args = p.parse_args(argv)
+    setup_logging(args.verbose)
+    if args.source == "list":
+        w = max(map(len, mods), default=4)
+        for name, m in sorted(mods.items(), key=lambda kv: (kv[1].DOMAIN, kv[0])):
+            print(f"{m.DOMAIN:<9} {name:<{w}}  auth: {m.AUTH or 'none'}")
+            print(f"{'':<9} {'':<{w}}  {m.DESCRIPTION}")
+        return 0
+    mods[args.source].run(args)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
