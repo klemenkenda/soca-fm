@@ -162,6 +162,8 @@ function listVariable(v) {
 // ------------------------------------------------------------------ browse: text search + graph over all sources
 const DIMS = ["theme", "quantity", "source", "item"];
 const DIM_LABEL = { theme: "Theme", quantity: "Quantity", source: "Source", item: "Variable" };
+// a column lists its alternatives: its own selection and the ones that depend on it do not narrow it
+const SKIP = { theme: ["theme", "quantity", "item"], quantity: ["quantity", "item"], source: ["source", "item"], item: ["item"] };
 const COL_MAX = 24;
 const B = { q: "", sel: {}, groups: null, total: 0, rows: [], open: null };
 const catOf = (src) => S.all?.sources.find((s) => s.source === src)?.category;
@@ -195,7 +197,9 @@ function pickNode(dim, value) {
   else {
     B.sel[dim] = value;
     if (dim === "item") B.sel.source = value.slice(0, value.indexOf(":"));
-    else if (dim === "source" && B.sel.item && !B.sel.item.startsWith(value + ":")) delete B.sel.item;
+    // drop earlier choices that leave nothing together with this one
+    const alive = () => (B.groups || []).some((g) => DIMS.every((d) => !B.sel[d] || g[d] === B.sel[d]));
+    for (const d of ["item", "quantity", "source", "theme"]) if (d !== dim && B.sel[d] && !alive()) delete B.sel[d];
   }
   if (dim === "source" && !B.sel.source) delete B.sel.item;
   closeBrowsePanel();
@@ -235,7 +239,7 @@ function drawBrowse() {
 function drawGraph() {
   const box = $("#b-graph"), groups = B.groups || [];
   if (!groups.length) { box.replaceChildren(el("p", { class: "empty" }, "Nothing in the archive matches this search.")); return; }
-  const fits = (g, skip) => DIMS.every((d) => d === skip || !B.sel[d] || g[d] === B.sel[d]);
+  const fits = (g, skip) => DIMS.every((d) => (skip && SKIP[skip].includes(d)) || !B.sel[d] || g[d] === B.sel[d]);
   const few = (d) => new Set(groups.map((g) => g[d])).size <= COL_MAX;
   const focused = B.sel.theme || B.sel.quantity || B.sel.source || B.sel.item || B.q;
   const show = { theme: true, quantity: B.sel.theme || B.sel.quantity || B.sel.source || (B.q && few("quantity")), source: true,
