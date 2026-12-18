@@ -1,5 +1,18 @@
-"""ARSO hydrology: rivers (water level, discharge, water temperature), sea level
-(Koper 9350, Piran 9400) and groundwater levels. No auth.
+"""ARSO hydrology: rivers (water level, discharge, water temperature), the sea
+and groundwater levels. No auth.
+
+Sea stations (river "Jadransko morje"):
+  9350  Koper - kapitanija   tide gauge: sea level (cm) and sea temperature at 1 m;
+                             validated archive 1957→ and hourly recent pages
+  9400  OB Piran (NIB)       buoy Vida: sea temperature, wave height and period,
+                             current speed at 2 m and 10 m; recent pages only
+                             (full 30-min history 2008→: nib_buoy)
+  9410  Debeli Rtič          buoy with the same variables; recent pages only
+                             (silent since 2026-06)
+The buoys are not in the hidarhiv menus, so they are added to the station table
+from SEA_BUOYS. Recent-page sea columns are mapped to the archive's names
+(Gladina morja -> water_level_cm, Temperatura morja -> water_temp_c), so Koper's
+daily and hourly series share variable names.
 
 archive  Validated DAILY archive (hidarhiv), CSV, whole history in one request:
            pov_arhiv_tab.php?p_postaja=<sifra>&p_od_leto=1900&p_do_leto=2030&b_oddo_CSV=1
@@ -46,7 +59,22 @@ INSPIRE = {  # INSPIRE ATOM downloads (EnvironmentalMonitoringFacility, EPSG:425
 }
 KIND = {"surface": "pov_arhiv_tab.php", "ground": "pod_arhiv_tab.php"}
 VARS = {"vodostaj": "water_level_cm", "pretok": "discharge_m3s", "temp. vode": "water_temp_c",
-        "temperatura vode": "water_temp_c", "nivo": "gw_level_m_asl"}
+        "temperatura vode": "water_temp_c", "nivo": "gw_level_m_asl",
+        # sea stations (recent pages)
+        "gladina morja": "water_level_cm", "temperatura morja": "water_temp_c",
+        "višina valov": "wave_height_m", "perioda valovanja": "wave_period_s",
+        "hitrost morskega toka 2m": "current_speed_2m_cms", "hitrost morskega toka 10m": "current_speed_10m_cms"}
+UNITS = {"water_level_cm": "cm", "discharge_m3s": "m3/s", "water_temp_c": "°C", "gw_level_m_asl": "m a.s.l.",
+         "wave_height_m": "m", "wave_period_s": "s", "current_speed_2m_cms": "cm/s",
+         "current_speed_10m_cms": "cm/s"}
+# Sea buoys absent from the hidarhiv menus (no validated archive): recent pages only.
+# 9400 position from hidro_podatki_zadnji.xml; 9410 is not in that feed (approximate).
+SEA_BUOYS = [
+    {"sifra": "9400", "station_name": "OB Piran (NIB)", "water_body": "Jadransko morje", "kind": "surface",
+     "lat": 45.55084, "lon": 13.54542, "coord_source": "hidro_podatki_zadnji"},
+    {"sifra": "9410", "station_name": "Debeli Rtič", "water_body": "Jadransko morje", "kind": "surface",
+     "lat": 45.59, "lon": 13.70, "coord_source": "approximate (cape)"},
+]
 log = logging.getLogger(__name__)
 
 
@@ -105,11 +133,12 @@ def fetch_recent(sess, kind: str, sifra: str) -> pd.DataFrame:
     tables = [t for t in pd.read_html(io.StringIO(r.text)) if "Datum" in t.columns]
     if not tables:
         return pd.DataFrame()
-    t = tables[0]
+    t = tables[-1]   # the first match is the page layout table wrapping the data table
     t["timestamp"] = (pd.to_datetime(t["Datum"], format="%d.%m.%Y %H:%M", errors="coerce")
                       - pd.Timedelta(hours=1)).dt.tz_localize("UTC")
     long = t.melt(id_vars="timestamp", value_vars=[c for c in t.columns if c not in ("Datum", "timestamp")])
     long["series_id"] = f"arso:hydro:{kind}:{sifra}:" + long["variable"].map(_var) + ":hourly"
+    long["value"] = pd.to_numeric(long["value"].astype("string").str.replace(",", "."), errors="coerce")  # "-" = no data
     return long.dropna(subset=["value", "timestamp"])[["series_id", "timestamp", "value"]]
 
 
@@ -345,6 +374,9 @@ def _station_table(sess, kinds, refresh=False) -> pd.DataFrame:
         except Exception as e:   # ARSO GIS portal often down (503)
             log.warning("ARSO WFS unavailable (%s) — positions stay approximate where marked", e)
         st.to_csv(path, index=False)
+    extra = pd.DataFrame([b for b in SEA_BUOYS if b["sifra"] not in set(st["sifra"].astype(str))])
+    if not extra.empty:
+        st = pd.concat([st, extra], ignore_index=True)
     return st[st["kind"].isin(kinds)]
 
 
@@ -370,6 +402,8 @@ def run(args):
             m = st[(st["kind"] == kind) & ~have]
             log.info("%s stations still without coordinates: %d", kind, len(m))
         return
+    if args.mode == "archive":   # the buoys have no validated archive
+        st = st[~st["sifra"].astype(str).isin({b["sifra"] for b in SEA_BUOYS})]
     if args.stations != "all":
         st = st[st["sifra"].isin(args.stations.split(","))]
     log.info("%d stations (%s), mode=%s", len(st), ",".join(kinds), args.mode)
@@ -388,13 +422,11 @@ def run(args):
         if df.empty:
             continue
         save_frame(df, NAME, name)
-        unit = {"water_level_cm": "cm", "discharge_m3s": "m3/s", "water_temp_c": "°C",
-                "gw_level_m_asl": "m a.s.l."}
         write_series_meta(NAME, [
             {"series_id": sid, "domain": DOMAIN, "station_id": s["sifra"],
              "station_name": s["station_name"], "water_body": s["water_body"], "kind": s["kind"],
              "lat": s.get("lat"), "lon": s.get("lon"), "gauge_zero_m": s.get("kota_0"),
-             "variable": sid.split(":")[4], "unit": unit.get(sid.split(":")[4]),
+             "variable": sid.split(":")[4], "unit": UNITS.get(sid.split(":")[4]),
              "freq": "1D" if sid.endswith(":daily") else "1h"}
             for sid in df["series_id"].unique()])
 
@@ -409,6 +441,8 @@ def progress(args) -> tuple[int, int]:
     if not (CACHE_DIR / "arso_hydro_stations.csv").exists():   # never query ARSO from the dashboard
         return 0, 0
     st = _station_table(None, args.kinds.split(","))
+    if args.mode == "archive":
+        st = st[~st["sifra"].astype(str).isin({b["sifra"] for b in SEA_BUOYS})]
     if args.stations != "all":
         st = st[st["sifra"].isin(args.stations.split(","))]
     stamp = dt.date.today().strftime("%Y%m%d")

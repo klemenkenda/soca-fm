@@ -39,6 +39,7 @@ PROFILES: dict[str, dict[str, list[str]]] = {
             "arso_hydro --mode recent",
             "arso_live --feeds aq,meteo,hydro",
         ],
+        "nib_buoy": ["nib_buoy"],   # NIB buoy Vida, 30-min 2008→ (separate host)
         "eea_aq": ["eea_aq --datasets 1,2,3"],
         "open_meteo": [  # free tier ≈10k weighted calls/day → most valuable first
             "open_meteo --api prevruns --points towns,regions",
@@ -92,7 +93,8 @@ PROFILES: dict[str, dict[str, list[str]]] = {
     },
     "daily": {  # short-window feeds that must be captured regularly
         "live": ["arso_live --feeds aq,meteo,hydro", "arso_hydro --mode recent",
-                 "eea_aq --datasets 1", "goriva --what history,snapshot"],
+                 "eea_aq --datasets 1", "goriva --what history,snapshot",
+                 "nib_buoy --start-year %d" % dt.date.today().year],
     },
 }
 log = logging.getLogger(__name__)

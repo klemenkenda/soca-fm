@@ -53,7 +53,9 @@ DAILY_STAT = {"dnevna": "mean", "max_urna": "max1h", "max_8urna": "max8h"}
 EVERY_MIN = {"aq": 360, "aq_daily": 360, "meteo": 30, "hydro": 30}
 METEO_VARS = ["t", "rh", "p", "msl", "dd_val", "ff_val", "ffavg_val", "ffmax_val", "rr_val",
               "gSunRadavg", "difSunRadavg", "snow", "vis_val", "tw"]
-HYDRO_VARS = {"vodostaj": "water_level_cm", "pretok": "discharge_m3s", "temp_vode": "water_temp_c"}
+HYDRO_VARS = {"vodostaj": "water_level_cm", "pretok": "discharge_m3s", "temp_vode": "water_temp_c",
+              # sea buoy 9400 (OB Piran, NIB): wave direction is only published in this feed
+              "znacilna_visina_valov": "wave_height_m", "smer_valovanja": "wave_dir_deg"}
 log = logging.getLogger(__name__)
 
 

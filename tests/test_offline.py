@@ -218,3 +218,49 @@ def test_cmems_to_tidy(tmp_path):
     assert "cmems:ssh_my:45.5_13.5:zos" in set(df["series_id"])
     m = {x["series_id"]: x for x in meta}["cmems:ssh_my:45.5_13.5:zos"]
     assert m["unit"] == "m" and m["lat"] == 45.5 and m["freq"] == "1h"
+
+
+def test_nib_buoy_parse_local_time_and_flags():
+    import io as _io
+    pytest.importorskip("openpyxl")
+    from soca_fm.ingest import nib_buoy
+    t = pd.to_datetime(["2024-01-15 12:00", "2024-07-15 12:00", "2024-07-15 12:30"])
+    wide = pd.DataFrame({"Date and time": t, "Mean Wind Speed": [3.0, 4.0, 5.0],
+                         "Mean Wind Direction": [10.0, 20.0, None],
+                         "Waves mean height": [0.2, 0.3, 0.4], "Waves mean direction": [200.0, 655.35, 210.0],
+                         "CurrentE (2 m)": [1.5, -2.0, None], "CurrentN (12 m)": [0.1, 0.2, 0.3]})
+    buf = _io.BytesIO()
+    wide.to_excel(buf, index=False)
+    df, meta = nib_buoy.parse(buf.getvalue(), "vector")
+    ids = set(df["series_id"])
+    assert "nib:buoy:vida:current_e_2m_cms:30min" in ids and "nib:buoy:vida:current_n_12m_cms:30min" in ids
+    assert not any("wind_speed" in i or "wave_height" in i for i in ids)   # duplicates of scalar groups
+    wd = df[df["series_id"] == "nib:buoy:vida:wave_dir_mean_deg:30min"].set_index("timestamp")
+    # local time -> UTC: CET in January (-1 h), CEST in July (-2 h)
+    assert wd.index[0] == pd.Timestamp("2024-01-15 11:00", tz="UTC")
+    assert wd.index[1] == pd.Timestamp("2024-07-15 10:00", tz="UTC")
+    assert wd["quality_flag"].tolist() == [None, "suspect", None]   # 655.35 sentinel
+    assert {m["unit"] for m in meta if m["variable"].startswith("current")} == {"cm/s"}
+
+
+def test_nib_buoy_drops_ambiguous_autumn_hour():
+    import io as _io
+    pytest.importorskip("openpyxl")
+    from soca_fm.ingest import nib_buoy
+    wide = pd.DataFrame({"Date and time": pd.to_datetime(["2024-10-27 01:30", "2024-10-27 02:30", "2024-10-27 03:30"]),
+                         "Sea Temperature (3m)": [18.0, 18.1, 18.2]})
+    buf = _io.BytesIO()
+    wide.to_excel(buf, index=False)
+    df, _ = nib_buoy.parse(buf.getvalue(), "sea")
+    assert len(df) == 2 and df["timestamp"].is_monotonic_increasing
+
+
+def test_arso_hydro_sea_columns():
+    from soca_fm.ingest import arso_hydro as ah
+    assert ah._var("Gladina morja [cm]") == "water_level_cm"         # same name as the archive's vodostaj
+    assert ah._var("Temperatura morja [°C]") == "water_temp_c"
+    assert ah._var("Višina valov [m]") == "wave_height_m"
+    assert ah._var("Perioda valovanja [s]") == "wave_period_s"
+    assert ah._var("Hitrost morskega toka 2m pod glad. [cm/s]") == "current_speed_2m_cms"
+    assert ah._var("Hitrost morskega toka 10m pod glad. [cm/s]") == "current_speed_10m_cms"
+    assert {b["sifra"] for b in ah.SEA_BUOYS} == {"9400", "9410"}

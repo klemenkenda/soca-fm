@@ -14,11 +14,11 @@ parquet = ["pyarrow>=14"]
 grids = ["xarray", "netCDF4", "dask"]
 nwp = ["eccodes>=2.37"]
 cds = ["cdsapi>=0.7.2", "xarray", "netCDF4"]
-marine = ["copernicusmarine>=2"]
+marine = ["copernicusmarine>=2", "openpyxl"]
 gee = ["earthengine-api>=1.0"]
 dashboard = ["cryptography>=41", "acme>=2.0"]
 test = ["pytest>=8"]
-all = ["pyarrow>=14", "dask", "eccodes>=2.37", "cdsapi>=0.7.2", "xarray", "netCDF4", "copernicusmarine>=2", "earthengine-api>=1.0"]
+all = ["pyarrow>=14", "dask", "eccodes>=2.37", "cdsapi>=0.7.2", "xarray", "netCDF4", "copernicusmarine>=2", "openpyxl", "earthengine-api>=1.0"]
 
 [project.scripts]
 soca-fm-ingest = "soca_fm.ingest.cli:main"
