@@ -58,21 +58,30 @@ new ResizeObserver(() => { clearTimeout(fzT); fzT = setTimeout(() => { map.inval
 // everything outside Slovenia under a veil, so the country stands out
 map.createPane("mask").style.zIndex = 350;   // above tiles, below markers
 let mask, outline;
+// veil outside Slovenia: starts ~10 km beyond the border (rounded) and fades to white further out;
+// stacked bands, each adding a little opacity (1 - (1 - a)^n after n bands)
+const ringsOf = (g) => (g.type === "Polygon" ? [g.coordinates] : g.coordinates).map((p) => p[0].map(([x, y]) => [y, x]));
 function drawMask() {
   if (!outline) return;
   if (mask) map.removeLayer(mask);
-  const polys = outline.type === "Polygon" ? [outline.coordinates] : outline.coordinates;
-  const holes = polys.map((p) => p[0].map(([x, y]) => [y, x]));
   const light = theme() === "light";
-  mask = L.polygon([[[-89, -179], [-89, 179], [89, 179], [89, -179]], ...holes], {
-    renderer: L.svg({ pane: "mask" }), pane: "mask", interactive: false,
-    fillColor: light ? "#ffffff" : "#03040a", fillOpacity: light ? 0.8 : 0.68,
-    color: light ? "#475569" : "#a5b4fc", weight: 1.8, opacity: 0.9,
-  }).addTo(map);
+  const svg = L.svg({ pane: "mask" });
+  const world = [[-89, -179], [-89, 179], [89, 179], [89, -179]];
+  const n = outline.bands.length, target = light ? 0.9 : 0.8;
+  const a = 1 - Math.pow(1 - target, 1 / n);
+  mask = L.layerGroup(outline.bands.map((b) => L.polygon([world, ...ringsOf(b.geometry)], {
+    renderer: svg, pane: "mask", interactive: false, stroke: false,
+    fillColor: light ? "#ffffff" : "#03040a", fillOpacity: a,
+  })));
+  mask.addLayer(L.polygon(ringsOf(outline.border), {   // the border itself, as a line
+    renderer: svg, pane: "mask", interactive: false, fill: false,
+    color: light ? "#475569" : "#a5b4fc", weight: 1.6, opacity: 0.85,
+  }));
+  mask.addTo(map);
 }
 fetch("/api/sensors/outline").then((r) => r.json()).then((g) => {
   outline = g; drawMask();
-  SI_BOUNDS = L.geoJSON(g).getBounds();   // exact extent
+  SI_BOUNDS = L.geoJSON(g.border).getBounds();   // exact extent
   map.setMaxBounds(SI_BOUNDS.pad(0.12)); fitZoomLimit();
 }).catch(() => {});
 // background maps (no API keys)

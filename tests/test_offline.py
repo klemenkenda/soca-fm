@@ -218,3 +218,17 @@ def test_cmems_to_tidy(tmp_path):
     assert "cmems:ssh_my:45.5_13.5:zos" in set(df["series_id"])
     m = {x["series_id"]: x for x in meta}["cmems:ssh_my:45.5_13.5:zos"]
     assert m["unit"] == "m" and m["lat"] == 45.5 and m["freq"] == "1h"
+
+
+def test_outline_bands(monkeypatch):
+    import pytest
+    pytest.importorskip("shapely")
+    from shapely.geometry import Point, shape
+    from soca_fm.ingest import geo
+    square = {"type": "Polygon", "coordinates": [[[14.0, 46.0], [15.0, 46.0], [15.0, 46.5], [14.0, 46.5], [14.0, 46.0]]]}
+    monkeypatch.setattr(geo, "country_outline", lambda: square)
+    out = geo.outline_bands((10, 20))
+    b10, b20 = (shape(b["geometry"]) for b in out["bands"])
+    assert b10.contains(Point(15.12, 46.25)) and not b10.contains(Point(15.15, 46.25))   # ~9 km vs ~11.6 km east
+    assert b20.contains(b10)
+    assert not b10.contains(Point(15.1, 46.6))   # corner is rounded: (7.7 km, 11 km) -> 13.5 km away

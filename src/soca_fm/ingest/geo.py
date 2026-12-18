@@ -89,6 +89,26 @@ def country_outline() -> dict:
     return country_geojson()
 
 
+def outline_bands(distances_km=(10, 13, 17, 22, 28, 35, 44, 55, 70)) -> dict:
+    """Rounded buffers around Slovenia for the map's fading veil:
+    {"border": geometry, "bands": [{"km": d, "geometry": ...}, ...]} (GeoJSON, EPSG:4326).
+    Buffers are computed in a local equal-distance plane centred on Slovenia (error << 1 % here)."""
+    import math
+    from shapely.geometry import mapping, shape
+    from shapely.ops import transform
+    lon0, lat0 = 14.8, 46.1
+    kx, ky = 111.32 * math.cos(math.radians(lat0)), 110.57
+    fwd = lambda x, y, z=None: ((x - lon0) * kx, (y - lat0) * ky)
+    inv = lambda x, y, z=None: (x / kx + lon0, y / ky + lat0)
+    border = country_outline()
+    si = transform(fwd, shape(border)).buffer(0)
+    bands = []
+    for d in distances_km:
+        g = si.buffer(d, quad_segs=24).simplify(0.25)   # round joins, ~250 m vertex tolerance
+        bands.append({"km": d, "geometry": mapping(transform(inv, g))})
+    return {"border": border, "bands": bands}
+
+
 def country_geojson() -> dict:
     polys = [p for r in nuts3_regions().values() for p in r["polygons"]]
     return {"type": "MultiPolygon", "coordinates": polys}
