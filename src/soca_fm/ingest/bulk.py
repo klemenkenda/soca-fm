@@ -70,14 +70,18 @@ PROFILES: dict[str, dict[str, list[str]]] = {
                   "--steps 0,6,12,18,24,30,36,42,48,54,60,66,72,84,96,120,144,168,192,216,240"],
     },
     "credentials": {
-        "cds": [
+        # CDS queues each request; separate lanes keep point series, flood grids and CAMS moving in parallel
+        "cds_points": [
             "copernicus_cds --product era5land_ts --points towns,regions",
             "copernicus_cds --product era5_ts --points towns,regions",
-            "copernicus_cds --product efas_historical",
-            "copernicus_cds --product glofas_historical",
-            "copernicus_cds --product efas_forecast",
-            "copernicus_cds --product cams_eu_forecast",
+            "copernicus_cds --product cams_solar_ts --points towns,regions",
         ],
+        "cds_floods": [
+            "copernicus_cds --product glofas_historical",
+            "copernicus_cds --product efas_historical",
+            "copernicus_cds --product efas_forecast",
+        ],
+        "cds_cams": ["copernicus_cds --product cams_eu_forecast"],
         "entsoe": ["entsoe"],
         "cdse": ["cdse_stats"],
         "cmems": ["cmems"],
