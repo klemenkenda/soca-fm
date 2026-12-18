@@ -152,17 +152,34 @@ function saveFilter() { localStorage.setItem("soca-sensor-off", JSON.stringify(a
 const allLeaves = () => [...new Set(S.sites.flatMap((s) => s.leaves.map((l) => leafKey(s, l))))];
 
 // ------------------------------------------------------------------ drawer
+// every load gets a number; only the newest one may draw (no stale data from slow responses)
+let siteReq = 0, chartReq = 0;
+function chartPlaceholder(msg) {
+  chartReq++;   // invalidates chart responses still in flight
+  if (S.chart) { S.chart.destroy(); S.chart = null; }
+  const box = $("#chart"); box.textContent = "";
+  box.append(el("div", { class: "empty muted" }, msg));
+  $("#chart-sub").textContent = "";
+}
+
 async function openSite(id, seriesId) {
   const s = S.byId[id];
+  const my = ++siteReq;
   const prev = S.site?.id;
   S.site = s; $("#drawer").hidden = false;
   if (prev && S.markers[prev]) S.markers[prev].setStyle(markerStyle(S.byId[prev], false));
   if (S.markers[id]) { S.markers[id].setStyle(markerStyle(s, true)); S.markers[id].bringToFront(); }
   if (s.lat != null && !map.getBounds().contains([s.lat, s.lon])) map.panTo([s.lat, s.lon]);
   setTimeout(() => map.invalidateSize(), 50);
-  $("#site-head").innerHTML = `<h2 class="site-title">${esc(s.name)}</h2><p class="muted small">loading series…</p>`;
-  const d = await fetch(`/api/sensors/site?id=${encodeURIComponent(id)}`).then((r) => r.json());
-  if (S.site?.id !== id) return;   // user clicked elsewhere meanwhile
+  $("#site-head").innerHTML = `<h2 class="site-title">${esc(s.name)}</h2><p class="muted small">Loading series…</p>`;
+  // drop everything of the previous site before the new data arrives
+  S.detail = null; S.seriesId = null;
+  $("#series").textContent = ""; $("#series-n").textContent = ""; $("#chart-title").textContent = "";
+  chartPlaceholder("Loading…");
+  let d;
+  try { d = await fetch(`/api/sensors/site?id=${encodeURIComponent(id)}`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+  catch (e) { if (my === siteReq) { $("#site-head").querySelector("p").textContent = `Could not load this site (${e.message}).`; chartPlaceholder(""); } return; }
+  if (my !== siteReq) return;   // user clicked elsewhere meanwhile
   S.detail = d;
   renderSite(d);
   const pick = seriesId && d.series.find((x) => x.id === seriesId) ? seriesId
@@ -211,15 +228,19 @@ async function selectSeries(id) {
   await loadChart();
 }
 
-async function loadChart() {
+async function loadChart(quiet) {   // quiet: background refresh of the same series and range
   const id = S.seriesId; if (!id) return;
+  if (!quiet) chartPlaceholder("Loading readings…");
+  const my = ++chartReq;
   const x = S.detail?.series.find((v) => v.id === id);
   const lastIso = x?.last || x?.latest_time;
   const end = lastIso ? new Date(lastIso.endsWith("Z") || lastIso.includes("+") ? lastIso : lastIso + "Z") : new Date();
   const qs = new URLSearchParams({ id, max: String(Math.min(4000, Math.max(600, $("#chart").clientWidth * 2))) });
   if (S.range) qs.set("start", new Date(end.getTime() - S.range * 864e5).toISOString().slice(0, 19));
-  const d = await fetch(`/api/sensors/series?${qs}`).then((r) => r.json());
-  if (S.seriesId !== id) return;
+  let d;
+  try { d = await fetch(`/api/sensors/series?${qs}`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+  catch (e) { if (my === chartReq && !quiet) chartPlaceholder(`Could not load readings (${e.message}).`); return; }
+  if (my !== chartReq || S.seriesId !== id) return;   // a newer request (series, range, site) superseded this one
   $("#chart-sub").textContent = d.n ? ` · ${fmtInt(d.n)} readings` + (d.aggregated ? ` · shown as ${Math.round(d.bucket_s / 3600 * 10) / 10} h means with min–max band` : "") : "";
   drawChart(d, x);
 }
@@ -272,11 +293,12 @@ async function loadSites(first) {
 }
 
 async function refreshOpen() {   // new data keeps arriving: refresh the open site and chart
-  if (!S.site) return;
+  if (!S.site || !S.detail) return;
+  const my = siteReq;
   const d = await fetch(`/api/sensors/site?id=${encodeURIComponent(S.site.id)}`).then((r) => r.json()).catch(() => null);
-  if (!d || S.site?.id !== d.id) return;
+  if (!d || my !== siteReq || S.site?.id !== d.id) return;
   S.detail = d; drawSeriesList();
-  if (S.seriesId) loadChart();
+  if (S.seriesId) loadChart(true);
 }
 
 $("#search").addEventListener("input", (e) => { S.search = e.target.value.trim().toLowerCase(); drawMap(); });
@@ -297,9 +319,9 @@ $("#theme").addEventListener("click", () => {
   setTiles();
   const pal = PALETTES[next];
   Object.keys(S.domainColor).forEach((d, i) => (S.domainColor[d] = pal[i % pal.length]));
-  drawTree(); drawMap(); drawLegend(); if (S.detail) renderSite(S.detail); if (S.seriesId) loadChart();
+  drawTree(); drawMap(); drawLegend(); if (S.detail) renderSite(S.detail); if (S.seriesId) loadChart(true);
 });
-let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => S.seriesId && loadChart(), 250); });
+let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => S.seriesId && loadChart(true), 250); });
 
 (async () => {
   await loadSites(true);
