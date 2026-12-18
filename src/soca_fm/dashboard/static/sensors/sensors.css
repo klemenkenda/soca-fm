@@ -104,3 +104,8 @@ main.mapwrap { position: relative; min-width: 0; max-width: none; margin: 0; pad
 /* terrain: Esri topo is pale — a little darker and crisper; dimmed (not inverted) in the dark theme */
 :root.tiles-terrain .leaflet-tile-pane { filter: brightness(.9) contrast(1.18) saturate(1.2); }
 :root[data-theme="dark"].tiles-terrain .leaflet-tile-pane { filter: brightness(.62) contrast(1.15) saturate(.9); }
+
+.live-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.live-toggle input { accent-color: var(--violet); margin: 0; }
+.side-actions { flex-wrap: wrap; row-gap: 6px; }
+.side-actions .live-toggle .muted { margin-left: 0; }

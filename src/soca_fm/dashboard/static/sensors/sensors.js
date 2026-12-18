@@ -124,7 +124,11 @@ function markerStyle(s, selected) {
            weight: selected ? 3 : model || sat ? 2 : 1, fillColor: c, fillOpacity: model || sat ? 0.15 : 0.85, opacity: 0.95 };
 }
 
+// live = a reading in the last 48 h (forecasts reaching into the future are not "live")
+const isLive = (s) => s.last != null && Date.now() / 1000 - s.last < 48 * 3600 && s.last < Date.now() / 1000 + 3 * 3600;
+S.liveOnly = localStorage.getItem("soca-sensor-live") === "1";
 function visible(s) {
+  if (S.liveOnly && !isLive(s)) return false;
   if (S.search && !(`${s.name} ${s.source} ${s.id}`.toLowerCase().includes(S.search))) return false;
   return s.leaves.some((l) => S.checked.has(leafKey(s, l)));
 }
@@ -176,7 +180,7 @@ function drawMap() {
   }
   for (const s of shown) {
     const m = L.circleMarker([s.lat, s.lon], markerStyle(s, S.site?.id === s.id));
-    m.bindTooltip(`<b>${esc(s.name)}</b><br><span style="opacity:.7">${esc(s.sources.join(" + "))} · ${s.n} series${s.approx ? " · approximate position" : ""}</span>`,
+    m.bindTooltip(`<b>${esc(s.name)}</b><br><span style="opacity:.7">${esc(s.sources.join(" + "))} · ${s.n} series${s.approx ? " · approximate position" : ""}${s.last ? " · last reading " + ago(new Date(s.last * 1000).toISOString()) : ""}</span>`,
                   { className: "site-tip", direction: "top", offset: [0, -6] });
     m.on("click", () => openSite(s.id));
     m.addTo(layer);
@@ -185,6 +189,7 @@ function drawMap() {
   }
   layoutStacks();
   $("#shown").textContent = `${fmtInt(onMap)} on map`;
+  $("#live-n").textContent = `(${fmtInt(S.sites.filter(isLive).length)})`;
   const ul = $("#nomap"); ul.textContent = "";
   nomap.sort((a, b) => a.source.localeCompare(b.source) || a.name.localeCompare(b.name)).slice(0, 400).forEach((s) => {
     const li = el("li"); li.append(el("span", {}, s.name), el("span", { class: "muted" }, s.source));
@@ -408,6 +413,10 @@ async function refreshOpen() {   // new data keeps arriving: refresh the open si
 
 $("#search").addEventListener("input", (e) => { S.search = e.target.value.trim().toLowerCase(); drawMap(); });
 $("#series-filter").addEventListener("input", drawSeriesList);
+$("#live-only").checked = S.liveOnly;
+$("#live-only").addEventListener("change", (e) => {
+  S.liveOnly = e.target.checked; localStorage.setItem("soca-sensor-live", S.liveOnly ? "1" : "0"); drawTree(); drawMap();
+});
 $("#all-on").addEventListener("click", () => { allLeaves().forEach((k) => S.checked.add(k)); saveFilter(); drawTree(); drawMap(); });
 $("#all-off").addEventListener("click", () => { S.checked.clear(); saveFilter(); drawTree(); drawMap(); });
 $("#close").addEventListener("click", () => {

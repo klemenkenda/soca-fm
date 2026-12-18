@@ -190,9 +190,43 @@ class SensorIndex:
             self.sites, self.series, self._sig = sites, series, sig
             log.info("sensor index: %d sites, %d series (%.1f s)", len(sites), len(series), time.time() - t0)
 
+    def site_last(self) -> dict[str, float]:
+        """Newest reading per site (epoch s): exact per series from the series store,
+        plus files newer than the store build (per file). Cached for a minute."""
+        hit = getattr(self, "_last", None)
+        if hit and time.time() - hit[0] < 60:
+            return hit[1]
+        last: dict[str, float] = {}
+
+        def upd(sid, ts):
+            m = self.series.get(sid)
+            if m is not None and ts is not None and ts > last.get(m["site"], 0):
+                last[m["site"]] = ts
+        by_src: dict[str, list] = {}
+        root = str(RAW) + ("\\" if "\\" in str(RAW) else "/")
+        for path, c in list(getattr(self.inventory, "cache", {}).items()):
+            if path.startswith(root) and path.endswith(".parquet"):
+                by_src.setdefault(path[len(root):].replace("\\", "/").split("/")[0], []).append((path, c))
+        for src, files in by_src.items():
+            man = self.store.manifest(src)
+            if man:
+                for sid, ent in man["series"].items():
+                    upd(sid, ent[4] / 1e6 if ent[4] is not None else None)
+            for path, c in self.store.delta(src, files):
+                if c[4] is None:
+                    continue
+                ts = pd.Timestamp(c[4]).timestamp()
+                for sid in c[5]:
+                    upd(sid, ts)
+        self._last = (time.time(), last)
+        return last
+
     def site_list(self) -> list[dict]:
         self.refresh()
-        return [{k: s.get(k) for k in ("id", "name", "source", "sources", "category", "domain", "lat", "lon", "leaves", "n", "approx")}
+        last = self.site_last()
+        return [{**{k: s.get(k) for k in ("id", "name", "source", "sources", "category", "domain", "lat", "lon",
+                                          "leaves", "n", "approx")},
+                 "last": int(last[s["id"]]) if s["id"] in last else None}
                 for s in self.sites.values()]
 
     # ------------------------------------------------------------------ readings
