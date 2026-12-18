@@ -215,7 +215,10 @@ class SensorIndex:
         flt = [("series_id", "in", list(ids))]
         for p in paths:
             try:
-                t = pq.read_table(p, columns=["series_id", "timestamp", "value"], filters=flt)
+                cols = ["series_id", "timestamp", "value"]
+                if "quality_flag" in pq.ParquetFile(p).schema_arrow.names:
+                    cols.append("quality_flag")
+                t = pq.read_table(p, columns=cols, filters=flt)
             except Exception as e:   # file being written / schema without 'value'
                 log.debug("skip %s: %s", p, e)
                 continue
@@ -226,6 +229,9 @@ class SensorIndex:
         df = pd.concat(frames, ignore_index=True)
         df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True, errors="coerce")
         df["value"] = pd.to_numeric(df["value"], errors="coerce")
+        if "quality_flag" in df:   # flagged invalid (EEA validity -1/-99): missing for display
+            df.loc[df["quality_flag"].astype(str).str.startswith("-"), "value"] = float("nan")
+            df = df.drop(columns="quality_flag")
         if start is not None:
             df = df[df["timestamp"] >= start]
         if end is not None:

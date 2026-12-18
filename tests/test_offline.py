@@ -171,3 +171,19 @@ def test_series_store_roundtrip(tmp_path, monkeypatch):
     assert not ss.needs_build("src", st)
     files = [(str(p), (p.stat().st_size, p.stat().st_mtime)) for p in raw.glob("*.parquet")]
     assert st.delta("src", files) == []
+
+
+def test_series_store_invalid_flags(tmp_path, monkeypatch):
+    import pandas as pd
+    from soca_fm.dashboard import series_store as ss
+    raw = tmp_path / "raw" / "eea"
+    raw.mkdir(parents=True)
+    monkeypatch.setattr(ss, "RAW", tmp_path / "raw")
+    monkeypatch.setattr(ss, "STORE", tmp_path / "store")
+    ts = pd.date_range("2024-01-01", periods=4, freq="h", tz="UTC")
+    pd.DataFrame({"series_id": ["a"] * 4, "timestamp": ts, "value": [1.0, -999.0, 3.0, -999.0],
+                  "quality_flag": ["1/1", "-1/1", "2/3", "-99/1"]}).to_parquet(raw / "x.parquet")
+    ss.build("eea")
+    df = ss.Store().read("eea", "a")
+    assert df["value"].isna().tolist() == [False, True, False, True]
+    assert ss.Store().info("eea", "a")[3] == 3.0   # latest valid value

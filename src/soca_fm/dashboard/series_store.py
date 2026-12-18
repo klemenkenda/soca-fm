@@ -74,6 +74,9 @@ def _normalise(t):
     except Exception:
         import pandas as pd
         v = pa.array(pd.to_numeric(v.to_pandas(), errors="coerce"), type=pa.float64())
+    if "quality_flag" in t.column_names:   # flagged invalid (EEA validity -1/-99) -> missing for display
+        bad = pc.starts_with(t.column("quality_flag").cast(pa.string()), "-")
+        v = pc.if_else(pc.fill_null(bad, False), pa.scalar(None, pa.float64()), v)
     out = pa.table({"series_id": sid, "timestamp": ts, "value": v})
     return out.filter(pc.is_valid(out.column("timestamp")))
 
@@ -98,7 +101,10 @@ def build(source: str) -> dict | None:
     # oldest file first: for duplicate (series, timestamp) the newest file's row ends last
     for p in sorted(files, key=lambda p: files[p][1]):
         try:
-            t = pq.read_table(p, columns=["series_id", "timestamp", "value"])
+            cols = ["series_id", "timestamp", "value"]
+            if "quality_flag" in pq.ParquetFile(p).schema_arrow.names:
+                cols.append("quality_flag")
+            t = pq.read_table(p, columns=cols)
         except Exception as e:   # being written / not a tidy table
             log.warning("%s: skip %s (%s)", source, Path(p).name, e)
             continue
