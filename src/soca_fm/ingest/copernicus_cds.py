@@ -28,7 +28,7 @@ import zipfile
 
 import pandas as pd
 
-from .common import (already_done, get_secret, parse_date, save_frame, source_dir,
+from .common import (chunk_dates, already_done, get_secret, parse_date, save_frame, source_dir,
                      write_series_meta, yesterday)
 from .geo import SI_BBOX, resolve_points
 
@@ -60,7 +60,8 @@ PRODUCTS = {
     "efas_historical": ("EWDS", "efas-historical", "year", "1991-01-01"),
     "glofas_historical": ("EWDS", "cems-glofas-historical", "year", "1979-01-01"),
     "efas_forecast": ("EWDS", "efas-forecast", "month", "2018-10-10"),
-    "cams_eu_forecast": ("ADS", "cams-europe-air-quality-forecasts", "month", "2023-12-12"),
+    # ADS cost limit 5000 fields = days × variables × lead hours → 8 days × 6 × 97 = 4656
+    "cams_eu_forecast": ("ADS", "cams-europe-air-quality-forecasts", "days8", "2023-12-12"),
     "cams_eu_reanalysis": ("ADS", "cams-europe-air-quality-reanalyses", "month", "2013-01-01"),
 }
 log = logging.getLogger(__name__)
@@ -108,8 +109,11 @@ def request_for(product: str, start: dt.date, end: dt.date, point=None, year=Non
                 "leadtime_hour": [str(h) for h in range(6, 241, 6)], "data_format": "netcdf",
                 "download_format": "unarchived", "area": AREA}
     if product == "cams_eu_forecast":
-        first, last = _month_bounds(year, month)
-        a, b = max(start, first), min(end, last)
+        if month is None:
+            a, b = start, end
+        else:
+            first, last = _month_bounds(year, month)
+            a, b = max(start, first), min(end, last)
         return {"variable": ["nitrogen_dioxide", "ozone", "particulate_matter_10um",
                              "particulate_matter_2.5um", "sulphur_dioxide", "carbon_monoxide"],
                 "model": ["ensemble"], "level": ["0"], "date": [f"{a}/{b}"], "type": ["forecast"],
@@ -183,13 +187,20 @@ def run(args):
                     for sid in df["series_id"].unique()])
         return
 
-    periods = ([(y, None) for y in range(start.year, end.year + 1)] if mode == "year" else
-               [(d.year, d.month) for d in pd.date_range(start.replace(day=1), end, freq="MS")])
-    for year, month in periods:
-        tag = f"{year}" + (f"{month:02d}" if month else "")
-        ext = "zip" if args.product.startswith("cams_eu") else "nc"
+    ext = "zip" if args.product.startswith("cams_eu") else "nc"
+    if mode == "days8":
+        jobs = [(f"{a:%Y%m%d}", dict(start=a, end=b)) for a, b in chunk_dates(start, end, 8)]
+    else:
+        periods = ([(y, None) for y in range(start.year, end.year + 1)] if mode == "year" else
+                   [(d.year, d.month) for d in pd.date_range(start.replace(day=1), end, freq="MS")])
+        jobs = [(f"{y}" + (f"{m:02d}" if m else ""), dict(start=start, end=end, year=y, month=m))
+                for y, m in periods]
+    for tag, kw in jobs:
         target = fdir / f"{args.product}_{tag}.{ext}"
         if target.exists() and not args.force:
             continue
         log.info("%s %s → %s", dataset, tag, target.name)
-        c.retrieve(dataset, request_for(args.product, start, end, year=year, month=month), str(target))
+        try:
+            c.retrieve(dataset, request_for(args.product, **kw), str(target))
+        except Exception as e:  # one bad period must not stop the archive; re-run resumes
+            log.error("%s %s: %s", dataset, tag, str(e).replace("\n", " ")[:300])
