@@ -349,7 +349,7 @@ function detailRow(i) {
   if (i.limit) {
     const L = i.limit;
     const box = el("div", { class: "limit-box " + L.kind });
-    box.append(el("b", {}, `${LIMIT_LABEL[L.kind] || "Limited"}: ${L.reason}. `),
+    box.append(el("b", {}, L.reason.charAt(0).toUpperCase() + L.reason.slice(1) + ". "),
       document.createTextNode(`Since ${hhmm(L.at)} · ` +
         (!i.pid ? "the job has stopped; re-run it once the limit is lifted"
          : L.resume_at ? `the downloader waits and resumes around ${hhmm(L.resume_at)}` : "the downloader keeps retrying") +
@@ -364,7 +364,7 @@ function detailRow(i) {
   if (i.total) {
     add("Chunks", `${fmtInt(i.done)} done · ${fmtInt(i.open || 0)} open · ${fmtInt(Math.max(0, i.total - i.done - (i.open || 0)))} left of ${fmtInt(i.total)}`);
     add("Rate", i.rate_per_h != null ? `${i.rate_per_h.toFixed(1)} chunks / h (last 6 h)` : "measuring…");
-    add("ETA", i.eta_hours != null ? `${fmtEta(i.eta_hours)} · around ${hhmm(Date.now() / 1000 + i.eta_hours * 3600)}` : "—");
+    if (i.state !== "limited") add("ETA", i.eta_hours != null ? `${fmtEta(i.eta_hours)} · around ${hhmm(Date.now() / 1000 + i.eta_hours * 3600)}` : "—");
   }
   if (i.exit != null) add("Last exit code", String(i.exit));
   if (i.error) add("Planning error", i.error);
