@@ -7,6 +7,7 @@ Standard library only (http.server). Serves static/ and a small JSON API:
   /api/status     inventory snapshot + live status (processes, logs, disk, credentials)
   /api/history    inventory totals over time
   /api/rescan     start an inventory rescan in the background
+  /api/catalogue/ data catalogue: sources, metadata, profiles, series (see catalogue.py)
 """
 from __future__ import annotations
 
@@ -105,6 +106,35 @@ class Handler(BaseHTTPRequestHandler):
                     self._json(r) if r else self._json({"error": "unknown series"}, 404)
                 else:
                     self._json({"error": "unknown endpoint"}, 404)
+            elif path.startswith("/api/catalogue/"):
+                from urllib.parse import parse_qs, urlparse
+                from . import catalogue
+                q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+                snap = State.inventory.snapshot if State.inventory else None
+                what = path[len("/api/catalogue/"):]
+                if what == "sources":
+                    self._json(catalogue.sources(snap))
+                elif what == "source":
+                    r = catalogue.source(q.get("name", ""), snap)
+                    self._json(r) if r else self._json({"error": "unknown source"}, 404)
+                elif what == "series":
+                    name = q.get("source", "")
+                    if not catalogue.source(name, snap):
+                        return self._json({"error": "unknown source"}, 404)
+                    if q.get("format") == "csv":
+                        body = catalogue.series_csv(name, q.get("q", ""), q.get("variable", ""))
+                        self.send_response(200)
+                        self.send_header("Content-Type", "text/csv; charset=utf-8")
+                        self.send_header("Content-Disposition", f'attachment; filename="{name}_series.csv"')
+                        self.send_header("Content-Length", str(len(body)))
+                        self.end_headers()
+                        self.wfile.write(body)
+                        return
+                    self._json(catalogue.series(name, q.get("q", ""), q.get("variable", ""), q.get("sort", "series_id"),
+                                                q.get("desc") == "1", max(0, int(q.get("offset", 0))),
+                                                min(500, max(1, int(q.get("limit", 50))))))
+                else:
+                    self._json({"error": "unknown endpoint"}, 404)
             elif path == "/api/progress":
                 self._json(State.planner.snapshot if State.planner else None)
             elif path == "/api/history":
@@ -164,6 +194,32 @@ def store_keeper(interval_min: float = 10):
                     log.info("series store: building %s (pid %d)", ",".join(todo), proc.pid)
         except Exception:
             log.exception("series store keeper failed")
+        time.sleep(interval_min * 60)
+
+
+def profile_keeper(interval_min: float = 10):
+    """Keep the catalogue's exploratory profiles in step with the series store builds."""
+    import subprocess
+    import sys
+    from ..ingest.common import DATA_DIR
+    from . import profile, series_store
+    proc = None
+    time.sleep(60)   # let the store keeper start first
+    while True:
+        try:
+            if (proc is None or proc.poll() is not None) and not profile.building() and not series_store.building():
+                store = series_store.Store()
+                todo = [s for s in series_store.sources() if profile.needs_build(s, store)]
+                if todo:
+                    logf = open(DATA_DIR / "logs" / "profile.log", "a", encoding="utf-8")
+                    proc = subprocess.Popen(
+                        [sys.executable, "-X", "utf8", "-m", "soca_fm.dashboard.profile", "--sources", ",".join(todo)],
+                        stdout=logf, stderr=subprocess.STDOUT, cwd=str(DATA_DIR.parent),
+                        creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
+                    logf.close()
+                    log.info("profiles: building %s (pid %d)", ",".join(todo), proc.pid)
+        except Exception:
+            log.exception("profile keeper failed")
         time.sleep(interval_min * 60)
 
 
@@ -229,6 +285,7 @@ def main(argv=None):
         threading.Thread(target=scanner, args=(a.scan_minutes,), daemon=True).start()
         threading.Thread(target=planner, daemon=True).start()
         threading.Thread(target=store_keeper, daemon=True).start()
+        threading.Thread(target=profile_keeper, daemon=True).start()
         from . import tiles
         threading.Thread(target=tiles.prefetch, daemon=True).start()
     servers = []

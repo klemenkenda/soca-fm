@@ -151,7 +151,8 @@ def run_history(sess, start_year: int):
                 "station_name": s["name"], "address": s["address"], "zip_code": s["zip_code"],
                 "lat": s["lat"], "lon": s["lng"],
                 "franchise": franchises.get(s["franchise_pk"]),
-                "first_seen": s["first_seen"], "last_seen": s["last_seen"]}),
+                "first_seen": s["first_seen"],
+                "last_seen": None if pd.isna(s["last_seen"]) else s["last_seen"]}),
             "timestamp_note": "local date; price in effect at 03:00 Europe/Ljubljana",
             "provenance": "goriva.si via github.com/stefanb/goriva-data (no licence file)",
             "covariate_type": "past"})
