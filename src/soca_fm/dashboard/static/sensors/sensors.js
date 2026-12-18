@@ -45,6 +45,7 @@ const map = L.map("map", { preferCanvas: true, zoomControl: true, attributionCon
 // recomputed whenever the map area changes size (window, side panel opening/closing)
 let fitZoom = null;   // zoom of the last whole-country fit; while the user stays there, keep refitting
 function fitZoomLimit() {
+  map.options.minZoom = 0;   // getBoundsZoom never returns less than the current minZoom
   const z = map.getBoundsZoom(SI_BOUNDS, false, L.point(12, 12));
   const atFit = fitZoom == null || map.getZoom() <= fitZoom + 0.01;
   map.setMinZoom(z);
