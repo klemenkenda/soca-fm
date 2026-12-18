@@ -32,7 +32,7 @@ function ago(iso) {
 
 const S = { sites: [], byId: {}, checked: new Set(), open: new Set(["In-situ sensors"]), search: "",
             domainColor: {}, site: null, seriesId: null, range: 365, markers: {}, chart: null };
-const leafKey = (s, g) => [s.category, s.domain, s.source, g].join("|");
+const leafKey = (s, [src, g]) => [s.category, s.domain, src, g].join("|");
 
 // ------------------------------------------------------------------ map
 const map = L.map("map", { preferCanvas: true, zoomControl: true, attributionControl: true }).setView([46.12, 14.82], 8);
@@ -57,7 +57,7 @@ function markerStyle(s, selected) {
 
 function visible(s) {
   if (S.search && !(`${s.name} ${s.source} ${s.id}`.toLowerCase().includes(S.search))) return false;
-  return s.groups.some((g) => S.checked.has(leafKey(s, g)));
+  return s.leaves.some((l) => S.checked.has(leafKey(s, l)));
 }
 
 function drawMap() {
@@ -69,7 +69,7 @@ function drawMap() {
     if (!visible(s)) continue;
     if (s.lat == null || s.lon == null) { nomap.push(s); continue; }
     const m = L.circleMarker([s.lat, s.lon], markerStyle(s, S.site?.id === s.id));
-    m.bindTooltip(`<b>${esc(s.name)}</b><br><span style="opacity:.7">${esc(s.source)} · ${s.n} series</span>`,
+    m.bindTooltip(`<b>${esc(s.name)}</b><br><span style="opacity:.7">${esc(s.sources.join(" + "))} · ${s.n} series</span>`,
                   { className: "site-tip", direction: "top", offset: [0, -6] });
     m.on("click", () => openSite(s.id));
     m.addTo(layer);
@@ -98,8 +98,8 @@ function drawLegend() {
 // ------------------------------------------------------------------ tree
 function buildTree() {
   const root = {};
-  for (const s of S.sites) for (const g of s.groups) {
-    const path = [s.category, s.domain, s.source, g];
+  for (const s of S.sites) for (const [src, g] of s.leaves) {
+    const path = [s.category, s.domain, src, g];
     let n = root;
     path.forEach((p, i) => {
       n[p] = n[p] || { _sites: new Set(), _key: path.slice(0, i + 1).join("|") };
@@ -111,7 +111,7 @@ function buildTree() {
 }
 function leavesUnder(key) {
   const out = [];
-  for (const s of S.sites) for (const g of s.groups) { const k = leafKey(s, g); if (k === key || k.startsWith(key + "|")) out.push(k); }
+  for (const s of S.sites) for (const l of s.leaves) { const k = leafKey(s, l); if (k === key || k.startsWith(key + "|")) out.push(k); }
   return out;
 }
 function drawTree() {
@@ -146,7 +146,7 @@ function drawTree() {
   box.append(render(tree, 0));
 }
 function saveFilter() { localStorage.setItem("soca-sensor-off", JSON.stringify(allLeaves().filter((k) => !S.checked.has(k)))); }
-const allLeaves = () => [...new Set(S.sites.flatMap((s) => s.groups.map((g) => leafKey(s, g))))];
+const allLeaves = () => [...new Set(S.sites.flatMap((s) => s.leaves.map((l) => leafKey(s, l))))];
 
 // ------------------------------------------------------------------ drawer
 async function openSite(id, seriesId) {
@@ -169,7 +169,7 @@ async function openSite(id, seriesId) {
 }
 
 function renderSite(d) {
-  const facts = [d.source, d.category, d.domain.replace("_", " ")];
+  const facts = [(d.sources || [d.source]).join(" + "), d.category, d.domain.replace("_", " ")];
   if (d.lat != null) facts.push(`${d.lat.toFixed(4)}, ${d.lon.toFixed(4)}`);
   if (d.elevation != null) facts.push(`${Math.round(d.elevation)} m`);
   Object.values(d.extra || {}).forEach((v) => facts.push(String(v)));
@@ -191,7 +191,7 @@ function drawSeriesList() {
     const stale = x.latest_time && (Date.now() - new Date(x.latest_time).getTime()) > 3 * 864e5;
     r.append(el("div", { class: "var" }, (x.location ? x.location + " · " : "") + x.variable + (x.statistic && !x.variable.includes(x.statistic) ? ` · ${x.statistic}` : "")),
              el("div", { class: "val" }, x.latest_value != null ? `${fmtVal(x.latest_value)} ${x.unit || ""}` : "—"),
-             el("div", { class: "grp" }, [x.group, x.freq].filter(Boolean).join(" · ")),
+             el("div", { class: "grp" }, [x.source, x.group, x.freq].filter(Boolean).join(" · ")),
              el("div", { class: "when" + (stale ? " stale" : "") }, x.latest_time ? ago(x.latest_time) : "no data"));
     r.addEventListener("click", () => selectSeries(x.id));
     box.append(r);

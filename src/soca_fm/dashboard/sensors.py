@@ -105,6 +105,8 @@ class SensorIndex:
                         continue
                     key = next((str(m[k]) for k in SITE_KEYS if m.get(k) not in (None, "")), None) or "SI"
                     site_id = f"{src}:{key}"
+                    if src == "arso_live" and sid.startswith("arso:hydro:"):
+                        site_id = f"arso_hydro:{key}"   # same station as the hydro archive: one site
                     s = sites.get(site_id)
                     if s is None:
                         lat, lon = _f(m.get("lat")), _f(m.get("lon"))
@@ -121,18 +123,35 @@ class SensorIndex:
                         s = sites[site_id] = {
                             "id": site_id, "name": name, "source": src, "category": cat,
                             "domain": m.get("domain") or "other", "lat": lat, "lon": lon,
-                            "elevation": _f(m.get("elevation")), "groups": set(), "n": 0,
+                            "elevation": _f(m.get("elevation")), "groups": set(), "leaves": set(),
+                            "sources": set(), "n": 0,
                             "extra": {k: m[k] for k in ("water_body", "station_type", "road", "zone_type", "kind")
                                       if m.get(k)},
                         }
-                    grp = next((str(m[k]) for k in GROUP_KEYS if m.get(k)), None) or "all"
+                    if s["lat"] is None and _f(m.get("lat")) is not None:   # first series had no coordinates
+                        s["lat"], s["lon"] = _f(m.get("lat")), _f(m.get("lon"))
+                    grp = next((str(m[k]) for k in GROUP_KEYS if m.get(k)), None) or ("live" if src == "arso_live" else "all")
                     s["groups"].add(grp)
+                    s["leaves"].add((src, grp))
+                    s["sources"].add(src)
                     s["n"] += 1
                     var = next((str(m[k]) for k in VAR_KEYS if m.get(k)), None) or sid.rsplit(":", 1)[-1]
-                    series[sid] = {"id": sid, "site": site_id, "group": grp, "variable": var,
+                    series[sid] = {"id": sid, "site": site_id, "source": src, "group": grp, "variable": var,
                                    "unit": m.get("unit") or "", "freq": m.get("freq") or "",
                                    "description": m.get("description") or "",
                                    "statistic": m.get("statistic") or ""}
+            # ARSO live meteo uses text station codes: attach to the archive station at the same place
+            arch = [s for s in sites.values() if s["source"] == "arso_meteo" and s["lat"] is not None]
+            for s in [s for s in sites.values() if s["source"] == "arso_live" and s["domain"] == "meteo" and s["lat"] is not None]:
+                best = min(arch, key=lambda a: (a["lat"] - s["lat"]) ** 2 + ((a["lon"] - s["lon"]) * 0.69) ** 2, default=None)
+                if best and ((best["lat"] - s["lat"]) ** 2 + ((best["lon"] - s["lon"]) * 0.69) ** 2) ** 0.5 < 0.0055:
+                    for k in ("groups", "leaves", "sources"):
+                        best[k] |= s[k]
+                    best["n"] += s["n"]
+                    for v in series.values():
+                        if v["site"] == s["id"]:
+                            v["site"] = best["id"]
+                    del sites[s["id"]]
             # many sites without coordinates (road segments, counters, …): one entry per source/dataset
             nogeo: dict[tuple, list] = {}
             for s in sites.values():
@@ -145,9 +164,11 @@ class SensorIndex:
                 agg = sites[agg_id] = {
                     "id": agg_id, "name": f"{grp} — {len(members):,} locations without coordinates", "source": src,
                     "category": members[0]["category"], "domain": members[0]["domain"], "lat": None, "lon": None,
-                    "elevation": None, "groups": set(), "n": 0, "extra": {}, "members": len(members)}
+                    "elevation": None, "groups": set(), "leaves": set(), "sources": {src}, "n": 0, "extra": {},
+                    "members": len(members)}
                 for m in members:
                     agg["groups"] |= m["groups"]
+                    agg["leaves"] |= m["leaves"]
                     agg["n"] += m["n"]
                     del sites[m["id"]]
                 ids = {m["id"] for m in members}
@@ -157,12 +178,14 @@ class SensorIndex:
                         v["site"] = agg_id
             for s in sites.values():
                 s["groups"] = sorted(s["groups"])
+                s["leaves"] = sorted(s["leaves"])
+                s["sources"] = sorted(s["sources"])
             self.sites, self.series, self._sig = sites, series, sig
             log.info("sensor index: %d sites, %d series (%.1f s)", len(sites), len(series), time.time() - t0)
 
     def site_list(self) -> list[dict]:
         self.refresh()
-        return [{k: s[k] for k in ("id", "name", "source", "category", "domain", "lat", "lon", "groups", "n")}
+        return [{k: s[k] for k in ("id", "name", "source", "sources", "category", "domain", "lat", "lon", "leaves", "n")}
                 for s in self.sites.values()]
 
     # ------------------------------------------------------------------ readings
@@ -211,7 +234,9 @@ class SensorIndex:
         if len(sers) > 3000:   # aggregated road segments etc.: latest values for the first 3000 only
             sers = sorted(sers, key=lambda v: v["id"])[:3000]
         ids = {v["id"] for v in sers}
-        files = self._files(s["source"], ids)
+        files = []
+        for src in {v["source"] for v in sers}:
+            files += self._files(src, {v["id"] for v in sers if v["source"] == src})
         # latest value per series: read only the file(s) with the newest data for it
         newest: dict[str, tuple] = {}
         span: dict[str, list] = {}
@@ -243,7 +268,7 @@ class SensorIndex:
             out.append({**v, "latest_time": lt[0] if lt else None, "latest_value": lt[1] if lt else None,
                         "first": str(lo)[:19] if lo is not None else None,
                         "last": str(hi)[:19] if hi is not None else None})
-        return {**{k: s[k] for k in s if k != "groups"}, "groups": s["groups"], "series": out}
+        return {**s, "series": out}
 
     def readings(self, series_id: str, start: str | None = None, end: str | None = None,
                  max_points: int = 2000) -> dict | None:
@@ -251,7 +276,7 @@ class SensorIndex:
         meta = self.series.get(series_id)
         if not meta:
             return None
-        src = self.sites[meta["site"]]["source"]
+        src = meta["source"]
         a = pd.Timestamp(start, tz="UTC") if start else None
         b = pd.Timestamp(end, tz="UTC") if end else None
         files = [p for p, c in self._files(src, {series_id})
