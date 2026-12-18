@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import time
 
 import pandas as pd
 
@@ -38,18 +39,16 @@ HOSTS = {
     "histfc": "historical-forecast-api.open-meteo.com/v1/forecast",
 }
 DEFAULT_VARS = {
-    "archive": "temperature_2m,relative_humidity_2m,dew_point_2m,precipitation,snowfall,snow_depth,"
-               "pressure_msl,surface_pressure,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,"
-               "shortwave_radiation,et0_fao_evapotranspiration,soil_temperature_0_to_7cm,"
-               "soil_moisture_0_to_7cm,soil_moisture_7_to_28cm,soil_moisture_28_to_100cm",
+    # ≤10 variables keeps each request at weight 1 per location per 2 weeks (quota!)
+    "archive": "temperature_2m,relative_humidity_2m,precipitation,snow_depth,surface_pressure,"
+               "cloud_cover,wind_speed_10m,shortwave_radiation,soil_moisture_0_to_7cm,soil_moisture_28_to_100cm",
     "aq": "pm10,pm2_5,nitrogen_dioxide,ozone,sulphur_dioxide,carbon_monoxide,ammonia,dust,"
           "aerosol_optical_depth,alder_pollen,birch_pollen,grass_pollen,ragweed_pollen",
-    "prevruns": "temperature_2m,precipitation,wind_speed_10m,relative_humidity_2m,shortwave_radiation,"
-                "cloud_cover,pressure_msl",
+    "prevruns": "temperature_2m,precipitation,wind_speed_10m,shortwave_radiation",
     "histfc": "temperature_2m,precipitation,wind_speed_10m,relative_humidity_2m,shortwave_radiation,"
               "boundary_layer_height",
 }
-DEFAULT_MODELS = {"archive": "era5_land", "aq": "cams_europe", "prevruns": "ecmwf_ifs025,icon_eu",
+DEFAULT_MODELS = {"archive": "era5_land", "aq": "cams_europe", "prevruns": "ecmwf_ifs025",
                   "histfc": "ecmwf_ifs025"}
 DEFAULT_START = {"archive": "1950-01-01", "aq": "2013-06-01", "prevruns": "2024-01-01",
                  "histfc": "2022-01-01"}
@@ -59,8 +58,8 @@ log = logging.getLogger(__name__)
 def build_params(api: str, pts, a: dt.date, b: dt.date, variables: str, models: str,
                  prev_days: int) -> dict:
     hourly = variables.split(",")
-    if api == "prevruns":
-        hourly = [f"{v}_previous_day{d}" if d else v for v in hourly for d in range(0, prev_days + 1)]
+    if api == "prevruns":  # lead days only (day0 ≈ analysis, not needed as a forecast)
+        hourly = [f"{v}_previous_day{d}" for v in hourly for d in prev_days]
     p = {"latitude": ",".join(str(x.lat) for x in pts),
          "longitude": ",".join(str(x.lon) for x in pts),
          "start_date": a.isoformat(), "end_date": b.isoformat(),
@@ -97,7 +96,8 @@ def add_arguments(p):
     p.add_argument("--end", default=None)
     p.add_argument("--vars", default=None)
     p.add_argument("--models", default=None, help="e.g. era5_land, era5, ecmwf_ifs025,icon_eu, cams_europe")
-    p.add_argument("--prev-days", type=int, default=7, help="prevruns: lead days 1..N")
+    p.add_argument("--prev-days", default="1,2,3,5,7", help="prevruns: lead days (comma list, 1..7)")
+    p.add_argument("--no-wait", action="store_true", help="stop on quota (429) instead of waiting for reset")
     p.add_argument("--batch", type=int, default=10, help="locations per request")
     p.add_argument("--force", action="store_true")
 
@@ -115,7 +115,7 @@ def run(args):
     heavy = api in ("prevruns", "histfc")
     chunks = (list(chunk_dates(start, end, 31)) if heavy else list(chunk_years(start, end)))
     batch_size = min(args.batch, 5) if heavy else args.batch
-    sess, lim = get_session(), RateLimiter(1.0 if not key else 0.1)
+    sess, lim = get_session(retry_429=False), RateLimiter(1.0 if not key else 0.1)
     for i in range(0, len(pts), batch_size):
         batch = pts[i:i + batch_size]
         for a, b in chunks:
@@ -123,14 +123,24 @@ def run(args):
             name = f"{api}_{models.replace(',', '+')}_{span}_" + (f"{a:%Y%m}" if heavy else f"{a.year}")
             if already_done(NAME, name) and not args.force:
                 continue
-            params = build_params(api, batch, a, b, variables, models, args.prev_days)
+            params = build_params(api, batch, a, b, variables, models,
+                                  [int(x) for x in str(args.prev_days).split(",")])
             if key:
                 params["apikey"] = key
             with lim:
-                try:
-                    r = sess.get(host, params=params, timeout=600)
-                except Exception as e:  # timeouts after retries: skip chunk, resume later
-                    log.error("%s %s %s: %s", api, span, a, e)
+                r = None
+                while True:
+                    try:
+                        r = sess.get(host, params=params, timeout=600)
+                    except Exception as e:  # timeouts after retries: skip chunk, resume later
+                        log.error("%s %s %s: %s", api, span, a, e)
+                        break
+                    if r.status_code != 429 or args.no_wait:
+                        break
+                    wait = min(int(r.headers.get("Retry-After", 900) or 900), 3700)
+                    log.warning("Open-Meteo quota: %s — waiting %d s", r.text[:100], wait)
+                    time.sleep(wait + 5)
+                if r is None:
                     continue
             if r.status_code == 400:
                 log.error("%s %s: %s", api, a.year, r.text[:300])

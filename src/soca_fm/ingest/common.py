@@ -87,13 +87,14 @@ def get_secret(name: str, required: bool = True) -> str | None:
 # --------------------------------------------------------------------------- #
 # HTTP
 # --------------------------------------------------------------------------- #
-def get_session(retries: int = 5, backoff: float = 1.5) -> requests.Session:
-    """requests.Session with retry/backoff on transient errors and 429."""
+def get_session(retries: int = 5, backoff: float = 1.5, retry_429: bool = True) -> requests.Session:
+    """requests.Session with retry/backoff on transient errors (and 429 unless
+    ``retry_429=False``, for APIs whose 429 means a long quota window)."""
     s = requests.Session()
     retry = Retry(
         total=retries,
         backoff_factor=backoff,
-        status_forcelist=(429, 500, 502, 503, 504),
+        status_forcelist=((429,) if retry_429 else ()) + (500, 502, 503, 504),
         allowed_methods=frozenset({"GET", "POST", "HEAD"}),
         respect_retry_after_header=True,
         raise_on_status=False,  # return the final response; callers check status

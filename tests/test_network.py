@@ -58,7 +58,7 @@ def test_sistat_and_eurostat():
 def test_open_meteo_archive_and_prevruns():
     pt = [p for p in geo.TOWNS if p.id == "ljubljana"]
     for api, a in [("archive", D(2024, 1, 1)), ("prevruns", D(2024, 6, 1))]:
-        p = open_meteo.build_params(api, pt, a, a, "temperature_2m", open_meteo.DEFAULT_MODELS[api], 1)
+        p = open_meteo.build_params(api, pt, a, a, "temperature_2m", open_meteo.DEFAULT_MODELS[api], [1])
         r = S.get("https://" + open_meteo.HOSTS[api], params=p, timeout=60)
         assert r.status_code == 200 and not open_meteo.parse(r.json(), pt, api).empty
 

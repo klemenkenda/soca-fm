@@ -96,3 +96,29 @@ Format: `D-<nnn> | date | area`, followed by **Decision**, **Context**, **Altern
 - **Finding:** the Windows driver has *CUDA system-memory fallback* enabled. Allocations of 213 GB "succeeded" on the 11 GB card, spilling into host RAM.
 - **Decision:** Use **FP16 autocast**, not bf16; Turing has no native bf16 even though torch reports `bf16_supported`. Keep per-run memory within physical VRAM by monitoring peak allocation, or disable "CUDA – Sysmem Fallback Policy" in the NVIDIA Control Panel for benchmark runs.
 - **Rationale:** Silent spill-over makes throughput numbers irreproducible and would distort the latency and cost metrics in SI-Bench (PROPOSAL §6).
+
+### D-014 | 2026-12-18 | data: Open-Meteo request budget
+- **Context:** The free tier allows about 600/min, 5k/h and 10k/day weighted calls. Weight ≈ locations × ⌈variables/10⌉ × ⌈days/14⌉. The first plan needed about 155k calls for previous runs alone: 32 points × 2 models × 7 variables × 8 lead days. It exhausted the hourly quota within minutes.
+- **Decision:**
+  - **Previous runs:** ECMWF IFS 0.25° only, 4 variables (T2m, precipitation, 10 m wind, shortwave radiation), lead days {1,2,3,5,7}.
+  - **ERA5-Land archive:** 10 core variables (weight 1).
+  - **Quota handling:** 429 responses make the downloader wait for the quota reset and continue. It does not abort.
+- **Rationale:**
+  - Leads 1–3 cover the 1–72 h AQ and hydro horizons; leads 5–7 cover the 10-day meteo horizon (PROPOSAL §2.1).
+  - ICON-EU duplicates information at lower skill and only runs to day 3–5.
+  - Bulk ERA5 belongs on the CDS route (D-009) once a CDS key is available.
+- **Consequences:** Open-Meteo collection spans several days. It is resumable at chunk level.
+
+### D-015 | 2026-12-18 | data: published research datasets
+- **Decision:** Add a `published` source for Zenodo and PANGAEA records with Slovenian time series. Downloads are md5-verified where the repository provides checksums. Per-dataset converters write the tidy schema.
+- **Core set:**
+  - groundwater levels at 53 Ljubljana piezometers (2015–2026);
+  - SLOCLIM v2 (daily 500 m P/Tmax/Tmin, 1950–2024), extracted at the standard point sets;
+  - Ljubljana building energy and a 900 kW PV plant;
+  - STREAM transformer loads (15 min);
+  - a household load;
+  - Telraam traffic for Ljubljana and Nova Gorica;
+  - hydropower inflow *scenarios*, kept separate as projections, not observations;
+  - Land Patch Samples (Šircelj, Kenda, Koprivec 2020; S2 temporal *features*, so evaluation labels rather than sequences).
+- **Excluded or optional:** CC-BY-NC data (Ashcroft rescued observations); the eo-learn EOPatches, which have no stated licence and total 375 GB.
+- **Data-quality note:** Telraam local timestamps in ISO format were initially parsed day-first. That silently dropped about 60% of the Ljubljana rows (34.6k vs. 85.6k), and it was fixed. Converters now detect ISO formats explicitly.
