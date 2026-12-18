@@ -117,8 +117,11 @@ def _ca_bundle(sess) -> str:
 def _session():
     import requests
     sess = get_session()
-    try:
-        sess.head(f"{BASE}/scalar", timeout=30)
+    if (CACHE_DIR / "nib_ca_bundle.pem").exists():
+        sess.verify = str(CACHE_DIR / "nib_ca_bundle.pem")
+        return sess
+    try:   # plain request: the session's retries would repeat the TLS failure for ~45 s
+        requests.head(f"{BASE}/scalar", timeout=30)
     except requests.exceptions.SSLError:
         sess.verify = _ca_bundle(sess)
     return sess
