@@ -10,8 +10,11 @@ archive  Validated DAILY archive (hidarhiv), CSV, whole history in one request:
 recent   HOURLY last ~30 days from the AMP pages (H<sifra>_t_30.html,
          G<sifra>_t_30.html). Run regularly (e.g. weekly) to fill the gap between
          the validated archive and today and to build a sub-daily archive.
-stations Current station metadata (coords, flood thresholds) from
-         https://www.arso.gov.si/xml/vode/hidro_podatki_zadnji.xml
+stations Station table: coords and flood thresholds of active stations from
+         https://www.arso.gov.si/xml/vode/hidro_podatki_zadnji.xml, other coords from
+         ARSO's INSPIRE downloads (ETRS89 lat/lon GML): surface stations by šifra,
+         groundwater stations by name (their INSPIRE ids differ from the archive's).
+         Also writes the coordinates into existing series metadata.
 
 Times on AMP pages are taken as CET (UTC+1, ARSO convention 'datum_cet').
 License: "Vir: ARSO".
@@ -37,6 +40,10 @@ AUTH = None
 HIDARHIV = "https://vode.arso.gov.si/hidarhiv"
 AMP = "https://www.arso.gov.si/vode/podatki"
 LATEST_XML = "https://www.arso.gov.si/xml/vode/hidro_podatki_zadnji.xml"
+INSPIRE = {  # INSPIRE ATOM downloads (EnvironmentalMonitoringFacility, EPSG:4258 lat lon)
+    "surface": "https://gis.arso.gov.si/related/atom/inspire/data/SI.ARSO.HIDR_MER_POV_VOD.zip",
+    "ground": "https://gis.arso.gov.si/related/atom/inspire/data/SI.ARSO.HID_MON_PODZ_VOD.zip",
+}
 KIND = {"surface": "pov_arhiv_tab.php", "ground": "pod_arhiv_tab.php"}
 VARS = {"vodostaj": "water_level_cm", "pretok": "discharge_m3s", "temp. vode": "water_temp_c",
         "temperatura vode": "water_temp_c", "nivo": "gw_level_m_asl"}
@@ -120,6 +127,87 @@ def latest_metadata(sess) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def _norm_name(s) -> str:
+    return "".join(str(s).lower().split())
+
+
+def inspire_stations(sess, kind: str) -> pd.DataFrame:
+    """localId, name, lat, lon of ARSO's INSPIRE monitoring facilities."""
+    import zipfile
+    r = sess.get(INSPIRE[kind], timeout=120)
+    r.raise_for_status()
+    save_raw(r.content, NAME, f"inspire_{kind}.zip")
+    rows = []
+    with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+        for n in z.namelist():
+            if not n.lower().endswith(".gml"):
+                continue
+            root = ET.fromstring(z.read(n))
+            for fac in root.iter():
+                if not fac.tag.endswith("EnvironmentalMonitoringFacility"):
+                    continue
+                rec = {}
+                for e in fac.iter():
+                    tag = e.tag.rsplit("}", 1)[-1]
+                    if tag == "localId" and "id" not in rec:
+                        rec["id"] = (e.text or "").strip()
+                    elif tag == "name" and "name" not in rec:
+                        rec["name"] = (e.text or "").strip()
+                    elif tag == "pos" and "lat" not in rec:
+                        lat, lon = (float(x) for x in e.text.split()[:2])   # EPSG:4258: lat lon
+                        rec["lat"], rec["lon"] = lat, lon
+                if rec.get("id") and "lat" in rec:
+                    rows.append(rec)
+    return pd.DataFrame(rows)
+
+
+def add_inspire_coords(sess, st: pd.DataFrame) -> pd.DataFrame:
+    """Fill missing lat/lon from INSPIRE: surface by šifra, groundwater by station name."""
+    st = st.copy()
+    st["coord_source"] = st["lat"].where(st["lat"].isna(), "hidro_podatki_zadnji") if "lat" in st else None
+    for kind in ("surface", "ground"):
+        try:
+            ins = inspire_stations(sess, kind)
+        except Exception as e:
+            log.warning("INSPIRE %s stations unavailable: %s", kind, e)
+            continue
+        if kind == "surface":
+            lut = {r.id: (r.lat, r.lon) for r in ins.itertuples()}
+            key = st["sifra"].astype(str)
+        else:   # "Podgorje (Pod -1/14)" vs archive "Podgorje (Pod-1/14)"
+            lut = {_norm_name(r.name.split(" - ")[0]): (r.lat, r.lon) for r in ins.itertuples()}
+            key = st["station_name"].map(_norm_name)
+        miss = (st["kind"] == kind) & st["lat"].isna()
+        hit = miss & key.isin(lut.keys())
+        st.loc[hit, "lat"] = [lut[k][0] for k in key[hit]]
+        st.loc[hit, "lon"] = [lut[k][1] for k in key[hit]]
+        st.loc[hit, "coord_source"] = "inspire" if kind == "surface" else "inspire (name match)"
+        log.info("INSPIRE %s: %d facilities, filled %d of %d missing coordinates",
+                 kind, len(ins), int(hit.sum()), int(miss.sum()))
+    return st
+
+
+def update_series_coords(st: pd.DataFrame) -> int:
+    """Write station coordinates into existing series metadata (no data download)."""
+    import json
+    from .common import source_dir
+    path = source_dir(NAME) / "series.jsonl"
+    if not path.exists():
+        return 0
+    lut = {str(r.sifra): (float(r.lat), float(r.lon), r.coord_source)
+           for r in st.dropna(subset=["lat", "lon"]).itertuples()}
+    recs = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        m = json.loads(line)
+        c = lut.get(str(m.get("station_id")))
+        if c:
+            recs.append({"series_id": m["series_id"], "lat": c[0], "lon": c[1], "coord_source": c[2]})
+    write_series_meta(NAME, recs)
+    return len(recs)
+
+
 # --------------------------------------------------------------------------- #
 def add_arguments(p):
     p.add_argument("--mode", default="archive", choices=["archive", "recent", "stations"])
@@ -141,6 +229,8 @@ def _station_table(sess, kinds, refresh=False) -> pd.DataFrame:
         meta = latest_metadata(sess).rename(columns={"wgs84_dolzina": "lon", "wgs84_sirina": "lat"})
         keep = [c for c in ("sifra", "lon", "lat", "kota_0", "reka", "merilno_mesto") if c in meta]
         st = st.merge(meta[keep], on="sifra", how="left")
+        st["lat"], st["lon"] = pd.to_numeric(st["lat"], errors="coerce"), pd.to_numeric(st["lon"], errors="coerce")
+        st = add_inspire_coords(sess, st)
         st.to_csv(path, index=False)
     return st[st["kind"].isin(kinds)]
 
@@ -150,7 +240,13 @@ def run(args):
     kinds = args.kinds.split(",")
     st = _station_table(sess, kinds, refresh=(args.mode == "stations"))
     if args.mode == "stations":
-        print(st.to_string())
+        n = update_series_coords(st)
+        have = st["lat"].notna()
+        log.info("stations: %d of %d with coordinates (%s); %d series updated", int(have.sum()), len(st),
+                 st.loc[have, "coord_source"].value_counts().to_dict(), n)
+        for kind in ("surface", "ground"):
+            m = st[(st["kind"] == kind) & ~have]
+            log.info("%s stations still without coordinates: %d", kind, len(m))
         return
     if args.stations != "all":
         st = st[st["sifra"].isin(args.stations.split(","))]
