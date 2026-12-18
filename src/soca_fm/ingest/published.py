@@ -126,12 +126,17 @@ def _md5(path) -> str:
 def add_arguments(p):
     p.add_argument("--datasets", default="core", help="core | all | comma-separated keys")
     p.add_argument("--list", action="store_true", help="list datasets and their files/sizes")
+    p.add_argument("--convert", action="store_true", help="convert downloaded files to tidy series (no download)")
 
 
 def run(args):
     sess = get_session()
-    keys = ([k for k, d in DATASETS.items() if d["core"]] if args.datasets == "core" else
+    keys0 = ([k for k, d in DATASETS.items() if d["core"]] if args.datasets == "core" else
             list(DATASETS) if args.datasets == "all" else args.datasets.split(","))
+    keys = keys0
+    if args.convert:
+        convert(keys)
+        return
     for key in keys:
         ds = DATASETS[key]
         try:
@@ -155,6 +160,194 @@ def run(args):
                 download(sess, f, d / f["name"].replace("/", "_"))
             except Exception as e:
                 log.error("%s/%s: %s", key, f["name"], e)
-        write_series_meta(NAME, [{"series_id": f"published:{key}", "dataset": key, "repo": ds["repo"],
-                                  "record": ds.get("id"), "licence": ds["lic"], "description": ds["note"],
-                                  "files": [f["name"] for f in files]}])
+        _write_dataset_meta(key, ds, files)
+
+
+def _write_dataset_meta(key, ds, files):
+    import json
+    p = source_dir(NAME) / "datasets.jsonl"
+    recs = {}
+    if p.exists():
+        for line in p.read_text(encoding="utf-8").splitlines():
+            r = json.loads(line)
+            recs[r["dataset"]] = r
+    recs[key] = {"dataset": key, "repo": ds["repo"], "record": ds.get("id"), "licence": ds["lic"],
+                 "description": ds["note"], "files": [f["name"] for f in files]}
+    p.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in recs.values()) + "\n", encoding="utf-8")
+
+
+# --------------------------------------------------------------------------- #
+# Converters: raw files → tidy frames (series_id, timestamp, value[, quality_flag])
+# --------------------------------------------------------------------------- #
+import io as _io
+import re as _re
+import zipfile as _zip
+
+import pandas as _pd
+
+from .common import save_frame as _save, source_dir as _sdir
+
+
+def _slug(s) -> str:
+    return _re.sub(r"[^0-9a-zA-Zčšžćđ]+", "_", str(s).strip().lower()).strip("_")
+
+
+def _local(ts: _pd.Series, fmt: str | None = None) -> _pd.Series:
+    t = _pd.to_datetime(ts, format=fmt, dayfirst=fmt is None, errors="coerce")
+    return t.dt.tz_localize("Europe/Ljubljana", ambiguous="NaT", nonexistent="NaT").dt.tz_convert("UTC")
+
+
+def conv_gw_ljubljana(d):
+    frames, meta = [], []
+    with _zip.ZipFile(d / "data.zip") as z:
+        for n in z.namelist():
+            if not n.endswith(".xlsx") or "groundwater-level" not in n:
+                continue
+            area, site = _re.match(r".*/(lj\w+?)_(.+?)_groundwater-level", n).groups()
+            df = _pd.read_excel(_io.BytesIO(z.read(n)))
+            col = next(c for c in df.columns if str(c).strip().lower() == "groundwater level")
+            sid = f"published:gw_ljubljana:{area}:{_slug(site)}:gw_level_m_asl"
+            frames.append(_pd.DataFrame({"series_id": sid,
+                                         "timestamp": _pd.to_datetime(df["date"], format="%d.%m.%Y %H:%M:%S", errors="coerce"),
+                                         "value": df[col]}))
+            meta.append({"series_id": sid, "domain": "hydro", "dataset": "gw_ljubljana", "aquifer": area,
+                         "site": site, "unit": "m a.s.l.", "freq": "1D", "licence": "CC-BY-4.0"})
+    return _pd.concat(frames), meta
+
+
+def conv_energy_ljubljana(d):
+    e = _pd.read_csv(d / "Energy data.csv")
+    e["series_id"] = ("published:energy_ljubljana:" + e["LOCATION"].map(_slug) + ":" + e["ENERGY_SOURCE"].map(_slug)
+                      + ":" + e["MEASURE"].map(_slug))
+    out = _pd.DataFrame({"series_id": e["series_id"], "timestamp": _local(e["TIMESTAMP"], "%d.%m.%Y %H:%M"),
+                         "value": e["VALUE"]})
+    pv = _pd.read_excel(d / "Solar Plant.xlsx")
+    out = _pd.concat([out, _pd.DataFrame({"series_id": "published:energy_ljubljana:pv_plant_900kw:energy_kwh",
+                                          "timestamp": _local(pv["timestamp"]), "value": pv.iloc[:, 1]})])
+    units = e.drop_duplicates("series_id").set_index("series_id")["UNIT_OF_MEASURE"].to_dict()
+    meta = [{"series_id": s, "domain": "energy", "dataset": "energy_ljubljana", "unit": units.get(s, "kWh"),
+             "freq": "1h", "licence": "CC-BY-4.0", "time_note": "local time → UTC (hour label as published)"}
+            for s in out["series_id"].unique()]
+    return out, meta
+
+
+def conv_stream_transformers(d):
+    frames = []
+    for pq in ("P", "Q"):
+        w = _pd.read_csv(d / f"control_measurements_{pq}_2025.csv")
+        long = w.melt(id_vars="timestamp", var_name="tr", value_name="value")
+        long["series_id"] = f"published:stream:" + long["tr"] + f":{pq}"
+        long["timestamp"] = _pd.to_datetime(long["timestamp"], utc=True)
+        frames.append(long[["series_id", "timestamp", "value"]])
+    out = _pd.concat(frames)
+    meta = [{"series_id": s, "domain": "energy", "dataset": "stream_transformers", "transformer": s.split(":")[2],
+             "variable": "active power" if s.endswith(":P") else "reactive power", "freq": "15min",
+             "licence": "CC-BY-4.0"} for s in out["series_id"].unique()]
+    return out, meta
+
+
+def conv_household_load(d):
+    frames = []
+    with _zip.ZipFile(d / "Electricity_Consumption_dataset.zip") as z:
+        for n in z.namelist():
+            if n.endswith(".csv"):
+                df = _pd.read_csv(_io.BytesIO(z.read(n)))
+                frames.append(_pd.DataFrame({"series_id": "published:household_load:h1:energy_a_plus_kwh",
+                                             "timestamp": _pd.to_datetime(df["Timestamp"], utc=True),
+                                             "value": df["Energy_A_plus"]}))
+    return _pd.concat(frames), [{"series_id": "published:household_load:h1:energy_a_plus_kwh", "domain": "energy",
+                                 "dataset": "household_load", "unit": "kWh", "freq": "15min", "licence": "CC-BY-4.0"}]
+
+
+_TELRAAM_COLS = {"Pedestrian Total": "pedestrian", "Bike Total": "bike", "Car Total": "car",
+                 "Large vehicle Total": "large_vehicle", "Speed V85 km/h": "speed_v85_kmh"}
+
+
+def _telraam(zpath, key, time_col_options):
+    frames, meta = [], []
+    with _zip.ZipFile(zpath) as z:
+        for n in z.namelist():
+            if not n.endswith(".csv") or "/." in n:
+                continue
+            df = _pd.read_csv(_io.BytesIO(z.read(n)))
+            tcol = next((c for c in time_col_options if c in df.columns), None)
+            if tcol is None or "Segment ID" not in df.columns and "Segment Id" not in df.columns:
+                continue
+            seg = str(df.get("Segment ID", df.get("Segment Id")).iloc[0])
+            ts = _local(df[tcol])
+            for c, v in _TELRAAM_COLS.items():
+                if c in df.columns:
+                    sid = f"published:{key}:{seg}:{v}"
+                    frames.append(_pd.DataFrame({"series_id": sid, "timestamp": ts, "value": df[c],
+                                                 "quality_flag": df["Uptime"].astype(str) if "Uptime" in df else None}))
+                    meta.append({"series_id": sid, "domain": "mobility", "dataset": key, "segment": seg,
+                                 "street": df["Street"].iloc[0] if "Street" in df else None,
+                                 "city": df["City"].iloc[0] if "City" in df else None,
+                                 "variable": v, "licence": "CC-BY-4.0", "quality_flag": "Telraam uptime"})
+    out = _pd.concat(frames).drop_duplicates(["series_id", "timestamp"])
+    return out, list({m["series_id"]: m for m in meta}.values())
+
+
+def conv_telraam_ljubljana(d):
+    return _telraam(next(d.glob("*.zip")), "telraam_ljubljana", ["Date"])
+
+
+def conv_telraam_nova_gorica(d):
+    return _telraam(next(d.glob("*.zip")), "telraam_nova_gorica", ["Date and Time (Local)"])
+
+
+def conv_hydro_inflows(d):
+    df = _pd.read_parquet(d / "aggregate_hydropower_inflows.pq")
+    df = df[df["country"].isin(["Slovenia", "SI"])]
+    df["series_id"] = "published:hydro_inflows:si:" + df["rcp"] + ":" + df["model"].map(_slug)
+    out = _pd.DataFrame({"series_id": df["series_id"], "timestamp": _pd.to_datetime(df["DateTime"]), "value": df["value"]})
+    meta = [{"series_id": s, "domain": "energy", "dataset": "hydro_inflows", "unit": "MWh/day", "freq": "1D",
+             "kind": "climate scenario projection (not observation)", "licence": "CC-BY-4.0"}
+            for s in out["series_id"].unique()]
+    return out, meta
+
+
+def conv_sloclim_v2(d, points="towns,regions,grid:0.1"):
+    """Extract SLOCLIM daily grids at the standard point sets (nearest 500 m cell)."""
+    import xarray as xr
+
+    from .geo import resolve_points
+    pts = resolve_points(points)
+    frames, meta = [], []
+    for f in sorted(d.glob("sloclim_v2_*.nc")):
+        if f.name.endswith("_unc.nc"):
+            continue
+        var = f.stem.replace("sloclim_v2_", "")
+        ds = xr.open_dataset(f, chunks={})
+        dv = next(v for v in ds.data_vars if ds[v].ndim == 3)
+        latn = next(c for c in ds.coords if c.lower().startswith("lat"))
+        lonn = next(c for c in ds.coords if c.lower().startswith("lon"))
+        sel = ds[dv].sel({latn: xr.DataArray([p.lat for p in pts], dims="pt"),
+                          lonn: xr.DataArray([p.lon for p in pts], dims="pt")}, method="nearest").load()
+        tname = next(c for c in sel.dims if c != "pt")
+        for i, p in enumerate(pts):
+            sid = f"published:sloclim_v2:{p.id}:{var}"
+            frames.append(_pd.DataFrame({"series_id": sid, "timestamp": _pd.to_datetime(sel[tname].values),
+                                         "value": sel.isel(pt=i).values}))
+            meta.append({"series_id": sid, "domain": "meteo", "dataset": "sloclim_v2", "point_id": p.id,
+                         "point_name": p.name, "lat": p.lat, "lon": p.lon, "variable": var,
+                         "unit": str(ds[dv].attrs.get("units", "")), "freq": "1D", "licence": "CC-BY-4.0"})
+    return _pd.concat(frames), meta
+
+
+CONVERTERS = {k[5:]: v for k, v in dict(globals()).items() if k.startswith("conv_")}
+
+
+def convert(keys):
+    for key in keys:
+        fn = CONVERTERS.get(key)
+        d = _sdir(NAME) / "files" / key
+        if fn is None or not d.exists():
+            continue
+        try:
+            df, meta = fn(d)
+        except Exception as e:
+            log.error("convert %s: %s", key, e)
+            continue
+        _save(df, NAME, key)
+        write_series_meta(NAME, meta)
