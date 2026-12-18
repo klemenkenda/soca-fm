@@ -114,7 +114,7 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 | School holidays | `calendar --school` | school holidays, with the east/west winter-break split | 2019→ | – | ✅ |
 | **DRSI traffic: PLDP** | `traffic --what pldp` | annual average daily traffic per counting site × 9 vehicle classes (~980 sites) | annual, CSV 2018→ (xls 1997–2017 stored raw) | – | ✅ |
 | DRSI bicycle counters | `traffic --what bikes` | daily cyclists at ~36 sites | daily, 2025 | – | ✅ |
-| **NAP real-time traffic counters** | `traffic --what nap --loop-minutes 15` | vehicles/h, speed, gap, occupancy per lane, all DARS/DRSI counters | 5-min live only: **we build the archive** | NAP_USERNAME/PASSWORD (free registration at nap.si) | 🧪 |
+| **NAP real-time traffic counters** | `traffic --what nap --loop-minutes 15` | vehicles/h, speed, gap, occupancy per lane, all DARS/DRSI counters | 5-min live only: **we build the archive** | NAP account (nap.si/en/registration) + per-dataset permission; OAuth2 bearer token | 🧪 poller running on sentinel, waiting for permission |
 | SiStat motorway traffic | `sistat --tables 2284803S,2284804S` | monthly vehicles per motorway counting place | 2022→ | – | ✅ |
 | SiStat mortality / natality | `sistat --tables 05L1018S,05J1031S` | **daily** deaths and births | 2000→ | – | ✅ |
 | SiStat tourism, industry, CPI, employment, retail, construction | `sistat` (default table set) | monthly, national / regional / municipal | 2000s→ | – | ✅ |
@@ -200,7 +200,8 @@ Snapshot **12-18 03:16** (downloads still running for ECMWF, Open-Meteo, MODIS, 
 | `CDSAPI_KEY` | ✅ working. Test requests succeeded for all 8 CDS/ADS/EWDS datasets; lanes `cds_points`, `cds_floods`, `cds_cams` running |
 | `CDSE_CLIENT_ID/SECRET` | ✅ new OAuth client works; `cdse` lane running (S2 NDVI, S1 VV, S5P NO₂/CO × 12 NUTS3 × 2015/17/18→) |
 | `EARTHDATA_USERNAME/TOKEN` | present (not yet used) |
-| `ENTSOE_TOKEN`, CMEMS, NAP | ⏳ pending registration / approval |
+| `NAP_USERNAME/PASSWORD` | ✅ login works (OAuth2 token). Permission requested 12-18 for 34 datasets (counters ×4, FCD ×3, travel times, events, roadworks, road weather ×7, parking, EV charging status, SIRI, border delays, AlertC/road network tables); **awaiting NAP approval**. 15-min poller already running: it logs 401 until approval, then archives automatically (`data/logs/nap_poller.log`) |
+| `ENTSOE_TOKEN`, CMEMS | ⏳ pending registration / approval |
 
 Notes:
 - The CAMS EU forecast requests are split into 8-day chunks, because ADS limits a request to 5,000 fields (days × variables × lead hours).
