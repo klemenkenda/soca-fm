@@ -187,3 +187,14 @@ def test_series_store_invalid_flags(tmp_path, monkeypatch):
     df = ss.Store().read("eea", "a")
     assert df["value"].isna().tolist() == [False, True, False, True]
     assert ss.Store().info("eea", "a")[3] == 3.0   # latest valid value
+
+
+def test_gurs_tiles_area_and_layers():
+    from soca_fm.dashboard import tiles
+    assert tiles.in_slovenia(9, 276, 181)          # Ljubljana area
+    assert not tiles.in_slovenia(9, 10, 10)         # far away: not proxied
+    assert tiles.layer_for("gurs-topo", 8).endswith("DPK1000")
+    assert tiles.layer_for("gurs-topo", 14).endswith("DTK50")
+    assert tiles.layer_for("other", 10) is None
+    w, s, e, n = tiles._tile_bounds(0, 0, 0)
+    assert round(e) == 20037508 and round(n) == 20037508

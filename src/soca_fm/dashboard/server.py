@@ -50,11 +50,11 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):  # quieter access log
         log.debug("%s %s", self.address_string(), fmt % args)
 
-    def _send(self, code: int, body: bytes, ctype: str):
+    def _send(self, code: int, body: bytes, ctype: str, cache: str = "no-store"):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
         self.end_headers()
         self.wfile.write(body)
 
@@ -70,6 +70,18 @@ class Handler(BaseHTTPRequestHandler):
                             "scanning": bool(inv and inv.scanning), "scan_progress": inv.progress if inv else "",
                             "live": live_status(),
                             "progress": State.planner.snapshot if State.planner else None, "server_time": time.strftime("%Y-%m-%dT%H:%M:%S")})
+            elif path.startswith("/tiles/"):   # /tiles/<map>/<z>/<x>/<y>.jpg — GURS background, cached
+                from . import tiles
+                parts = path[len("/tiles/"):].split("/")
+                try:
+                    name, z, x, y = parts[0], int(parts[1]), int(parts[2]), int(parts[3].split(".")[0])
+                except (IndexError, ValueError):
+                    self._send(404, b"", "text/plain"); return
+                body = tiles.tile(name, z, x, y)
+                if body is None:
+                    self._send(404, b"", "text/plain")
+                else:
+                    self._send(200, body, "image/jpeg", "public, max-age=2592000")
             elif path.startswith("/api/sensors/"):
                 from urllib.parse import parse_qs, urlparse
                 q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
@@ -217,6 +229,8 @@ def main(argv=None):
         threading.Thread(target=scanner, args=(a.scan_minutes,), daemon=True).start()
         threading.Thread(target=planner, daemon=True).start()
         threading.Thread(target=store_keeper, daemon=True).start()
+        from . import tiles
+        threading.Thread(target=tiles.prefetch, daemon=True).start()
     servers = []
     if a.https_port:
         from ..ingest.common import DATA_DIR

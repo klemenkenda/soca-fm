@@ -109,3 +109,4 @@ main.mapwrap { position: relative; min-width: 0; max-width: none; margin: 0; pad
 .live-toggle input { accent-color: var(--violet); margin: 0; }
 .side-actions { flex-wrap: wrap; row-gap: 6px; }
 .side-actions .live-toggle .muted { margin-left: 0; }
+:root[data-theme="dark"].tiles-gurs .leaflet-tile-pane { filter: brightness(.62) contrast(1.1) saturate(.85); }
