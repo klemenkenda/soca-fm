@@ -63,14 +63,52 @@ function visible(s) {
   return s.leaves.some((l) => S.checked.has(leafKey(s, l)));
 }
 
+// sites at exactly the same place are spread on a ring around it, with legs to the true point
+function stackOffsets(n) {
+  if (n <= 12) {   // one ring
+    const r = Math.max(16, 6 + n * 3.2);
+    return [...Array(n)].map((_, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [r * Math.cos(a), r * Math.sin(a)]; });
+  }
+  return [...Array(n)].map((_, i) => {   // many: spiral
+    const a = i * 0.9 + 0.5, r = 14 + 4.2 * a;
+    return [r * Math.cos(a), r * Math.sin(a)];
+  });
+}
+function layoutStacks() {
+  for (const st of S.stacks || []) {
+    const c = map.latLngToLayerPoint(st.center);
+    stackOffsets(st.ids.length).forEach(([dx, dy], i) => {
+      const ll = map.layerPointToLatLng(L.point(c.x + dx, c.y + dy));
+      S.markers[st.ids[i]]?.setLatLng(ll);
+      st.legs[i].setLatLngs([st.center, ll]);
+    });
+  }
+}
+map.on("zoomend", layoutStacks);
+
 function drawMap() {
   layer.clearLayers();
   S.markers = {};
+  S.stacks = [];
   let onMap = 0;
   const nomap = [];
+  const shown = [], at = new Map();
   for (const s of S.sites) {
     if (!visible(s)) continue;
     if (s.lat == null || s.lon == null) { nomap.push(s); continue; }
+    shown.push(s);
+    const k = s.lat.toFixed(5) + "," + s.lon.toFixed(5);
+    at.set(k, (at.get(k) || []).concat(s.id));
+  }
+  const legColor = theme() === "light" ? "#475569" : "#cbd5e1";
+  for (const ids of at.values()) {   // legs and centre dots first, so markers draw on top
+    if (ids.length < 2) continue;
+    const s0 = S.byId[ids[0]], center = L.latLng(s0.lat, s0.lon);
+    const legs = ids.map(() => L.polyline([center, center], { renderer, weight: 1, color: legColor, opacity: 0.55, interactive: false }).addTo(layer));
+    L.circleMarker(center, { renderer, radius: 2.5, weight: 0, fillColor: legColor, fillOpacity: 0.9, interactive: false }).addTo(layer);
+    S.stacks.push({ center, ids, legs });
+  }
+  for (const s of shown) {
     const m = L.circleMarker([s.lat, s.lon], markerStyle(s, S.site?.id === s.id));
     m.bindTooltip(`<b>${esc(s.name)}</b><br><span style="opacity:.7">${esc(s.sources.join(" + "))} · ${s.n} series${s.approx ? " · approximate position" : ""}</span>`,
                   { className: "site-tip", direction: "top", offset: [0, -6] });
@@ -79,6 +117,7 @@ function drawMap() {
     S.markers[s.id] = m;
     onMap++;
   }
+  layoutStacks();
   $("#shown").textContent = `${fmtInt(onMap)} on map`;
   const ul = $("#nomap"); ul.textContent = "";
   nomap.sort((a, b) => a.source.localeCompare(b.source) || a.name.localeCompare(b.name)).slice(0, 400).forEach((s) => {
