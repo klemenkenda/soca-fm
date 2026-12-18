@@ -41,7 +41,9 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 | 12-18 02:43 | Published datasets converted to the tidy schema (groundwater, building energy, transformers, household, Telraam ×2, hydro inflows) |
 | 12-18 02:45 | Open-Meteo hit the free hourly quota; requests slimmed (D-014) and the downloader now waits for quota reset |
 | 12-18 02:47 | New sources: **police traffic accidents** (daily, 2009→) and **E-OBS** 0.1° gridded observations |
-| *next* | Monitor lanes → SLOCLIM/E-OBS extraction → inventory (§9) → final report |
+| 12-18 03:00 | ECMWF parallelised (8 workers, ~3.5 h for 2023→now); MODIS parallelised; SLOCLIM extracted (792 series, 21.7 M rows) |
+| 12-18 03:16 | **First inventory: 6,927 series, 81.8 M rows, 48 GB** (§9, `docs/INVENTORY.md`) |
+| *next* | Let long lanes finish (ECMWF, Open-Meteo, MODIS, ARSO sub-daily); re-run `inventory`; add credentials (§10) for CDS / CDSE / ENTSO-E |
 
 ---
 
@@ -160,21 +162,24 @@ Downloaded from Zenodo / PANGAEA with checksum verification, then converted with
 
 *Full table: `docs/INVENTORY.md` (regenerate with `python -m soca_fm.ingest inventory` on sentinel).*
 
-Snapshot 12-18 02:44 (downloads in progress):
+Snapshot **12-18 03:16** (downloads still running for ECMWF, Open-Meteo, MODIS, ARSO meteo sub-daily, E-OBS, stats):
 
-| Source | Files | Size | State |
-|---|---|---|---|
-| arso_hydro | 1,420 | 108 MB | archive done; recent mode running |
-| arso_meteo | 2,295 | 6 MB | running (daily network, then 30/10-min) |
-| eea_aq | 549 | 304 MB | ✅ done (Airbase + E1a + E2a, hourly + daily) |
-| energy_charts / sistat / eurostat / calendar | 127+ | 5 MB | running |
-| nasa_power | 33 | 26 MB | ✅ done |
-| modis_ornl | – | – | restarted after ORNL 503s |
-| open_meteo | – | – | waiting for quota reset (D-014) |
-| ecmwf_opendata | growing | ~40 kB/run | running with 8 parallel workers (~3 runs/min, ~7 h for 2023→2026) |
-| published | 54 | 21 GB | ✅ downloaded; converted |
-| police_accidents | 18 years | small | ✅ done |
-| eobs | – | ~95 GB raw | started |
+| Source | Series | Rows | Span | Size | State |
+|---|---:|---:|---|---:|---|
+| arso_hydro | 3,248 | 15.5 M | 1900 → 2026-12-17 | 109 MB | archive ✅; hourly `recent` ✅ (weekly) |
+| arso_meteo | 472 | 5.8 M | 1948 → 2026-12-17 | 22 MB | daily network running, then 30/10-min |
+| arso_live | 641 | 14 k | last 7 days | 2 MB | snapshot |
+| eea_aq | 182 | 11.8 M | 1996 → 2026-12-18 | 304 MB | ✅ |
+| energy_charts | 22 | 2.0 M | 2015 → 2026-12-17 | 9 MB | ✅ (price chunks finishing) |
+| nasa_power | 384 | 6.4 M | 1981 → 2026-12-17 | 26 MB | ✅ |
+| eobs | 355 | 9.9 M | 1950 → 2026-06 | 22 GB (raw NetCDF) | 5 of 8 variables |
+| open_meteo | 100 | 2.1 M | 2024-02 → | 3 MB | prevruns running (quota-paced) |
+| ecmwf_opendata | 360 | 0.8 M | 2023-01 → 2023-05 | 5 MB | running, ~6 runs/min |
+| modis_ornl | 1 | 830 | | | restarted with 4 workers (ORNL ~5 s/request → ~1 day) |
+| police_accidents | 64 | 0.4 M | 2009 → 2026-06 | 25 MB | ✅ |
+| published | 1,090 | 27.0 M | 1950 → 2071 (scenarios) | 25 GB | ✅ downloaded and converted |
+| calendar | 8 | 82 k | 1990 → 2028 | | ✅ |
+| **total** | **6,927** | **81.8 M** | | **48 GB** | |
 
 ## 10. Credentials needed (put in `configs/secrets.env` on sentinel)
 
