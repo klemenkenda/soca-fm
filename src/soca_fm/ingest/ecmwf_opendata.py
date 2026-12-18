@@ -21,6 +21,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
+import threading
 import re
 import time
 
@@ -151,58 +152,80 @@ def add_arguments(p):
     p.add_argument("--params", default=DEFAULT_PARAMS)
     p.add_argument("--steps", default=DEFAULT_STEPS)
     p.add_argument("--keep-grib", action="store_true", help="also keep raw global GRIB2 fields")
+    p.add_argument("--workers", type=int, default=6, help="runs fetched in parallel (S3 handles it; SlowDown → backoff)")
     p.add_argument("--force", action="store_true")
 
 
+_GRIB_LOCK = threading.Lock()  # ecCodes decoding is serialised (cheap) to stay thread-safe
+_TLS = threading.local()
+
+
+def _session():
+    if not hasattr(_TLS, "sess"):
+        _TLS.sess = get_session()
+    return _TLS.sess
+
+
+def process_run(day: dt.date, hour: int, args, params, steps, lim) -> None:
+    sess = _session()
+    name = f"run_{day:%Y%m%d}{hour:02d}"
+    if already_done(NAME, name) and not args.force:
+        return
+    try:
+        model = detect_model_path(sess, lim, day, hour, args.model)
+    except Exception as e:
+        log.error("run %s %02dz: listing failed (%s)", day, hour, e)
+        return
+    if model is None:
+        log.warning("run %s %02dz: no IFS data in bucket", day, hour)
+        return
+    pref = run_prefix(day, hour, model, args.stream)
+    parts, n_err = [], 0
+    for step in steps:
+        stem = file_stem(day, hour, step, args.stream)
+        try:
+            ri = get(sess, lim, f"{BUCKET}/{pref}{stem}.index")
+            if ri.status_code in (403, 404):
+                continue  # step not produced for this run/model
+            ri.raise_for_status()
+            sel = [e for e in parse_index(ri.text) if e.get("param") in params]
+            if not sel:
+                continue
+            blob = fetch_fields(sess, lim, f"{BUCKET}/{pref}{stem}.grib2", sel)
+            if args.keep_grib:
+                d = source_dir(NAME) / "files" / name / model.replace("/", "_")
+                d.mkdir(parents=True, exist_ok=True)
+                (d / f"{stem}.grib2").write_bytes(blob)
+            with _GRIB_LOCK:
+                parts.append(crop_grib(blob))
+        except Exception as e:
+            n_err += 1
+            log.error("run %s %02dz step %s: %s", day, hour, step, e)
+    if not parts or n_err:
+        log.warning("run %s %02dz: %d steps ok, %d errors — not marked done", day, hour, len(parts), n_err)
+        if not parts:
+            return
+    df = pd.concat(parts, ignore_index=True)
+    df["series_id"] = ("ecmwf:" + df["lat"].map("{:.2f}".format) + "_" + df["lon"].map("{:.2f}".format)
+                       + ":" + df["param"])
+    df["model"] = model
+    save_frame(df[["series_id", "timestamp", "value", "issue_time", "lat", "lon", "param", "units", "model"]],
+               NAME, name if not n_err else name + "_partial")
+    log.info("run %s %02dz (%s): %d steps, %d rows", day, hour, model, len(parts), len(df))
+
+
 def run(args):
-    sess, lim = get_session(), RateLimiter(0.4)
+    from concurrent.futures import ThreadPoolExecutor
+
+    lim = RateLimiter(0.05)
     start, end = parse_date(args.start), parse_date(args.end, yesterday())
     params = set(args.params.split(","))
     steps = [int(s) for s in args.steps.split(",")]
+    jobs = []
     day = start
     while day <= end:
-        for hour in [int(h) for h in args.hours.split(",")]:
-            name = f"run_{day:%Y%m%d}{hour:02d}"
-            if already_done(NAME, name) and not args.force:
-                continue
-            try:
-                model = detect_model_path(sess, lim, day, hour, args.model)
-            except Exception as e:
-                log.error("run %s %02dz: listing failed (%s)", day, hour, e)
-                continue
-            if model is None:
-                log.warning("run %s %02dz: no IFS data in bucket", day, hour)
-                continue
-            pref = run_prefix(day, hour, model, args.stream)
-            parts, n_err = [], 0
-            for step in steps:
-                stem = file_stem(day, hour, step, args.stream)
-                try:
-                    ri = get(sess, lim, f"{BUCKET}/{pref}{stem}.index")
-                    if ri.status_code in (403, 404):
-                        continue  # step not produced for this run/model
-                    ri.raise_for_status()
-                    sel = [e for e in parse_index(ri.text) if e.get("param") in params]
-                    if not sel:
-                        continue
-                    blob = fetch_fields(sess, lim, f"{BUCKET}/{pref}{stem}.grib2", sel)
-                    if args.keep_grib:
-                        d = source_dir(NAME) / "files" / name / model.replace("/", "_")
-                        d.mkdir(parents=True, exist_ok=True)
-                        (d / f"{stem}.grib2").write_bytes(blob)
-                    parts.append(crop_grib(blob))
-                except Exception as e:
-                    n_err += 1
-                    log.error("run %s %02dz step %s: %s", day, hour, step, e)
-            if not parts or n_err:
-                log.warning("run %s %02dz: %d steps ok, %d errors — not marked done", day, hour, len(parts), n_err)
-                if not parts:
-                    continue
-            df = pd.concat(parts, ignore_index=True)
-            df["series_id"] = ("ecmwf:" + df["lat"].map("{:.2f}".format) + "_" + df["lon"].map("{:.2f}".format)
-                               + ":" + df["param"])
-            df["model"] = model
-            save_frame(df[["series_id", "timestamp", "value", "issue_time", "lat", "lon", "param", "units", "model"]],
-                       NAME, name if not n_err else name + "_partial")
-            log.info("run %s %02dz (%s): %d steps, %d rows", day, hour, model, len(parts), len(df))
+        jobs += [(day, int(h)) for h in args.hours.split(",")]
         day += dt.timedelta(days=1)
+    with ThreadPoolExecutor(max_workers=args.workers) as ex:
+        for f in [ex.submit(process_run, d, h, args, params, steps, lim) for d, h in jobs]:
+            f.result()
