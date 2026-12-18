@@ -120,6 +120,8 @@ def to_tidy(nc_path, prod) -> tuple[pd.DataFrame, list[dict]]:
 
 def run(args):
     import copernicusmarine as cm  # optional dependency
+    import time
+    logging.Formatter.converter = time.localtime   # the toolbox switches all log times to UTC
     user = get_secret("COPERNICUSMARINE_SERVICE_USERNAME", required=False)
     pwd = get_secret("COPERNICUSMARINE_SERVICE_PASSWORD", required=False)
     out = source_dir(NAME) / "files"
