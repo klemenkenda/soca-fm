@@ -193,11 +193,19 @@ Snapshot **12-18 03:16** (downloads still running for ECMWF, Open-Meteo, MODIS, 
 | `NAP_USERNAME` / `NAP_PASSWORD` | nap.si B2B registration | live traffic counters |
 | `OPEN_METEO_API_KEY` (optional) | open-meteo.com paid plan | commercial use of Open-Meteo; removes the quota bottleneck |
 
-**State on sentinel (12-18):**
-- `configs/secrets.env` exists (gitignored).
-- `EARTHDATA_USERNAME/TOKEN` were copied from `wheat-detector/.env` and work.
-- `CDSE_CLIENT_ID/SECRET` from the same file are **rejected (401 invalid_client)**: the client was probably deleted or expired, so a new OAuth client is needed.
-- There is **no CDS/ADS key** on sentinel: `CDSAPI_KEY` is the single most valuable credential to add.
+**State on sentinel (12-18 11:55):**
+
+| Credential | State |
+|---|---|
+| `CDSAPI_KEY` | ✅ working. Test requests succeeded for all 8 CDS/ADS/EWDS datasets; lanes `cds_points`, `cds_floods`, `cds_cams` running |
+| `CDSE_CLIENT_ID/SECRET` | ✅ new OAuth client works; `cdse` lane running (S2 NDVI, S1 VV, S5P NO₂/CO × 12 NUTS3 × 2015/17/18→) |
+| `EARTHDATA_USERNAME/TOKEN` | present (not yet used) |
+| `ENTSOE_TOKEN`, CMEMS, NAP | ⏳ pending registration / approval |
+
+Notes:
+- The CAMS EU forecast requests are split into 8-day chunks, because ADS limits a request to 5,000 fields (days × variables × lead hours).
+- GloFAS uses the renamed EWDS fields (`year/month/day`, `timespan`, `average_river_discharge_in_the_last_24_hours`).
+- Over SSH, pasting into `edit`/`nano` crashes them. To add secrets, use a `Read-Host` one-liner (see the conversation notes) or Notepad over RDP.
 
 ## 11. Licences (summary)
 
