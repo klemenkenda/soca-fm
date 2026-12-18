@@ -86,3 +86,13 @@ Format: `D-<nnn> | date | area`, followed by **Decision**, **Context**, **Altern
 - **Decision:** Slovenian public holidays and work-free days are computed from law (ZPDPD rules, Easter algorithm, the 2013–2016 exception for 2 January) and cross-checked against the official OPSI list.
 - **Result:** 416 work-free days for 2000–2027 are identical. School holidays come from OpenHolidays (2019→, east/west winter-break split).
 - **Rationale:** The calendar is a known-future covariate and must extend beyond any published list.
+
+### D-013 | 2026-12-18 | infrastructure: GPU characterisation on sentinel
+- **Measured** with `scripts/gpu_check.py --chronos`:
+  - Software: torch 2.11.0+cu128, cuDNN 9.19.
+  - Device: RTX 2080 Ti, compute capability 7.5, 11 GB, 68 SMs.
+  - Matmul (8192²): **9.0 TFLOPS FP32** and **43.6 TFLOPS FP16** (tensor cores).
+  - Chronos-2 zero-shot: 64 hourly series, horizon 48, 3 quantiles in **0.67 s**.
+- **Finding:** the Windows driver has *CUDA system-memory fallback* enabled. Allocations of 213 GB "succeeded" on the 11 GB card, spilling into host RAM.
+- **Decision:** Use **FP16 autocast**, not bf16; Turing has no native bf16 even though torch reports `bf16_supported`. Keep per-run memory within physical VRAM by monitoring peak allocation, or disable "CUDA – Sysmem Fallback Policy" in the NVIDIA Control Panel for benchmark runs.
+- **Rationale:** Silent spill-over makes throughput numbers irreproducible and would distort the latency and cost metrics in SI-Bench (PROPOSAL §6).

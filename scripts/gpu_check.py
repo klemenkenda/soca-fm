@@ -25,10 +25,14 @@ def bench_matmul(torch, dtype, n=8192, iters=20):
     return 2 * n ** 3 * iters / dt / 1e12
 
 
-def vram_probe(torch, step_gb=0.5):
+def vram_probe(torch, step_gb=0.25):
+    """Allocate up to 2x physical VRAM. On Windows the driver's 'CUDA sysmem
+    fallback' may silently spill into system RAM: allocatable > physical means
+    spill-over is enabled (OOM won't be raised, training just gets slow)."""
+    limit = 2 * torch.cuda.get_device_properties(0).total_memory / 2 ** 30
     blocks, got = [], 0.0
     try:
-        while True:
+        while got < limit:
             blocks.append(torch.empty(int(step_gb * 2 ** 30), dtype=torch.uint8, device="cuda"))
             got += step_gb
     except RuntimeError:
@@ -77,6 +81,9 @@ def main():
     out["tflops_fp32"] = round(bench_matmul(torch, torch.float32), 1)
     out["tflops_fp16"] = round(bench_matmul(torch, torch.float16), 1)
     out["allocatable_vram_gb"] = vram_probe(torch)
+    out["sysmem_fallback_active"] = out["allocatable_vram_gb"] > out["vram_gb"] + 0.5
+    out["note_bf16"] = "Turing (7.x) has no native bf16: use fp16 autocast" if p.major < 8 else ""
+    torch.cuda.reset_peak_memory_stats()
     if args.chronos:
         out["chronos"] = chronos_smoke(torch)
     print(json.dumps(out, indent=1))
