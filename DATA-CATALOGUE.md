@@ -120,6 +120,7 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 |---|---|---|---|---|---|
 | **energy-charts.info** (Fraunhofer ISE) | `energy_charts` | SI load, residual load, generation per type (nuclear, hydro run-of-river, pumped storage, lignite, gas, solar, wind, biomass, …), day-ahead price, cross-border flows AT/HR/HU/IT | hourly 2015→ (price 15-min since 2025-10) | – | ✅ |
 | **ENTSO-E Transparency** | `entsoe` | actual load **plus day-ahead load forecast (as issued)**, generation per type, wind/solar forecasts, prices, flows, weekly hydro reservoir filling | 2015→ | ENTSOE_TOKEN (free; request by e-mail) | 🔄 downloading since 12-18 12:31 |
+| **ELES** (Slovenian TSO) | `eles` | transmission-grid production and offtake, actual **plus ELES day-ahead forecast** (next day included), production of NEK, thermal and hydro plants | hourly 2015→ | – (CSV export of eles.si/prevzem-in-proizvodnja) | ✅ written 12-18 |
 | SiStat electricity / fuels | `sistat --tables 1817601S,1818001S,1817607S` | monthly electricity balance, consumption by municipality | 2000s→ | – | ✅ |
 
 ## 7. Mobility, socio-economic and calendar covariates
