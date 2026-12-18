@@ -12,8 +12,8 @@ const PALETTES = {
 const theme = () => document.documentElement.dataset.theme === "light" ? "light" : "dark";
 let PALETTE = PALETTES[theme()];
 const STATUSES = {
-  dark: { "Live": "#8b5cf6", "Downloading": "#22d3ee", "Updated": "#34d399", "Idle": "#64748b", "Empty": "#fb7185" },
-  light: { "Live": "#7c3aed", "Downloading": "#0891b2", "Updated": "#059669", "Idle": "#94a3b8", "Empty": "#e11d48" },
+  dark: { "Limited": "#fbbf24", "Live": "#8b5cf6", "Downloading": "#22d3ee", "Updated": "#34d399", "Idle": "#64748b", "Empty": "#fb7185" },
+  light: { "Limited": "#d97706", "Live": "#7c3aed", "Downloading": "#0891b2", "Updated": "#059669", "Idle": "#94a3b8", "Empty": "#e11d48" },
 };
 let STATUS = STATUSES[theme()];
 let state = null, sortKey = "rows", sortAsc = false, domainColor = {};
@@ -74,6 +74,7 @@ function enrich(s) {
     const fresh = r.last_write && (Date.now() - new Date(r.last_write).getTime()) < 864e5;
     let status = "Idle";
     if (!r.rows) status = running.length ? "Downloading" : "Empty";
+    else if (running.length && s.progress?.limits?.[r.source]) status = "Limited";
     else if (running.length && pollers[r.source]) status = "Live";
     else if (running.length) status = "Downloading";
     else if (fresh) status = "Updated";
@@ -272,8 +273,11 @@ function logsTable(logs) {
 }
 
 // ------------------------------------------------------------------ render
-const REM_STATES = ["running", "queued", "incomplete", "live", "failed", "complete", "finished", "not run"];
-const REM_COLOR = () => ({ running: STATUS.Downloading, live: STATUS.Live, queued: STATUS.Idle,
+const REM_STATES = ["limited", "running", "queued", "incomplete", "live", "failed", "complete", "finished", "not run"];
+const expanded = new Set();
+const hhmm = (sec) => new Date(sec * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const LIMIT_LABEL = { quota: "quota hit", rate: "rate limited", server: "server errors" };
+const REM_COLOR = () => ({ limited: theme() === "light" ? "#d97706" : "#fbbf24", running: STATUS.Downloading, live: STATUS.Live, queued: STATUS.Idle,
   incomplete: theme() === "light" ? "#d97706" : "#fbbf24", failed: STATUS.Empty, complete: STATUS.Updated,
   finished: STATUS.Updated, "not run": STATUS.Idle });
 let remFilter = "open";
@@ -282,7 +286,7 @@ const fmtEta = (h) => (h == null ? "—" : h < 1 ? Math.max(1, Math.round(h * 60
 function remaining(pr) {
   if (!pr) { $("#rem-cap").textContent = "Planning downloads… (first plan takes a minute after a restart)"; return; }
   const items = pr.items;
-  const open = items.filter((i) => ["running", "queued", "incomplete", "failed"].includes(i.state));
+  const open = items.filter((i) => ["limited", "running", "queued", "incomplete", "failed"].includes(i.state));
   const pct = pr.total ? (100 * pr.done / pr.total) : 0;
   $("#rem-pct").textContent = pr.total ? pct.toFixed(1) + " %" : "—";
   const left = pr.total - pr.done;
@@ -305,27 +309,64 @@ function remaining(pr) {
     .slice().sort((a, b) => order(a) - order(b) || ((b.total || 0) - (b.done || 0)) - ((a.total || 0) - (a.done || 0)));
   const tb = $("#tbl-rem tbody"); tb.textContent = "";
   const colors = REM_COLOR();
-  if (!rows.length) { const tr = tb.insertRow(); const c = tr.insertCell(); c.colSpan = 8; c.className = "empty"; c.textContent = "Nothing open — every planned chunk is on disk."; }
+  if (!rows.length) { const tr = tb.insertRow(); const c = tr.insertCell(); c.colSpan = 9; c.className = "empty"; c.textContent = "Nothing open — every planned chunk is on disk."; }
   rows.forEach((i) => {
-    const tr = tb.insertRow();
+    const tr = tb.insertRow(); tr.className = "item" + (expanded.has(i.command) ? " expanded" : "");
+    tr.title = "Click for details";
+    tr.addEventListener("click", () => {
+      expanded.has(i.command) ? expanded.delete(i.command) : expanded.add(i.command); remaining(pr);
+    });
     const c0 = tr.insertCell(); c0.className = "cmd"; c0.textContent = i.command;
     if (i.error) c0.append(el("small", {}, i.error));
     tr.insertCell().textContent = i.lane ? `${i.profile}/${i.lane}` : "—";
-    tr.insertCell().appendChild(pill(i.state === "complete" ? "up to date" : i.state, colors[i.state] || STATUS.Idle));
+    const stLabel = i.state === "complete" ? "up to date" : i.state === "limited" ? (LIMIT_LABEL[i.limit?.kind] || "limited") : i.state;
+    tr.insertCell().appendChild(pill(stLabel, colors[i.state] || STATUS.Idle));
     const cp = tr.insertCell();
     const opn = i.open || 0, closed = (i.total || 0) - opn;
     if (i.total) {
       const p = closed > 0 ? Math.min(1, i.done / closed) : 1;
       const m = el("div", { class: "mini" + (p >= 1 ? " full" : "") }); const bar = el("i"); bar.style.width = (100 * p).toFixed(1) + "%";
-      m.append(bar); cp.append(el("span", { class: "s" }, (100 * p).toFixed(p < 0.995 ? 1 : 0) + " %"), m);
+      m.append(bar);
+      const g = el("div", { class: "prog" }); g.append(m, el("span", { class: "pct" }, (100 * p).toFixed(p < 0.995 ? 1 : 0) + " %"));
+      cp.append(g);
       if (opn) cp.append(el("small", { class: "open-note", title: "Periods still running (current year, last days): fetched again by the next run, not missing" }, `+ ${fmtInt(opn)} open period${opn > 1 ? "s" : ""}`));
     } else cp.textContent = i.state === "live" ? "continuous" : "—";
     const num = (t) => { const c = tr.insertCell(); c.className = "num"; c.textContent = t; };
     num(i.total ? `${fmtInt(i.done)} / ${fmtInt(i.total)}` : "—");
     num(i.total ? fmtInt(Math.max(0, i.total - i.done - opn)) : "—");
     num(i.rate_per_h != null ? i.rate_per_h.toFixed(1) + "/h" : "—");
-    num(i.state === "running" || i.state === "queued" ? fmtEta(i.eta_hours) : "—");
+    num(i.state === "limited" ? (i.limit?.resume_at ? "resumes " + hhmm(i.limit.resume_at) : "blocked")
+        : i.state === "running" || i.state === "queued" ? fmtEta(i.eta_hours) : "—");
+    tr.insertCell().textContent = "›";
+    if (expanded.has(i.command)) tb.append(detailRow(i));
   });
+}
+
+function detailRow(i) {
+  const tr = el("tr", { class: "detail" }); const td = el("td"); td.colSpan = 9; tr.append(td);
+  if (i.limit) {
+    const L = i.limit;
+    const box = el("div", { class: "limit-box " + L.kind });
+    box.append(el("b", {}, `${LIMIT_LABEL[L.kind] || "Limited"}: ${L.reason}. `),
+      document.createTextNode(`Since ${hhmm(L.at)}` + (L.resume_at ? ` · the downloader waits and resumes around ${hhmm(L.resume_at)}` : " · it keeps retrying") + `. Last message: ${L.message}`));
+    td.append(box);
+  }
+  const dl = el("dl", { class: "det" });
+  const add = (k, v, cls) => { const d = el("div"); d.append(el("dt", {}, k), el("dd", cls ? { class: cls } : {}, v ?? "—")); dl.append(d); };
+  add("Command", "python -m soca_fm.ingest " + i.command, "mono");
+  add("Lane", i.lane ? `${i.profile} / ${i.lane}` : "started on its own");
+  add("Process", i.pid ? `PID ${i.pid} · since ${String(i.started).replace("T", " ").slice(0, 16)}` : "not running");
+  if (i.total) {
+    add("Chunks", `${fmtInt(i.done)} done · ${fmtInt(i.open || 0)} open · ${fmtInt(Math.max(0, i.total - i.done - (i.open || 0)))} left of ${fmtInt(i.total)}`);
+    add("Rate", i.rate_per_h != null ? `${i.rate_per_h.toFixed(1)} chunks / h (last 6 h)` : "measuring…");
+    add("ETA", i.eta_hours != null ? `${fmtEta(i.eta_hours)} · around ${hhmm(Date.now() / 1000 + i.eta_hours * 3600)}` : "—");
+  }
+  if (i.exit != null) add("Last exit code", String(i.exit));
+  if (i.error) add("Planning error", i.error);
+  add("Log", i.log ? "data/logs/" + i.log : "—", "mono");
+  td.append(dl);
+  if (i.recent?.length) td.append(el("pre", { class: "loglines" }, i.recent.join("\n")));
+  return tr;
 }
 
 function render(s, hist) {

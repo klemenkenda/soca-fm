@@ -62,9 +62,9 @@
 
     <div class="card" id="remaining">
       <div class="rem-head">
-        <div>
+        <div class="rem-title">
           <h2>Still to download</h2>
-          <p class="cap" id="rem-cap">Chunks planned by each download command vs chunks already on disk · ETA from the last 6 h</p>
+          <p class="cap" id="rem-cap">Chunks planned by each download command vs chunks already on disk</p>
         </div>
         <div class="rem-total"><span class="v" id="rem-pct">—</span><span class="s" id="rem-sub"></span></div>
       </div>
@@ -73,7 +73,7 @@
       <div class="tablewrap">
         <table class="tbl" id="tbl-rem">
           <thead><tr><th>Command</th><th>Lane</th><th>State</th><th>Progress</th><th class="num">Done</th>
-            <th class="num">Left</th><th class="num">Rate</th><th class="num">ETA</th></tr></thead>
+            <th class="num">Left</th><th class="num">Rate</th><th class="num">ETA</th><th></th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
@@ -111,7 +111,7 @@
     <p class="section-title">Sources</p>
     <div class="card">
       <h2>All sources</h2>
-      <p class="cap">Click a column to sort · <b>Live</b> poller running · <b>Downloading</b> job running · <b>Updated</b> written in the last 24 h</p>
+      <p class="cap">Click a column to sort · <b>Live</b> poller running · <b>Downloading</b> job running · <b>Limited</b> waiting on a quota or a failing server · <b>Updated</b> written in the last 24 h</p>
       <div class="tablewrap">
         <table class="tbl" id="tbl-sources">
           <thead><tr>

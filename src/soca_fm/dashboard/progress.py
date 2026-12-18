@@ -70,6 +70,63 @@ def lane_logs() -> dict[tuple[str, str], dict]:
     return out
 
 
+# ------------------------------------------------------------------ quota / limit detection
+LIMITS = [  # (pattern, kind, human reason)
+    (re.compile(r"Daily API request limit|daily (?:request )?(?:quota|limit)", re.I), "quota", "daily request quota used up"),
+    (re.compile(r"ACCESS_INSUFFICIENT_PROCESSING_UNITS|processing units", re.I), "quota", "processing units used up"),
+    (re.compile(r"quota", re.I), "quota", "quota reached"),
+    (re.compile(r"\b429\b|Too Many Requests|rate.?limit", re.I), "rate", "rate limited (HTTP 429)"),
+    (re.compile(r"\b50[234]\b|Bad Gateway|Service Unavailable|Gateway Time-?out", re.I), "server", "server errors (HTTP 5xx)"),
+]
+_LINE = re.compile(r"^(\d\d:\d\d:\d\d) +(\w+) +(?:soca_fm\.ingest\.(\w+)|soca_fm\.ingest: \[(\w+)\])")
+_WAIT = re.compile(r"waiting (\d+) ?s", re.I)
+
+
+def _when(hms: str, mtime: float) -> float:
+    """Log lines carry only HH:MM:SS: date them from the file's modification time."""
+    import datetime as dt
+    m = dt.datetime.fromtimestamp(mtime)
+    t = dt.datetime.combine(m.date(), dt.time.fromisoformat(hms))
+    if t > m + dt.timedelta(minutes=5):
+        t -= dt.timedelta(days=1)
+    return t.timestamp()
+
+
+def log_limits(max_age_h: float = 3) -> dict[str, dict[str, dict]]:
+    """{log file name: {source: limit}} where the source's newest line in that log is a limit message."""
+    from .collect import _sanitize, _tail
+    out: dict[str, dict[str, dict]] = {}
+    now = time.time()
+    for f in (DATA_DIR / "logs").glob("*.log"):
+        try:
+            mt = f.stat().st_mtime
+        except OSError:
+            continue
+        if now - mt > max_age_h * 3600:
+            continue
+        last: dict[str, dict | None] = {}
+        for line in _tail(f):
+            m = _LINE.match(line)
+            if not m:
+                continue
+            src = m.group(3) or m.group(4)
+            hit = None
+            if m.group(2) in ("WARNING", "ERROR"):
+                for rx, kind, reason in LIMITS:
+                    if rx.search(line):
+                        at = _when(m.group(1), mt)
+                        w = _WAIT.search(line)
+                        msg = re.sub(r"https?://\S+", "<url>", _sanitize(line[len(m.group(0)):].strip(" :")))
+                        hit = {"kind": kind, "reason": reason, "message": msg[:200], "at": at,
+                               "resume_at": at + int(w.group(1)) if w else None, "log": f.name}
+                        break
+            last[src] = hit
+        hits = {s: h for s, h in last.items() if h}
+        if hits:
+            out[f.name] = hits
+    return out
+
+
 class Planner:
     def __init__(self):
         self.snapshot: dict | None = None
@@ -95,6 +152,12 @@ class Planner:
         running = {_norm(p["command"]): p for p in processes if p["kind"] == "download"}
         managers = [_norm(p["command"]) for p in processes if p["kind"] == "lane manager"]
         lanes = lane_logs()
+        limits = log_limits()
+        by_source: dict[str, dict] = {}
+        for hits in limits.values():
+            for src, h in hits.items():
+                if src not in by_source or h["at"] > by_source[src]["at"]:
+                    by_source[src] = h
         items, seen = [], set()
 
         def manager_alive(prof, lane):
@@ -144,6 +207,39 @@ class Planner:
         for cmd, p in running.items():   # downloads started outside the profiles (gee, pollers, …)
             if cmd not in seen:
                 add(cmd, state=None)
+        for it in items:   # attach limits: the lane's own log, else the source's newest log line
+            if it["state"] not in ("running", "live"):
+                continue
+            info = lanes.get((it["profile"], it["lane"])) if it["lane"] else None
+            h = (limits.get(info["log"], {}).get(it["source"]) if info else None) or \
+                (None if info else by_source.get(it["source"]))
+            if h:
+                it["limit"] = h
+                it["state"] = "limited"
+        # details: the log each unfinished command writes to, and its last lines
+        from .collect import _sanitize, _tail
+        src_log = {}
+        for name, hits in limits.items():
+            for s in hits:
+                src_log.setdefault(s, name)
+        recent_logs = sorted((DATA_DIR / "logs").glob("*.log"), key=lambda f: f.stat().st_mtime, reverse=True)[:40]
+        for it in items:
+            if it["state"] in ("complete", "finished", "not run"):
+                continue
+            info = lanes.get((it["profile"], it["lane"])) if it["lane"] else None
+            logname = info["log"] if info else src_log.get(it["source"])
+            if not logname:   # downloads started outside a lane: newest log that mentions the source
+                tag = (f"soca_fm.ingest.{it['source']}", f"[{it['source']}]")
+                for f in recent_logs:
+                    if any(any(x in l for x in tag) for l in _tail(f, 16384)):
+                        logname = f.name
+                        break
+            if not logname:
+                continue
+            lines = [l for l in _tail(DATA_DIR / "logs" / logname, 32768) if l.strip()]
+            mine = [l for l in lines if it["source"] in l or "### exit" in l] or lines
+            it["log"] = logname
+            it["recent"] = [re.sub(r"https?://\S+", "<url>", _sanitize(l))[:220] for l in mine[-6:]]
         for it in items:   # pollers loop forever: no 'remaining'
             if "--loop" in it["command"]:
                 it["state"] = "live" if it["command"] in running else it["state"]
@@ -156,5 +252,7 @@ class Planner:
         done = sum(i.get("done", 0) + i.get("open", 0) for i in items if i["state"] != "live")
         total = sum(i.get("total", 0) for i in items if i["state"] != "live")
         self.snapshot = {"generated": time.strftime("%Y-%m-%dT%H:%M:%S"), "items": items,
+                         "limits": {s: h for s, h in by_source.items()
+                                    if any(i["source"] == s and i["state"] == "limited" for i in items)},
                          "done": done, "total": total, "seconds": round(time.time() - now, 1)}
         return self.snapshot
