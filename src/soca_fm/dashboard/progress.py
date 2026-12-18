@@ -244,7 +244,8 @@ class Planner:
             if it["state"] in ("complete", "finished", "not run"):
                 continue
             info = lane_info(it)
-            logname = info["log"] if info else (src_log.get(it["source"]) if it["state"] != "running" else None)
+            logname = (it.get("limit") or {}).get("log") or (info["log"] if info else
+                       (src_log.get(it["source"]) if it["state"] != "running" else None))
             if not logname:   # downloads started outside a lane: newest log that mentions it
                 tag = (f"soca_fm.ingest.{it['source']}", f"[{it['source']}]")
                 vals = [w for w in it["command"].split()[1:] if not w.startswith("-") and "," not in w]

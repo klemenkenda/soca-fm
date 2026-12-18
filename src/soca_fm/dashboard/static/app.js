@@ -336,8 +336,8 @@ function remaining(pr) {
     const num = (t) => { const c = tr.insertCell(); c.className = "num"; c.textContent = t; };
     num(i.total ? `${fmtInt(i.done)} / ${fmtInt(i.total)}` : "—");
     num(i.total ? fmtInt(Math.max(0, i.total - i.done - opn)) : "—");
-    num(i.rate_per_h != null ? i.rate_per_h.toFixed(1) + "/h" : "—");
-    num(i.state === "limited" ? (i.limit?.resume_at ? "resumes " + hhmm(i.limit.resume_at) : "blocked")
+    num(i.rate_per_h != null && (i.pid || i.rate_per_h > 0) ? i.rate_per_h.toFixed(1) + "/h" : "—");
+    num(i.state === "limited" ? (!i.pid ? "stopped" : i.limit?.resume_at ? "resumes " + hhmm(i.limit.resume_at) : "blocked")
         : i.state === "running" || i.state === "queued" ? fmtEta(i.eta_hours) : "—");
     tr.insertCell().textContent = "›";
     if (expanded.has(i.command)) tb.append(detailRow(i));
@@ -350,7 +350,10 @@ function detailRow(i) {
     const L = i.limit;
     const box = el("div", { class: "limit-box " + L.kind });
     box.append(el("b", {}, `${LIMIT_LABEL[L.kind] || "Limited"}: ${L.reason}. `),
-      document.createTextNode(`Since ${hhmm(L.at)}` + (L.resume_at ? ` · the downloader waits and resumes around ${hhmm(L.resume_at)}` : " · it keeps retrying") + `. Last message: ${L.message}`));
+      document.createTextNode(`Since ${hhmm(L.at)} · ` +
+        (!i.pid ? "the job has stopped; re-run it once the limit is lifted"
+         : L.resume_at ? `the downloader waits and resumes around ${hhmm(L.resume_at)}` : "the downloader keeps retrying") +
+        `. Last message: ${L.message}`));
     td.append(box);
   }
   const dl = el("dl", { class: "det" });
