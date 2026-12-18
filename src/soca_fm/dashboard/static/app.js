@@ -266,11 +266,65 @@ function logsTable(logs) {
 }
 
 // ------------------------------------------------------------------ render
+const REM_STATES = ["running", "queued", "incomplete", "live", "failed", "complete", "finished", "not run"];
+const REM_COLOR = () => ({ running: STATUS.Downloading, live: STATUS.Live, queued: STATUS.Idle,
+  incomplete: theme() === "light" ? "#d97706" : "#fbbf24", failed: STATUS.Empty, complete: STATUS.Updated,
+  finished: STATUS.Updated, "not run": STATUS.Idle });
+let remFilter = "open";
+const fmtEta = (h) => (h == null ? "—" : h < 1 ? Math.max(1, Math.round(h * 60)) + " min" : h < 48 ? h.toFixed(1) + " h" : Math.round(h / 24) + " d");
+
+function remaining(pr) {
+  if (!pr) { $("#rem-cap").textContent = "Planning downloads… (first plan takes a minute after a restart)"; return; }
+  const items = pr.items;
+  const open = items.filter((i) => ["running", "queued", "incomplete", "failed"].includes(i.state));
+  const pct = pr.total ? (100 * pr.done / pr.total) : 0;
+  $("#rem-pct").textContent = pr.total ? pct.toFixed(1) + " %" : "—";
+  const left = pr.total - pr.done;
+  const etas = items.filter((i) => i.state === "running" && i.eta_hours != null).map((i) => i.eta_hours);
+  $("#rem-sub").textContent = `${fmtInt(left)} of ${fmtInt(pr.total)} chunks left · ${open.length} commands open` +
+    (etas.length ? ` · running ones done in ~${fmtEta(Math.max(...etas))}` : "");
+  $("#rem-bar").style.width = pct.toFixed(1) + "%";
+  $("#rem-cap").textContent = `Chunks planned by each download command vs chunks on disk · planned ${ago(pr.generated)} · ETA from the last 6 h`;
+  const counts = Object.fromEntries(REM_STATES.map((s) => [s, items.filter((i) => i.state === s).length]));
+  const f = $("#rem-filter"); f.textContent = "";
+  [["open", `Open (${open.length})`], ["all", `All (${items.length})`],
+   ...REM_STATES.filter((s) => counts[s]).map((s) => [s, `${s} (${counts[s]})`])].forEach(([k, label]) => {
+    const b = el("button", { type: "button", class: remFilter === k ? "on" : "" }, label);
+    b.addEventListener("click", () => { remFilter = k; remaining(pr); });
+    f.append(b);
+  });
+  const order = (i) => REM_STATES.indexOf(i.state);
+  const rows = (remFilter === "open" ? open : remFilter === "all" ? items : items.filter((i) => i.state === remFilter))
+    .slice().sort((a, b) => order(a) - order(b) || ((b.total || 0) - (b.done || 0)) - ((a.total || 0) - (a.done || 0)));
+  const tb = $("#tbl-rem tbody"); tb.textContent = "";
+  const colors = REM_COLOR();
+  if (!rows.length) { const tr = tb.insertRow(); const c = tr.insertCell(); c.colSpan = 8; c.className = "empty"; c.textContent = "Nothing open — every planned chunk is on disk."; }
+  rows.forEach((i) => {
+    const tr = tb.insertRow();
+    const c0 = tr.insertCell(); c0.className = "cmd"; c0.textContent = i.command;
+    if (i.error) c0.append(el("small", {}, i.error));
+    tr.insertCell().textContent = i.lane ? `${i.profile}/${i.lane}` : "—";
+    tr.insertCell().appendChild(pill(i.state, colors[i.state] || STATUS.Idle));
+    const cp = tr.insertCell();
+    if (i.total) {
+      const p = i.done / i.total;
+      const m = el("div", { class: "mini" + (p >= 1 ? " full" : "") }); const bar = el("i"); bar.style.width = (100 * p).toFixed(1) + "%";
+      m.append(bar); cp.append(el("span", { class: "s" }, (100 * p).toFixed(p < 0.995 ? 1 : 0) + " %"), m);
+    } else cp.textContent = i.state === "live" ? "continuous" : "—";
+    const num = (t) => { const c = tr.insertCell(); c.className = "num"; c.textContent = t; };
+    num(i.total ? `${fmtInt(i.done)} / ${fmtInt(i.total)}` : "—");
+    num(i.total ? fmtInt(i.total - i.done) : "—");
+    num(i.rate_per_h != null ? i.rate_per_h.toFixed(1) + "/h" : "—");
+    num(i.state === "running" || i.state === "queued" ? fmtEta(i.eta_hours) : "—");
+  });
+}
+
 function render(s, hist) {
   const inv = s.inventory, live = s.live;
   const srcs = enrich(s);
   const tot = inv?.totals;
   const procs = live.processes.filter((p) => p.kind === "download");
+  remaining(s.progress);
   const byStatus = (st) => srcs.filter((r) => r.status === st).length;
   $("#t-rows").textContent = fmtShort(tot?.rows);
   $("#t-series").textContent = fmtInt(tot?.series);

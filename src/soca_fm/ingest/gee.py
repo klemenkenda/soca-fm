@@ -210,3 +210,16 @@ def run(args):
                 continue
             save_frame(df, NAME, name)
             log.debug("[gee] %s in %.0f s", name, time.time() - t0)
+
+
+def progress(args) -> tuple[int, int]:
+    """(chunks done, chunks planned) for a run with these arguments — read by the dashboard.
+    Mirrors the chunk naming of run(); touches only the local archive."""
+    from .common import already_done as _done
+    end = parse_date(args.end, yesterday())
+    names = []
+    for key in [k.strip() for k in args.products.split(",") if k.strip()]:
+        p_start = PRODUCTS[key][4]
+        start = max(parse_date(args.start or p_start), parse_date(p_start))
+        names += [f"{key}_{a:%Y%m%d}_{b:%Y%m%d}" for a, b in chunk_dates(start, end, args.chunk_days)]
+    return sum(_done(NAME, n) for n in names), len(names)

@@ -57,3 +57,12 @@ def run(args):
             {"series_id": sid, "domain": DOMAIN, "point_id": pt.id, "point_name": pt.name,
              "lat": pt.lat, "lon": pt.lon, "variable": sid.split(":")[-1],
              "unit": units.get(sid.split(":")[-1]), "freq": "1D"} for sid in df["series_id"].unique()])
+
+
+def progress(args) -> tuple[int, int]:
+    """(chunks done, chunks planned) for a run with these arguments — read by the dashboard.
+    Mirrors the chunk naming of run(); touches only the local archive."""
+    from .common import already_done as _done
+    start, end = parse_date(args.start), parse_date(args.end, yesterday())
+    names = [f"daily_{pt.id}_{start:%Y%m%d}_{end:%Y%m%d}" for pt in resolve_points(args.points)]
+    return sum(_done(NAME, n) for n in names), len(names)

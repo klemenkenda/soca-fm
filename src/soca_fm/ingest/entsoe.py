@@ -127,3 +127,16 @@ def run(args):
                     meta[sid] = {"series_id": sid, "domain": DOMAIN, "unit": unit,
                                  "region": "SI", "covariate_type": cov}
     write_series_meta(NAME, meta.values())
+
+
+def progress(args) -> tuple[int, int]:
+    """(chunks done, chunks planned) for a run with these arguments — read by the dashboard.
+    Mirrors the chunk naming of run(); touches only the local archive."""
+    from .common import already_done as _done
+    start, end = parse_date(args.start), parse_date(args.end, yesterday())
+    qs = []
+    for q in args.queries.split(","):
+        qs += ([f"flow_si_to_{cc}" for cc in NEIGHBOURS] + [f"flow_{cc}_to_si" for cc in NEIGHBOURS]
+               if q == "flows" else [q])
+    names = [f"{q}_{a.year}" for q in qs for a, b in chunk_years(start, end)]
+    return sum(_done(NAME, n) for n in names), len(names)

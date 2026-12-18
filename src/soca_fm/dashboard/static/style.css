@@ -254,3 +254,17 @@ footer { position: relative; z-index: 1; text-align: center; color: var(--dim); 
 }
 :root[data-theme="light"] .sw { box-shadow: none; }
 :root[data-theme="light"] .tabs a.active { box-shadow: 0 4px 14px rgba(124, 58, 237, .25); }
+
+/* ---------------------------------------------------------------- remaining downloads */
+.rem-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; flex-wrap: wrap; }
+.rem-total { text-align: right; }
+.rem-total .v { display: block; }
+.bar.big { height: 12px; margin: 4px 0 16px; }
+.rem-filter { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.rem-filter button { padding: 4px 12px; font-weight: 500; font-size: 11.5px; border-radius: 999px; }
+.rem-filter button.on { border-color: var(--violet); color: var(--violet); }
+.mini { width: 140px; height: 6px; border-radius: 999px; background: var(--track); overflow: hidden; margin-top: 6px; }
+.mini > i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--violet), var(--cyan)); }
+.mini.full > i { background: var(--emerald); }
+.tbl td.cmd { font-family: var(--mono); font-size: 11.5px; font-weight: 500; }
+.tbl td.cmd small { display: block; color: var(--rose); font-family: var(--sans); font-weight: 400; margin-top: 3px; }

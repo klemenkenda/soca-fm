@@ -204,3 +204,24 @@ def run(args):
             c.retrieve(dataset, request_for(args.product, **kw), str(target))
         except Exception as e:  # one bad period must not stop the archive; re-run resumes
             log.error("%s %s: %s", dataset, tag, str(e).replace("\n", " ")[:300])
+
+
+def progress(args) -> tuple[int, int]:
+    """(chunks done, chunks planned) for a run with these arguments — read by the dashboard.
+    Mirrors the chunk naming of run(); touches only the local archive."""
+    from .common import already_done as _done
+    store, dataset, mode, dstart = PRODUCTS[args.product]
+    start = parse_date(args.start or dstart)
+    end = parse_date(args.end, yesterday() - dt.timedelta(days=7))
+    if mode == "point":
+        names = [f"{args.product}_{pt.id}_{start:%Y%m%d}_{end:%Y%m%d}" for pt in resolve_points(args.points)]
+        return sum(_done(NAME, n) for n in names), len(names)
+    if mode == "days8":
+        tags = [f"{a:%Y%m%d}" for a, b in chunk_dates(start, end, 8)]
+    elif mode == "year":
+        tags = [str(y) for y in range(start.year, end.year + 1)]
+    else:
+        tags = [f"{d.year}{d.month:02d}" for d in pd.date_range(start.replace(day=1), end, freq="MS")]
+    ext = "zip" if args.product.startswith("cams_eu") else "nc"
+    fdir = source_dir(NAME) / "files" / args.product
+    return sum((fdir / f"{args.product}_{t}.{ext}").exists() for t in tags), len(tags)

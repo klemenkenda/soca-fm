@@ -24,7 +24,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pandas as pd
 
-from .common import (RateLimiter, already_done, get_session, mark_empty, parse_date,
+from .common import (source_dir, RateLimiter, already_done, get_session, mark_empty, parse_date,
                      save_frame, write_series_meta, yesterday)
 
 NAME = "arso_meteo"
@@ -79,14 +79,42 @@ def js_literal_to_obj(text: str):
     return json.loads("".join(out))
 
 
-def stations(sess, d1: dt.date, d2: dt.date, types: str) -> pd.DataFrame:
+def _station_cache(d1, d2, types):
+    from .common import CACHE_DIR
+    return CACHE_DIR / f"arso_meteo_stations_{types.replace(',', '+')}_{d1:%Y%m%d}_{d2:%Y}.json"
+
+
+def stations(sess, d1: dt.date, d2: dt.date, types: str, timeout: float = 120) -> pd.DataFrame:
     r = sess.get(f"{BASE}/locations.xml", params={"d1": d1.isoformat(), "d2": d2.isoformat(),
-                                                   "type": types, "lang": "si"}, timeout=120)
+                                                   "type": types, "lang": "si"}, timeout=timeout)
     r.raise_for_status()
     r.encoding = "utf-8"
     pts = js_literal_to_obj(r.text).get("points", {})
     df = pd.DataFrame([{"id": k.lstrip("_"), **v} for k, v in pts.items()])
+    try:  # station ids for progress() (the dashboard), so it need not ask the slow WebMet backend
+        f = _station_cache(d1, d2, types)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(sorted(df["id"].astype(str))) if len(df) else "[]")
+    except Exception:
+        pass
     return df
+
+
+def station_ids_cached(d1: dt.date, d2: dt.date, types: str) -> list[str]:
+    """Station ids from the cache (≤1 day old), else one quick request, else the ids already archived."""
+    import time
+    f = _station_cache(d1, d2, types)
+    if f.exists() and time.time() - f.stat().st_mtime < 86400:
+        return json.loads(f.read_text())
+    try:
+        return sorted(stations(get_session(), d1, d2, types, timeout=30)["id"].astype(str))
+    except Exception:
+        if f.exists():
+            return json.loads(f.read_text())
+        d = source_dir(NAME)
+        seen = {p.stem.split("_")[1] for p in d.glob("*_*_*.parquet")} | \
+               {p.name.split("_")[1] for p in (d / "_empty").glob("*_*_*")} if d.exists() else set()
+        return sorted(seen)
 
 
 def parse_data(obj: dict, dataset: str) -> pd.DataFrame:
@@ -193,3 +221,17 @@ def run(args):
                  "unit": u, "description": l, "pid": pid,
                  "freq": {"halfhourly": "10min (2021→) / 30min", "daily": "1D", "monthly": "1M"}[args.dataset]}
                 for k, (u, l, pid) in meta.items()])
+
+
+def progress(args) -> tuple[int, int]:
+    """(chunks done, chunks planned) for a run with these arguments — read by the dashboard.
+    Mirrors the chunk naming of run(); touches only the local archive (plus one station-list request)."""
+    from .common import already_done as _done
+    group, vars_, types, chunk, dstart = DATASETS[args.dataset]
+    types = args.station_types or types
+    start, end = parse_date(args.start or dstart), parse_date(args.end, yesterday())
+    ids = station_ids_cached(start, end, types)
+    if args.stations != "all":
+        ids = [i for i in ids if i in args.stations.split(",")]
+    names = [f"{args.dataset}_{sid}_{y}" for sid in ids for y in range(start.year, end.year + 1)]
+    return sum(_done(NAME, n) for n in names), len(names)

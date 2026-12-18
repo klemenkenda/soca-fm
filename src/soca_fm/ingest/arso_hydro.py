@@ -179,3 +179,18 @@ def run(args):
              "variable": sid.split(":")[4], "unit": unit.get(sid.split(":")[4]),
              "freq": "1D" if sid.endswith(":daily") else "1h"}
             for sid in df["series_id"].unique()])
+
+
+def progress(args) -> tuple[int, int]:
+    """(chunks done, chunks planned) for a run with these arguments — read by the dashboard.
+    Mirrors the chunk naming of run(); touches only the local archive."""
+    from .common import already_done as _done
+    if args.mode not in ("archive", "recent"):
+        return 0, 0
+    st = _station_table(None, args.kinds.split(","))
+    if args.stations != "all":
+        st = st[st["sifra"].isin(args.stations.split(","))]
+    stamp = dt.date.today().strftime("%Y%m%d")
+    names = [f"{args.mode}_{s['kind']}_{s['sifra']}" + ("" if args.mode == "archive" else f"_{stamp}")
+             for _, s in st.iterrows()]
+    return sum(_done(NAME, n) for n in names), len(names)

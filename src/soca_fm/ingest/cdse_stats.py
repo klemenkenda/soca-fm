@@ -133,3 +133,16 @@ def run(args):
                          "region_name": nuts3_regions().get(reg, {}).get("name", "Slovenia"),
                          "statistic": sid.split(":")[-1], "freq": PRODUCTS[product][2]}
                         for sid in df["series_id"].unique()])
+
+
+def progress(args) -> tuple[int, int]:
+    """(chunks done, chunks planned) for a run with these arguments — read by the dashboard.
+    Mirrors the chunk naming of run(); touches only the local archive."""
+    from .common import already_done as _done
+    regs = (list(nuts3_regions()) if args.regions == "nuts3" else args.regions.split(","))
+    end = parse_date(args.end, yesterday())
+    names = []
+    for product in args.products.split(","):
+        start = parse_date(args.start or PRODUCTS[product][4])
+        names += [f"{product}_{reg}_{y}" for reg in regs for y in range(start.year, end.year + 1)]
+    return sum(_done(NAME, n) for n in names), len(names)

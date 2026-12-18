@@ -60,6 +60,25 @@
       <div class="tile"><p class="k">Disk free</p><p class="v" id="t-free">—</p><p class="s" id="t-free-s">&nbsp;</p></div>
     </div>
 
+    <div class="card" id="remaining">
+      <div class="rem-head">
+        <div>
+          <h2>Still to download</h2>
+          <p class="cap" id="rem-cap">Chunks planned by each download command vs chunks already on disk · ETA from the last 6 h</p>
+        </div>
+        <div class="rem-total"><span class="v" id="rem-pct">—</span><span class="s" id="rem-sub"></span></div>
+      </div>
+      <div class="bar big"><div class="bar-used" id="rem-bar"></div></div>
+      <div class="rem-filter" id="rem-filter"></div>
+      <div class="tablewrap">
+        <table class="tbl" id="tbl-rem">
+          <thead><tr><th>Command</th><th>Lane</th><th>State</th><th>Progress</th><th class="num">Done</th>
+            <th class="num">Left</th><th class="num">Rate</th><th class="num">ETA</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
     <div class="grid2">
       <div class="card">
         <h2>Rows per source</h2>

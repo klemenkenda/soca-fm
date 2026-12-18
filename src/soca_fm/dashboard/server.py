@@ -26,6 +26,7 @@ log = logging.getLogger("soca_fm.dashboard")
 
 class State:
     inventory = None            # collect.Inventory, created lazily (imports pandas)
+    planner = None              # progress.Planner (what is still to download)
     live: dict = {}
     live_at = 0.0
     lock = threading.Lock()
@@ -66,7 +67,8 @@ class Handler(BaseHTTPRequestHandler):
                 inv = State.inventory
                 self._json({"inventory": inv.snapshot if inv else None,
                             "scanning": bool(inv and inv.scanning), "scan_progress": inv.progress if inv else "",
-                            "live": live_status(), "server_time": time.strftime("%Y-%m-%dT%H:%M:%S")})
+                            "live": live_status(),
+                            "progress": State.planner.snapshot if State.planner else None, "server_time": time.strftime("%Y-%m-%dT%H:%M:%S")})
             elif path == "/api/history":
                 from . import collect
                 self._json(collect.history())
@@ -93,6 +95,20 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:  # never kill the server on one bad request
             log.exception("request failed")
             self._json({"error": str(e)}, 500)
+
+
+def planner(interval_min: float = 10):
+    from . import collect
+    from .progress import Planner
+    State.planner = Planner()
+    while True:
+        try:
+            snap = State.planner.run(collect.processes())
+            log.info("download plan: %d/%d chunks done in %d commands (%.0f s)", snap["done"], snap["total"],
+                     len(snap["items"]), snap["seconds"])
+        except Exception:
+            log.exception("download plan failed")
+        time.sleep(interval_min * 60)
 
 
 def scanner(interval_min: float):
@@ -141,6 +157,7 @@ def main(argv=None):
                         datefmt="%H:%M:%S")
     if not a.no_scan:
         threading.Thread(target=scanner, args=(a.scan_minutes,), daemon=True).start()
+        threading.Thread(target=planner, daemon=True).start()
     servers = []
     if a.https_port:
         from ..ingest.common import DATA_DIR

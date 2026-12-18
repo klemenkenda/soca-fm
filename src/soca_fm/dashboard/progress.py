@@ -1,0 +1,147 @@
+"""What is still to download: done/planned chunks per download command, state, rate and ETA.
+
+Every command of the bulk profiles (plus any other running download) is planned with its
+module's ``progress(args)`` (chunks done vs planned, read from the local archive). Running
+commands come from the process list; queued ones from lane logs whose lane manager is alive.
+Progress samples persist in data/dashboard/progress_samples.json so rates survive restarts.
+"""
+from __future__ import annotations
+
+import argparse
+import importlib
+import json
+import logging
+import re
+import time
+
+from ..ingest.common import DATA_DIR
+
+SAMPLES = DATA_DIR / "dashboard" / "progress_samples.json"
+PROFILES_SHOWN = ("noauth", "credentials")
+log = logging.getLogger("soca_fm.dashboard.progress")
+
+
+def _norm(cmd: str) -> str:
+    return " ".join(cmd.split())
+
+
+def plan(cmd: str) -> tuple[int, int] | None:
+    """(done, total) for one ingest command, None if its module has no progress()."""
+    parts = cmd.split()
+    mod = importlib.import_module(f"soca_fm.ingest.{parts[0]}")
+    if not hasattr(mod, "progress"):
+        return None
+    p = argparse.ArgumentParser(add_help=False)
+    mod.add_arguments(p)
+    args, _ = p.parse_known_args(parts[1:])
+    return mod.progress(args)
+
+
+def lane_logs() -> dict[tuple[str, str], dict]:
+    """Latest bulk log per (profile, lane): commands finished (with exit codes)."""
+    from ..ingest.bulk import PROFILES
+    out = {}
+    logs = sorted((DATA_DIR / "logs").glob("bulk_*_*.log"), key=lambda f: f.stat().st_mtime)
+    for prof, lanes in PROFILES.items():
+        for lane in lanes:
+            pat = re.compile(rf"bulk_{re.escape(prof)}_{re.escape(lane)}_\d{{8}}T\d{{4}}\.log$")
+            mine = [f for f in logs if pat.match(f.name)]
+            if not mine:
+                continue
+            exits = {}
+            with open(mine[-1], encoding="utf-8", errors="replace") as fh:
+                for line in fh:
+                    m = re.match(r"### exit (-?\d+) (.*)$", line.strip())
+                    if m:
+                        exits[_norm(m.group(2))] = int(m.group(1))
+            out[(prof, lane)] = {"log": mine[-1].name, "exits": exits, "mtime": mine[-1].stat().st_mtime}
+    return out
+
+
+class Planner:
+    def __init__(self):
+        self.snapshot: dict | None = None
+        try:
+            self.samples: dict[str, list] = json.loads(SAMPLES.read_text())
+        except Exception:
+            self.samples = {}
+
+    def _rate(self, cmd: str, done: int, now: float) -> float | None:
+        """Chunks per hour over the last ≤6 h of samples."""
+        s = [x for x in self.samples.get(cmd, []) if now - x[0] < 24 * 3600]
+        if not s or s[-1][1] != done or now - s[-1][0] > 1800:
+            s.append([now, done])
+        self.samples[cmd] = s[-200:]
+        recent = [x for x in s if now - x[0] <= 6 * 3600]
+        if len(recent) < 2 or recent[-1][0] - recent[0][0] < 600:
+            return None
+        return (recent[-1][1] - recent[0][1]) / ((recent[-1][0] - recent[0][0]) / 3600)
+
+    def run(self, processes: list[dict]):
+        from ..ingest.bulk import PROFILES
+        now = time.time()
+        running = {_norm(p["command"]): p for p in processes if p["kind"] == "download"}
+        managers = [_norm(p["command"]) for p in processes if p["kind"] == "lane manager"]
+        lanes = lane_logs()
+        items, seen = [], set()
+
+        def manager_alive(prof, lane):
+            for m in managers:
+                mm = re.search(r"--profile\s+(\S+)", m)
+                ml = re.search(r"--lanes\s+(\S+)", m)
+                if mm and mm.group(1) == prof and (not ml or lane in ml.group(1).split(",")):
+                    return True
+            return False
+
+        def add(cmd, prof=None, lane=None, state=None, exit_code=None):
+            cmd = _norm(cmd)
+            seen.add(cmd)
+            it = {"command": cmd, "source": cmd.split()[0], "profile": prof, "lane": lane, "exit": exit_code}
+            try:
+                r = plan(cmd)
+            except Exception as e:  # network hiccup, missing table, …
+                r, it["error"] = None, f"{type(e).__name__}: {e}"[:200]
+            if r:
+                it["done"], it["total"] = r
+                rate = self._rate(cmd, r[0], now)
+                it["rate_per_h"] = rate
+                left = r[1] - r[0]
+                it["eta_hours"] = (left / rate) if rate and rate > 0 and left > 0 else None
+            if cmd in running:
+                it["state"], it["pid"], it["started"] = "running", running[cmd]["pid"], running[cmd]["started"]
+            elif state:
+                it["state"] = state
+            elif r and r[1] and r[0] >= r[1]:
+                it["state"] = "complete"
+            elif r:
+                it["state"] = "incomplete"
+            else:
+                it["state"] = "finished" if exit_code == 0 else ("failed" if exit_code else "not run")
+            items.append(it)
+
+        for prof in PROFILES_SHOWN:
+            for lane, cmds in PROFILES[prof].items():
+                info = lanes.get((prof, lane))
+                alive = manager_alive(prof, lane)
+                for c in cmds:
+                    n = _norm(c)
+                    ex = info["exits"].get(n) if info else None
+                    queued = alive and ex is None and n not in running
+                    add(c, prof, lane, "queued" if queued else None, ex)
+        for cmd, p in running.items():   # downloads started outside the profiles (gee, pollers, …)
+            if cmd not in seen:
+                add(cmd, state=None)
+        for it in items:   # pollers loop forever: no 'remaining'
+            if "--loop" in it["command"]:
+                it["state"] = "live" if it["command"] in running else it["state"]
+                it.pop("eta_hours", None)
+        try:
+            SAMPLES.parent.mkdir(parents=True, exist_ok=True)
+            SAMPLES.write_text(json.dumps(self.samples))
+        except OSError:
+            pass
+        done = sum(i.get("done", 0) for i in items if i["state"] != "live")
+        total = sum(i.get("total", 0) for i in items if i["state"] != "live")
+        self.snapshot = {"generated": time.strftime("%Y-%m-%dT%H:%M:%S"), "items": items,
+                         "done": done, "total": total, "seconds": round(time.time() - now, 1)}
+        return self.snapshot

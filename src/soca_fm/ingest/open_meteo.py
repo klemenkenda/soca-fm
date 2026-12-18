@@ -162,3 +162,24 @@ def run(args):
                      "covariate_type": "known_future" if api == "prevruns" and "previous_day" in sid
                      else "past"}
                     for sid in df["series_id"].unique()])
+
+
+def progress(args) -> tuple[int, int]:
+    """(chunks done, chunks planned) for a run with these arguments — read by the dashboard.
+    Mirrors the chunk naming of run(); touches only the local archive."""
+    from .common import already_done as _done
+    api = args.api
+    start = parse_date(args.start or DEFAULT_START[api])
+    end = parse_date(args.end, yesterday() if api != "archive" else dt.date.today() - dt.timedelta(days=6))
+    models = args.models if args.models is not None else DEFAULT_MODELS[api]
+    pts = resolve_points(args.points)
+    heavy = api in ("prevruns", "histfc")
+    chunks = (list(chunk_dates(start, end, 31)) if heavy else list(chunk_years(start, end)))
+    bs = min(args.batch, 5) if heavy else args.batch
+    names = []
+    for i in range(0, len(pts), bs):
+        batch = pts[i:i + bs]
+        span = batch[0].id if len(batch) == 1 else f"{batch[0].id}-{batch[-1].id}"
+        names += [f"{api}_{models.replace(',', '+')}_{span}_" + (f"{a:%Y%m}" if heavy else f"{a.year}")
+                  for a, b in chunks]
+    return sum(_done(NAME, n) for n in names), len(names)
