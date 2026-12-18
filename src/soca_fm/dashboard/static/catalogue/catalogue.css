@@ -133,3 +133,7 @@
   .cat { padding: 0 16px 32px; }
   .grid2, .grid4 { grid-template-columns: 1fr; }
 }
+
+/* semantic layer: values outside the plausible range */
+.tbl td.bad { color: var(--bad); font-weight: 600; }
+#q-lists { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }

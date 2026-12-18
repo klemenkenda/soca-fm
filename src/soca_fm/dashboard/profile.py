@@ -60,8 +60,10 @@ def freq_label(step_s: float) -> str:
     return "irregular"
 
 
-def _var_meta(source: str) -> dict[str, tuple[str, str]]:
-    """series_id -> (variable, unit) from raw/<source>/series.jsonl."""
+def _var_meta(source: str, ranges: dict | None = None) -> dict[str, tuple[str, str]]:
+    """series_id -> (variable, unit) from raw/<source>/series.jsonl; fills ranges with
+    series_id -> (valid_min, valid_max) from the semantic layer."""
+    from .. import semantics
     out = {}
     p = RAW / source / "series.jsonl"
     if not p.exists():
@@ -75,7 +77,10 @@ def _var_meta(source: str) -> dict[str, tuple[str, str]]:
         if not sid:
             continue
         var = next((str(m[k]) for k in VAR_KEYS if m.get(k) not in (None, "")), None) or sid.rsplit(":", 1)[-1]
-        out[sid] = (var, str(m.get("unit") or ""))
+        sem = semantics.lookup(source, m)
+        out[sid] = (var, sem["unit"])   # the unit the values are stored in (semantic layer)
+        if ranges is not None and (sem["valid_min"] is not None or sem["valid_max"] is not None):
+            ranges[sid] = (sem["valid_min"], sem["valid_max"])
     return out
 
 
@@ -145,7 +150,8 @@ def build(source: str, store: series_store.Store | None = None) -> dict | None:
         return None
     t0 = time.time()
     vdir = series_store.STORE / source / man["version"]
-    vmeta = _var_meta(source)
+    vranges: dict[str, tuple] = {}
+    vmeta = _var_meta(source, vranges)
     rng = np.random.default_rng(0)
     frames, months = [], Counter()
     samples: dict[tuple, list] = defaultdict(list)
@@ -162,6 +168,13 @@ def build(source: str, store: series_store.Store | None = None) -> dict | None:
         val = t.column("value").combine_chunks().to_numpy(zero_copy_only=False).astype(np.float64)
         del t
         stats, starts, ends = _segment_stats(idx, names, ts, val)
+        # semantic layer: readings outside the physically plausible range, per series
+        lo = np.array([(vranges.get(s, (None, None))[0]) for s in names], dtype=np.float64)
+        hi = np.array([(vranges.get(s, (None, None))[1]) for s in names], dtype=np.float64)
+        lo, hi = np.nan_to_num(lo, nan=-np.inf), np.nan_to_num(hi, nan=np.inf)
+        out = (val < lo[idx]) | (val > hi[idx])   # NaN compares False
+        stats["n_out"] = np.add.reduceat(out.astype(np.int64), starts)
+        del out
         frames.append(pd.DataFrame(stats))
         nan_rows += int(np.isnan(val).sum())
         mo = ts.astype("datetime64[us]").astype("datetime64[M]").astype(np.int64)
@@ -222,7 +235,7 @@ def build(source: str, store: series_store.Store | None = None) -> dict | None:
         ent = {"variable": key[0], "unit": key[1], "series": int(len(sub)), "rows": int(rows),
                "min": float(np.nanmin(sub["min"])) if sub["min"].notna().any() else None,
                "max": float(np.nanmax(sub["max"])) if sub["max"].notna().any() else None,
-               "missing": int(sub["n_missing"].sum()), "sample": int(len(v))}
+               "missing": int(sub["n_missing"].sum()), "n_out": int(sub["n_out"].sum()), "sample": int(len(v))}
         if len(v):
             q = np.percentile(v, [1, 5, 25, 50, 75, 95, 99])
             ent.update({"mean": float(v.mean()), "q": dict(zip(["p1", "p5", "p25", "p50", "p75", "p95", "p99"],
@@ -242,6 +255,7 @@ def build(source: str, store: series_store.Store | None = None) -> dict | None:
         "first": str(np.datetime64(int(df["tmin"].min()), "us"))[:19],
         "last": str(np.datetime64(int(df["tmax"].max()), "us"))[:19],
         "missing_rows": nan_rows, "duplicate_timestamps": int(df["dups"].sum()),
+        "out_of_range_rows": int(df["n_out"].sum()), "out_of_range_series": int((df["n_out"] > 0).sum()),
         "constant_series": int(((df["std"] == 0) & (df["n"] > 1)).sum()),
         "median_completeness": float(np.median(comp)),
         "freq_counts": Counter(df["freq"]).most_common(),
@@ -254,6 +268,8 @@ def build(source: str, store: series_store.Store | None = None) -> dict | None:
         "lowest_completeness": pick(long_enough.nsmallest(15, "completeness")),
         "longest_gaps": pick(long_enough.assign(gap_ratio=gap_ratio).nlargest(15, "max_gap_s")),
         "constant": pick(df[(df["std"] == 0) & (df["n"] > 1)].head(15)),
+        "most_out_of_range": pick(df[df["n_out"] > 0].nlargest(15, "n_out"),
+                                  ("series_id", "n", "n_out", "min", "max", "variable", "unit")),
     }
     out = PROFILES / source
     out.mkdir(parents=True, exist_ok=True)

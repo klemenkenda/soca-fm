@@ -158,9 +158,9 @@ function drawCoverage(list) {
 function drawSourceTable() {
   const q = $("#src-q").value.trim().toLowerCase(), cat = $("#src-cat").value, dom = $("#src-dom").value;
   let list = S.all.sources.filter((s) => (!cat || s.category === cat) && (!dom || s.domain === dom)
-    && (!q || `${s.source} ${s.description} ${s.domain}`.toLowerCase().includes(q)));
+    && (!q || `${s.source} ${s.description} ${s.domain} ${semText(s)}`.toLowerCase().includes(q)));
   const { k, desc } = S.sortAll;
-  const val = (s) => k === "completeness" ? s.profile?.median_completeness : k === "freq" ? s.profile?.freq : s[k];
+  const val = (s) => k === "completeness" ? s.profile?.median_completeness : k === "freq" ? s.profile?.freq : k === "kind" ? semText(s) : s[k];
   list = list.slice().sort((a, b) => {
     const x = val(a), y = val(b);
     if (x == null && y == null) return a.source.localeCompare(b.source);
@@ -174,6 +174,7 @@ function drawSourceTable() {
       el("td", {}, s.source, el("span", { class: "d" }, s.description || "")),
       el("td", { class: "nowrap" }, el("i", { class: "catdot", style: `background:${catColor(s.category)}` }), s.category),
       el("td", {}, s.domain || "—"),
+      el("td", { class: "small", title: (s.semantic?.settings || []).join(", ") }, semText(s) || "—"),
       el("td", { class: "num" }, fmtInt(s.series)), el("td", { class: "num" }, fmtShort(s.rows)),
       el("td", { class: "num" }, fmtBytes(s.size_bytes)),
       el("td", { class: "date" }, s.first ? `${s.first} → ${s.last}` : "—"),
@@ -183,6 +184,21 @@ function drawSourceTable() {
     tr.addEventListener("click", () => (location.hash = `source=${encodeURIComponent(s.source)}`));
     return tr;
   }));
+}
+
+// ---- semantic layer (src/soca_fm/semantics.csv): what a variable is, where, and its plausible range
+function semText(s) {   // source level: kinds of data + outdoor
+  const m = s.semantic; if (!m) return "";
+  return [m.kinds.join(" · "), m.outdoor.includes("yes") ? "outdoor" : m.outdoor.includes("no") ? "indoor" : ""].filter(Boolean).join(" · ");
+}
+function rangeText(x) {
+  const lo = x?.valid_min, hi = x?.valid_max;
+  if (lo == null && hi == null) return "—";
+  return `${lo == null ? "−∞" : fmtNum(lo)} … ${hi == null ? "∞" : fmtNum(hi)}`;
+}
+function outCell(n, total) {
+  if (n == null) return el("td", { class: "num muted" }, "—");
+  return el("td", { class: "num" + (n ? " bad" : ""), title: n ? `${fmtInt(n)} readings outside the plausible range${total ? ` (${pct(n / total)})` : ""}` : "" }, n ? fmtShort(n) : "0");
 }
 
 function meter(x) {
@@ -280,6 +296,7 @@ function renderProfile(p) {
     [pct(p.missing_rows / Math.max(1, p.rows)), `missing values (${fmtShort(p.missing_rows)} rows)`],
     [fmtInt(p.duplicate_timestamps), "duplicate timestamps"],
     [fmtInt(p.constant_series), "constant series"],
+    ...(p.out_of_range_rows != null ? [[fmtShort(p.out_of_range_rows), `readings outside the plausible range (${fmtInt(p.out_of_range_series)} series)`]] : []),
     [fmtInt(lowComp), "series under 50 % complete"],
     [fmtInt(p.n_variables), "variables"],
     [p.built.replace("T", " ").slice(0, 16), `profile built in ${p.seconds} s`],
@@ -289,7 +306,9 @@ function renderProfile(p) {
   $("#q-lists").replaceChildren(
     list("Lowest completeness", p.lowest_completeness.slice(0, 8), (r) => `${pct(r.completeness)} of ${fmtInt(r.n)}`),
     list("Longest gaps", p.longest_gaps.slice(0, 8), (r) => `${fmtDur(r.max_gap_s)} (step ${fmtDur(r.step_s)})`),
-    list("Constant value", p.constant.slice(0, 8), (r) => `${fmtInt(r.n)} readings`));
+    list("Constant value", p.constant.slice(0, 8), (r) => `${fmtInt(r.n)} readings`),
+    ...(p.most_out_of_range ? [list("Outside plausible range", p.most_out_of_range.slice(0, 8),
+      (r) => `${fmtInt(r.n_out)} of ${fmtInt(r.n)} (${fmtNum(r.min)} … ${fmtNum(r.max)} ${r.unit || ""})`)] : []));
 }
 
 function seriesLink(sid) {
@@ -342,11 +361,13 @@ function renderVariables(p) {
   $("#vars-n").textContent = p && p.n_variables > vars.length ? `top ${vars.length} of ${p.n_variables} by rows` : vars.length ? `${vars.length}` : "";
   $("#vars-table tbody").replaceChildren(...vars.map((v) => {
     const q = v.q || {};
-    const tr = el("tr", { class: "click", title: "List the series of this variable" },
-      el("td", { class: "id" }, v.variable), el("td", {}, v.unit || "—"),
-      el("td", { class: "num" }, fmtInt(v.series)), el("td", { class: "num" }, fmtShort(v.rows)),
-      el("td", { class: "num" }, fmtNum(v.min)), el("td", { class: "num" }, fmtNum(q.p1)), el("td", { class: "num" }, fmtNum(q.p50)),
-      el("td", { class: "num" }, fmtNum(v.mean)), el("td", { class: "num" }, fmtNum(q.p99)), el("td", { class: "num" }, fmtNum(v.max)),
+    const tr = el("tr", { class: "click", title: ["List the series of this variable", v.note].filter(Boolean).join("\n") },
+      el("td", { class: "id" }, v.variable),
+      el("td", {}, v.long_name || "—", el("span", { class: "d" }, [v.quantity, v.setting, v.outdoor === "yes" ? "outdoor" : v.outdoor === "no" ? "indoor" : "", v.kind].filter(Boolean).join(" · "))),
+      el("td", {}, v.unit || "—"), el("td", { class: "nowrap num" }, rangeText(v)),
+      el("td", { class: "num" }, fmtInt(v.series)), el("td", { class: "num" }, fmtShort(v.rows)), outCell(v.n_out, v.rows),
+      el("td", { class: "num" + (v.min_bad ? " bad" : "") }, fmtNum(v.min)), el("td", { class: "num" }, fmtNum(q.p1)), el("td", { class: "num" }, fmtNum(q.p50)),
+      el("td", { class: "num" }, fmtNum(v.mean)), el("td", { class: "num" }, fmtNum(q.p99)), el("td", { class: "num" + (v.max_bad ? " bad" : "") }, fmtNum(v.max)),
       el("td", {}, v.hist ? spark(v) : "—"));
     tr.addEventListener("click", () => {
       $("#ser-var").value = v.variable; S.ser.variable = v.variable; S.ser.offset = 0; loadSeries();
@@ -399,7 +420,7 @@ async function loadSeries() {
   $("#ser-csv").href = `/api/catalogue/series?${new URLSearchParams({ source: name, q: s.q, variable: s.variable, format: "csv" })}`;
   let r;
   try { r = await getJSON(`/api/catalogue/series?${qs}`); }
-  catch (e) { $("#ser-table tbody").replaceChildren(el("tr", {}, el("td", { colspan: 11, class: "muted" }, `Could not load series (${e.message}).`))); return; }
+  catch (e) { $("#ser-table tbody").replaceChildren(el("tr", {}, el("td", { colspan: 12, class: "muted" }, `Could not load series (${e.message}).`))); return; }
   if (my !== serReq || name !== S.src) return;
   S.rows = r.rows;
   $("#ser-n").textContent = `${fmtInt(r.total)}${s.q || s.variable ? " matching" : ""}`;
@@ -409,11 +430,14 @@ async function loadSeries() {
   markSorted($("#ser-table"), s.sort, s.desc);
   $("#ser-table tbody").replaceChildren(...r.rows.map((x) => {
     const tr = el("tr", { class: "click" + (S.sel?.series_id === x.series_id ? " sel" : "") },
-      el("td", { class: "id" }, x.series_id), el("td", {}, x.name || "—"), el("td", {}, x.variable || "—"),
+      el("td", { class: "id" }, x.series_id), el("td", {}, x.name || "—"),
+      el("td", { title: [x.quantity, x.setting, x.kind, `plausible ${rangeText(x)} ${x.unit || ""}`].filter(Boolean).join(" · ") },
+         x.long_name || x.variable || "—", x.long_name && x.variable && x.long_name !== x.variable ? el("span", { class: "d" }, x.variable) : ""),
       el("td", { class: "nowrap" }, x.freq || "—"), el("td", { class: "num" }, fmtInt(x.n)),
       el("td", { class: "date" }, fmtDate(x.first)), el("td", { class: "date" }, fmtDate(x.last)),
-      el("td", { class: "num" }, x.completeness == null ? "—" : pct(x.completeness)),
-      el("td", { class: "num" }, fmtNum(x.min)), el("td", { class: "num" }, fmtNum(x.mean)), el("td", { class: "num" }, fmtNum(x.max)));
+      el("td", { class: "num" }, x.completeness == null ? "—" : pct(x.completeness)), outCell(x.n_out, x.n),
+      el("td", { class: "num" + (x.valid_min != null && x.min < x.valid_min ? " bad" : "") }, fmtNum(x.min)), el("td", { class: "num" }, fmtNum(x.mean)),
+      el("td", { class: "num" + (x.valid_max != null && x.max > x.valid_max ? " bad" : "") }, fmtNum(x.max)));
     tr.addEventListener("click", () => (location.hash = `source=${encodeURIComponent(S.src)}&series=${encodeURIComponent(x.series_id)}`));
     return tr;
   }));
@@ -440,12 +464,16 @@ async function selectSeries(sid) {
   close.addEventListener("click", () => { panel.hidden = true; S.sel = null; history.replaceState(null, "", `#source=${encodeURIComponent(S.src)}`); });
   panel.replaceChildren(
     el("div", { class: "top-row" },
-      el("div", {}, el("h3", {}, x.name || x.variable || sid), el("div", { class: "sid" }, sid)),
+      el("div", {}, el("h3", {}, [x.name, x.long_name].filter(Boolean).join(" — ") || x.variable || sid), el("div", { class: "sid" }, sid)),
       el("div", { class: "links" }, ranges,
         x.site ? el("a", { class: "btnlink", href: `/sensors/#site=${encodeURIComponent(x.site)}&s=${encodeURIComponent(sid)}` }, "Open on map") : null,
         el("a", { class: "btnlink", href: `/api/sensors/series?id=${encodeURIComponent(sid)}&max=5000`, target: "_blank" }, "JSON"), close)),
     el("div", { class: "kv" }, ...[
-      ["Variable", `${x.variable || "—"}${x.unit ? ` (${x.unit})` : ""}`], ["Step", x.freq || "—"], ["Readings", fmtInt(x.n)],
+      ["Variable", `${x.variable || "—"}${x.unit ? ` (${x.unit})` : ""}`], ["Meaning", x.long_name || "—"], ["Quantity", x.quantity || "—"],
+      ["Setting", [x.setting, x.outdoor === "yes" ? "outdoor" : x.outdoor === "no" ? "indoor" : ""].filter(Boolean).join(" · ") || "—"],
+      ["Data", x.kind || "—"], ["Plausible range", `${rangeText(x)}${x.unit && rangeText(x) !== "—" ? " " + x.unit : ""}`],
+      ["Outside range", x.n_out == null ? "—" : `${fmtInt(x.n_out)}${x.n && x.n_out ? ` (${pct(x.n_out / x.n)}), hidden in charts` : ""}`],
+      ["Step", x.freq || "—"], ["Readings", fmtInt(x.n)],
       ["First", fmtDate(x.first)], ["Last", fmtDate(x.last)], ["Completeness", x.completeness == null ? "—" : pct(x.completeness)],
       ["Longest gap", fmtDur(x.max_gap_s)], ["Missing", fmtInt(x.n_missing)], ["Min", fmtNum(x.min)], ["Mean", fmtNum(x.mean)],
       ["Max", fmtNum(x.max)], ["Std", fmtNum(x.std)],

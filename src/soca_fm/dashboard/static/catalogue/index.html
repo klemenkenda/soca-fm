@@ -73,7 +73,7 @@
       <div class="tablewrap">
         <table class="tbl" id="src-table">
           <thead><tr>
-            <th data-k="source">Source</th><th data-k="category">Category</th><th data-k="domain">Domain</th>
+            <th data-k="source">Source</th><th data-k="category">Category</th><th data-k="domain">Domain</th><th data-k="kind">Data</th>
             <th data-k="series" class="num">Series</th><th data-k="rows" class="num">Rows</th>
             <th data-k="size_bytes" class="num">Size</th><th data-k="first">Coverage</th>
             <th data-k="freq">Typical step</th><th data-k="completeness" class="num">Completeness</th><th data-k="auth">Access</th>
@@ -121,7 +121,7 @@
       <p class="muted small">Value distribution per variable from a random sample of readings (up to 200k). Bars show the 1st–99th percentile range; click a row to list its series.</p>
       <div class="tablewrap">
         <table class="tbl" id="vars-table">
-          <thead><tr><th>Variable</th><th>Unit</th><th class="num">Series</th><th class="num">Rows</th><th class="num">Min</th>
+          <thead><tr><th>Variable</th><th>Meaning</th><th>Unit</th><th>Plausible range</th><th class="num">Series</th><th class="num">Rows</th><th class="num">Outside</th><th class="num">Min</th>
             <th class="num">p1</th><th class="num">Median</th><th class="num">Mean</th><th class="num">p99</th><th class="num">Max</th>
             <th>Distribution (p1–p99)</th></tr></thead>
           <tbody></tbody>
@@ -133,7 +133,7 @@
       <div class="card-h">
         <h2>Series <span class="muted" id="ser-n"></span></h2>
         <div class="filters">
-          <input id="ser-q" type="search" placeholder="Search id, name, variable…" autocomplete="off">
+          <input id="ser-q" type="search" placeholder="Search id, name, variable, meaning…" autocomplete="off">
           <select id="ser-var" aria-label="Variable"><option value="">All variables</option></select>
           <a id="ser-csv" class="btnlink" href="#" download>Download CSV</a>
         </div>
@@ -142,9 +142,9 @@
       <div class="tablewrap">
         <table class="tbl" id="ser-table">
           <thead><tr>
-            <th data-k="series_id">Series</th><th data-k="name">Name</th><th data-k="variable">Variable</th>
+            <th data-k="series_id">Series</th><th data-k="name">Name</th><th data-k="long_name">Variable</th>
             <th data-k="freq">Step</th><th data-k="n" class="num">Readings</th><th data-k="first">First</th><th data-k="last">Last</th>
-            <th data-k="completeness" class="num">Complete</th><th data-k="min" class="num">Min</th><th data-k="mean" class="num">Mean</th>
+            <th data-k="completeness" class="num">Complete</th><th data-k="n_out" class="num" title="Readings outside the plausible range">Outside</th><th data-k="min" class="num">Min</th><th data-k="mean" class="num">Mean</th>
             <th data-k="max" class="num">Max</th>
           </tr></thead>
           <tbody></tbody>

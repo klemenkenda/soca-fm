@@ -21,6 +21,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from .. import semantics
 from ..ingest.common import DATA_DIR
 from .profile import PROFILES
 from .sensors import CATEGORY, GROUP_KEYS, NAME_KEYS, SITE_KEYS, VAR_KEYS
@@ -29,8 +30,10 @@ RAW = DATA_DIR / "raw"
 _lock = threading.Lock()
 _cache: dict[tuple, tuple[float, object]] = {}
 SKIP_FIELDS = {"series_id", "source"}
-SERIES_COLS = ["series_id", "name", "variable", "unit", "group", "freq", "n", "first", "last",
-               "completeness", "max_gap_s", "n_missing", "min", "max", "mean", "std", "lat", "lon", "site"]
+SEM_COLS = ["long_name", "quantity", "setting", "outdoor", "kind", "valid_min", "valid_max"]
+SERIES_COLS = ["series_id", "name", "variable", "long_name", "unit", "quantity", "setting", "outdoor", "kind",
+               "valid_min", "valid_max", "group", "freq", "n", "first", "last", "completeness", "max_gap_s",
+               "n_missing", "n_out", "min", "max", "mean", "std", "lat", "lon", "site"]
 
 
 def _mtime(p: Path) -> float:
@@ -104,18 +107,20 @@ def _series_frame(source: str) -> pd.DataFrame:
         for m in _meta_records(source):
             sid = m["series_id"]
             key = next((str(m[k]) for k in SITE_KEYS if m.get(k) not in (None, "")), None) or "SI"
+            sem = semantics.lookup(source, m)
             rows.append({
+                **{k: sem[k] for k in SEM_COLS},
                 "series_id": sid,
                 "name": next((str(m[k]) for k in NAME_KEYS if m.get(k)), None),
                 "variable": next((str(m[k]) for k in VAR_KEYS if m.get(k) not in (None, "")), None),
-                "unit": m.get("unit"), "freq_meta": m.get("freq"),
+                "unit": sem["unit"] or None, "freq_meta": m.get("freq"),
                 "group": next((str(m[k]) for k in GROUP_KEYS if m.get(k)), None),
                 "lat": pd.to_numeric(m.get("lat"), errors="coerce"),
                 "lon": pd.to_numeric(m.get("lon"), errors="coerce"),
                 "site": f"{source}:{key}",
             })
         meta = pd.DataFrame(rows, columns=["series_id", "name", "variable", "unit", "freq_meta", "group",
-                                           "lat", "lon", "site"])
+                                           "lat", "lon", "site", *SEM_COLS])
         if prof_p.exists():
             prof = pd.read_parquet(prof_p)
             prof = prof.rename(columns={"variable": "variable_p", "unit": "unit_p"})
@@ -127,13 +132,14 @@ def _series_frame(source: str) -> pd.DataFrame:
             df = df.drop(columns=["variable_p", "unit_p", "tmin", "tmax"])
         else:
             df = meta
-            for c in ("freq", "n", "first", "last", "completeness", "max_gap_s", "n_missing", "min", "max",
+            for c in ("freq", "n", "first", "last", "completeness", "max_gap_s", "n_missing", "n_out", "min", "max",
                       "mean", "std"):
                 df[c] = None
         df["freq"] = df["freq"].fillna(df["freq_meta"]) if "freq_meta" in df else df["freq"]
         df["site"] = df["site"].fillna(source + ":SI")
         df["search"] = (df["series_id"].astype(str) + " " + df["name"].fillna("").astype(str) + " "
-                        + df["variable"].fillna("").astype(str)).str.lower()
+                        + df["variable"].fillna("").astype(str) + " " + df["long_name"].fillna("").astype(str) + " "
+                        + df["quantity"].fillna("").astype(str) + " " + df["setting"].fillna("").astype(str)).str.lower()
         return df.sort_values("series_id").reset_index(drop=True)
     # keyed on the profile's mtime and validated against series.jsonl's: either change rebuilds
     return _cached(("series", source, _mtime(prof_p)), meta_p if meta_p.exists() else prof_p, build)
@@ -197,6 +203,35 @@ def _summary(source: str) -> dict | None:
                    lambda: json.loads(p.read_text(encoding="utf-8")) if p.exists() else None)
 
 
+def _semantic_summary(source: str) -> dict:
+    """What kind of data a source is, from its rows in the semantic table (cheap: no series scan)."""
+    exact, patterns = semantics.rows()
+    rs = [r for (s, _), r in exact.items() if s == source] + [r for r in patterns if r["source"] == source]
+    return {"kinds": sorted({r["kind"] for r in rs if r["kind"]}),
+            "settings": sorted({r["setting"] for r in rs if r["setting"] and "{" not in r["setting"]}),
+            "outdoor": sorted({r["outdoor"] for r in rs if r["outdoor"]}),
+            "described": bool(rs)}
+
+
+def _variables_with_semantics(source: str, prof: dict | None) -> dict | None:
+    """The profile's per-variable entries joined with the semantic layer (on a copy)."""
+    if not prof:
+        return prof
+    first_meta = {}
+    for m in _meta_records(source):
+        var = next((str(m[k]) for k in VAR_KEYS if m.get(k) not in (None, "")), None) or m["series_id"].rsplit(":", 1)[-1]
+        first_meta.setdefault(var, m)
+    out = []
+    for v in prof.get("variables", []):
+        sem = semantics.lookup(source, first_meta.get(v["variable"], {"series_id": f"{source}:{v['variable']}",
+                                                                     "variable": v["variable"]}))
+        lo, hi = sem["valid_min"], sem["valid_max"]
+        out.append({**v, **{k: sem[k] for k in SEM_COLS}, "note": sem["note"],
+                    "min_bad": v.get("min") is not None and lo is not None and v["min"] < lo,
+                    "max_bad": v.get("max") is not None and hi is not None and v["max"] > hi})
+    return {**prof, "variables": out}
+
+
 def sources(inventory_snapshot: dict | None) -> dict:
     from .collect import source_info
     info = _cached(("info",), RAW, source_info)   # module list changes only with a restart anyway
@@ -211,11 +246,12 @@ def sources(inventory_snapshot: dict | None) -> dict:
             "category": CATEGORY.get(name, "National & statistics"),
             "rows": s.get("rows"), "series": s.get("series"), "size_bytes": s.get("size_bytes"),
             "files": s.get("files"), "first": s.get("first"), "last": s.get("last"),
-            "last_write": s.get("last_write"),
+            "last_write": s.get("last_write"), "semantic": _semantic_summary(name),
             "profile": None if not prof else {
                 "built": prof["built"], "median_completeness": prof["median_completeness"],
                 "freq": prof["freq_counts"][0][0] if prof["freq_counts"] else None,
-                "n_variables": prof["n_variables"], "missing_rows": prof["missing_rows"], "rows": prof["rows"]},
+                "n_variables": prof["n_variables"], "missing_rows": prof["missing_rows"], "rows": prof["rows"],
+                "out_of_range_rows": prof.get("out_of_range_rows")},
         })
     totals = (inventory_snapshot or {}).get("totals", {})
     return {"sources": out, "totals": totals, "scanned": (inventory_snapshot or {}).get("generated")}
@@ -228,5 +264,5 @@ def source(name: str, inventory_snapshot: dict | None) -> dict | None:
         return None
     return {**base, "doc": _module_doc(base["module"]) if base.get("module") else "",
             "commands": _commands(name), "path": f"data/raw/{name}/",
-            "fields": meta_fields(name), "profile": _summary(name),
+            "fields": meta_fields(name), "profile": _variables_with_semantics(name, _summary(name)),
             "n_meta": len(_meta_records(name))}
