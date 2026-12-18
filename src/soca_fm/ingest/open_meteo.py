@@ -22,7 +22,7 @@ import logging
 
 import pandas as pd
 
-from .common import (RateLimiter, already_done, chunk_years, get_secret, get_session,
+from .common import (RateLimiter, already_done, chunk_dates, chunk_years, get_secret, get_session,
                      parse_date, save_frame, write_series_meta, yesterday)
 from .geo import resolve_points
 
@@ -111,19 +111,27 @@ def run(args):
     key = get_secret("OPEN_METEO_API_KEY", required=False)
     host = ("https://customer-" if key else "https://") + HOSTS[api]
     pts = resolve_points(args.points)
+    # forecast APIs expand each variable into many lead-time columns → smaller chunks
+    heavy = api in ("prevruns", "histfc")
+    chunks = (list(chunk_dates(start, end, 31)) if heavy else list(chunk_years(start, end)))
+    batch_size = min(args.batch, 5) if heavy else args.batch
     sess, lim = get_session(), RateLimiter(1.0 if not key else 0.1)
-    for i in range(0, len(pts), args.batch):
-        batch = pts[i:i + args.batch]
-        for a, b in chunk_years(start, end):
+    for i in range(0, len(pts), batch_size):
+        batch = pts[i:i + batch_size]
+        for a, b in chunks:
             span = batch[0].id if len(batch) == 1 else f"{batch[0].id}-{batch[-1].id}"
-            name = f"{api}_{models.replace(',', '+')}_{span}_{a.year}"
+            name = f"{api}_{models.replace(',', '+')}_{span}_" + (f"{a:%Y%m}" if heavy else f"{a.year}")
             if already_done(NAME, name) and not args.force:
                 continue
             params = build_params(api, batch, a, b, variables, models, args.prev_days)
             if key:
                 params["apikey"] = key
             with lim:
-                r = sess.get(host, params=params, timeout=300)
+                try:
+                    r = sess.get(host, params=params, timeout=600)
+                except Exception as e:  # timeouts after retries: skip chunk, resume later
+                    log.error("%s %s %s: %s", api, span, a, e)
+                    continue
             if r.status_code == 400:
                 log.error("%s %s: %s", api, a.year, r.text[:300])
                 continue

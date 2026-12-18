@@ -84,7 +84,7 @@ def fetch_archive(sess, kind: str, sifra: str, y0: int, y1: int) -> pd.DataFrame
     df["timestamp"] = pd.to_datetime(df["Datum"], format="%d.%m.%Y", errors="coerce")
     long = df.melt(id_vars="timestamp", value_vars=[c for c in df.columns if c not in ("Datum", "timestamp")])
     long["series_id"] = f"arso:hydro:{kind}:{sifra}:" + long["variable"].map(_var) + ":daily"
-    long["value"] = pd.to_numeric(long["value"].str.replace(",", "."), errors="coerce")
+    long["value"] = pd.to_numeric(long["value"].astype("string").str.replace(",", "."), errors="coerce")
     return long.dropna(subset=["value"])[["series_id", "timestamp", "value"]]
 
 

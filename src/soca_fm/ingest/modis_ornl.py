@@ -10,8 +10,8 @@ Daily MOD11A1 / MOD10A1 (snow) are not in this service → AppEEARS (Earthdata l
 """
 from __future__ import annotations
 
-import datetime as dt
 import logging
+import time
 
 import pandas as pd
 
@@ -34,18 +34,26 @@ DEFAULT = {
 log = logging.getLogger(__name__)
 
 
-def dates(sess, product: str, lat: float, lon: float) -> list[str]:
-    r = sess.get(f"{API}/{product}/dates", params={"latitude": lat, "longitude": lon},
-                 headers={"Accept": "application/json"}, timeout=60)
+def _get(sess, url, params):
+    """ORNL service returns 503 when overloaded: back off generously."""
+    for attempt in range(6):
+        r = sess.get(url, params=params, headers={"Accept": "application/json"}, timeout=180)
+        if r.status_code not in (429, 502, 503, 504):
+            break
+        time.sleep(30 * (attempt + 1))
     r.raise_for_status()
+    return r
+
+
+def dates(sess, product: str, lat: float, lon: float) -> list[str]:
+    r = _get(sess, f"{API}/{product}/dates", {"latitude": lat, "longitude": lon})
     return [d["modis_date"] for d in r.json()["dates"]]
 
 
 def subset(sess, product, band, lat, lon, d0, d1) -> dict:
-    r = sess.get(f"{API}/{product}/subset", params={
+    r = _get(sess, f"{API}/{product}/subset", {
         "latitude": lat, "longitude": lon, "band": band, "startDate": d0, "endDate": d1,
-        "kmAboveBelow": 0, "kmLeftRight": 0}, headers={"Accept": "application/json"}, timeout=120)
-    r.raise_for_status()
+        "kmAboveBelow": 0, "kmLeftRight": 0})
     return r.json()
 
 
@@ -57,26 +65,38 @@ def add_arguments(p):
 
 
 def run(args):
-    sess, lim = get_session(), RateLimiter(0.5)
+    sess, lim = get_session(), RateLimiter(1.0)
     for pt in resolve_points(args.points):
         for product in args.products.split(","):
             name = f"{product}_{pt.id}"
             if already_done(NAME, name) and not args.force:
                 continue
-            with lim:
-                all_dates = [d for d in dates(sess, product, pt.lat, pt.lon)
-                             if int(d[1:5]) >= args.from_year]
-            rows, meta = [], {}
+            try:
+                with lim:
+                    all_dates = [d for d in dates(sess, product, pt.lat, pt.lon)
+                                 if int(d[1:5]) >= args.from_year]
+            except Exception as e:
+                log.error("%s %s: dates failed (%s) — skipping, re-run to resume", product, pt.id, e)
+                continue
+            rows, meta, failed = [], {}, False
             for band in DEFAULT.get(product, []):
                 for i in range(0, len(all_dates), 10):
                     chunk = all_dates[i:i + 10]
-                    with lim:
-                        js = subset(sess, product, band, pt.lat, pt.lon, chunk[0], chunk[-1])
+                    try:
+                        with lim:
+                            js = subset(sess, product, band, pt.lat, pt.lon, chunk[0], chunk[-1])
+                    except Exception as e:
+                        log.error("%s %s %s %s: %s", product, pt.id, band, chunk[0], e)
+                        failed = True
+                        continue
                     sid = f"modis:{product}:{pt.id}:{band}"
                     meta[sid] = {"scale": js.get("scale"), "unit": js.get("units")}
                     for s in js.get("subset", []):
                         rows.append((sid, s["calendar_date"], s["data"][0] if s["data"] else None))
             df = pd.DataFrame(rows, columns=["series_id", "timestamp", "value"])
+            if failed:  # save under a partial name so a re-run retries the full set
+                save_frame(df, NAME, name + "_partial")
+                continue
             save_frame(df, NAME, name)
             write_series_meta(NAME, [
                 {"series_id": sid, "domain": DOMAIN, "product": product, "point_id": pt.id,
