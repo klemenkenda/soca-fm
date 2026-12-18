@@ -35,10 +35,10 @@ log = logging.getLogger(__name__)
 
 
 def _get(sess, url, params):
-    """ORNL service returns 503 when overloaded: back off generously."""
+    """ORNL returns 503 (and sometimes a spurious 400) when overloaded: back off generously."""
     for attempt in range(6):
         r = sess.get(url, params=params, headers={"Accept": "application/json"}, timeout=180)
-        if r.status_code not in (429, 502, 503, 504):
+        if r.status_code not in (400, 429, 500, 502, 503, 504) or (r.status_code == 400 and attempt >= 2):
             break
         time.sleep(30 * (attempt + 1))
     r.raise_for_status()
