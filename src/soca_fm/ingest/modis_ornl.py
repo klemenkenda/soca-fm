@@ -61,7 +61,7 @@ def add_arguments(p):
     p.add_argument("--products", default=",".join(DEFAULT))
     p.add_argument("--points", default="towns,regions")
     p.add_argument("--from-year", type=int, default=2000)
-    p.add_argument("--workers", type=int, default=4)
+    p.add_argument("--workers", type=int, default=3, help="ORNL allows max 10 concurrent requests per host")
     p.add_argument("--force", action="store_true")
 
 
