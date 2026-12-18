@@ -44,7 +44,10 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 | 12-18 03:00 | ECMWF parallelised (8 workers, ~3.5 h for 2023→now); MODIS parallelised; SLOCLIM extracted (792 series, 21.7 M rows) |
 | 12-18 03:16 | **First inventory: 6,927 series, 81.8 M rows, 48 GB** (§9, `docs/INVENTORY.md`) |
 | 12-18 03:30 | E-OBS complete (8 variables). ECMWF at 2023-06 (~3.4 runs/min). Open-Meteo prevruns at 53 monthly chunks (quota-paced). ARSO 30/10-min station archive running. MODIS relaunched with 3 workers: ORNL caps a host at **10 concurrent requests** and answers 400 above that |
-| *next* | Let long lanes finish (ECMWF, Open-Meteo, MODIS, ARSO sub-daily); re-run `inventory`; add credentials (§10) for CDS / CDSE / ENTSO-E |
+| 12-18 11:45 | CDS key and new CDSE OAuth client added and tested; lanes `cds_points`, `cds_floods`, `cds_cams`, `cdse` launched (GloFAS field names and CAMS 8-day chunks fixed) |
+| 12-18 12:00 | NAP account registered; permission requested for 34 datasets; OAuth2 login works; 15-min poller waits for approval |
+| 12-18 12:13 | **Second inventory: 44,457 series, 415.8 M rows, 64 GB.** ECMWF complete (2023-01 → today). Problems: MODIS refused by ORNL; Open-Meteo lane stalled (§9) |
+| *next* | Restart Open-Meteo with the fixed code; MODIS via AppEEARS or slower retry; ENTSO-E and CMEMS credentials; NAP readers once approved |
 
 ---
 
@@ -161,26 +164,40 @@ Downloaded from Zenodo / PANGAEA with checksum verification, then converted with
 
 ## 9. Inventory: downloaded data on sentinel
 
-*Full table: `docs/INVENTORY.md` (regenerate with `python -m soca_fm.ingest inventory` on sentinel).*
+*Full table: `docs/INVENTORY.md` (regenerate with `python -m soca_fm.ingest inventory` on sentinel). Live view: the "SOČA-FM data download status" dashboard (claude.ai artifact).*
 
-Snapshot **12-18 03:16** (downloads still running for ECMWF, Open-Meteo, MODIS, ARSO meteo sub-daily, E-OBS, stats):
+Snapshot **12-18 12:13**:
 
 | Source | Series | Rows | Span | Size | State |
 |---|---:|---:|---|---:|---|
-| arso_hydro | 3,248 | 15.5 M | 1900 → 2026-12-17 | 109 MB | archive ✅; hourly `recent` ✅ (weekly) |
-| arso_meteo | 472 | 5.8 M | 1948 → 2026-12-17 | 22 MB | daily network running, then 30/10-min |
-| arso_live | 641 | 14 k | last 7 days | 2 MB | snapshot |
-| eea_aq | 182 | 11.8 M | 1996 → 2026-12-18 | 304 MB | ✅ |
-| energy_charts | 22 | 2.0 M | 2015 → 2026-12-17 | 9 MB | ✅ (price chunks finishing) |
-| nasa_power | 384 | 6.4 M | 1981 → 2026-12-17 | 26 MB | ✅ |
-| eobs | ~570 | ~16 M | 1950 → 2026-06 | ~35 GB (raw NetCDF) | ✅ all 8 variables |
-| open_meteo | 100 | 2.1 M | 2024-02 → | 3 MB | prevruns running (quota-paced) |
-| ecmwf_opendata | 360 | 0.8 M | 2023-01 → 2023-05 | 5 MB | running, ~6 runs/min |
-| modis_ornl | 1 | 830 | | | restarted with 4 workers (ORNL ~5 s/request → ~1 day) |
-| police_accidents | 64 | 0.4 M | 2009 → 2026-06 | 25 MB | ✅ |
-| published | 1,090 | 27.0 M | 1950 → 2071 (scenarios) | 25 GB | ✅ downloaded and converted |
-| calendar | 8 | 82 k | 1990 → 2028 | | ✅ |
-| **total** | **6,927** | **81.8 M** | | **48 GB** | |
+| arso_meteo | 988 | 191.2 M | 1948 → 2026-12-17 | 753 MB | 🔄 running: Daily network done; 30/10-min automatic-station archive in progress |
+| copernicus_cds | 156 | 105.2 M | 1950 → 2026-12-10 | 1.8 GB | 🔄 running: ERA5-Land/ERA5 points, GloFAS → EFAS, CAMS forecasts in 8-day chunks |
+| ecmwf_opendata | 1,878 | 33.6 M | 2023 → 2026-12-27 | 199 MB | ✅: 2023-01-18 → today, 00 UTC runs, 21 lead steps; valid times run 10 days ahead |
+| published | 1,090 | 27.0 M | 1950 → 2071-01-01 | 27.0 GB | ✅: Includes hydropower inflow projections to 2071 (scenarios, not observations) |
+| arso_hydro | 3,248 | 15.5 M | 1900 → 2026-12-17 | 114 MB | ✅ |
+| eobs | 563 | 15.0 M | 1950 → 2026-06-30 | 37.8 GB | ✅ |
+| eea_aq | 182 | 11.8 M | 1996 → 2026-12-18 | 319 MB | ✅ |
+| nasa_power | 384 | 6.4 M | 1981 → 2026-12-17 | 27 MB | ✅ |
+| open_meteo | 200 | 3.9 M | 2024 → 2026-12-17 | 5 MB | ⚠ stalled: Process alive but silent ~9 h: sleeping on the hourly quota (old code). Restart with the fixed downloader |
+| energy_charts | 23 | 3.5 M | 2015 → 2026-12-17 | 16 MB | ✅ |
+| sistat | 24,498 | 2.0 M | 2000 → 2026-11-01 | 12 MB | ✅ |
+| police_accidents | 64 | 399 k | 2009 → 2026-06-30 | 26 MB | ✅ |
+| eurostat | 428 | 126 k | 1980 → 2026-11-01 | 1 MB | ✅ |
+| traffic | 10,026 | 88 k | 2018 → 2025-12-31 | 13 MB | ⏳ waiting: PLDP + bicycles done; NAP live poller waiting for dataset approval |
+| calendar | 8 | 82 k | 1990 → 2028-12-31 | 0 MB | ✅ |
+| cdse_stats | 77 | 26 k | 2017 → 2026-12-07 | 0 MB | 🔄 running: S2 NDVI, S1 VV, S5P NO2/CO per NUTS3 region |
+| arso_live | 641 | 14 k | 2026 → 2026-12-18 | 2 MB | ✅ |
+| seismic | 2 | 8 k | 1998 → 2026-12-17 | 1 MB | ✅ |
+| modis_ornl | 1 | 830 | 2000 → 2018-01-09 | 0 MB | ❌ failed: ORNL caps 10 concurrent requests per host; relaunch also refused (400). Needs a slower retry or AppEEARS |
+| static | 0 | 0 | — | 963 MB | ✅: Boundary, DEM and river layers: files only, no time series |
+| **total** | **44,457** | **415.8 M** | | **69.1 GB** | |
+
+Disk: 747 GB free on D:. Growth since 03:16: series 6,927 → 44,457, rows 81.8 M → 415.8 M (ARSO 30/10-min stations, ERA5-Land points via CDS, ECMWF complete, SiStat tables).
+
+Needs attention:
+- **MODIS (ORNL)**: the relaunch with 3 workers was still refused (HTTP 400, 160 errors) and holds only 1 series. Next: a single worker with long backoff, or switch to NASA AppEEARS (uses the Earthdata token already on sentinel).
+- **Open-Meteo**: the lane started 02:45 has been silent for ~9 h. It runs the old code that slept on the hourly quota; restart it with the fixed downloader.
+- **NAP**: the poller is running and gets 401 until NAP approves the 34 requested datasets.
 
 ## 10. Credentials needed (put in `configs/secrets.env` on sentinel)
 
