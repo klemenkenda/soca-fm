@@ -199,3 +199,22 @@ def test_gurs_tiles_area_and_layers():
     assert tiles.layer_for("other", 10) is None
     w, s, e, n = tiles._tile_bounds(0, 0, 0)
     assert round(e) == 20037508 and round(n) == 20037508
+
+
+def test_cmems_to_tidy(tmp_path):
+    import numpy as np
+    import pytest
+    xr = pytest.importorskip("xarray")
+    pytest.importorskip("netCDF4")
+    from soca_fm.ingest import cmems
+    t = np.array(["2020-01-01T00", "2020-01-01T01"], dtype="datetime64[ns]")
+    v = np.array([[[0.1, np.nan], [0.3, 0.4]], [[0.2, np.nan], [0.5, 0.6]]])   # one land cell
+    ds = xr.Dataset({"zos": (("time", "latitude", "longitude"), v, {"units": "m", "long_name": "Sea surface height"})},
+                    coords={"time": t, "latitude": [45.5, 45.55], "longitude": [13.5, 13.55]})
+    p = tmp_path / "x.nc"
+    ds.to_netcdf(p)
+    df, meta = cmems.to_tidy(p, "ssh_my")
+    assert len(df) == 6 and df["series_id"].nunique() == 3
+    assert "cmems:ssh_my:45.5_13.5:zos" in set(df["series_id"])
+    m = {x["series_id"]: x for x in meta}["cmems:ssh_my:45.5_13.5:zos"]
+    assert m["unit"] == "m" and m["lat"] == 45.5 and m["freq"] == "1h"

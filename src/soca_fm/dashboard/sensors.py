@@ -27,7 +27,7 @@ CATEGORY = {
     "nap": "In-situ sensors", "eea_aq": "In-situ sensors", "traffic": "In-situ sensors",
     "published": "Published datasets",
     "copernicus_cds": "Models & reanalysis", "eobs": "Models & reanalysis", "nasa_power": "Models & reanalysis",
-    "open_meteo": "Models & reanalysis", "ecmwf_opendata": "Models & reanalysis",
+    "open_meteo": "Models & reanalysis", "ecmwf_opendata": "Models & reanalysis", "cmems": "Models & reanalysis",
     "gee": "Satellite", "cdse_stats": "Satellite", "modis_ornl": "Satellite",
 }
 SITE_KEYS = ("station_id", "point_id", "station", "zone", "site", "station_code", "region")
