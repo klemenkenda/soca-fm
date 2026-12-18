@@ -94,9 +94,11 @@ def request_for(product: str, start: dt.date, end: dt.date, point=None, year=Non
                 "time": ["00:00", "06:00", "12:00", "18:00"], "data_format": "netcdf",
                 "download_format": "unarchived", "area": AREA}
     if product == "glofas_historical":
+        # field names per the EWDS constraints.json (2026): year/month/day + timespan
         return {"system_version": ["version_4_0"], "hydrological_model": ["lisflood"],
-                "product_type": ["consolidated"], "variable": ["river_discharge_in_the_last_24_hours"],
-                "hyear": [str(year)], "hmonth": months, "hday": days, "data_format": "netcdf",
+                "product_type": ["consolidated"], "timespan": ["time_mean"],
+                "variable": ["average_river_discharge_in_the_last_24_hours"],
+                "year": [str(year)], "month": months, "day": days, "data_format": "netcdf",
                 "download_format": "unarchived", "area": AREA}
     if product == "efas_forecast":
         return {"system_version": ["operational"], "originating_centre": "ecmwf",
