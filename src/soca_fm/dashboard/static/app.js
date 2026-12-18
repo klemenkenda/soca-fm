@@ -12,8 +12,8 @@ const PALETTES = {
 const theme = () => document.documentElement.dataset.theme === "light" ? "light" : "dark";
 let PALETTE = PALETTES[theme()];
 const STATUSES = {
-  dark: { "Limited": "#fbbf24", "Live": "#8b5cf6", "Downloading": "#22d3ee", "Updated": "#34d399", "Idle": "#64748b", "Empty": "#fb7185" },
-  light: { "Limited": "#d97706", "Live": "#7c3aed", "Downloading": "#0891b2", "Updated": "#059669", "Idle": "#94a3b8", "Empty": "#e11d48" },
+  dark: { "Failing": "#fb7185", "Limited": "#fbbf24", "Live": "#8b5cf6", "Downloading": "#22d3ee", "Updated": "#34d399", "Idle": "#64748b", "Empty": "#fb7185" },
+  light: { "Failing": "#e11d48", "Limited": "#d97706", "Live": "#7c3aed", "Downloading": "#0891b2", "Updated": "#059669", "Idle": "#94a3b8", "Empty": "#e11d48" },
 };
 let STATUS = STATUSES[theme()];
 let state = null, sortKey = "rows", sortAsc = false, domainColor = {};
@@ -74,7 +74,8 @@ function enrich(s) {
     const fresh = r.last_write && (Date.now() - new Date(r.last_write).getTime()) < 864e5;
     let status = "Idle";
     if (!r.rows) status = running.length ? "Downloading" : "Empty";
-    else if (running.length && s.progress?.limits?.[r.source]) status = "Limited";
+    else if (s.progress?.limits?.[r.source])
+      status = ["server", "auth"].includes(s.progress.limits[r.source].kind) ? "Failing" : "Limited";
     else if (running.length && pollers[r.source]) status = "Live";
     else if (running.length) status = "Downloading";
     else if (fresh) status = "Updated";
@@ -320,7 +321,8 @@ function remaining(pr) {
     if (i.error) c0.append(el("small", {}, i.error));
     tr.insertCell().textContent = i.lane ? `${i.profile}/${i.lane}` : "—";
     const stLabel = i.state === "complete" ? "up to date" : i.state === "limited" ? (LIMIT_LABEL[i.limit?.kind] || "limited") : i.state;
-    tr.insertCell().appendChild(pill(stLabel, colors[i.state] || STATUS.Idle));
+    const severe = i.state === "limited" && ["server", "auth"].includes(i.limit?.kind);
+    tr.insertCell().appendChild(pill(stLabel, severe ? STATUS.Empty : (colors[i.state] || STATUS.Idle)));
     const cp = tr.insertCell();
     const opn = i.open || 0, closed = (i.total || 0) - opn;
     if (i.total) {
