@@ -142,20 +142,27 @@ def main(argv=None):
     rng = {}
     for src, s in ranged.values():
         rng[(src, s["variable"])] = (s["valid_min"], s["valid_max"], s["unit"])
+    sid_list = list(ranged)
+    lo_arr = pa.array([ranged[s][1]["valid_min"] for s in sid_list], pa.float64())
+    hi_arr = pa.array([ranged[s][1]["valid_max"] for s in sid_list], pa.float64())
     bad, total = collections.Counter(), collections.Counter()
     for cur in sorted((DATA_DIR / "dashboard" / "series_store").glob("*/current.json")):
         ver = cur.parent / json.loads(cur.read_text())["version"]
         for part in sorted(ver.glob("part-*.parquet")):
             t = pq.read_table(part, columns=["series_id", "value"])
-            sids = [x for x in pc.unique(t.column("series_id")).to_pylist() if x in ranged]
-            if not sids:
-                continue
-            t = t.filter(pc.is_in(t.column("series_id"), value_set=pa.array(sids)))
-            for sid, val in zip(t.column("series_id").to_pylist(), t.column("value").to_pylist()):
-                src, s = ranged[sid]
-                total[(src, s["variable"])] += 1
-                if val is not None and not check(val, s):
-                    bad[(src, s["variable"])] += 1
+            idx = pc.index_in(t.column("series_id"), value_set=pa.array(sid_list))
+            v = pc.cast(t.column("value"), pa.float64())
+            out = pc.or_(pc.fill_null(pc.less(v, lo_arr.take(idx)), False),
+                         pc.fill_null(pc.greater(v, hi_arr.take(idx)), False))
+            g = pa.table({"s": t.column("series_id"), "o": pc.cast(out, pa.int64()), "r": pc.cast(pc.is_valid(idx), pa.int64())}) \
+                .group_by("s").aggregate([("o", "sum"), ("r", "sum")])
+            for sid, o, r in zip(*(g.column(c).to_pylist() for c in ("s", "o_sum", "r_sum"))):
+                if r:
+                    k = (ranged[sid][0], ranged[sid][1]["variable"])
+                    total[k] += r
+                    bad[k] += o
+        print("checked", cur.parent.name, flush=True)
+    bad = +bad
     print("\nvalues outside the plausible range (series store):")
     for (src, var), n in bad.most_common():
         lo, hi, unit = rng[(src, var)]
