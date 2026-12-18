@@ -193,7 +193,12 @@ def _slug(s) -> str:
 
 
 def _local(ts: _pd.Series, fmt: str | None = None) -> _pd.Series:
-    t = _pd.to_datetime(ts, format=fmt, dayfirst=fmt is None, errors="coerce")
+    """Local Slovenian wall-clock time → UTC (DST-ambiguous hours become NaT)."""
+    if fmt is None:
+        iso = ts.astype(str).str.match(r"^\d{4}-\d{2}-\d{2}").all()
+        t = _pd.to_datetime(ts, format="ISO8601" if iso else None, dayfirst=not iso, errors="coerce")
+    else:
+        t = _pd.to_datetime(ts, format=fmt, errors="coerce")
     return t.dt.tz_localize("Europe/Ljubljana", ambiguous="NaT", nonexistent="NaT").dt.tz_convert("UTC")
 
 
