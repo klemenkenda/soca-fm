@@ -39,7 +39,9 @@ body.app::before { display: none; }
 .nomap li:hover { background: var(--hover-row); }
 
 /* ---------------------------------------------------------------- map */
-.mapwrap { position: relative; min-width: 0; }
+main.mapwrap { position: relative; min-width: 0; max-width: none; margin: 0; padding: 0; display: block; }
+/* OSM tiles; darkened for the dark theme */
+:root[data-theme="dark"] .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.85) saturate(.6); }
 #map { position: absolute; inset: 0; background: var(--bg-2); }
 .leaflet-container { font-family: var(--sans); }
 .leaflet-tooltip.site-tip { background: var(--tip-bg); color: var(--fg); border: 1px solid var(--line-strong); border-radius: 10px;
