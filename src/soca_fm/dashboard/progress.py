@@ -225,8 +225,11 @@ class Planner:
             if it["state"] not in ("running", "live", "incomplete"):
                 continue
             info = lane_info(it)
-            h = (limits.get(info["log"], {}).get(it["source"]) if info else None) or \
-                (None if info else by_source.get(it["source"]))
+            h = limits.get(info["log"], {}).get(it["source"]) if info else None
+            if it["state"] == "incomplete" or not info:   # stopped (or re-run elsewhere): newest message wins
+                other = by_source.get(it["source"])
+                if other and (not h or other["at"] > h["at"]):
+                    h = other
             if h:
                 it["limit"] = h
                 it["state"] = "limited"
