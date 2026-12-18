@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>SOČA-FM data collection</title>
+<style>body{font-family:system-ui,sans-serif;margin:3rem;color:#222}h1{font-weight:400}</style></head>
+<body>
+<h1>SOČA-FM data collection — hello world</h1>
+<p>The dashboard server runs on sentinel. The full dashboard is on its way.</p>
+<p id="t"></p>
+<script>fetch('/api/status').then(r=>r.json()).then(s=>{document.getElementById('t').textContent='Server time: '+s.server_time+' · inventory scan '+(s.inventory?'ready':'running…')}).catch(()=>{})</script>
+</body></html>
