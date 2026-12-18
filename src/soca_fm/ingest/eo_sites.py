@@ -1,28 +1,35 @@
 """Satellite time series for fixed, homogeneous sites across Slovenia (Google Earth Engine).
 
-A statistical region mixes forest, fields, water and towns into one mean. Here every
-site is a small disc (``radius_m``, normally 100 m) of ONE land-cover type, chosen by
-land cover x part of the country, so a beech forest on karst, a spruce forest on
-Pohorje and a field in Prekmurje are separate series.
+A statistical region mixes forest, fields, water and towns into one mean. Here every site
+is one land-use PATCH (its real outline, not a pixel or a disc), chosen by land cover x
+part of the country: a beech forest on karst, a spruce forest on Pohorje and a field in
+Prekmurje are separate series.
 
-Sites: ``data/eo_sites_si.csv`` next to this module (fixed and versioned; built by
-scripts/build_eo_sites.py, which documents the selection).
+Sites: ``assets/eo_sites_si.geojson`` next to this module (fixed and versioned; built by
+scripts/build_eo_sites.py). Outlines come from RABA, the official land-use map (MKGP,
+rkg.gov.si/arhiv/RABA, 2026-11-30), shrunk by 15 m to avoid mixed border pixels; large
+patches are cut to a 200 m radius. Land use is the same in the 2010 map. Landscape types:
+Perko & Ciglic (PANGAEA.969025, CC BY-SA 4.0); karst: Gostincar & Stepisnik
+(PANGAEA.965529, CC BY 4.0). ``area`` is the nearest named area, not an exact boundary.
+NB: an arable patch can hold several parcels with different crops, changing every year.
+Before 2010 (early Landsat) the land use of a patch is not verified.
 
 Products (key -> collection, variables)
   s2       COPERNICUS/S2_SR_HARMONIZED, 10 m (20 m for NDMI/NDSI), 2017-> , per overpass day
            NDVI, EVI, NDMI (canopy water), NDWI (open water), NDSI (snow).
            Cloud mask: Cloud Score+ cs_cdf >= 0.60.
-  s1       COPERNICUS/S1_GRD, IW, 10 m, 2014-10 ->: VV, VH in dB, averaged in linear power.
+  s1       COPERNICUS/S1_GRD, IW, sampled at 20 m (compute cost), 2014-10 ->: VV, VH in dB, averaged in linear power.
            One series per relative orbit (``VV:r146``): orbits differ in viewing angle, so
            mixing them would add artificial jumps.
   landsat  LANDSAT C02 T1_L2 (5, 7, 8, 9), 30 m, 1984->: NDVI and LST (deg C, surface
            temperature; native 100-120 m). QA_PIXEL mask (cloud, shadow, cirrus, dilated).
-           ``sensor`` says which satellite; small offsets between sensors are not corrected.
+           NDVI over
+           water is meaningless here (reflectance ~0). ``sensor`` says which satellite; small offsets between sensors are not corrected.
 
 Deliberately NOT here: Sentinel-5P (3.5-7 km pixels) and MODIS LST (1 km) cannot resolve a
 single land-cover patch; use ``gee`` for those.
 
-``n_pixels`` is the number of valid pixels; ``valid_frac`` relates it to the disc size.
+``n_pixels`` is the number of valid pixels; ``valid_frac`` relates it to the patch size.
 Partly cloudy samples are kept, never dropped: filter on valid_frac as needed.
 
 Credentials: as for ``gee`` (Earth Engine login + EE_PROJECT). Noncommercial projects have a
@@ -30,10 +37,9 @@ monthly compute quota (EECU-hours), therefore one request at a time.
 """
 from __future__ import annotations
 
-import csv
 import datetime as dt
+import json
 import logging
-import math
 import time
 from functools import lru_cache
 from pathlib import Path
@@ -50,28 +56,25 @@ DESCRIPTION = "Satellite series for fixed single-land-cover sites across Sloveni
 AUTH = "Earth Engine login + EE_PROJECT"
 log = logging.getLogger(__name__)
 
-SITES_CSV = Path(__file__).with_name("data") / "eo_sites_si.csv"
+SITES = Path(__file__).with_name("assets") / "eo_sites_si.geojson"
 # product -> (start, scale m, chunk days, variables {name: unit}, days until data is final)
 PRODUCTS = {
     "s2": ("2017-03-28", 10, 31, {"NDVI": "1", "EVI": "1", "NDMI": "1", "NDWI": "1", "NDSI": "1"}, 10),
-    "s1": ("2014-10-03", 10, 31, {"VV": "dB", "VH": "dB"}, 10),
+    "s1": ("2014-10-03", 20, 31, {"VV": "dB", "VH": "dB"}, 10),
     "landsat": ("1984-03-01", 30, 92, {"NDVI": "1", "LST": "°C"}, 30),
 }
 
 
 @lru_cache(maxsize=1)
 def load_sites() -> list[dict]:
-    with SITES_CSV.open(encoding="utf-8", newline="") as f:
-        rows = list(csv.DictReader(f))
-    for r in rows:
-        for k in ("lat", "lon", "elevation", "slope", "radius_m"):
-            r[k] = float(r[k]) if r.get(k) not in (None, "") else None
-    return rows
+    """Site properties, with the patch outline under ``geometry``."""
+    fs = json.loads(SITES.read_text(encoding="utf-8"))["features"]
+    return [{**f["properties"], "geometry": f["geometry"]} for f in fs]
 
 
 def _fc(ee):
     return ee.FeatureCollection([
-        ee.Feature(ee.Geometry.Point([s["lon"], s["lat"]]).buffer(s["radius_m"]), {"site": s["site_id"]})
+        ee.Feature(ee.Geometry(s["geometry"], None, False), {"site": s["site_id"]})
         for s in load_sites()])
 
 
@@ -151,7 +154,7 @@ def tidy(df: pd.DataFrame, key: str) -> pd.DataFrame:
     if df is None or df.empty:
         return pd.DataFrame()
     _, scale, _, variables, _ = PRODUCTS[key]
-    size = {s["site_id"]: math.pi * s["radius_m"] ** 2 / scale ** 2 for s in load_sites()}
+    size = {s["site_id"]: s["area_ha"] * 1e4 / scale ** 2 for s in load_sites()}
     parts = []
     for v in variables:
         m, c = f"{v}_mean", f"{v}_count"
@@ -190,8 +193,9 @@ def meta_for(key: str, series_ids) -> list[dict]:
                "station_id": s["site_id"], "station_name": s["name"], "lat": s["lat"], "lon": s["lon"],
                "elevation": s["elevation"], "slope_deg": s["slope"], "land_cover": s["cover"],
                "landscape": s["landscape"], "area": s["area"], "karst": s["karst"], "terrain": s["terrain"],
-               "radius_m": s["radius_m"], "scale_m": scale, "region": "SI", "covariate_type": "past",
-               "provenance": "Google Earth Engine zonal mean over the site disc"}
+               "area_ha": s["area_ha"], "aspect_deg": s["aspect"], "raba_code": s["raba_code"],
+               "scale_m": scale, "region": "SI", "covariate_type": "past",
+               "provenance": "Google Earth Engine mean over the land-use patch"}
         if key == "s1":
             rec["relative_orbit"] = p[3]
         out.append(rec)

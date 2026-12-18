@@ -174,6 +174,14 @@ gee,O3_column_number_density,O₃ column (Sentinel-5P),column density,mol/m²,at
 gee,SO2_column_number_density,SO₂ column (Sentinel-5P),column density,mol/m²,atmosphere column,yes,satellite,-0.01,0.1,small negatives are retrieval noise
 gee,tropospheric_HCHO_column_number_density,Tropospheric formaldehyde column (Sentinel-5P),column density,mol/m²,atmosphere column,yes,satellite,-0.002,0.002,
 gee,absorbing_aerosol_index,UV absorbing aerosol index (Sentinel-5P),aerosol index,1,atmosphere column,yes,satellite,-10,50,
+eo_sites,NDVI,Normalised difference vegetation index of a land-use patch,vegetation index,1,land surface,yes,satellite,-1,1,Sentinel-2 (2017 on) and Landsat (1984 on); noisy over water
+eo_sites,EVI,Enhanced vegetation index of a land-use patch,vegetation index,1,land surface,yes,satellite,-2,2,Sentinel-2; unreliable over snow
+eo_sites,NDMI,Normalised difference moisture index of a land-use patch,vegetation index,1,land surface,yes,satellite,-1,1,Sentinel-2; canopy water content
+eo_sites,NDWI,Normalised difference water index of a land-use patch,water index,1,land surface,yes,satellite,-1,1,Sentinel-2; open water is positive
+eo_sites,NDSI,Normalised difference snow index of a land-use patch,snow index,1,land surface,yes,satellite,-1,1,Sentinel-2; above ~0.4 is snow (or water)
+eo_sites,LST,Land surface temperature of a land-use patch,surface temperature,°C,land surface,yes,satellite,-60,80,Landsat; overpass at about 10-11 h local time
+eo_sites,VV,Radar backscatter VV of a land-use patch,backscatter,dB,land surface,yes,satellite,-70,20,Sentinel-1; one series per relative orbit
+eo_sites,VH,Radar backscatter VH of a land-use patch,backscatter,dB,land surface,yes,satellite,-70,20,Sentinel-1; one series per relative orbit
 cdse_stats,mean,NDVI regional mean (Sentinel-2),vegetation index,1,land surface,yes,satellite,-1,1,
 cdse_stats,p10,NDVI regional 10th percentile (Sentinel-2),vegetation index,1,land surface,yes,satellite,-1,1,
 cdse_stats,p50,NDVI regional median (Sentinel-2),vegetation index,1,land surface,yes,satellite,-1,1,

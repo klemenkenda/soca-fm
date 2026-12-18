@@ -29,7 +29,7 @@ CATEGORY = {
     "published": "Published datasets",
     "copernicus_cds": "Models & reanalysis", "eobs": "Models & reanalysis", "nasa_power": "Models & reanalysis",
     "open_meteo": "Models & reanalysis", "ecmwf_opendata": "Models & reanalysis", "cmems": "Models & reanalysis",
-    "gee": "Satellite", "cdse_stats": "Satellite", "modis_ornl": "Satellite",
+    "gee": "Satellite", "eo_sites": "Satellite", "cdse_stats": "Satellite", "modis_ornl": "Satellite",
     "goriva": "In-situ sensors", "nib_buoy": "In-situ sensors",
 }
 SITE_KEYS = ("station_id", "point_id", "station", "zone", "site", "station_code", "region")
