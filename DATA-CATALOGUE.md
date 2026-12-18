@@ -164,7 +164,7 @@ Access test 12-18 12:40: **33/34 return data** (one sample of each kept in `soca
 | **MODIS / VIIRS** (ORNL DAAC) | `modis_ornl` | NDVI/EVI (250 m, 16-day), LST day/night (1 km, 8-day), LAI/FPAR, ET, GPP at points | 2000→ | – | 🔄 via Google Earth Engine (`gee`), since ORNL refuses bulk requests |
 | **Sentinel-2 NDVI, Sentinel-1 backscatter** (CDSE Statistical API) | `cdse_stats --products s2_ndvi,s1_vv` | per statistical region: mean, std and percentiles; cloud-masked | P10D / P6D, 2015/2017→ | CDSE_CLIENT_ID/SECRET | ⬇️ S2 NDVI complete; S1 now via Earth Engine (`gee --products s1`, downloading) |
 | CLMS Global Land (NDVI 300 m, LAI, SWI, snow, lake water temperature), HR-VPP | 📝 via openEO `aggregate_spatial` | | 2014→ | CDSE account | 📝 |
-| **Copernicus Marine** (Adriatic near Koper) | `cmems` | SST L4 reprocessed (1982→) and NRT (2008→), sea-surface height (hourly, 1987→), sea temperature top layer (daily, 1987→), waves Hs/direction/period (hourly, 1993→); one series per sea grid cell | 1982/1987/1993→ | CMEMS account | ⬇️ downloading |
+| **Copernicus Marine** (Adriatic near Koper) | `cmems` | SST L4 reprocessed (1982→) and NRT (2008→), sea-surface height (hourly, 1987→), sea temperature top layer (daily, 1987→), waves Hs/direction/period (hourly, 1993→); one series per sea grid cell | 1982/1987/1993→ | CMEMS account | ✅ complete 12-18 (173 yearly chunks, 0 errors); current year grows on re-run |
 | **EMSC earthquakes** | `seismic` | event list for the SI box, plus daily counts and max magnitude | 1998→ | – | ✅ |
 | **Static** | `static` | NUTS 0–3 and LAU (212 municipalities) boundaries, Copernicus DEM 30 m tiles, HydroBASINS, HydroRIVERS, E-OBS elevation | – | – | ✅ |
 | CORINE land cover, EU-Hydro | 📝 | CLMS download needs a service key | | CLMS key | 📝 |
@@ -242,7 +242,7 @@ State checked **12-18 12:35** (key names only; values are never printed or commi
 | `EARTHDATA_USERNAME` / `EARTHDATA_TOKEN` | ✅ imported, not yet used | planned: MODIS via NASA AppEEARS (replacement for the ORNL service that refuses our requests) | urs.earthdata.nasa.gov → generate token |
 | `EE_PROJECT` (+ Earth Engine login in `~/.config/earthengine`) | ✅ set 12-18 (same project as wheat-detector), tested; `gee` lanes running | MODIS (MOD13Q1, MOD11A1, MCD15A3H, MOD16A2, MOD17A2H), Sentinel-1 GRD and Sentinel-5P L3 statistics without ORNL limits or the CDSE quota | code.earthengine.google.com (project name, top right) or register a noncommercial project at developers.google.com/earth-engine/guides/access |
 | `ENTSOE_TOKEN` | ✅ imported and tested 12-18; `entsoe` lane running | ENTSO-E load and day-ahead load forecast, generation per type, wind/solar forecasts, prices, cross-border flows, hydro reservoirs | transparency.entsoe.eu account, then e-mail transparency@entsoe.eu "Restful API access" |
-| `COPERNICUSMARINE_SERVICE_USERNAME` / `_PASSWORD` | ✅ imported 12-18, login verified; `cmems` running | CMEMS SST, sea level, sea temperature, waves | data.marine.copernicus.eu/register (free) |
+| `COPERNICUSMARINE_SERVICE_USERNAME` / `_PASSWORD` | ✅ imported 12-18, login verified; full archive downloaded | CMEMS SST, sea level, sea temperature, waves | data.marine.copernicus.eu/register (free) |
 | `OPEN_METEO_API_KEY` | optional, not set | commercial use of Open-Meteo; removes the quota bottleneck | open-meteo.com paid plan |
 
 Notes:
