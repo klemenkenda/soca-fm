@@ -175,7 +175,7 @@ def add_inspire_coords(sess, st: pd.DataFrame) -> pd.DataFrame:
             lut = {r.id: (r.lat, r.lon) for r in ins.itertuples()}
             key = st["sifra"].astype(str)
         else:   # "Podgorje (Pod -1/14)" vs archive "Podgorje (Pod-1/14)"
-            lut = {_norm_name(r.name.split(" - ")[0]): (r.lat, r.lon) for r in ins.itertuples()}
+            lut = {_norm_name(r.name): (r.lat, r.lon) for r in ins.itertuples()}   # " - " occurs inside "(Men - 2/14)"
             key = st["station_name"].map(_norm_name)
         miss = (st["kind"] == kind) & st["lat"].isna()
         hit = miss & key.isin(lut.keys())
@@ -184,6 +184,55 @@ def add_inspire_coords(sess, st: pd.DataFrame) -> pd.DataFrame:
         st.loc[hit, "coord_source"] = "inspire" if kind == "surface" else "inspire (name match)"
         log.info("INSPIRE %s: %d facilities, filled %d of %d missing coordinates",
                  kind, len(ins), int(hit.sum()), int(miss.sum()))
+    return st
+
+
+GEONAMES_SI = "https://download.geonames.org/export/dump/SI.zip"   # CC BY 4.0
+
+
+def _place(name: str) -> str:
+    """'Šoštanj I' -> 'Šoštanj', 'Črnci (S-1059)' -> 'Črnci', 'Bača pri Modreju' stays."""
+    import re
+    s = re.sub(r"\(.*?\)", "", str(name)).strip()
+    s = re.sub(r"\s+(?:[IVX]+|\d+)$", "", s).strip()
+    return s.split(" - ")[0].strip()
+
+
+def add_settlement_coords(sess, st: pd.DataFrame) -> pd.DataFrame:
+    """Approximate positions for stations still without coordinates: the settlement the
+    station is named after (GeoNames populated places). Ambiguous names (>10 km apart)
+    are left empty. Marked coord_source='approximate (settlement)'."""
+    import math
+    import zipfile
+    st = st.copy()
+    try:
+        r = sess.get(GEONAMES_SI, timeout=120)
+        r.raise_for_status()
+    except Exception as e:
+        log.warning("GeoNames unavailable: %s", e)
+        return st
+    save_raw(r.content, NAME, "geonames_SI.zip")
+    with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+        g = pd.read_csv(z.open("SI.txt"), sep="\t", header=None, quoting=3, dtype=str,
+                        usecols=[1, 2, 4, 5, 6], names=["name", "ascii", "lat", "lon", "fclass"])
+    g = g[g["fclass"].isin(["P", "S", "L"])]   # populated places first; sites/areas (e.g. springs, mills)
+    g["lat"], g["lon"] = g["lat"].astype(float), g["lon"].astype(float)
+    g["key"] = g["name"].map(_norm_name)
+    cand = {k: list(zip(v["lat"], v["lon"], v["fclass"])) for k, v in g.groupby("key")}
+    filled = 0
+    for i in st.index[st["lat"].isna()]:
+        c = cand.get(_norm_name(_place(st.at[i, "station_name"])))
+        if not c:
+            continue
+        pref = [x for x in c if x[2] == "P"] or c
+        spread = max(math.dist((a[0], a[1] * 0.69), (b[0], b[1] * 0.69)) for a in pref for b in pref) * 111
+        if spread > 10:
+            continue
+        st.at[i, "lat"] = sum(x[0] for x in pref) / len(pref)
+        st.at[i, "lon"] = sum(x[1] for x in pref) / len(pref)
+        st.at[i, "coord_source"] = "approximate (settlement)"
+        filled += 1
+    log.info("GeoNames: approximate settlement positions for %d stations", filled)
     return st
 
 
@@ -231,6 +280,7 @@ def _station_table(sess, kinds, refresh=False) -> pd.DataFrame:
         st = st.merge(meta[keep], on="sifra", how="left")
         st["lat"], st["lon"] = pd.to_numeric(st["lat"], errors="coerce"), pd.to_numeric(st["lon"], errors="coerce")
         st = add_inspire_coords(sess, st)
+        st = add_settlement_coords(sess, st)
         st.to_csv(path, index=False)
     return st[st["kind"].isin(kinds)]
 
