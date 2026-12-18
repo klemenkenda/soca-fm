@@ -51,6 +51,7 @@ PROFILES: dict[str, dict[str, list[str]]] = {
             "calendar --official --school",
             "energy_charts",
             "eles",
+            "borzen",
             "sistat",
             "eurostat",
             "traffic --what pldp,bikes",
@@ -95,7 +96,7 @@ PROFILES: dict[str, dict[str, list[str]]] = {
     },
     "daily": {  # short-window feeds that must be captured regularly
         "live": ["arso_live --feeds aq,meteo,hydro", "arso_hydro --mode recent",
-                 "eea_aq --datasets 1", "goriva --what history,snapshot", "eles",
+                 "eea_aq --datasets 1", "goriva --what history,snapshot", "eles", "borzen",
                  "nib_buoy --start-year %d" % dt.date.today().year],
     },
 }
