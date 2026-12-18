@@ -256,7 +256,7 @@ async function loadSites(first) {
   S.domainColor = Object.fromEntries(domains.map((d, i) => [d, pal[i % pal.length]]));
   if (first) {
     const off = new Set(JSON.parse(localStorage.getItem("soca-sensor-off") || "null") ||
-      allLeaves().filter((k) => k.startsWith("Models") || k.startsWith("National")));
+      allLeaves().filter((k) => /^(Models|National|Published)/.test(k)));
     allLeaves().forEach((k) => { if (!off.has(k)) S.checked.add(k); });
   } else {   // keep choices, switch on leaves that are new since the last load
     const known = new Set(JSON.parse(localStorage.getItem("soca-sensor-known") || "[]"));

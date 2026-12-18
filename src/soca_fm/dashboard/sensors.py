@@ -263,7 +263,8 @@ class SensorIndex:
         res = {"series": meta, "n": n, "aggregated": False}
         if n == 0:
             return {**res, "t": [], "v": []}
-        t = df["timestamp"].astype("int64") // 10**9
+        # seconds since epoch, whatever the datetime unit (pandas 2 keeps ms/us from Parquet)
+        t = (df["timestamp"] - pd.Timestamp("1970-01-01", tz="UTC")) // pd.Timedelta(seconds=1)
         if n <= max_points:
             return {**res, "t": t.tolist(), "v": [None if x != x else x for x in df["value"].tolist()]}
         # bucket to ~max_points/2 intervals: mean line + min/max band
