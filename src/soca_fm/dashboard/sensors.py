@@ -162,7 +162,7 @@ class SensorIndex:
                     continue
                 agg_id = f"{src}:{grp}:*"
                 agg = sites[agg_id] = {
-                    "id": agg_id, "name": f"{grp} — {len(members):,} locations without coordinates", "source": src,
+                    "id": agg_id, "name": f"{src} · {grp} — {len(members):,} locations without coordinates", "source": src,
                     "category": members[0]["category"], "domain": members[0]["domain"], "lat": None, "lon": None,
                     "elevation": None, "groups": set(), "leaves": set(), "sources": {src}, "n": 0, "extra": {},
                     "members": len(members)}
