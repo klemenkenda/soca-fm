@@ -52,6 +52,7 @@ PROFILES: dict[str, dict[str, list[str]]] = {
             "sistat",
             "eurostat",
             "traffic --what pldp,bikes",
+            "goriva --what history,wob",
             "seismic",
             "police_accidents",
             "static --layers nuts,lau,dem,hydrobasins,hydrorivers,eobs_elev",
@@ -91,7 +92,7 @@ PROFILES: dict[str, dict[str, list[str]]] = {
     },
     "daily": {  # short-window feeds that must be captured regularly
         "live": ["arso_live --feeds aq,meteo,hydro", "arso_hydro --mode recent",
-                 "eea_aq --datasets 1"],
+                 "eea_aq --datasets 1", "goriva --what history,snapshot"],
     },
 }
 log = logging.getLogger(__name__)
