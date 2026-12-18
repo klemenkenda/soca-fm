@@ -59,6 +59,10 @@ PROFILES: dict[str, dict[str, list[str]]] = {
             "nasa_power --points towns,regions",
             "modis_ornl --points towns,regions",
         ],
+        "published": [
+            "published --datasets core",
+            "published --datasets grassland_mowing,greendatai_water,pm_exposure_ljubljana",
+        ],
         "ecmwf": ["ecmwf_opendata --hours 0 --params 2t,tp,10u,10v,msl,ssrd,tcc "
                   "--steps 0,6,12,18,24,30,36,42,48,54,60,66,72,84,96,120,144,168,192,216,240"],
     },

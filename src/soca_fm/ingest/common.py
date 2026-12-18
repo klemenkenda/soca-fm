@@ -137,9 +137,15 @@ def cached_download(url: str, name: str, session: requests.Session | None = None
     sess = session or get_session()
     r = sess.get(url, timeout=120)
     r.raise_for_status()
-    tmp = path.with_suffix(path.suffix + ".part")
+    # unique temp name: several processes may fill the cache concurrently
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.part")
     tmp.write_bytes(r.content)
-    tmp.replace(path)
+    try:
+        tmp.replace(path)
+    except PermissionError:  # Windows: another process holds/just wrote the file
+        tmp.unlink(missing_ok=True)
+        if not path.exists():
+            raise
     return path
 
 
