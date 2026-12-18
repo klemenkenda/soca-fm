@@ -8,7 +8,9 @@ There is NO public archive of historical hourly counter data. Options:
          na-stevnih-mestih', currently 2025 only).
   nap    Real-time counters (vehicles/h, speed, gap, occupancy per lane, ~5-min
          update) from the National Access Point (b2b.nap.si). Requires a free
-         B2B account at https://www.nap.si → NAP_USERNAME / NAP_PASSWORD.
+         B2B account at https://www.nap.si/en/registration (NAP_USERNAME = registered
+         e-mail, NAP_PASSWORD) plus an approved permission for the dataset
+         "Traffic counters (slovene GeoJSON)"; OAuth2 bearer token (NapAuth).
          Run it on a schedule (cron / Windows Task Scheduler) or with
          --loop-minutes to BUILD our own archive going forward.
 
@@ -155,14 +157,50 @@ def _parse_nap(gj: dict, fetched: pd.Timestamp) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["series_id", "timestamp", "value", "quality_flag"])
 
 
+NAP_TOKEN_URL = "https://b2b.nap.si/uc/user/token"
+
+
+class NapAuth:
+    """OAuth2 password grant per NAP 'B2B data sharing' instructions (v. 2024-04-04):
+    POST grant_type=password&username=<registered e-mail>&password=… → bearer token
+    (~24 h), renewed with grant_type=refresh_token, or a fresh login on 401."""
+
+    def __init__(self, sess):
+        self.sess, self.tok, self.refresh, self.expires = sess, None, None, 0.0
+
+    def _grant(self, data: dict) -> None:
+        r = self.sess.post(NAP_TOKEN_URL, data=data, timeout=60)
+        if r.status_code in (400, 401):
+            raise RuntimeError(f"NAP token request refused ({r.status_code}) — check NAP_USERNAME "
+                               "(registered e-mail) / NAP_PASSWORD")
+        r.raise_for_status()
+        js = r.json()
+        self.tok, self.refresh = js["access_token"], js.get("refresh_token")
+        self.expires = time.time() + float(js.get("expires_in", 3600)) - 300
+
+    def header(self, force: bool = False) -> dict:
+        if force or self.tok is None:
+            self._grant({"grant_type": "password", "username": get_secret("NAP_USERNAME"),
+                         "password": get_secret("NAP_PASSWORD")})
+        elif time.time() > self.expires:
+            try:
+                self._grant({"grant_type": "refresh_token", "refresh_token": self.refresh})
+            except Exception:
+                return self.header(force=True)
+        return {"Authorization": f"bearer {self.tok}"}
+
+
 def run_nap(sess, loop_minutes: float | None):
-    auth = (get_secret("NAP_USERNAME"), get_secret("NAP_PASSWORD"))
+    auth = NapAuth(sess)
     while True:
         fetched = pd.Timestamp.now(tz="UTC").floor("min")
         try:
-            r = sess.get(NAP_URL, auth=auth, timeout=60)
-            if r.status_code == 401:
-                raise RuntimeError("NAP: 401 — check NAP_USERNAME / NAP_PASSWORD (register at nap.si)")
+            r = sess.get(NAP_URL, headers=auth.header(), timeout=60)
+            if r.status_code == 401:  # token revoked/expired early → log in again once
+                r = sess.get(NAP_URL, headers=auth.header(force=True), timeout=60)
+            if r.status_code in (401, 403):
+                raise RuntimeError(f"NAP: {r.status_code} on the counters dataset — is the permission for "
+                                   "'Traffic counters (slovene GeoJSON)' approved in your NAP profile?")
             r.raise_for_status()
             stamp = fetched.strftime("%Y%m%dT%H%M")
             save_raw(gzip.compress(r.content), NAME, f"nap/{fetched:%Y%m%d}/counters_{stamp}.geojson.gz")
