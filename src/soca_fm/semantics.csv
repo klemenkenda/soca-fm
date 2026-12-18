@@ -275,4 +275,14 @@ traffic,veh_per_h,Traffic flow (motorway counter),traffic volume,vehicles/h,traf
 traffic,speed_kmh,Mean vehicle speed (motorway counter),speed,km/h,traffic,yes,measured,0,250,
 traffic,gap_s,Mean gap between vehicles (motorway counter),time gap,s,traffic,yes,measured,0,,
 traffic,occupancy_x10,Road occupancy (motorway counter),occupancy,0.1 %,traffic,yes,measured,0,1000,stored as percent x 10
+ecmwf_opendata,2t,Air temperature at 2 m (ECMWF forecast),air temperature,K,air,yes,forecast,223.15,323.15,-50 to 50 °C
+ecmwf_opendata,2d,Dew point at 2 m (ECMWF forecast),dew point,K,air,yes,forecast,213.15,308.15,
+ecmwf_opendata,msl,Mean sea-level pressure (ECMWF forecast),air pressure,Pa,air,yes,forecast,94000,106000,
+ecmwf_opendata,sp,Surface pressure (ECMWF forecast),air pressure,Pa,air,yes,forecast,70000,106000,
+ecmwf_opendata,10u,Eastward wind at 10 m (ECMWF forecast),wind component,m/s,air,yes,forecast,-75,75,
+ecmwf_opendata,10v,Northward wind at 10 m (ECMWF forecast),wind component,m/s,air,yes,forecast,-75,75,
+ecmwf_opendata,tp,Total precipitation since forecast start (ECMWF forecast),precipitation,m,air,yes,forecast,-0.001,2,accumulated over the forecast
+ecmwf_opendata,ssrd,Surface solar radiation since forecast start (ECMWF forecast),radiation energy,J/m2,air,yes,forecast,-10,,accumulated over the forecast
+ecmwf_opendata,tcc,Total cloud cover (ECMWF forecast),cloud cover,fraction,air,yes,forecast,0,1,
+modis_ornl,ET_500m,Evapotranspiration (MODIS via ORNL),evapotranspiration,,land surface,yes,satellite,,,
 *,*,{variable},,,,,,,,no semantic row yet
