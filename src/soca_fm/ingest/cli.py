@@ -7,7 +7,9 @@ from __future__ import annotations
 import argparse
 import importlib
 import pkgutil
+import logging
 import sys
+import time
 
 from .common import setup_logging
 
@@ -34,6 +36,8 @@ def main(argv: list[str] | None = None) -> int:
     for name, m in mods.items():
         sp = sub.add_parser(name, help=m.DESCRIPTION, description=m.DESCRIPTION)
         m.add_arguments(sp)
+        sp.add_argument("--repeat-minutes", type=float, default=None,
+                        help="run again every N minutes, forever (generic refresh loop for any source)")
     args = p.parse_args(argv)
     setup_logging(args.verbose)
     if args.source == "list":
@@ -42,8 +46,17 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{m.DOMAIN:<9} {name:<{w}}  auth: {m.AUTH or 'none'}")
             print(f"{'':<9} {'':<{w}}  {m.DESCRIPTION}")
         return 0
-    mods[args.source].run(args)
-    return 0
+    if not args.repeat_minutes:
+        mods[args.source].run(args)
+        return 0
+    log = logging.getLogger("soca_fm.ingest")
+    while True:   # generic refresh loop: a failed round is logged and retried next round
+        try:
+            mods[args.source].run(args)
+        except Exception as e:
+            log.error("%s failed: %s", args.source, e)
+        log.info("%s: next run in %.0f min", args.source, args.repeat_minutes)
+        time.sleep(args.repeat_minutes * 60)
 
 
 if __name__ == "__main__":

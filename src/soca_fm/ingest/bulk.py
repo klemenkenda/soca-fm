@@ -56,7 +56,7 @@ PROFILES: dict[str, dict[str, list[str]]] = {
             "sistat",
             "eurostat",
             "traffic --what pldp,bikes",
-            "goriva --what history,wob",
+            "goriva --what history,wob,snapshot",   # served by the standalone goriva loop on sentinel
             "seismic",
             "police_accidents",
             "static --layers nuts,lau,dem,hydrobasins,hydrorivers,eobs_elev",

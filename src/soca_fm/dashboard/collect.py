@@ -221,6 +221,17 @@ def processes() -> list[dict]:
         args = _sanitize(m.group(1).split(" >")[0].strip())
         out.append({"pid": pid, "started": start, "command": args, "source": args.split()[0] if args else "",
                     "kind": "lane manager" if args.startswith("bulk") else "download"})
+    # bulk lane children (python -c "...subprocess.run(...);print('### exit', ..., '<cmd>')...") hold the
+    # command list a lane manager actually runs: attach it to the manager (a lane started before
+    # a command was added to bulk.py never runs that command)
+    managers = {p["pid"]: p for p in out if p["kind"] == "lane manager"}
+    for pid, ppid, cl, start in rows:
+        if "### exit" not in cl:
+            continue
+        cmds = re.findall(r"print\('### exit', r\.returncode, '([^']*)'", cl)
+        mgr = managers.get(ppid) or managers.get(next((r[1] for r in rows if r[0] == ppid), None))
+        if mgr is not None:
+            mgr.setdefault("lane_commands", []).extend(" ".join(c.split()) for c in cmds)
     return sorted(out, key=lambda p: p["started"] or "")
 
 
