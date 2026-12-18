@@ -73,10 +73,6 @@ function drawMask() {
     renderer: svg, pane: "mask", interactive: false, stroke: false,
     fillColor: light ? "#ffffff" : "#03040a", fillOpacity: a,
   })));
-  mask.addLayer(L.polygon(ringsOf(outline.border), {   // the border itself, as a line
-    renderer: svg, pane: "mask", interactive: false, fill: false,
-    color: light ? "#475569" : "#a5b4fc", weight: 1.6, opacity: 0.85,
-  }));
   mask.addTo(map);
 }
 fetch("/api/sensors/outline").then((r) => r.json()).then((g) => {
