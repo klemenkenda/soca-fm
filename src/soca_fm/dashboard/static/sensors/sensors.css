@@ -100,3 +100,7 @@ main.mapwrap { position: relative; min-width: 0; max-width: none; margin: 0; pad
 .basemap-ctl button + button { border-left: 1px solid var(--line, rgba(0,0,0,.1)); }
 .basemap-ctl button:hover { background: rgba(124,58,237,.08); }
 .basemap-ctl button.on { background: var(--violet, #7c3aed); color: #fff; }
+
+/* terrain: Esri topo is pale — a little darker and crisper; dimmed (not inverted) in the dark theme */
+:root.tiles-terrain .leaflet-tile-pane { filter: brightness(.9) contrast(1.18) saturate(1.2); }
+:root[data-theme="dark"].tiles-terrain .leaflet-tile-pane { filter: brightness(.62) contrast(1.15) saturate(.9); }

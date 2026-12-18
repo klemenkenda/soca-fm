@@ -74,29 +74,25 @@ fetch("/api/sensors/outline").then((r) => r.json()).then((g) => {
   SI_BOUNDS = L.geoJSON(g).getBounds();   // exact extent
   map.setMaxBounds(SI_BOUNDS.pad(0.12)); fitZoomLimit();
 }).catch(() => {});
-// background maps (no API keys); "grey" follows the light/dark theme
+// background maps (no API keys)
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
 const ESRI_ATTR = 'Tiles &copy; <a href="https://www.esri.com">Esri</a>';
 const BASEMAPS = {
-  grey: { label: "Grey", layers: () => theme() === "light"
-    ? [[ESRI + "Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", 16], [ESRI + "Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", 16]]
-    : [[ESRI + "Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", 16], [ESRI + "Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", 16]],
-    attr: ESRI_ATTR + " &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors" },
-  terrain: { label: "Terrain", layers: () => [[ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", 19]],
+  terrain: { label: "Terrain", cls: "tiles-terrain", layers: () => [[ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", 19]],
     attr: ESRI_ATTR + " &mdash; Esri, HERE, Garmin, USGS, &copy; OpenStreetMap contributors" },
   satellite: { label: "Satellite", layers: () => [[ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", 19]],
     attr: ESRI_ATTR + " &mdash; Esri, Maxar, Earthstar Geographics" },
-  osm: { label: "OpenStreetMap", layers: () => [["https://tile.openstreetmap.org/{z}/{x}/{y}.png", 19]], darken: true,
+  osm: { label: "OpenStreetMap", cls: "tiles-darken", layers: () => [["https://tile.openstreetmap.org/{z}/{x}/{y}.png", 19]],
     attr: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' },
 };
 let tiles = [];
-let basemap = BASEMAPS[localStorage.getItem("soca-basemap")] ? localStorage.getItem("soca-basemap") : "grey";
+let basemap = BASEMAPS[localStorage.getItem("soca-basemap")] ? localStorage.getItem("soca-basemap") : "terrain";
 function setTiles() {
   tiles.forEach((l) => map.removeLayer(l));
   const b = BASEMAPS[basemap];
   tiles = b.layers().map(([url, maxNative], i) => L.tileLayer(url, { maxZoom: 19, maxNativeZoom: maxNative,
                                                                   attribution: i === 0 ? b.attr : "" }).addTo(map));
-  document.documentElement.classList.toggle("tiles-darken", !!b.darken);
+  for (const c of ["tiles-darken", "tiles-terrain"]) document.documentElement.classList.toggle(c, b.cls === c);
 }
 setTiles();
 const BaseCtl = L.Control.extend({
