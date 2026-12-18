@@ -273,7 +273,6 @@ function drawGraph() {
   box.replaceChildren(svg, ...cols);
   // links between neighbouring columns, from the groups that pass every filter
   const dims = DIMS.filter((d) => show[d]), links = [], o = box.getBoundingClientRect();
-  svg.setAttribute("width", box.scrollWidth); svg.setAttribute("height", box.scrollHeight);
   for (let i = 0; i + 1 < dims.length; i++) {
     const [p, q] = [dims[i], dims[i + 1]], agg = new Map();
     for (const g of groups) if (fits(g) && nodes[p].has(g[p]) && nodes[q].has(g[q])) {
