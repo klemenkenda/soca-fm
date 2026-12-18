@@ -2,7 +2,7 @@ source,variable,long_name,quantity,unit,setting,outdoor,kind,valid_min,valid_max
 arso_hydro,water_temp_c,Water temperature ({kind} water),water temperature,°C,{kind} water,yes,measured,-1,35,same code for rivers and groundwater; setting from the series kind
 arso_hydro,discharge_m3s,River discharge,discharge,m3/s,surface water,yes,measured,0,6000,Sava at Čatež peaks ~3000 m3/s
 arso_hydro,water_level_cm,Water level above gauge zero ({kind} water),water level,cm,{kind} water,yes,measured,-1000,3000,9998/9999 are missing-value codes
-arso_hydro,gw_level_m_asl,Groundwater level (height above sea level),groundwater level,m a.s.l.,groundwater,yes,measured,0,1500,Slovenian aquifers lie at ~50–1000 m a.s.l.
+arso_hydro,gw_level_m_asl,Groundwater level (height above sea level),groundwater level,m a.s.l.,groundwater,yes,measured,0,1500,hourly series carry negative values (likely depth below surface in cm): hidden until the downloader separates them
 arso_hydro,gladina_morja_[cm],Sea level at the Koper tide gauge,sea level,cm,sea,yes,measured,50,500,relative to the gauge datum
 arso_hydro,temperatura_morja_[°c],Sea temperature at the Koper tide gauge,water temperature,°C,sea,yes,measured,0,35,
 arso_hydro,elektroprevodnost_vode_[us],Electrical conductivity of water,electrical conductivity,µS/cm,surface water,yes,measured,0,5000,
@@ -30,14 +30,14 @@ arso_live,tw,Sea water temperature (coastal station),water temperature,°C,sea,y
 arso_live,water_temp_c,Water temperature,water temperature,°C,surface water,yes,measured,-1,35,
 arso_live,discharge_m3s,River discharge,discharge,m3/s,surface water,yes,measured,0,6000,
 arso_live,water_level_cm,Water level above gauge zero,water level,cm,surface water,yes,measured,-1000,3000,
-arso_live,pm10,PM10 particulate matter,mass concentration,µg/m3,air,yes,measured,0,2000,
-arso_live,pm2.5,PM2.5 particulate matter,mass concentration,µg/m3,air,yes,measured,0,1500,
-arso_live,no2,Nitrogen dioxide (NO₂),mass concentration,µg/m3,air,yes,measured,0,2000,
-arso_live,nox,Nitrogen oxides (NOx as NO₂),mass concentration,µg/m3,air,yes,measured,0,5000,
-arso_live,o3,Ozone (O₃),mass concentration,µg/m3,air,yes,measured,0,1000,
-arso_live,so2,Sulphur dioxide (SO₂),mass concentration,µg/m3,air,yes,measured,0,5000,
-arso_live,co,Carbon monoxide (CO),mass concentration,mg/m3,air,yes,measured,0,100,
-arso_live,benzen,Benzene (C₆H₆),mass concentration,µg/m3,air,yes,measured,0,200,
+arso_live,pm10,PM10 particulate matter,mass concentration,µg/m3,air,yes,measured,-5,2000,small negatives are instrument noise near zero
+arso_live,pm2.5,PM2.5 particulate matter,mass concentration,µg/m3,air,yes,measured,-5,1500,small negatives are instrument noise near zero
+arso_live,no2,Nitrogen dioxide (NO₂),mass concentration,µg/m3,air,yes,measured,-5,2000,small negatives are instrument noise near zero
+arso_live,nox,Nitrogen oxides (NOx as NO₂),mass concentration,µg/m3,air,yes,measured,-5,5000,small negatives are instrument noise near zero
+arso_live,o3,Ozone (O₃),mass concentration,µg/m3,air,yes,measured,-5,1000,small negatives are instrument noise near zero
+arso_live,so2,Sulphur dioxide (SO₂),mass concentration,µg/m3,air,yes,measured,-5,5000,small negatives are instrument noise near zero
+arso_live,co,Carbon monoxide (CO),mass concentration,mg/m3,air,yes,measured,-5,100,small negatives are instrument noise near zero
+arso_live,benzen,Benzene (C₆H₆),mass concentration,µg/m3,air,yes,measured,-5,200,small negatives are instrument noise near zero
 arso_meteo,t2m,Air temperature at 2 m (30-min mean),air temperature,°C,air,yes,measured,-50,50,
 arso_meteo,t2m_termin,Air temperature at 2 m (instantaneous),air temperature,°C,air,yes,measured,-50,50,
 arso_meteo,t2m_klima,Daily mean air temperature at 2 m,air temperature,°C,air,yes,measured,-50,50,
@@ -58,14 +58,14 @@ arso_meteo,energija_di,Diffuse solar radiation,irradiance,W/m2,air,yes,measured,
 arso_meteo,veter_hitrost,Mean wind speed,wind speed,m/s,air,yes,measured,0,75,999 is a missing-value code
 arso_meteo,veter_max_hitrost,Wind gust,wind speed,m/s,air,yes,measured,0,75,
 arso_meteo,veter_vek_smer,Mean wind direction (vector),wind direction,°,air,yes,measured,0,360,
-eea_aq,PM10,PM10 particulate matter,mass concentration,µg/m3,air,yes,measured,0,2000,EEA uses -9999/9999 as missing codes
-eea_aq,PM2.5,PM2.5 particulate matter,mass concentration,µg/m3,air,yes,measured,0,1500,
-eea_aq,NO2,Nitrogen dioxide (NO₂),mass concentration,µg/m3,air,yes,measured,0,2000,
-eea_aq,NOX,Nitrogen oxides (NOx as NO₂),mass concentration,µg/m3,air,yes,measured,0,5000,
-eea_aq,O3,Ozone (O₃),mass concentration,µg/m3,air,yes,measured,0,1000,
-eea_aq,SO2,Sulphur dioxide (SO₂),mass concentration,µg/m3,air,yes,measured,0,5000,Šoštanj and Trbovlje had very high historical SO₂
-eea_aq,CO,Carbon monoxide (CO),mass concentration,mg/m3,air,yes,measured,0,100,
-eea_aq,C6H6,Benzene (C₆H₆),mass concentration,µg/m3,air,yes,measured,0,200,
+eea_aq,PM10,PM10 particulate matter,mass concentration,µg/m3,air,yes,measured,-5,2000,EEA uses -9999/9999 as missing codes; small negatives are instrument noise near zero
+eea_aq,PM2.5,PM2.5 particulate matter,mass concentration,µg/m3,air,yes,measured,-5,1500,small negatives are instrument noise near zero
+eea_aq,NO2,Nitrogen dioxide (NO₂),mass concentration,µg/m3,air,yes,measured,-5,2000,small negatives are instrument noise near zero
+eea_aq,NOX,Nitrogen oxides (NOx as NO₂),mass concentration,µg/m3,air,yes,measured,-5,5000,small negatives are instrument noise near zero
+eea_aq,O3,Ozone (O₃),mass concentration,µg/m3,air,yes,measured,-5,1000,small negatives are instrument noise near zero
+eea_aq,SO2,Sulphur dioxide (SO₂),mass concentration,µg/m3,air,yes,measured,-5,5000,Šoštanj and Trbovlje had very high historical SO₂; small negatives are instrument noise near zero
+eea_aq,CO,Carbon monoxide (CO),mass concentration,mg/m3,air,yes,measured,-5,100,small negatives are instrument noise near zero
+eea_aq,C6H6,Benzene (C₆H₆),mass concentration,µg/m3,air,yes,measured,-5,200,small negatives are instrument noise near zero
 nap,airTemperature,Air temperature (road weather station),air temperature,°C,air,yes,measured,-50,50,
 nap,dewPointTemperature,Dew point temperature,dew point,°C,air,yes,measured,-60,35,
 nap,relativeHumidity,Relative humidity (road weather station),relative humidity,%,air,yes,measured,0,100,
@@ -103,10 +103,10 @@ copernicus_cds,sp,Surface pressure (ERA5),air pressure,Pa,air,yes,model,70000,10
 copernicus_cds,msl,Mean sea-level pressure (ERA5),air pressure,Pa,air,yes,model,94000,106000,
 copernicus_cds,u10,Eastward wind at 10 m (ERA5),wind component,m/s,air,yes,model,-75,75,
 copernicus_cds,v10,Northward wind at 10 m (ERA5),wind component,m/s,air,yes,model,-75,75,
-copernicus_cds,tp,Total precipitation (ERA5),precipitation,m,air,yes,model,0,0.2,per hour; tiny negatives are numerical noise
-copernicus_cds,sf,Snowfall (ERA5),precipitation,m of water equivalent,snow,yes,model,0,0.1,
-copernicus_cds,sde,Snow depth (ERA5),snow depth,m,snow,yes,model,0,10,
-copernicus_cds,ssrd,Surface solar radiation downwards (ERA5),radiation energy,J/m2,air,yes,model,0,5000000,accumulated
+copernicus_cds,tp,Total precipitation (ERA5),precipitation,m,air,yes,model,-0.001,0.2,per hour; tiny negatives are numerical noise
+copernicus_cds,sf,Snowfall (ERA5),precipitation,m of water equivalent,snow,yes,model,-0.001,0.1,tiny negatives are numerical noise
+copernicus_cds,sde,Snow depth (ERA5),snow depth,m,snow,yes,model,-0.001,10,tiny negatives are numerical noise
+copernicus_cds,ssrd,Surface solar radiation downwards (ERA5),radiation energy,J/m2,air,yes,model,-10,5000000,accumulated
 copernicus_cds,swvl1,Volumetric soil water 0–7 cm (ERA5),soil moisture,m3/m3,soil,yes,model,0,0.6,
 copernicus_cds,swvl2,Volumetric soil water 7–28 cm (ERA5),soil moisture,m3/m3,soil,yes,model,0,0.6,
 copernicus_cds,swvl3,Volumetric soil water 28–100 cm (ERA5),soil moisture,m3/m3,soil,yes,model,0,0.6,
@@ -144,7 +144,7 @@ nasa_power,EVPTRNS,Evapotranspiration energy flux (NASA POWER),energy flux,MJ/m2
 nasa_power,GWETTOP,Surface soil wetness (NASA POWER),soil wetness,1,soil,yes,model,0,1,
 nasa_power,GWETROOT,Root-zone soil wetness (NASA POWER),soil wetness,1,soil,yes,model,0,1,
 open_meteo,temperature_2m*,Air temperature at 2 m (archived forecast; {variable}),air temperature,°C,air,yes,forecast,-50,50,
-open_meteo,precipitation*,Precipitation (archived forecast; {variable}),precipitation,mm,air,yes,forecast,0,200,per hour; tiny negatives are numerical noise
+open_meteo,precipitation*,Precipitation (archived forecast; {variable}),precipitation,mm,air,yes,forecast,-0.1,200,per hour; tiny negatives are numerical noise
 open_meteo,shortwave_radiation*,Shortwave radiation (archived forecast; {variable}),irradiance,W/m2,air,yes,forecast,0,1400,
 open_meteo,wind_speed_10m*,Wind speed at 10 m (archived forecast; {variable}),wind speed,km/h,air,yes,forecast,0,270,
 open_meteo,pm10,PM10 particulate matter (CAMS),mass concentration,µg/m3,air,yes,model,0,2000,

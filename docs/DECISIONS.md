@@ -177,3 +177,14 @@ Each image is reduced to the mean and the number of valid pixels per zone, at na
 - www.nib.si does not send its intermediate certificate. Instead of disabling verification, the intermediate is fetched from the certificate's AIA URL and appended to a cached copy of the certifi bundle.
 
 **Consequences.** Vida gives a 2008→ sub-daily marine target and covariate set next to the Koper tide gauge (1957→) and the gridded CMEMS products. ARSO's buoy series (`arso:hydro:surface:9400:*`) duplicate part of Vida at hourly resolution; prefer `nib_buoy` for training. Earlier recent-mode files for Koper used the ids `…:9350:gladina_morja:hourly` and `…:9350:temperatura_morja:hourly`; they are the same quantities as `water_level_cm` and `water_temp_c`. NIB publishes the data openly but states no licence, so they are treated as research use with attribution. [RQ?] Do in-situ buoy profiles improve sea-level and sea-temperature forecasts over CMEMS reanalysis covariates alone?
+
+## Semantic layer (2026-12-18)
+
+- **One flat table**, `src/soca_fm/semantics.csv`, one row per (source, variable), with `*` wildcards and a catch-all row last. Columns:
+  - `long_name`, `quantity`, `unit` (the unit the values are stored in), `setting` (air, surface water, ground water, sea, soil, snow, road surface, land surface, atmosphere column, traffic, power grid, market, building, socio-economic, calendar);
+  - `outdoor` (yes / no / empty when it is not a physical sensor), `kind` (measured / model / forecast / satellite / derived / statistic);
+  - `valid_min`/`valid_max`, the physically plausible range for Slovenia, for example air temperature −50…50 °C (the national record is 40.8 °C).
+  - We chose a flat table over an ontology (e.g. SOSA/SSN) so that domain experts can review and edit it in a spreadsheet, and it joins directly onto `series.jsonl`.
+- **Raw data stays untouched.** Values outside the range are treated as errors (missing-value codes −999/9999, placeholder prices of 0.001, typos) only when read: hidden and counted in the sensor explorer, and to be masked in training. `python -m soca_fm.semantics --export` writes `data/semantic/series_semantics.parquet` (series_id → semantic columns).
+- **Ranges allow known noise:** small negative gas concentrations (to −5 µg/m³) are instrument noise near zero, and tiny ERA5 negatives are numerical; neither is an error.
+- First check (store, 2026-12-18): 120,158 series described, all except `eles` (7). Largest share outside the range: EEA −9999/9999 codes, ARSO −999/999 in wind, humidity and pressure, and the hourly ARSO groundwater series. The last carry negative values under `gw_level_m_asl`, probably depth below the surface; this is a downloader issue to fix.
