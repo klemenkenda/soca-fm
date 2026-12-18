@@ -3,11 +3,19 @@
 
 const $ = (s) => document.querySelector(s);
 const NS = "http://www.w3.org/2000/svg";
-const PALETTE = ["#8b5cf6", "#22d3ee", "#34d399", "#fbbf24", "#f472b6", "#60a5fa", "#a3e635", "#fb7185",
-                 "#c084fc", "#2dd4bf", "#f97316", "#94a3b8"];
-const STATUS = {
-  "Live": "#8b5cf6", "Downloading": "#22d3ee", "Updated": "#34d399", "Idle": "#64748b", "Empty": "#fb7185",
+const PALETTES = {
+  dark: ["#8b5cf6", "#22d3ee", "#34d399", "#fbbf24", "#f472b6", "#60a5fa", "#a3e635", "#fb7185",
+         "#c084fc", "#2dd4bf", "#f97316", "#94a3b8"],
+  light: ["#7c3aed", "#0891b2", "#059669", "#d97706", "#db2777", "#2563eb", "#65a30d", "#e11d48",
+          "#9333ea", "#0d9488", "#ea580c", "#64748b"],
 };
+const theme = () => document.documentElement.dataset.theme === "light" ? "light" : "dark";
+let PALETTE = PALETTES[theme()];
+const STATUSES = {
+  dark: { "Live": "#8b5cf6", "Downloading": "#22d3ee", "Updated": "#34d399", "Idle": "#64748b", "Empty": "#fb7185" },
+  light: { "Live": "#7c3aed", "Downloading": "#0891b2", "Updated": "#059669", "Idle": "#94a3b8", "Empty": "#e11d48" },
+};
+let STATUS = STATUSES[theme()];
 let state = null, sortKey = "rows", sortAsc = false, domainColor = {};
 
 // ------------------------------------------------------------------ formatting
@@ -181,17 +189,18 @@ function growth(container, hist) {
   const fmtT = (t) => new Date(t).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
   [t0, t1].forEach((t, i) => svg.appendChild(el("svg:text", { x: x(t), y: H - 6, "text-anchor": i ? "end" : "start" }, fmtT(t))));
   const defs = el("svg:defs");
-  defs.innerHTML = '<linearGradient id="gArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b5cf6" stop-opacity=".45"/>' +
-    '<stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></linearGradient>' +
-    '<linearGradient id="gLine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#22d3ee"/></linearGradient>';
+  const [ca, cb] = PALETTE;
+  defs.innerHTML = `<linearGradient id="gArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${ca}" stop-opacity=".4"/>` +
+    `<stop offset="1" stop-color="${cb}" stop-opacity="0"/></linearGradient>` +
+    `<linearGradient id="gLine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${ca}"/><stop offset="1" stop-color="${cb}"/></linearGradient>`;
   svg.appendChild(defs);
   const line = pts.map((p, i) => (i ? "L" : "M") + x(+p.t) + "," + y(p.v)).join(" ");
   svg.appendChild(el("svg:path", { d: `${line} L${x(t1)},${H - m.b} L${x(t0)},${H - m.b} Z`, fill: "url(#gArea)" }));
   svg.appendChild(el("svg:path", { d: line, fill: "none", stroke: "url(#gLine)", "stroke-width": 2.5,
                                      "stroke-linejoin": "round", "stroke-linecap": "round" }));
   pts.forEach((p) => {
-    const c = el("svg:circle", { cx: x(+p.t), cy: y(p.v), r: 3.5, stroke: "#07080c", "stroke-width": 1.5 });
-    c.style.fill = "#22d3ee";
+    const c = el("svg:circle", { cx: x(+p.t), cy: y(p.v), r: 3.5, "stroke-width": 1.5 });
+    c.style.fill = PALETTE[1]; c.style.stroke = "var(--bg)";
     c.addEventListener("pointermove", (ev) => showTip(ev, fmtT(+p.t), [fmtInt(p.v) + " rows"]));
     c.addEventListener("pointerleave", hideTip);
     svg.appendChild(c);
@@ -238,7 +247,7 @@ function procsTable(procs) {
     const tr = tb.insertRow();
     tr.insertCell().textContent = p.pid;
     tr.insertCell().textContent = p.started ? p.started.replace("T", " ") : "—";
-    tr.insertCell().appendChild(pill(p.kind, p.kind === "download" ? "#22d3ee" : "#64748b"));
+    tr.insertCell().appendChild(pill(p.kind, p.kind === "download" ? STATUS.Downloading : STATUS.Idle));
     const c = tr.insertCell(); c.className = "mono"; c.textContent = p.command;
   }
 }
@@ -306,7 +315,7 @@ function render(s, hist) {
 
   $("#creds").replaceChildren(...live.credentials.map((c) => {
     const li = el("li", { class: c.configured ? "" : "off" });
-    li.append(pill(c.name, c.configured ? "#34d399" : "#64748b"));
+    li.append(pill(c.name, c.configured ? STATUS.Updated : STATUS.Idle));
     return li;
   }));
   const dk = live.disk;
@@ -332,6 +341,13 @@ document.querySelectorAll("#tbl-sources th").forEach((th) => th.addEventListener
   if (state) sourcesTable(enrich(state.s));
 }));
 $("#refresh").addEventListener("click", load);
+$("#theme").addEventListener("click", () => {
+  const next = theme() === "light" ? "dark" : "light";
+  document.documentElement.dataset.theme = next;
+  localStorage.setItem("soca-theme", next);
+  PALETTE = PALETTES[next]; STATUS = STATUSES[next];
+  if (state) render(state.s, state.h);
+});
 $("#rescan").addEventListener("click", (e) => { e.preventDefault(); fetch("/api/rescan").then(load); });
 const tabs = document.querySelectorAll(".tabs a");
 const sections = [...tabs].map((a) => document.querySelector(a.getAttribute("href")));
