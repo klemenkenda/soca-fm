@@ -43,7 +43,7 @@ import pandas as pd
 
 from .common import (already_done, chunk_dates, get_secret, mark_empty, parse_date, save_frame,
                      write_series_meta, yesterday)
-from .geo import TOWNS, nuts3_regions, region_geojson
+from .geo import SI_BBOX, TOWNS, nuts3_regions, region_geojson
 
 NAME = "gee"
 DOMAIN = "earth_observation"
@@ -103,7 +103,7 @@ def zones(ee, kind: str, native_m: int):
 
 def chunk_frame(ee, key: str, a: dt.date, b: dt.date, fc) -> pd.DataFrame:
     coll_id, bands, native_m, _, _, mask = PRODUCTS[key]
-    coll = ee.ImageCollection(coll_id).filterDate(str(a), str(b + dt.timedelta(days=1))).filterBounds(fc.geometry())
+    coll = ee.ImageCollection(coll_id).filterDate(str(a), str(b + dt.timedelta(days=1))).filterBounds(ee.Geometry.Rectangle(list(SI_BBOX)))
     if mask == "s1":
         coll = (coll.filter(ee.Filter.eq("instrumentMode", "IW"))
                 .filter(ee.Filter.listContains("transmitterReceiverPolarisation", "VV"))
