@@ -143,18 +143,20 @@ class SensorIndex:
                                    "unit": m.get("unit") or "", "freq": m.get("freq") or "",
                                    "description": m.get("description") or "",
                                    "statistic": m.get("statistic") or ""}
-            # ARSO live meteo uses text station codes: attach to the archive station at the same place
-            arch = [s for s in sites.values() if s["source"] == "arso_meteo" and s["lat"] is not None]
-            for s in [s for s in sites.values() if s["source"] == "arso_live" and s["domain"] == "meteo" and s["lat"] is not None]:
-                best = min(arch, key=lambda a: (a["lat"] - s["lat"]) ** 2 + ((a["lon"] - s["lon"]) * 0.69) ** 2, default=None)
-                if best and ((best["lat"] - s["lat"]) ** 2 + ((best["lon"] - s["lon"]) * 0.69) ** 2) ** 0.5 < 0.0055:
-                    for k in ("groups", "leaves", "sources"):
-                        best[k] |= s[k]
-                    best["n"] += s["n"]
-                    for v in series.values():
-                        if v["site"] == s["id"]:
-                            v["site"] = best["id"]
-                    del sites[s["id"]]
+            # one site per physical station when sources use different codes (match by place, ~500 m):
+            # ARSO live meteo (text codes) -> meteo archive; EEA air quality (EoI codes) -> ARSO live AQ
+            for frm, dom, into in (("arso_live", "meteo", "arso_meteo"), ("eea_aq", "aq", "arso_live")):
+                targets = [s for s in sites.values() if s["source"] == into and s["domain"] == dom and s["lat"] is not None]
+                for s in [s for s in sites.values() if s["source"] == frm and s["domain"] == dom and s["lat"] is not None]:
+                    best = min(targets, key=lambda a: (a["lat"] - s["lat"]) ** 2 + ((a["lon"] - s["lon"]) * 0.69) ** 2, default=None)
+                    if best and ((best["lat"] - s["lat"]) ** 2 + ((best["lon"] - s["lon"]) * 0.69) ** 2) ** 0.5 < 0.0055:
+                        for k in ("groups", "leaves", "sources"):
+                            best[k] |= s[k]
+                        best["n"] += s["n"]
+                        for v in series.values():
+                            if v["site"] == s["id"]:
+                                v["site"] = best["id"]
+                        del sites[s["id"]]
             # many sites without coordinates (road segments, counters, …): one entry per source/dataset
             nogeo: dict[tuple, list] = {}
             for s in sites.values():

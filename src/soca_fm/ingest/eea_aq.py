@@ -18,7 +18,10 @@ Validity (1 valid, 2/3 valid with notes, -1 invalid, -99 maintenance) and
 Verification are kept as quality_flag "validity/verification" — never dropped.
 
 Requires pyarrow to convert to tidy form (raw parquet is always stored).
-Station metadata: EEA PanEuropean_metadata.csv (intermittently 503).
+Station coordinates (--stations-only refreshes them without downloading data):
+  1. EEA PanEuropean_metadata.csv (complete, but often 403/503), else
+  2. TOAR-II station register (FZ Jülich, EEA-derived; ~30 of the SI EoI codes):
+     https://toar-data.fz-juelich.de/api/v2/stationmeta/?country=SI&limit=None
 License: CC BY 4.0 (EEA).
 """
 from __future__ import annotations
@@ -42,6 +45,7 @@ POLLUTANTS = {"PM10": 5, "PM2.5": 6001, "NO2": 8, "O3": 7, "SO2": 1, "CO": 10, "
               "C6H6": 20}
 DATASETS = {1: "E2a", 2: "E1a", 3: "Airbase"}
 META_URL = "https://discomap.eea.europa.eu/map/fme/metadata/PanEuropean_metadata.csv"
+TOAR_URL = "https://toar-data.fz-juelich.de/api/v2/stationmeta/"
 log = logging.getLogger(__name__)
 
 
@@ -91,12 +95,65 @@ def station_metadata(sess) -> pd.DataFrame | None:
         return None
 
 
+def station_coords(sess, meta: pd.DataFrame | None = None) -> pd.DataFrame:
+    """code, name, lat, lon, station_type, area, coord_source per SI EoI station code."""
+    rows = {}
+    if meta is not None and {"AirQualityStationEoICode", "Latitude", "Longitude"} <= set(meta.columns):
+        for r in meta.drop_duplicates("AirQualityStationEoICode").itertuples():
+            rows[r.AirQualityStationEoICode] = {
+                "code": r.AirQualityStationEoICode, "name": None,
+                "lat": float(r.Latitude), "lon": float(r.Longitude),
+                "station_type": getattr(r, "AirQualityStationType", None),
+                "area": getattr(r, "AirQualityStationArea", None), "coord_source": "EEA metadata"}
+    try:
+        r = sess.get(TOAR_URL, params={"country": "SI", "limit": "None"}, timeout=120)
+        r.raise_for_status()
+        for st in r.json():
+            c = st.get("coordinates") or {}
+            for code in st.get("codes") or []:
+                if not str(code).startswith("SI0") or c.get("lat") is None:
+                    continue
+                rec = rows.setdefault(code, {"code": code, "lat": float(c["lat"]), "lon": float(c["lng"]),
+                                             "station_type": st.get("type"), "area": st.get("type_of_area"),
+                                             "coord_source": "TOAR-II (EEA)"})
+                rec["name"] = rec.get("name") or st.get("name")
+    except Exception as e:
+        log.warning("TOAR-II station register unavailable: %s", e)
+    return pd.DataFrame(list(rows.values()))
+
+
+def update_series_coords(st: pd.DataFrame) -> tuple[int, list[str]]:
+    """Write coordinates/names into existing series metadata; returns (#series, codes still missing)."""
+    import json
+    path = source_dir(NAME) / "series.jsonl"
+    if not path.exists() or st.empty:
+        return 0, []
+    lut = {r["code"]: r for r in st.to_dict("records")}
+    recs, missing = [], set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        m = json.loads(line)
+        c = lut.get(m.get("station_code"))
+        if not c:
+            missing.add(m.get("station_code"))
+            continue
+        recs.append({"series_id": m["series_id"], "lat": c["lat"], "lon": c["lon"],
+                     "coord_source": c["coord_source"],
+                     **({"station_name": c["name"]} if c.get("name") else {}),
+                     **({"station_type": c["station_type"]} if c.get("station_type") else {})})
+    write_series_meta(NAME, recs)
+    return len(recs), sorted(x for x in missing if x)
+
+
 def add_arguments(p):
     p.add_argument("--datasets", default="3,2,1", help="1=E2a (recent), 2=E1a (verified), 3=Airbase")
     p.add_argument("--pollutants", default=",".join(POLLUTANTS))
     p.add_argument("--agg", default=None, choices=["hour", "day"],
                    help="restrict to hourly or daily series (default: all)")
     p.add_argument("--force", action="store_true")
+    p.add_argument("--stations-only", action="store_true",
+                   help="only refresh station coordinates in the series metadata")
 
 
 def run(args):
@@ -105,6 +162,15 @@ def run(args):
     meta = station_metadata(sess)
     if meta is not None:
         meta.to_csv(source_dir(NAME) / "stations_eea.csv", index=False)
+    if args.stations_only:
+        st = station_coords(sess, meta)
+        if not st.empty:
+            st.to_csv(source_dir(NAME) / "station_coords.csv", index=False)
+        n, missing = update_series_coords(st)
+        log.info("station coordinates: %d codes known (%s); %d series updated; still missing: %s",
+                 len(st), st["coord_source"].value_counts().to_dict() if not st.empty else {}, n,
+                 " ".join(missing) or "none")
+        return
     for ds in [int(x) for x in args.datasets.split(",")]:
         # the service returns nothing for aggregationType=null or multi-year
         # windows → query per aggregation type and per year, then de-duplicate
