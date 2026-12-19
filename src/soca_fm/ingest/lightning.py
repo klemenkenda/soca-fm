@@ -56,6 +56,7 @@ COLS = ["slot", "time", "lat", "lon", "duration_ms", "footprint_px", "groups", "
 WARNINGS = ("l1b_missing_warning", "l1b_geolocation_warning", "l1b_radiometric_warning")
 log = logging.getLogger(__name__)
 _token_lock = threading.Lock()
+_nc_lock = threading.Lock()         # the netCDF library crashes when threads share it
 
 
 def _headers() -> dict:
@@ -83,7 +84,8 @@ def parse(content: bytes, slot: pd.Timestamp) -> tuple[pd.DataFrame, bool]:
     body = [n for n in z.namelist() if "CHK-BODY" in n and n.endswith(".nc")]
     if not body:
         raise ValueError("no flash file in the product")
-    with netCDF4.Dataset("lfl.nc", memory=z.read(body[0])) as d:
+    raw = z.read(body[0])
+    with _nc_lock, netCDF4.Dataset("lfl.nc", memory=raw) as d:
         warn = any(int(np.ma.filled(d[k][...], 0)) for k in WARNINGS if k in d.variables)
 
         def col(k):
