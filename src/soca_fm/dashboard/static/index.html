@@ -74,11 +74,20 @@
         <div class="rem-total"><span class="v" id="rem-pct">—</span><span class="s" id="rem-sub"></span></div>
       </div>
       <div class="bar big"><div class="bar-used" id="rem-bar"></div></div>
-      <div class="rem-filter" id="rem-filter"></div>
+      <div class="rem-tools">
+        <div class="rem-filter" id="rem-filter"></div>
+        <div class="rem-search">
+          <span class="s" id="rem-n" aria-live="polite"></span>
+          <select id="rem-col" aria-label="Column to search">
+            <option value="">All columns</option><option value="command">Command</option><option value="lane">Lane</option><option value="state">State</option>
+          </select>
+          <input id="rem-q" type="search" placeholder="Search downloads…" aria-label="Search downloads" autocomplete="off">
+        </div>
+      </div>
       <div class="tablewrap">
         <table class="tbl" id="tbl-rem">
-          <thead><tr><th>Command</th><th>Lane</th><th>State</th><th>Progress</th><th class="num">Done</th>
-            <th class="num">Left</th><th class="num">Rate</th><th class="num">ETA</th><th></th></tr></thead>
+          <thead><tr><th data-k="command">Command</th><th data-k="lane">Lane</th><th data-k="state">State</th><th data-k="progress">Progress</th><th data-k="done" class="num">Done</th>
+            <th data-k="left" class="num">Left</th><th data-k="rate" class="num">Rate</th><th data-k="eta" class="num">ETA</th><th></th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
