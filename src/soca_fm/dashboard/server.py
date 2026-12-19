@@ -70,7 +70,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"inventory": inv.snapshot if inv else None,
                             "scanning": bool(inv and inv.scanning), "scan_progress": inv.progress if inv else "",
                             "live": live_status(),
-                            "progress": State.planner.snapshot if State.planner else None, "server_time": time.strftime("%Y-%m-%dT%H:%M:%S")})
+                            "progress": State.planner.refresh_schedules() if State.planner else None, "server_time": time.strftime("%Y-%m-%dT%H:%M:%S")})
             elif path.startswith("/tiles/"):   # /tiles/<map>/<z>/<x>/<y>.jpg — GURS background, cached
                 from . import tiles
                 parts = path[len("/tiles/"):].split("/")
@@ -144,7 +144,7 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     self._json({"error": "unknown endpoint"}, 404)
             elif path == "/api/progress":
-                self._json(State.planner.snapshot if State.planner else None)
+                self._json(State.planner.refresh_schedules() if State.planner else None)
             elif path == "/api/history":
                 from . import collect
                 self._json(collect.history())

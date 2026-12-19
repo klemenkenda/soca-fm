@@ -138,6 +138,7 @@ def log_limits(max_age_h: float = 24) -> dict[str, dict[str, dict]]:
 class Planner:
     def __init__(self):
         self.snapshot: dict | None = None
+        self._scheduled = 0.0
         try:
             self.samples: dict[str, list] = json.loads(SAMPLES.read_text())
         except Exception:
@@ -153,6 +154,26 @@ class Planner:
         if len(recent) < 2 or recent[-1][0] - recent[0][0] < 600:
             return None
         return (recent[-1][1] - recent[0][1]) / ((recent[-1][0] - recent[0][0]) / 3600)
+
+    def refresh_schedules(self, max_age: float = 20) -> dict | None:
+        """The snapshot with fresh last / next runs: a full plan can take minutes, the logs are quick to read."""
+        snap = self.snapshot
+        if not snap or time.time() - self._scheduled < max_age:
+            return snap
+        self._scheduled = time.time()
+        from . import schedule
+        logs = sorted((DATA_DIR / "logs").glob("*.log"), key=lambda f: f.stat().st_mtime, reverse=True)
+        tasks = {t["task"]: t["schedule"] for t in schedule.windows_tasks()}
+        for it in snap["items"]:
+            if it["state"] != "live":
+                continue
+            try:
+                it["schedule"] = (tasks.get(it["task"], it.get("schedule")) if it.get("task") else
+                                  schedule.of_command(it.get("running_command") or it["command"], it["source"], logs,
+                                                      it.get("log"), it.get("started")))
+            except Exception as e:
+                log.warning("schedule of %s: %s", it["command"], e)
+        return snap
 
     def run(self, processes: list[dict]):
         from ..ingest.bulk import PROFILES

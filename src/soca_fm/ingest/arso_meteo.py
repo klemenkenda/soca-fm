@@ -30,6 +30,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
+import os
 import re
 import threading
 import time
@@ -351,7 +352,7 @@ def _run(args):
 def progress(args) -> tuple[int, int]:
     """(chunks done, chunks planned) for a run with these arguments — read by the dashboard.
     Mirrors the chunk naming of run(); touches only the local archive (plus one station-list request)."""
-    from .common import already_done as _done
+    from .common import out_path
     group, vars_, types, chunk, dstart = DATASETS[args.dataset]
     types = args.station_types or types
     start, end = parse_date(args.start or dstart), parse_date(args.end, yesterday())
@@ -360,10 +361,17 @@ def progress(args) -> tuple[int, int]:
         ids = [i for i in ids if i in args.stations.split(",")]
     # a year ending within 30 days is still open: run() fetches it again later and never marks it empty
     cutoff = yesterday() - dt.timedelta(days=30)
+    # one listing per folder: asking the disk about each of ~100,000 chunks takes minutes
+    def listed(d):
+        return {e.name for e in os.scandir(d)} if d.is_dir() else set()
+    root = source_dir(NAME)
+    files, empty, asked = listed(root), listed(root / "_empty"), listed(root / "_empty_open")
+    suffix = out_path(NAME, "x").name[1:]
     done = opn = 0
     for sid in ids:
         for y in range(start.year, end.year + 1):
-            if _done(NAME, f"{args.dataset}_{sid}_{y}") or recently_empty(f"{args.dataset}_{sid}_{y}"):
+            name = f"{args.dataset}_{sid}_{y}"
+            if name + suffix in files or name in empty or (name in asked and recently_empty(name)):
                 done += 1
             elif min(end, dt.date(y, 12, 31)) >= cutoff:
                 opn += 1

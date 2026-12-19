@@ -285,7 +285,7 @@ footer { position: relative; z-index: 1; text-align: center; color: var(--dim); 
 .rem-total .v { display: inline-block; font-size: 40px; }
 .rem-total .s { display: block; margin-top: 2px; }
 @media (max-width: 760px) { .rem-head { grid-template-columns: 1fr; } .rem-total { text-align: left; } }
-.prog { display: grid; grid-template-columns: 1fr 52px; align-items: center; gap: 10px; min-width: 190px; }
+.prog { display: grid; grid-template-columns: 1fr 52px; align-items: center; gap: 10px; min-width: 160px; }
 .prog .mini { width: 100%; margin: 0; }
 .prog .pct { text-align: right; font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; }
 .prog + .open-note { margin-top: 4px; }
