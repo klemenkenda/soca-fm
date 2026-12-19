@@ -1,0 +1,204 @@
+"""Fill gaps in the live feeds from the backup on atena (runs on sentinel every 30 min).
+
+atena polls the current-data feeds in parallel. sentinel's own polls are always preferred: a file is
+fetched only if it falls into a hole between two of sentinel's polls (longer than GAP periods), so
+the sampling rate stays the same. Filled polls go where sentinel's own pollers put theirs and are
+merged into the day tables by them; each gets a provenance record with ``imported_from``.
+
+  python -m soca_fm.jobs.pull_backup           on sentinel
+  python -m soca_fm.jobs.pull_backup --list    on atena, called over ssh: state and file list as JSON
+"""
+from __future__ import annotations
+
+import datetime as dt
+import io
+import json
+import logging
+import re
+import shlex
+import subprocess
+import sys
+import tarfile
+import time
+from bisect import bisect_left
+from pathlib import Path
+
+from ..ingest import common as ingest
+from . import common as C
+
+GAP = 1.6                 # a hole: two polls further apart than this many periods
+DAYS = 14                 # how far back holes are looked for
+KEEP_DAYS = 30            # the backup deletes its files after this
+REMOTE = "cd soca-fm && .venv/bin/python -X utf8 -m soca_fm.jobs.pull_backup --list"
+GLOBS = ["nap/_polls/*/*.parquet", "nap/files/*/*.gz", "traffic/nap_*.parquet", "traffic/files/nap/*/*.gz",
+         "arso_live/_polls/*/*.parquet", "arso_live/files/*/*/*.gz", "plants_live/*_????????.parquet"]
+_DAY_HMS = re.compile(r"^(.*/)(\d{8})/(.+)_(\d{6})\.parquet$")            # nap/_polls/20261219/fcd_103000.parquet
+_STAMP = re.compile(r"^(.*?)(?:\d{8}/)?([^/]+)_(\d{8}T\d{4,6})\.[\w.]+$")   # .../fcd_20261219T103000.gz
+log = logging.getLogger("soca_fm.jobs.pull_backup")
+
+
+def parse(path: str) -> tuple[str, float] | None:
+    """(feed within its folder, poll time) of a file relative to data/raw."""
+    m = _DAY_HMS.match(path)
+    if m:
+        key, text = m.group(1) + m.group(3), m.group(2) + m.group(4)
+    else:
+        m = _STAMP.match(path)
+        if not m:
+            return None
+        key, text = m.group(1) + m.group(2), m.group(3).replace("T", "")
+    text = text.ljust(14, "0")
+    return key, dt.datetime.strptime(text, "%Y%m%d%H%M%S").replace(tzinfo=dt.timezone.utc).timestamp()
+
+
+def period(key: str) -> float:
+    """Seconds between two polls of a feed."""
+    feed = key.rsplit("/", 1)[-1]
+    if key.startswith("arso_live"):
+        from ..ingest.arso_live import EVERY_MIN
+        return EVERY_MIN.get(feed, 360) * 60
+    return 3600 if feed == "vms" else 900
+
+
+def missing(ours: list[float], theirs: list[float], every: float, now: float) -> list[float]:
+    """The polls of ``theirs`` that fall into a hole of ``ours``; nothing before our first poll."""
+    ours, out = sorted(ours), []
+    for t in theirs:
+        i = bisect_left(ours, t)
+        if i and (ours[i] if i < len(ours) else now) - ours[i - 1] > GAP * every:
+            out.append(t)
+    return out
+
+
+def files(root: Path) -> list[str]:
+    since = time.time() - DAYS * 86400
+    return [f.relative_to(root).as_posix() for g in GLOBS for f in root.glob(g) if f.stat().st_mtime > since]
+
+
+def listing() -> None:
+    """On the backup: what we hold and how our jobs do; old files are removed first."""
+    for g in GLOBS:
+        for f in ingest.RAW_DIR.glob(g):
+            if f.stat().st_mtime < time.time() - KEEP_DAYS * 86400:
+                f.unlink()
+    s = C.read_json(C.STATE) or {}
+    now = time.time()
+    jobs = {k: {"state": "standby" if j.get("standby") else j.get("state"), "health": j.get("health"),
+                "idle_s": now - j["last_write"] if j.get("last_write") else None} for k, j in s.get("jobs", {}).items()}
+    print(json.dumps({"age_s": now - s["at"] if s else None, "jobs": jobs, "files": files(ingest.RAW_DIR)}))
+
+
+def day_table_times(folder: str, feed: str) -> set[float]:
+    """Poll times inside the merged day tables (the single polls are gone after midnight)."""
+    import pandas as pd
+    out: set[float] = set()
+    for f in (ingest.RAW_DIR / folder).glob(f"{feed}_????????.parquet"):
+        if f.stat().st_mtime < time.time() - (DAYS + 2) * 86400:
+            continue
+        try:
+            t = pd.read_parquet(f, columns=["fetched"])["fetched"]
+        except Exception:          # no such column: a one-off snapshot
+            continue
+        out |= {x.timestamp() for x in pd.to_datetime(t.dropna().unique(), utc=True)}
+    return out
+
+
+def choose(theirs: list[str], ours: list[str], now: float) -> list[str]:
+    """Paths on the backup that fill our holes."""
+    have: dict[str, set] = {}
+    for p in filter(None, map(parse, ours)):
+        have.setdefault(p[0], set()).add(p[1])
+    cand: dict[str, dict] = {}
+    for path in theirs:
+        p = parse(path)
+        if p:
+            cand.setdefault(p[0], {})[p[1]] = path
+    out = []
+    for key, byt in cand.items():
+        folder, _, feed = key.partition("/_polls/")
+        times = set(have.get(key, ())) | (day_table_times(folder, feed) if feed else set())
+        out += [byt[t] for t in missing(sorted(times), sorted(byt), period(key), now)]
+    return sorted(out)
+
+
+def ssh(command: str, timeout: float = 600) -> bytes:
+    from ..ingest._arso_net import HOST, SSH
+    r = subprocess.run([SSH, "-n", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", HOST, command],
+                       stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if r.returncode:
+        raise RuntimeError(f"ssh exit {r.returncode}: {r.stderr.decode('utf-8', 'replace').strip()[-300:]}")
+    return r.stdout
+
+
+def fetch(paths: list[str]):
+    """(path, content) of the files, 60 at a time."""
+    for i in range(0, len(paths), 60):
+        part = paths[i:i + 60]
+        blob = ssh("cd soca-fm/data/raw && tar -cf - --ignore-failed-read " + " ".join(map(shlex.quote, part)))
+        with tarfile.open(fileobj=io.BytesIO(blob)) as tar:
+            for m in tar.getmembers():
+                if m.isfile() and m.name in part:
+                    yield m.name, tar.extractfile(m).read()
+
+
+def fill_plants(paths: list[str], now: float) -> int:
+    """plants_live appends its polls to one table per day: take the rows that fall into our holes."""
+    import pandas as pd
+    from ..ingest import plants_live as P
+    n = 0
+    for path, blob in fetch([p for p in paths if p.startswith("plants_live/")]):
+        what, day = Path(path).stem.rsplit("_", 1)
+        theirs = pd.read_parquet(io.BytesIO(blob))
+        ours: list[float] = []
+        d = dt.datetime.strptime(day, "%Y%m%d")
+        for x in (d - dt.timedelta(days=1), d, d + dt.timedelta(days=1)):
+            f = ingest.out_path(P.NAME, f"{what}_{x:%Y%m%d}")
+            if f.exists():
+                ours += [t.timestamp() for t in pd.read_parquet(f, columns=["timestamp"])["timestamp"].unique().tolist()]
+        stamps = theirs["timestamp"].map(lambda t: t.timestamp())
+        want = set(missing(ours, sorted(stamps.unique()), 900, now)) - set(ours)
+        if want:
+            P._append(theirs[stamps.isin(want)], what)
+            n += len(want)
+    return n
+
+
+def main() -> int:
+    if "--list" in sys.argv:
+        listing()
+        return 0
+    from ..ingest._arso_net import HOST
+    now = time.time()
+    remote = json.loads(ssh(REMOTE).decode("utf-8"))
+    old = C.read_json(C.JOBS / "backup.json", {}) or {}
+    up = remote["age_s"] is not None and remote["age_s"] < 600
+    state = {"peer_at": now if up else old.get("peer_at"), "peer_jobs": remote["jobs"], "pulled": old.get("pulled", 0),
+             "pulled_at": old.get("pulled_at")}
+    C.write_json(C.JOBS / "backup.json", state)
+    # plants_live files are day tables, not polls: handled apart
+    want = choose([p for p in remote["files"] if not p.startswith("plants_live/")], files(ingest.RAW_DIR), now)
+    n = 0
+    for path, blob in fetch(want):
+        out = ingest.RAW_DIR / path
+        if out.exists():
+            continue
+        out.parent.mkdir(parents=True, exist_ok=True)
+        tmp = out.with_name(out.name + ".part")
+        tmp.write_bytes(blob)
+        tmp.replace(out)
+        ingest.record_retrieval(path.split("/", 1)[0], out, content=blob, kind="imported",
+                                imported_from=HOST.split("@")[-1])
+        n += 1
+    recent = {f"{dt.datetime.fromtimestamp(now - k * 86400, dt.timezone.utc):%Y%m%d}" for k in range(3)}
+    holes = [p for p in remote["files"] if p.startswith("plants_live/") and Path(p).stem[-8:] in recent]
+    n += fill_plants(holes, now)
+    if n:
+        state.update(pulled=state["pulled"] + n, pulled_at=now)
+        C.write_json(C.JOBS / "backup.json", state)
+    log.info("backup %s, %d files there, %d polls taken over", "is up" if up else "supervisor is SILENT", len(remote["files"]), n)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

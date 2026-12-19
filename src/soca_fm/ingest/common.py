@@ -376,6 +376,9 @@ def provenance_file(source: str, stem: str) -> Path:
     return d / f"{stem}.jsonl"
 
 
+ON_WRITE: list = []   # callbacks (source, chunk, kind, rows) after every saved file; see soca_fm.jobs.child
+
+
 def record_retrieval(source: str, path: Path | str | None = None, *, chunk: str | None = None,
                      df: pd.DataFrame | None = None, content: bytes | None = None,
                      kind: str = "download", request: dict | str | None = None, **extra) -> None:
@@ -416,6 +419,8 @@ def record_retrieval(source: str, path: Path | str | None = None, *, chunk: str 
         f = provenance_file(source, f"retrievals-{dt.date.today():%Y%m%d}-{socket.gethostname()}-{os.getpid()}")
         with _prov_lock, f.open("a", encoding="utf-8") as fh:
             fh.write(line)
+        for hook in ON_WRITE:
+            hook(source, rec.get("chunk"), rec["kind"], rec.get("rows"))
     except Exception as e:  # provenance must never break a download
         log.warning("[%s] provenance record failed: %s", source, e)
 

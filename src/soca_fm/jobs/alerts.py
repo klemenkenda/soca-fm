@@ -1,0 +1,120 @@
+"""Open problems and the e-mails about them.
+
+A problem is opened when a check first finds it and closed when the check no longer does. Mail goes
+out when a critical problem opens, when it closes and once a day while it stays open; mails are at
+least GAP_S apart, so one outage of many feeds is one mail. Warnings show on the web page and are
+only listed in mails sent for another reason.
+
+Settings (configs/secrets.env): SOCA_FM_ALERT_TO (empty = no mail), SOCA_FM_SMTP (default mail.ijs.si).
+"""
+from __future__ import annotations
+
+import json
+import logging
+import smtplib
+import socket
+import ssl
+import time
+from email.message import EmailMessage
+from email.utils import formatdate, make_msgid
+
+from . import common as C
+
+GAP_S = 600
+REMIND_S = 86400
+log = logging.getLogger("soca_fm.jobs.alerts")
+
+
+def send(subject: str, body: str) -> bool:
+    to = C.setting("SOCA_FM_ALERT_TO")
+    if not to:
+        return False
+    host = socket.getfqdn()
+    host = host if "." in host and "local" not in host else f"{socket.gethostname()}.ijs.si"
+    m = EmailMessage()
+    m["Subject"], m["From"], m["To"] = subject, f"SOCA-FM {host.split('.')[0]} <soca-fm@{host}>", to
+    m["Date"], m["Message-ID"], m["Auto-Submitted"] = formatdate(localtime=True), make_msgid(domain=host), "auto-generated"
+    m.set_content(body)
+    with smtplib.SMTP(C.setting("SOCA_FM_SMTP", "mail.ijs.si"), 25, timeout=30, local_hostname=host) as s:
+        s.starttls(context=ssl.create_default_context())
+        s.send_message(m)
+    log.info("mail sent: %s", subject)
+    return True
+
+
+def _hm(t: float) -> str:
+    return time.strftime("%d %b %H:%M", time.localtime(t))
+
+
+def _more(head: str, ps: list) -> str:
+    return f"[SOCA-FM] {head}{ps[0]['title']}" + (f" and {len(ps) - 1} more" if len(ps) > 1 else "")
+
+
+class Alerts:
+    """``open``: {key: {level, title, text, since, mailed}}; ``closed``: solved, but not yet mailed."""
+
+    def __init__(self, saved: dict | None = None):
+        saved = saved or {}
+        self.open: dict = saved.get("open", {})
+        self.closed: list = saved.get("closed", [])
+        self.notes: list = saved.get("notes", [])
+        self.last_mail = saved.get("last_mail", 0.0)
+        self.mail_error: str | None = saved.get("mail_error")
+
+    def dump(self) -> dict:
+        return {"open": self.open, "closed": self.closed, "notes": self.notes, "last_mail": self.last_mail,
+                "mail_error": self.mail_error}
+
+    @staticmethod
+    def _log(what: str, key: str, p: dict) -> None:
+        with (C.JOBS / "alerts.jsonl").open("a", encoding="utf-8") as f:
+            f.write(json.dumps({"t": time.time(), "what": what, "key": key, **p}, ensure_ascii=False) + "\n")
+
+    def note(self, text: str) -> None:
+        """A message for the next mail that is not a problem (e.g. the machine was restarted)."""
+        self.notes.append(text)
+
+    def update(self, found: dict[str, dict]) -> None:
+        now = time.time()
+        for k, p in found.items():
+            if k in self.open:
+                self.open[k].update(p)
+            else:
+                self.open[k] = {**p, "since": now, "mailed": None}
+                log.warning("problem: %s: %s", p["title"], p["text"])
+                self._log("open", k, self.open[k])
+        for k in [k for k in self.open if k not in found]:
+            p = {**self.open.pop(k), "until": now}
+            log.info("solved: %s", p["title"])
+            self._log("closed", k, p)
+            if p.get("mailed"):
+                self.closed.append(p)
+
+    def mail(self, url: str) -> None:
+        now = time.time()
+        crit = [p for p in self.open.values() if p["level"] == "critical"]
+        warn = [p for p in self.open.values() if p["level"] != "critical"]
+        new = [p for p in crit if not p["mailed"]]
+        due = [p for p in crit if p["mailed"] and now - p["mailed"] > REMIND_S]
+        if not (new or due or self.closed or self.notes) or now - self.last_mail < GAP_S:
+            return
+        self.last_mail = now                     # also after a failure: try again in GAP_S
+        subject = (_more("", new) if new else _more("still open: ", due) if due else
+                   _more("solved: ", self.closed) if self.closed else f"[SOCA-FM] {self.notes[0]}"[:150])
+        parts = list(self.notes)
+        for head, ps in (("Needs attention", crit), ("Warnings", warn)):
+            if ps:
+                parts.append(head + "\n" + "\n".join(f"- {p['title']} (since {_hm(p['since'])})\n  {p['text']}" for p in ps))
+        if self.closed:
+            parts.append("Solved\n" + "\n".join(f"- {p['title']} ({_hm(p['since'])} to {_hm(p['until'])})"
+                                                for p in self.closed))
+        try:
+            sent = send(subject, "\n\n".join([*parts, url]) + "\n")
+            self.mail_error = None if sent else "no address set"
+        except Exception as e:
+            self.mail_error = C.clean(f"{type(e).__name__}: {e}")
+            log.error("mail failed: %s", self.mail_error)
+            return
+        for p in new + due:
+            p["mailed"] = now
+        self.closed, self.notes = [], []

@@ -1,0 +1,159 @@
+"""Job scheduler: when things run, what counts as a problem, what is mailed, which holes the backup fills."""
+import time
+
+import pytest
+
+from soca_fm.jobs import alerts, child, common as C, pull_backup as B, supervisor as S
+from soca_fm.jobs.services import SERVICES, Service, covering, lanes
+
+H = 3600
+
+
+@pytest.fixture
+def jobdir(tmp_path, monkeypatch):
+    for k, v in {"JOBS": tmp_path, "RUNS": tmp_path / "runs", "STATE": tmp_path / "state.json", "LOGS": tmp_path / "logs",
+                 "CONTROL": tmp_path / "control", "HISTORY": tmp_path / "history.jsonl"}.items():
+        monkeypatch.setattr(C, k, v)
+    return tmp_path
+
+
+def test_registry():
+    names = [s.name for s in SERVICES]
+    assert len(names) == len(set(names))
+    assert all(s.feeds for s in SERVICES if s.critical)          # a lost gap must be noticed per feed
+    assert covering("eles --loop-minutes 360").name == "eles" and covering("eles --what grid,lines") is None
+    assert covering("traffic --what nap --loop-minutes 15").name == "traffic_nap"
+    assert covering("traffic --what pldp,bikes") is None
+    one_off = [c for cmds in lanes().values() for c in cmds]
+    assert "arso_meteo --dataset monthly" in one_off and not any(c.split()[0] in ("entsoe", "gie", "borzen") for c in one_off)
+    assert len({S.slug(c) for c in one_off}) == len(one_off)
+
+
+def test_due_and_retry():
+    s = Service("x", "soca_fm.ingest x", every=720)
+    assert S.next_due(s, {}, 100) == 100
+    assert S.next_due(s, {"last_start": 1000, "last_end": 1500}, 0) == 1000 + 720 * 60
+    assert S.next_due(s, {"last_start": 1000, "last_end": 1500, "fails": 1}, 0) == 1500 + 300
+    assert S.next_due(s, {"last_start": 1000, "last_end": 1500, "fails": 9}, 0) == 1500 + 3600
+    assert S.run_ok({"exit": 0, "errors": 2, "writes": 5}) and not S.run_ok({"exit": 0, "errors": 1, "writes": 0})
+
+
+def test_problems():
+    now = 1e6
+    s = Service("f", "soca_fm.ingest f", every=15, kind="loop", critical=True, feeds={"a": 50, "b": 50})
+    j = {"feeds": {"a": now - 60, "b": now - 2 * H}}
+    p = S.problems(s, j, now, 0)["stale:f"]
+    assert p["level"] == "critical" and "1 of 2" in p["title"] and p["text"].startswith("b: nothing for 120 min")
+    assert S.problems(s, j, now, now - 600) == {}                # just restarted: give it time
+    assert S.problems(s, {**j, "paused": True}, now, 0) == {}
+    e = Service("e", "soca_fm.ingest e", every=720)
+    assert S.problems(e, {"last_ok": now - 13 * H}, now, 0) == {}
+    assert S.problems(e, {"last_ok": now - 20 * H}, now, 0)["late:e"]["level"] == "warning"
+    assert S.problems(e, {"last_ok": now - 90 * H}, now, 0)["late:e"]["level"] == "critical"
+
+
+def test_download_backoff():
+    d = {"last_end": 0.0, "last_start": -5, "last_exit": 0, "writes": 0, "plan": {"done": 1, "total": 9, "open": 0}}
+    S.Supervisor.judge(d)
+    assert d["not_before"] == 1 * H and S.left(d) == 8
+    S.Supervisor.judge(d)
+    assert d["not_before"] == 6 * H
+    d["writes"] = 3                                              # it got further: soon again
+    S.Supervisor.judge(d)
+    assert d["not_before"] == 0.5 * H
+    once = {"last_end": 0.0, "last_start": -5, "last_exit": 0, "plan": None}
+    S.Supervisor.judge(once)
+    assert S.left(once) == 0
+
+
+def test_mail_once_then_solved(jobdir, monkeypatch):
+    sent = []
+    monkeypatch.setattr(alerts, "send", lambda sub, body: sent.append((sub, body)) or True)
+    a, p = alerts.Alerts(), {"level": "critical", "title": "nap: no new data", "text": "x"}
+    a.update({"k": p, "w": {"level": "warning", "title": "late", "text": "y"}})
+    a.mail("url"), a.mail("url")
+    assert len(sent) == 1 and "nap" in sent[0][0] and "late" in sent[0][1]
+    a = alerts.Alerts(a.dump())                                  # survives a restart
+    a.update({})
+    a.last_mail = 0
+    a.mail("url"), a.mail("url")
+    assert len(sent) == 2 and "solved" in sent[1][0] and "late" not in sent[1][1]
+
+
+def test_failed_mail_is_repeated(jobdir, monkeypatch):
+    def broken(*_):
+        raise OSError("no route")
+    monkeypatch.setattr(alerts, "send", broken)
+    a = alerts.Alerts()
+    a.update({"k": {"level": "critical", "title": "t", "text": "x"}})
+    a.mail("url")
+    assert a.mail_error and a.open["k"]["mailed"] is None
+
+
+def test_child_feeds(jobdir):
+    assert child.feed_of("_polls/weather_drsi1_103000") == "weather_drsi1"
+    assert child.feed_of("20261219/vms_20261219T103000.gz") == "vms"
+    assert child.feed_of("nap_20261219T1030") == "nap" and child.feed_of("dem_20261219") == "dem"
+
+
+def test_start_follow_and_death(jobdir, monkeypatch):
+    """A real child process: recorded, seen as running, noticed when it disappears, seen when it ends."""
+    monkeypatch.setenv("SOCA_FM_DATA_DIR", str(jobdir / "data"))
+    sup = S.Supervisor("sentinel")
+    runs = jobdir / "data" / "jobs" / "runs"
+    monkeypatch.setattr(C, "RUNS", runs)
+    j = {"state": "running", "last_start": time.time()}
+
+    def until(cond):
+        end = time.time() + 60
+        while time.time() < end and not cond():
+            time.sleep(0.3)
+        assert cond()
+    sup.start("t1", "http.server 0 --bind 127.0.0.1")
+    until(lambda: (runs / "t1.json").exists())
+    assert sup.follow("t1", j, time.time()) and j["pid"]
+    sup2 = S.Supervisor("sentinel")                              # a restarted supervisor adopts it
+    assert sup2.follow("t1", dict(j), time.time())
+    C.kill(j["pid"])
+    until(lambda: not sup.follow("t1", j, time.time()))
+    assert j["state"] == "idle" and j["last_start"] is None      # = start again at once
+    k = {"state": "running", "last_start": time.time()}
+    sup.start("t2", "platform")
+    until(lambda: not sup.follow("t2", k, time.time()))
+    assert k["last_exit"] == 0 and k["last_ok"]
+
+
+def test_holes_filled_from_backup():
+    q = 900
+    assert B.missing([0, q, 2 * q], [400, 1300], q, 2 * q + 60) == []
+    assert B.missing([0, 4 * q], [q + 100, 2 * q + 100], q, 5 * q) == [q + 100, 2 * q + 100]
+    assert B.missing([0], [q], q, q + 60) == [] and B.missing([0], [q], q, 3 * q) == [q]
+    assert B.missing([], [q], q, 9 * q) == []
+    assert B.parse("nap/_polls/20261219/weather_dars_103000.parquet")[0] == "nap/_polls/weather_dars"
+    k, t = B.parse("nap/files/20261219/vms_20261219T103000.gz")
+    assert k == "nap/files/vms" and B.period(k) == 3600 and t == B.parse("nap/_polls/20261219/x_103000.parquet")[1]
+    assert B.parse("traffic/files/nap/20261219/counters_20261219T1030.geojson.gz") == ("traffic/files/nap/counters", t)
+    assert B.parse("traffic/nap_20261219T1030.parquet") == ("traffic/nap", t)
+    assert B.parse("arso_live/files/aq/20261219/aq_20261219T1030.xml.gz")[0] == "arso_live/files/aq/aq"
+    theirs = [f"nap/_polls/20261219/wind_{h:02d}1000.parquet" for h in range(8, 13)]
+    ours = [f"nap/_polls/20261219/wind_{x}.parquet" for x in ("080000", "081500", "083000", "110000", "111500")]
+    assert B.choose(theirs, ours, t + 45 * 60) == [theirs[1], theirs[2]]
+
+
+def test_late_polls_merge_into_the_day_table(tmp_path, monkeypatch):
+    import datetime as dt
+    import pandas as pd
+    from soca_fm.ingest import common, nap
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    t = pd.Timestamp("2026-12-18T10:00Z")
+
+    def poll(k, stamp):
+        d = nap._poll_dir(dt.date(2026, 12, 18))
+        d.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame({"series_id": ["a"], "timestamp": [t + pd.Timedelta(hours=k)], "value": [float(k)],
+                      "fetched": [t + pd.Timedelta(hours=k)]}).to_parquet(d / f"wind_{stamp}.parquet")
+    poll(0, "100000")
+    nap.compact(dt.date(2026, 12, 19))
+    poll(1, "110000")                                            # arrives after the day was merged
+    nap.compact(dt.date(2026, 12, 19))
+    assert len(pd.read_parquet(common.out_path("nap", "wind_20261218"))) == 2

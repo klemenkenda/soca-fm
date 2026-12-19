@@ -7,6 +7,7 @@ Standard library only (http.server). Serves static/ and a small JSON API:
   /api/status     inventory snapshot + live status (processes, logs, disk, credentials)
   /api/history    inventory totals over time
   /api/rescan     start an inventory rescan in the background
+  /api/jobs       every job the supervisor runs; /api/alerts open problems; /api/jobs/log?job= log tail
   /api/catalogue/ data catalogue: sources, metadata, profiles, series (see catalogue.py)
 """
 from __future__ import annotations
@@ -18,6 +19,7 @@ import mimetypes
 import ssl
 import threading
 import time
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -143,6 +145,13 @@ class Handler(BaseHTTPRequestHandler):
                                                 min(500, max(1, int(q.get("limit", 50))))))
                 else:
                     self._json({"error": "unknown endpoint"}, 404)
+            elif path in ("/api/jobs", "/api/alerts", "/api/jobs/log"):
+                from . import jobs
+                if path == "/api/jobs/log":
+                    q = dict(urllib.parse.parse_qsl(self.path.partition("?")[2]))
+                    self._json(jobs.log_tail(q.get("job", "")))
+                else:
+                    self._json(jobs.snapshot() if path == "/api/jobs" else jobs.alerts())
             elif path == "/api/progress":
                 self._json(State.planner.refresh_schedules() if State.planner else None)
             elif path == "/api/history":

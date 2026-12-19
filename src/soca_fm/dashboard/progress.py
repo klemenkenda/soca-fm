@@ -161,13 +161,17 @@ class Planner:
         if not snap or time.time() - self._scheduled < max_age:
             return snap
         self._scheduled = time.time()
-        from . import schedule
+        from . import jobs, schedule
+        state = jobs.C.read_json(jobs.C.STATE, {}) or {}
         logs = sorted((DATA_DIR / "logs").glob("*.log"), key=lambda f: f.stat().st_mtime, reverse=True)
         tasks = {t["task"]: t["schedule"] for t in schedule.windows_tasks()}
         for it in snap["items"]:
             if it["state"] != "live":
                 continue
             try:
+                if it.get("job"):
+                    it["schedule"] = jobs.schedule_of(it["job"], state) or it.get("schedule")
+                    continue
                 it["schedule"] = (tasks.get(it["task"], it.get("schedule")) if it.get("task") else
                                   schedule.of_command(it.get("running_command") or it["command"], it["source"], logs,
                                                       it.get("log"), it.get("started")))
@@ -332,6 +336,8 @@ class Planner:
                         it["schedule"] = schedule.of_command(cmd_live, it["source"], all_logs, it.get("log"), it.get("started"))
                     except Exception as e:
                         log.warning("schedule of %s: %s", it["command"], e)
+        from . import jobs
+        items = jobs.apply(items)        # the supervisor knows best what is live, queued or waiting
         try:
             SAMPLES.parent.mkdir(parents=True, exist_ok=True)
             SAMPLES.write_text(json.dumps(self.samples))
