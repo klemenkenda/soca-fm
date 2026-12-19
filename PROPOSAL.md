@@ -10,7 +10,7 @@
 
 Why this route:
 
-- Public TSFMs (Chronos-2, TimesFM 2.x, Moirai 2, TiRex, Toto and others) were pretrained on 10¹¹+ observations. Slovenia's environmental archive is several orders of magnitude smaller, so it cannot support pretraining that competes with them. It is large enough to **specialise** one.
+- Public TSFMs (Chronos-2, TimesFM-3, Timestral, t0, Moirai 2, TiRex-2 and others) were pretrained on 10¹¹+ observations. Slovenia's environmental archive is several orders of magnitude smaller, so it cannot support pretraining that competes with them. It is large enough to **specialise** one.
 - The newest TSFMs accept **covariates** natively: past-only, known-future and static. This was the main weakness of the first generation, and it is what "contextual data" requires.
 - Gradient-boosted models with good features often beat TSFMs on covariate-heavy local problems. The plan therefore treats "must beat LightGBM + NWP features" as a hard gate. Claims of superiority are not assumed.
 
@@ -46,25 +46,34 @@ Why this route:
 
 ## 3. Choosing a base model
 
-### 3.1 Candidates (state of the art as of late 2025; recheck GIFT-Eval / fev-bench leaderboards before deciding)
+### 3.1 Candidates (landscape checked 2026-12-18)
 
-| Model | Org | Size | Covariates | Multivariate | Fine-tuning tooling | License (verify) |
+fev-bench skill scores are mostly **self-reported by model authors** and differ by only 1–3 points: Timestral 50.4, t0-gamma 49.4, TimesFM-3 49.0, Chronos-2 47.3. Treat them as a tie at the top. SI-Bench (§6) decides.
+
+| Model | Org (release) | Parameters | Covariates | Multivariate | License (verify on model card) | Fit for an operational DT |
 |---|---|---|---|---|---|---|
-| **Chronos-2** | Amazon | ~120M | **Native**: past, known-future, categorical | Yes (group attention across related series) | AutoGluon-TS, HF | Apache-2.0 |
-| **TimesFM 2.5** | Google | ~200M | Via in-context regression (XReg) on top of the base forecast | Univariate core | JAX/PyTorch, HF | Apache-2.0 |
-| **Moirai 2.0 / Moirai-MoE** | Salesforce | small–large | Native (any-variate attention) | Yes | `uni2ts` | some weights **CC-BY-NC**, check |
-| **TiRex** | NX-AI | ~35M | Limited / univariate | No | own repo | custom, check |
-| **Toto** | Datadog | ~150M | Limited | Yes | own repo | Apache-2.0 |
-| **Granite TTM (TinyTimeMixer)** | IBM | 1–5M | Exogenous via fine-tuning (channel mixing) | Yes | `granite-tsfm` | Apache-2.0 |
-| Chronos-Bolt | Amazon | 9–205M | No (use Chronos-2 instead) | No | AutoGluon-TS | Apache-2.0 |
+| **Chronos-2** | Amazon (Oct 2025) | 120M | **Native**: past, known-future, categorical | Yes (group attention) | Apache-2.0 | ✅ most mature tooling (AutoGluon-TS); independently confirmed SOTA with covariates |
+| **t0 (alpha/beta/gamma)** | The Forecasting Company (2026) | alpha 102M; beta 256M; gamma 256M | Native, "forecasting with multivariate context" | Yes | alpha/beta Apache-2.0; **gamma not confirmed** | ✅ if gamma is Apache-2.0 |
+| **Timestral 1.0** | Mistral (Oct 2026) | 5M; 28M; 123M; 209M | to verify | to verify | **Modified MIT** (commercial terms disputed) | ⚠️ license review needed |
+| **TimesFM-3** | Google (Aug 2026) | 330M | Native: past and past-future ("lookahead") | Yes | **Non-commercial, non-production** weights | ❌ for production; ✅ as research comparator |
+| **TiRex-2** | NX-AI (Jul 2026) | 38.4M univariate; 82.5M with multivariate path | Covariates and multivariate (new in v2) | Yes | custom, check | ⚠️ check license |
+| **Moirai 2.0** | Salesforce (Nov 2025) | small 11.4M (released); base 87.1M and large 305M (ablations only) | Native | Yes | some weights CC-BY-NC | ⚠️ research only unless license allows |
+| **CITRAS-FM** | academic (Jun 2026) | 7.2M | Native, covariate-focused | – | check | edge / CPU option |
+| **Granite TTM-R3** | IBM (2026) | 1–35M (several expert sizes) | Exogenous via fine-tuning | Yes | Apache-2.0 | ✅ cheap fallback, fine-tunable |
+| TimesFM 2.5, TiRex v1, Chronos-Bolt | – | 200M; 35M; 9M / 21M / 48M / 205M | univariate only in official configs | – | Apache / custom | baselines only |
+
+Notes:
+- Several models (Chronos-2, TTM-R3) were pretrained on parts of the GIFT-Eval training data, so public zero-shot comparisons are not fully clean. This is another reason to rely on SI-Bench.
+- An independent load-forecasting study ([arXiv 2610.07232](https://arxiv.org/abs/2610.07232)) found Chronos-2 best when future covariates are accurate, but less robust when they are noisy. This is directly relevant here, because NWP forecasts are noisy covariates. Evaluate with **archived NWP as issued**, not observed weather (§4.3).
+- New benchmarks for contextual forecasting (GIFT-Eval-CTX) are emerging; consider adding SI-Bench tasks in the same format.
 
 ### 3.2 Recommended shortlist
 
-1. **Chronos-2 (primary).** It supports known-future covariates (NWP forecasts, calendar) and past-only covariates (upstream gauges, other pollutants) natively. Its cross-series attention suits station networks. It is small enough to fine-tune fully on a single GPU, and its license is permissive.
-2. **TimesFM 2.5 + XReg (challenger).** A strong univariate backbone with a simple covariate mechanism, and a good check on whether Chronos-2's gains come from covariates or from the backbone.
-3. **Granite TTM (edge / low-cost baseline).** At 1–5M parameters it is cheap to fine-tune per domain and fast at inference. It is a useful fallback if latency or compute is tight.
-
-Moirai 2 is an option for **research use only** unless the license allows the DT's intended use.
+1. **Chronos-2 (primary).** It is within 1–3 points of the self-reported leaders, has the best tooling, an Apache-2.0 license, independent evidence with covariates, and full fine-tuning on one GPU is trivial.
+2. **t0-gamma (challenger, if its license is confirmed as Apache-2.0).** It is the strongest self-reported model under a permissive license and is designed for context.
+3. **Timestral 209M (challenger, pending license review).** It is the self-reported fev-bench leader. Include it in SI-Bench; deploy it only if Mistral's license terms fit the DT's use.
+4. **TimesFM-3 (research comparator only).** Its weights forbid production use, so it serves only as a reference point on SI-Bench.
+5. **Granite TTM-R3 / CITRAS-FM (low-cost fallback).** Tiny models that run on CPU; use them if latency or edge deployment matters.
 
 > Decision rule: pick the backbone with the best **mean skill score vs. seasonal-naive across all SI-Bench tasks** after Phase 3 (§5), with ties broken by license, latency and ease of fine-tuning.
 
