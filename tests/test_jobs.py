@@ -181,3 +181,40 @@ def test_atena_takes_over_when_sentinel_is_silent(jobdir, monkeypatch):
     assert sup.waits_for_peer(arso)                                  # a short hiccup is no outage
     sup.ask_sentinel(1000.0)
     assert not sup.waits_for_peer(arso) and "sentinel is down" == sup.surroundings(1001.0)["peer"]["title"]
+
+
+def test_clock_problem():
+    assert S.clock_problem(None) == {} and S.clock_problem(12) == {} and S.clock_problem(-29) == {}
+    assert S.clock_problem(45)["clock"]["level"] == "warning" and "ahead" in S.clock_problem(45)["clock"]["title"]
+    p = S.clock_problem(-600)["clock"]
+    assert p["level"] == "critical" and "behind" in p["title"]
+    assert S.clock_offset(urls=("http://127.0.0.1:9/",), timeout=1) is None      # nobody answers: no alert
+
+
+def test_backup_mirror_and_weekly(tmp_path):
+    import datetime as dt
+    from soca_fm.jobs import backup as K
+    src, dst = tmp_path / "data", tmp_path / "bk"
+    for rel, text in {"raw/nap/a.parquet": "1", "raw/nap/_polls/x.part": "tmp", "dashboard/series_store/big": "x" * 9,
+                      "_cache/c": "c", "raw/eobs/huge.nc": "22", "jobs/state.json": "{}", "private/map.csv": "p"}.items():
+        (src / rel).parent.mkdir(parents=True, exist_ok=True)
+        (src / rel).write_text(text)
+    n = K.mirror(src, dst / "data")
+    got = sorted(p.relative_to(dst / "data").as_posix() for p in (dst / "data").rglob("*") if p.is_file())
+    assert got == ["jobs/state.json", "private/map.csv", "raw/eobs/huge.nc", "raw/nap/a.parquet"] and n["copied"] == 4
+    assert K.mirror(src, dst / "data")["copied"] == 0                    # unchanged: nothing to do
+    (src / "raw/nap/a.parquet").write_text("changed")
+    (src / "jobs/state.json").unlink()
+    assert K.mirror(src, dst / "data")["copied"] == 1
+    assert (dst / "data/jobs/state.json").exists()                       # a delete at the source is not repeated
+    assert K.mirror(src, dst / "dry", dry=True)["copied"] == 3 and not (dst / "dry").exists()
+    day = dt.date(2026, 12, 19)
+    w = K.weekly(src, dst, day)
+    wk = dst / "weekly" / "2026-W51"
+    assert w["copied"] == 2 and (wk / "raw/nap/a.parquet").read_text() == "changed" and (wk / "private/map.csv").exists()
+    assert not (wk / "raw/eobs").exists() and K.weekly(src, dst, day) is None      # once a week, precious parts only
+    for k in range(1, 10):
+        K.weekly(src, dst, day + dt.timedelta(weeks=k))
+    assert len(list((dst / "weekly").iterdir())) == K.WEEKS and not wk.exists()
+    assert K.remote_listing("3\t1700000000.5\t./raw/nap/a.parquet\nbad\n") == {"raw/nap/a.parquet": (3, 1700000000.5)}
+    assert K.week(dt.date(2027, 1, 1)) == "2026-W53"

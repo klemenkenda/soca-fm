@@ -28,6 +28,9 @@ STALL_WAIT_H = (0.5, 1, 6, 24, 72)    # a download after n attempts that got no 
 CRASHES = 4                           # restarts within an hour that count as "keeps crashing"
 MIN_FREE_GB = 50
 SITE = "https://sentinel.ijs.si"
+CLOCK_URLS = ("https://www.cloudflare.com", "https://www.google.com", "https://www.arnes.si")
+CLOCK_EVERY_S = 3600
+CLOCK_WARN_S, CLOCK_CRIT_S = 30, 120
 log = logging.getLogger("soca_fm.jobs")
 
 
@@ -36,6 +39,31 @@ def slug(cmd: str) -> str:
 
 
 # ------------------------------------------------------------------ judging
+def clock_offset(urls=CLOCK_URLS, timeout: float = 10) -> float | None:
+    """Seconds this machine's clock is ahead of a web server's Date header; None if nobody answers.
+
+    The header has whole seconds and the request takes time, so only offsets of many seconds mean anything."""
+    from email.utils import parsedate_to_datetime
+    for url in urls:
+        try:
+            t0 = time.time()
+            with urllib.request.urlopen(urllib.request.Request(url, method="HEAD"), timeout=timeout) as r:
+                theirs = parsedate_to_datetime(r.headers["Date"]).timestamp()
+            return (t0 + time.time()) / 2 - theirs
+        except Exception:
+            continue
+    return None
+
+
+def clock_problem(offset: float | None) -> dict[str, dict]:
+    if offset is None or abs(offset) < CLOCK_WARN_S:
+        return {}
+    return {"clock": {"level": "critical" if abs(offset) >= CLOCK_CRIT_S else "warning",
+                      "title": f"The clock is {abs(offset):.0f} s {'ahead' if offset > 0 else 'behind'}",
+                      "text": "Readings stamped with the time of this machine are off by as much. "
+                              "The clock is not corrected from here."}}
+
+
 def next_due(s: Service, j: dict, now: float) -> float:
     """When an "every" job runs next."""
     if not j.get("last_start"):
@@ -107,6 +135,7 @@ class Supervisor:
         self.peer: dict = old.get("peer") or {}
         self.peer_at = self.web_at = 0.0
         self.web_fails, self.free_gb = 0, None
+        self.clock_at, self.clock = 0.0, None
         self.boot = C.booted()
         if old.get("boot") and self.boot - old["boot"] > 300:
             gap = (self.started - (old.get("at") or self.started)) / 60
@@ -326,6 +355,9 @@ class Supervisor:
         if self.free_gb < MIN_FREE_GB:
             out["disk"] = {"level": "critical", "title": f"Disk almost full: {self.free_gb:.0f} GB left",
                            "text": f"Downloads need at least {MIN_FREE_GB} GB."}
+        if now - self.clock_at > CLOCK_EVERY_S:
+            self.clock_at, self.clock = now, clock_offset()
+        out.update(clock_problem(self.clock))
         if self.role == "sentinel":
             out.update(self.check_web(now))
             out.update(self.check_atena(now))
@@ -411,7 +443,7 @@ class Supervisor:
                          "command": s.command, "limits": s.feeds, "on": s.on} for s in services(self.role)}
         C.write_json(C.STATE, {
             "at": now, "host": socket.gethostname(), "role": self.role, "pid": os.getpid(), "started": self.started,
-            "since": self.since, "boot": self.boot, "free_gb": self.free_gb, "services": info,
+            "since": self.since, "boot": self.boot, "free_gb": self.free_gb, "clock_offset_s": self.clock, "services": info,
             "jobs": {k: self.jobs[k] for k in info}, "downloads": self.down, "alerts": self.alerts.dump(), "peer": self.peer})
 
 
