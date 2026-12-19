@@ -68,6 +68,7 @@ def _var_meta(source: str, ranges: dict | None = None) -> dict[str, tuple[str, s
     p = RAW / source / "series.jsonl"
     if not p.exists():
         return out
+    table = semantics.rows()
     for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
         try:
             m = json.loads(line)
@@ -77,7 +78,7 @@ def _var_meta(source: str, ranges: dict | None = None) -> dict[str, tuple[str, s
         if not sid:
             continue
         var = next((str(m[k]) for k in VAR_KEYS if m.get(k) not in (None, "")), None) or sid.rsplit(":", 1)[-1]
-        sem = semantics.lookup(source, m)
+        sem = semantics.lookup(source, m, table)
         out[sid] = (var, sem["unit"])   # the unit the values are stored in (semantic layer)
         if ranges is not None and (sem["valid_min"] is not None or sem["valid_max"] is not None):
             ranges[sid] = (sem["valid_min"], sem["valid_max"])

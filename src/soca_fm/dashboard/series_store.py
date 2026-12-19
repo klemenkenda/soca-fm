@@ -64,7 +64,7 @@ def _normalise(t):
     if pa.types.is_timestamp(ts.type):
         if ts.type.tz is None:
             ts = pc.assume_timezone(ts, "UTC")
-        ts = ts.cast(pa.timestamp("us", tz="UTC"))
+        ts = ts.cast(pa.timestamp("us", tz="UTC"), safe=False)   # nanoseconds are cut off, not an error
     else:
         import pandas as pd
         ts = pa.array(pd.to_datetime(ts.to_pandas(), utc=True, errors="coerce"), type=pa.timestamp("us", tz="UTC"))
@@ -168,11 +168,38 @@ def _cleanup(source: str, keep: str, grace_s: float = 900) -> None:
 
 
 # ---------------------------------------------------------------------------- read
+def _utc(x):
+    """Any time (statistics of a file, a request's bound) as a pandas Timestamp in UTC; None stays None."""
+    if x is None:
+        return None
+    import pandas as pd
+    t = pd.Timestamp(x)
+    return t.tz_localize("UTC") if t.tzinfo is None else t.tz_convert("UTC")
+
+
 class Store:
     """Manifests of all sources, reloaded when a build swaps current.json."""
 
     def __init__(self):
         self._man: dict[str, tuple[float, dict]] = {}
+        self._parts: dict[str, tuple] = {}     # part file -> (footer, [(first, last) timestamp of each row group])
+
+    def _part(self, path: Path) -> tuple:
+        """Footer of a part file and the time span of its row groups, read once per file."""
+        import pyarrow.parquet as pq
+        key = str(path)
+        hit = self._parts.get(key)
+        if hit is None:
+            md = pq.ParquetFile(path).metadata
+            col = md.schema.to_arrow_schema().get_field_index("timestamp")
+            spans = []
+            for i in range(md.num_row_groups):
+                st = md.row_group(i).column(col).statistics
+                spans.append((_utc(st.min), _utc(st.max)) if st is not None and st.has_min_max else None)
+            if len(self._parts) > 400:         # parts of replaced versions
+                self._parts.clear()
+            hit = self._parts[key] = (md, spans)
+        return hit
 
     def manifest(self, source: str) -> dict | None:
         cur = STORE / source / "current.json"
@@ -208,8 +235,18 @@ class Store:
         if not ent:
             return None
         part, g0, g1 = ent[:3]
-        pf = pq.ParquetFile(STORE / source / man["version"] / part)
-        t = pf.read_row_groups(list(range(g0, g1 + 1)), columns=["series_id", "timestamp", "value"])
+        path = STORE / source / man["version"] / part
+        md, spans = self._part(path)
+        lo, hi = _utc(start), _utc(end)
+        groups = []
+        for g in range(g0, g1 + 1):
+            # the groups between the first and the last hold this series only, in time order:
+            # those outside the asked period need not be read
+            if g0 < g < g1 and spans[g] is not None:
+                if (lo is not None and spans[g][1] < lo) or (hi is not None and spans[g][0] > hi):
+                    continue
+            groups.append(g)
+        t = pq.ParquetFile(path, metadata=md).read_row_groups(groups, columns=["series_id", "timestamp", "value"])
         df = t.to_pandas()
         df = df[df["series_id"] == sid]
         # the same UTC object as freshly read files: joined with another one, pandas falls back to dtype object
@@ -231,7 +268,9 @@ class Store:
         return ts(ent[3]), ts(ent[4]), ts(ent[5]), ent[6], ent[7]
 
 
-def needs_build(source: str, store: Store | None = None, max_age_h: float = 6, max_new: int = 10) -> bool:
+def needs_build(source: str, store: Store | None = None, max_age_h: float = 24, max_share: float = 0.2) -> bool:
+    """A build rewrites the whole source (minutes and gigabytes for the large ones), and new files are
+    read on top of the store anyway: build when a fifth of the source has changed, else once a day."""
     store = store or Store()
     files = archive_files(source)
     if not files:
@@ -242,7 +281,7 @@ def needs_build(source: str, store: Store | None = None, max_age_h: float = 6, m
     inc = man["files"]
     changed = [p for p, c in files.items() if p not in inc or inc[p][0] != c[0] or abs(inc[p][1] - c[1]) > 1e-3]
     removed = [p for p in inc if p not in files]
-    if len(changed) >= max_new:
+    if sum(files[p][0] for p in changed) > max_share * max(1, sum(c[0] for c in files.values())):
         return True
     return bool(changed or removed) and time.time() - man["built"] > max_age_h * 3600
 

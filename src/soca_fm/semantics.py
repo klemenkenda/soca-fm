@@ -54,6 +54,9 @@ def _rows(mtime: float = 0.0):
     return exact, patterns
 
 
+_matched: dict = {}       # (source, variable, dataset:variable) -> pattern row; [None] holds the table they are for
+
+
 def rows():
     return _rows(TABLE.stat().st_mtime)   # edits to the CSV apply without a restart
 
@@ -77,15 +80,27 @@ def _fill(text: str, meta: dict, variable: str) -> str:
     return " ".join(out.replace("()", "").replace(": ·", ":").split()).strip(" :·")
 
 
-def lookup(source: str, meta: dict) -> dict:
-    """Semantic fields for one series (from its source and metadata)."""
+def lookup(source: str, meta: dict, table=None) -> dict:
+    """Semantic fields for one series (from its source and metadata).
+
+    ``table``: the result of rows(), for callers that look up many series: without it the
+    table's file is checked for changes on every call."""
     var = variable_of(meta)
-    exact, patterns = rows()
+    exact, patterns = table or rows()
+    if _matched.get(None) is not patterns:
+        _matched.clear()
+        _matched[None] = patterns
     r = exact.get((source, var))
     if r is None:
         full = f"{meta.get('dataset')}:{var}"       # a pattern with ":" is dataset:variable (outage_line:*)
-        r = next((p for p in patterns if fnmatch.fnmatchcase(source, p["source"])
-                  and fnmatch.fnmatchcase(full if ":" in p["variable"] and ":" not in var else var, p["variable"])), None)
+        key = (source, var, full)
+        if key not in _matched:
+            _matched[key] = next(
+                (p for p in patterns if fnmatch.fnmatchcase(source, p["source"])
+                 and fnmatch.fnmatchcase(full if ":" in p["variable"] and ":" not in var else var, p["variable"])), None)
+            if len(_matched) > 500_000:
+                _matched.clear()
+        r = _matched[key]
     out = {"variable": var, "matched": bool(r) and not (r["source"] == "*" and r["variable"] == "*")}
     r = r or {}
     for k in FIELDS:

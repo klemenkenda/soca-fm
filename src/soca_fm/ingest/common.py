@@ -543,21 +543,95 @@ def save_raw(content: bytes | str, source: str, name: str) -> Path:
     return p
 
 
+def _no_nan(x):
+    """NaN and infinity are not JSON: a station without coordinates must not make its line unreadable."""
+    if isinstance(x, float):
+        return x if x == x and abs(x) != float("inf") else None
+    if isinstance(x, dict):
+        return {k: _no_nan(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_no_nan(v) for v in x]
+    return x
+
+
+def _replace(tmp: Path, path: Path, tries: int = 200) -> None:
+    for i in range(tries):
+        try:
+            tmp.replace(path)
+            return
+        except PermissionError:          # Windows: a reader has the file open
+            if i == tries - 1:
+                raise
+            time.sleep(0.01 + 0.005 * (i % 7))
+
+
+class _FileLock:
+    """One writer at a time across processes: a lock file created exclusively, taken over when stale."""
+
+    def __init__(self, path: Path, wait_s: float = 60, stale_s: float = 120):
+        self.path, self.wait_s, self.stale_s = path, wait_s, stale_s
+
+    def __enter__(self):
+        end = time.monotonic() + self.wait_s
+        while True:
+            try:
+                os.close(os.open(str(self.path), os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+                return self
+            except (FileExistsError, PermissionError):
+                try:
+                    if time.time() - self.path.stat().st_mtime > self.stale_s:
+                        self.path.unlink()
+                        continue
+                except OSError:
+                    pass
+                if time.monotonic() > end:     # better a rare lost merge than a download that never ends
+                    log.warning("lock %s not released in %d s: going on without it", self.path.name, self.wait_s)
+                    return self
+                time.sleep(0.05)
+
+    def __exit__(self, *exc):
+        try:
+            self.path.unlink()
+        except OSError:
+            pass
+        return False
+
+
 def write_series_meta(source: str, records: Iterable[dict]) -> Path:
-    """Merge series metadata into raw/<source>/series.jsonl (keyed by series_id)."""
+    """Merge series metadata into raw/<source>/series.jsonl (keyed by series_id).
+
+    The file is written only if the merge changes it (pollers call this at every poll, and readers
+    rebuild their indexes when it changes), through a temporary file, so a reader never sees half
+    of it; a lock file keeps two processes of one source from losing each other's records."""
     path = source_dir(source) / "series.jsonl"
-    existing: dict[str, dict] = {}
-    if path.exists():
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                rec = json.loads(line)
-                existing[rec["series_id"]] = rec
-    for rec in records:
-        rec = {"source": source, **rec}
-        existing[rec["series_id"]] = {**existing.get(rec["series_id"], {}), **rec}
-    with path.open("w", encoding="utf-8") as f:
-        for rec in existing.values():
-            f.write(json.dumps(rec, ensure_ascii=False, default=str) + "\n")
+    with _FileLock(path.with_name("series.jsonl.lock")):
+        existing: dict[str, dict] = {}
+        old = ""
+        if path.exists():
+            old = path.read_text(encoding="utf-8")
+            for line in old.splitlines():
+                if line.strip():
+                    try:
+                        rec = json.loads(line)
+                    except ValueError:       # a line damaged by an earlier, unprotected write
+                        continue
+                    existing[rec["series_id"]] = rec
+        for rec in records:
+            rec = {"source": source, **rec}
+            existing[rec["series_id"]] = {**existing.get(rec["series_id"], {}), **rec}
+        new = "".join(json.dumps(_no_nan(rec), ensure_ascii=False, default=str) + "\n" for rec in existing.values())
+        if new == old:
+            return path
+        tmp = path.with_name(f"series.jsonl.{os.getpid()}.{threading.get_ident()}.part")
+        with tmp.open("w", encoding="utf-8", newline="\n") as f:
+            f.write(new)
+        try:
+            _replace(tmp, path)
+        except PermissionError:          # a reader that never lets go: write in place, as before
+            log.warning("[%s] series.jsonl is held open by a reader: written in place", source)
+            with path.open("w", encoding="utf-8", newline="\n") as f:
+                f.write(new)
+            tmp.unlink(missing_ok=True)
     return path
 
 

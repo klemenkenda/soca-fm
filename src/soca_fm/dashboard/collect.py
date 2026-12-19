@@ -87,9 +87,23 @@ class Inventory:
     @staticmethod
     def _read(path: Path):
         if path.suffix == ".parquet":
+            import pyarrow as pa
+            import pyarrow.compute as pc
             import pyarrow.parquet as pq
-            t = pq.read_table(path, columns=["series_id", "timestamp"])
-            df = t.to_pandas()
+            pf = pq.ParquetFile(path)
+            md, schema = pf.metadata, pf.schema_arrow
+            span = None
+            if pa.types.is_timestamp(schema.field("timestamp").type):
+                # rows and time span from the footer; only the ids are read
+                col = schema.get_field_index("timestamp")
+                stats = [md.row_group(i).column(col).statistics for i in range(md.num_row_groups)]
+                if stats and all(s is not None and s.has_min_max for s in stats):
+                    span = (pd.Timestamp(min(s.min for s in stats)), pd.Timestamp(max(s.max for s in stats)))
+                    span = tuple(t.tz_localize("UTC") if t.tzinfo is None else t.tz_convert("UTC") for t in span)
+            if span is not None:
+                ids = pc.unique(pf.read(columns=["series_id"]).column("series_id")).to_pylist()
+                return md.num_rows, span[0], span[1], frozenset(str(s) for s in ids if s is not None)
+            df = pf.read(columns=["series_id", "timestamp"]).to_pandas()
         else:
             df = pd.read_csv(path, usecols=["series_id", "timestamp"])
         ts = pd.to_datetime(df["timestamp"], utc=True, errors="coerce")

@@ -111,10 +111,10 @@ def _series_frame(source: str) -> pd.DataFrame:
     meta_p, prof_p = RAW / source / "series.jsonl", PROFILES / source / "series.parquet"
 
     def build():
-        rows, metas = [], []
+        rows, metas, table = [], [], semantics.rows()
         for m in _meta_records(source):
             sid = m["series_id"]
-            sem = semantics.lookup(source, m)
+            sem = semantics.lookup(source, m, table)
             metas.append(m)
             rows.append({
                 **{k: sem[k] for k in SEM_COLS},

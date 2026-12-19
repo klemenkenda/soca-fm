@@ -171,6 +171,32 @@ def test_series_store_roundtrip(tmp_path, monkeypatch):
     assert not ss.needs_build("src", st)
     files = [(str(p), (p.stat().st_size, p.stat().st_mtime)) for p in raw.glob("*.parquet")]
     assert st.delta("src", files) == []
+    # a period is answered from the row groups that hold it, whatever kind of time is asked with
+    assert list(st.read("src", "s2", start=ts[8])["timestamp"]) == list(ts[8:])
+    assert list(st.read("src", "s1", start=ts[5], end=ts[6].to_pydatetime())["value"]) == [105.0, 106.0]
+    assert len(st.read("src", "s0", end=ts[0])) == 1 and len(st.read("src", "s3", start=ts[11] + pd.Timedelta("1s"))) == 0
+    # one small new file does not rewrite the source; a fifth of it does, and so does a day
+    pd.DataFrame({"series_id": ["s0"], "timestamp": [ts[-1] + pd.Timedelta("1D")], "value": [1.0]}).to_parquet(raw / "new.parquet")
+    assert not ss.needs_build("src", st, max_share=0.9) and ss.needs_build("src", st, max_share=0.01)
+    assert ss.needs_build("src", st, max_share=0.9, max_age_h=0)
+    # times finer than microseconds are cut off, not refused
+    pd.DataFrame({"series_id": ["n"], "timestamp": pd.to_datetime(["2021-01-01T00:00:00.123456789Z"]).astype("datetime64[ns, UTC]"),
+                  "value": [1.0]}).to_parquet(raw / "nano.parquet")
+    assert "n" in ss.build("src")["series"]
+
+
+def test_inventory_reads_footers(tmp_path):
+    import pandas as pd
+    from soca_fm.dashboard.collect import Inventory
+    ts = pd.date_range("2020-01-01", periods=6, freq="h", tz="UTC")
+    f = tmp_path / "a.parquet"
+    pd.DataFrame({"series_id": ["x", "x", "y", "y", "y", None], "timestamp": ts, "value": 1.0}).to_parquet(f, row_group_size=2)
+    rows, a, b, ids = Inventory._read(f)
+    assert rows == 6 and a == ts[0] and b == ts[-1] and ids == {"x", "y"} and a.tzinfo is not None
+    g = tmp_path / "text.parquet"                       # times stored as text: read the old way
+    pd.DataFrame({"series_id": ["x"], "timestamp": ["2020-01-01T00:00:00Z"], "value": [1.0]}).to_parquet(g)
+    rows, a, b, ids = Inventory._read(g)
+    assert rows == 1 and a == ts[0] and ids == {"x"}
 
 
 def test_series_store_invalid_flags(tmp_path, monkeypatch):
@@ -413,3 +439,51 @@ def test_catalogue_browse(tmp_path, monkeypatch):
     table.write_text(table.read_text(encoding="utf-8").replace("air temperature,°C,air,yes,measured,-50,50", "air temperature,°C,air,yes,measured,-44,50"), encoding="utf-8")
     os.utime(table, (2e9, 2e9))
     assert c.series("arso_meteo", "t2m")["rows"][0]["valid_min"] == -44
+
+
+def test_write_series_meta_is_quiet_atomic_and_shared(tmp_path, monkeypatch):
+    import json
+    import os
+    import threading
+    import time
+    from soca_fm.ingest import common as C
+    monkeypatch.setattr(C, "RAW_DIR", tmp_path)
+    p = C.write_series_meta("s", [{"series_id": "a", "lat": float("nan"), "unit": "m"}, {"series_id": "b"}])
+    recs = [json.loads(line) for line in p.read_text(encoding="utf-8").splitlines()]     # strict JSON: no NaN
+    assert recs == [{"source": "s", "series_id": "a", "lat": None, "unit": "m"}, {"source": "s", "series_id": "b"}]
+    os.utime(p, (1e9, 1e9))
+    C.write_series_meta("s", [{"series_id": "b"}, {"series_id": "a", "unit": "m"}])
+    assert p.stat().st_mtime == 1e9                                   # nothing new: the file is left alone
+    C.write_series_meta("s", [{"series_id": "a", "unit": "cm"}])
+    assert p.stat().st_mtime != 1e9 and json.loads(p.read_text(encoding="utf-8").splitlines()[0])["unit"] == "cm"
+    assert not list(tmp_path.glob("s/*.part")) and not (tmp_path / "s" / "series.jsonl.lock").exists()
+
+    # writers in parallel lose nothing, and a reader never sees half a file
+    stop, bad = threading.Event(), []
+
+    def read():
+        while not stop.is_set():
+            try:
+                for line in p.read_text(encoding="utf-8").splitlines():
+                    json.loads(line)
+            except ValueError as e:
+                bad.append(e)
+            except OSError:
+                pass
+            time.sleep(0.002)
+    r = threading.Thread(target=read)
+    r.start()
+    ws = [threading.Thread(target=lambda k=k: [C.write_series_meta("s", [{"series_id": f"w{k}_{i}", "pad": "x" * 200}])
+                                               for i in range(25)]) for k in range(4)]
+    [w.start() for w in ws]
+    [w.join() for w in ws]
+    stop.set()
+    r.join()
+    ids = {json.loads(line)["series_id"] for line in p.read_text(encoding="utf-8").splitlines()}
+    assert not bad and len(ids) == 2 + 100
+
+    lock = tmp_path / "s" / "series.jsonl.lock"                        # left behind by a killed process
+    lock.touch()
+    os.utime(lock, (1e9, 1e9))
+    C.write_series_meta("s", [{"series_id": "after"}])
+    assert "after" in p.read_text(encoding="utf-8") and not lock.exists()
