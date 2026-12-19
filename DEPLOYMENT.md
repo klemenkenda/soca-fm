@@ -1,0 +1,267 @@
+# Deployment
+
+Where SOČA-FM runs, how to change it, and what to do when something breaks.
+
+*Checked against the machines on 2026-12-19, except e3black (see §5).* This repository is **public**: never put passwords, tokens, the alert address or other people's accounts in this file.
+
+Related: [DATA-CATALOGUE.md](DATA-CATALOGUE.md) (sources, credentials in §10), [docs/DECISIONS.md](docs/DECISIONS.md) (why; D-011, D-013 and D-023 cover infrastructure), [PROPOSAL.md](PROPOSAL.md) §7 (compute plan).
+
+## 1. Overview
+
+| Machine | Role | Login | Code |
+|---|---|---|---|
+| **sentinel** (`sentinel.ijs.si`) | All downloads, all data, the website | `klemen` | `D:\Users\Klemen\soca-fm` |
+| **atena** (`atena.ijs.si`) | Backup poller, way round ARSO blocks, sentinel watchdog | `klemenk` | `~/soca-fm` |
+| **e3black** (`e3black.ijs.si`) | Planned: model training | `klemenk` in sentinel's ssh config | nothing deployed |
+| **Vega** (`login.vega.izum.si`) | Optional: training that outgrows e3black | ssh alias `vega` | nothing deployed |
+| **Laptop** | Writing and testing code | – | see §6 |
+
+```
+laptop ── git push ──> GitHub ── git pull ──> sentinel ── https ──> website
+                          └────── git pull ──> atena ── missed polls ──> sentinel
+```
+
+- Repository: `github.com/klemenkenda/soca-fm`. Both servers run the branch **`worktree-slovenia-ts-downloaders`**, not `main`.
+- Data never goes through git. All data processing happens on sentinel.
+
+## 2. Deploy a change
+
+1. On the laptop: run the tests, commit, then `git pull --rebase` and `git push`.
+2. Pull on sentinel:
+   ```powershell
+   ssh klemen@sentinel.ijs.si "cd /d D:\Users\Klemen\soca-fm && git pull"
+   ```
+3. Make it take effect:
+
+   | Changed | What to do |
+   |---|---|
+   | `src/soca_fm/jobs/*.py` (also `services.py`) | Nothing: the supervisor reloads itself |
+   | `src/soca_fm/dashboard/`, semantics, thresholds | `jobs restart dashboard` |
+   | A source that runs periodically | Nothing: the next run uses the new code |
+   | A source that stays running (`kind="loop"` in `services.py`: `nap`, `traffic_nap`, `arso_live`) | `jobs restart <name>` |
+   | `pyproject.toml` | Install the packages, see §3.6 |
+
+4. If the change touches `jobs/` or a source that atena polls, update atena as well (§4).
+5. Check `jobs status` and the website.
+
+In this document `jobs …` is short for this, run in `D:\Users\Klemen\soca-fm`:
+
+```powershell
+.venv\Scripts\python.exe -X utf8 -m soca_fm.jobs …
+```
+
+`scripts\sentinel\restart_dashboard.ps1` pulls and restarts the dashboard in one go.
+
+## 3. sentinel
+
+### 3.1 Machine
+
+- Windows 11 Pro; Xeon W-2145 (8 cores, 16 threads); 256 GB RAM.
+- GeForce RTX 2080 Ti, 11 GB. Use `fp16`, not `bf16`. The driver silently spills into main memory when the card is full, which distorts speed measurements (D-013).
+- Disk `D:` had about 660 GB free on 2026-12-19.
+- Python 3.12 in `.venv`, created with `uv`; torch 2.11 for CUDA 12.8; `chronos-forecasting` 3.0.
+
+### 3.2 Logging in
+
+```powershell
+ssh klemen@sentinel.ijs.si
+```
+
+- Use the **Windows** OpenSSH client. The key is in the Windows ssh agent, so the `ssh` that comes with Git Bash answers "Permission denied". From Git Bash call `C:/Windows/System32/OpenSSH/ssh.exe` and `scp.exe`.
+- Remote commands run in **cmd**, not PowerShell. For anything with pipes or quotes, copy a `.ps1` to `D:\Users\Klemen\soca-fm-scratch\` and run it:
+  ```powershell
+  ssh klemen@sentinel.ijs.si "pwsh -NoProfile -ExecutionPolicy Bypass -File D:\Users\Klemen\soca-fm-scratch\x.ps1"
+  ```
+- An `ssh` started inside an ssh session (for example sentinel → atena) can hang waiting for input. Use `ssh -n`.
+- Programs started from an ssh session end with it. Long jobs belong in the supervisor. For a rare one-off, start it with `Invoke-CimMethod Win32_Process -MethodName Create`.
+
+### 3.3 Folders
+
+| Path in `soca-fm` | Contents |
+|---|---|
+| `configs\secrets.env` | All credentials; not in git |
+| `data\raw\<source>\` | Downloaded series and `series.jsonl` with their metadata |
+| `data\provenance\` | When and how each file was fetched |
+| `data\jobs\` | Supervisor state, history and alerts |
+| `data\logs\` | One log per job, plus `supervisor.log` |
+| `data\dashboard\` | Website caches, TLS certificate (`tls\`), Let's Encrypt account (`acme\`) |
+| `data\private\` | Files that must not be published (Sunseed names and meters, EUMETSAT token) |
+| `data\_cache\` | Scratch and shared state, such as the ARSO request gate |
+
+`D:\Users\Klemen\soca-fm-scratch\` is for temporary scripts and samples.
+
+**There is no known backup of `data\` or `secrets.env`.** Archives can be downloaded again, but live feeds that publish only current data cannot. atena holds recent polls only.
+
+### 3.4 Jobs
+
+One supervisor runs every live source, the unfinished one-off downloads and the website. **Never start a loop by hand**: it would run twice and not survive a restart.
+
+| Command | Effect |
+|---|---|
+| `jobs status` | All jobs, last good run, next run, open problems |
+| `jobs restart JOB` | Run or restart now |
+| `jobs pause JOB` / `jobs resume JOB` | Stop and continue; the job name `downloads` means all one-off downloads |
+| `jobs reload` | Reload the supervisor |
+| `jobs test-mail` | Send a test alert |
+
+- **What runs and how often** is listed only in `src/soca_fm/jobs/services.py`; one-off downloads are in `plan.py`. Change them there.
+- **Start:** the Windows task `SOCA-FM supervisor` starts at boot without a login, and checks every 5 minutes. Install or repair it with `scripts\sentinel\install_supervisor.ps1`. The older task `SOCA-FM arso_potresi` is disabled and no longer needed.
+- **Tested:** after killing all processes, everything was back in 133 s. A real reboot has not been tested.
+- **Alerts** go by e-mail (`mail.ijs.si`, STARTTLS) to `SOCA_FM_ALERT_TO`, and appear on every dashboard page and at `/jobs/`.
+
+### 3.5 Website
+
+- <https://sentinel.ijs.si>: Data collection `/`, Sensors `/sensors/`, Catalogue `/catalogue/`, Jobs `/jobs/`. It is public and has no login.
+- It is the supervisor's job `dashboard`: one Python process on ports 80 and 443, both open in the Windows firewall ("SOCA-FM dashboard" rules).
+- The certificate is from Let's Encrypt and renews itself when less than 30 days are left. This needs port 80 reachable from the internet. To request it by hand (`--staging` makes a trial run):
+  ```powershell
+  .venv\Scripts\python.exe -X utf8 -m soca_fm.dashboard.acme_cert --domain sentinel.ijs.si
+  ```
+- New sources appear within 15 minutes, or at once after opening `/api/rescan`.
+
+### 3.6 Install from scratch
+
+Not tested as a whole; put together from how the machine is set up now.
+
+```powershell
+cd D:\Users\Klemen
+git clone --branch worktree-slovenia-ts-downloaders https://github.com/klemenkenda/soca-fm.git
+cd soca-fm
+uv venv --python 3.12 .venv
+uv pip install --python .venv\Scripts\python.exe -e ".[all,dashboard,test]"
+# only for GPU work:
+uv pip install --python .venv\Scripts\python.exe torch --index-url https://download.pytorch.org/whl/cu128
+uv pip install --python .venv\Scripts\python.exe chronos-forecasting
+mkdir data\logs, configs          # then create configs\secrets.env, see §7
+.\scripts\sentinel\install_supervisor.ps1
+```
+
+Also needed: the two firewall rules, an Earth Engine login in `~\.config\earthengine`, and an ssh key accepted by atena. The `.venv` has no `pip`; use `uv pip` as above.
+
+### 3.7 Trying unmerged code
+
+Don't switch the branch of `D:\Users\Klemen\soca-fm`: live jobs run from it. Add a separate worktree and use the main Python and data:
+
+```powershell
+git worktree add D:\Users\Klemen\soca-fm-test <branch>
+cd D:\Users\Klemen\soca-fm-test
+$env:PYTHONPATH = 'D:\Users\Klemen\soca-fm-test\src'
+$env:SOCA_FM_DATA_DIR = 'D:\Users\Klemen\soca-fm\data'
+D:\Users\Klemen\soca-fm\.venv\Scripts\python.exe -X utf8 -m soca_fm.ingest …
+```
+
+This writes to the real data. Credentials are read from the worktree's own `configs\secrets.env`.
+
+## 4. atena
+
+Ubuntu 20.04, 16 cores, 125 GB RAM, no NVIDIA driver, system Python 3.8, clock in UTC. We have no root there. The code that runs on atena must therefore work with **Python 3.8**.
+
+What it does:
+
+- **Parallel polling** of `nap`, `traffic_nap` and `plants_live`. Every 30 minutes sentinel's job `pull_backup` fetches only the polls sentinel missed.
+- **Standby** for `arso_live`: it starts only when sentinel has been silent for about 8 minutes.
+- **Alert** by e-mail when sentinel is down.
+- **Way round ARSO blocks:** when ARSO does not answer sentinel, requests go through an ssh tunnel over atena. Nothing is installed there for this.
+- It also holds the old IJS crawls read by the `atena` source (D-026). Treat them as read-only.
+
+| Task | Command on atena, in `~/soca-fm` |
+|---|---|
+| Update the code | `git pull` (the supervisor reloads itself) |
+| Install or repair, including packages and cron | `bash scripts/atena/setup.sh` |
+| Status | `.venv/bin/python -m soca_fm.jobs status` |
+
+- It starts from the user's crontab, at boot and every 5 minutes, through `scripts/atena/start.sh`. That crontab also has a job of another project: leave it alone.
+- `configs/secrets.env` there holds only `SOCA_FM_ALERT_TO`, `NAP_USERNAME` and `NAP_PASSWORD`. The owner of the NAP login copies it from sentinel with `scripts\sentinel\nap_login_to_atena.ps1`.
+- Time comes from `time.ijs.si` (`/etc/systemd/timesyncd.conf.d/ijs.conf`); outside time servers do not answer from there.
+
+## 5. Training machines
+
+### e3black
+
+**Not verified.** On 2026-12-19 it refused the ssh keys of both the laptop and sentinel, so what follows comes from PROPOSAL §7 and earlier notes.
+
+- Ubuntu server of the department; 6 × NVIDIA RTX PRO 6000 Blackwell, 96 GB each. The GPUs have no NVLink.
+- Needs CUDA 12.8 or newer and PyTorch 2.7 or newer. Train in `bf16`.
+- Run one experiment per GPU. Use several GPUs for one run only for continued pretraining.
+- It is shared: check `nvidia-smi` and pick a free card with `CUDA_VISIBLE_DEVICES`.
+
+Still to do before the first training run:
+
+1. Add the public key of the laptop, and of sentinel if it should copy data directly, to `~/.ssh/authorized_keys`. Confirm the user name.
+2. Find out the disk space, the folder for large data and the rules for sharing GPUs.
+3. Clone the repository, create a `uv` environment with torch and `chronos-forecasting`, and run `python scripts/gpu_check.py --chronos`.
+4. Copy a prepared training set from sentinel. Do not download sources on e3black.
+
+### Vega
+
+EuroHPC Vega has ssh aliases on the laptop: `vega`, `vega-cpu`, `vega-gpu`. This project has not used it yet.
+
+## 6. Local development
+
+The laptop runs Windows 11 and Python 3.13.
+
+```powershell
+git clone --branch worktree-slovenia-ts-downloaders https://github.com/klemenkenda/soca-fm.git
+cd soca-fm
+uv venv --python 3.13 .venv
+uv pip install --python .venv\Scripts\python.exe -e ".[all,dashboard,test]"
+.venv\Scripts\python.exe -m pytest -q
+```
+
+- The tests need no credentials or downloaded data; some are skipped without them. The run takes about a minute.
+- To see the website with whatever data is in `data\`:
+  ```powershell
+  .venv\Scripts\python.exe -X utf8 -m soca_fm.dashboard --port 8080 --https-port 0
+  ```
+- Use local data only for small samples. Bulk downloads belong on sentinel.
+- `docs/PROVENANCE.md` is generated. Run `python -m soca_fm.ingest provenance --report` on sentinel, copy the file back and commit it from the laptop. Then run `git checkout -- docs/PROVENANCE.md` on sentinel, or the next pull may fail.
+
+**Git rules**
+
+- Work on `worktree-slovenia-ts-downloaders` or a branch from it. Do not push to `main`.
+- Several Claude sessions use the same worktree (`.claude\worktrees\slovenia-ts-downloaders`). Add files **by name**, never `git add -A`, and pull with `--rebase` before pushing.
+
+**Adding a source**
+
+1. Write the module in `src/soca_fm/ingest/`.
+2. Add its variables to `src/soca_fm/semantics.csv` and a row to DATA-CATALOGUE.md.
+3. Add it to `services.py` if it is live.
+4. Prefer the feed's own time stamps over the machine's clock.
+
+## 7. Credentials and settings
+
+Credentials are only in `configs/secrets.env` on sentinel, with the small subset on atena. The file is ignored by git. Where each one comes from is in DATA-CATALOGUE §10.
+
+| Setting | Meaning |
+|---|---|
+| `SOCA_FM_ALERT_TO` | Address for alerts; empty means no mail |
+| `SOCA_FM_SMTP` | Mail server, default `mail.ijs.si` |
+| `SOCA_FM_ROLE` | `sentinel` (default) or `atena` |
+| `SOCA_FM_DATA_DIR` | Data folder, default `data` in the repository |
+| `SOCA_FM_ATENA_HOST` | Host for the ARSO tunnel; empty turns it off |
+| `SOCA_FM_SSH` | ssh program to use |
+| `SOCA_FM_NO_COMPACT` | Set on atena: keeps single polls |
+
+Set the last four as environment variables; the first three also work in `secrets.env`.
+
+Pasting into an editor over ssh crashes it. Set a credential like this in PowerShell on sentinel, replacing `NAME` in all three places:
+
+```powershell
+$f='D:\Users\Klemen\soca-fm\configs\secrets.env'; $v=Read-Host 'NAME'
+(@(Get-Content $f | ? {$_ -notmatch '^NAME='}) + "NAME=$v") | Set-Content $f -Encoding ASCII
+```
+
+## 8. When something is wrong
+
+| Symptom | What to do |
+|---|---|
+| Website does not answer | `jobs status`; `jobs restart dashboard`; then read `data\logs\dashboard.log` |
+| `supervisor SILENT` | It should return within 5 minutes. Otherwise run `Start-ScheduledTask 'SOCA-FM supervisor'` and read `data\logs\supervisor.log` |
+| One source fails | Read `data\logs\<job>.log`. Failed runs repeat after 5, 15 and then 60 minutes |
+| ARSO does not answer | Usually nothing: requests go through atena. ARSO blocks frequent callers, so do not raise the rates in `ingest/_arso_net.py`. After an outage, `scripts\sentinel\resume_arso.ps1` skips the wait |
+| A download stops on a quota (Copernicus, Open-Meteo) | Nothing: it retries after 1 to 72 hours |
+| `git pull` refuses on sentinel | Look at `git status`; usually it is the generated `docs/PROVENANCE.md` (§6) |
+| Times look shifted | Compare the clock: `w32tm /query /status` on sentinel, `timedatectl` on atena |
+| Mail says sentinel is down | atena keeps polling the critical feeds. Bring sentinel back; the gaps fill themselves, up to 14 days back |
+
+**Known clock errors on 2026-12-19:** sentinel was about 10 minutes fast earlier that day, and atena 4.4 minutes fast until 19:28 local time. Values stamped with the machine's clock before then are off by that much.
