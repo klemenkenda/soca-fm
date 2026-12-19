@@ -31,7 +31,7 @@ from .. import semantics
 from ..ingest import provenance as prov
 from ..ingest.common import DATA_DIR
 from .profile import PROFILES
-from .sensors import CATEGORY, GROUP_KEYS, NAME_KEYS, SITE_KEYS, VAR_KEYS
+from .sensors import CATEGORY, GROUP_KEYS, NAME_KEYS, VAR_KEYS, site_key
 
 RAW = DATA_DIR / "raw"
 log = logging.getLogger("soca_fm.dashboard.catalogue")
@@ -111,11 +111,11 @@ def _series_frame(source: str) -> pd.DataFrame:
     meta_p, prof_p = RAW / source / "series.jsonl", PROFILES / source / "series.parquet"
 
     def build():
-        rows = []
+        rows, metas = [], []
         for m in _meta_records(source):
             sid = m["series_id"]
-            key = next((str(m[k]) for k in SITE_KEYS if m.get(k) not in (None, "")), None) or "SI"
             sem = semantics.lookup(source, m)
+            metas.append(m)
             rows.append({
                 **{k: sem[k] for k in SEM_COLS},
                 "series_id": sid,
@@ -125,10 +125,14 @@ def _series_frame(source: str) -> pd.DataFrame:
                 "group": next((str(m[k]) for k in GROUP_KEYS if m.get(k)), None),
                 "lat": pd.to_numeric(m.get("lat"), errors="coerce"),
                 "lon": pd.to_numeric(m.get("lon"), errors="coerce"),
-                "site": f"{source}:{key}", "title": m.get("table_title") or m.get("dataset_title"),
+                "site": f"{source}:{site_key(source, m)}", "base_name": sem["long_name"], "title": m.get("table_title") or m.get("dataset_title"),
             })
         meta = pd.DataFrame(rows, columns=["series_id", "name", "variable", "unit", "freq_meta", "group",
-                                           "lat", "lon", "site", "title", *SEM_COLS])
+                                           "lat", "lon", "site", "title", "base_name", *SEM_COLS])
+        # the table shows the series' own name (or its id) beside the meaning: keep each pair unique
+        names = semantics.distinguish(((r["site"] if not r["name"] else r["name"], m.get("statistic")), r["long_name"], source, m)
+                                      for r, m in zip(rows, metas))
+        meta["long_name"] = [names.get(s, n) for s, n in zip(meta["series_id"], meta["long_name"])]
         if prof_p.exists():
             prof = pd.read_parquet(prof_p)
             prof = prof.rename(columns={"variable": "variable_p", "unit": "unit_p"})
@@ -193,7 +197,7 @@ def _browse_frame(source: str) -> pd.DataFrame:
     df = _series_frame(source)
     stat = (df["kind"] == "statistic") & df["title"].notna()   # one item per table, not per table cell
     item = df["title"].where(stat, df["variable"]).fillna("—").astype(str)
-    label = df["title"].where(stat, df["long_name"]).fillna(item).astype(str)
+    label = df["title"].where(stat, df["base_name"].fillna(df["long_name"])).fillna(item).astype(str)
     quantity = df["quantity"].where(df["quantity"].fillna("") != "", None)
     quantity = quantity.fillna(df["kind"].map({"statistic": "official statistics"})).fillna("not described")
     theme = [_theme(s, q) for s, q in zip(df["setting"], quantity)]

@@ -41,6 +41,14 @@ GROUP_KEYS = ("dataset", "product", "kind", "api", "table")
 VAR_KEYS = ("variable", "pollutant", "param", "band", "statistic")
 
 
+def site_key(source: str, m: dict) -> str:
+    """The place a series belongs to, within its source."""
+    key = next((str(m[k]) for k in SITE_KEYS if m.get(k) not in (None, "")), None) or "SI"
+    if source == "nap" and m.get("dataset"):      # DARS and DRSI number their stations independently
+        return f"{m['dataset']}:{key}"
+    return key
+
+
 def _f(x):
     try:
         v = float(x)
@@ -100,7 +108,7 @@ class SensorIndex:
             th_rows = thresholds.rows()
             if self._zones is None:
                 self._zones = _zone_coords()
-            sites, series = {}, {}
+            sites, series, metas = {}, {}, {}
             high_water = {}             # (site, variable) -> ARSO's three high-water thresholds
             for src, _, _ in sig:
                 path = RAW / src / "series.jsonl"
@@ -116,7 +124,7 @@ class SensorIndex:
                     sid = m.get("series_id")
                     if not sid:
                         continue
-                    key = next((str(m[k]) for k in SITE_KEYS if m.get(k) not in (None, "")), None) or "SI"
+                    key = site_key(src, m)
                     site_id = f"{src}:{key}"
                     if src == "arso_live" and sid.startswith("arso:hydro:"):
                         site_id = f"arso_hydro:{key}"   # same station as the hydro archive: one site
@@ -124,7 +132,7 @@ class SensorIndex:
                     if s is None:
                         lat, lon = _f(m.get("lat")), _f(m.get("lon"))
                         if lat is None and self._zones:
-                            z = self._zones.get(key) or self._zones.get(str(m.get("zone_name") or ""))
+                            z = self._zones.get(key.rsplit(":", 1)[-1]) or self._zones.get(str(m.get("zone_name") or ""))
                             if z:
                                 lat, lon = z
                         name = next((str(m[k]) for k in NAME_KEYS if m.get(k)), None) or key
@@ -153,6 +161,7 @@ class SensorIndex:
                     s["n"] += 1
                     var = next((str(m[k]) for k in VAR_KEYS if m.get(k)), None) or sid.rsplit(":", 1)[-1]
                     sem = semantics.lookup(src, m)   # flat: long name, quantity, setting, outdoor, kind, range
+                    metas[sid] = m
                     series[sid] = {"id": sid, "site": site_id, "source": src, "group": grp, "variable": var,
                                    "unit": sem["unit"], "freq": m.get("freq") or "",
                                    "description": m.get("description") or "",
@@ -207,6 +216,11 @@ class SensorIndex:
                     if v["site"] in ids:
                         v["location"] = v["site"].split(":", 1)[1]
                         v["site"] = agg_id
+            # series of one place with the same name: say what tells them apart
+            names = semantics.distinguish(((v["site"], v.get("location"), v["statistic"]), v["long_name"], v["source"], metas[sid])
+                                          for sid, v in series.items())
+            for sid, name in names.items():
+                series[sid]["long_name"] = name
             for s in sites.values():
                 s["groups"] = sorted(s["groups"])
                 s["leaves"] = sorted(s["leaves"])

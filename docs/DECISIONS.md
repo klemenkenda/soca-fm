@@ -265,11 +265,11 @@ None of these blocks research use, but each must be settled before the corpus, o
 
 ## D-025: Emergency interventions from the 112 system SPIN (2026-12-19)
 
-**Decision.** `sos112` imports the public intervention report of SPIN (URSZR, spin3.sos112.si), which goes back to 2005, and polls the live list of the public map every hour.
+**Decision.** `sos112` imports the public intervention report of SPIN (URSZR, spin3.sos112.si), which goes back to 2005, and polls the live list of the public map every 15 minutes.
 
 - **Two measures.** An *incident* is a distinct start time, type and municipality; an *intervention* is one unit at one place. Both are kept because storms distort each of them: many damaged places share one entered time (incidents too low), and the report lists every unit at every place (interventions, people and costs too high).
 - **Check.** Incidents per year are 94–111 % of the event count SPIN publishes itself in most years, 124–130 % in 2014, 2020, 2024 and 2026, and 259 % in 2023. SPIN counts a whole storm or flood as one event. The largest disasters fall on the right days (ice storm 2014-02-02, floods 2023-08-04).
-- **Delay.** Units report late. The last 2 days are left out, the last 30 days are flagged `provisional` and fetched again every day. The live list fills the gap as separate series, because it has fewer types.
+- **Delay.** Units report late. The last 2 days are left out, the last 30 days are flagged `provisional` and fetched again every 6 hours. The live list fills the gap as separate series, because it has fewer types.
 - **Costs** before 2007 are in tolars (median 45,000 in December 2006, 260 in January 2007) and are converted at 239.64 SIT/EUR.
 - **Privacy.** The live list has a text per incident that can be about identifiable people. It is not stored; places are rounded to about 1 km and left out for help to ill people.
 

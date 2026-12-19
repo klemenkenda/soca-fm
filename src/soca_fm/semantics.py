@@ -4,6 +4,8 @@ Columns:  source, variable, long_name, quantity, unit, setting, outdoor, kind,
           valid_min, valid_max, note
   * a row matches series of ``source`` whose variable equals ``variable``; ``*`` in either
     is a wildcard pattern (exact rows win, then patterns in file order; ``*,*`` catches all);
+  * a pattern with ``:`` is matched against dataset:variable (``outage_line:*``);
+  * series of one place that still share a name get what tells them apart appended, see distinguish();
   * ``long_name`` and ``setting`` may use {placeholders} filled from the series metadata
     ({variable}, {description}, {kind}, {table_title}, {dataset_title}, {dims}, …);
   * ``unit`` is the unit the values are STORED in (it overrides a missing or wrong unit in the
@@ -81,8 +83,9 @@ def lookup(source: str, meta: dict) -> dict:
     exact, patterns = rows()
     r = exact.get((source, var))
     if r is None:
+        full = f"{meta.get('dataset')}:{var}"       # a pattern with ":" is dataset:variable (outage_line:*)
         r = next((p for p in patterns if fnmatch.fnmatchcase(source, p["source"])
-                  and fnmatch.fnmatchcase(var, p["variable"])), None)
+                  and fnmatch.fnmatchcase(full if ":" in p["variable"] and ":" not in var else var, p["variable"])), None)
     out = {"variable": var, "matched": bool(r) and not (r["source"] == "*" and r["variable"] == "*")}
     r = r or {}
     for k in FIELDS:
@@ -90,6 +93,64 @@ def lookup(source: str, meta: dict) -> dict:
         out[k] = _fill(v, meta, var) if isinstance(v, str) else v
     out["long_name"] = out["long_name"] or meta.get("description") or var
     out["unit"] = out["unit"] or str(meta.get("unit") or "")
+    return out
+
+
+# ------------------------------------------------------------------ telling same-named series apart
+# Metadata that tells series of one place and one long name apart, the most readable first.
+TELL_APART = ("unit_name", "street", "transformer", "fuel", "direction", "nib_column", "relative_orbit",
+              "source", "product", "dataset", "freq", "variable", "sampling_point", "lane_id", "segment", "unit_eic")
+WORDS = {"1D": "daily", "1h": "hourly", "1W": "weekly", "1M": "monthly", "var": "irregular intervals",
+         "asc": "ascending orbit", "des": "descending orbit", "up": "upward", "down": "downward",
+         "s1": "Sentinel-1", "s2": "Sentinel-2", "landsat": "Landsat", "era5land_ts": "ERA5-Land", "era5_ts": "ERA5",
+         "95": "petrol 95", "dizel": "diesel", "KOEL": "heating oil", "avtoplin-lpg": "LPG",
+         "rcp26": "RCP 2.6", "rcp45": "RCP 4.5", "rcp85": "RCP 8.5",
+         "arso_live": "ARSO live", "arso_hydro": "ARSO archive", "arso_meteo": "ARSO archive", "eea_aq": "EEA",
+         "Airbase": "EEA AirBase", "E1a": "EEA validated", "E2a": "EEA up-to-date"}
+
+
+def _word(field: str, value) -> str:
+    v = str(value)
+    if field == "nib_column" and "(" in v:      # "CurrentE (12 m)" -> "12 m"
+        return v.split("(", 1)[1].rstrip(") ")
+    if field == "relative_orbit":
+        return "orbit " + v.lstrip("r0")
+    return WORDS.get(v) or (v if field in ("unit_name", "street", "direction") else v.replace("_", " "))
+
+
+def distinguish(items) -> dict[str, str]:
+    """{series_id: full name} for the series that would otherwise share a name.
+
+    ``items``: (place, long_name, source, metadata). Series with the same place and name get
+    what tells them apart appended: "River discharge · daily" / "River discharge · hourly".
+    Metadata first, then the parts of the series_id that differ, so names are always unique."""
+    groups: dict[tuple, list] = {}
+    for place, name, source, meta in items:
+        groups.setdefault((place, name), []).append((source, meta))
+    out: dict[str, str] = {}
+    for (_, name), members in groups.items():
+        if len(members) < 2:
+            continue
+        labels = [() for _ in members]
+
+        def split(values) -> bool:
+            """Take these values in if they tell more series apart; True when all are distinct."""
+            nonlocal labels
+            new = [lab + ((v,) if v and v not in lab else ()) for lab, v in zip(labels, values)]
+            if len(set(new)) > len(set(labels)):
+                labels = new
+            return len(set(labels)) == len(labels)
+
+        done = any(split([_word(f, s if f == "source" else m[f]) if f == "source" or m.get(f) not in (None, "") else ""
+                          for s, m in members]) for f in TELL_APART)
+        if not done:
+            parts = [str(m["series_id"]).split(":") for _, m in members]
+            width = max(map(len, parts))
+            done = any(split([_word("", p[i]) if i < len(p) else "" for p in parts]) for i in range(width))
+        if not done:
+            labels = [(str(m["series_id"]),) for _, m in members]
+        for (_, m), lab in zip(members, labels):
+            out[m["series_id"]] = " · ".join((name, *lab))
     return out
 
 

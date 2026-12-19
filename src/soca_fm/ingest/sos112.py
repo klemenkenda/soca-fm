@@ -332,7 +332,10 @@ def run_live(sess=None) -> int:
         if f.exists():
             part = pd.concat([pd.read_parquet(f), part]).drop_duplicates(["series_id", "timestamp"], keep="last")
         save_frame(part, NAME, name)
-    write_series_meta(NAME, meta.values())
+    known = source_dir(NAME) / "series.jsonl"
+    text = known.read_text(encoding="utf-8") if known.exists() else ""
+    if any(f'"{s}"' not in text for s in meta):     # rarely: the archive job writes the same file
+        write_series_meta(NAME, meta.values())
     return len(items)
 
 

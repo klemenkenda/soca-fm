@@ -219,6 +219,8 @@ energy_charts,hungary,Net physical exchange with Hungary,power,GW,power grid,,me
 energy_charts,italy,Net physical exchange with Italy,power,GW,power grid,,measured,-5,5,
 energy_charts,price_day_ahead,Day-ahead electricity price,price,EUR/MWh,market,,measured,-500,4000,EU harmonised bidding limits
 entsoe,flow_*,Cross-border physical flow ({variable}),power,MW,power grid,,measured,0,5000,
+goriva,price_with_tax,Fuel price with tax (EU Weekly Oil Bulletin),price,EUR/L,market,,measured,0.3,5,
+goriva,price_wo_tax,Fuel price without tax (EU Weekly Oil Bulletin),price,EUR/L,market,,measured,0.1,5,
 goriva,price_*,Fuel retail price ({variable}),price,EUR/L,market,,measured,0.3,5,0.001 placeholders and 1020 typos are outside
 goriva,price_cng,Fuel retail price (CNG),price,EUR/kg,market,,measured,0.3,5,
 goriva,n_stations_*,Petrol stations reporting ({variable}),count,stations,market,,measured,0,1000,
@@ -325,6 +327,8 @@ entsoe,ntc_*,Day-ahead transfer capacity ({variable}),power,MW,power grid,,forec
 entsoe,generation_forecast_da,Day-ahead total generation forecast,power,MW,power grid,,forecast,0,5000,
 entsoe,afrr_price*,aFRR balancing energy price ({variable}),price,EUR/MWh,market,,measured,-15000,15000,1-minute mean of 4-second prices
 entsoe,mfrr_price*,mFRR balancing energy price ({variable}),price,EUR/MWh,market,,measured,-15000,15000,
+entsoe,reserve_*:volume,Contracted balancing reserve ({dataset}),power,MW,power grid,,measured,0,1000,
+entsoe,reserve_*:price,Price of contracted balancing reserve ({dataset}),price,EUR/MW,market,,measured,-1000,50000,
 entsoe,*,{dataset}: {variable},electricity market data,,power grid,,measured,,,imbalance; installed capacity; generation per unit
 traffic,veh_per_h,Traffic flow (motorway counter),traffic volume,vehicles/h,traffic,yes,measured,0,10000,
 traffic,speed_kmh,Mean vehicle speed (motorway counter),speed,km/h,traffic,yes,measured,0,250,
