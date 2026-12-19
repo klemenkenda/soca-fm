@@ -190,3 +190,39 @@ def test_waiting_jobs_are_not_reported_as_running(tmp_path, monkeypatch):
     w = seen["asleep"]
     assert w["state"] == "waiting" and w["why"] == "GIS down" and 3500 < w["until"] - w["since"] <= 3601
     assert collect._waiting() == {} and json.dumps(w)
+
+
+def test_meteo_blocks_newest_first_one_file_per_year(tmp_path, monkeypatch):
+    import argparse
+    import json
+    import pandas as pd
+    from soca_fm.ingest import arso_meteo as am
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path / "raw")
+    monkeypatch.setattr(common, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(common, "CACHE_DIR", tmp_path / "_cache")
+    monkeypatch.setattr(common, "PROVENANCE_DIR", tmp_path / "provenance")
+    monkeypatch.setattr(net, "YIELD_S", 0)
+    monkeypatch.setattr(am, "stations", lambda *a, **k: pd.DataFrame([{"id": "1"}, {"id": "2"}]))
+    asked = []
+
+    def fake(sess, lim, dataset, vars_, sid, a, b):
+        asked.append((sid, a.year, b.year))
+        common.note_request({"url": f"u/{sid}/{a}"})
+        days = pd.date_range(a, b, freq="D", tz="UTC")
+        days = days[days.year != 2012]                       # a year without data
+        return ({"params": {"p": {"name": "t", "unit": "C"}}},
+                pd.DataFrame({"series_id": f"arso:meteo:daily:{sid}:t", "timestamp": days, "value": 1.0}))
+    monkeypatch.setattr(am, "fetch", fake)
+    p = argparse.ArgumentParser()
+    am.add_arguments(p)
+    args = p.parse_args(["--dataset", "daily", "--start", "2008-01-01", "--end", "2019-12-31", "--pause", "0"])
+    am.run(args)
+    assert asked == [("1", 2015, 2019), ("2", 2015, 2019), ("1", 2010, 2014), ("2", 2010, 2014),
+                     ("1", 2008, 2009), ("2", 2008, 2009)]   # one request per block
+    files = sorted(f.name.split(".")[0] for f in (tmp_path / "raw/arso_meteo").glob("daily_1_*"))
+    assert files == [f"daily_1_{y}" for y in range(2008, 2020) if y != 2012]
+    assert (tmp_path / "raw/arso_meteo/_empty/daily_1_2012").exists()
+    recs = [json.loads(x) for f in (tmp_path / "provenance").rglob("*.jsonl") for x in f.read_text().splitlines()]
+    assert len(recs) == 24 and all(len(r["requests"]) == 1 for r in recs)
+    am.run(args)
+    assert len(asked) == 6                                   # nothing is asked twice

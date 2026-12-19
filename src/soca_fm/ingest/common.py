@@ -313,6 +313,16 @@ def note_request(entry: dict | str) -> None:
     _push_request(entry)
 
 
+def pending_requests() -> list[dict]:
+    """Copy of this thread's requests not yet attached to a saved file."""
+    return [dict(e) for e in getattr(_pending, "reqs", None) or []]
+
+
+def restore_requests(reqs: list[dict]) -> None:
+    """Set them again, when one download is saved as several files."""
+    _pending.reqs = [dict(e) for e in reqs]
+
+
 def _take_requests() -> tuple[list[dict], int]:
     """Pending requests of this thread, deduplicated (repeats counted), and clear them."""
     lst = getattr(_pending, "reqs", None) or []
