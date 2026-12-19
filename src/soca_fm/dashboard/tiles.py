@@ -27,6 +27,60 @@ SI = (13.2, 45.3, 16.75, 46.98)   # lon/lat bbox with a margin
 MAX_Z = 17
 log = logging.getLogger(__name__)
 _upstream = threading.BoundedSemaphore(4)   # be gentle with the GURS server
+KEEP_Z = 12               # zooms up to this one are fetched ahead for the whole country and always kept
+TRIM_EVERY = 2000         # look at the cache's size after this many new tiles
+_new = [0]
+_trimming = threading.Lock()
+
+
+def trim(max_mb: float | None = None) -> int:
+    """Keep the cache under SOCA_FM_TILE_CACHE_MB (default 4000): the detailed tiles (zoom above
+    KEEP_Z) that were stored longest ago go first. Returns the number of tiles removed."""
+    if max_mb is None:
+        from ..jobs.common import setting
+        try:
+            max_mb = float(setting("SOCA_FM_TILE_CACHE_MB") or 4000)
+        except ValueError:
+            max_mb = 4000
+    total, deep = 0, []
+    for f in CACHE.rglob("*.jpg"):
+        try:
+            st = f.stat()
+        except OSError:
+            continue
+        total += st.st_size
+        try:
+            z = int(f.parent.parent.name)
+        except ValueError:
+            continue
+        if z > KEEP_Z:
+            deep.append((st.st_mtime, st.st_size, f))
+    removed = 0
+    for _, size, f in sorted(deep, key=lambda d: d[0]):
+        if total <= max_mb * 1e6:
+            break
+        try:
+            f.unlink()
+        except OSError:
+            continue
+        total -= size
+        removed += 1
+    if removed:
+        log.info("tile cache: %d tiles removed, %.0f MB kept", removed, total / 1e6)
+    return removed
+
+
+def _stored() -> None:
+    _new[0] += 1
+    if _new[0] % TRIM_EVERY == 0 and _trimming.acquire(blocking=False):
+        def work():
+            try:
+                trim()
+            except Exception:
+                log.exception("tile cache not trimmed")
+            finally:
+                _trimming.release()
+        threading.Thread(target=work, daemon=True, name="tile-trim").start()
 
 
 def layer_for(name: str, z: int) -> str | None:
@@ -87,6 +141,7 @@ def tile(name: str, z: int, x: int, y: int) -> bytes | None:
             tmp = path.with_suffix(".tmp")
             tmp.write_bytes(r.content)
             tmp.replace(path)
+            _stored()
             return r.content
         time.sleep(1 + attempt * 2)
     return None

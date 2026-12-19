@@ -487,3 +487,92 @@ def test_write_series_meta_is_quiet_atomic_and_shared(tmp_path, monkeypatch):
     os.utime(lock, (1e9, 1e9))
     C.write_series_meta("s", [{"series_id": "after"}])
     assert "after" in p.read_text(encoding="utf-8") and not lock.exists()
+
+
+def test_dashboard_server_basics(tmp_path, monkeypatch):
+    """Kept connections, compression, "not modified", errors without their text, operators' parts."""
+    import gzip
+    import http.client
+    import json
+    import threading
+    from http.server import ThreadingHTTPServer
+    from soca_fm.dashboard import server
+    from soca_fm.jobs import common as jc
+    static = tmp_path / "static"
+    (static / "vendor").mkdir(parents=True)
+    (static / "index.html").write_text("<html>" + "x" * 5000 + "</html>", encoding="utf-8")
+    (static / "vendor" / "lib.js").write_text("var a = 1;" * 300, encoding="utf-8")
+    monkeypatch.setattr(server, "STATIC", static)
+    settings = {}
+    monkeypatch.setattr(jc, "setting", lambda name, default="": settings.get(name, default))
+    monkeypatch.setattr(server.State, "live", {"processes": [{"pid": 1}], "logs": ["l"], "credentials": ["c"],
+                                               "disk": {"free_bytes": 1, "path": "D:/x"}, "version": "v", "pollers": []})
+    monkeypatch.setattr(server.State, "live_at", 9e12)
+    monkeypatch.setattr(server.State, "inventory", None)
+    monkeypatch.setattr(server.State, "planner", None)
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=10)
+
+        def get(path, **headers):
+            c.request("GET", path, headers=headers)
+            r = c.getresponse()
+            return r, r.read()
+        r, body = get("/", **{"Accept-Encoding": "gzip"})
+        assert r.status == 200 and r.version == 11 and r.getheader("Content-Encoding") == "gzip"
+        assert gzip.decompress(body).startswith(b"<html>") and r.getheader("Cache-Control") == "no-cache"
+        sock = c.sock
+        r2, body = get("/", **{"If-None-Match": r.getheader("ETag")})
+        assert r2.status == 304 and body == b"" and c.sock is sock          # the same connection
+        r, body = get("/vendor/lib.js")
+        assert r.status == 200 and "immutable" in r.getheader("Cache-Control") and body.startswith(b"var a")
+        r, body = get("/../../pyproject.toml")
+        assert r.status == 404
+
+        monkeypatch.setattr(server, "live_status", lambda: 1 / 0)
+        r, body = get("/api/status")
+        err = json.loads(body)
+        assert r.status == 500 and err["error"] == "internal error" and "division" not in body.decode() and err["ref"]
+        monkeypatch.undo()                                                # live_status back (and the rest)
+        monkeypatch.setattr(server, "STATIC", static)
+        monkeypatch.setattr(jc, "setting", lambda name, default="": settings.get(name, default))
+        monkeypatch.setattr(server.State, "live", {"processes": [{"pid": 1}], "logs": ["l"], "credentials": ["c"],
+                                                   "disk": {"free_bytes": 1, "path": "D:/x"}, "version": "v", "pollers": []})
+        monkeypatch.setattr(server.State, "live_at", 9e12)
+        monkeypatch.setattr(server.State, "inventory", None)
+        monkeypatch.setattr(server.State, "planner", None)
+
+        r, body = get("/api/status")                                      # nothing set: as before
+        assert json.loads(body)["live"]["processes"] == [{"pid": 1}]
+        settings["SOCA_FM_OPS_TOKEN"] = "s3cret"
+        r, body = get("/api/status")
+        live = json.loads(body)["live"]
+        assert live["restricted"] and live["processes"] == [] and live["disk"] == {"free_bytes": 1} and live["version"] == "v"
+        assert get("/api/rescan")[0].status == 403 and get("/api/jobs/log?job=nap")[0].status == 403
+        assert get("/api/rescan", **{"X-Ops-Token": "wrong"})[0].status == 403
+        r, body = get("/api/status?token=s3cret")
+        assert json.loads(body)["live"]["processes"] and "ops=s3cret" in r.getheader("Set-Cookie")
+        assert get("/api/rescan", Cookie="a=b; ops=s3cret")[0].status == 200
+        settings["SOCA_FM_OPS_NETWORKS"] = "127.0.0.0/8, nonsense"
+        assert get("/api/rescan")[0].status == 200
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    assert server.ops_allowed("10.1.2.3", "", "", "") and not server.ops_allowed("10.1.2.3", "", "t", "")
+    assert server.ops_allowed("::ffff:10.1.2.3", "", "", "10.0.0.0/8") and not server.ops_allowed("11.1.2.3", "", "", "10.0.0.0/8")
+    assert server.ops_allowed("2001:db8::1", "", "", "10.0.0.0/8; 2001:db8::/32") and not server.ops_allowed("junk", "x", "t", "10.0.0.0/8")
+
+
+def test_tile_cache_trim(tmp_path, monkeypatch):
+    import os
+    from soca_fm.dashboard import tiles
+    monkeypatch.setattr(tiles, "CACHE", tmp_path)
+    for i, z in enumerate((10, 14, 15, 16)):
+        f = tmp_path / "gurs-topo" / str(z) / "1" / "1.jpg"
+        f.parent.mkdir(parents=True)
+        f.write_bytes(b"x" * 1000)
+        os.utime(f, (1e9 + i, 1e9 + i))
+    assert tiles.trim(max_mb=0.0025) == 2                    # 4 kB -> under 2.5 kB: the two oldest detailed tiles go
+    assert sorted(int(p.parent.parent.name) for p in tmp_path.rglob("*.jpg")) == [10, 16]
+    assert tiles.trim(max_mb=0) == 1 and (tmp_path / "gurs-topo" / "10" / "1" / "1.jpg").exists()   # the country stays

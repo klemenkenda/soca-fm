@@ -10,11 +10,18 @@ Standard library only (http.server). Serves static/ and a small JSON API:
   /api/jobs       every job the supervisor runs; /api/alerts open problems; /api/jobs/log?job= log tail
   /api/heatmaps   heatmaps of the sensor map; /api/heatmaps/grid?id=&period= one of them (see heatmaps.py)
   /api/catalogue/ data catalogue: sources, metadata, profiles, series (see catalogue.py)
+
+What tells about the machine (running processes, log lines, which credentials are set, job logs) and
+/api/rescan can be kept for operators: set SOCA_FM_OPS_TOKEN (sent as header X-Ops-Token, or once as
+?token=, which leaves a cookie) and/or SOCA_FM_OPS_NETWORKS (e.g. "192.0.2.0/24, 2001:db8::/32").
+With neither set, everybody gets everything, as before.
 """
 from __future__ import annotations
 
 import argparse
 import gzip
+import hmac
+import ipaddress
 import json
 import logging
 import mimetypes
@@ -22,6 +29,7 @@ import ssl
 import threading
 import time
 import urllib.parse
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -38,28 +46,106 @@ class State:
     lock = threading.Lock()
 
 
-def live_status() -> dict:
+def _live_now() -> None:
     from . import collect
-    with State.lock:
-        if time.time() - State.live_at > 30:
-            State.live = {"processes": collect.processes(), "logs": collect.recent_logs(),
-                          "credentials": collect.credentials(), "disk": collect.disk(),
-                          "version": collect.git_version(), "pollers": collect.POLLERS}
-            State.live_at = time.time()
+    State.live = {"processes": collect.processes(), "logs": collect.recent_logs(),
+                  "credentials": collect.credentials(), "disk": collect.disk(),
+                  "version": collect.git_version(), "pollers": collect.POLLERS}
+    State.live_at = time.time()
+
+
+def live_status() -> dict:
+    """The machine's state, at most 30 s old; an older one is returned at once and renewed behind
+    the request (listing processes takes a second on Windows, and nobody should wait in a queue for it)."""
+    if State.live and time.time() - State.live_at <= 30:
         return State.live
+    if not State.live:
+        with State.lock:
+            if not State.live:
+                _live_now()
+        return State.live
+    if State.lock.acquire(blocking=False):
+        def work():
+            try:
+                _live_now()
+            except Exception:
+                log.exception("live status not renewed")
+            finally:
+                State.lock.release()
+        threading.Thread(target=work, daemon=True, name="live-status").start()
+    return State.live
+
+
+def ops_allowed(ip: str, given: str, token: str, networks: str) -> bool:
+    """May this request see operators' data? Yes if nothing is configured (as before), if it comes
+    from one of the networks, or if it carries the token."""
+    if not token and not networks.strip():
+        return True
+    if token and given and hmac.compare_digest(given.encode(), token.encode()):
+        return True
+    try:
+        addr = ipaddress.ip_address(ip.split("%")[0])
+        if getattr(addr, "ipv4_mapped", None):
+            addr = addr.ipv4_mapped
+    except ValueError:
+        return False
+    for n in networks.replace(";", ",").split(","):
+        try:
+            if n.strip() and addr in ipaddress.ip_network(n.strip(), strict=False):
+                return True
+        except (ValueError, TypeError):      # a wrong entry, or IPv4 asked of an IPv6 network
+            continue
+    return False
+
+
+PACKED = ("text/", "application/json", "application/javascript", "image/svg", "application/geo+json")
+_packed: dict = {}        # static file -> (mtime_ns, size, gzip bytes)
+
+
+def _static_body(f: Path, st, ctype: str, accepts_gzip: bool) -> tuple[bytes, bool]:
+    if not accepts_gzip or st.st_size < 1000 or not ctype.startswith(PACKED):
+        return f.read_bytes(), False
+    hit = _packed.get(str(f))
+    if hit is None or hit[:2] != (st.st_mtime_ns, st.st_size):
+        hit = _packed[str(f)] = (st.st_mtime_ns, st.st_size, gzip.compress(f.read_bytes(), 6))
+    return hit[2], True
 
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "soca-fm-dashboard"
+    protocol_version = "HTTP/1.1"     # connections are kept: a page's 20 requests are not 20 TLS handshakes
+    timeout = 30                      # ... but an idle one does not hold its thread for ever
+    cookie = None
+
+    def ops(self) -> bool:
+        from ..jobs.common import setting
+        token, nets = setting("SOCA_FM_OPS_TOKEN"), setting("SOCA_FM_OPS_NETWORKS")
+        if not token and not nets:
+            return True
+        q = dict(urllib.parse.parse_qsl(self.path.partition("?")[2]))
+        jar = dict(p.strip().partition("=")[::2] for p in self.headers.get("Cookie", "").split(";") if "=" in p)
+        given = self.headers.get("X-Ops-Token") or q.get("token") or jar.get("ops") or ""
+        ok = ops_allowed(self.client_address[0], given, token, nets)
+        if ok and q.get("token") and token and hmac.compare_digest(q["token"].encode(), token.encode()):
+            self.cookie = f"ops={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000"
+        return ok
 
     def log_message(self, fmt, *args):  # quieter access log
         log.debug("%s %s", self.address_string(), fmt % args)
 
-    def _send(self, code: int, body: bytes, ctype: str, cache: str = "no-store", packed: bool = False):
+    def _send(self, code: int, body: bytes, ctype: str, cache: str = "no-store", packed: bool = False,
+              etag: str = ""):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         if packed:
             self.send_header("Content-Encoding", "gzip")
+        self.send_header("Vary", "Accept-Encoding")
+        if etag:
+            self.send_header("ETag", etag)
+        if self.cookie:
+            self.send_header("Set-Cookie", self.cookie)
+            self.cookie = None
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", cache)
         self.end_headers()
@@ -67,18 +153,26 @@ class Handler(BaseHTTPRequestHandler):
 
     def _json(self, obj, code: int = 200):
         body, packed = json.dumps(obj, default=str).encode("utf-8"), False
-        if len(body) > 100_000 and "gzip" in self.headers.get("Accept-Encoding", ""):
+        if len(body) > 1000 and "gzip" in self.headers.get("Accept-Encoding", ""):
             body, packed = gzip.compress(body, 4), True
         self._send(code, body, "application/json; charset=utf-8", packed=packed)
+
+    def _refused(self):
+        self._json({"error": "for operators: send the token, or ask from the operators' network"}, 403)
 
     def do_GET(self):
         path = self.path.split("?", 1)[0]
         try:
             if path == "/api/status":
                 inv = State.inventory
+                live = live_status()
+                if not self.ops():      # the public part only: nothing about processes, logs, credentials
+                    live = {"processes": [], "logs": [], "credentials": [], "restricted": True,
+                            **{k: live.get(k) for k in ("disk", "version", "pollers")}}
+                    live["disk"] = {k: v for k, v in (live["disk"] or {}).items() if k != "path"}
                 self._json({"inventory": inv.snapshot if inv else None,
                             "scanning": bool(inv and inv.scanning), "scan_progress": inv.progress if inv else "",
-                            "live": live_status(),
+                            "live": live,
                             "progress": State.planner.refresh_schedules() if State.planner else None, "server_time": time.strftime("%Y-%m-%dT%H:%M:%S")})
             elif path.startswith("/tiles/"):   # /tiles/<map>/<z>/<x>/<y>.jpg — GURS background, cached
                 from . import tiles
@@ -165,6 +259,8 @@ class Handler(BaseHTTPRequestHandler):
             elif path in ("/api/jobs", "/api/alerts", "/api/jobs/log"):
                 from . import jobs
                 if path == "/api/jobs/log":
+                    if not self.ops():
+                        return self._refused()
                     q = dict(urllib.parse.parse_qsl(self.path.partition("?")[2]))
                     self._json(jobs.log_tail(q.get("job", "")))
                 else:
@@ -182,6 +278,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(404, b"not found", "text/plain")
                 self._send(200, f.read_bytes(), "text/plain")
             elif path == "/api/rescan":
+                if not self.ops():
+                    return self._refused()
                 if State.inventory and not State.inventory.scanning:
                     threading.Thread(target=State.inventory.scan, daemon=True).start()
                 self._json({"started": True})
@@ -192,6 +290,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif (STATIC / rel).is_dir():   # /sensors -> /sensors/ (relative asset paths)
                     self.send_response(301)
                     self.send_header("Location", path + "/")
+                    self.send_header("Content-Length", "0")
                     self.end_headers()
                     return
                 f = (STATIC / rel).resolve()
@@ -200,10 +299,28 @@ class Handler(BaseHTTPRequestHandler):
                 ctype = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
                 if ctype.startswith("text/") or ctype.endswith("javascript"):
                     ctype += "; charset=utf-8"
-                self._send(200, f.read_bytes(), ctype)
-        except Exception as e:  # never kill the server on one bad request
-            log.exception("request failed")
-            self._json({"error": str(e)}, 500)
+                st = f.stat()
+                etag = f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
+                # libraries of a fixed version never change; our own files are asked about every time,
+                # and answered with "not modified" unless they are
+                cache = "public, max-age=31536000, immutable" if rel.startswith("vendor/") else "no-cache"
+                if self.headers.get("If-None-Match") == etag:
+                    self.send_response(304)
+                    self.send_header("ETag", etag)
+                    self.send_header("Cache-Control", cache)
+                    self.end_headers()
+                    return
+                body, packed = _static_body(f, st, ctype, "gzip" in self.headers.get("Accept-Encoding", ""))
+                self._send(200, body, ctype, cache, packed=packed, etag=etag)
+        except (BrokenPipeError, ConnectionError, TimeoutError):   # the visitor left
+            self.close_connection = True
+        except Exception:  # never kill the server on one bad request
+            ref = uuid.uuid4().hex[:8]
+            log.exception("request failed (ref %s): %s", ref, self.path.split("?", 1)[0])
+            try:                 # what went wrong is in the log, not in the answer
+                self._json({"error": "internal error", "ref": ref}, 500)
+            except OSError:
+                self.close_connection = True
 
 
 def store_keeper(interval_min: float = 10):
