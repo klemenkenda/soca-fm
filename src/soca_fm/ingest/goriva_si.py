@@ -22,6 +22,13 @@ Fuel codes: 95, dizel, 98, 100, dizel-premium, avtoplin-lpg, KOEL (heating oil),
 hvo, cng, lng (EUR/L; cng/lng EUR/kg). Source typos (0.001, 1020.0, ...) are kept
 and flagged ``suspect``; they are excluded from the national median.
 
+Before 2020-10: the IJS crawl of the goriva.si price-change table, 2019-01-29 →
+2020-09-16, imported by ``atena --what goriva`` into files/legacy/ (stations matched
+to goriva.si ids by address and name; unmatched ones get ``legacy-<hash>`` ids).
+``history`` merges it in when present. Prices in force when that crawl started
+begin on its first day; days between its end and the git-scraper's first
+snapshot (2020-09-17 → 2020-10-01) carry the last price, flagged ``gap_filled``.
+
 Context: 95 and diesel off motorways were price-capped by the government (weekly,
 Tuesdays) for most of 2020-2026; deregulated on 2026-12-16.
 """
@@ -37,7 +44,7 @@ import time
 import numpy as np
 import pandas as pd
 
-from .common import (cached_download, get_session, save_frame, save_raw,
+from .common import (cached_download, get_session, save_frame, save_raw, source_dir,
                      write_series_meta)
 
 NAME = "goriva"
@@ -67,6 +74,11 @@ PROVENANCE = dict(
 API = "https://goriva.si/api/v1"
 HIST_RAW = "https://raw.githubusercontent.com/stefanb/goriva-data/master/history"
 HIST_START_YEAR = 2020
+# IJS crawl 2019-01-29 .. 2020-09-16, written by the ``atena`` module (files/<name>)
+LEGACY_EVENTS = "legacy/goriva_changes_2019_2020.csv.gz"
+LEGACY_STATIONS = "legacy/stations_2019_2020.csv"
+LEGACY_STATS = "legacy/extract_stats.json"
+LEGACY_START_YEAR = 2019
 WOB_URL = ("https://energy.ec.europa.eu/document/download/906e60ca-8b6a-44e7-8589-652854d2fd3f_en"
            "?filename=Weekly_Oil_Bulletin_Prices_History_maticni_4web.xlsx")
 WOB_FUELS = {"euro95": "95", "diesel": "dizel", "heating_oil": "KOEL", "LPG": "avtoplin-lpg"}
@@ -117,9 +129,48 @@ def expand_daily(events: pd.DataFrame, end_dates: pd.Series) -> pd.DataFrame:
     })
 
 
+def load_legacy() -> tuple[pd.DataFrame, pd.DataFrame, dict] | None:
+    """The 2019-20 crawl prepared by ``atena --what goriva``: (events, stations, stats) or None."""
+    d = source_dir(NAME) / "files"
+    if not (d / LEGACY_EVENTS).exists():
+        return None
+    ev = pd.read_csv(d / LEGACY_EVENTS, dtype={"station_pk": str, "fuel": str}, parse_dates=["date"])
+    st = pd.read_csv(d / LEGACY_STATIONS, dtype={"station_pk": str})
+    stats = json.loads((d / LEGACY_STATS).read_text(encoding="utf-8"))
+    return ev, st, stats
+
+
+def merge_legacy(events: pd.DataFrame, end_dates: pd.Series, legacy: pd.DataFrame,
+                 crawl_start: pd.Timestamp, crawl_end: pd.Timestamp):
+    """Prepend the 2019-20 change events to the git-scraper's.
+
+    * Prices in force when the crawl started (some set in 2017) begin at ``crawl_start``:
+      earlier days were not observed by anyone we know of.
+    * A (station, fuel) the crawl saw but the git-scraper's first snapshot lacks ends
+      the day after ``crawl_end`` (when it stopped in the gap is unknown).
+    * Stations only in the crawl end at ``crawl_end``.
+    Returns (events, end_dates, first git-scraper date).
+    """
+    hist_start = events["date"].min()
+    leg = legacy[legacy["date"] < hist_start][["date", "station_pk", "fuel", "price"]].copy()
+    leg["date"] = leg["date"].clip(lower=crawl_start)
+    leg = leg.sort_values("date").drop_duplicates(["station_pk", "fuel", "date"], keep="last")
+    first = set(map(tuple, events.loc[events["date"] == hist_start, ["station_pk", "fuel"]].to_numpy()))
+    gone = leg[["station_pk", "fuel"]].drop_duplicates()
+    gone = gone[[(s, f) not in first for s, f in gone.itertuples(index=False)]]
+    stop = gone.assign(date=crawl_end + pd.Timedelta(days=1), price=np.nan)
+    only = sorted(set(leg["station_pk"]) - set(end_dates.index))
+    end_dates = pd.concat([end_dates, pd.Series(crawl_end, index=only)])
+    out = pd.concat([leg, stop, events], ignore_index=True)
+    log.info("history: + %d events from the 2019-20 crawl (%d station/fuel pairs end in the gap, "
+             "%d stations only in the crawl)", len(leg), len(stop), len(only))
+    return out, end_dates, hist_start
+
+
 def run_history(sess, start_year: int):
     today = pd.Timestamp(dt.date.today())
     stations = _hist_csv(sess, "stations.csv", 0.5)
+    stations["pk"] = stations["pk"].astype(str)
     franchises = _hist_csv(sess, "franchises.csv", 7).set_index("pk")["name"]
     fuels = _hist_csv(sess, "fuels.csv", 7).set_index("code")["long_name"]
 
@@ -129,19 +180,37 @@ def run_history(sess, start_year: int):
         frames.append(_hist_csv(sess, f"daily/{y}.csv", 0.5 if y >= today.year - 1 else None))
     events = pd.concat(frames, ignore_index=True)
     events["date"] = pd.to_datetime(events["date"])
+    events["station_pk"] = events["station_pk"].astype(str)
     log.info("history: %d change events, %d stations", len(events), events["station_pk"].nunique())
 
     last_seen = pd.to_datetime(stations.set_index("pk")["last_seen"], utc=True)
     last_seen = last_seen.dt.tz_convert("Europe/Ljubljana").dt.tz_localize(None).dt.normalize()
     end_dates = last_seen.fillna(today)
+
+    legacy = load_legacy()
+    gap = None
+    if legacy is not None:
+        lev, lst, lstats = legacy
+        crawl_start, crawl_end = pd.Timestamp(lstats["crawl_start"]), pd.Timestamp(lstats["crawl_end"])
+        events, end_dates, hist_start = merge_legacy(events, end_dates, lev, crawl_start, crawl_end)
+        gap = (crawl_end, hist_start)
     daily = expand_daily(events, end_dates)
     daily = daily[daily["date"].dt.year >= start_year]
     daily["quality_flag"] = _flag(daily["price"])
+    if gap is not None:   # carried over the days neither crawl saw
+        in_gap = (daily["date"] > gap[0]) & (daily["date"] < gap[1]) & daily["quality_flag"].isna()
+        daily.loc[in_gap, "quality_flag"] = "gap_filled"
     log.info("history: %d station-days", len(daily))
 
     # national daily median per fuel (+ station count) over plausible prices
-    ok = daily[daily["quality_flag"].isna()]
+    ok = daily[daily["quality_flag"].ne("suspect")]
     nat = ok.groupby(["fuel", "date"])["price"].agg(["median", "count"]).reset_index()
+    if gap is not None:
+        # the 2019 crawl sees a station only once its price changes: start the national
+        # series when a fuel reaches 80 % of its usual 2019-20 station count
+        ref = nat[nat["date"] < gap[0]].groupby("fuel")["count"].median()
+        dense = nat[nat["count"] >= 0.8 * nat["fuel"].map(ref).fillna(0)].groupby("fuel")["date"].min()
+        nat = nat[nat["date"] >= nat["fuel"].map(dense)]
 
     for y, part in daily.groupby(daily["date"].dt.year):
         out = pd.DataFrame({
@@ -159,21 +228,30 @@ def run_history(sess, start_year: int):
 
     meta = []
     st = stations.set_index("pk")
+    leg_st = pd.DataFrame() if legacy is None else legacy[1].drop_duplicates("station_pk").set_index("station_pk")
+    in_legacy = set() if legacy is None else set(legacy[0]["station_pk"])
     for (pk, fuel) in daily[["station_pk", "fuel"]].drop_duplicates().itertuples(index=False):
         s = st.loc[pk] if pk in st.index else None
+        ls = leg_st.loc[pk] if s is None and pk in leg_st.index else None
         meta.append({
             "series_id": f"goriva:{pk}:{fuel}", "domain": DOMAIN, "freq": "1D",
             "unit": _unit(fuel), "variable": f"price_{fuel}", "fuel": fuel,
-            "fuel_name": fuels.get(fuel), "station_pk": int(pk), "station_id": str(pk),
-            "dataset": "stations",
+            "fuel_name": fuels.get(fuel), "station_pk": int(pk) if str(pk).isdigit() else pk,
+            "station_id": str(pk), "dataset": "stations",
             **({} if s is None else {
                 "station_name": s["name"], "address": s["address"], "zip_code": s["zip_code"],
                 "lat": s["lat"], "lon": s["lng"],
                 "franchise": franchises.get(s["franchise_pk"]),
                 "first_seen": s["first_seen"],
                 "last_seen": None if pd.isna(s["last_seen"]) else s["last_seen"]}),
+            **({} if ls is None else {   # only in the 2019-20 crawl (closed or renamed before 2020-10)
+                "station_name": ls["place_name"], "address": ls["place_address"],
+                "zip_code": str(ls["address"]).split(" ")[0], "franchise": ls["franchise"],
+                "last_seen": str(gap[0].date())}),
             "timestamp_note": "local date; price in effect at 03:00 Europe/Ljubljana",
-            "provenance": "goriva.si via github.com/stefanb/goriva-data (no licence file)",
+            "provenance": ("goriva.si: IJS crawl 2019-01-29..2020-09-16 (atena) + "
+                           "github.com/stefanb/goriva-data (no licence file)" if pk in in_legacy else
+                           "goriva.si via github.com/stefanb/goriva-data (no licence file)"),
             "covariate_type": "past"})
     for fuel in nat["fuel"].unique():
         meta.append({"series_id": f"goriva:si:median:{fuel}", "domain": DOMAIN, "freq": "1D",
@@ -272,8 +350,8 @@ def run_wob(sess):
 # --------------------------------------------------------------------------- #
 def add_arguments(p):
     p.add_argument("--what", default="history,wob", help="comma list of history, snapshot, wob")
-    p.add_argument("--start-year", type=int, default=HIST_START_YEAR,
-                   help="history: first year to write (default 2020)")
+    p.add_argument("--start-year", type=int, default=LEGACY_START_YEAR,
+                   help="history: first year to write (default 2019; 2019-20 needs `atena --what goriva`)")
     p.add_argument("--loop-minutes", type=float, default=None,
                    help="repeat the whole run every N minutes (e.g. 1440 = daily refresh)")
 

@@ -340,4 +340,26 @@ sunseed,wind_dir_deg,Wind direction (Nova Gorica; Dark Sky),wind direction,°,ai
 sunseed,cloud_cover_pct,Cloud cover (Nova Gorica; Dark Sky),cloud cover,%,air,yes,model,0,100,
 sunseed,precip_mm_h,Precipitation rate (Nova Gorica; Dark Sky),precipitation,mm/h,air,yes,model,0,200,
 sunseed,visibility_km,Visibility (Nova Gorica; Dark Sky),visibility,km,air,yes,model,0,100,
+atena,veh_per_h,Traffic flow (road counter; 2014 and 2020 archive),traffic volume,vehicles/h,traffic,yes,measured,0,10000,vehicles in the 5-min interval x 12; same lanes as nap:counter
+atena,speed_kmh,Mean vehicle speed (road counter; 2014 and 2020 archive),speed,km/h,traffic,yes,measured,0,250,
+atena,gap_s,Mean gap between vehicles (road counter; 2014 and 2020 archive),time gap,s,traffic,yes,measured,0,,the 2014 feed caps at 999.9 (no vehicles)
+atena,occupancy_x10,Road occupancy (road counter; 2014 archive),occupancy,0.1 %,traffic,yes,measured,0,1000,stored as percent x 10
+atena,wind_speed_kmh,Wind speed (DARS bora station),wind speed,km/h,air,yes,measured,0,270,unit inferred from bora peaks in Feb 2014
+atena,bikes_available,Bicikelj: bikes available,count,count,traffic,yes,measured,0,100,Ljubljana bike share 2014
+atena,docks_free,Bicikelj: free docks,count,count,traffic,yes,measured,0,100,Ljubljana bike share 2014
+atena,free_spaces,Free car-park spaces (short-term parking; LPT Ljubljana),count,count,traffic,yes,measured,0,10000,feed silent 00:00-04:00 local
+atena,water_level_cm,Water level above gauge zero (ARSO 2020 crawl),water level,cm,surface water,yes,measured,-1000,3000,
+atena,discharge_m3s,River discharge (ARSO 2020 crawl),discharge,m3/s,surface water,yes,measured,0,6000,
+atena,water_temp_c,Water temperature ({kind}; ARSO 2020 crawl),water temperature,°C,{kind},yes,measured,-1,35,
+atena,gw_level_rel_surface_cm,Groundwater level relative to the ground surface (ARSO 2020 crawl),groundwater level,cm,ground water,yes,measured,-20000,1000,negative = below the surface; not m a.s.l.
+atena,wave_height_m,Wave height (sea buoy; ARSO 2020 crawl),wave height,m,sea,yes,measured,0,15,
+atena,wave_height_max_m,Maximum wave height (sea buoy; ARSO 2020 crawl),wave height,m,sea,yes,measured,0,25,
+atena,wave_period_s,Wave period (sea buoy; ARSO 2020 crawl),wave period,s,sea,yes,measured,0,30,
+atena,wave_dir_deg,Wave direction (sea buoy; ARSO 2020 crawl),wave direction,°,sea,yes,measured,0,360,
+atena,current_speed_cms,Sea current speed (sea buoy; ARSO 2020 crawl),current speed,cm/s,sea,yes,measured,0,300,
+atena,current_dir_deg,Sea current direction (sea buoy; ARSO 2020 crawl),current direction,°,sea,yes,measured,0,360,
+atena,power_measured_w,Street lamp power (Miren),power,W,street lighting,yes,measured,0,1000,labelled kWh at the source; behaves as power in W
+atena,power_nominal_w,Street lamp nominal power at the dim level (Miren),power,W,street lighting,yes,derived,0,1000,
+atena,dim_level_ch*_pct,Street lamp dimming level ({variable}; Miren),dimming level,%,street lighting,yes,measured,0,100,
+atena,current_*_ma,Street lamp current ({variable}; Miren),electric current,mA,street lighting,yes,measured,0,10000,
 *,*,{variable},,,,,,,,no semantic row yet

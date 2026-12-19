@@ -235,3 +235,28 @@ None of these blocks research use, but each must be settled before the corpus, o
 - **Privacy.** Original node names contain customer names and meter serials, so series carry a neutral number, the transformer station or area, and the type of connection. The mappings stay in `data/private/` on sentinel. Positions are settlement-level and marked approximate.
 
 **Open.** Confirm with Elektro Primorska the unit and site of the 2011–2015 data, and the terms for redistribution.
+
+## D-023: Legacy IJS crawls on atena, 2014 and 2019–2020 (2026-12-19)
+
+**Context.** atena.ijs.si keeps raw crawls of public Slovenian feeds made by two IJS projects, NRG4CAST (EU FP7 600074) and iot-rapids. The feeds themselves publish no history, so for these periods the copies are the only record we know of.
+
+**Decision.** Import them with one module, `atena`. Extraction runs on atena, read-only over ssh; the de-duplicated zips are kept under `raw/atena/files/extract/`, so the build can be repeated without atena (`--offline`).
+
+| Product | Content | Period | Resolution |
+|---|---|---|---|
+| `goriva` | goriva.si price changes, 535 station rows → 526 stations; merged into `goriva` | 2019-01-29 → 2020-09-16 | daily |
+| `counters2020` | road counters: flow, speed, gap per lane | 2020-06-22 → 2020-08-21 | 5 min |
+| `bundle2014` | road counters (+ occupancy), bora wind, Bicikelj, LPT car parks; raw: traffic events, radar images | 2014-01-01 → 2014-10-16 | 2–5 min |
+| `arso2020` | ARSO river and groundwater pages | 2020-05-23 → 2020-09-16 | 30 min / 1 h |
+| `miren` | 18 street lamps; Kromberk counter after the bundle ends | 2014-04-07 → 2014-11-16 | 6 min |
+
+- **Fuel prices.** The old table has no station ids, so stations are matched on postcode, street and name, only against stations that existed by October 2020. Prices already in force when the crawl began start on its first day. The days between this crawl and the git-scraper (2020-09-17 → 09-30) carry the last price, flagged `gap_filled`. The crawl sees a station only once its price changes, so the national median of each fuel starts when 80 % of its usual number of stations is present.
+- **Counters.** Lane ids equal the live NAP ids (`nap:counter:<lane>`, stored as `nap_series_id`). They stay separate series because the periods do not touch. Flow is the 5-minute count × 12. The status code (0–6) is undocumented and stored as `quality_flag`.
+- **Clocks.** Feed epochs are UTC, with one exception: the 2014 DRSC counter feed subtracted the local offset twice, so its epochs are 1 h early in winter and 2 h early in summer. Each snapshot also carries its local time, which gives the correction exactly. ARSO pages are CET all year, labelled UTC by the crawler: shifted by −1 h. The Miren logs are in Ljubljana local time: the lamps switch at local dusk and dawn, and the Kromberk counter matches the corrected 2014 counter data with r = 0.9995.
+- **Units inferred from the data.** Bora wind is km/h: the February 2014 peaks reach 112, not plausible in m/s. The car-park field counts free spaces (high at night, lowest at midday). The lamp value labelled kWh behaves as power in W.
+- **Bicikelj: two crawlers, one faulty.** In January, September and October 2014 a second crawler wrote to the same files. Its station number is only a list position, and in autumn its `updated` time is 2 h early. Its stations are identified by name (all 36 match), its time is taken from the `timestamp` field, and it is used only where the main crawler has no reading within 10 min.
+- **ARSO 2020 stays separate from `arso_hydro`**, because it holds unchecked live values. File names are matched to ARSO station codes with a table shipped in the code (`assets/arso_amp2020_stations.csv`), since ARSO blocks sentinel. Check against the ARSO archive: daily means have a median r ≥ 0.998 for level, discharge and temperature. Groundwater is the depth relative to the surface in cm, not m a.s.l.
+- **Miren lamps: approximate position.** The platform's coordinates (one pair per lamp) lie near Solkan, about 8 km north of Miren. The user says the lamps were in Miren, so all 18 share one approximate position there (45.8954, 13.6081; `coord_source` = "approximate (settlement)"). The original values are kept as `source_lat` / `source_lon`.
+- **Left out.** The SUNSEED meters and weather on atena are the same data as `sunseed` (D-022).
+
+**Open.** The meaning of the counter status code. The ARSO code of four groundwater wells, which keep `amp-<name>` ids. Licences: goriva.si, the PIC/DRSC/DARS feeds, Bicikelj and LPT state none, so ask before redistributing.

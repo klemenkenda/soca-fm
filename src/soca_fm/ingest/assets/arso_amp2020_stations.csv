@@ -1,0 +1,258 @@
+kind,file_stem,name,water_body,sifra,arso_kind,arso_name,match
+surface,Postaja_Ajdovščina_I-Hubelj,Ajdovščina I,Hubelj,8630,surface,Ajdovščina I,exact name
+surface,Postaja_Bača_pri_Modreju-Bača,Bača pri Modreju,Bača,8500,surface,Bača pri Modreju,exact name
+surface,Postaja_Bezovljak-Vogršček,Bezovljak,Vogršček,8670,surface,Bezovljak,exact name
+surface,Postaja_Bistra_I-Bistra,Bistra I,Bistra,5270,surface,Bistra I,exact name
+surface,Postaja_Bišče-Kamniška_Bistrica,Bišče,Kamniška Bistrica,4445,surface,Bišče,exact name
+surface,Postaja_Blate-Rakitnica,Blate,Rakitnica,7498,surface,Blate,exact name
+surface,Postaja_Blejski_most-Sava_Dolinka,Blejski most,Sava Dolinka,3080,surface,Blejski most,exact name
+surface,Postaja_Bodešče-Sava_Bohinjka,Bodešče,Sava Bohinjka,3250,surface,Bodešče,exact name
+surface,Postaja_Bohinjska_Bistrica-Bistrica,Bohinjska Bistrica,Bistrica,3320,surface,Bohinjska Bistrica,exact name
+surface,Postaja_Bokalce-Gradaščica,Bokalce,Gradaščica,5479,surface,Bokalce,exact name
+surface,Postaja_Borl_I-Drava,Borl I,Drava,2150,surface,Borl I,exact name
+surface,Postaja_Borovnica-Borovniščica,Borovnica,Borovniščica,5330,surface,Borovnica,exact name
+surface,Postaja_Branik-Branica,Branik,Branica,8640,surface,Branik,exact name
+surface,Postaja_Cankova-Kučnica,Cankova,Kučnica,1100,surface,Cankova,exact name
+surface,Postaja_Celje_II-Voglajna,Celje II,Voglajna,6720,surface,Celje II,exact name
+surface,Postaja_Celje_II-brv-Savinja,Celje II-brv,Savinja,6140,surface,Celje II - brv,exact name
+surface,Postaja_Cerknica_I-Cerkniščica,Cerknica I,Cerkniščica,5770,surface,Cerknica I,exact name
+surface,Postaja_Cerkno-Cerknica,Cerkno,Cerknica,8460,surface,Cerkno,exact name
+surface,Postaja_Cerkvenikov_mlin-Reka,Cerkvenikov mlin,Reka,9050,surface,Cerkvenikov mlin,exact name
+surface,Postaja_Dekani-Rižana,Dekani,Rižana,9240,surface,Dekani,exact name
+surface,Postaja_Dolenja_Trebuša_I-Trebuša,Dolenja Trebuša I,Trebuša,8478,surface,Dolenja Trebuša I,exact name
+surface,Postaja_Dolenja_vas_II-Bolska,Dolenja vas II,Bolska,6550,surface,Dolenja vas II,exact name
+surface,Postaja_Dolenje-Vipava,Dolenje,Vipava,8565,surface,Dolenje,exact name
+surface,Postaja_Dolenje_Jezero-Stržen,Dolenje Jezero,Stržen,5680,surface,Dolenje Jezero,exact name
+surface,Postaja_Dovže_II-Mislinja,Dovže II,Mislinja,2372,surface,Dovže II,exact name
+surface,Postaja_Dvor-Gradaščica,Dvor,Gradaščica,5500,surface,Dvor,exact name
+surface,Postaja_Gaberke-Velunja,Gaberke,Velunja,6415,surface,Gaberke,exact name
+surface,Postaja_Gorenja_Gomila-Krka,Gorenja Gomila,Krka,7110,surface,Gorenja Gomila,exact name
+surface,Postaja_Gorenje_Jezero-Stržen,Gorenje Jezero,Stržen,5670,surface,Gorenje Jezero,exact name
+surface,Postaja_Gornja_Radgona_I-Mura,Gornja Radgona I,Mura,1060,surface,Gornja Radgona I,exact name
+surface,Postaja_Gočova-Pesnica,Gočova,Pesnica,2880,surface,Gočova,exact name
+surface,Postaja_Gradac_I-Lahinja,Gradac I,Lahinja,4969,surface,Gradac I,exact name
+surface,Postaja_Hasberg-Unica,Hasberg,Unica,5880,surface,Hasberg,exact name
+surface,Postaja_Hodoš_I-Velika_Krka,Hodoš I,Velika Krka,1355,surface,Hodoš I,exact name
+surface,Postaja_Hotešk-Idrijca,Hotešk,Idrijca,8450,surface,Hotešk,exact name
+surface,Postaja_Hrastnik-Sava,Hrastnik,Sava,3725,surface,Hrastnik,exact name
+surface,Postaja_Ig-Ižica,Ig,Ižica,5440,surface,Ig,exact name
+surface,Postaja_Ilirska_Bistrica-Bistrica,Ilirska Bistrica,Bistrica,9100,surface,Ilirska Bistrica,exact name
+surface,Postaja_Ivančna_Gorica-Višnjica,Ivančna Gorica,Višnjica,7235,surface,Ivančna Gorica,exact name
+surface,Postaja_Iška_vas-Iška,Iška vas,Iška,5425,surface,Iška vas,exact name
+surface,Postaja_Jelovec-Mirna,Jelovec,Mirna,4695,surface,Jelovec,exact name
+surface,Postaja_Jesenice-Sava_Dolinka,Jesenice,Sava Dolinka,3060,surface,Jesenice,exact name
+surface,Postaja_Jesenice_na_Dolenjskem-Sava,Jesenice na Dolenjskem,Sava,3900,surface,Jesenice na Dolenjskem,exact name
+surface,Postaja_Kal-Koritnica_I-Koritnica,Kal-Koritnica I,Koritnica,8242,surface,Kal-Koritnica I,exact name
+surface,Postaja_Kamin-Ljubljanica,Kamin,Ljubljanica,5040,surface,Kamin,exact name
+surface,Postaja_Kamnik_I-Kamniška_Bistrica,Kamnik I,Kamniška Bistrica,4400,surface,Kamnik I,exact name
+surface,Postaja_Kobarid_I-Soča,Kobarid I,Soča,8080,surface,Kobarid I,exact name
+surface,Postaja_Kobilje_I-Kobiljski_potok,Kobilje I,Kobiljski potok,1312,surface,Kobilje I,exact name
+surface,Postaja_Kokra_I-Kokra,Kokra I,Kokra,4120,surface,Kokra I,exact name
+surface,Postaja_Koper-kapitanija-Jadransko_morje,Koper-kapitanija,Jadransko morje,9350,surface,Koper - kapitanija,exact name
+surface,Postaja_Kranj_II-Kokra,Kranj II,Kokra,4155,surface,Kranj II,exact name
+surface,Postaja_Kranjska_Gora_I-Sava_Dolinka,Kranjska Gora I,Sava Dolinka,3014,surface,Kranjska Gora I,exact name
+surface,Postaja_Kraše-Dreta,Kraše,Dreta,6240,surface,Kraše,exact name
+surface,Postaja_Kršovec_I-Soča,Kršovec I,Soča,8031,surface,Kršovec I,exact name
+surface,Postaja_Kubed_II-Rižana,Kubed II,Rižana,9210,surface,Kubed II,exact name
+surface,Postaja_Laško-Savinja,Laško,Savinja,6202,surface,Laško,exact name
+surface,Postaja_Letuš_I-Savinja,Letuš I,Savinja,6068,surface,Letuš I,exact name
+surface,Postaja_Levec_I-Ložnica,Levec I,Ložnica,6630,surface,Levec I,exact name
+surface,Postaja_Litija-Sava,Litija,Sava,3660,surface,Litija,exact name
+surface,Postaja_Livold_I-Rinža,Livold I,Rinža,4960,surface,Livold I,exact name
+surface,Postaja_Log_Čezsoški-Soča,Log Čezsoški,Soča,8060,surface,Log Čezsoški,exact name
+surface,Postaja_Logatec-Logaščica,Logatec,Logaščica,5940,surface,Logatec,exact name
+surface,Postaja_Loka-Pšata,Loka,Pšata,4575,surface,Loka,exact name
+surface,Postaja_Loče-Dravinja,Loče,Dravinja,2620,surface,Loče,exact name
+surface,Postaja_Luče-Lučnica,Luče,Lučnica,6220,surface,Luče,exact name
+surface,Postaja_Makole-Dravinja,Makole,Dravinja,2640,surface,Makole,exact name
+surface,Postaja_Mali_Otok-Nanoščica,Mali Otok,Nanoščica,5840,surface,Mali Otok,exact name
+surface,Postaja_Malni-Malenščica,Malni,Malenščica,5910,surface,Malni,exact name
+surface,Postaja_Martinja_vas_II-Mirna,Martinja vas II,Mirna,4671,surface,Martinja vas II,exact name
+surface,Postaja_Martjanci-Martjanski_potok,Martjanci,Martjanski potok,1300,surface,Martjanci,exact name
+surface,Postaja_Medlog-Savinja,Medlog,Savinja,6120,surface,Medlog,exact name
+surface,Postaja_Medno-Sava,Medno,Sava,3530,surface,Medno,exact name
+surface,Postaja_Medvode_II-Sora,Medvode II,Sora,4209,surface,Medvode II,exact name
+surface,Postaja_Meniška_vas_I-Radešca,Meniška vas I,Radešca,7272,surface,Meniška vas I,exact name
+surface,Postaja_Metlika-Kolpa,Metlika,Kolpa,4860,surface,Metlika,exact name
+surface,Postaja_Metni_Vrh-Sevnična,Metni Vrh,Sevnična,4706,surface,Metni Vrh,exact name
+surface,Postaja_Miren_I-Vipava,Miren I,Vipava,8601,surface,Miren I,exact name
+surface,Postaja_Mlačevo-Grosupeljščica,Mlačevo,Grosupeljščica,7200,surface,Mlačevo,exact name
+surface,Postaja_Mlino-Blejsko_jezero,Mlino,Blejsko jezero,3350,surface,Mlino,exact name
+surface,Postaja_Mlino_I-Jezernica,Mlino I,Jezernica,3400,surface,Mlino I,exact name
+surface,Postaja_Moste_I-Ljubljanica,Moste I,Ljubljanica,5078,surface,Moste I,exact name
+surface,Postaja_Muta_I-Bistrica,Muta I,Bistrica,2432,surface,Muta I,exact name
+surface,Postaja_Nazarje-Savinja,Nazarje,Savinja,6060,surface,Nazarje,exact name
+surface,Postaja_Neblo-Kožbanjšček,Neblo,Kožbanjšček,8700,surface,Neblo,exact name
+surface,Postaja_Neblo-Reka,Neblo,Reka,8680,surface,Neblo,exact name
+surface,Postaja_Nevlje_I-Nevljica,Nevlje I,Nevljica,4480,surface,Nevlje I,exact name
+surface,Postaja_Nova_Gorica_I-Koren,Nova Gorica I,Koren,8545,surface,Nova Gorica I,exact name
+surface,Postaja_Nuskova-Ledava,Nuskova,Ledava,1165,surface,Nuskova,exact name
+surface,Postaja_OB_Piran_(NIB)-Jadransko_morje,OB Piran (NIB),Jadransko morje,9400,surface,OB Piran (NIB),exact name
+surface,Postaja_Okroglo-Sava,Okroglo,Sava,3465,surface,Okroglo,exact name
+surface,Postaja_Otiški_Vrh_I-Meža,Otiški Vrh I,Meža,2250,surface,Otiški Vrh I,exact name
+surface,Postaja_Otiški_Vrh_I-Mislinja,Otiški Vrh I,Mislinja,2390,surface,Otiški Vrh I,exact name
+surface,Postaja_Ovsiše_II-Lipnica,Ovsiše II,Lipnica,4025,surface,Ovsiše II,exact name
+surface,Postaja_Perovec-Oplotnica,Perovec,Oplotnica,2667,surface,Perovec,exact name
+surface,Postaja_Petanjci-Mura,Petanjci,Mura,1070,surface,Petanjci,exact name
+surface,Postaja_Petrina-Kolpa,Petrina,Kolpa,4820,surface,Petrina,exact name
+surface,Postaja_Pišine_I-Drnica,Pišine I,Drnica,9280,surface,Pišine I,exact name
+surface,Postaja_Podbočje-Krka,Podbočje,Krka,7160,surface,Podbočje,exact name
+surface,Postaja_Podbukovje_I-Krka,Podbukovje I,Krka,7029,surface,Podbukovje I,exact name
+surface,Postaja_Podhom-Radovna,Podhom,Radovna,3180,surface,Podhom,exact name
+surface,Postaja_Podkaštel-Dragonja,Podkaštel,Dragonja,9300,surface,Podkaštel,exact name
+surface,Postaja_Podlehnik_I-Rogatnica,Podlehnik I,Rogatnica,2719,surface,Podlehnik I,exact name
+surface,Postaja_Podnanos-Močilnik,Podnanos,Močilnik,8610,surface,Podnanos,exact name
+surface,Postaja_Podrečje-Rača,Podrečje,Rača,4520,surface,Podrečje,exact name
+surface,Postaja_Podroteja-Idrijca-kanal,Podroteja-Idrijca,kanal,8351,surface,Podroteja,exact name
+surface,Postaja_Podroteja_I-Idrijca,Podroteja I,Idrijca,8350,surface,Podroteja I,exact name
+surface,Postaja_Polana_I-Ledava,Polana I,Ledava,1220,surface,Polana I,exact name
+surface,Postaja_Polže-Hudinja,Polže,Hudinja,6770,surface,Polže,exact name
+surface,Postaja_Postojnska_jama-Pivka,Postojnska jama,Pivka,5820,surface,Postojnska jama,exact name
+surface,Postaja_Potoki-Nadiža,Potoki,Nadiža,8710,surface,Potoki,exact name
+surface,Postaja_Preska-Tržiška_Bistrica,Preska,Tržiška Bistrica,4050,surface,Preska,exact name
+surface,Postaja_Prestranek-Pivka,Prestranek,Pivka,5800,surface,Prestranek,exact name
+surface,Postaja_Prečna-Prečna,Prečna,Prečna,7340,surface,Prečna,exact name
+surface,Postaja_Prigorica_I-Ribnica,Prigorica I,Ribnica,7488,surface,Prigorica I,exact name
+surface,Postaja_Pristava-Ščavnica,Pristava,Ščavnica,1138,surface,Pristava,exact name
+surface,Postaja_Ptuj-Drava,Ptuj,Drava,2110,surface,Ptuj,exact name
+surface,Postaja_Radovljica-Sava,Radovljica,Sava,3410,surface,Radovljica,exact name
+surface,Postaja_Rakovec-Sotla,Rakovec,Sotla,4750,surface,Rakovec,exact name
+surface,Postaja_Ranca-Pesnica,Ranca,Pesnica,2830,surface,Ranca,exact name
+surface,Postaja_Razori-Šujica,Razori,Šujica,5540,surface,Razori,exact name
+surface,Postaja_Rašica-Rašica,Rašica,Rašica,7220,surface,Rašica,exact name
+surface,Postaja_Rečica-Paka,Rečica,Paka,6340,surface,Rečica,exact name
+surface,Postaja_Rogatec-Sotla,Rogatec,Sotla,4710,surface,Rogatec,exact name
+surface,Postaja_Rožni_Vrh_I-Temenica,Rožni Vrh I,Temenica,7308,surface,Goriška vas,AMP map page 2026-12-19
+surface,Postaja_Ruta-Radoljna,Ruta,Radoljna,2530,surface,Ruta,exact name
+surface,Postaja_Sodevci-Kolpa,Sodevci,Kolpa,4828,surface,Sodevci,exact name
+surface,Postaja_Sodna_vas_II-Mestinjščica,Sodna vas II,Mestinjščica,4770,surface,Sodna vas II,exact name
+surface,Postaja_Sodražica-Bistrica,Sodražica,Bistrica,7440,surface,Sodražica,exact name
+surface,Postaja_Solkan-Soča,Solkan,Soča,8190,surface,Solkan,exact name
+surface,Postaja_Solčava_I-Savinja,Solčava I,Savinja,6020,surface,Solčava I,exact name
+surface,Postaja_Soteska-Krka,Soteska,Krka,7060,surface,Soteska,exact name
+surface,Postaja_Spodnja_Ložnica-Ložnica,Spodnja Ložnica,Ložnica,2690,surface,Spodnja Ložnica,exact name
+surface,Postaja_Središče-Ivanjševski_potok,Središče,Ivanjševski potok,1335,surface,Središče,exact name
+surface,Postaja_Stara_Fužina_II-Mostnica,Stara Fužina II,Mostnica,3300,surface,Stara Fužina II,exact name
+surface,Postaja_Stari_Trg_I-Suhodolnica,Stari Trg I,Suhodolnica,2420,surface,Stari trg,AMP map page 2026-12-19
+surface,Postaja_Stari_trg_I-Suhodolnica,Stari trg I,Suhodolnica,2420,surface,Stari trg,AMP map page 2026-12-19
+surface,Postaja_Suha_I-Sora,Suha I,Sora,4200,surface,Suha I,exact name
+surface,Postaja_Sveti_Duh-Bohinjsko_jezero,Sveti Duh,Bohinjsko jezero,3280,surface,Sveti Duh,exact name
+surface,Postaja_Sveti_Janez-Sava_Bohinjka,Sveti Janez,Sava Bohinjka,3200,surface,Sveti Janez,exact name
+surface,Postaja_Tolmin_I-Tolminka,Tolmin I,Tolminka,8332,surface,Tolmin I,exact name
+surface,Postaja_Topole-Pšata,Topole,Pšata,4570,surface,Topole,exact name
+surface,Postaja_Trnovo-Reka,Trnovo,Reka,9030,surface,Trnovo,exact name
+surface,Postaja_Trpčane-Reka,Trpčane,Reka,9015,surface,Trpčane,exact name
+surface,Postaja_Tržec-Polskava,Tržec,Polskava,2754,surface,Tržec,exact name
+surface,Postaja_Ukanc-Savica,Ukanc,Savica,3260,surface,Ukanc,exact name
+surface,Postaja_Velenje-Paka,Velenje,Paka,6280,surface,Velenje,exact name
+surface,Postaja_Veliko_Širje_I-Savinja,Veliko Širje I,Savinja,6210,surface,Veliko Širje,AMP map page 2026-12-19
+surface,Postaja_Verd_I-Ljubija,Verd I,Ljubija,5240,surface,Verd I,exact name
+surface,Postaja_Vešter-Selška_Sora,Vešter,Selška Sora,4298,surface,Vešter,exact name
+surface,Postaja_Videm-Dravinja,Videm,Dravinja,2652,surface,Videm,exact name
+surface,Postaja_Vipava_II-Vipava,Vipava II,Vipava,8561,surface,Vipava II,exact name
+surface,Postaja_Vir-Kamniška_Bistrica,Vir,Kamniška Bistrica,4430,surface,Vir,exact name
+surface,Postaja_Vir-Rača,Vir,Rača,4515,surface,Vir,exact name
+surface,Postaja_Vodiško_I-Gračnica,Vodiško I,Gračnica,6835,surface,Vodiško I,exact name
+surface,Postaja_Volčja_Draga-Lijak,Volčja Draga,Lijak,8660,surface,Volčja Draga,exact name
+surface,Postaja_Vrhnika-Ljubljanica,Vrhnika,Ljubljanica,5030,surface,Vrhnika,exact name
+surface,Postaja_Zagaj_II-Bistrica,Zagaj II,Bistrica,4791,surface,Zagaj II,exact name
+surface,Postaja_Zagorje-Medija,Zagorje,Medija,4628,surface,Zagorje,exact name
+surface,Postaja_Zalošče-Vipava,Zalošče,Vipava,8591,surface,Zalošče,exact name
+surface,Postaja_Zamušani_I-Pesnica,Zamušani I,Pesnica,2900,surface,Zamušani I,exact name
+surface,Postaja_Zarečica-Molja,Zarečica,Molja,9108,surface,Zarečica,exact name
+surface,Postaja_Zavrč-Drava,Zavrč,Drava,2160,surface,Zavrč,exact name
+surface,Postaja_Zminec-Poljanska_Sora,Zminec,Poljanska Sora,4230,surface,Zminec,exact name
+surface,Postaja_Zreče-Dravinja,Zreče,Dravinja,2600,surface,Zreče,exact name
+surface,Postaja_Čatež_I-Sava,Čatež I,Sava,3850,surface,Čatež I,exact name
+surface,Postaja_Čentiba-Ledava,Čentiba,Ledava,1260,surface,Čentiba,exact name
+surface,Postaja_Črna-Meža,Črna,Meža,2220,surface,Črna,exact name
+surface,Postaja_Črneče-Drava,Črneče,Drava,2005,surface,Črneče,exact name
+surface,Postaja_Črnolica-Voglajna,Črnolica,Voglajna,6691,surface,Črnolica,exact name
+surface,Postaja_Šalara-Badaševica,Šalara,Badaševica,9275,surface,Šalara,exact name
+surface,Postaja_Šentjakob-Sava,Šentjakob,Sava,3570,surface,Šentjakob,exact name
+surface,Postaja_Škocjan-Radulja,Škocjan,Radulja,7380,surface,Škocjan,exact name
+surface,Postaja_Škofja_vas-Hudinja,Škofja vas,Hudinja,6790,surface,Škofja vas,exact name
+surface,Postaja_Šoštanj-Paka,Šoštanj,Paka,6300,surface,Šoštanj,exact name
+surface,Postaja_Žaga-Učja,Žaga,Učja,8270,surface,Žaga,exact name
+surface,Postaja_Žebnik-Sopota,Žebnik,Sopota,4650,surface,Žebnik,exact name
+surface,Postaja_Železniki-Selška_Sora,Železniki,Selška Sora,4270,surface,Železniki,exact name
+surface,Postaja_Žiri_III-Poljanska_Sora,Žiri III,Poljanska Sora,4222,surface,Žiri III,exact name
+ground,Benica_(Ben-2-14)-Prekmursko_polje,Benica (Ben-2-14),Prekmursko polje,01094,ground,Benica (Ben-2/14),exact name
+ground,Bevke_(Bev-2-15)-Ljubljansko_barje,Bevke (Bev-2-15),Ljubljansko barje,90016,ground,Bevke (Bev-2/15),exact name
+ground,Bled_(Bled-2-13)-Blejska_ravan,Bled (Bled-2-13),Blejska ravan,71021,ground,Bled (Bled-2/13),exact name
+ground,Bohova__(0890)-Dravsko_polje,Bohova  (0890),Dravsko polje,20020,ground,Bohova (0890),normalised name
+ground,Breg_(S-3567)-Sorško_polje,Breg (S-3567),Sorško polje,80020,ground,Breg (S-3567),exact name
+ground,Brunšvik__(Bru-1-11)-Dravsko_polje,Brunšvik  (Bru-1-11),Dravsko polje,20041,ground,Brunšvik (Bru-1/11),normalised name
+ground,Bukovci_(Buk-1-14)-Ptujsko_polje,Bukovci (Buk-1-14),Ptujsko polje,15032,ground,Bukovci (Buk-1/14),exact name
+ground,Celje_(0421)-Dolina_Hudinje-Voglajne,Celje (0421)-Dolina Hudinje,Voglajne,25059,ground,Celje (0421),exact name
+ground,Cerklje_(Cer-2-13)-Kranjsko_polje,Cerklje (Cer-2-13),Kranjsko polje,70017,ground,Cerklje (Cer-2/13),exact name
+ground,Cerklje_ob_Krki__(0111)-Krško_polje,Cerklje ob Krki  (0111),Krško polje,50061,ground,Cerklje ob Krki (0111),normalised name
+ground,Dolenjce_II-Krupa,Dolenjce II,Krupa,4986,surface,Dolenjce II,normalised name
+ground,Domžale_(Dom-2-14)-Dolina_Kamniške_Bistrice,Domžale (Dom-2-14),Dolina Kamniške Bistrice,65053,ground,Domžale (Dom-2/14),exact name
+ground,Dornava_(Do-2-09)-Ptujsko_polje,Dornava (Do-2-09),Ptujsko polje,15011,ground,Dornava (Do-2/09),exact name
+ground,Draženci_(Dra-2-14)-Dravsko_polje,Draženci (Dra-2-14),Dravsko polje,20097,ground,Draženci (Dra-2/14),exact name
+ground,Drnovo_(0241)-Krško_polje,Drnovo (0241),Krško polje,50010,ground,Drnovo (0241),exact name
+ground,Drulovka_(Dru-2-14)-Sorško_polje,Drulovka (Dru-2-14),Sorško polje,80012,ground,Drulovka (Dru-2/14),exact name
+ground,Gančani_(Gan-2-14)-Prekmursko_polje,Gančani (Gan-2-14),Prekmursko polje,01037,ground,Gančani (Gan-2/14),exact name
+ground,Globočice_pri_Kostanjevici_I-Studena,Globočice pri Kostanjevici I,Studena,7409,surface,Globočice pri Kostanjevici I,normalised name
+ground,Gornji_Lakoš_(GLak-2-14)-Prekmursko_polje,Gornji Lakoš (GLak-2-14),Prekmursko polje,01092,ground,Gornji Lakoš (GLak-2/14),exact name
+ground,Gradišče_(0780)-Vipavsko-Soška_dolina,Gradišče (0780)-Vipavsko,Soška dolina,95005,ground,Gradišče (0780),exact name
+ground,Hrastje_(ŠM_1-2b)-Ljubljansko_polje,Hrastje (ŠM 1-2b),Ljubljansko polje,85050,ground,Hrastje (ŠM 1/2b),exact name
+ground,Iška_Loka_(ILok-3-15)-Ljubljansko_barje_,Iška Loka (ILok-3-15),Ljubljansko barje,90077,ground,Iška Loka (Ilok-3/15),normalised name
+ground,Kalce-Naklo_(0460)-Območje_Krakova,Kalce-Naklo (0460),Območje Krakova,55080,ground,Kalce - Naklo (0460),exact name
+ground,Kamniška_Bistrica-Kamniška_Bistrica,Kamniška Bistrica,Kamniška Bistrica,4360,surface,Izvir,AMP map page 2026-12-19
+ground,Kozarje_(0300)-Ljubljansko_barje,Kozarje (0300),Ljubljansko barje,90040,ground,Kozarje (0300),exact name
+ground,Krška_vas_(Kvas-1-15)-Krško_polje,Krška vas (Kvas-1-15),Krško polje,50088,ground,Krška vas (Kvas-1/15),exact name
+ground,Kungota_(Ku-2-09)-Dravsko_polje,Kungota (Ku-2-09),Dravsko polje,20066,ground,Kungota (Ku-2/09),exact name
+ground,Lajb-Mošenik,Lajb,Mošenik,4095,surface,Lajb,normalised name
+ground,Latkova_vas_(Lvas-2-14)-Dolina_Bolske,Latkova vas (Lvas-2-14),Dolina Bolske,35046,ground,Latkova vas (Lvas-2/14),exact name
+ground,Levec_(Le-1-01)-Spodnja_Savinjska_dolina,Levec (Le-1-01),Spodnja Savinjska dolina,30051,ground,Levec (Le-1/01),exact name
+ground,Lj-Mercator_(De-0105)-Ljubljansko_polje,Lj-Mercator (De-0105),Ljubljansko polje,,,,none
+ground,Lj-Vojkova_(LjVo-2-14)-Ljubljansko_polje,Lj-Vojkova (LjVo-2-14),Ljubljansko polje,85069,ground,Lj - Vojkova (LjVo-2/14),exact name
+ground,Ljubljana-Rakova_Jelša_(LjRJ-4-15)-Ljubljansko_barje,Ljubljana-Rakova Jelša (LjRJ-4-15),Ljubljansko barje,,,,none
+ground,Mali_Segovci_(MSeg-1-14)-Apaško_polje,Mali Segovci (MSeg-1-14),Apaško polje,10068,ground,Mali Segovci (MSeg-1/14),exact name
+ground,Meja_(Meja-2-13)-Sorško_polje,Meja (Meja-2-13),Sorško polje,80073,ground,Meja (Meja-2/13),exact name
+ground,Mengeš_(Men-2-14)-Dolina_Kamniške_Bistrice,Mengeš (Men-2-14),Dolina Kamniške Bistrice,,,,none
+ground,Miren_(0330)-Vipavsko-Soška_dolina,Miren (0330)-Vipavsko,Soška dolina,95055,ground,Miren (0330),exact name
+ground,Moste_(0590)-Kranjsko_polje,Moste (0590),Kranjsko polje,70070,ground,Moste (0590),exact name
+ground,Moše_(V-2079)-Kranjsko_polje,Moše (V-2079),Kranjsko polje,70045,ground,Moše (V-2079),exact name
+ground,Naklo_(Nak-2-13)-Strahinjsko-Nakelsko_polje,Naklo (Nak-2-13)-Strahinjsko,Nakelsko polje,73021,ground,Naklo (Nak-2/13),exact name
+ground,Obrež_(Obr-1-14)-Središko_polje,Obrež (Obr-1-14),Središko polje,17020,ground,Obrež (Obr-1/14),exact name
+ground,Odranci_(Od-1-09)-Prekmursko_polje,Odranci (Od-1-09),Prekmursko polje,01060,ground,Odranci (Od-1/09),exact name
+ground,Parižlje_(Par-1-14)-Dolina_Bolske,Parižlje (Par-1-14),Dolina Bolske,35018,ground,Parižlje (Par-1/14),exact name
+ground,Podgorica__(1992)-Dolina_Kamniške_Bistrice,Podgorica  (1992),Dolina Kamniške Bistrice,65065,ground,Podgorica (1992),normalised name
+ground,Podgorje_(Pod_-1-14)-Dolina_Kamniške_Bistrice,Podgorje (Pod -1-14),Dolina Kamniške Bistrice,,,,none
+ground,Podroteja-Podroteja,Podroteja,Podroteja,8453,surface,Podroteja,normalised name
+ground,Radovljica_(Rad-2-13)-Radovljiško_polje,Radovljica (Rad-2-13),Radovljiško polje,72021,ground,Radovljica (Rad-2/13),exact name
+ground,Rakičan_(_Rak-2-09)-Prekmursko_polje,Rakičan ( Rak-2-09),Prekmursko polje,01052,ground,Rakičan (Rak-2/09),normalised name
+ground,Rankovci_(3370)-Prekmursko_polje,Rankovci (3370),Prekmursko polje,01015,ground,Rankovci (3370),exact name
+ground,Rankovci__(3370)-Prekmursko_polje,Rankovci  (3370),Prekmursko polje,01015,ground,Rankovci (3370),normalised name
+ground,Rače_(Rač_1-11)-Dravsko_polje,Rače (Rač 1-11),Dravsko polje,20031,ground,Rače (Rač-1/11),normalised name
+ground,Renkovci__(0850)-Prekmursko_polje,Renkovci  (0850),Prekmursko polje,01045,ground,Renkovci (0850),normalised name
+ground,Rogoza_(_Rog_1-11)-Dravsko_polje,Rogoza ( Rog 1-11),Dravsko polje,20022,ground,Rogoza (Rog-1/11),normalised name
+ground,Skakovci_(3471)-Prekmursko_polje,Skakovci (3471),Prekmursko polje,01005,ground,Skakovci (3471),exact name
+ground,Sobetinci_(Sob-1-14)-Ptujsko_polje,Sobetinci (Sob-1-14),Ptujsko polje,15021,ground,Sobetinci (Sob-1/14),exact name
+ground,Spodnja_Hajdina_(SHaj-2-14)-Dravsko_polje,Spodnja Hajdina (SHaj-2-14),Dravsko polje,20081,ground,Spodnja Hajdina (SHaj-2/14),exact name
+ground,Spodnji_Stari_Grad__(0111)-Brežiško_polje,Spodnji Stari Grad  (0111),Brežiško polje,40015,ground,Spodnji Stari Grad (0111),normalised name
+ground,Starše_(Sta_1-11)-Dravsko_polje,Starše (Sta 1-11),Dravsko polje,20033,ground,Starše (Sta-1/11),normalised name
+ground,Trboje_(Trb-2-13)-Kranjsko_polje,Trboje (Trb-2-13),Kranjsko polje,70036,ground,Trboje (Trb-2/13),exact name
+ground,Trnava_(Trn-2-14)-Dolina_Bolske,Trnava (Trn-2-14),Dolina Bolske,35029,ground,Trnava (Trn-2/14),exact name
+ground,Veščica_(Ve-2-09)-Mursko_polje,Veščica (Ve-2-09),Mursko polje,05081,ground,Veščica (Ve-2/09),exact name
+ground,Vihre_(Vih-1-15)-Krško_polje,Vihre (Vih-1-15),Krško polje,50052,ground,Vihre (Vih-1/15),exact name
+ground,Voglje_(Vog-2-14)-Kranjsko_polje,Voglje (Vog-2-14),Kranjsko polje,70027,ground,Voglje (Vog-2/14),exact name
+ground,Volčja_Draga_(0640)-Vipavsko-Soška_dolina,Volčja Draga (0640)-Vipavsko,Soška dolina,95035,ground,Volčja Draga (0640),exact name
+ground,Vrhnika_pri_Ložu-Veliki_Obrh,Vrhnika pri Ložu,Veliki Obrh,5580,surface,Vrhnika pri Ložu,normalised name
+ground,Zgornje_Grušovlje_(0100)-Spodnja_Savinjska_dolina,Zgornje Grušovlje (0100),Spodnja Savinjska dolina,30010,ground,Zgornje Grušovlje (0100),exact name
+ground,Zgornje_Jablane_(1600)-Dravsko_polje,Zgornje Jablane (1600),Dravsko polje,20050,ground,Zgornje Jablane (1600),exact name
+ground,Zgornje_Konjišče_(S-0176)-Apaško_polje,Zgornje Konjišče (S-0176),Apaško polje,10005,ground,Zgornje Konjišče (S-0176),exact name
+ground,Zgornje_Krapje_(Kr-2-09)-Mursko_polje,Zgornje Krapje (Kr-2-09),Mursko polje,05051,ground,Zgornje Krapje (Kr-2/09),exact name
+ground,Čatež_(M-32)-Čateško_polje,Čatež (M-32),Čateško polje,45030,ground,Čatež (M-32),exact name
+ground,Črna_vas_(1270)-Ljubljansko_barje,Črna vas (1270),Ljubljansko barje,90055,ground,Črna vas (1270),exact name
+ground,Črna_vas_(G-12)-Ljubljansko_barje,Črna vas (G-12),Ljubljansko barje,90051,ground,Črna vas (G-12),exact name
+ground,Črnci_(Črn_1-11))-Apaško_polje,Črnci (Črn 1-11)),Apaško polje,10036,ground,Črnci (Črn-1/11),normalised name
+ground,Šempeter_(0220)-Vipavsko-Soška_dolina,Šempeter (0220)-Vipavsko,Soška dolina,95045,ground,Šempeter (0220),exact name
+ground,Šempeter_(0840)-Spodnja_Savinjska_dolina,Šempeter (0840),Spodnja Savinjska dolina,30025,ground,Šempeter (0840),exact name
+ground,Šenčur_(Šen-2-13)-Kranjsko_polje,Šenčur (Šen-2-13),Kranjsko polje,70012,ground,Šenčur (Šen-2/13),exact name
+ground,Žadovinek_(Žad-1-15)-Krško_polje,Žadovinek (Žad-1-15),Krško polje,50013,ground,Žadovinek (Žad-1/15),exact name
+ground,Žalec_(Žal-1-14)-Spodnja_Savinjska_dolina,Žalec (Žal-1-14),Spodnja Savinjska dolina,30032,ground,Žalec (Žal-1/14),exact name
+ground,Žepovci__(Žep_1-11)-Apaško_polje,Žepovci  (Žep 1-11),Apaško polje,10022,ground,Žepovci (Žep-1/11),normalised name
