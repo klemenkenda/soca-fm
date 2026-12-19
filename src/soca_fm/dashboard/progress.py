@@ -208,6 +208,9 @@ class Planner:
             if live:
                 it["state"], it["pid"], it["started"] = "running", running[live]["pid"], running[live]["started"]
                 it["running_command"] = live
+                if running[live].get("wait"):    # alive, but queued behind another job or asleep
+                    it["wait"] = running[live]["wait"]
+                    it["state"] = it["wait"]["state"]
             elif state:
                 it["state"] = state
             elif r and r[1] and r[0] + it["open"] >= r[1]:

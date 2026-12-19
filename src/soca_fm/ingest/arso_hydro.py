@@ -45,7 +45,7 @@ import xml.etree.ElementTree as ET
 import pandas as pd
 from bs4 import BeautifulSoup
 
-from ._arso_net import arso_session, backfill, turn
+from ._arso_net import arso_session, backfill, long_sleep, turn
 from .common import (already_done, mark_empty, save_frame, save_raw,
                      write_series_meta)
 
@@ -414,7 +414,7 @@ def run(args):
                 break
             except Exception as e:
                 log.info("ARSO WFS still unavailable (%s); next try in %.1f h", e, args.wait_wfs)
-                time.sleep(args.wait_wfs * 3600)
+                long_sleep(args.wait_wfs * 3600, "ARSO GIS server (WFS) is down")
     with backfill(NAME):
         _run(args, sess, kinds)
 

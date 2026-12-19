@@ -73,6 +73,7 @@ def _locked(name: str = "arso_net", waiting: str = ""):
     """Exclusive lock over all processes; the OS releases it if the holder dies.
     ``waiting``: logged once if the lock is taken."""
     common.CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    reported = False
     with open(common.CACHE_DIR / f"{name}.lock", "a+b") as fh:
         while True:
             try:
@@ -87,8 +88,11 @@ def _locked(name: str = "arso_net", waiting: str = ""):
             except OSError:
                 if waiting:
                     log.info(waiting)
-                    waiting = ""
+                    common.report_waiting("queued", waiting.split(": ", 1)[-1])
+                    waiting, reported = "", True
                 time.sleep(1)
+        if reported:
+            common.report_working()
         try:
             yield
         finally:
@@ -131,14 +135,16 @@ def backfill(job: str):
     return _locked("arso_backfill", f"{job}: queued behind another ARSO backfill")
 
 
-def long_sleep(seconds: float) -> None:
-    """Sleep without keeping the turn (outage and limit pauses)."""
+def long_sleep(seconds: float, why: str = "ARSO does not answer") -> None:
+    """Sleep without keeping the turn (outage and limit pauses); shown as waiting."""
     held = getattr(_held, "turn", None)
     if held:
         _give_turn()
+    common.report_waiting("waiting", why, seconds)
     try:
         time.sleep(seconds)
     finally:
+        common.report_working()
         if held:
             _take_turn(held[1])
 
@@ -283,7 +289,7 @@ class ArsoSession(requests.Session):
             if not self.wait:
                 raise ArsoPaused(f"ARSO requests paused for another {hold / 3600:.1f} h: {why}")
             log.warning("ARSO requests on hold for %.1f h: %s", hold / 3600, why)
-            long_sleep(min(hold, 3600))
+            long_sleep(min(hold, 3600), why)
 
     def _send(self, st, host, method, url, kw) -> requests.Response:
         via = bool(HOST) and st["via"].get(host, 0) > time.time()

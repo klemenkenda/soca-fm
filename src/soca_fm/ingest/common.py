@@ -127,6 +127,31 @@ def get_session(retries: int = 5, backoff: float = 1.5, retry_429: bool = True) 
     return s
 
 
+# --------------------------------------------------------------------------- #
+# Job status for the dashboard: a live process that is only waiting says so
+# --------------------------------------------------------------------------- #
+def report_waiting(state: str, why: str, seconds: float | None = None) -> None:
+    """``state``: "queued" (behind another job) or "waiting" (asleep for ``seconds``).
+    Cleared by report_working(); the dashboard ignores files of dead processes."""
+    try:
+        d = CACHE_DIR / "job_status"
+        d.mkdir(parents=True, exist_ok=True)
+        now = time.time()
+        (d / f"{os.getpid()}.json").write_text(json.dumps({
+            "pids": [os.getpid(), os.getppid()],   # parent: the venv launcher the dashboard lists
+            "state": state, "why": why, "since": now, "until": now + seconds if seconds else None}),
+            encoding="utf-8")
+    except OSError:      # status is cosmetic: never stop a download for it
+        pass
+
+
+def report_working() -> None:
+    try:
+        (CACHE_DIR / "job_status" / f"{os.getpid()}.json").unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
 class RateLimiter:
     """Simple thread-safe min-interval limiter: ``with limiter: request()``."""
 

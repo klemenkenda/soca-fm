@@ -73,10 +73,12 @@ function enrich(s) {
       (r.source === "traffic" && p.command.startsWith("traffic")));
     const fresh = r.last_write && (Date.now() - new Date(r.last_write).getTime()) < 864e5;
     let status = "Idle";
-    if (!r.rows) status = running.length ? "Downloading" : "Empty";
+    const waiting = running.length > 0 && running.every((p) => p.wait);   // alive, but queued or asleep
+    if (!r.rows) status = waiting ? "Waiting" : running.length ? "Downloading" : "Empty";
     else if (s.progress?.limits?.[r.source])
       status = ["server", "auth"].includes(s.progress.limits[r.source].kind) ? "Failing" : "Limited";
     else if (running.length && pollers[r.source]) status = "Live";
+    else if (waiting) status = "Waiting";
     else if (running.length) status = "Downloading";
     else if (fresh) status = "Updated";
     return { ...r, status, running };
@@ -230,7 +232,7 @@ function sourcesTable(srcs) {
     const td = (v, cls) => { const c = tr.insertCell(); if (cls) c.className = cls; c.textContent = v; return c; };
     td(r.source);
     tr.insertCell().appendChild(pill(r.domain || "—", domainColor[r.domain || "other"]));
-    tr.insertCell().appendChild(pill(r.status, STATUS[r.status]));
+    tr.insertCell().appendChild(pill(r.status, STATUS[r.status] || STATUS.Idle));
     td(fmtInt(r.series), "num");
     const rc = td(fmtInt(r.rows), "num");
     if (r.staged_rows) {
@@ -255,8 +257,9 @@ function procsTable(procs) {
     const tr = tb.insertRow();
     tr.insertCell().textContent = p.pid;
     tr.insertCell().textContent = p.started ? p.started.replace("T", " ") : "—";
-    tr.insertCell().appendChild(pill(p.kind, p.kind === "download" ? STATUS.Downloading : STATUS.Idle));
+    tr.insertCell().appendChild(pill(p.wait ? p.wait.state : p.kind, p.kind === "download" && !p.wait ? STATUS.Downloading : STATUS.Idle));
     const c = tr.insertCell(); c.className = "mono"; c.textContent = p.command;
+    if (p.wait) c.append(el("small", { class: "open-note" }, " " + waitText(p.wait)));
   }
 }
 
@@ -274,11 +277,12 @@ function logsTable(logs) {
 }
 
 // ------------------------------------------------------------------ render
-const REM_STATES = ["limited", "running", "queued", "incomplete", "live", "failed", "complete", "finished", "not run"];
+const REM_STATES = ["limited", "running", "queued", "waiting", "incomplete", "live", "failed", "complete", "finished", "not run"];
 const expanded = new Set();
 const hhmm = (sec) => new Date(sec * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const waitText = (w) => w.why + (w.until ? ` · next try ${hhmm(w.until)}` : "");
 const LIMIT_LABEL = { quota: "quota hit", rate: "rate limited", server: "server errors", auth: "auth failed" };
-const REM_COLOR = () => ({ limited: theme() === "light" ? "#d97706" : "#fbbf24", running: STATUS.Downloading, live: STATUS.Live, queued: STATUS.Idle,
+const REM_COLOR = () => ({ limited: theme() === "light" ? "#d97706" : "#fbbf24", running: STATUS.Downloading, live: STATUS.Live, queued: STATUS.Idle, waiting: STATUS.Idle,
   incomplete: theme() === "light" ? "#d97706" : "#fbbf24", failed: STATUS.Empty, complete: STATUS.Updated,
   finished: STATUS.Updated, "not run": STATUS.Idle });
 let remFilter = "open";
@@ -287,7 +291,7 @@ const fmtEta = (h) => (h == null ? "—" : h < 1 ? Math.max(1, Math.round(h * 60
 function remaining(pr) {
   if (!pr) { $("#rem-cap").textContent = "Planning downloads… (first plan takes a minute after a restart)"; return; }
   const items = pr.items;
-  const open = items.filter((i) => ["limited", "running", "queued", "incomplete", "failed"].includes(i.state));
+  const open = items.filter((i) => ["limited", "running", "queued", "waiting", "incomplete", "failed"].includes(i.state));
   const pct = pr.total ? (100 * pr.done / pr.total) : 0;
   $("#rem-pct").textContent = pr.total ? pct.toFixed(1) + " %" : "—";
   const left = pr.total - pr.done;
@@ -338,6 +342,7 @@ function remaining(pr) {
     num(i.total ? fmtInt(Math.max(0, i.total - i.done - opn)) : "—");
     num(i.rate_per_h != null && (i.pid || i.rate_per_h > 0) ? i.rate_per_h.toFixed(1) + "/h" : "—");
     num(i.state === "limited" ? (!i.pid ? "stopped" : i.limit?.resume_at ? "resumes " + hhmm(i.limit.resume_at) : "blocked")
+        : i.state === "waiting" && i.wait?.until ? "next try " + hhmm(i.wait.until)
         : i.state === "running" || i.state === "queued" ? fmtEta(i.eta_hours) : "—");
     tr.insertCell().textContent = "›";
     if (expanded.has(i.command)) tb.append(detailRow(i));
@@ -361,6 +366,7 @@ function detailRow(i) {
   add("Command", "python -m soca_fm.ingest " + i.command, "mono");
   add("Lane", i.lane ? `${i.profile} / ${i.lane}` : "started on its own");
   add("Process", i.pid ? `PID ${i.pid} · since ${String(i.started).replace("T", " ").slice(0, 16)}` : "not running");
+  if (i.wait) add(i.wait.state === "queued" ? "Queued" : "Waiting", waitText(i.wait));
   if (i.total) {
     add("Chunks", `${fmtInt(i.done)} done · ${fmtInt(i.open || 0)} open · ${fmtInt(Math.max(0, i.total - i.done - (i.open || 0)))} left of ${fmtInt(i.total)}`);
     add("Rate", i.rate_per_h != null ? `${i.rate_per_h.toFixed(1)} chunks / h (last 6 h)` : "measuring…");
@@ -387,15 +393,16 @@ function render(s, hist) {
   $("#t-sources-s").textContent = tot ? `${byStatus("Live")} live · ${byStatus("Downloading")} downloading` : " ";
   $("#t-size").textContent = fmtBytes(tot?.size_bytes);
   $("#t-files").textContent = tot ? fmtInt(tot.files) + " files" : " ";
-  $("#t-running").textContent = fmtInt(procs.length);
-  $("#t-running-s").textContent = "download processes";
+  const nWait = procs.filter((p) => p.wait).length, nRun = procs.length - nWait;
+  $("#t-running").textContent = fmtInt(nRun);
+  $("#t-running-s").textContent = "download processes" + (nWait ? ` · ${nWait} queued or waiting` : "");
   $("#t-free").textContent = fmtBytes(live.disk.free_bytes);
   $("#t-free-s").textContent = "of " + fmtBytes(live.disk.total_bytes);
   if (tot) {
     const lede = $("#lede");
     lede.replaceChildren("Sentinel holds ", el("b", {}, fmtShort(tot.rows)), " rows in ", el("b", {}, fmtInt(tot.series)),
       " time series from ", el("b", {}, fmtInt(tot.sources)), " sources (", el("b", {}, fmtBytes(tot.size_bytes)),
-      "). ", el("b", {}, fmtInt(procs.length)), " download processes are running; ",
+      "). ", el("b", {}, fmtInt(nRun)), " download processes are running; ",
       el("b", {}, fmtInt(byStatus("Live"))), " live pollers keep growing the archive.");
   } else {
     $("#lede").textContent = s.scanning ? `First inventory scan in progress (${s.scan_progress}). Numbers appear when it finishes.` : "No inventory yet.";

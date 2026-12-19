@@ -168,3 +168,25 @@ def test_second_backfill_waits_for_the_first(tmp_path, monkeypatch):
         assert seen == []
     t.join(5)
     assert seen == ["b"]
+
+
+def test_waiting_jobs_are_not_reported_as_running(tmp_path, monkeypatch):
+    import json
+    import os
+    import time
+    from soca_fm.dashboard import collect
+    monkeypatch.setattr(common, "CACHE_DIR", tmp_path / "_cache")
+    monkeypatch.setattr(collect, "DATA_DIR", tmp_path)
+    seen = {}
+    with net.turn("a"):
+        t = _in_thread(lambda: net._locked("arso_turn", "b: queued, another ARSO job is working").__enter__())
+        time.sleep(0.5)
+        seen["queued"] = collect._waiting()[os.getpid()]
+    t.join(5)
+    assert seen["queued"]["state"] == "queued" and "another ARSO job" in seen["queued"]["why"]
+    assert collect._waiting() == {}                      # it got the turn: working again
+    monkeypatch.setattr(net.time, "sleep", lambda s: seen.update(asleep=collect._waiting()[os.getpid()]))
+    net.long_sleep(3600, "GIS down")
+    w = seen["asleep"]
+    assert w["state"] == "waiting" and w["why"] == "GIS down" and 3500 < w["until"] - w["since"] <= 3601
+    assert collect._waiting() == {} and json.dumps(w)

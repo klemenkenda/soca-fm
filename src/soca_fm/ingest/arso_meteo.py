@@ -187,7 +187,7 @@ class Pacer:
         if self.fails >= OUTAGE_AFTER:
             log.warning("WebMet: %d consecutive failures — backend down? pausing %d min",
                         self.fails, self.outage_min)
-            long_sleep(self.outage_min * 60)
+            long_sleep(self.outage_min * 60, "WebMet does not answer")
             self.outage_min = min(self.outage_min * 2, OUTAGE_PAUSE_MAX_MIN)
             self.fails = OUTAGE_AFTER - 1   # one more failure pauses again
         return self
@@ -254,7 +254,7 @@ def _run(args):
             break
         except Exception as e:
             log.warning("WebMet station list unavailable (%s); retrying in %d min", str(e)[:120], wait)
-            time.sleep(wait * 60)
+            long_sleep(wait * 60, "WebMet station list unavailable")
             wait = min(wait * 2, OUTAGE_PAUSE_MAX_MIN)
     if args.list_stations:
         print(st.to_string())
