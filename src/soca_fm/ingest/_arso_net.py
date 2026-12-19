@@ -73,7 +73,7 @@ def _locked(name: str = "arso_net", waiting: str = ""):
     """Exclusive lock over all processes; the OS releases it if the holder dies.
     ``waiting``: logged once if the lock is taken."""
     common.CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    reported = False
+    reported, job = False, waiting.split(":", 1)[0]
     with open(common.CACHE_DIR / f"{name}.lock", "a+b") as fh:
         while True:
             try:
@@ -92,6 +92,7 @@ def _locked(name: str = "arso_net", waiting: str = ""):
                     waiting, reported = "", True
                 time.sleep(1)
         if reported:
+            log.info("%s: its turn now, working", job)
             common.report_working()
         try:
             yield
