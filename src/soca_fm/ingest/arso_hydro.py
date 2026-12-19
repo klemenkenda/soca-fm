@@ -30,6 +30,8 @@ stations Station table: coords and flood thresholds of active stations from
          Also writes the coordinates into existing series metadata.
 
 Times on AMP pages are taken as CET (UTC+1, ARSO convention 'datum_cet').
+Politeness: --pause seconds (default 15) after every response, station-list lookups
+included; a run stops after MAX_FAILS consecutive failed stations (rerun to resume).
 License: "Vir: ARSO".
 """
 from __future__ import annotations
@@ -37,16 +39,18 @@ from __future__ import annotations
 import datetime as dt
 import io
 import logging
+import time
 import xml.etree.ElementTree as ET
 
 import pandas as pd
 from bs4 import BeautifulSoup
 
-from .common import (RateLimiter, already_done, get_session, mark_empty, save_frame, save_raw,
+from .common import (already_done, get_session, mark_empty, save_frame, save_raw,
                      write_series_meta)
 
 NAME = "arso_hydro"
 DOMAIN = "hydro"
+MAX_FAILS = 5   # consecutive failed stations: ARSO is down or refusing us, stop asking
 DESCRIPTION = "ARSO rivers/sea/groundwater: validated daily archive (1900s→2024) + hourly recent pages"
 AUTH = None
 PROVENANCE = dict(
@@ -367,7 +371,7 @@ def add_arguments(p):
     p.add_argument("--from-year", type=int, default=1900)
     p.add_argument("--to-year", type=int, default=dt.date.today().year)
     p.add_argument("--force", action="store_true")
-    p.add_argument("--pause", type=float, default=3.0, help="min seconds between requests to ARSO")
+    p.add_argument("--pause", type=float, default=15.0, help="seconds to wait after each response")
     p.add_argument("--wait-wfs", type=float, default=0, metavar="HOURS",
                    help="stations mode: retry every HOURS until ARSO's WFS answers, then update and exit")
 
@@ -398,10 +402,10 @@ def _station_table(sess, kinds, refresh=False) -> pd.DataFrame:
 
 
 def run(args):
-    sess, lim = get_session(), RateLimiter(args.pause)
+    sess = get_session(retries=0)   # failures are not retried at once: rerun to resume
+    sess.hooks["response"].append(lambda r, *a, **k: time.sleep(args.pause))
     kinds = args.kinds.split(",")
     if args.mode == "stations" and args.wait_wfs:
-        import time
         while True:
             try:
                 log.info("ARSO WFS answers: %d station layers", len(wfs_layers(sess)))
@@ -425,17 +429,23 @@ def run(args):
         st = st[st["sifra"].isin(args.stations.split(","))]
     log.info("%d stations (%s), mode=%s", len(st), ",".join(kinds), args.mode)
     stamp = dt.date.today().strftime("%Y%m%d")
+    fails = 0
     for _, s in st.iterrows():
         name = f"{args.mode}_{s['kind']}_{s['sifra']}" + ("" if args.mode == "archive" else f"_{stamp}")
         if already_done(NAME, name) and not args.force:
             continue
-        with lim:
-            try:
-                df = (fetch_archive(sess, s["kind"], s["sifra"], args.from_year, args.to_year)
-                      if args.mode == "archive" else fetch_recent(sess, s["kind"], s["sifra"]))
-            except Exception as e:
-                log.error("%s %s: %s", s["kind"], s["sifra"], e)
-                continue
+        try:
+            df = (fetch_archive(sess, s["kind"], s["sifra"], args.from_year, args.to_year)
+                  if args.mode == "archive" else fetch_recent(sess, s["kind"], s["sifra"]))
+            fails = 0
+        except Exception as e:
+            log.error("%s %s: %s", s["kind"], s["sifra"], e)
+            fails += 1
+            if fails >= MAX_FAILS:
+                log.error("%d stations failed in a row: stopping, rerun later to resume", fails)
+                break
+            time.sleep(args.pause)   # a dropped connection has no response to pace on
+            continue
         if df.empty:
             if args.mode == "archive":   # station listed but no archived values at all (e.g. 5400)
                 mark_empty(NAME, name)

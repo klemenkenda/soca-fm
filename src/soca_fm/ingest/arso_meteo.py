@@ -12,10 +12,12 @@ Payload is a JS object literal inside XML CDATA (``AcademaPUJS.set({...})``).
 Time keys = minutes since 1800-01-01 00:00 in FIXED CET (UTC+1, no DST).
 The backend times out after ~15 s (HTTP 502): chunk 10-min data by ≤1 month
 and daily data by ≤5 years, requests sequential. Lag ≈ 1 day.
-Politeness: one worker by default and a pause of --pause seconds (default 3) after
-every response; a 502 is retried at most twice. After OUTAGE_AFTER consecutive
-failures the run pauses OUTAGE_PAUSE_MIN minutes and tries again (the backend was
-down for a whole day on 2026-12-18), rather than walking through every station.
+Politeness: one worker by default and a pause of --pause seconds (default 15, so at
+most 4 requests a minute) after every response; a failed chunk is retried once, at the
+same pace. After OUTAGE_AFTER consecutive failures the run pauses OUTAGE_PAUSE_MIN
+minutes and sends one request; each further failure doubles the pause, up to
+OUTAGE_PAUSE_MAX_MIN (the backend was down most of 2026-12-18, and ARSO then stopped
+answering sentinel altogether), rather than walking through every station.
 A station-year with any failed chunk is neither saved nor marked empty, so the next
 run fetches it again: saved years are complete, empty markers mean "no data".
 License: free reuse with attribution "Vir: ARSO" (ZDMHOSS čl. 14).
@@ -63,7 +65,9 @@ DATASETS = {
     "monthly": ("monthlyData0", "101,105,106,108,110,136,137,129,133,140", "1,2,3", 35 * 365, "1948-01-01"),
 }
 OUTAGE_AFTER = 5          # consecutive failed requests that count as a backend outage
-OUTAGE_PAUSE_MIN = 15     # minutes to wait before trying again
+OUTAGE_PAUSE_MIN = 15     # minutes to wait before trying again; doubles while the outage lasts
+OUTAGE_PAUSE_MAX_MIN = 240
+ATTEMPTS = 2              # per chunk, each paced like any other request
 STATION_TYPES = {"1": "precipitation", "2": "climatological", "3": "main", "4": "automatic"}
 log = logging.getLogger(__name__)
 
@@ -168,24 +172,30 @@ def parse_data(obj: dict, dataset: str) -> pd.DataFrame:
 
 class Pacer:
     """Serialises requests, sleeps `pause` s after each response, and waits out outages:
-    after OUTAGE_AFTER consecutive failures every worker pauses OUTAGE_PAUSE_MIN minutes."""
+    after OUTAGE_AFTER consecutive failures every worker pauses OUTAGE_PAUSE_MIN minutes,
+    doubling up to OUTAGE_PAUSE_MAX_MIN until a request succeeds."""
 
     def __init__(self, pause: float):
         self.pause = pause
         self.fails = 0
+        self.outage_min = OUTAGE_PAUSE_MIN
         self.lock = threading.Lock()
 
     def __enter__(self):
         self.lock.acquire()
         if self.fails >= OUTAGE_AFTER:
             log.warning("WebMet: %d consecutive failures — backend down? pausing %d min",
-                        self.fails, OUTAGE_PAUSE_MIN)
-            time.sleep(OUTAGE_PAUSE_MIN * 60)
+                        self.fails, self.outage_min)
+            time.sleep(self.outage_min * 60)
+            self.outage_min = min(self.outage_min * 2, OUTAGE_PAUSE_MAX_MIN)
             self.fails = OUTAGE_AFTER - 1   # one more failure pauses again
         return self
 
     def __exit__(self, exc_type, *exc):
-        self.fails = self.fails + 1 if exc_type else 0
+        if exc_type:
+            self.fails += 1
+        else:
+            self.fails, self.outage_min = 0, OUTAGE_PAUSE_MIN
         time.sleep(self.pause)
         self.lock.release()
         return False
@@ -216,7 +226,7 @@ def add_arguments(p):
     p.add_argument("--chunk-days", type=int, default=None)
     p.add_argument("--workers", type=int, default=1,
                    help="parallel stations; requests stay serialised, so >1 only overlaps parsing")
-    p.add_argument("--pause", type=float, default=3.0, help="seconds to wait after each response")
+    p.add_argument("--pause", type=float, default=15.0, help="seconds to wait after each response")
     p.add_argument("--force", action="store_true")
     p.add_argument("--list-stations", action="store_true")
 
@@ -227,16 +237,18 @@ def run(args):
     types = args.station_types or types
     chunk = args.chunk_days or chunk
     start, end = parse_date(args.start or dstart), parse_date(args.end, yesterday())
-    sess = get_session(retries=2)
+    sess = get_session(retries=0)   # urllib3's own retries would bypass the pacer
     lim = Pacer(args.pause)
+    wait = OUTAGE_PAUSE_MIN
 
     while True:   # the station list comes from WebMet too: wait out an outage
         try:
             st = stations(sess, start, end, types)
             break
         except Exception as e:
-            log.warning("WebMet station list unavailable (%s); retrying in %d min", str(e)[:120], OUTAGE_PAUSE_MIN)
-            time.sleep(OUTAGE_PAUSE_MIN * 60)
+            log.warning("WebMet station list unavailable (%s); retrying in %d min", str(e)[:120], wait)
+            time.sleep(wait * 60)
+            wait = min(wait * 2, OUTAGE_PAUSE_MAX_MIN)
     if args.list_stations:
         print(st.to_string())
         return
@@ -256,10 +268,13 @@ def run(args):
             parts, failed, cur = [], 0, ys
             while cur <= ye:
                 nxt = min(cur + dt.timedelta(days=chunk - 1), ye)
-                try:
-                    obj, df = fetch(sess, lim, args.dataset, vars_, sid, cur, nxt)
-                except Exception as e:
-                    log.error("station %s %s..%s: %s", sid, cur, nxt, e)
+                for attempt in range(1, ATTEMPTS + 1):
+                    try:
+                        obj, df = fetch(sess, lim, args.dataset, vars_, sid, cur, nxt)
+                        break
+                    except Exception as e:
+                        log.error("station %s %s..%s (attempt %d/%d): %s", sid, cur, nxt, attempt, ATTEMPTS, e)
+                else:
                     df, obj = pd.DataFrame(), {}
                     failed += 1
                 if not df.empty:
