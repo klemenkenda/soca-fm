@@ -33,7 +33,7 @@ import xml.etree.ElementTree as ET
 
 import pandas as pd
 
-from ._arso_net import arso_session
+from ._arso_net import arso_session, turn
 from .common import record_retrieval, save_frame, save_raw, source_dir, write_series_meta
 
 NAME = "arso_live"
@@ -185,7 +185,8 @@ def add_arguments(p):
 def _snapshot(sess, feed: str, staged: bool) -> int:
     now = dt.datetime.now(dt.timezone.utc)
     stamp = now.strftime("%Y%m%dT%H%M")
-    r = sess.get(FEEDS[feed], timeout=120)
+    with turn(NAME):
+        r = sess.get(FEEDS[feed], timeout=120)
     r.raise_for_status()
     save_raw(gzip.compress(r.content) if staged else r.content, NAME,
              f"{feed}/{stamp[:8]}/{feed}_{stamp}.xml" + (".gz" if staged else ""))

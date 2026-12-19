@@ -106,3 +106,65 @@ def test_other_hosts_bypass_the_gate(gate):
     net.arso_session().get("https://download.geonames.org/export/dump/SI.zip")
     net.arso_session().get("https://evil-arso.gov.si/")
     assert not gate.slept and not (common.CACHE_DIR / "arso_net.json").exists()
+
+
+# --- one job at a time (real locks, real clock) ---------------------------- #
+def _in_thread(fn):
+    import threading
+    t = threading.Thread(target=fn, daemon=True)
+    t.start()
+    return t
+
+
+def test_only_one_job_has_the_turn(tmp_path, monkeypatch):
+    import time
+    monkeypatch.setattr(common, "CACHE_DIR", tmp_path)
+    seen = []
+
+    def feed():
+        with net.turn("feed"):
+            seen.append("feed")
+    with net.turn("backfill", yield_after=True):
+        t = _in_thread(feed)
+        time.sleep(1.5)
+        assert seen == []            # queued while the backfill works
+    with net.turn("backfill"):       # yield_after let the feed in first
+        assert seen == ["feed"]
+    t.join(5)
+
+
+def test_long_sleep_gives_the_turn_back_and_retakes_it(tmp_path, monkeypatch):
+    import time
+    monkeypatch.setattr(common, "CACHE_DIR", tmp_path)
+    seen = []
+
+    def feed():
+        with net.turn("feed"):
+            seen.append("feed")
+    with net.turn("backfill"):
+        t = _in_thread(feed)
+        time.sleep(0.2)
+        net.long_sleep(2.5)
+        assert seen == ["feed"]
+        t2 = _in_thread(feed)
+        time.sleep(1.5)
+        assert seen == ["feed"]      # the turn is ours again
+    t.join(5)
+    t2.join(5)
+    assert seen == ["feed", "feed"]
+
+
+def test_second_backfill_waits_for_the_first(tmp_path, monkeypatch):
+    import time
+    monkeypatch.setattr(common, "CACHE_DIR", tmp_path)
+    seen = []
+
+    def second():
+        with net.backfill("b"):
+            seen.append("b")
+    with net.backfill("a"):
+        t = _in_thread(second)
+        time.sleep(1.5)
+        assert seen == []
+    t.join(5)
+    assert seen == ["b"]

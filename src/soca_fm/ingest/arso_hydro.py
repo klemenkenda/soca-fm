@@ -45,7 +45,7 @@ import xml.etree.ElementTree as ET
 import pandas as pd
 from bs4 import BeautifulSoup
 
-from ._arso_net import arso_session
+from ._arso_net import arso_session, backfill, turn
 from .common import (already_done, mark_empty, save_frame, save_raw,
                      write_series_meta)
 
@@ -408,12 +408,20 @@ def run(args):
     if args.mode == "stations" and args.wait_wfs:
         while True:
             try:
-                log.info("ARSO WFS answers: %d station layers", len(wfs_layers(sess)))
+                with turn(NAME):
+                    n = len(wfs_layers(sess))
+                log.info("ARSO WFS answers: %d station layers", n)
                 break
             except Exception as e:
                 log.info("ARSO WFS still unavailable (%s); next try in %.1f h", e, args.wait_wfs)
                 time.sleep(args.wait_wfs * 3600)
-    st = _station_table(sess, kinds, refresh=(args.mode == "stations"))
+    with backfill(NAME):
+        _run(args, sess, kinds)
+
+
+def _run(args, sess, kinds):
+    with turn(NAME, yield_after=True):
+        st = _station_table(sess, kinds, refresh=(args.mode == "stations"))
     if args.mode == "stations":
         n = update_series_coords(st)
         have = st["lat"].notna()
@@ -435,8 +443,9 @@ def run(args):
         if already_done(NAME, name) and not args.force:
             continue
         try:
-            df = (fetch_archive(sess, s["kind"], s["sifra"], args.from_year, args.to_year)
-                  if args.mode == "archive" else fetch_recent(sess, s["kind"], s["sifra"]))
+            with turn(NAME, yield_after=True):
+                df = (fetch_archive(sess, s["kind"], s["sifra"], args.from_year, args.to_year)
+                      if args.mode == "archive" else fetch_recent(sess, s["kind"], s["sifra"]))
             fails = 0
         except Exception as e:
             log.error("%s %s: %s", s["kind"], s["sifra"], e)

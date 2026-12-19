@@ -2,6 +2,8 @@
 # (meteo, potresi, vode, gis.arso.gov.si) stopped answering sentinel.
 # All jobs run on sentinel and share one gate (src\soca_fm\ingest\_arso_net.py): one request
 # at a time, 20 s apart, a daily limit, and a fallback through an ssh tunnel to atena.
+# Only one job works at a time: backfills run one after another, and the small feeds take
+# their turn between two station-years of a running backfill.
 # Checks first that ARSO answers, directly or through atena (two requests).
 #   -Force   restart even if the check fails
 param([switch]$Force)

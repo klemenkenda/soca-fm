@@ -35,7 +35,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pandas as pd
 
-from ._arso_net import arso_session
+from ._arso_net import arso_session, backfill, long_sleep, turn
 from .common import (source_dir, already_done, mark_empty, parse_date,
                      save_frame, write_series_meta, yesterday)
 
@@ -187,7 +187,7 @@ class Pacer:
         if self.fails >= OUTAGE_AFTER:
             log.warning("WebMet: %d consecutive failures — backend down? pausing %d min",
                         self.fails, self.outage_min)
-            time.sleep(self.outage_min * 60)
+            long_sleep(self.outage_min * 60)
             self.outage_min = min(self.outage_min * 2, OUTAGE_PAUSE_MAX_MIN)
             self.fails = OUTAGE_AFTER - 1   # one more failure pauses again
         return self
@@ -233,6 +233,11 @@ def add_arguments(p):
 
 
 def run(args):
+    with backfill(NAME):
+        _run(args)
+
+
+def _run(args):
     group, vars_, types, chunk, dstart = DATASETS[args.dataset]
     vars_ = args.vars or vars_
     types = args.station_types or types
@@ -244,7 +249,8 @@ def run(args):
 
     while True:   # the station list comes from WebMet too: wait out an outage
         try:
-            st = stations(sess, start, end, types)
+            with turn(NAME):
+                st = stations(sess, start, end, types)
             break
         except Exception as e:
             log.warning("WebMet station list unavailable (%s); retrying in %d min", str(e)[:120], wait)
@@ -265,30 +271,31 @@ def run(args):
             name = f"{args.dataset}_{sid}_{year}"
             if already_done(NAME, name) and not args.force:
                 continue
-            ys, ye = max(start, dt.date(year, 1, 1)), min(end, dt.date(year, 12, 31))
-            parts, failed, cur = [], 0, ys
-            while cur <= ye:
-                nxt = min(cur + dt.timedelta(days=chunk - 1), ye)
-                for attempt in range(1, ATTEMPTS + 1):
-                    try:
-                        obj, df = fetch(sess, lim, args.dataset, vars_, sid, cur, nxt)
-                        break
-                    except Exception as e:
-                        log.error("station %s %s..%s (attempt %d/%d): %s", sid, cur, nxt, attempt, ATTEMPTS, e)
-                else:
-                    df, obj = pd.DataFrame(), {}
-                    failed += 1
-                if not df.empty:
-                    parts.append(df)
-                    for p in obj.get("params", {}).values():
-                        meta[f"arso:meteo:{args.dataset}:{sid}:{p['name']}"] = (p.get("unit"), p.get("l"), p.get("pid"))
-                cur = nxt + dt.timedelta(days=1)
-            if failed:   # incomplete: keep nothing, the next run refetches the whole year
-                log.warning("station %s %d: %d chunk(s) failed — year not saved, will retry", sid, year, failed)
-            elif parts:
-                save_frame(pd.concat(parts), NAME, name)
-            elif ye < yesterday() - dt.timedelta(days=30):
-                mark_empty(NAME, name)  # don't re-query closed years without data
+            with turn(NAME, yield_after=True):
+                ys, ye = max(start, dt.date(year, 1, 1)), min(end, dt.date(year, 12, 31))
+                parts, failed, cur = [], 0, ys
+                while cur <= ye:
+                    nxt = min(cur + dt.timedelta(days=chunk - 1), ye)
+                    for attempt in range(1, ATTEMPTS + 1):
+                        try:
+                            obj, df = fetch(sess, lim, args.dataset, vars_, sid, cur, nxt)
+                            break
+                        except Exception as e:
+                            log.error("station %s %s..%s (attempt %d/%d): %s", sid, cur, nxt, attempt, ATTEMPTS, e)
+                    else:
+                        df, obj = pd.DataFrame(), {}
+                        failed += 1
+                    if not df.empty:
+                        parts.append(df)
+                        for p in obj.get("params", {}).values():
+                            meta[f"arso:meteo:{args.dataset}:{sid}:{p['name']}"] = (p.get("unit"), p.get("l"), p.get("pid"))
+                    cur = nxt + dt.timedelta(days=1)
+                if failed:   # incomplete: keep nothing, the next run refetches the whole year
+                    log.warning("station %s %d: %d chunk(s) failed — year not saved, will retry", sid, year, failed)
+                elif parts:
+                    save_frame(pd.concat(parts), NAME, name)
+                elif ye < yesterday() - dt.timedelta(days=30):
+                    mark_empty(NAME, name)  # don't re-query closed years without data
         return row, meta
 
     with ThreadPoolExecutor(max_workers=args.workers) as ex:

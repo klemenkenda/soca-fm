@@ -15,6 +15,11 @@ machines still reach it. The ARSO modules therefore use ``arso_session()``, whic
   hours (or Retry-After, if longer), and STRIKES dropped connections in a row through atena
   pause it for DROPPED_H hours, so that atena is not blocked as well.
 
+Only one ARSO job works at a time and the others queue. ``backfill()`` is held for a
+whole backfill, so backfills run one after another; ``turn()`` is held for one unit of work
+(a station-year, a station, a feed snapshot), so the small feeds get in between the units of
+a backfill that takes weeks. Long sleeps give the turn back (``long_sleep``).
+
 While paused, ``wait=True`` sessions sleep and the others raise ArsoPaused.
 Settings: SOCA_FM_ATENA_HOST (default klemenk@atena.ijs.si; empty = no fallback), SOCA_FM_SSH.
 
@@ -48,6 +53,7 @@ REFUSED_H = 24
 DROPPED_H = 6
 STRIKES = 2
 TUNNEL_IDLE_S = 120
+TUNNEL_LIFE_S = 7200
 log = logging.getLogger("soca_fm.ingest.arso_net")
 
 
@@ -63,10 +69,11 @@ class TunnelError(requests.ConnectionError):
 # state shared between processes
 # --------------------------------------------------------------------------- #
 @contextlib.contextmanager
-def _locked():
-    """Exclusive lock over all processes; the OS releases it if the holder dies."""
+def _locked(name: str = "arso_net", waiting: str = ""):
+    """Exclusive lock over all processes; the OS releases it if the holder dies.
+    ``waiting``: logged once if the lock is taken."""
     common.CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    with open(common.CACHE_DIR / "arso_net.lock", "a+b") as fh:
+    with open(common.CACHE_DIR / f"{name}.lock", "a+b") as fh:
         while True:
             try:
                 if os.name == "nt":
@@ -78,6 +85,9 @@ def _locked():
                     fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 break
             except OSError:
+                if waiting:
+                    log.info(waiting)
+                    waiting = ""
                 time.sleep(1)
         try:
             yield
@@ -85,6 +95,52 @@ def _locked():
             if os.name == "nt":
                 fh.seek(0)
                 msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+
+
+_held = threading.local()      # .turn = (context manager, job) while this thread has the turn
+YIELD_S = 3                    # others poll every second: gives them the next turn
+
+
+def _take_turn(job: str) -> None:
+    cm = _locked("arso_turn", f"{job}: queued, another ARSO job is working")
+    cm.__enter__()
+    _held.turn = (cm, job)
+
+
+def _give_turn() -> None:
+    cm, _ = _held.turn
+    _held.turn = None
+    cm.__exit__(None, None, None)
+
+
+@contextlib.contextmanager
+def turn(job: str, yield_after: bool = False):
+    """Hold the single ARSO turn for one unit of work. ``yield_after``: backfills, which
+    would otherwise take the next turn before anyone waiting gets it."""
+    _take_turn(job)
+    try:
+        yield
+    finally:
+        _give_turn()
+        if yield_after:
+            time.sleep(YIELD_S)
+
+
+def backfill(job: str):
+    """Hold for a whole backfill: the next one starts when this one ends."""
+    return _locked("arso_backfill", f"{job}: queued behind another ARSO backfill")
+
+
+def long_sleep(seconds: float) -> None:
+    """Sleep without keeping the turn (outage and limit pauses)."""
+    held = getattr(_held, "turn", None)
+    if held:
+        _give_turn()
+    try:
+        time.sleep(seconds)
+    finally:
+        if held:
+            _take_turn(held[1])
 
 
 def _today() -> str:
@@ -126,12 +182,14 @@ def _hold(st: dict, budget: bool) -> tuple[float, str]:
 # tunnel
 # --------------------------------------------------------------------------- #
 class Tunnel:
-    """``ssh -D`` to atena, opened on demand, closed when idle. The remote command is ``cat``
-    on our stdin pipe, so the tunnel also ends if this process is killed."""
+    """``ssh -D`` to atena, opened on demand, closed when idle. The remote command is a
+    ``sleep``, so a tunnel orphaned by a killed process ends by itself. (Not ``cat`` on a
+    stdin pipe: Windows' ssh blocks on reading it and forwards nothing.)"""
 
     def __init__(self):
         self.proc: subprocess.Popen | None = None
         self.port = 0
+        self.born = 0.0
         self.timer: threading.Timer | None = None
         self.lock = threading.RLock()
 
@@ -140,6 +198,8 @@ class Tunnel:
             if self.timer:
                 self.timer.cancel()
                 self.timer = None
+            if self.proc and time.monotonic() - self.born > TUNNEL_LIFE_S / 2:
+                self.close()
             if self.proc is None or self.proc.poll() is not None:
                 self._start()
             url = f"socks5h://127.0.0.1:{self.port}"   # h: names are resolved on atena
@@ -151,14 +211,15 @@ class Tunnel:
             self.port = s.getsockname()[1]
         cmd = [SSH, "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=20",
                "-o", "ExitOnForwardFailure=yes", "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3",
-               "-D", f"127.0.0.1:{self.port}", HOST, "cat"]
+               "-D", f"127.0.0.1:{self.port}", HOST, f"sleep {TUNNEL_LIFE_S}"]
         try:
-            self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+            self.proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                          stderr=subprocess.DEVNULL,
                                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except OSError as e:
             raise TunnelError(f"cannot run {SSH}: {e}") from e
-        end = time.monotonic() + 30
+        self.born = time.monotonic()
+        end = self.born + 30
         while time.monotonic() < end and self.proc.poll() is None:
             try:
                 socket.create_connection(("127.0.0.1", self.port), timeout=1).close()
@@ -181,8 +242,6 @@ class Tunnel:
     def close(self) -> None:
         with self.lock:
             if self.proc is not None:
-                with contextlib.suppress(OSError):
-                    self.proc.stdin.close()
                 if self.proc.poll() is None:
                     self.proc.terminate()
                 self.proc = None
@@ -224,7 +283,7 @@ class ArsoSession(requests.Session):
             if not self.wait:
                 raise ArsoPaused(f"ARSO requests paused for another {hold / 3600:.1f} h: {why}")
             log.warning("ARSO requests on hold for %.1f h: %s", hold / 3600, why)
-            time.sleep(min(hold, 3600))
+            long_sleep(min(hold, 3600))
 
     def _send(self, st, host, method, url, kw) -> requests.Response:
         via = bool(HOST) and st["via"].get(host, 0) > time.time()
@@ -278,7 +337,8 @@ def main() -> int:
     for url in ("https://potresi.arso.gov.si/sc/potresi/public",
                 "https://meteo.arso.gov.si/webmet/archive/locations.xml?d1=2024-01-01&d2=2024-01-02&type=3&lang=si"):
         try:
-            code = s.get(url, timeout=90).status_code
+            with turn("access check"):
+                code = s.get(url, timeout=90).status_code
         except requests.RequestException as e:
             code = f"{type(e).__name__}: {e}"
         host = urlsplit(url).hostname
