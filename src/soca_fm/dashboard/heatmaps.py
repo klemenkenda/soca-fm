@@ -1,13 +1,14 @@
 """Heatmaps for the sensor map. One entry in HEATMAPS = one more choice on the page.
 
-Every heatmap, whatever it shows, is delivered as a grid of 0..255 colour steps plus the
-scale that gives them meaning, so the page has one way of drawing and needs no change when
-a heatmap is added. Two kinds look and mean different things:
+Every heatmap, whatever it shows, is delivered as 0..255 colour steps (a grid, or stretches
+of road) plus the scale that gives them meaning, so the page needs no change when a heatmap is
+added. Three kinds look and mean different things:
 
   density   how many events happened around a place (earthquakes, accidents): adds up,
             fades out to nothing where there are none
   field     a quantity that has a value everywhere (temperature, PM10): must be
             interpolated or taken from a model, never summed; no data = transparent
+  lines     a value per stretch of road, drawn on the road itself
 
 The page shows one heatmap at a time: two colour scales on top of each other are unreadable.
 
@@ -17,21 +18,18 @@ but not, say, the current air temperature.
 """
 from __future__ import annotations
 
-import base64
-import math
 import threading
 import time
 from dataclasses import dataclass
 from typing import Callable
 
-import numpy as np
 import pandas as pd
 
 from ..ingest.common import DATA_DIR
+from . import heatmap_sources as src
+from .grids import PERIODS, _merc, _unmerc, density_grid, encode, since   # noqa: F401
 
 RAW = DATA_DIR / "raw"
-PERIODS = {"week": ("Week", 7), "month": ("Month", 30), "year": ("Year", 365), "all": ("All", None)}
-EARTH = 6378137.0
 
 
 @dataclass(frozen=True)
@@ -39,69 +37,19 @@ class Heatmap:
     id: str
     label: str
     group: str                     # heading in the chooser once there are several
-    kind: str                      # density | field
+    kind: str                      # density | field | lines
     build: Callable[[str, pd.Timestamp], dict]
     attribution: str
     note: str = ""
     periods: tuple[str, ...] = ("week", "month", "year", "all")
     default: str = "month"
+    ramp: str = "heat"             # colours, see RAMPS in static/sensors/heatmaps.js
+    ready: Callable[[], bool] = lambda: True   # False: not offered (its data is not there yet)
 
     def meta(self) -> dict:
         return {"id": self.id, "label": self.label, "group": self.group, "kind": self.kind,
-                "attribution": self.attribution, "note": self.note, "default": self.default,
+                "ramp": self.ramp, "attribution": self.attribution, "note": self.note, "default": self.default,
                 "periods": [{"id": p, "label": PERIODS[p][0]} for p in self.periods]}
-
-
-# ------------------------------------------------------------------ grids
-def _merc(lat):
-    return EARTH * np.log(np.tan(np.pi / 4 + np.radians(lat) / 2))
-
-
-def _unmerc(y):
-    return math.degrees(2 * math.atan(math.exp(y / EARTH)) - math.pi / 2)
-
-
-def encode(v: np.ndarray, vmax: float, scale: str = "linear", vmin: float = 0.0) -> str:
-    """Values -> base64 bytes, row by row from the north-west: 0 = nothing / no data, 1..255 = vmin..vmax."""
-    t = np.clip((v - vmin) / ((vmax - vmin) or 1.0), 0, 1)
-    if scale == "sqrt":
-        t = np.sqrt(t)
-    b = np.where(np.isfinite(v), 1 + np.round(np.nan_to_num(t) * 254), 0).astype(np.uint8)
-    return base64.b64encode(b.tobytes()).decode()
-
-
-def density_grid(lat, lon, box, sigma_km: float = 5.0, cell_km: float = 1.5) -> dict:
-    """Events per 100 km2, smoothed with a Gaussian of ``sigma_km``.
-
-    ``box`` = (lat_min, lon_min, lat_max, lon_max) of the data. Rows are evenly spaced in web
-    Mercator, like the map, so the stretched picture stays in place. The square root scale
-    keeps single events visible next to a place with hundreds."""
-    s, w, n, e = box
-    shrink = math.cos(math.radians((s + n) / 2))     # ground km per Mercator km at this latitude
-    cell = cell_km * 1000 / shrink
-    pad = 3 * sigma_km * 1000 / shrink               # room for blobs at the edge of the data
-    x0, x1 = math.radians(w) * EARTH - pad, math.radians(e) * EARTH + pad
-    y0, y1 = float(_merc(s)) - pad, float(_merc(n)) + pad
-    nx, ny = math.ceil((x1 - x0) / cell), math.ceil((y1 - y0) / cell)
-    x1, y0 = x0 + nx * cell, y1 - ny * cell
-    x = np.radians(np.asarray(lon, float)) * EARTH
-    y = _merc(np.asarray(lat, float))
-    h, _, _ = np.histogram2d(y1 - y, x - x0, bins=(ny, nx), range=((0, ny * cell), (0, nx * cell)))
-    r = math.ceil(3 * sigma_km / cell_km)
-    k = np.exp(-0.5 * (np.arange(-r, r + 1) * cell_km / sigma_km) ** 2)
-    k /= k.sum()
-    h = np.apply_along_axis(np.convolve, 0, h, k, mode="same")
-    h = np.apply_along_axis(np.convolve, 1, h, k, mode="same")
-    h *= 100 / cell_km ** 2
-    vmax = float(h.max())
-    return {"bounds": [[_unmerc(y0), math.degrees(x0 / EARTH)], [_unmerc(y1), math.degrees(x1 / EARTH)]],
-            "nx": nx, "ny": ny, "min": 0.0, "max": vmax, "scale": "sqrt",
-            "values": encode(np.where(h > vmax * 1e-4, h, np.nan), vmax, "sqrt")}
-
-
-def since(period: str, now: pd.Timestamp) -> pd.Timestamp | None:
-    days = PERIODS[period][1]
-    return None if days is None else now - pd.Timedelta(days=days)
 
 
 # ------------------------------------------------------------------ earthquakes
@@ -165,27 +113,52 @@ HEATMAPS = {h.id: h for h in [
             attribution='Lightning: contains modified <a href="https://www.eumetsat.int">EUMETSAT</a> Meteosat data',
             note="Flashes seen by satellite, in clouds and to the ground together. Positions are good to "
                  "several kilometres."),
+    Heatmap("accidents", "Traffic accidents", "Roads", "density", src.accidents, periods=("years3", "all"), default="years3",
+            attribution=src.POLICE, ready=src.has_accidents,
+            note="Accidents recorded by the police, by place. Busy roads and towns have more accidents because "
+                 "they have more traffic: this is not the risk per driver."),
+    Heatmap("accidents_serious", "Serious and fatal accidents", "Roads", "density", src.accidents_serious,
+            periods=("years3", "all"), default="years3", attribution=src.POLICE, ready=src.has_accidents,
+            note="Accidents in which someone was killed or seriously injured."),
+    Heatmap("jams", "Slow traffic", "Roads", "lines", src.jams, periods=("now", "day", "week"), default="now",
+            attribution=src.NAP, ready=src.has_jams,
+            note="Stretches where driving takes at least twice as long as on an empty road, from vehicle data. "
+                 "Includes waiting at traffic lights."),
+    Heatmap("temperature", "Air temperature", "Weather and air", "field", src.temperature, periods=("now",), default="now",
+            ramp="temperature", attribution=f"{src.ARSO}, {src.NAP}, {src.SLOCLIM}", ready=src.has_climate,
+            note="Estimated between stations: the usual temperature of the month at each place, shifted by how "
+                 "much warmer or colder the nearby stations are now. Cold air in valleys can be missed."),
+    Heatmap("pm10", "PM10 particles", "Weather and air", "field", src.pm10, periods=("day", "week"), default="day",
+            attribution=src.ARSO, ready=src.has_climate,
+            note="Only within 10 km of a measuring station; elsewhere there is nothing to base a value on. "
+                 "Unchecked hourly data."),
+    Heatmap("rain_climate", "Yearly precipitation", "Climate", "field", src.rain_climate, periods=src.CLIMATE,
+            default="1991_2020", ramp="rain", attribution=src.SLOCLIM, ready=src.has_climate,
+            note="Average per year. The colours mean the same in all three periods."),
+    Heatmap("temperature_climate", "Mean temperature", "Climate", "field", src.temperature_climate, periods=src.CLIMATE,
+            default="1991_2020", ramp="temperature", attribution=src.SLOCLIM, ready=src.has_climate,
+            note="Average of the daily highs and lows. The colours mean the same in all three periods."),
 ]}
 
 # ------------------------------------------------------------------ API
 KEEP_S = 600
 _cache: dict[tuple[str, str], tuple[float, dict]] = {}
-_lock = threading.Lock()
+_locks = {k: threading.Lock() for k in HEATMAPS}   # a slow one does not hold up the others
 
 
 def listing() -> list[dict]:
-    return [h.meta() for h in HEATMAPS.values()]
+    return [h.meta() for h in HEATMAPS.values() if h.ready()]
 
 
 def grid(hid: str, period: str | None = None) -> dict | None:
     """The grid of one heatmap and period (kept for 10 minutes); None if there is no such choice."""
     h = HEATMAPS.get(hid)
     period = period or (h.default if h else None)
-    if h is None or period not in h.periods:
+    if h is None or period not in h.periods or not h.ready():
         return None
-    with _lock:
+    with _locks[hid]:
         hit = _cache.get((hid, period))
         if hit is None or time.time() - hit[0] > KEEP_S:
-            hit = (time.time(), {"id": hid, "period": period, "kind": h.kind, **h.build(period, pd.Timestamp.now("UTC"))})
+            hit = (time.time(), {"id": hid, "period": period, "kind": h.kind, "ramp": h.ramp, **h.build(period, pd.Timestamp.now("UTC"))})
             _cache[(hid, period)] = hit
     return hit[1]

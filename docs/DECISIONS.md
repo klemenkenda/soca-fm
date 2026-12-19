@@ -262,3 +262,15 @@ None of these blocks research use, but each must be settled before the corpus, o
 **Alternatives.** One Windows task per source (no view of feeds, no shared queue for downloads); a workflow system such as Airflow or Prefect (a server and database to maintain for about 20 jobs).
 
 **Tested on 2026-12-19.** Killed poller: back after 7 s. Supervisor, pollers and web site killed: all back after 133 s, started by the Windows task alone. A real reboot of sentinel has not been tested.
+
+## D-024: Heatmaps on the sensor map (2026-12-19)
+
+**Decision.** The left column of the sensor map offers one heatmap at a time. `dashboard/heatmaps.py` is the only list; the page draws whatever it contains. Three kinds: `density` (events, summed), `field` (a value everywhere, never summed) and `lines` (a value per stretch of road).
+
+- **Slow traffic.** The NAP vehicle data lists only stretches that take at least twice the free-flow time. "Now" shows the speed there; "24 h" and "Week" show how often a stretch was listed. Stretches listed in 75 % of the checks or more are left out, because their free-flow time must be wrong.
+- **Accidents.** Police files since 2009, one count per accident, only day, severity and place are kept. Coordinates are converted from D48/GK without a library; the median difference to 1,553 traffic counters published in both systems is 0.14 m. November and December 2025 are missing in the police file.
+- **Air temperature.** Station differences from the monthly normal (SLOCLIM 1991–2020) are interpolated and added back to the normal, so height is taken into account. Stations more than 7 °C off their neighbours are dropped.
+- **PM10.** Shown only within 10 km of a station; 22 stations do not support a map of the whole country.
+- **Climate.** Precipitation and temperature for three periods share one colour scale, so they can be compared.
+
+**One-off inputs.** `python -m soca_fm.dashboard.climate_grids` and `python -m soca_fm.dashboard.road_segments <file>` write to `data/dashboard/heatmaps/`. Heatmaps whose input is missing are not offered.
