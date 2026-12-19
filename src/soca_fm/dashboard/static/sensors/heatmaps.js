@@ -36,7 +36,7 @@ function heatGrid(g, attribution) {
 }
 
 const LINE_BINS = 16;   // one polyline object per colour: thousands of stretches stay quick to draw
-const lineWeight = () => Math.max(2.5, Math.min(7, map.getZoom() - 6));
+const lineWeight = () => Math.max(2.5, Math.min(7, map.getZoom() - 6)) + (Heat.grid?.bold || 0);   // bold: a few single events
 const lineCanvas = L.canvas({ pane: "heat", padding: 0.3 });   // one for all: Leaflet keeps a canvas after its lines are gone
 function heatLines(g, attribution) {
   const bins = new Map();
@@ -56,7 +56,7 @@ map.on("zoomend", () => Heat.overlay?.setStyle?.({ weight: lineWeight() }));
 function drawHeat() {
   if (Heat.overlay) { map.removeLayer(Heat.overlay); Heat.overlay = null; }
   const g = Heat.grid, m = heatMeta();
-  if (g && m) Heat.overlay = (g.lines ? heatLines : heatGrid)(g, m.attribution).addTo(map);
+  if (g && m) Heat.overlay = (g.lines ? heatLines : heatGrid)(g, g.attribution || m.attribution).addTo(map);
 }
 
 function heatDetails(m, msg) {   // periods, colour scale and notes of the chosen heatmap, under its name
@@ -83,7 +83,7 @@ function heatDetails(m, msg) {   // periods, colour scale and notes of the chose
     box.append(bar, lab, el("div", { class: "heat-unit" }, g.unit));
   }
   if (g.updated) box.append(el("div", { class: "heat-unit" }, "Updated " + ago(new Date(g.updated * 1000).toISOString())));
-  if (m.note) box.append(el("div", { class: "heat-note" }, m.note));
+  if (g.note || m.note) box.append(el("div", { class: "heat-note" }, g.note || m.note));
   return box;
 }
 

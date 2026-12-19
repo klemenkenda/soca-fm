@@ -179,3 +179,23 @@ def test_accidents_are_on_the_road(roads, tmp_path):
     assert len(g["lines"]) == 1 and g["lines"][0][2] == 1430000
     assert S.accidents_serious("years3", None)["n"] == 1
     assert set(pd.read_parquet(tmp_path / "cache" / "accidents_roads.parquet")) == {"day", "serious", "lat", "lon", "road"}
+
+
+def test_recent_accidents_come_from_the_road_operators(roads, tmp_path):
+    rec = ('<situationRecord xsi:type="{}" id="{}"><v><overallStartTime>{}</overallStartTime></v>'
+           '<p><latitude>{}</latitude><longitude>{}</longitude></p></situationRecord>')
+    acc = [rec.format("Accident", "a", "2026-12-19T10:00:00.001Z", 46.00025, 14.3),
+           rec.format("Accident", "b", "2026-12-17T10:00:00Z", 45.5, 15.0),       # no road near: drawn where it is
+           rec.format("MaintenanceWorks", "c", "2026-12-19T10:00:00Z", 46.0, 14.3)]
+    for stamp, rs in {"20261217T101500": acc[1:2], "20261219T101500": acc, "20261219T103000": acc[:1]}.items():
+        d = tmp_path / "raw" / "nap" / "files" / stamp[:8]
+        d.mkdir(parents=True, exist_ok=True)
+        (d / f"events_{stamp}.gz").write_bytes(gzip.compress(
+            ('<S xmlns="http://datex2.eu/schema/3/situation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+             + "".join(rs) + "</S>").encode()))
+    now = pd.Timestamp("2026-12-19T16:00", tz="UTC")
+    day, week = S.accidents("day", now), S.accidents("week", now)
+    assert day["n"] == 1 and day["lines"][0][0] == pytest.approx(64.5, abs=1) and day["lines"][0][2] == 1430000
+    assert week["n"] == 2 and week["lines"][0][1:3] == [4550000, 1500000] and "since 17 Dec 2026" in week["summary"]
+    assert week["updated"] == pd.Timestamp("2026-12-19T10:30", tz="UTC").timestamp()
+    assert S.accidents("day", now + pd.Timedelta(days=30))["lines"] == []

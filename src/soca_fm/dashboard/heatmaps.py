@@ -114,7 +114,7 @@ HEATMAPS = {h.id: h for h in [
             attribution='Lightning: contains modified <a href="https://www.eumetsat.int">EUMETSAT</a> Meteosat data',
             note="Flashes seen by satellite, in clouds and to the ground together. Positions are good to "
                  "several kilometres."),
-    Heatmap("accidents", "Traffic accidents", "Roads", "lines", src.accidents, periods=("years3", "all"), default="years3",
+    Heatmap("accidents", "Traffic accidents", "Roads", "lines", src.accidents, periods=("day", "week", "years3", "all"), default="years3",
             attribution=src.POLICE, ready=src.has_accidents,
             note="Accidents recorded by the police, counted along the road. Busy roads and towns have more accidents because "
                  "they have more traffic: this is not the risk per driver."),

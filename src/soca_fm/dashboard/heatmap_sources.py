@@ -1,10 +1,12 @@
 """Where the heatmaps of the sensor map get their numbers (the list itself is in heatmaps.py)."""
 from __future__ import annotations
 
+import gzip
 import io
 import json
 import threading
 import zipfile
+from xml.etree import ElementTree
 from functools import lru_cache
 
 import numpy as np
@@ -143,8 +145,56 @@ def _accident_roads(period: str, serious: bool) -> dict:
             "unit": "accidents per km of road and year", "updated": None}
 
 
+@lru_cache(maxsize=2000)
+def _reported(path) -> tuple:
+    """(id, start, lat, lon) of the accidents in one stored poll of NAP's events."""
+    body = gzip.decompress(path.read_bytes())
+    if b'"Accident"' not in body:
+        return ()
+    out = []
+    for r in ElementTree.fromstring(body).iterfind(".//{*}situationRecord"):
+        if r.get("{http://www.w3.org/2001/XMLSchema-instance}type") != "Accident":
+            continue
+        t, lat, lon = (r.findtext(".//{*}" + k) for k in ("overallStartTime", "latitude", "longitude"))
+        if t and lat and lon:
+            out.append((r.get("id"), pd.Timestamp(t), float(lat), float(lon)))
+    return tuple(out)
+
+
+def _accidents_reported(period: str, now: pd.Timestamp) -> dict:
+    """The police publish months later, so the last days come from the road operators' reports on NAP.
+    These are few: each is drawn by itself, coloured by its age."""
+    start = since(period, now)
+    root = RAW / "nap" / "files"
+    days = sorted(d for d in root.glob("2*") if d.name >= f"{start:%Y%m%d}")
+    files = sorted(f for d in days for f in d.glob("events_2*.gz"))
+    found = {}
+    for f in files:
+        for i, t, lat, lon in _reported(f):
+            if start <= t <= now:
+                found[i] = (t, lat, lon)                        # a later poll corrects an earlier one
+    ev = sorted(found.values())                                 # newest last = on top
+    net, hours = road_net(), 24 if period == "day" else 168
+    near = net.nearest(np.array([e[1] for e in ev], float), np.array([e[2] for e in ev], float), NEAR_M)
+    lines = []
+    for (t, lat, lon), k in zip(ev, near):
+        xy = net.xy[net.start[k]:net.stop[k]] if k >= 0 else np.array([[lat, lon], [lat + 1e-4, lon]])
+        age = (now - t).total_seconds() / 3600
+        lines.append([1 + round(age / hours * 254), *np.round(xy * 1e5).astype(int).ravel().tolist()])
+    text = f"{len(ev)} accident{'' if len(ev) == 1 else 's'} reported by the road operators"
+    stamps = [pd.to_datetime(f.name.split("_")[-1][:15], format="%Y%m%dT%H%M%S", utc=True) for f in (files[:1] + files[-1:])]
+    if stamps and stamps[0] > start + pd.Timedelta(hours=1):
+        text += f" since {stamps[0].day} {stamps[0]:%b %Y}, when collection began"
+    return {"lines": lines, "min": 0, "max": 24 if period == "day" else 7, "scale": "linear", "ramp": "speed", "bold": 7,
+            "n": len(ev), "summary": text, "unit": "hours ago" if period == "day" else "days ago",
+            "attribution": NAP.replace("Roads", "Accidents"),
+            "note": "Accidents that the road operators announced on NAP, mostly on motorways and main roads. Many smaller "
+                    "ones are missing, so the number cannot be compared with the police figures of the longer periods.",
+            "updated": stamps[-1].timestamp() if stamps else None}
+
+
 def accidents(period: str, now: pd.Timestamp) -> dict:
-    return _accident_roads(period, False)
+    return _accidents_reported(period, now) if period in ("day", "week") else _accident_roads(period, False)
 
 
 def accidents_serious(period: str, now: pd.Timestamp) -> dict:
