@@ -128,15 +128,9 @@ class Supervisor:
                 return pid
         return None
 
-    def lane_by_hand(self, key: str) -> bool:
-        """A bulk lane started by hand is still working through its commands."""
-        prof, lane = key.split(":")
-        for _, cl in self.rows:
-            if f"soca_fm.ingest bulk --profile {prof}" in cl:
-                named = cl.split("--lanes ", 1)
-                if len(named) == 1 or lane in named[1].split()[0].split(","):
-                    return True
-        return False
+    def lane_by_hand(self, cmds: list[str]) -> bool:
+        """A bulk lane started by hand is still working: its process carries the list of commands (bulk.py)."""
+        return any("### exit" in cl and f"'{c}'" in cl for _, cl in self.rows for c in cmds)
 
     def start(self, job: str, args: str) -> None:
         """Start a job in its own process group, writing to data/logs/<job>.log."""
@@ -279,7 +273,7 @@ class Supervisor:
         paused, known = (C.CONTROL / "pause-downloads").exists(), set()
         for key, cmds in lanes().items():
             self.look()
-            busy = self.lane_by_hand(key)
+            busy = self.lane_by_hand(cmds)
             todo = []
             for c in cmds:
                 known.add(c)
