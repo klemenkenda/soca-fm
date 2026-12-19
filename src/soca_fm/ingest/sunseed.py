@@ -1,25 +1,53 @@
-"""SUNSEED smart meters (western Slovenia, 2016-04 → 2017-04) and Dark Sky weather for Nova Gorica. Local files.
+"""Elektro Primorska load data from the SUNSEED project archive, and Dark Sky weather. Local files.
 
-EU FP7 project SUNSEED (619437). There is no public download: the importer reads the
-copy on sentinel (``--src`` or SUNSEED_DIR):
+EU FP7 project SUNSEED (619437, 2014-02 → 2017-04). The distribution company Elektro Primorska
+owns the load data (stated by K. Kenda, 2026-12-19). There is no public download and no
+documentation with the files: the importer reads the copies on sentinel, and what is written
+below was derived from the data. Two load data sets:
 
-  smartmeters/N<k>.json   419 meters, one JSON list per meter
+1. ``meters``: 419 smart meters, 2016-04-06 → 2017-04-05 (``--src`` or SUNSEED_DIR)
+   Koper 228, Kromberk / Nova Gorica (Meblo industrial zone) 80, Razdrto 70, place not given 41.
+   Most likely part of the SUNSEED field trial: the dates cover the project's last year, and
+   the project plan lists a "Feeder Meblo" with about 70 measurement points (about 900 in all).
+
+   smartmeters/N<k>.json   one JSON list per meter
         stamp     Unix time (UTC), END of the metering interval
         pc, pg    active energy consumed / generated in the interval, Wh
         qc, qg    reactive energy consumed / generated in the interval, varh
         v1-3, i1-3  phase voltage (V) and current (A) as read at the meter
-  weather/data.json       one Dark Sky "time machine" answer per line (US units)
+   * energy unit: pc / (3-phase V·I) = 0.25 for directly connected meters, i.e. Wh per 15 min
+     (27 meters report hourly: Wh per hour). For meters behind instrument transformers V and I
+     are secondary-side values (59 V, or currents far too small for the energy), kept as read.
+   * clock: the solar plants' generation is centred on 11.2 UTC, as expected for UTC
+     interval-end stamps at 13.7° E (solar noon 11.1 UTC).
 
-Checked on the data (2026-12-19):
-* energy unit: pc / (3-phase V·I) = 0.25 for directly connected meters, i.e. Wh per 15 min
-  (27 meters report hourly: Wh per hour). For meters behind instrument transformers V and I are
-  secondary-side values (59 V, or currents far too small for the energy); they are kept as read.
-* clock: the solar plants' generation is centred on 11.2 UTC, as expected for UTC
-  interval-end stamps at 13.7° E (solar noon 11.1 UTC).
+2. ``history``: 30 load columns, 15 min, 2011-02-08 → 2015-02-01 (``--history-src`` or
+   SUNSEED_HISTORY), in lotOfFeatures.csv, the feature table of the "Sunseed Learning Curves"
+   notebook (Sensors 2019 paper). Most likely earlier Elektro Primorska data used before the trial.
+   * place: near Nova Gorica, exact site unknown. The weather columns are ARSO Bilje (daily
+     extremes differ by 0.25-0.30 °C; next station >= 1.4 °C), and load drops on
+     Slovenian-only holidays (8 Feb, 27 Apr, 25 Jun), not on Italian ones.
+   * clock: loads are in CET all year (UTC+1, no summer time): daily profiles jump by one hour
+     at every clock change and run 60 min ahead of similar meters of set 1 in UTC. The weather
+     columns are in local time instead; they are ARSO's and not imported. Whether a stamp marks
+     the start or the end of the interval is unknown.
+   * unit: not stated; kW is plausible (totals up to 1.5 MW) but NOT confirmed.
+   * structure: a metering tree (TREE below; parent = sum of children). Four columns copy another
+     one and are skipped (COPIES), which leaves 26 meters. Lag and rolling columns are skipped.
+   * zeros: leading zeros (meter not yet reporting) are dropped; runs of zeros of 30 days or more,
+     e.g. six meters 2011-10-22 → 2012-01-25, get quality_flag="suspect". Parents contain their
+     children's zeros. The table has no empty cells, so shorter gaps may have been filled.
+   * the total roughly triples from 2012 to 2013, partly because more meters report.
+   * no link to set 1: its numbers occur in none of the 419 node names, and weekly profiles
+     give no clear match.
+
+3. ``weather``: weather/data.json, one Dark Sky "time machine" answer per line (US units),
+   hourly 2014-01 → 2017-10 for Nova Gorica (45.9547 N, 13.6648 E), interpolated from weather
+   stations. Daily maxima are 2.6 °C below ARSO Bilje (r = 0.993): prefer ARSO where possible.
 
 Privacy: the original node names hold customer names and meter serial numbers. Series carry a
-neutral id (the file number), the area or transformer station and the kind of connection only;
-the original names go to ``<DATA_DIR>/private/sunseed_nodes.csv``, which no dashboard serves.
+neutral id (file number or column position), the area or transformer station and the kind of
+connection only; the original names go to ``<DATA_DIR>/private/``, which no dashboard serves.
 Positions are the settlement's, not the meter's (``coord_source`` says so).
 """
 from __future__ import annotations
@@ -36,24 +64,35 @@ from .common import DATA_DIR, already_done, save_frame, write_series_meta
 
 NAME = "sunseed"
 DOMAIN = "energy"
-DESCRIPTION = "SUNSEED: 419 smart meters (Kromberk, Koper, Razdrto; 15-min, 2016-17) + Dark Sky weather Nova Gorica"
+DESCRIPTION = "Elektro Primorska load (SUNSEED): 419 smart meters 2016-17, 26 meters 2011-15; weather Nova Gorica"
 AUTH = None
 PROVENANCE = dict(
-    publisher="SUNSEED project consortium (EU FP7 grant 619437); weather: Dark Sky (Apple), API closed in 2023",
+    publisher="Elektro Primorska d.d. (load data), via the SUNSEED project (EU FP7 grant 619437); "
+              "weather: Dark Sky (Apple), API closed in 2023",
     landing="https://cordis.europa.eu/project/id/619437",
     endpoints=["local copy on sentinel (project archive, not public)"],
     licence="no licence text with the data; publication on the dashboard approved by K. Kenda (2026-12-19)",
     licence_url="https://cordis.europa.eu/project/id/619437",
-    attribution="SUNSEED project (EU FP7 619437); weather powered by Dark Sky",
-    notes="Project attribution inferred from places and from the project's weather script; no file names the project. "
-          "Customer names and meter serials are kept out of the series.",
-    watch=["no licence stated: clear with the project partners before redistributing the data set",
+    attribution="Elektro Primorska and the SUNSEED project (EU FP7 619437); weather powered by Dark Sky",
+    notes="Owner stated by K. Kenda. Meters 2016-17: most likely the SUNSEED field trial (inferred from dates, places "
+          "and the project plan). Load 2011-15: one site near Nova Gorica, unit (probably kW) not confirmed. "
+          "Customer names and meter serials are kept out of the series. Details: D-022.",
+    watch=["no licence stated: clear with Elektro Primorska before redistributing the load data",
            "Dark Sky terms restricted redistribution of API data: check before redistributing the weather series"],
     checked="2026-12-19",
 )
 
 DEFAULT_SRC = r"E:\Users\Klemen\ijs\structured\data"
+DEFAULT_HISTORY = (r"E:\Users\Klemen\AI Lab Dropbox\Klemen Kenda\MPS\Papers\Archive - Papers\Sensors 2019"
+                   r"\notebooks\data\lotOfFeatures.csv")
 PER_CHUNK = 40
+# history: meter number = position among the id columns of the file (1-30)
+COPIES = {11: 10, 15: 14, 20: 19, 23: 22}                      # column -> identical column that is kept
+TREE = {17: (18, 22), 18: (19, 26), 21: (7, 24, 25), 24: (28, 29), 26: (2, 5), 27: (4, 9), 29: (3, 12)}
+LONG_ZERO = 30 * 96                                            # 30 days of 15-min zeros -> suspect
+HISTORY_SITE = {"station_id": "history_nova_gorica", "station_name": "Elektro Primorska, site near Nova Gorica (2011–2015)",
+                "area": "Nova Gorica area", "lat": 45.9547, "lon": 13.6648,
+                "coord_source": "approximate (area inferred from the weather columns)"}
 ENERGY = {"pc": ("active_energy_consumed_wh", "Wh"), "pg": ("active_energy_generated_wh", "Wh"),
           "qc": ("reactive_energy_consumed_varh", "varh"), "qg": ("reactive_energy_generated_varh", "varh")}
 ELECTRIC = {**{f"v{k}": (f"voltage_l{k}_v", "V") for k in (1, 2, 3)},
@@ -78,8 +117,9 @@ log = logging.getLogger(__name__)
 
 
 def add_arguments(p):
-    p.add_argument("--what", default="meters,weather")
+    p.add_argument("--what", default="meters,history,weather")
     p.add_argument("--src", default=os.environ.get("SUNSEED_DIR", DEFAULT_SRC))
+    p.add_argument("--history-src", default=os.environ.get("SUNSEED_HISTORY", DEFAULT_HISTORY))
     p.add_argument("--force", action="store_true")
 
 
@@ -140,6 +180,32 @@ def parse_meter(records: list[dict], k: int) -> tuple[pd.DataFrame, list[dict]]:
     return pd.concat(frames, ignore_index=True), meta
 
 
+def parse_history(df: pd.DataFrame) -> tuple[pd.DataFrame, list[dict]]:
+    """Wide 2011-2015 table (first column = time in CET, id* columns = load) -> tidy frame + metadata."""
+    ts = pd.DatetimeIndex(pd.to_datetime(df.iloc[:, 0])).tz_localize("Etc/GMT-1").tz_convert("UTC")
+    cols = [c for c in df.columns if re.fullmatch(r"id\d+", c)]
+    frames, meta = [], []
+    for k, col in enumerate(cols, 1):
+        if k in COPIES:
+            continue
+        v = pd.Series(pd.to_numeric(df[col], errors="coerce").to_numpy())
+        run = v.groupby((v != v.shift()).cumsum()).transform("size")
+        s = pd.DataFrame({"timestamp": ts, "value": v, "quality_flag": None})
+        s.loc[(v == 0) & (run >= LONG_ZERO), "quality_flag"] = "suspect"
+        s = s[(v.fillna(0) != 0).cummax()].dropna(subset=["value"])   # drop leading zeros
+        if s.empty:
+            continue
+        sid = f"sunseed:history:{k}:active_power_kw"
+        s.insert(0, "series_id", sid)
+        frames.append(s)
+        meta.append({"series_id": sid, "domain": DOMAIN, "dataset": "load 2011–2015", **HISTORY_SITE, "meter": f"h{k}",
+                     "variable": "active_power_kw", "unit": "kW", "unit_note": "probable, not confirmed", "freq": "15min",
+                     "connection": "sum of other meters" if k in TREE else "meter",
+                     "sum_of": [f"h{c}" for c in TREE.get(k, ())],
+                     "label": f"meter h{k}, site near Nova Gorica"})
+    return pd.concat(frames, ignore_index=True), meta
+
+
 def parse_weather(lines) -> tuple[pd.DataFrame, list[dict]]:
     rows: dict[str, dict[int, float]] = {v[0]: {} for v in WEATHER.values()}
     for line in lines:
@@ -173,7 +239,7 @@ def _meter_files(src: Path) -> list[tuple[int, Path]]:
 
 def run(args):
     src, what = Path(args.src), set(args.what.split(","))
-    if not src.is_dir():
+    if what & {"meters", "weather"} and not src.is_dir():
         raise SystemExit(f"{src} not found: SUNSEED is a local archive, see --src")
     if "meters" in what:
         files, nodes = _meter_files(src), []
@@ -198,6 +264,18 @@ def run(args):
             if path.exists():
                 new = pd.concat([pd.read_csv(path), new]).drop_duplicates("meter", keep="last")
             new.sort_values("meter").to_csv(path, index=False)
+    if "history" in what and (args.force or not already_done(NAME, "history_2011_2015")):
+        path = Path(args.history_src)
+        df = pd.read_csv(path, usecols=lambda c: c.startswith("Unnamed") or re.fullmatch(r"id\d+", c) is not None)
+        cols = list(df.columns[1:])
+        out, meta = parse_history(df)
+        save_frame(out, NAME, "history_2011_2015")
+        write_series_meta(NAME, meta)
+        priv = DATA_DIR / "private" / "sunseed_history_columns.csv"
+        priv.parent.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame({"meter": [f"h{k}" for k in range(1, len(cols) + 1)], "column": cols,
+                      "copy_of": [f"h{COPIES[k]}" if k in COPIES else "" for k in range(1, len(cols) + 1)]}
+                     ).to_csv(priv, index=False)
     if "weather" in what and (args.force or not already_done(NAME, "weather_nova_gorica")):
         with (src / "weather" / "data.json").open(encoding="utf-8") as h:
             df, meta = parse_weather(h)
