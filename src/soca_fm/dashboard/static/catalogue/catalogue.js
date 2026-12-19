@@ -1,5 +1,5 @@
 "use strict";
-// SOČA·FM data catalogue: all sources (search, browse graph, table) → one source (coverage, profile, variables, series, metadata, access).
+// SOČA·FM data catalogue: all sources (search, browse graph, table) → one source (provenance, coverage, profile, variables, series, metadata, access).
 const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -321,12 +321,13 @@ async function restoreBrowse(h) {   // state from the address: links and the bac
 
 function drawSourceTable() {
   if (!S.all) return;
-  const q = B.q.toLowerCase(), hit = new Set((B.groups || []).map((g) => g.source)), cat = $("#src-cat").value, dom = $("#src-dom").value;
+  const q = B.q.toLowerCase(), hit = new Set((B.groups || []).map((g) => g.source)), cat = $("#src-cat").value, dom = $("#src-dom").value, lic = $("#src-lic").value;
   let list = S.all.sources.filter((s) => (!cat || s.category === cat) && (!dom || s.domain === dom)
-    && (!q || hit.has(s.source) || `${s.source} ${s.description} ${s.domain} ${semText(s)}`.toLowerCase().includes(q))
+    && (!lic || (s.provenance && (lic === "watch") === s.provenance.watch > 0))
+    && (!q || hit.has(s.source) || `${s.source} ${s.description} ${s.domain} ${semText(s)} ${s.provenance?.publisher || ""} ${s.provenance?.licence || ""}`.toLowerCase().includes(q))
     && (!B.sel.source || B.sel.source === s.source));
   const { k, desc } = S.sortAll;
-  const val = (s) => k === "completeness" ? s.profile?.median_completeness : k === "freq" ? s.profile?.freq : k === "kind" ? semText(s) : s[k];
+  const val = (s) => k === "completeness" ? s.profile?.median_completeness : k === "freq" ? s.profile?.freq : k === "kind" ? semText(s) : k === "publisher" ? s.provenance?.publisher : s[k];
   list = list.slice().sort((a, b) => {
     const x = val(a), y = val(b);
     if (x == null && y == null) return a.source.localeCompare(b.source);
@@ -338,6 +339,7 @@ function drawSourceTable() {
   $("#src-table tbody").replaceChildren(...list.map((s) => {
     const tr = el("tr", { class: "click" },
       el("td", {}, s.source, el("span", { class: "d" }, s.description || "")),
+      licenceCell(s.provenance),
       el("td", { class: "nowrap" }, el("i", { class: "catdot", style: `background:${catColor(s.category)}` }), s.category),
       el("td", {}, s.domain || "—"),
       el("td", { class: "small", title: (s.semantic?.settings || []).join(", ") }, semText(s) || "—"),
@@ -379,10 +381,10 @@ function markSorted(table, k, desc) {
 }
 $("#src-table thead").addEventListener("click", (e) => {
   const k = e.target.closest("th")?.dataset.k; if (!k) return;
-  S.sortAll = { k, desc: S.sortAll.k === k ? !S.sortAll.desc : !["source", "category", "domain", "auth", "freq", "first"].includes(k) };
+  S.sortAll = { k, desc: S.sortAll.k === k ? !S.sortAll.desc : !["source", "publisher", "category", "domain", "auth", "freq", "first"].includes(k) };
   drawSourceTable();
 });
-["#src-cat", "#src-dom"].forEach((s) => $(s).addEventListener("input", drawSourceTable));
+["#src-cat", "#src-dom", "#src-lic"].forEach((s) => $(s).addEventListener("input", drawSourceTable));
 
 // ------------------------------------------------------------------ one source
 async function openSource(name, seriesId) {
@@ -424,6 +426,7 @@ function renderSource() {
     ["Completeness", p ? pct(p.median_completeness) : "—", "median over series"],
   ];
   $("#tiles-src").replaceChildren(...tiles.map(([k, v, s]) => el("div", { class: "tile" }, el("p", { class: "k" }, k), el("p", { class: "v" }, v), el("p", { class: "s" }, s))));
+  renderProvenance(d.provenance);
   drawCoverage(d.coverage);
   renderProfile(p);
   renderVariables(p);
@@ -561,6 +564,66 @@ function spark(v) {
     svg.append(g);
   });
   return svg;
+}
+
+// ---- provenance (PROVENANCE of the source module + retrieval records, D-021)
+function licenceCell(p) {
+  if (!p) return el("td", { class: "muted" }, "—");
+  return el("td", { class: "lic" }, p.publisher || "—", el("span", { class: "d" }, p.licence || "—"),
+    p.watch ? el("span", { class: "pill warn", title: "Open this source to read the conditions" }, p.watch === 1 ? "1 condition to settle" : `${p.watch} conditions to settle`) : null);
+}
+function linkify(text) {   // text with its http(s) addresses as links
+  const out = [], s = String(text ?? "");
+  let at = 0;
+  for (const m of s.matchAll(/https?:\/\/[^\s,;)'"<>]+/g)) {
+    const url = m[0].replace(/\.+$/, "");
+    if (s[m.index + m[0].length] === "<") continue;   // template such as …/<id>
+    out.push(s.slice(at, m.index), el("a", { href: url, target: "_blank", rel: "noopener" }, url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")));
+    at = m.index + url.length;
+  }
+  return [...out, s.slice(at)];
+}
+const fmtTime = (iso) => (iso ? `${iso.slice(0, 10)} ${iso.slice(11, 16)}` : "—");
+const BASIS = {
+  "recorded": "Every file was recorded while it was downloaded: request, time, checksum and code version.",
+  "reconstructed": "Files predate the download records: times are the files' own, with checksums.",
+  "reconstructed + recorded": "Older files: times are the files' own, with checksums. Newer files: request, time, checksum and code version were recorded during download.",
+  "none": "No files recorded yet.",
+};
+function renderProvenance(p) {
+  $("#prov-watch").replaceChildren(); $("#prov-sets").hidden = true;
+  $("#prov-checked").textContent = p?.checked ? `links and licence checked ${p.checked}` : "";
+  if (!p) { $("#prov-list").replaceChildren(el("dd", { class: "muted" }, "No provenance is registered for this source.")); return; }
+  if (p.watch?.length) $("#prov-watch").replaceChildren(el("div", { class: "watch" }, el("b", {}, "Settle before redistributing or commercial use"),
+    el("ul", {}, ...p.watch.map((w) => el("li", {}, ...linkify(w))))));
+  const r = p.retrieval, rows = [];
+  const add = (k, ...v) => rows.push(el("dt", {}, k), el("dd", {}, ...v));
+  const list = (xs, fn) => (xs.length > 8
+    ? el("details", {}, el("summary", {}, `${xs.length} entries`), el("ul", {}, ...xs.map(fn))) : el("ul", {}, ...xs.map(fn)));
+  add("Publisher", p.publisher);
+  add("Web page", ...linkify(p.landing));
+  if (p.docs) add("Documentation", ...linkify(p.docs));
+  add("Licence", p.licence, p.licence_url ? el("span", { class: "d" }, "Stated at: ", ...linkify(p.licence_url)) : null);
+  add("Attribution", ...linkify(p.attribution));
+  if (p.citations?.length) add("Cite", list(p.citations, (c) => el("li", {}, ...linkify(c))));
+  if (p.products?.length) add("Products", list(p.products, (x) => el("li", {}, el("code", {}, x.name), " ", ...linkify(x.citation || ""), x.licence ? el("span", { class: "d" }, "Licence: ", ...linkify(x.licence)) : null)));
+  if (p.endpoints?.length) add("Downloaded from", list(p.endpoints, (e) => el("li", {}, el("code", {}, e))));
+  add("Retrieved", r.first ? `${fmtTime(r.first)} → ${fmtTime(r.last)} UTC, ${fmtInt(r.files)} files` : "—",
+    el("span", { class: "d" }, BASIS[r.basis] || r.basis, r.commits.length ? ` Code: ${r.commits.join(", ")}.` : ""));
+  if (p.notes) add("Notes", ...linkify(p.notes));
+  if (p.links?.failed.length) add("Link check", `${p.links.failed.length} of ${p.links.n} links did not answer on ${p.links.checked_at.slice(0, 10)}`,
+    el("ul", {}, ...p.links.failed.map((u) => el("li", {}, ...linkify(u)))));
+  $("#prov-list").replaceChildren(...rows);
+  if (p.datasets?.length) {
+    $("#prov-sets").hidden = false;
+    $("#prov-sets-n").textContent = p.datasets.length;
+    $("#prov-sets tbody").replaceChildren(...p.datasets.map((x) => el("tr", {},
+      el("td", {}, x.url ? el("a", { href: x.url, target: "_blank", rel: "noopener" }, x.key) : x.key, el("span", { class: "d" }, ...linkify(x.citation))),
+      el("td", { class: "small" }, [x.version, x.published].filter(Boolean).join(", ") || "—", x.newer ? el("span", { class: "pill warn" }, "newer version exists") : null),
+      el("td", { class: "small" }, x.licence || "—"),
+      el("td", { class: "small nowrap" }, fmtDate(x.retrieved), el("span", { class: "d" }, `${x.present} of ${x.files} files`)),
+      el("td", { class: "small" + (x.md5_bad ? " bad" : "") }, x.md5_bad ? `${x.md5_bad} differ` : x.md5_ok ? `${x.md5_ok} of ${x.present} match` : "none published"))));
+  }
 }
 
 // ---- metadata & access

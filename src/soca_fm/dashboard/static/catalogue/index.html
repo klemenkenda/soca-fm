@@ -77,12 +77,13 @@
         <div class="filters">
           <select id="src-cat" aria-label="Category"><option value="">All categories</option></select>
           <select id="src-dom" aria-label="Domain"><option value="">All domains</option></select>
+          <select id="src-lic" aria-label="Licence"><option value="">All licences</option><option value="watch">With conditions to settle</option><option value="clear">No open conditions</option></select>
         </div>
       </div>
       <div class="tablewrap">
         <table class="tbl" id="src-table">
           <thead><tr>
-            <th data-k="source">Source</th><th data-k="category">Category</th><th data-k="domain">Domain</th><th data-k="kind">Data</th>
+            <th data-k="source">Source</th><th data-k="publisher">Publisher &amp; licence</th><th data-k="category">Category</th><th data-k="domain">Domain</th><th data-k="kind">Data</th>
             <th data-k="series" class="num">Series</th><th data-k="rows" class="num">Rows</th>
             <th data-k="size_bytes" class="num">Size</th><th data-k="first">Coverage</th>
             <th data-k="freq">Typical step</th><th data-k="completeness" class="num">Completeness</th><th data-k="auth">Access</th>
@@ -98,6 +99,7 @@
     <a href="#" class="back">← All sources</a>
     <div class="src-head" id="src-head"></div>
     <nav class="subnav" aria-label="Sections">
+      <a href="#" data-sec="sec-prov">Provenance</a>
       <a href="#" data-sec="sec-eda">Exploratory analysis</a>
       <a href="#" data-sec="sec-vars">Variables</a>
       <a href="#" data-sec="sec-series">Series</a>
@@ -105,6 +107,19 @@
       <a href="#" data-sec="sec-access">Access &amp; documentation</a>
     </nav>
     <div class="tiles" id="tiles-src"></div>
+
+    <div class="card" id="sec-prov">
+      <div class="card-h"><h2>Provenance</h2><span class="muted small" id="prov-checked"></span></div>
+      <div id="prov-watch"></div>
+      <dl class="prov" id="prov-list"></dl>
+      <div id="prov-sets" hidden>
+        <h3>Published datasets <span class="muted" id="prov-sets-n"></span></h3>
+        <div class="tablewrap"><table class="tbl">
+          <thead><tr><th>Dataset and citation</th><th>Version</th><th>Licence</th><th>Retrieved</th><th title="Local files compared with the repository's MD5 checksums">Checksums</th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+      </div>
+    </div>
 
     <div id="sec-eda">
       <div id="eda-missing" class="card notice" hidden></div>

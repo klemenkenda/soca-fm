@@ -168,3 +168,17 @@
 .tbl .linkbtn { padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .tbl td .d.mono { font-family: var(--mono); font-size: 11px; word-break: break-all; }
 #b-results { margin-top: 14px; }
+
+/* provenance: where a source comes from and under which terms */
+.tbl td.lic { min-width: 190px; max-width: 280px; }
+.prov { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 10px 20px; margin: 12px 0 0; font-size: 13.5px; line-height: 1.5; }
+.prov dt { color: var(--muted); }
+.prov dd { margin: 0; max-width: 1000px; overflow-wrap: anywhere; }
+.prov .d { display: block; color: var(--muted); font-size: 12px; }
+.prov ul, .watch ul { margin: 0; padding-left: 18px; }
+.prov code { font: 12px var(--mono); }
+.prov summary { cursor: pointer; }
+.watch { margin-top: 10px; padding: 10px 14px; border: 1px solid var(--amber); border-radius: 12px; font-size: 13.5px; line-height: 1.5; max-width: 1180px; }
+.watch b { color: var(--amber); font-weight: 600; }
+#prov-sets { margin-top: 22px; }
+@media (max-width: 720px) { .prov { grid-template-columns: 1fr; gap: 2px; } .prov dd { margin-bottom: 10px; } }
