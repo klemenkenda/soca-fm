@@ -20,7 +20,11 @@ def discover() -> dict:
     for info in pkgutil.iter_modules(pkg.__path__):
         if info.name.startswith("_") or info.name in {"cli", "common", "geo"}:
             continue
-        m = importlib.import_module(f"{__package__}.{info.name}")
+        try:
+            m = importlib.import_module(f"{__package__}.{info.name}")
+        except Exception as e:      # one broken source must not stop the others (live pollers!)
+            logging.getLogger("soca_fm.ingest").warning("source %s not available: %s: %s", info.name, type(e).__name__, e)
+            continue
         if hasattr(m, "NAME") and hasattr(m, "run"):
             mods[m.NAME] = m
     return dict(sorted(mods.items()))

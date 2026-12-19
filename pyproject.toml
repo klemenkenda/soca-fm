@@ -7,6 +7,7 @@ dependencies = [
   "requests[socks]>=2.31",
   "pandas>=2.0",
   "numpy",
+  "beautifulsoup4",
 ]
 
 [project.optional-dependencies]
