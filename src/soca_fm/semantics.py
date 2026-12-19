@@ -99,14 +99,15 @@ def lookup(source: str, meta: dict) -> dict:
 # ------------------------------------------------------------------ telling same-named series apart
 # Metadata that tells series of one place and one long name apart, the most readable first.
 TELL_APART = ("unit_name", "street", "transformer", "fuel", "direction", "nib_column", "relative_orbit",
-              "source", "product", "dataset", "freq", "variable", "sampling_point", "lane_id", "segment", "unit_eic")
+              "statistic", "source", "product", "dataset", "freq", "variable", "sampling_point", "lane_id", "segment", "unit_eic")
 WORDS = {"1D": "daily", "1h": "hourly", "1W": "weekly", "1M": "monthly", "var": "irregular intervals",
          "asc": "ascending orbit", "des": "descending orbit", "up": "upward", "down": "downward",
          "s1": "Sentinel-1", "s2": "Sentinel-2", "landsat": "Landsat", "era5land_ts": "ERA5-Land", "era5_ts": "ERA5",
          "95": "petrol 95", "dizel": "diesel", "KOEL": "heating oil", "avtoplin-lpg": "LPG",
          "rcp26": "RCP 2.6", "rcp45": "RCP 4.5", "rcp85": "RCP 8.5",
          "arso_live": "ARSO live", "arso_hydro": "ARSO archive", "arso_meteo": "ARSO archive", "eea_aq": "EEA",
-         "Airbase": "EEA AirBase", "E1a": "EEA validated", "E2a": "EEA up-to-date"}
+         "Airbase": "AirBase", "E1a": "validated", "E2a": "up-to-date",
+         "1d_mean": "daily mean", "1d_max1h": "highest hour of the day", "1d_max8h": "highest 8-hour mean of the day"}
 
 
 def _word(field: str, value) -> str:
@@ -115,7 +116,7 @@ def _word(field: str, value) -> str:
         return v.split("(", 1)[1].rstrip(") ")
     if field == "relative_orbit":
         return "orbit " + v.lstrip("r0")
-    return WORDS.get(v) or (v if field in ("unit_name", "street", "direction") else v.replace("_", " "))
+    return WORDS.get(v) or (v if field in ("unit_name", "street", "direction", "sampling_point") else v.replace("_", " "))
 
 
 def distinguish(items) -> dict[str, str]:

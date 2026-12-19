@@ -130,9 +130,9 @@ def _series_frame(source: str) -> pd.DataFrame:
         meta = pd.DataFrame(rows, columns=["series_id", "name", "variable", "unit", "freq_meta", "group",
                                            "lat", "lon", "site", "title", "base_name", *SEM_COLS])
         # the table shows the series' own name (or its id) beside the meaning: keep each pair unique
-        names = semantics.distinguish(((r["site"] if not r["name"] else r["name"], m.get("statistic")), r["long_name"], source, m)
-                                      for r, m in zip(rows, metas))
-        meta["long_name"] = [names.get(s, n) for s, n in zip(meta["series_id"], meta["long_name"])]
+        names = semantics.distinguish((r["name"] or r["site"], r["long_name"], source, m) for r, m in zip(rows, metas))
+        if names:
+            meta["long_name"] = [names.get(s, n) for s, n in zip(meta["series_id"], meta["long_name"])]
         if prof_p.exists():
             prof = pd.read_parquet(prof_p)
             prof = prof.rename(columns={"variable": "variable_p", "unit": "unit_p"})
