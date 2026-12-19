@@ -199,6 +199,27 @@ def test_recent_accidents_come_from_the_road_operators(roads, tmp_path):
     assert week["n"] == 2 and week["lines"][0][1:3] == [4550000, 1500000] and "since 17 Dec 2026" in week["summary"]
     assert week["updated"] == pd.Timestamp("2026-12-19T10:30", tz="UTC").timestamp()
     assert S.accidents("day", now + pd.Timedelta(days=30))["lines"] == []
+    old, new = week["events"]                                     # same order as the lines
+    assert (old["lat"], old["open"]) == (45.5, False) and old["last_report"].startswith("2026-12-19T10:15")
+    assert new["open"] and new["start"].startswith("2026-12-19T10:00") and new["rescue"] == []
+
+
+def test_details_of_an_accident(tmp_path, monkeypatch):
+    from xml.etree import ElementTree
+    r = ElementTree.fromstring(
+        '<r xmlns="u" id="DARS;1;x"><severity>unknown</severity><validity><overallEndTime>2026-12-19T21:00:00Z</overallEndTime></validity>'
+        '<impact><capacityRemaining>50</capacityRemaining></impact><generalPublicComment><value lang="sl">nesreča</value>'
+        '<value lang="en">traffic accident</value></generalPublicComment><locationDescription><value>A1</value></locationDescription>'
+        '<trafficConstrictionType>roadPartiallyObstructed</trafficConstrictionType><accidentType>accident</accidentType></r>')
+    assert S._report(r) == {"road": "A1", "text": "traffic accident", "text_sl": "nesreča", "effect": "road partially obstructed",
+                            "capacity": "50", "until": "2026-12-19T21:00:00Z", "reporter": "DARS"}
+    d = tmp_path / "sos112" / "files"
+    d.mkdir(parents=True)
+    t = pd.to_datetime(["2026-12-19T10:20Z", "2026-12-19T14:00Z", "2026-12-19T10:20Z"])
+    pd.DataFrame({"start": t, "type": ["Prometna nesreča"] * 3, "municipality": ["near", "late", "far"],
+                  "lat": [46.01, 46.01, 46.5], "lon": [14.5] * 3}).to_parquet(d / "live_events.parquet")
+    monkeypatch.setattr(S, "RAW", tmp_path)
+    assert [x["municipality"] for x in S._rescue_near([(pd.Timestamp("2026-12-19T10:00Z"), 46.0, 14.5)])[0]] == ["near"]
 
 
 def test_interventions(tmp_path, monkeypatch):

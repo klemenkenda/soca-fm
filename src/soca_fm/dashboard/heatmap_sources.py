@@ -4,6 +4,7 @@ from __future__ import annotations
 import gzip
 import io
 import json
+import re
 import threading
 import zipfile
 from xml.etree import ElementTree
@@ -147,7 +148,7 @@ def _accident_roads(period: str, serious: bool) -> dict:
 
 @lru_cache(maxsize=2000)
 def _reported(path) -> tuple:
-    """(id, start, lat, lon) of the accidents in one stored poll of NAP's events."""
+    """(id, start, lat, lon, details) of the accidents in one stored poll of NAP's events."""
     body = gzip.decompress(path.read_bytes())
     if b'"Accident"' not in body:
         return ()
@@ -157,8 +158,37 @@ def _reported(path) -> tuple:
             continue
         t, lat, lon = (r.findtext(".//{*}" + k) for k in ("overallStartTime", "latitude", "longitude"))
         if t and lat and lon:
-            out.append((r.get("id"), pd.Timestamp(t), float(lat), float(lon)))
+            out.append((r.get("id"), pd.Timestamp(t), float(lat), float(lon), _report(r)))
     return tuple(out)
+
+
+def _report(r) -> dict:
+    """What a report says beyond time and place; fields without information are left out."""
+    text = lambda path: next((v for el in r.iterfind(path) if (v := (el.text or "").strip()) and v != "unknown"), None)
+    said = {el.get("{http://www.w3.org/XML/1998/namespace}lang") or el.get("lang"): (el.text or "").strip()
+            for el in r.iterfind(".//{*}generalPublicComment//{*}value")}
+    words = lambda v: re.sub(r"(?<=[a-z])(?=[A-Z])", " ", v).lower() if v else None      # camelCase codes
+    kind = text("{*}accidentType")
+    out = {"road": text(".//{*}locationDescription//{*}value"), "text": said.get("en"), "text_sl": said.get("sl"),
+           "kind": words(kind) if kind != "accident" else None, "severity": words(text("{*}severity")),
+           "effect": words(text("{*}trafficConstrictionType")), "capacity": text(".//{*}capacityRemaining"),
+           "until": text(".//{*}overallEndTime"), "reporter": (r.get("id") or "").split(";")[0] if ";" in (r.get("id") or "") else None}
+    return {k: v for k, v in out.items() if v}
+
+
+def _rescue_near(ev: list) -> list[list[dict]]:
+    """Road accidents on the 112 list within 5 km and an hour of each reported accident (places there are rounded to 1 km)."""
+    f = RAW / "sos112" / "files" / "live_events.parquet"
+    if not ev or not f.exists():
+        return [[] for _ in ev]
+    d = pd.read_parquet(f)
+    d = d[(d["type"] == "Prometna nesreča") & d["lat"].notna()]
+    out = []
+    for t, lat, lon, *_ in ev:
+        km = np.hypot((d["lat"] - lat) * 111.2, (d["lon"] - lon) * 111.2 * np.cos(np.radians(lat)))
+        near = d[(km <= 5) & ((d["start"] - t).abs() <= pd.Timedelta(hours=1))]
+        out.append([{"start": s.isoformat(), "municipality": m} for s, m in zip(near["start"], near["municipality"])])
+    return out
 
 
 def _accidents_reported(period: str, now: pd.Timestamp) -> dict:
@@ -168,27 +198,29 @@ def _accidents_reported(period: str, now: pd.Timestamp) -> dict:
     root = RAW / "nap" / "files"
     days = sorted(d for d in root.glob("2*") if d.name >= f"{start:%Y%m%d}")
     files = sorted(f for d in days for f in d.glob("events_2*.gz"))
-    found = {}
+    found, polled = {}, lambda f: pd.to_datetime(f.name.split("_")[-1][:15], format="%Y%m%dT%H%M%S", utc=True)
     for f in files:
-        for i, t, lat, lon in _reported(f):
+        for i, t, lat, lon, info in _reported(f):
             if start <= t <= now:
-                found[i] = (t, lat, lon)                        # a later poll corrects an earlier one
-    ev = sorted(found.values())                                 # newest last = on top
+                found[i] = (t, lat, lon, info, f)               # a later poll corrects an earlier one
+    ev = sorted(found.values(), key=lambda e: e[:3])            # newest last = on top
     net, hours = road_net(), 24 if period == "day" else 168
     near = net.nearest(np.array([e[1] for e in ev], float), np.array([e[2] for e in ev], float), NEAR_M)
     lines = []
-    for (t, lat, lon), k in zip(ev, near):
+    for (t, lat, lon, *_), k in zip(ev, near):
         xy = net.xy[net.start[k]:net.stop[k]] if k >= 0 else np.array([[lat, lon], [lat + 1e-4, lon]])
         age = (now - t).total_seconds() / 3600
         lines.append([1 + round(age / hours * 254), *np.round(xy * 1e5).astype(int).ravel().tolist()])
     text = f"{len(ev)} accident{'' if len(ev) == 1 else 's'} reported by the road operators"
-    stamps = [pd.to_datetime(f.name.split("_")[-1][:15], format="%Y%m%dT%H%M%S", utc=True) for f in (files[:1] + files[-1:])]
+    stamps = [polled(f) for f in (files[:1] + files[-1:])]
     if stamps and stamps[0] > start + pd.Timedelta(hours=1):
         text += f" since {stamps[0].day} {stamps[0]:%b %Y}, when collection began"
-    return {"lines": lines, "min": 0, "max": 24 if period == "day" else 7, "scale": "linear", "ramp": "speed", "bold": 9,
+    events = [{"title": "Traffic accident", "start": t.isoformat(), "lat": lat, "lon": lon, **info, "last_report": polled(f).isoformat(),
+               "open": f == files[-1], "rescue": near112} for (t, lat, lon, info, f), near112 in zip(ev, _rescue_near(ev))]
+    return {"lines": lines, "events": events, "min": 0, "max": 24 if period == "day" else 7, "scale": "linear", "ramp": "speed", "bold": 9,
             "n": len(ev), "summary": text, "unit": "hours ago" if period == "day" else "days ago",
             "attribution": NAP.replace("Roads", "Accidents"),
-            "note": "Accidents that the road operators announced on NAP, mostly on motorways and main roads. Many smaller "
+            "note": "Click an accident for details. These are accidents that the road operators announced on NAP, mostly on motorways and main roads. Many smaller "
                     "ones are missing, so the number cannot be compared with the police figures of the longer periods.",
             "updated": stamps[-1].timestamp() if stamps else None}
 

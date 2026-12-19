@@ -66,9 +66,46 @@ function heatLines(g, attribution, under) {   // under: number of road layers dr
   const group = L.featureGroup([...bins].flatMap(([b, lines]) => [   // single events get an outline, so they do not look like sensors
     ...(wide ? [L.polyline(lines, style(theme() === "dark" ? "#000" : "#fff", wide + 8, 1)), L.polyline(lines, style(theme() === "dark" ? "#fff" : "#000", wide + 4, 1))] : []),
     L.polyline(lines, style(`rgb(${rampAt(g.ramp, b / (LINE_BINS - 1))})`, wide || 5 * under, wide ? 1 : heatAlpha("lines")))]));
+  if (g.events) eventHits(g).forEach((h) => group.addLayer(h));
   group.resize = () => group.eachLayer((l) => l.setStyle({ weight: lineWeight() + l.options.extra }));
   group.getAttribution = () => attribution;
   return group;
+}
+// Single events (grid.events, in the order of grid.lines) can be clicked: an unseen wide line over each mark takes the click.
+map.createPane("heat-hit").style.zIndex = 631;
+map.getPane("heat-hit").style.pointerEvents = "none";   // only the lines themselves
+const hitSvg = L.svg({ pane: "heat-hit", padding: 0.3 });
+const clock = (iso) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+function eventCard(e) {
+  const box = el("div", { class: "event-card" }), dl = el("dl");
+  const row = (name, v) => { if (v) { const dd = el("dd"); dd.append(v); dl.append(el("dt", {}, name), dd); } };
+  box.append(el("h4", {}, e.kind ? `${e.title}: ${e.kind}` : e.title));
+  if (e.text || e.text_sl) box.append(el("p", {}, e.text || e.text_sl));
+  row("Started", `${clock(e.start)} (${ago(e.start)})`);
+  row("Status", e.open ? "still reported" : `no longer reported; last seen ${clock(e.last_report)}`);
+  if (e.open && e.until) row("Expected end", clock(e.until));
+  row("Road", e.road);
+  row("Traffic", [e.effect, e.capacity && `${e.capacity} % of the road capacity left`].filter(Boolean).join(", "));
+  row("Severity", e.severity);
+  row("112 service", (e.rescue || []).map((r) => `road accident in ${r.municipality}, ${clock(r.start)}`).join("; "));
+  row("Reported by", e.reporter);
+  const at = `${e.lat.toFixed(5)}, ${e.lon.toFixed(5)}`;
+  row("Place", el("a", { href: `https://www.openstreetmap.org/?mlat=${e.lat}&mlon=${e.lon}#map=16/${e.lat}/${e.lon}`, target: "_blank", rel: "noopener" }, at));
+  box.append(dl);
+  if (e.text && e.text_sl) box.append(el("p", { class: "orig", lang: "sl" }, e.text_sl));
+  return box;
+}
+function eventHits(g) {
+  return g.events.map((e, i) => {
+    const pts = []; for (let k = 1; k < g.lines[i].length; k += 2) pts.push([g.lines[i][k] / 1e5, g.lines[i][k + 1] / 1e5]);
+    const hit = L.polyline(pts, { renderer: hitSvg, pane: "heat-hit", weight: lineWeight() + 18, opacity: 0, extra: 18 });
+    hit.bindTooltip(`${e.title}, ${ago(e.start)}. Click for details.`, { sticky: true });
+    hit.on("click", (ev) => {
+      L.DomEvent.stopPropagation(ev); hit.closeTooltip();
+      L.popup({ maxWidth: 320, className: "event-pop" }).setLatLng(ev.latlng).setContent(eventCard(e)).openOn(map);   // stays open when the layer is redrawn
+    });
+    return hit;
+  });
 }
 map.on("zoomend", () => Heat.on.forEach((x) => x.overlay?.resize?.()));
 
