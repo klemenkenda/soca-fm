@@ -1,6 +1,6 @@
 # SOČA-FM data provenance
 
-*Generated 2026-12-19 11:39 UTC by `python -m soca_fm.ingest provenance --report` from `D:\Users\Klemen\soca-fm\data` on sentinel. Do not edit by hand: change the `PROVENANCE` dict in the source module (see D-021) and regenerate.*
+*Generated 2026-12-19 11:54 UTC by `python -m soca_fm.ingest provenance --report` from `D:\Users\Klemen\soca-fm\data` on sentinel. Do not edit by hand: change the `PROVENANCE` dict in the source module (see D-021) and regenerate.*
 
 **How to read the retrieval columns.** Times are UTC. *recorded*: from retrieval records written while downloading (request times, code commit, SHA-256). *reconstructed*: the files were written by code that predates retrieval records (D-021); first/last are the earliest creation and latest modification time of the source's files on the download host, and each file has a SHA-256 and MD5 in `data/provenance/<source>/backfill-<host>.jsonl`. Exact requests for those files follow from the module code at the time and the logs in `data/logs`.
 
@@ -11,7 +11,7 @@
 | [arso_hydro](#arso_hydro) | Agencija Republike Slovenije za okolje | [CC BY 4.0](https://podatki.gov.si/dataset/hidroloski-monitoring-podzemnih-voda-meritve-gladine-podzemne-vode) | 2026-12-18 01:24 | 2026-12-18 16:09 | 1,550 | reconstructed |  |
 | [arso_live](#arso_live) | Agencija Republike Slovenije za okolje | [CC BY 4.0](https://podatki.gov.si/dataset/podatki-o-meritvah-na-samodejnih-meteoroloskih-postajah) | 2026-12-18 01:48 | 2026-12-19 11:16 | 102 | reconstructed |  |
 | [arso_meteo](#arso_meteo) | Agencija Republike Slovenije za okolje | [CC BY 4.0](https://podatki.gov.si/dataset/podatki-o-meritvah-na-samodejnih-meteoroloskih-postajah) | 2026-12-18 01:23 | 2026-12-19 08:45 | 5,665 | reconstructed |  |
-| [arso_potresi](#arso_potresi) | Agencija Republike Slovenije za okolje | [not stated (feed); ARSO data on OPSI: CC BY 4.0](https://podatki.gov.si/dataset/drzavna-mreza-potresnih-opazovalnic) | 2026-12-19 11:04 | 2026-12-19 11:04 | 5 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
+| [arso_potresi](#arso_potresi) | Agencija Republike Slovenije za okolje | [not stated (feed); ARSO data on OPSI: CC BY 4.0](https://podatki.gov.si/dataset/drzavna-mreza-potresnih-opazovalnic) | 2026-12-19 11:04 | 2026-12-19 11:37 | 7 | reconstructed + recorded | ⚠ [see below](#licence-conditions-to-watch) |
 | [borzen](#borzen) | Borzen, d.o.o. | [not stated by the publisher](https://ot.borzen.si/Domov/Podatki-trga) | 2026-12-18 16:20 | 2026-12-19 04:20 | 22 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
 | [calendar](#calendar) | Ministrstvo za javno upravo | [CC BY 4.0](https://podatki.gov.si/dataset/seznam-praznikov-in-dela-prostih-dni-v-republiki-sloveniji) | 2026-12-18 01:23 | 2026-12-18 01:23 | 4 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
 | [cdse_stats](#cdse_stats) | Copernicus Data Space Ecosystem | [Copernicus Sentinel terms](https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice) | 2026-12-18 10:52 | 2026-12-18 11:13 | 121 | reconstructed |  |
@@ -27,6 +27,7 @@
 | [eobs](#eobs) | Copernicus Climate Change Service | [ECA&D policy, non-commercial](https://www.ecad.eu/download/ensembles/download.php) | 2026-12-18 01:50 | 2026-12-18 02:25 | 17 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
 | [eurostat](#eurostat) | Eurostat | [CC BY 4.0](https://ec.europa.eu/eurostat/help/copyright-notice) | 2026-12-18 02:35 | 2026-12-18 16:32 | 14 | reconstructed |  |
 | [gee](#gee) | Google Earth Engine | [NASA open data; Copernicus Sentinel terms](https://earthengine.google.com/terms/) | 2026-12-18 11:49 | 2026-12-18 14:28 | 2,601 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
+| [gie](#gie) | Gas Infrastructure Europe | [GIE API data usage: data can be used or repackaged in any way, naming GIE as the source is mandatory](https://agsi.gie.eu/account) | 2026-12-19 11:47 | 2026-12-19 11:49 | 16 | recorded | ⚠ [see below](#licence-conditions-to-watch) |
 | [goriva](#goriva) | goriva.si | [not stated (prices); CC BY 4.0 (Oil Bulletin)](https://commission.europa.eu/legal-notice_en) | 2026-12-18 15:03 | 2026-12-18 15:20 | 14 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
 | [jao](#jao) | JAO, Joint Allocation Office S.A. | [JAO terms of use](https://www.jao.eu/terms-conditions) | 2026-12-19 11:11 | 2026-12-19 11:25 | 52 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
 | [modis_ornl](#modis_ornl) | ORNL DAAC | [NASA open data](https://www.earthdata.nasa.gov/engage/open-data-services-software-policies/data-use-guidance) | 2026-12-18 02:03 | 2026-12-18 02:03 | 1 | reconstructed |  |
@@ -40,7 +41,7 @@
 | [seismic](#seismic) | EMSC | [CC BY 4.0](https://www.seismicportal.eu/fdsn-wsevent.html) | 2026-12-18 02:36 | 2026-12-18 02:36 | 59 | reconstructed |  |
 | [sistat](#sistat) | Statistični urad Republike Slovenije | [CC BY 4.0](https://podatki.gov.si/dataset/surs1817601s) | 2026-12-18 02:35 | 2026-12-18 02:35 | 15 | reconstructed |  |
 | [static](#static) | Eurostat GISCO | [per layer (GISCO, Copernicus DEM, HydroSHEDS, E-OBS)](https://ec.europa.eu/eurostat/web/gisco/geodata/administrative-units) | 2026-12-18 02:36 | 2026-12-18 02:37 | 16 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
-| [sunseed](#sunseed) | SUNSEED project consortium | [no licence text with the data](https://cordis.europa.eu/project/id/619437) | 2026-12-19 11:21 | 2026-12-19 11:22 | 13 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
+| [sunseed](#sunseed) | Elektro Primorska d.d. | [no licence text with the data](https://cordis.europa.eu/project/id/619437) | 2026-12-19 11:21 | 2026-12-19 11:22 | 14 | reconstructed + recorded | ⚠ [see below](#licence-conditions-to-watch) |
 | [traffic](#traffic) | Direkcija RS za infrastrukturo | [CC BY 4.0](https://podatki.gov.si/dataset/pldp-karte-prometnih-obremenitev) | 2026-12-18 02:35 | 2026-12-19 11:25 | 235 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
 
 ## Licence conditions to watch
@@ -56,6 +57,7 @@ Before publishing the corpus, a model trained on it, or a commercial use, settle
 - **eo_sites**: fetched under a noncommercial Earth Engine project (platform terms; the data is open)
 - **eobs**: non-commercial only (ECA&D data policy)
 - **gee**: fetched under a noncommercial Earth Engine project (platform terms; the data is open)
+- **gie**: naming GIE as the data source is mandatory
 - **goriva**: no licence stated for goriva.si prices or the goriva-data repository
 - **jao**: JAO terms: research use allowed, reproduction rights reserved; ask before redistributing
 - **nap**: NAP B2B registration terms; no public licence
@@ -63,7 +65,7 @@ Before publishing the corpus, a model trained on it, or a commercial use, settle
 - **open_meteo**: non-commercial only: free Open-Meteo API (data itself CC BY 4.0)
 - **plants_live**: no licence stated (DEM); NEK: no redistribution for commercial purposes
 - **static**: non-commercial only for the E-OBS elevation layer (ECA&D data policy)
-- **sunseed**: no licence stated: clear with the project partners before redistributing the data set
+- **sunseed**: no licence stated: clear with Elektro Primorska before redistributing the load data
 - **sunseed**: Dark Sky terms restricted redistribution of API data: check before redistributing the weather series
 - **traffic**: NAP live counters under NAP B2B registration terms
 
@@ -119,7 +121,7 @@ ARSO earthquake feed (last ~30 days) → event archive + daily count / max magni
 - **Licence:** not stated for the event feed. ARSO lists its seismic station network on OPSI as CC BY 4.0 ('Priznanje avtorstva'), as it does its other monitoring data, but that listing covers station locations only (https://podatki.gov.si/dataset/drzavna-mreza-potresnih-opazovalnic)
 - **Attribution:** Vir: ARSO, Urad za seizmologijo (https://potresi.arso.gov.si)
 - **Notes:** Rolling ~30-day feed without history: the archive exists only through our daily runs, and the raw JSON of every run is kept in files/feed/. Earlier years: `seismic` (EMSC).
-- **Retrieved:** 2026-12-19 11:04 → 2026-12-19 11:04 UTC, 5 files (reconstructed; records: backfill 4, metadata 1)
+- **Retrieved:** 2026-12-19 11:04 → 2026-12-19 11:37 UTC, 7 files (reconstructed + recorded; records: backfill 4, derived 3, download 1, metadata 1); code cd5ca67
 - **Links and licence checked:** 2026-12-19
 
 ### borzen
@@ -345,6 +347,20 @@ Google Earth Engine zonal stats: MODIS (NDVI, LST, LAI, ET, GPP, snow), Sentinel
 - **Retrieved:** 2026-12-18 11:49 → 2026-12-18 14:28 UTC, 2,601 files (reconstructed; records: backfill 2,328, empty 272, metadata 1)
 - **Links and licence checked:** 2026-12-19
 
+### gie
+
+GIE AGSI/ALSI: daily gas storage (AT, HR, HU, IT, EU) and LNG terminals (HR = Krk, IT, EU)
+
+- **Publisher:** Gas Infrastructure Europe (GIE), AGSI and ALSI transparency platforms
+- **Landing page:** https://agsi.gie.eu/
+- **Documentation:** https://agsi.gie.eu/account
+- **Endpoints used by the downloader:** `https://agsi.gie.eu/api`, `https://alsi.gie.eu/api`
+- **Licence:** GIE API data usage: data can be used or repackaged in any way, naming GIE as the source is mandatory (https://agsi.gie.eu/account)
+- **Attribution:** Source: GIE (Gas Infrastructure Europe), AGSI / ALSI, https://agsi.gie.eu, https://alsi.gie.eu
+- **Notes:** GIE can deactivate the API key if the source is not credited.
+- **Retrieved:** 2026-12-19 11:47 → 2026-12-19 11:49 UTC, 16 files (recorded; records: download 16); code 2bb76f0
+- **Links and licence checked:** 2026-12-19
+
 ### goriva
 
 Fuel prices: goriva.si per-station daily history since 2020 (via git-scraper), live snapshots, EU Oil Bulletin SI weekly since 2005
@@ -520,15 +536,15 @@ Static layers: NUTS/LAU boundaries, Copernicus DEM 30 m, HydroBASINS/HydroRIVERS
 
 ### sunseed
 
-SUNSEED: 419 smart meters (Kromberk, Koper, Razdrto; 15-min, 2016-17) + Dark Sky weather Nova Gorica
+Elektro Primorska load (SUNSEED): 419 smart meters 2016-17, 26 meters 2011-15; weather Nova Gorica
 
-- **Publisher:** SUNSEED project consortium (EU FP7 grant 619437); weather: Dark Sky (Apple), API closed in 2023
+- **Publisher:** Elektro Primorska d.d. (load data), via the SUNSEED project (EU FP7 grant 619437); weather: Dark Sky (Apple), API closed in 2023
 - **Landing page:** https://cordis.europa.eu/project/id/619437
 - **Endpoints used by the downloader:** `local copy on sentinel (project archive, not public)`
 - **Licence:** no licence text with the data; publication on the dashboard approved by K. Kenda (2026-12-19) (https://cordis.europa.eu/project/id/619437)
-- **Attribution:** SUNSEED project (EU FP7 619437); weather powered by Dark Sky
-- **Notes:** Project attribution inferred from places and from the project's weather script; no file names the project. Customer names and meter serials are kept out of the series.
-- **Retrieved:** 2026-12-19 11:21 → 2026-12-19 11:22 UTC, 13 files (reconstructed; records: backfill 12, metadata 1)
+- **Attribution:** Elektro Primorska and the SUNSEED project (EU FP7 619437); weather powered by Dark Sky
+- **Notes:** Owner stated by K. Kenda. Meters 2016-17: most likely the SUNSEED field trial (inferred from dates, places and the project plan). Load 2011-15: one site near Nova Gorica, unit (probably kW) not confirmed. Customer names and meter serials are kept out of the series. Details: D-022.
+- **Retrieved:** 2026-12-19 11:21 → 2026-12-19 11:22 UTC, 14 files (reconstructed + recorded; records: backfill 12, derived 1, metadata 1); code 0380ed1
 - **Links and licence checked:** 2026-12-19
 
 ### traffic
