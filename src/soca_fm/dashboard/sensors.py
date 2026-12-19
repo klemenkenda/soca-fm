@@ -21,6 +21,7 @@ from ..ingest.common import DATA_DIR
 
 RAW = DATA_DIR / "raw"
 SIG_KEEP_S = 30           # how long the list of series.jsonl files is trusted without looking again
+REBUILD_GAP_S = 300       # a rebuild is ten seconds of work that slows every request: not more often than this
 WARN_KEEP_S = 120         # warnings older than this are worked out anew (behind the request)
 log = logging.getLogger("soca_fm.dashboard.sensors")
 
@@ -118,6 +119,8 @@ class SensorIndex:
             with self.lock:
                 if self._sig is None:
                     self._build(sig)
+            return
+        if time.time() - getattr(self, "_built_at", 0) < REBUILD_GAP_S:
             return
         if self.lock.acquire(blocking=False):
             def work():
@@ -256,6 +259,7 @@ class SensorIndex:
             s["leaves"] = sorted(s["leaves"])
             s["sources"] = sorted(s["sources"])
         self.sites, self.series, self._sig = sites, series, sig
+        self._built_at = time.time()
         log.info("sensor index: %d sites, %d series (%.1f s)", len(sites), len(series), time.time() - t0)
 
     def site_last(self) -> dict[str, float]:
