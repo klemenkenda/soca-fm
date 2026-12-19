@@ -31,6 +31,11 @@ def discover() -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):      # a Windows console in a legacy code page: "→" must not end the run
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
     mods = discover()
     p = argparse.ArgumentParser(prog="python -m soca_fm.ingest", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)

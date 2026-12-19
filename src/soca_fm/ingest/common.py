@@ -51,12 +51,16 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
-DATA_DIR = Path(os.environ.get("SOCA_FM_DATA_DIR", PROJECT_ROOT / "data"))
+from .. import config
+
+# The names below are imported all over the package (and replaced in tests): they stay, the
+# values come from the settings (soca_fm.config).
+PROJECT_ROOT = config.PROJECT_ROOT
+DATA_DIR = config.get_settings().data_dir
 RAW_DIR = DATA_DIR / "raw"
 CACHE_DIR = DATA_DIR / "_cache"
 PROVENANCE_DIR = DATA_DIR / "provenance"
-SECRETS_FILE = PROJECT_ROOT / "configs" / "secrets.env"
+SECRETS_FILE = config.SECRETS_FILE
 
 USER_AGENT = "soca-fm-ingest/0.1 (research time-series downloader)"
 
@@ -82,26 +86,13 @@ def setup_logging(verbose: bool = False) -> None:
 # Secrets / credentials
 # --------------------------------------------------------------------------- #
 def _load_secrets_file() -> dict[str, str]:
-    out: dict[str, str] = {}
-    if SECRETS_FILE.exists():
-        for line in SECRETS_FILE.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            k, v = line.split("=", 1)
-            out[k.strip()] = v.strip().strip('"').strip("'")
-    return out
+    """The secrets file's values (read again only when the file has changed)."""
+    return dict(config.secrets_file(SECRETS_FILE))
 
 
 def get_secret(name: str, required: bool = True) -> str | None:
-    """Read a credential from the environment or ``config/secrets.env``."""
-    val = os.environ.get(name) or _load_secrets_file().get(name)
-    if required and not val:
-        raise RuntimeError(
-            f"Missing credential {name!r}. Set it as an environment variable or "
-            f"add '{name}=...' to {SECRETS_FILE} (see configs/secrets.env.example)."
-        )
-    return val
+    """Read a credential from the environment or ``configs/secrets.env``."""
+    return config.secret(name, required, SECRETS_FILE)
 
 
 # --------------------------------------------------------------------------- #

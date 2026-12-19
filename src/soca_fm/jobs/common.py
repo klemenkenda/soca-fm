@@ -22,6 +22,7 @@ _SECRET = re.compile(r"(?i)(token|key|secret|password|apikey|securityToken)=([^&
 
 
 def setting(name: str, default: str = "") -> str:
+    """A setting from the environment or the secrets file (see soca_fm.config)."""
     return os.environ.get(name) or _load_secrets_file().get(name) or default
 
 

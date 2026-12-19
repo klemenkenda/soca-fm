@@ -644,7 +644,7 @@ function renderAccess(d) {
   const cmds = d.commands.length ? d.commands : [{ command: `python -m soca_fm.ingest ${d.source} --help`, profile: null }];
   $("#acc-cmds").replaceChildren(...cmds.map((c) => el("div", { class: "cmd" }, el("code", {}, c.command),
     c.profile ? el("span", {}, `bulk profile “${c.profile}”, lane “${c.lane}”`) : el("span", {}, "not part of a bulk profile; see the options"))));
-  $("#acc-path").textContent = `Files: ${d.path} on sentinel (D:\\Users\\Klemen\\soca-fm\\${d.path.replaceAll("/", "\\")}). Credentials: ${d.auth || "none"}.`;
+  $("#acc-path").textContent = `Files: ${d.path} under the data folder of the collecting machine. Credentials: ${d.auth || "none"}.`;
   $("#acc-doc").textContent = d.doc || "No module documentation.";
 }
 

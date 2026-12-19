@@ -62,7 +62,7 @@ def main(argv: list[str]) -> int:
         from .alerts import send
         ok = send(f"[SOCA-FM] test from {socket.gethostname()}",
                   "This is a test. Alerts about failed data collection will arrive from this address.\n\n"
-                  "https://sentinel.ijs.si/jobs/\n")
+                  + (C.setting("SOCA_FM_SITE_URL").rstrip("/") + "/jobs/\n" if C.setting("SOCA_FM_SITE_URL") else ""))
         print("sent" if ok else "SOCA_FM_ALERT_TO is not set")
     else:
         print("run | status | restart JOB | pause JOB | resume JOB | reload | test-mail\n"

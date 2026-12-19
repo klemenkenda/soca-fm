@@ -27,7 +27,7 @@ RETRY_MIN = (5, 15, 60)               # an "every" job after 1, 2, 3+ failures (
 STALL_WAIT_H = (0.5, 1, 6, 24, 72)    # a download after n attempts that got no further
 CRASHES = 4                           # restarts within an hour that count as "keeps crashing"
 MIN_FREE_GB = 50
-SITE = "https://sentinel.ijs.si"
+SITE = C.setting("SOCA_FM_SITE_URL").rstrip("/")     # the public site; empty: nothing asks it, mails carry no link
 CLOCK_URLS = ("https://www.cloudflare.com", "https://www.google.com", "https://www.arnes.si")
 CLOCK_EVERY_S = 3600
 CLOCK_WARN_S, CLOCK_CRIT_S = 30, 120
@@ -400,6 +400,10 @@ class Supervisor:
                          "text": f"{when} sentinel itself keeps collecting."}}
 
     def ask_sentinel(self, now: float) -> None:
+        if not SITE:                    # not told where the site is: it cannot be watched
+            self.peer = {"name": "sentinel", "fails": 0, "why": "SOCA_FM_SITE_URL is not set", "ok": True,
+                         "seen": self.peer.get("seen")}
+            return
         why = None
         try:
             with urllib.request.urlopen(SITE + "/api/jobs", timeout=30) as r:
@@ -436,7 +440,7 @@ class Supervisor:
                             + (f" Last error: {d['last_error']}" if d.get("last_error") else "")}
         self.alerts.update(found)
         self.save(now)
-        self.alerts.mail(SITE + "/jobs/")
+        self.alerts.mail(SITE + "/jobs/" if SITE else "")
 
     def save(self, now: float) -> None:
         info = {s.name: {"kind": s.kind, "every": s.every, "title": s.title, "critical": s.critical, "group": s.group,

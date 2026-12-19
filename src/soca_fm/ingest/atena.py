@@ -65,6 +65,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from .. import config
 from .common import (get_session, record_retrieval, save_frame, save_raw, sha256_file, source_dir,
                      write_series_meta)
 
@@ -72,7 +73,7 @@ NAME = "atena"
 DOMAIN = "mixed"
 DESCRIPTION = ("Legacy IJS crawls on atena.ijs.si: goriva.si 2019-20 (into goriva), traffic counters 2014 "
                "and 2020, bora wind, Bicikelj, LPT parking, ARSO AMP 2020, Miren street lamps")
-AUTH = "ssh key for atena.ijs.si (SOCA_FM_ATENA_HOST, default klemenk@atena.ijs.si)"
+AUTH = "ssh key for atena.ijs.si (SOCA_FM_ATENA_HOST = user@host)"
 PROVENANCE = dict(
     publisher="Jožef Stefan Institute crawl archive on atena.ijs.si (NRG4CAST and iot-rapids crawlers) holding "
               "copies of: goriva.si (fuel prices); Prometno-informacijski center za državne ceste: DRSC and DARS "
@@ -109,8 +110,8 @@ PROVENANCE = dict(
     checked="2026-12-19",
 )
 
-HOST = os.environ.get("SOCA_FM_ATENA_HOST", "klemenk@atena.ijs.si")
-SSH = os.environ.get("SOCA_FM_SSH", "ssh")
+HOST = config.get_settings().peer_host
+SSH = config.get_settings().ssh_program
 ASSETS = Path(__file__).with_name("assets")
 REMOTE_SCRIPT = ASSETS / "atena_extract.py"
 AMP_STATIONS = ASSETS / "arso_amp2020_stations.csv"

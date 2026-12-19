@@ -21,7 +21,7 @@ whole backfill, so backfills run one after another; ``turn()`` is held for one u
 a backfill that takes weeks. Long sleeps give the turn back (``long_sleep``).
 
 While paused, ``wait=True`` sessions sleep and the others raise ArsoPaused.
-Settings: SOCA_FM_ATENA_HOST (default klemenk@atena.ijs.si; empty = no fallback), SOCA_FM_SSH.
+Settings: SOCA_FM_ATENA_HOST (user@host of the second machine; empty or unset = no fallback), SOCA_FM_SSH.
 
   python -m soca_fm.ingest._arso_net     two test requests and the current state
 """
@@ -44,8 +44,8 @@ import requests
 
 from . import common
 
-HOST = os.environ.get("SOCA_FM_ATENA_HOST", "klemenk@atena.ijs.si")
-SSH = os.environ.get("SOCA_FM_SSH", "ssh")
+HOST = common.config.get_settings().peer_host
+SSH = common.config.get_settings().ssh_program
 MIN_GAP_S = 20
 DAILY_MAX = 1500
 ROUTE_H = 12

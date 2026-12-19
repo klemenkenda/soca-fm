@@ -19,6 +19,7 @@ marine = ["copernicusmarine>=2", "openpyxl"]
 gee = ["earthengine-api>=1.0"]
 dashboard = ["cryptography>=41", "acme>=2.0", "shapely>=2"]
 test = ["pytest>=8"]
+dev = ["pytest>=8", "pytest-cov", "ruff", "mypy"]
 all = ["pyarrow>=14", "dask", "eccodes>=2.37", "cdsapi>=0.7.2", "xarray", "netCDF4", "copernicusmarine>=2", "openpyxl", "earthengine-api>=1.0"]
 
 [project.scripts]
@@ -36,3 +37,33 @@ soca_fm = ["*.csv", "ingest/assets/*.geojson", "ingest/assets/*.csv", "ingest/as
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+# Lint: everything is checked for real mistakes; style rules apply to new packages only, so that
+# the existing modules are not rewritten under the sessions that work on them (plan 02).
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = ["src/soca_fm/dashboard/static", ".claude", "data"]
+
+[tool.ruff.lint]
+select = ["E9", "F63", "F7", "F82", "F401", "F811", "F841", "B006", "B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/soca_fm/config.py" = []
+"tests/*" = ["F401", "F811", "F841"]
+"src/soca_fm/ingest/*" = ["F401", "F841"]
+"src/soca_fm/dashboard/*" = ["F401", "F841"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+follow_imports = "silent"
+files = ["src/soca_fm/config.py"]
+
+[[tool.mypy.overrides]]
+module = ["soca_fm.config"]
+strict = true
+
+[[tool.mypy.overrides]]
+module = ["soca_fm.ingest.*", "soca_fm.dashboard.*", "soca_fm.jobs.*"]
+ignore_errors = true

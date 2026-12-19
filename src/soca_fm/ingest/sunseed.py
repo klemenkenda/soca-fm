@@ -24,7 +24,7 @@ the rest was derived from the data. Two load data sets:
 2. ``history``: 30 load columns, 15 min, 2011-02-08 → 2015-02-01 (``--history-src`` or
    SUNSEED_HISTORY), in lotOfFeatures.csv, the feature table of the "Sunseed Learning Curves"
    notebook (Sensors 2019 paper).
-   * DRAFT: "Draft_2017_12_08.KK.docx" (Dropbox, MPS/Archive - Papers/Energy forecast), sections
+   * DRAFT: "Draft_2017_12_08.KK.docx" (the authors' paper archive, Energy forecast), sections
      Use case and Data description, figures 7-8, table 2. It names four of our meter numbers, and its
      means and standard deviations equal ours for 2013-01-07 → 2013-01-20: the same data.
    * place: SUNSEED test field Kromberk, the industrial zone (Meblo) fed by the 110/20 kV substation
@@ -90,9 +90,6 @@ PROVENANCE = dict(
     checked="2026-12-19",
 )
 
-DEFAULT_SRC = r"E:\Users\Klemen\ijs\structured\data"
-DEFAULT_HISTORY = (r"E:\Users\Klemen\AI Lab Dropbox\Klemen Kenda\MPS\Papers\Archive - Papers\Sensors 2019"
-                   r"\notebooks\data\lotOfFeatures.csv")
 PER_CHUNK = 40
 # history: meter number = position among the id columns of the file (1-30)
 COPIES = {11: 10, 15: 14, 20: 19, 23: 22}                      # column -> identical column that is kept
@@ -127,8 +124,8 @@ log = logging.getLogger(__name__)
 
 def add_arguments(p):
     p.add_argument("--what", default="meters,history,weather")
-    p.add_argument("--src", default=os.environ.get("SUNSEED_DIR", DEFAULT_SRC))
-    p.add_argument("--history-src", default=os.environ.get("SUNSEED_HISTORY", DEFAULT_HISTORY))
+    p.add_argument("--src", default=os.environ.get("SUNSEED_DIR"))
+    p.add_argument("--history-src", default=os.environ.get("SUNSEED_HISTORY"))
     p.add_argument("--force", action="store_true")
 
 
@@ -247,7 +244,12 @@ def _meter_files(src: Path) -> list[tuple[int, Path]]:
 
 
 def run(args):
-    src, what = Path(args.src), set(args.what.split(","))
+    what = set(args.what.split(","))
+    if what & {"meters", "weather"} and not args.src:
+        raise SystemExit("SUNSEED is a local archive: say where it is with --src (or SUNSEED_DIR)")
+    if "history" in what and not args.history_src:
+        raise SystemExit("the 2011-2015 history is a local file: say where it is with --history-src (or SUNSEED_HISTORY)")
+    src = Path(args.src or ".")
     if what & {"meters", "weather"} and not src.is_dir():
         raise SystemExit(f"{src} not found: SUNSEED is a local archive, see --src")
     if "meters" in what:
