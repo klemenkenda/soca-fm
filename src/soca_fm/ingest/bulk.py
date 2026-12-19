@@ -92,6 +92,7 @@ PROFILES: dict[str, dict[str, list[str]]] = {
         "entsoe_market": ["entsoe --queries generation_forecast_da,wind_solar_forecast_id,wind_solar_forecast_current,"
                           "net_position_da,ntc,outages,balancing,reserves"],   # on sentinel: --queries all, daily
         "entsoe_units": ["entsoe --queries gen_units"],   # A73: one request per day, ~4400 requests
+        "gie": ["gie"],
         "cdse": ["cdse_stats"],
         "cmems": ["cmems"],
         # Earth Engine: MODIS and Sentinel-1/5P zonal statistics (separate lanes, separate quotas)

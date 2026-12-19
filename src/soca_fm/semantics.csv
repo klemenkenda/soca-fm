@@ -279,6 +279,12 @@ borzen,sipx,{label},price,EUR/MWh,market,,measured,-500,4000,EU harmonised biddi
 borzen,balancing_index_quantity,{label},energy,MWh,market,,measured,0,5000,
 borzen,forecast_*,{label},power,MW,power grid,,forecast,0,5000,
 entsog,gas_flow_*,Natural gas flow at {station_name} ({direction}),gas flow,kWh/d,gas grid,,measured,0,,
+gie,full,{label},filling level,%,gas grid,,measured,0,110,
+gie,gasInStorage,{label},energy,TWh,gas grid,,measured,0,1500,
+gie,workingGasVolume,{label},energy,TWh,gas grid,,measured,0,1500,
+gie,inventory_gwh,{label},energy,GWh,gas grid,,measured,0,,
+gie,dtmi_gwh,{label},energy,GWh,gas grid,,measured,0,,
+gie,*,{label},gas flow,GWh/d,gas grid,,measured,0,,
 jao,maxNetPos_*,{label},power,MW,market,,forecast,-12000,12000,known before the day-ahead auction
 jao,d2cf_coreNetPosition_SI,{label},power,MW,market,,forecast,-5000,5000,
 jao,netPos_*,{label},power,MW,market,,measured,-5000,5000,export positive; Core region only (without the Italian border)
