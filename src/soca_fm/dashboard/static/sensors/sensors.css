@@ -145,3 +145,6 @@ main.mapwrap { position: relative; min-width: 0; max-width: none; margin: 0; pad
 .heat-ticks { display: flex; justify-content: space-between; font: 10px var(--mono); color: var(--muted); margin-top: 2px; }
 .heat-unit, .heat-note { color: var(--muted); font-size: 10.5px; }
 .heat-note { margin-top: 4px; }
+.heat details summary { font-weight: 400; padding: 0; }
+.heat-off { margin-top: 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: transparent; color: var(--fg); font: 500 11px/1 var(--sans); padding: 6px 10px; cursor: pointer; }
+.heat-off:hover { background: var(--hover-row); }

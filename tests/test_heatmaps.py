@@ -199,3 +199,22 @@ def test_recent_accidents_come_from_the_road_operators(roads, tmp_path):
     assert week["n"] == 2 and week["lines"][0][1:3] == [4550000, 1500000] and "since 17 Dec 2026" in week["summary"]
     assert week["updated"] == pd.Timestamp("2026-12-19T10:30", tz="UTC").timestamp()
     assert S.accidents("day", now + pd.Timedelta(days=30))["lines"] == []
+
+
+def test_interventions(tmp_path, monkeypatch):
+    d = tmp_path / "sos112" / "files"
+    d.mkdir(parents=True)
+    t = pd.to_datetime(["2026-12-18T05:00Z", "2026-12-19T09:00Z", "2026-12-19T10:00Z"])
+    pd.DataFrame({"start": t, "type": ["Požar, eksplozija", "Prometna nesreča", "Tehnična in druga pomoč"],
+                  "lat": [46.05, 46.1, np.nan], "lon": [14.5, 14.6, np.nan]}).to_parquet(d / "live_events.parquet")
+    monkeypatch.setattr(H, "RAW", tmp_path)
+    now = pd.Timestamp("2026-12-19T12:00Z")
+    day, week = H.interventions("day", now), H.interventions("week", now)
+    assert day["n"] == 1 and "transport accidents 1" in day["summary"] and "Without a place: 1" in day["summary"]
+    assert week["n"] == 2 and "Since 18 Dec 2026" in week["summary"] and "Since" not in day["summary"]
+    assert H.interventions("day", now + pd.Timedelta(days=9))["n"] == 0
+
+
+def test_layers_that_can_be_combined_differ_in_colour():
+    ramps = [h.ramp for h in H.HEATMAPS.values() if h.kind != "field"]
+    assert len(set(ramps)) == len(ramps)

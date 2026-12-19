@@ -104,24 +104,60 @@ def lightning(period: str, now: pd.Timestamp) -> dict:
     return out
 
 
+# ------------------------------------------------------------------ 112 interventions
+def _interventions_file():
+    from ..ingest.sos112 import NAME
+    return RAW / NAME / "files" / "live_events.parquet"
+
+
+def has_interventions() -> bool:
+    return _interventions_file().exists()
+
+
+def interventions(period: str, now: pd.Timestamp) -> dict:
+    """The live list of SPIN. Its archive (2005 on) knows only the municipality, not the place."""
+    from ..ingest.sos112 import LIVE_TYPES
+    f = _interventions_file()
+    ev = pd.read_parquet(f)
+    first, start = ev["start"].min(), since(period, now)
+    ev = ev[(ev["start"] >= start) & (ev["start"] <= now)]
+    at = ev.dropna(subset=["lat", "lon"])
+    out = density_grid(at["lat"], at["lon"], (45.4, 13.3, 46.9, 16.7), sigma_km=4.0)
+    text = f"{len(at):,} intervention{'' if len(at) == 1 else 's'}"
+    if len(at):
+        kinds = at["type"].map(lambda t: LIVE_TYPES[t][1] if t in LIVE_TYPES else "Other").value_counts()
+        text += ": " + ", ".join(f"{k[0].lower() + k[1:]} {n:,}" for k, n in kinds.items())
+    if len(at) < len(ev):
+        text += f". Without a place: {len(ev) - len(at):,}"
+    if first > start + pd.Timedelta(hours=1):
+        text += f". Since {first.day} {first:%b %Y}, when collection began"
+    out.update(n=len(at), summary=text, unit="per 100 km²", updated=f.stat().st_mtime)
+    return out
+
+
 HEATMAPS = {h.id: h for h in [
-    Heatmap("earthquakes", "Earthquakes", "Events", "density", earthquakes,
+    Heatmap("earthquakes", "Earthquakes", "Events", "density", earthquakes, ramp="violet",
             attribution='Earthquakes: <a href="https://www.seismicportal.eu">EMSC</a>, CC BY 4.0',
             note="Number of earthquakes, not their strength. Some are quarry blasts, and small ones were "
                  "recorded much more completely in some years than in others."),
     Heatmap("lightning", "Lightning", "Events", "density", lightning,
-            periods=("day", "week", "month", "year", "all"), default="year",
+            periods=("day", "week", "month", "year", "all"), default="year", ramp="gold",
             attribution='Lightning: contains modified <a href="https://www.eumetsat.int">EUMETSAT</a> Meteosat data',
             note="Flashes seen by satellite, in clouds and to the ground together. Positions are good to "
                  "several kilometres."),
+    Heatmap("interventions", "Emergency interventions (112)", "Events", "density", interventions,
+            periods=("day", "week", "month"), default="day", ramp="teal", ready=has_interventions,
+            attribution='Interventions: <a href="https://spin3.sos112.si/javno/zemljevid">URSZR, SPIN</a>',
+            note="Calls to firefighters and other rescue units: fires, accidents, technical help, spills. Places are known to "
+                 "about 1 km. Help to ill people is left out. Road accidents here can also be among the traffic accidents."),
     Heatmap("accidents", "Traffic accidents", "Roads", "lines", src.accidents, periods=("day", "week", "years3", "all"), default="years3",
             attribution=src.POLICE, ready=src.has_accidents,
             note="Accidents recorded by the police, counted along the road. Busy roads and towns have more accidents because "
                  "they have more traffic: this is not the risk per driver."),
     Heatmap("accidents_serious", "Serious and fatal accidents", "Roads", "lines", src.accidents_serious,
-            periods=("years3", "all"), default="years3", attribution=src.POLICE, ready=src.has_accidents,
+            periods=("years3", "all"), default="years3", ramp="magenta", attribution=src.POLICE, ready=src.has_accidents,
             note="Accidents in which someone was killed or seriously injured, counted along the road."),
-    Heatmap("jams", "Slow traffic", "Roads", "lines", src.jams, periods=("now", "day", "week"), default="now",
+    Heatmap("jams", "Slow traffic", "Roads", "lines", src.jams, periods=("now", "day", "week"), default="now", ramp="blue",
             attribution=src.NAP, ready=src.has_jams,
             note="Stretches where driving takes at least twice as long as on an empty road, from vehicle data. "
                  "Includes waiting at traffic lights."),

@@ -242,7 +242,7 @@ def jams(period: str, now: pd.Timestamp) -> dict:
     polls = d["fetched"].nunique()
     if period == "now":
         v = (seg["length_m"][k] / d["value"].to_numpy(float) * 3.6).clip(0, 60)
-        lo, hi, scale, unit, ramp = 0, 60, "linear", "km/h", "speed"
+        lo, hi, scale, unit, ramp = 0, 60, "linear", "km/h", "blue_low"
         order = np.argsort(-v)                                  # slowest last = on top
         text = f"{seg['length_m'][k].sum() / 1000:,.0f} km of road lanes at half the normal speed or less"
     else:
@@ -250,7 +250,7 @@ def jams(period: str, now: pd.Timestamp) -> dict:
         v = 100 * n / max(polls, 1)
         real = v < ALWAYS if polls >= 48 else np.ones(len(v), bool)
         k, v = k[real], v[real]
-        lo, hi, scale, unit, ramp = 0, float(v.max()) if len(v) else 0, "sqrt", "% of the checks (every 15 min) with slow traffic", "heat"
+        lo, hi, scale, unit, ramp = 0, float(v.max()) if len(v) else 0, "sqrt", "% of the checks (every 15 min) with slow traffic", "blue"
         order = np.argsort(v)
         text = f"{len(k):,} stretches of about 50 m were slow at least once in {polls:,} checks"
         if len(order) > MAX_LINES:
