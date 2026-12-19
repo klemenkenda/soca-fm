@@ -388,6 +388,25 @@ def planner(interval_min: float = 2):
         time.sleep(interval_min * 60)
 
 
+def warmer(interval_s: float = 120):
+    """Keep the sensor index and the warnings ready, so that no visitor waits for them."""
+    for _ in range(300):                 # the first inventory scan tells where the readings are
+        if State.inventory is not None and State.inventory.snapshot:
+            break
+        time.sleep(1)
+    from .sensors import SensorIndex
+    if State.sensors is None:
+        State.sensors = SensorIndex(State.inventory)
+    while True:
+        try:
+            State.sensors.inventory = State.inventory
+            State.sensors.refresh()
+            State.sensors.warnings()
+        except Exception:
+            log.exception("sensor index not warmed")
+        time.sleep(interval_s)
+
+
 def scanner(interval_min: float):
     from .collect import Inventory
     State.inventory = Inventory()
@@ -437,6 +456,7 @@ def main(argv=None):
         threading.Thread(target=planner, daemon=True).start()
         threading.Thread(target=store_keeper, daemon=True).start()
         threading.Thread(target=profile_keeper, daemon=True).start()
+        threading.Thread(target=warmer, daemon=True, name="warmer").start()
         from . import catalogue, tiles
         threading.Thread(target=catalogue.browse, daemon=True).start()   # first build takes ~10 s: do it before a visitor
         threading.Thread(target=tiles.prefetch, daemon=True).start()
