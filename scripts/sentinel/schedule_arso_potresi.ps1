@@ -13,7 +13,9 @@ if (-not (Test-Path "$root\src\soca_fm\ingest\arso_potresi.py")) {
 }
 
 & "$root\.venv\Scripts\python.exe" -X utf8 -m soca_fm.ingest arso_potresi
-if ($LASTEXITCODE -ne 0) { throw "first arso_potresi run failed (exit $LASTEXITCODE)" }
+if ($LASTEXITCODE -ne 0) {   # e.g. ARSO unreachable: schedule anyway, the feed keeps ~30 days
+    Write-Warning "first arso_potresi run failed (exit $LASTEXITCODE); registering the task anyway"
+}
 
 $daily = Get-ScheduledTask | Where-Object {
     ($_.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -match 'profile daily' }
