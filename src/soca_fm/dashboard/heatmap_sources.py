@@ -11,7 +11,8 @@ import numpy as np
 import pandas as pd
 
 from ..ingest.common import DATA_DIR
-from .grids import density_grid, drop_outliers, field_grid, interpolate, since
+from .grids import drop_outliers, field_grid, interpolate, since
+from .road_net import RoadNet
 
 RAW = DATA_DIR / "raw"
 CACHE = DATA_DIR / "dashboard" / "heatmaps"     # climate.npz (climate_grids.py), road_segments.npz (road_segments.py)
@@ -23,7 +24,7 @@ SLOCLIM = 'Climate: <a href="https://doi.org/10.5281/zenodo.20661640">SLOCLIM v2
 
 
 def has_accidents() -> bool:
-    return any((RAW / "police_accidents" / "files").glob("pn*.zip"))
+    return has_jams() and any((RAW / "police_accidents" / "files").glob("pn*.zip"))
 
 
 def has_jams() -> bool:
@@ -34,11 +35,10 @@ def has_climate() -> bool:
     return (CACHE / "climate.npz").exists()
 
 
-# ------------------------------------------------------------------ accidents
-def gk_to_wgs84(north, east):
-    """Old Slovenian national grid (D48/GK, EPSG:3912) -> lat, lon. Within 0.2 m of NAP's own
-    positions for most of the 1,553 traffic counters that are published in both systems."""
-    a, f = 6377397.155, 1 / 299.1528128                        # Bessel 1841
+# ------------------------------------------------------------------ accidents, on the roads
+def grid_to_wgs84(north, east, old: bool):
+    """Slovenian national grid -> lat, lon. ``old``: D48/GK (EPSG:3912), else D96/TM (EPSG:3794)."""
+    a, f = (6377397.155, 1 / 299.1528128) if old else (6378137.0, 1 / 298.257222101)
     e2 = f * (2 - f); ep = e2 / (1 - e2)
     x, m = (np.asarray(east, float) - 5e5) / .9999, (np.asarray(north, float) + 5e6) / .9999
     mu = m / (a * (1 - e2 / 4 - 3 * e2 ** 2 / 64 - 5 * e2 ** 3 / 256))
@@ -50,6 +50,8 @@ def gk_to_wgs84(north, east):
     T, C, D = t * t, ep * c * c, x / n
     la = p - n * t / r * (D ** 2 / 2 - (5 + 3 * T + 10 * C - 4 * C * C - 9 * ep) * D ** 4 / 24)
     lo = np.radians(15) + (D - (1 + 2 * T + C) * D ** 3 / 6) / c
+    if not old:                                                # D96 is ETRS89: same as GPS for a map
+        return np.degrees(la), np.degrees(lo)
     n = a / np.sqrt(1 - e2 * np.sin(la) ** 2)                  # to geocentric, seven-parameter shift, and back
     g = np.array([n * np.cos(la) * np.cos(lo), n * np.cos(la) * np.sin(lo), n * (1 - e2) * np.sin(la)])
     rx, ry, rz = np.radians(np.array([3.085957, 5.469110, -11.020289]) / 3600)
@@ -63,16 +65,18 @@ def gk_to_wgs84(north, east):
     return np.degrees(la), np.degrees(np.arctan2(Y, X))
 
 
+D96_SINCE = 2015    # grid of the police files: motorway accidents lie 2-3 m from the motorway up to 2014 read as
+#                     D48 and from 2015 read as D96; the other way round they are some 600 m off
 _accidents_lock = threading.Lock()
 
 
 def _accident_table() -> pd.DataFrame:
-    """day, serious, lat, lon of every accident (nothing about the people). Reading the yearly zips
-    takes a while, so the table is kept until one of them changes."""
+    """day, serious, lat, lon, road (index in road_net, -1 = none near) of every accident, nothing about
+    the people. Takes a while, so the table is kept until a yearly zip or the road file changes."""
     files = sorted((RAW / "police_accidents" / "files").glob("pn*.zip"))
-    cache = CACHE / "accidents.parquet"
+    cache = CACHE / "accidents_roads.parquet"
     with _accidents_lock:
-        if cache.exists() and cache.stat().st_mtime > max(f.stat().st_mtime for f in files):
+        if cache.exists() and cache.stat().st_mtime > max(f.stat().st_mtime for f in [*files, CACHE / "road_segments.npz"]):
             return pd.read_parquet(cache)
         cols = ["ZaporednaStevilkaPN", "KlasifikacijaNesrece", "DatumPN", "GeoKoordinataX", "GeoKoordinataY"]
         out = []
@@ -85,47 +89,66 @@ def _accident_table() -> pd.DataFrame:
                 text = b.decode("cp1250")
             d = pd.read_csv(io.StringIO(text), sep=";", dtype=str, usecols=cols).drop_duplicates(cols[0])   # one row per person
             x, y = (pd.to_numeric(d[c], errors="coerce") for c in cols[3:])
-            lat, lon = gk_to_wgs84(x, y)
+            lat, lon = grid_to_wgs84(x, y, old=int(f.stem[-4:]) < D96_SINCE)
+            ok = x.gt(1000) & y.gt(1000) & (lat > 45.4) & (lat < 46.9) & (lon > 13.3) & (lon < 16.7)
             out.append(pd.DataFrame({"day": pd.to_datetime(d["DatumPN"], format="%d.%m.%Y", errors="coerce").to_numpy(),
                                      "serious": d["KlasifikacijaNesrece"].str.contains("SMRTNIM|HUDO", na=False).to_numpy(),
-                                     "lat": np.where(x > 1000, lat, np.nan), "lon": np.where(y > 1000, lon, np.nan)}))
+                                     "lat": np.where(ok, lat, np.nan), "lon": np.where(ok, lon, np.nan)}))
         t = pd.concat(out, ignore_index=True).dropna(subset=["day"])
-        cache.parent.mkdir(parents=True, exist_ok=True)
+        t["road"] = road_net().nearest(t["lat"].to_numpy(), t["lon"].to_numpy(), NEAR_M)
         tmp = cache.with_suffix(".tmp")
         t.to_parquet(tmp, index=False)
         tmp.replace(cache)
         return t
 
 
-def _accident_grid(period: str, serious: bool) -> dict:
+NEAR_M = 50        # farther from every road of the network: on a street it lacks, or in a car park
+BINS = 10          # colours on the page; neighbouring stretches of one colour are sent as one line
+
+
+def road_net() -> RoadNet:
+    return _road_net((CACHE / "road_segments.npz").stat().st_mtime)
+
+
+@lru_cache(maxsize=1)
+def _road_net(mtime: float) -> RoadNet:
+    return RoadNet(**{k: _segments(mtime)[k] for k in ("start", "xy", "length_m")})
+
+
+def _accident_roads(period: str, serious: bool) -> dict:
     t = _accident_table()
     last = t["day"].max()
     start = since(period, last)                                 # the police publish months later: count back from the last day
     if start is not None:
         t = t[t["day"] > start]
     months = pd.period_range(t["day"].min(), last, freq="M")
-    gaps = [f"{m.strftime('%b %Y')}" for m in months.difference(t["day"].dt.to_period("M").unique())]
+    gaps = [m.strftime("%b %Y") for m in months.difference(t["day"].dt.to_period("M").unique())]
     if serious:
         t = t[t["serious"]]
-    p = t.dropna(subset=["lat", "lon"])
-    p = p[p["lat"].between(45.4, 46.9) & p["lon"].between(13.3, 16.7)]
-    out = density_grid(p["lat"], p["lon"], (45.42, 13.37, 46.88, 16.61), sigma_km=2.0 if serious else 1.0, cell_km=0.5)
-    text = f"{len(p):,} accidents, {t['day'].min():%b %Y} to {last:%b %Y}"
-    if len(p) < len(t):
-        text += f" ({len(t) - len(p):,} more without a position)"
+    on = t.loc[t["road"] >= 0, "road"].to_numpy()
+    net = road_net()
+    years = max(len(months) - len(gaps), 1) / 12
+    v = net.spread(np.bincount(on, minlength=len(net)).astype(float), sigma_m=300 if serious else 150) / years
+    low = (0.05 if serious else 0.5)                            # per km and year: below this the road is left plain
+    shown = v >= low
+    top = float(np.quantile(v[shown], 0.995)) if shown.any() else 0.0
+    b = np.where(shown, np.minimum(np.sqrt(v / (top or 1)) * BINS, BINS - 1).astype(int), -1)
+    lines = [[1 + round((k + .5) / BINS * 254), *xy] for k, xy in net.lines(b)]
+    text = f"{len(on):,} accidents on these roads, {t['day'].min():%b %Y} to {last:%b %Y}"
+    if len(on) < len(t):
+        text += f". Not shown: {len(t) - len(on):,} in car parks, on streets missing from the road data, or without a position"
     if gaps:
         text += f". Missing in the police files: {', '.join(gaps)}"
-    out.update(n=len(p), summary=text, unit="accidents per km²", updated=None)
-    out["max"] /= 100                                           # the helper counts per 100 km²
-    return out
+    return {"lines": lines, "min": 0, "max": top, "over": True, "scale": "sqrt", "n": len(on), "summary": text,
+            "unit": "accidents per km of road and year", "updated": None}
 
 
 def accidents(period: str, now: pd.Timestamp) -> dict:
-    return _accident_grid(period, False)
+    return _accident_roads(period, False)
 
 
 def accidents_serious(period: str, now: pd.Timestamp) -> dict:
-    return _accident_grid(period, True)
+    return _accident_roads(period, True)
 
 
 # ------------------------------------------------------------------ slow traffic, on the roads

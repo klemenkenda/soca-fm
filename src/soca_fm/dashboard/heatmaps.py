@@ -4,7 +4,7 @@ Every heatmap, whatever it shows, is delivered as 0..255 colour steps (a grid, o
 of road) plus the scale that gives them meaning, so the page needs no change when a heatmap is
 added. Three kinds look and mean different things:
 
-  density   how many events happened around a place (earthquakes, accidents): adds up,
+  density   how many events happened around a place (earthquakes, lightning): adds up,
             fades out to nothing where there are none
   field     a quantity that has a value everywhere (temperature, PM10): must be
             interpolated or taken from a model, never summed; no data = transparent
@@ -109,17 +109,18 @@ HEATMAPS = {h.id: h for h in [
             attribution='Earthquakes: <a href="https://www.seismicportal.eu">EMSC</a>, CC BY 4.0',
             note="Number of earthquakes, not their strength. Some are quarry blasts, and small ones were "
                  "recorded much more completely in some years than in others."),
-    Heatmap("lightning", "Lightning", "Events", "density", lightning, default="year",
+    Heatmap("lightning", "Lightning", "Events", "density", lightning,
+            periods=("day", "week", "month", "year", "all"), default="year",
             attribution='Lightning: contains modified <a href="https://www.eumetsat.int">EUMETSAT</a> Meteosat data',
             note="Flashes seen by satellite, in clouds and to the ground together. Positions are good to "
                  "several kilometres."),
-    Heatmap("accidents", "Traffic accidents", "Roads", "density", src.accidents, periods=("years3", "all"), default="years3",
+    Heatmap("accidents", "Traffic accidents", "Roads", "lines", src.accidents, periods=("years3", "all"), default="years3",
             attribution=src.POLICE, ready=src.has_accidents,
-            note="Accidents recorded by the police, by place. Busy roads and towns have more accidents because "
+            note="Accidents recorded by the police, counted along the road. Busy roads and towns have more accidents because "
                  "they have more traffic: this is not the risk per driver."),
-    Heatmap("accidents_serious", "Serious and fatal accidents", "Roads", "density", src.accidents_serious,
+    Heatmap("accidents_serious", "Serious and fatal accidents", "Roads", "lines", src.accidents_serious,
             periods=("years3", "all"), default="years3", attribution=src.POLICE, ready=src.has_accidents,
-            note="Accidents in which someone was killed or seriously injured."),
+            note="Accidents in which someone was killed or seriously injured, counted along the road."),
     Heatmap("jams", "Slow traffic", "Roads", "lines", src.jams, periods=("now", "day", "week"), default="now",
             attribution=src.NAP, ready=src.has_jams,
             note="Stretches where driving takes at least twice as long as on an empty road, from vehicle data. "
