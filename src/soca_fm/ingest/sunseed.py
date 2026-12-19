@@ -1,13 +1,13 @@
 """Elektro Primorska load data from the SUNSEED project archive, and Dark Sky weather. Local files.
 
-EU FP7 project SUNSEED (619437, 2014-02 → 2017-04). The distribution company Elektro Primorska
+EU FP7 project SUNSEED (619437, 2014-02 → 2017). The distribution company Elektro Primorska
 owns the load data (stated by K. Kenda, 2026-12-19). There is no public download and no
 documentation with the files: the importer reads the copies on sentinel, and what is written
 below was derived from the data. Two load data sets:
 
 1. ``meters``: 419 smart meters, 2016-04-06 → 2017-04-05 (``--src`` or SUNSEED_DIR)
    Koper 228, Kromberk / Nova Gorica (Meblo industrial zone) 80, Razdrto 70, place not given 41.
-   Most likely part of the SUNSEED field trial: the dates cover the project's last year, and
+   Most likely part of the SUNSEED field trial: the dates fall in the project's last phase, and
    the project plan lists a "Feeder Meblo" with about 70 measurement points (about 900 in all).
 
    smartmeters/N<k>.json   one JSON list per meter
@@ -38,6 +38,7 @@ below was derived from the data. Two load data sets:
      e.g. six meters 2011-10-22 → 2012-01-25, get quality_flag="suspect". Parents contain their
      children's zeros. The table has no empty cells, so shorter gaps may have been filled.
    * the total roughly triples from 2012 to 2013, partly because more meters report.
+   * lead for site and unit: SUNSEED deliverable D4.2.1 (Kažič et al., JSI, 2015; COBISS 29471015).
    * no link to set 1: its numbers occur in none of the 419 node names, and weekly profiles
      give no clear match.
 
