@@ -43,7 +43,10 @@ function heatGrid(g, attribution) {
     if (v) img.data.set(lut[v], i * 4);   // 0 = nothing here
   }
   ctx.putImageData(img, 0, 0);
-  return L.imageOverlay(c.toDataURL(), g.bounds, { pane: `heat-${g.kind}`, attribution });
+  const fade = () => (g.kind === "density" ? Math.max(0.45, Math.min(1, 1 - 0.2 * (map.getZoom() - 9))) : 1);   // close up one blob fills the map: let it show
+  const o = L.imageOverlay(c.toDataURL(), g.bounds, { pane: `heat-${g.kind}`, attribution, opacity: fade() });
+  o.resize = () => o.setOpacity(fade());
+  return o;
 }
 
 const LINE_BINS = 16;   // one polyline object per colour: thousands of stretches stay quick to draw
