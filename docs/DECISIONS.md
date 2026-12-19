@@ -263,6 +263,18 @@ None of these blocks research use, but each must be settled before the corpus, o
 
 **Tested on 2026-12-19.** Killed poller: back after 7 s. Supervisor, pollers and web site killed: all back after 133 s, started by the Windows task alone. A real reboot of sentinel has not been tested.
 
+## D-025: Emergency interventions from the 112 system SPIN (2026-12-19)
+
+**Decision.** `sos112` imports the public intervention report of SPIN (URSZR, spin3.sos112.si), which goes back to 2005, and polls the live list of the public map every hour.
+
+- **Two measures.** An *incident* is a distinct start time, type and municipality; an *intervention* is one unit at one place. Both are kept because storms distort each of them: many damaged places share one entered time (incidents too low), and the report lists every unit at every place (interventions, people and costs too high).
+- **Check.** Incidents per year are 94–102 % of the event count SPIN publishes itself in quiet years, and up to 130 % in years with large storms, which SPIN counts as one event.
+- **Delay.** Units report late. The last 2 days are left out, the last 30 days are flagged `provisional` and fetched again every day. The live list fills the gap as separate series, because it has fewer types.
+- **Costs** before 2007 are in tolars (median 45,000 in December 2006, 260 in January 2007) and are converted at 239.64 SIT/EUR.
+- **Privacy.** The live list has a text per incident that can be about identifiable people. It is not stored; places are rounded to about 1 km and left out for help to ill people.
+
+**Open.** SPIN states no licence and is not listed on OPSI: confirm with URSZR before redistributing the data.
+
 ## D-024: Heatmaps on the sensor map (2026-12-19)
 
 **Decision.** The left column of the sensor map offers one heatmap at a time. `dashboard/heatmaps.py` is the only list; the page draws whatever it contains. Three kinds: `density` (events, summed), `field` (a value everywhere, never summed) and `lines` (a value per stretch of road).

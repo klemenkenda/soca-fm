@@ -36,6 +36,13 @@ def test_units_at_one_incident_are_interventions_not_incidents():
     assert not df.duplicated(["series_id", "timestamp"]).any() and set(df.series_id) == set(meta)
 
 
+def test_rows_without_a_type_count_in_the_total():
+    r = {k: None if k.startswith("dogodek") else v for k, v in row("2023-07-22T08:16:34.647").items()}
+    df, _ = s.aggregate([r, row("2023-07-22T09:00:00")], 2023, dt.date(2023, 7, 22), REG)
+    assert get(df, "spin:si:total:incidents", "2023-07-22") == 2
+    assert get(df, "spin:si:untyped:incidents", "2023-07-22") == 1
+
+
 def test_costs_before_the_euro_are_converted():
     for year, eur in ((2006, 100), (2007, 23964)):
         df, _ = s.aggregate([row(f"{year}-01-01T10:00:00", cost=23964.0)], year, dt.date(year, 1, 1), REG)
