@@ -23,6 +23,7 @@ import requests
 
 from .common import (RateLimiter, already_done, get_session, mark_empty, parse_date, save_frame, source_dir,
                      write_series_meta, yesterday)
+from .geo import TOWNS
 
 NAME = "sensor_community"
 DOMAIN = "aq"
@@ -46,7 +47,17 @@ BOX = (45.4, 46.9, 13.3, 16.7)     # a sensor may have stood in another country 
 VARS = {"P1": ("pm10", "µg/m3", 1, "PM10"), "P2": ("pm25", "µg/m3", 1, "PM2.5"),
         "temperature": ("temperature", "°C", 1, "Air temperature"),
         "humidity": ("humidity", "%", 1, "Relative humidity"), "pressure": ("pressure", "hPa", 0.01, "Air pressure")}
+# settlement or city district at the (rounded) position, from OpenStreetMap
+PLACES = {3627: "Ravne na Koroškem – Tolsti Vrh", 4950: "Ljubljana – Vič", 11115: "Ljubljana – Sostro",
+          30315: "Ljubljana – Koseze", 36499: "Gozd Martuljek", 44525: "Deskle", 51963: "Ljubljana – Štepanjsko naselje",
+          63169: "Ljubljana – Vevče", 73114: "Seča", 89929: "Maribor", 94619: "Nova Gorica – Rožna Dolina"}
 log = logging.getLogger(__name__)
+
+
+def place_name(location: int, lat: float, lon: float) -> str:
+    """Readable site name; a place not in the table is named after the nearest town."""
+    near = min(TOWNS, key=lambda t: (t.lat - lat) ** 2 + ((t.lon - lon) * 0.69) ** 2)
+    return f"{PLACES.get(location) or 'near ' + near.name} (citizen sensor {location})"
 
 
 def parse_day(text: str, sensor: int) -> pd.DataFrame:
@@ -155,7 +166,7 @@ def run(args):
         write_series_meta(NAME, [
             {"series_id": f"{NAME}:{sid}:{var}", "domain": DOMAIN, "freq": "15min", "unit": unit, "variable": var,
              "label": f"{label}, citizen sensor {sid}", "station_id": str(s["location"]),
-             "station_name": f"Sensor.Community {s['location']}", "lat": s["lat"], "lon": s["lon"],
+             "station_name": place_name(s["location"], s["lat"], s["lon"]), "lat": s["lat"], "lon": s["lon"],
              "elevation": s["elevation"], "sensor_type": s["type"], "region": "SI", "covariate_type": "past",
              "statistic": "mean", "timestamp_note": "UTC start of the 15-min interval",
              "provenance": f"Sensor.Community, {ARCHIVE}"}

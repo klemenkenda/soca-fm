@@ -33,3 +33,8 @@ def test_sensor_community_means_inside_slovenia():
                                    "7;SDS011;1;46.5;14.9;2026-12-17T00:04:49;3;\n"
                                    "7;SDS011;1;48.7;9.1;2026-12-17T00:05:00;99;99\n", 7)
     assert dict(zip(d["series_id"], d["value"])) == {"sensor_community:7:pm10": 2.0, "sensor_community:7:pm25": 3.0}
+
+
+def test_sensor_community_place_names():
+    assert sensor_community.place_name(4950, 46.042, 14.472) == "Ljubljana – Vič (citizen sensor 4950)"
+    assert sensor_community.place_name(1, 46.55, 15.65) == "near Maribor (citizen sensor 1)"
