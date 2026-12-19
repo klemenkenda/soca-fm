@@ -36,7 +36,8 @@ from urllib.parse import urljoin
 
 import pandas as pd
 
-from .common import get_session, save_frame, save_raw, source_dir, write_series_meta
+from ._arso_net import arso_session as get_session, turn
+from .common import save_frame, save_raw, source_dir, write_series_meta
 
 NAME = "arso_potresi"
 DOMAIN = "geo"
@@ -189,7 +190,8 @@ def add_arguments(p):
 def run(args):
     sess = get_session()
     fetched = pd.Timestamp.now(tz="UTC").floor("s")
-    r = sess.get(URL, timeout=60)
+    with turn(NAME):
+        r = sess.get(URL, timeout=60)
     r.raise_for_status()
     js = r.json()
     stamp = fetched.strftime("%Y%m%dT%H%M%S")

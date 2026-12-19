@@ -1,12 +1,8 @@
-# Restart the SOCA-FM dashboard on sentinel (stops only processes running soca_fm.dashboard).
+# Pull the code and restart the SOCA-FM dashboard on sentinel. The job supervisor
+# (python -m soca_fm.jobs) owns the dashboard process and starts it again.
 Set-Location D:\Users\Klemen\soca-fm
 git pull -q
 git log --oneline -1
-Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match '-m soca_fm\.dashboard --port' -and $_.ProcessId -ne $PID } |
-    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; "stopped $($_.ProcessId)" }
-Start-Sleep 2
-$cmd = 'cmd /c cd /d D:\Users\Klemen\soca-fm && .venv\Scripts\python.exe -X utf8 -m soca_fm.dashboard --port 80 >> data\logs\dashboard.log 2>&1'
-$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine = $cmd}
-"started pid $($r.ProcessId)"
-Start-Sleep 6
+& .venv\Scripts\python.exe -X utf8 -m soca_fm.jobs restart dashboard
+Start-Sleep 25
 Get-Content data\logs\dashboard.log -Tail 3

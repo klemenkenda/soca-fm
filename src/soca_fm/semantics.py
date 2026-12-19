@@ -18,6 +18,7 @@ metadata, else the last part of its series_id — the same rule the sensor explo
     python -m soca_fm.semantics            coverage + values outside the plausible ranges
     python -m soca_fm.semantics --export   write data/semantic/series_semantics.parquet
                                            (one row per series: series_id + semantic columns)
+                                           and thresholds.parquet (see thresholds.py)
 """
 from __future__ import annotations
 
@@ -131,6 +132,11 @@ def main(argv=None):
         out = DATA_DIR / "semantic" / "series_semantics.parquet"
         out.parent.mkdir(parents=True, exist_ok=True)
         pd.DataFrame([{"series_id": sid, "source": src, **s} for sid, (src, s) in sem_of.items()]).to_parquet(out, index=False)
+        print("wrote", out)
+        from . import thresholds
+        out = out.with_name("thresholds.parquet")   # one row per series and threshold
+        pd.DataFrame([{"series_id": m["series_id"], "source": src, **t} for src, m in _all_series(raw)
+                      for t in thresholds.lookup(src, variable_of(m), m)]).to_parquet(out, index=False)
         print("wrote", out)
     if a.no_values:
         return

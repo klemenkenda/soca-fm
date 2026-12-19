@@ -34,6 +34,7 @@ import datetime as dt
 import gzip
 import json
 import logging
+import os
 import re
 import shutil
 import time
@@ -42,7 +43,7 @@ from xml.etree import ElementTree as ET
 
 import pandas as pd
 
-from .common import get_session, record_retrieval, save_frame, save_raw, source_dir, write_series_meta
+from .common import get_session, out_path, record_retrieval, save_frame, save_raw, source_dir, write_series_meta
 from .traffic_si import NapAuth
 
 NAME = "nap"
@@ -297,7 +298,7 @@ def _poll_dir(day: dt.date):
 def compact(before: dt.date) -> None:
     """Merge staging tables of each finished day into one table per dataset and day."""
     root = source_dir(NAME) / "_polls"
-    if not root.exists():
+    if not root.exists() or os.environ.get("SOCA_FM_NO_COMPACT"):   # the backup on atena keeps single polls
         return
     for d in sorted(p for p in root.iterdir() if p.is_dir()):
         day = dt.datetime.strptime(d.name, "%Y%m%d").date()
@@ -305,6 +306,8 @@ def compact(before: dt.date) -> None:
             continue
         for key in sorted({f.name.rsplit("_", 1)[0] for f in d.glob("*.parquet")}):
             parts = [pd.read_parquet(f) for f in sorted(d.glob(f"{key}_*.parquet"))]
+            if out_path(NAME, f"{key}_{day:%Y%m%d}").exists():   # polls that arrived late (from the backup)
+                parts.append(pd.read_parquet(out_path(NAME, f"{key}_{day:%Y%m%d}")))
             df = pd.concat(parts, ignore_index=True)
             df = df.sort_values("fetched").drop_duplicates(["series_id", "timestamp"], keep="first")
             save_frame(df, NAME, f"{key}_{day:%Y%m%d}")

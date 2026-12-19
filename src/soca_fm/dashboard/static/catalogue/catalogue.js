@@ -1,5 +1,5 @@
 "use strict";
-// SOČA·FM data catalogue: all sources (search, browse graph, table) → one source (coverage, profile, variables, series, metadata, access).
+// SOČA·FM data catalogue: all sources (search, browse graph, table) → one source (provenance, coverage, profile, variables, series, metadata, access).
 const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -23,6 +23,12 @@ function fmtShort(n) {
   if (a >= 1e6) return (n / 1e6).toFixed(a >= 1e7 ? 0 : 1) + " M";
   if (a >= 1e4) return (n / 1e3).toFixed(0) + " k";
   return fmtInt(n);
+}
+// row counts: three decimals, so growth between scans is visible
+function fmtRows(n) {
+  if (n == null) return "—";
+  const [d, u] = n >= 1e9 ? [1e9, " B"] : n >= 1e6 ? [1e6, " M"] : n >= 1e3 ? [1e3, " k"] : [1, ""];
+  return d === 1 ? String(Math.round(n)) : (n / d).toFixed(3) + u;
 }
 function fmtBytes(b) {
   if (b == null) return "—";
@@ -99,7 +105,7 @@ function renderAll() {
   const tiles = [
     ["Sources", fmtInt(sources.length), `${withData.length} with data`],
     ["Time series", fmtShort(totals.series), "distinct series"],
-    ["Rows", fmtShort(totals.rows), "observations stored"],
+    ["Rows", fmtRows(totals.rows), "observations stored"],
     ["On disk", fmtBytes(totals.size_bytes), `${fmtInt(totals.files)} files`],
     ["Earliest data", firsts[0] ? firsts[0].slice(0, 4) : "—", firsts[0] ? `from ${firsts[0]}` : ""],
     ["Profiled", `${profiled}/${withData.length}`, "sources with analysis"],
@@ -321,12 +327,13 @@ async function restoreBrowse(h) {   // state from the address: links and the bac
 
 function drawSourceTable() {
   if (!S.all) return;
-  const q = B.q.toLowerCase(), hit = new Set((B.groups || []).map((g) => g.source)), cat = $("#src-cat").value, dom = $("#src-dom").value;
+  const q = B.q.toLowerCase(), hit = new Set((B.groups || []).map((g) => g.source)), cat = $("#src-cat").value, dom = $("#src-dom").value, lic = $("#src-lic").value;
   let list = S.all.sources.filter((s) => (!cat || s.category === cat) && (!dom || s.domain === dom)
-    && (!q || hit.has(s.source) || `${s.source} ${s.description} ${s.domain} ${semText(s)}`.toLowerCase().includes(q))
+    && (!lic || (s.provenance && (lic === "watch") === s.provenance.watch > 0))
+    && (!q || hit.has(s.source) || `${s.source} ${s.description} ${s.domain} ${semText(s)} ${s.provenance?.publisher || ""} ${s.provenance?.licence || ""}`.toLowerCase().includes(q))
     && (!B.sel.source || B.sel.source === s.source));
   const { k, desc } = S.sortAll;
-  const val = (s) => k === "completeness" ? s.profile?.median_completeness : k === "freq" ? s.profile?.freq : k === "kind" ? semText(s) : s[k];
+  const val = (s) => k === "completeness" ? s.profile?.median_completeness : k === "freq" ? s.profile?.freq : k === "kind" ? semText(s) : k === "publisher" ? s.provenance?.publisher : s[k];
   list = list.slice().sort((a, b) => {
     const x = val(a), y = val(b);
     if (x == null && y == null) return a.source.localeCompare(b.source);
@@ -338,15 +345,15 @@ function drawSourceTable() {
   $("#src-table tbody").replaceChildren(...list.map((s) => {
     const tr = el("tr", { class: "click" },
       el("td", {}, s.source, el("span", { class: "d" }, s.description || "")),
-      el("td", { class: "nowrap" }, el("i", { class: "catdot", style: `background:${catColor(s.category)}` }), s.category),
-      el("td", {}, s.domain || "—"),
+      licenceCell(s.provenance),
+      el("td", { class: "nowrap" }, el("i", { class: "catdot", style: `background:${catColor(s.category)}` }), s.category, el("span", { class: "d" }, s.domain || "")),
       el("td", { class: "small", title: (s.semantic?.settings || []).join(", ") }, semText(s) || "—"),
-      el("td", { class: "num" }, fmtInt(s.series)), el("td", { class: "num" }, fmtShort(s.rows)),
+      el("td", { class: "num" }, fmtInt(s.series)), el("td", { class: "num" }, fmtRows(s.rows)),
       el("td", { class: "num" }, fmtBytes(s.size_bytes)),
       el("td", { class: "date" }, s.first ? `${s.first} → ${s.last}` : "—"),
       el("td", {}, s.profile?.freq || "—"),
       el("td", { class: "num" }, meter(s.profile?.median_completeness)),
-      el("td", { class: "small" }, s.auth || "open"));
+      el("td", { class: "small auth" }, s.auth || "open"));
     tr.addEventListener("click", () => (location.hash = `source=${encodeURIComponent(s.source)}`));
     return tr;
   }));
@@ -379,10 +386,10 @@ function markSorted(table, k, desc) {
 }
 $("#src-table thead").addEventListener("click", (e) => {
   const k = e.target.closest("th")?.dataset.k; if (!k) return;
-  S.sortAll = { k, desc: S.sortAll.k === k ? !S.sortAll.desc : !["source", "category", "domain", "auth", "freq", "first"].includes(k) };
+  S.sortAll = { k, desc: S.sortAll.k === k ? !S.sortAll.desc : !["source", "publisher", "category", "domain", "auth", "freq", "first"].includes(k) };
   drawSourceTable();
 });
-["#src-cat", "#src-dom"].forEach((s) => $(s).addEventListener("input", drawSourceTable));
+["#src-cat", "#src-dom", "#src-lic"].forEach((s) => $(s).addEventListener("input", drawSourceTable));
 
 // ------------------------------------------------------------------ one source
 async function openSource(name, seriesId) {
@@ -413,17 +420,18 @@ function renderSource() {
     el("div", {},
       el("span", { class: "pill" }, el("i", { class: "catdot", style: `background:${catColor(d.category)}` }), d.category),
       d.domain ? el("span", { class: "pill" }, `domain: ${d.domain}`) : null,
-      el("span", { class: d.auth ? "pill warn" : "pill" }, d.auth ? `credentials: ${d.auth}` : "open access, no credentials"),
+      el("span", { class: d.auth ? "pill warn" : "pill" }, d.auth ? `credentials: ${d.auth}` : "no credentials needed"),
       d.module ? el("span", { class: "pill" }, `module: soca_fm.ingest.${d.module}`) : null));
   const tiles = [
     ["Series", fmtInt(d.series ?? p?.series), `${fmtInt(d.n_meta)} described in metadata`],
-    ["Rows", fmtShort(d.rows ?? p?.rows), "observations"],
+    ["Rows", fmtRows(d.rows ?? p?.rows), "observations"],
     ["On disk", fmtBytes(d.size_bytes), `${fmtInt(d.files)} files`],
     ["Coverage", d.first ? `${d.first.slice(0, 4)}–${d.last.slice(0, 4)}` : "—", d.first ? `${d.first} → ${d.last}` : ""],
     ["Typical step", p?.freq_counts?.[0]?.[0] || "—", p ? `${p.freq_counts.length} step types` : "no profile yet"],
     ["Completeness", p ? pct(p.median_completeness) : "—", "median over series"],
   ];
   $("#tiles-src").replaceChildren(...tiles.map(([k, v, s]) => el("div", { class: "tile" }, el("p", { class: "k" }, k), el("p", { class: "v" }, v), el("p", { class: "s" }, s))));
+  renderProvenance(d.provenance);
   drawCoverage(d.coverage);
   renderProfile(p);
   renderVariables(p);
@@ -462,7 +470,7 @@ function renderProfile(p) {
 
   const lowComp = Math.round((p.completeness_hist.counts.slice(0, 5).reduce((a, b) => a + b, 0)));
   $("#q-tiles").replaceChildren(...[
-    [pct(p.missing_rows / Math.max(1, p.rows)), `missing values (${fmtShort(p.missing_rows)} rows)`],
+    [pct(p.missing_rows / Math.max(1, p.rows)), `missing values (${fmtRows(p.missing_rows)} rows)`],
     [fmtInt(p.duplicate_timestamps), "duplicate timestamps"],
     [fmtInt(p.constant_series), "constant series"],
     ...(p.out_of_range_rows != null ? [[fmtShort(p.out_of_range_rows), `readings outside the plausible range (${fmtInt(p.out_of_range_series)} series)`]] : []),
@@ -534,7 +542,7 @@ function renderVariables(p) {
       el("td", { class: "id" }, v.variable),
       el("td", {}, v.long_name || "—", el("span", { class: "d" }, [v.quantity, v.setting, v.outdoor === "yes" ? "outdoor" : v.outdoor === "no" ? "indoor" : "", v.kind].filter(Boolean).join(" · "))),
       el("td", {}, v.unit || "—"), el("td", { class: "nowrap num" }, rangeText(v)),
-      el("td", { class: "num" }, fmtInt(v.series)), el("td", { class: "num" }, fmtShort(v.rows)), outCell(v.n_out, v.rows),
+      el("td", { class: "num" }, fmtInt(v.series)), el("td", { class: "num" }, fmtRows(v.rows)), outCell(v.n_out, v.rows),
       el("td", { class: "num" + (v.min_bad ? " bad" : "") }, fmtNum(v.min)), el("td", { class: "num" }, fmtNum(q.p1)), el("td", { class: "num" }, fmtNum(q.p50)),
       el("td", { class: "num" }, fmtNum(v.mean)), el("td", { class: "num" }, fmtNum(q.p99)), el("td", { class: "num" + (v.max_bad ? " bad" : "") }, fmtNum(v.max)),
       el("td", {}, v.hist ? spark(v) : "—"));
@@ -561,6 +569,66 @@ function spark(v) {
     svg.append(g);
   });
   return svg;
+}
+
+// ---- provenance (PROVENANCE of the source module + retrieval records, D-021)
+function licenceCell(p) {
+  if (!p) return el("td", { class: "muted" }, "—");
+  return el("td", { class: "lic" }, p.publisher || "—", el("span", { class: "d" }, p.licence || "—"),
+    p.watch ? el("span", { class: "pill warn", title: "Open this source to read the conditions" }, p.watch === 1 ? "1 condition to settle" : `${p.watch} conditions to settle`) : null);
+}
+function linkify(text) {   // text with its http(s) addresses as links
+  const out = [], s = String(text ?? "");
+  let at = 0;
+  for (const m of s.matchAll(/https?:\/\/[^\s,;)'"<>]+/g)) {
+    const url = m[0].replace(/\.+$/, "");
+    if (s[m.index + m[0].length] === "<") continue;   // template such as …/<id>
+    out.push(s.slice(at, m.index), el("a", { href: url, target: "_blank", rel: "noopener" }, url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")));
+    at = m.index + url.length;
+  }
+  return [...out, s.slice(at)];
+}
+const fmtTime = (iso) => (iso ? `${iso.slice(0, 10)} ${iso.slice(11, 16)}` : "—");
+const BASIS = {
+  "recorded": "Every file was recorded while it was downloaded: request, time, checksum and code version.",
+  "reconstructed": "Files predate the download records: times are the files' own, with checksums.",
+  "reconstructed + recorded": "Older files: times are the files' own, with checksums. Newer files: request, time, checksum and code version were recorded during download.",
+  "none": "No files recorded yet.",
+};
+function renderProvenance(p) {
+  $("#prov-watch").replaceChildren(); $("#prov-sets").hidden = true;
+  $("#prov-checked").textContent = p?.checked ? `links and licence checked ${p.checked}` : "";
+  if (!p) { $("#prov-list").replaceChildren(el("dd", { class: "muted" }, "No provenance is registered for this source.")); return; }
+  if (p.watch?.length) $("#prov-watch").replaceChildren(el("div", { class: "watch" }, el("b", {}, "Settle before redistributing or commercial use"),
+    el("ul", {}, ...p.watch.map((w) => el("li", {}, ...linkify(w))))));
+  const r = p.retrieval, rows = [];
+  const add = (k, ...v) => rows.push(el("dt", {}, k), el("dd", {}, ...v));
+  const list = (xs, fn) => (xs.length > 8
+    ? el("details", {}, el("summary", {}, `${xs.length} entries`), el("ul", {}, ...xs.map(fn))) : el("ul", {}, ...xs.map(fn)));
+  add("Publisher", p.publisher);
+  add("Web page", ...linkify(p.landing));
+  if (p.docs) add("Documentation", ...linkify(p.docs));
+  add("Licence", p.licence, p.licence_url && p.licence_url !== p.landing ? el("span", { class: "d" }, "Stated at: ", ...linkify(p.licence_url)) : null);
+  add("Attribution", ...linkify(p.attribution));
+  if (p.citations?.length) add("Cite", list(p.citations, (c) => el("li", {}, ...linkify(c))));
+  if (p.products?.length) add("Products", list(p.products, (x) => el("li", {}, el("code", {}, x.name), " ", ...linkify(x.citation || ""), x.licence ? el("span", { class: "d" }, "Licence: ", ...linkify(x.licence)) : null)));
+  if (p.endpoints?.length) add("Downloaded from", list(p.endpoints, (e) => el("li", {}, el("code", {}, e))));
+  add("Retrieved", r.first ? `${fmtTime(r.first)} → ${fmtTime(r.last)} UTC, ${fmtInt(r.files)} files` : "—",
+    el("span", { class: "d" }, BASIS[r.basis] || r.basis, r.commits.length ? ` Code: ${r.commits.join(", ")}.` : ""));
+  if (p.notes) add("Notes", ...linkify(p.notes));
+  if (p.links?.failed.length) add("Link check", `${p.links.failed.length} of ${p.links.n} links did not answer on ${p.links.checked_at.slice(0, 10)}`,
+    el("ul", {}, ...p.links.failed.map((u) => el("li", {}, ...linkify(u)))));
+  $("#prov-list").replaceChildren(...rows);
+  if (p.datasets?.length) {
+    $("#prov-sets").hidden = false;
+    $("#prov-sets-n").textContent = p.datasets.length;
+    $("#prov-sets tbody").replaceChildren(...p.datasets.map((x) => el("tr", {},
+      el("td", {}, x.url ? el("a", { href: x.url, target: "_blank", rel: "noopener" }, x.key) : x.key, el("span", { class: "d" }, ...linkify(x.citation))),
+      el("td", { class: "small" }, [x.version, x.published].filter(Boolean).join(", ") || "—", x.newer ? el("span", { class: "pill warn" }, "newer version exists") : null),
+      el("td", { class: "small" }, x.licence || "—"),
+      el("td", { class: "small nowrap" }, fmtDate(x.retrieved), el("span", { class: "d" }, `${x.present} of ${x.files} files`)),
+      el("td", { class: "small" + (x.md5_bad ? " bad" : "") }, x.md5_bad ? `${x.md5_bad} differ` : x.md5_ok ? `${x.md5_ok} of ${x.present} match` : "none published"))));
+  }
 }
 
 // ---- metadata & access
@@ -669,7 +737,7 @@ function drawSeriesChart(box, key, d, meta) {
   box.textContent = "";
   if (!d.t?.length) { box.append(el("p", { class: "empty" }, "No readings in this range.")); return; }
   const axis = { stroke: cssVar("--muted"), grid: { stroke: cssVar("--grid") }, ticks: { stroke: cssVar("--grid") }, font: "11px JetBrains Mono, monospace" };
-  const unit = meta.unit || "";
+  const unit = meta.unit || "", ths = d.series?.thresholds || [];
   const series = [{}, { label: meta.long_name || meta.variable || "value", stroke: cssVar("--seq"), width: 2, points: { show: d.t.length < 120 },
                         value: (u, v) => (v == null ? "—" : `${fmtNum(v)} ${unit}`) }];
   // break the line where readings are missing: a gap > 5× the median spacing gets a null point
@@ -688,7 +756,9 @@ function drawSeriesChart(box, key, d, meta) {
     bands = [{ series: [3, 2], fill: cssVar("--seq-soft") }];
   }
   S.charts[key] = new uPlot({ width: box.clientWidth, height: 260, series, bands, cursor: { drag: { x: true, y: false } },
-    axes: [{ ...axis }, { ...axis, size: 64, values: (u, vals) => vals.map(fmtNum) }], scales: { x: { time: true } }, legend: { live: true } }, data, box);
+    axes: [{ ...axis }, { ...axis, size: 64, values: (u, vals) => vals.map(fmtNum) }], scales: { x: { time: true }, ...(ths.length ? { y: { range: SocaThresholds.range(ths) } } : {}) }, legend: { live: true },
+    plugins: [SocaThresholds.plugin(ths, unit)] }, data, box);
+  const note = SocaThresholds.note(ths, unit); if (note) box.append(note);
   if (d.aggregated) box.append(el("p", { class: "muted small" }, `${fmtInt(d.n)} readings shown as ${fmtDur(d.bucket_s)} means with a min–max band.`));
 }
 

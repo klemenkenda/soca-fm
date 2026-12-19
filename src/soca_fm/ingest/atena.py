@@ -1,4 +1,4 @@
-"""Legacy IJS crawls on atena.ijs.si: Slovenian series from 2014 and 2019-20 (D-023).
+"""Legacy IJS crawls on atena.ijs.si: Slovenian series from 2014 and 2019-20 (D-025).
 
 atena.ijs.si keeps raw crawls that IJS projects (NRG4Cast, iot-rapids) made of
 public Slovenian feeds. The feeds keep no history, so these copies are the only

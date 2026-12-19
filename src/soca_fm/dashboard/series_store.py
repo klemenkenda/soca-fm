@@ -212,6 +212,8 @@ class Store:
         t = pf.read_row_groups(list(range(g0, g1 + 1)), columns=["series_id", "timestamp", "value"])
         df = t.to_pandas()
         df = df[df["series_id"] == sid]
+        # the same UTC object as freshly read files: joined with another one, pandas falls back to dtype object
+        df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True).dt.tz_convert("UTC")
         if start is not None:
             df = df[df["timestamp"] >= start]
         if end is not None:

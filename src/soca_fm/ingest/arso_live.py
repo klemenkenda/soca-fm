@@ -27,13 +27,15 @@ from __future__ import annotations
 import datetime as dt
 import gzip
 import logging
+import os
 import shutil
 import time
 import xml.etree.ElementTree as ET
 
 import pandas as pd
 
-from .common import get_session, record_retrieval, save_frame, save_raw, source_dir, write_series_meta
+from ._arso_net import arso_session, turn
+from .common import out_path, record_retrieval, save_frame, save_raw, source_dir, write_series_meta
 
 NAME = "arso_live"
 DOMAIN = "aq"
@@ -161,6 +163,9 @@ def parse_hydro(root):
         ts = _cet(p.findtext("datum_cet") or "")
         if ts is None:
             continue
+        # three high-water thresholds, published for the station's leading quantity only
+        high = {var: [_num(p.findtext(f"{n}_vv_{tag}")) for n in ("prvi", "drugi", "tretji")]
+                for tag, var in (("vodostaj", "water_level_cm"), ("pretok", "discharge_m3s"))}
         for tag, var in HYDRO_VARS.items():
             val = _num(p.findtext(tag))
             if val is not None:
@@ -169,6 +174,8 @@ def parse_hydro(root):
                 meta[sid] = {"series_id": sid, "domain": "hydro", "station_id": sifra,
                              "station_name": p.findtext("merilno_mesto"), "water_body": p.findtext("reka"),
                              "lat": p.get("wgs84_sirina"), "lon": p.get("wgs84_dolzina"), "variable": var}
+                if None not in high.get(var, [None]):
+                    meta[sid]["high_water"] = high[var]
     return pd.DataFrame(rows, columns=["series_id", "timestamp", "value"]), list(meta.values())
 
 
@@ -184,7 +191,8 @@ def add_arguments(p):
 def _snapshot(sess, feed: str, staged: bool) -> int:
     now = dt.datetime.now(dt.timezone.utc)
     stamp = now.strftime("%Y%m%dT%H%M")
-    r = sess.get(FEEDS[feed], timeout=120)
+    with turn(NAME):
+        r = sess.get(FEEDS[feed], timeout=120)
     r.raise_for_status()
     save_raw(gzip.compress(r.content) if staged else r.content, NAME,
              f"{feed}/{stamp[:8]}/{feed}_{stamp}.xml" + (".gz" if staged else ""))
@@ -202,14 +210,17 @@ def _snapshot(sess, feed: str, staged: bool) -> int:
 
 def compact(before: dt.date) -> None:
     root = source_dir(NAME) / "_polls"
-    if not root.exists():
+    if not root.exists() or os.environ.get("SOCA_FM_NO_COMPACT"):   # the backup on atena keeps single polls
         return
     for d in sorted(p for p in root.iterdir() if p.is_dir()):
         day = dt.datetime.strptime(d.name, "%Y%m%d").date()
         if day >= before:
             continue
         for feed in sorted({f.name.rsplit("_", 1)[0] for f in d.glob("*.parquet")}):
-            df = pd.concat([pd.read_parquet(f) for f in sorted(d.glob(f"{feed}_*.parquet"))], ignore_index=True)
+            parts = [pd.read_parquet(f) for f in sorted(d.glob(f"{feed}_*.parquet"))]
+            if out_path(NAME, f"{feed}_{day:%Y%m%d}").exists():   # polls that arrived late (from the backup)
+                parts.append(pd.read_parquet(out_path(NAME, f"{feed}_{day:%Y%m%d}")))
+            df = pd.concat(parts, ignore_index=True)
             # later snapshots may carry corrected values → keep the latest
             df = df.sort_values("fetched").drop_duplicates(["series_id", "timestamp"], keep="last")
             save_frame(df, NAME, f"{feed}_{day:%Y%m%d}")
@@ -217,7 +228,7 @@ def compact(before: dt.date) -> None:
 
 
 def run(args):
-    sess = get_session()
+    sess = arso_session()
     feeds = [f.strip() for f in args.feeds.split(",") if f.strip()]
     if not args.loop:
         for feed in feeds:

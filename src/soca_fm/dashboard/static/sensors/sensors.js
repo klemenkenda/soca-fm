@@ -1,5 +1,8 @@
 "use strict";
 // SOČA·FM sensor explorer: tree filter → map → site drawer (latest readings + chart).
+// asked for first: map tiles take all the browser's connections to this host, warnings must not queue behind them
+let firstWarnings = fetch("/api/sensors/warnings");
+firstWarnings.catch(() => {});   // reported by loadWarnings
 const $ = (s) => document.querySelector(s);
 const el = (tag, attrs = {}, text) => {
   const e = document.createElement(tag);
@@ -31,7 +34,7 @@ function ago(iso) {
 }
 
 const S = { sites: [], byId: {}, checked: new Set(), open: new Set(["In-situ sensors"]), search: "",
-            domainColor: {}, site: null, seriesId: null, range: 365, markers: {}, chart: null };
+            domainColor: {}, site: null, seriesId: null, range: 365, markers: {}, flags: {}, warn: { sites: {} }, chart: null };
 const DOMAIN_LABEL = { aq: "air quality" };   // display names; keys stay (saved filters use them)
 const domainLabel = (d) => DOMAIN_LABEL[d] || String(d).replace(/_/g, " ");
 const leafKey = (s, [src, g]) => [s.category, s.domain, src, g].join("|");
@@ -158,6 +161,7 @@ function layoutStacks() {
     stackOffsets(st.ids.length).forEach(([dx, dy], i) => {
       const ll = map.layerPointToLatLng(L.point(c.x + dx, c.y + dy));
       S.markers[st.ids[i]]?.setLatLng(ll);
+      S.flags[st.ids[i]]?.setLatLng(ll);
       st.legs[i].setLatLngs([st.center, ll]);
     });
   }
@@ -167,6 +171,7 @@ map.on("zoomend", layoutStacks);
 function drawMap() {
   layer.clearLayers();
   S.markers = {};
+  S.flags = {};
   S.stacks = [];
   let onMap = 0;
   const nomap = [];
@@ -193,6 +198,7 @@ function drawMap() {
     m.on("click", () => openSite(s.id));
     m.addTo(layer);
     S.markers[s.id] = m;
+    addFlag(s);
     onMap++;
   }
   layoutStacks();
@@ -205,6 +211,55 @@ function drawMap() {
   });
   $("#nomap-n").textContent = `(${fmtInt(nomap.length)})`;
 }
+
+// ------------------------------------------------------------------ warnings and alarms
+// a triangle (warning) or octagon (alarm) above the site's dot: shape as well as colour tells them apart
+const warnOf = (id) => S.warn.sites[id];
+function flagIcon(level) {
+  const c = SocaThresholds.color(level), edge = theme() === "light" ? "#fff" : "#0b0d14", ink = theme() === "light" ? "#fff" : "#0b0d14";
+  const shape = level === "alarm" ? "M8 1h8l6 6v8l-6 6H8l-6-6V7z" : "M12 1.5 23 21H1z";
+  return L.divIcon({ className: `flag ${level}`, iconSize: [26, 24], iconAnchor: [13, 30],
+    html: `<svg viewBox="0 0 24 22"><path d="${shape}" fill="${c}" stroke="${edge}" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 ${level === "alarm" ? 5 : 8}v${level === "alarm" ? 7 : 6}M12 ${level === "alarm" ? 15.6 : 17}v.6" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/></svg>` });
+}
+function warnLine(i) {
+  const at = new Date(i.time).toLocaleString("en-GB", { day: "numeric", month: "short", ...(i.period === "1d" && i.how === "direct" || i.how === "max" ? { timeZone: "UTC" } : { hour: "2-digit", minute: "2-digit" }) });
+  return `${i.long_name}: ${fmtVal(i.value)} ${i.unit} (${[SocaThresholds.when(i), at].filter(Boolean).join(", ")}) is above the ${i.label} of ${fmtVal(i.threshold)}` + (i.persist > 1 ? `, ${i.persist} ${i.period === "1d" ? "days" : "hours"} in a row` : "");
+}
+function addFlag(s) {
+  const w = warnOf(s.id); if (!w) return;
+  const m = L.marker([s.lat, s.lon], { icon: flagIcon(w.level), zIndexOffset: w.level === "alarm" ? 2000 : 1000, keyboard: true, alt: `${w.level}: ${s.name}` });
+  m.bindTooltip(`<b>${w.level === "alarm" ? "Alarm" : "Warning"}: ${esc(s.name)}</b>${w.items.slice(0, 4).map((i) => `<br>${esc(warnLine(i))}`).join("")}`,
+                { className: "site-tip warn-tip", direction: "top", offset: [0, -28] });
+  m.on("click", () => openSite(s.id, w.items[0].series));
+  m.addTo(layer); S.flags[s.id] = m;
+}
+// every warning is listed here, also for sites the filters hide and sites without coordinates
+function drawWarnings() {
+  const box = $("#warn"), w = S.warn; box.hidden = false; box.textContent = "";
+  if (w.error) { box.append(el("p", { class: "muted" }, "Warnings could not be loaded.")); return; }
+  if (!w.generated) { box.append(el("p", { class: "muted" }, "Checking warning thresholds…")); return; }
+  const list = Object.entries(w.sites).sort((a, b) => (b[1].level === "alarm") - (a[1].level === "alarm") || a[1].name.localeCompare(b[1].name));
+  const na = list.filter(([, s]) => s.level === "alarm").length, nw = list.length - na;
+  const head = list.length ? [na && `${na} alarm${na > 1 ? "s" : ""}`, nw && `${nw} warning${nw > 1 ? "s" : ""}`].filter(Boolean).join(" · ") : "No warnings or alarms";
+  const det = el("details", S.warnOpen ? { open: "" } : {}), sum = el("summary", { class: na ? "alarm" : nw ? "warning" : "" }, head);
+  det.addEventListener("toggle", () => { S.warnOpen = det.open; });
+  det.append(sum);
+  const ul = el("ul");
+  for (const [id, s] of list) {
+    const b = el("button", { type: "button", class: s.level }); b.append(el("b", {}, s.name), ...s.items.map((i) => el("span", {}, warnLine(i))));
+    b.addEventListener("click", () => S.byId[id] && openSite(id, s.items[0].series));
+    ul.append(el("li", {})); ul.lastChild.append(b);
+  }
+  det.append(ul, el("p", { class: "muted" }, `${fmtInt(w.fresh)} of ${fmtInt(w.series)} series with thresholds have recent readings. Computed here from provisional data, not an official warning.`));
+  box.append(det);
+}
+async function loadWarnings() {
+  try { const req = firstWarnings || fetch("/api/sensors/warnings"); firstWarnings = null;
+    S.warn = await req.then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+  catch (e) { S.warn = { sites: {}, error: true }; }
+  drawWarnings(); drawMap(); if (S.detail) drawSeriesList();
+}
+
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 function drawLegend() {
@@ -213,7 +268,7 @@ function drawLegend() {
     const sp = el("span"); const sw = el("i", { class: "sw" }); sw.style.background = c; sw.style.color = c;
     sp.append(sw, domainLabel(d)); L_.append(sp);
   });
-  const hint = el("span"); hint.textContent = "● sensor  ○ model / satellite  ◌ approximate position"; L_.append(hint);
+  const hint = el("span"); hint.textContent = "● sensor  ○ model / satellite  ◌ approximate position  ▲ warning  ⯃ alarm"; L_.append(hint);
 }
 
 // ------------------------------------------------------------------ tree
@@ -301,7 +356,7 @@ async function openSite(id, seriesId) {
   S.detail = d;
   renderSite(d);
   const pick = seriesId && d.series.find((x) => x.id === seriesId) ? seriesId
-    : (d.series.find((x) => x.latest_value != null) || d.series[0])?.id;
+    : (warnOf(id)?.items[0].series || d.series.find((x) => x.latest_value != null)?.id || d.series[0]?.id);
   if (pick && (S.seriesId !== pick || prev !== id)) selectSeries(pick);
   location.hash = `site=${encodeURIComponent(id)}` + (pick ? `&s=${encodeURIComponent(pick)}` : "");
 }
@@ -332,11 +387,13 @@ function drawSeriesList() {
   const box = $("#series"); box.textContent = "";
   d.series.filter((x) => !q || `${x.location || ""} ${x.long_name || ""} ${x.variable} ${x.quantity || ""} ${x.setting || ""} ${x.group} ${x.id} ${x.statistic}`.toLowerCase().includes(q)).slice(0, 500).forEach((x) => {
     const r = el("div", { class: "srow" + (x.id === S.seriesId ? " on" : ""), title: semTip(x) });
+    const wi = warnOf(d.id)?.items.find((i) => i.series === x.id);
     const stale = x.latest_time && (Date.now() - new Date(x.latest_time).getTime()) > 3 * 864e5;
     r.append(el("div", { class: "var" }, (x.location ? x.location + " · " : "") + (x.long_name || x.variable) + (x.statistic && !x.variable.includes(x.statistic) ? ` · ${x.statistic}` : "")),
-             el("div", { class: "val" + (x.latest_ok === false ? " bad" : "") }, x.latest_value != null ? `${fmtVal(x.latest_value)} ${x.unit || ""}` + (x.latest_ok === false ? " ⚠" : "") : "—"),
+             el("div", { class: "val" + (x.latest_ok === false ? " bad" : wi ? " " + wi.level : "") }, x.latest_value != null ? `${fmtVal(x.latest_value)} ${x.unit || ""}` + (x.latest_ok === false ? " ⚠" : "") : "—"),
              el("div", { class: "grp" }, [x.variable !== x.long_name ? x.variable : "", x.setting, x.source, x.group, x.freq].filter(Boolean).join(" · ")),
              el("div", { class: "when" + (stale ? " stale" : "") }, x.latest_time ? ago(x.latest_time) : "no data"));
+    if (wi) r.append(el("div", { class: "wline " + wi.level }, `${wi.level === "alarm" ? "Alarm" : "Warning"}: ${warnLine(wi).replace(`${wi.long_name}: `, "")}`));
     r.addEventListener("click", () => selectSeries(x.id));
     box.append(r);
   });
@@ -390,7 +447,7 @@ function drawChart(d, meta) {
   const c = dark ? "#22d3ee" : "#0891b2", band = dark ? "rgba(139,92,246,.22)" : "rgba(124,58,237,.16)";
   const axis = { stroke: dark ? "#8b90a3" : "#5b6478", grid: { stroke: dark ? "rgba(255,255,255,.06)" : "rgba(15,23,42,.07)" },
                  ticks: { stroke: dark ? "rgba(255,255,255,.1)" : "rgba(15,23,42,.12)" }, font: "11px JetBrains Mono, monospace" };
-  const unit = meta?.unit || "";
+  const unit = meta?.unit || "", ths = meta?.thresholds || d.series?.thresholds || [];
   const series = [{}, { label: meta?.long_name || meta?.variable || "value", stroke: c, width: 1.6, points: { show: d.t.length < 120 },
                          value: (u, v) => v == null ? "—" : `${fmtVal(v)} ${unit}` }];
   const data = [d.t, d.v];
@@ -402,8 +459,10 @@ function drawChart(d, meta) {
   }
   const opts = { width: box.clientWidth, height: 260, series, bands, cursor: { drag: { x: true, y: false } },
                  axes: [{ ...axis }, { ...axis, size: 60, values: (u, vals) => vals.map(fmtVal) }],
-                 scales: { x: { time: true } }, legend: { live: true } };
+                 scales: { x: { time: true }, ...(ths.length ? { y: { range: SocaThresholds.range(ths) } } : {}) },
+                 legend: { live: true }, plugins: [SocaThresholds.plugin(ths, unit)] };
   S.chart = new uPlot(opts, data, box);
+  const note = SocaThresholds.note(ths, unit); if (note) box.append(note);
 }
 
 // ------------------------------------------------------------------ boot & refresh
@@ -459,12 +518,15 @@ $("#theme").addEventListener("click", () => {
   setTiles();
   const pal = PALETTES[next];
   Object.keys(S.domainColor).forEach((d, i) => (S.domainColor[d] = pal[i % pal.length]));
-  drawTree(); drawMap(); drawLegend(); drawMask(); if (S.detail) renderSite(S.detail); if (S.seriesId) loadChart(true);
+  drawTree(); drawMap(); drawLegend(); drawMask(); drawHeat(); drawHeatBox(); drawWarnings(); if (S.detail) renderSite(S.detail); if (S.seriesId) loadChart(true);
 });
 let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => S.seriesId && loadChart(true), 250); });
 
 (async () => {
+  drawWarnings();
   await loadSites(true);
+  loadWarnings();
+  setInterval(loadWarnings, 5 * 60000);
   const h = new URLSearchParams(location.hash.slice(1));
   if (h.get("site") && S.byId[h.get("site")]) openSite(h.get("site"), h.get("s"));
   setInterval(refreshOpen, 60000);

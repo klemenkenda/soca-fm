@@ -127,6 +127,31 @@ def get_session(retries: int = 5, backoff: float = 1.5, retry_429: bool = True) 
     return s
 
 
+# --------------------------------------------------------------------------- #
+# Job status for the dashboard: a live process that is only waiting says so
+# --------------------------------------------------------------------------- #
+def report_waiting(state: str, why: str, seconds: float | None = None) -> None:
+    """``state``: "queued" (behind another job) or "waiting" (asleep for ``seconds``).
+    Cleared by report_working(); the dashboard ignores files of dead processes."""
+    try:
+        d = CACHE_DIR / "job_status"
+        d.mkdir(parents=True, exist_ok=True)
+        now = time.time()
+        (d / f"{os.getpid()}.json").write_text(json.dumps({
+            "pids": [os.getpid(), os.getppid()],   # parent: the venv launcher the dashboard lists
+            "state": state, "why": why, "since": now, "until": now + seconds if seconds else None}),
+            encoding="utf-8")
+    except OSError:      # status is cosmetic: never stop a download for it
+        pass
+
+
+def report_working() -> None:
+    try:
+        (CACHE_DIR / "job_status" / f"{os.getpid()}.json").unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
 class RateLimiter:
     """Simple thread-safe min-interval limiter: ``with limiter: request()``."""
 
@@ -267,6 +292,13 @@ def _push_request(entry: dict) -> None:
         del lst[: len(lst) - _MAX_PENDING // 2]
 
 
+def annotate_request(**kw) -> None:
+    """Add fields to this thread's latest captured request (e.g. the proxy it went through)."""
+    lst = getattr(_pending, "reqs", None)
+    if lst:
+        lst[-1].update(kw)
+
+
 def note_request(entry: dict | str) -> None:
     """Remember a request made in this thread; the next record written from this
     thread lists it. HTTP through ``get_session()`` is captured automatically; call
@@ -279,6 +311,16 @@ def note_request(entry: dict | str) -> None:
         entry["url"] = redact_url(entry["url"])
     entry.setdefault("at", utcnow_iso())
     _push_request(entry)
+
+
+def pending_requests() -> list[dict]:
+    """Copy of this thread's requests not yet attached to a saved file."""
+    return [dict(e) for e in getattr(_pending, "reqs", None) or []]
+
+
+def restore_requests(reqs: list[dict]) -> None:
+    """Set them again, when one download is saved as several files."""
+    _pending.reqs = [dict(e) for e in reqs]
 
 
 def _take_requests() -> tuple[list[dict], int]:
@@ -334,6 +376,9 @@ def provenance_file(source: str, stem: str) -> Path:
     return d / f"{stem}.jsonl"
 
 
+ON_WRITE: list = []   # callbacks (source, chunk, kind, rows) after every saved file; see soca_fm.jobs.child
+
+
 def record_retrieval(source: str, path: Path | str | None = None, *, chunk: str | None = None,
                      df: pd.DataFrame | None = None, content: bytes | None = None,
                      kind: str = "download", request: dict | str | None = None, **extra) -> None:
@@ -374,6 +419,8 @@ def record_retrieval(source: str, path: Path | str | None = None, *, chunk: str 
         f = provenance_file(source, f"retrievals-{dt.date.today():%Y%m%d}-{socket.gethostname()}-{os.getpid()}")
         with _prov_lock, f.open("a", encoding="utf-8") as fh:
             fh.write(line)
+        for hook in ON_WRITE:
+            hook(source, rec.get("chunk"), rec["kind"], rec.get("rows"))
     except Exception as e:  # provenance must never break a download
         log.warning("[%s] provenance record failed: %s", source, e)
 
@@ -430,6 +477,21 @@ def out_path(source: str, name: str) -> Path:
 def already_done(source: str, name: str) -> bool:
     """True if the chunk was saved, or was previously found to be empty."""
     return out_path(source, name).exists() or (source_dir(source) / "_empty" / name).exists()
+
+
+def current_end(source: str, prefix: str, end: dt.date, max_age_days: int = 30) -> dt.date:
+    """End date for sources that store a whole history in one file per point, named ``..._<start>_<end>``.
+
+    With "yesterday" as the end every day asks for all files anew. While the newest files
+    are at most ``max_age_days`` behind, go on with their end date (also after an interruption)."""
+    ends = []
+    for f in source_dir(source).glob(f"{prefix}*_{'[0-9]' * 8}.*"):
+        try:
+            ends.append(dt.datetime.strptime(f.name.split(".")[0][-8:], "%Y%m%d").date())
+        except ValueError:
+            continue
+    ends = [e for e in ends if e <= end and (end - e).days <= max_age_days]
+    return max(ends) if ends else end
 
 
 def mark_empty(source: str, name: str) -> None:

@@ -1,13 +1,13 @@
 """Elektro Primorska load data from the SUNSEED project archive, and Dark Sky weather. Local files.
 
-EU FP7 project SUNSEED (619437, 2014-02 → 2017-04). The distribution company Elektro Primorska
-owns the load data (stated by K. Kenda, 2026-12-19). There is no public download and no
-documentation with the files: the importer reads the copies on sentinel, and what is written
-below was derived from the data. Two load data sets:
+EU FP7 project SUNSEED (619437, 2014-02 → 2017). The distribution company Elektro Primorska
+owns the load data (stated by K. Kenda, 2026-12-19). There is no public download: the importer
+reads the copies on sentinel. Set 2 is described in an unpublished paper draft (DRAFT below);
+the rest was derived from the data. Two load data sets:
 
 1. ``meters``: 419 smart meters, 2016-04-06 → 2017-04-05 (``--src`` or SUNSEED_DIR)
    Koper 228, Kromberk / Nova Gorica (Meblo industrial zone) 80, Razdrto 70, place not given 41.
-   Most likely part of the SUNSEED field trial: the dates cover the project's last year, and
+   Most likely part of the SUNSEED field trial: the dates fall in the project's last phase, and
    the project plan lists a "Feeder Meblo" with about 70 measurement points (about 900 in all).
 
    smartmeters/N<k>.json   one JSON list per meter
@@ -23,23 +23,31 @@ below was derived from the data. Two load data sets:
 
 2. ``history``: 30 load columns, 15 min, 2011-02-08 → 2015-02-01 (``--history-src`` or
    SUNSEED_HISTORY), in lotOfFeatures.csv, the feature table of the "Sunseed Learning Curves"
-   notebook (Sensors 2019 paper). Most likely earlier Elektro Primorska data used before the trial.
-   * place: near Nova Gorica, exact site unknown. The weather columns are ARSO Bilje (daily
-     extremes differ by 0.25-0.30 °C; next station >= 1.4 °C), and load drops on
-     Slovenian-only holidays (8 Feb, 27 Apr, 25 Jun), not on Italian ones.
+   notebook (Sensors 2019 paper).
+   * DRAFT: "Draft_2017_12_08.KK.docx" (Dropbox, MPS/Archive - Papers/Energy forecast), sections
+     Use case and Data description, figures 7-8, table 2. It names four of our meter numbers, and its
+     means and standard deviations equal ours for 2013-01-07 → 2013-01-20: the same data.
+   * place: SUNSEED test field Kromberk, the industrial zone (Meblo) fed by the 110/20 kV substation
+     Gorica through two feeders: 10 transformer stations, industrial consumers. h17 is the feeder
+     total at the substation, h21 the transformer station Kotlarna. The draft's map does not say
+     which point is which meter, so all meters share the position of the zone.
+     Independent support: weather columns = ARSO Bilje; load drops on Slovenian-only holidays.
+   * about 20 columns are meters; the other nodes were calculated from them along the grid (draft).
    * clock: loads are in CET all year (UTC+1, no summer time): daily profiles jump by one hour
      at every clock change and run 60 min ahead of similar meters of set 1 in UTC. The weather
      columns are in local time instead; they are ARSO's and not imported. Whether a stamp marks
      the start or the end of the interval is unknown.
-   * unit: not stated; kW is plausible (totals up to 1.5 MW) but NOT confirmed.
+   * unit: kW (draft, table 2; its figure 8 labels the same numbers kWh). Check: h17 averages 632 in
+     2014, the Kromberk meters of set 1 about 670 kW in 2016-17; kWh per 15 min would be 4x that.
    * structure: a metering tree (TREE below; parent = sum of children). Four columns copy another
      one and are skipped (COPIES), which leaves 26 meters. Lag and rolling columns are skipped.
    * zeros: leading zeros (meter not yet reporting) are dropped; runs of zeros of 30 days or more,
      e.g. six meters 2011-10-22 → 2012-01-25, get quality_flag="suspect". Parents contain their
      children's zeros. The table has no empty cells, so shorter gaps may have been filled.
    * the total roughly triples from 2012 to 2013, partly because more meters report.
-   * no link to set 1: its numbers occur in none of the 419 node names, and weekly profiles
-     give no clear match.
+   * further reading, not found: SUNSEED deliverable D4.2.1 (Kažič et al., 2015; COBISS 29471015).
+   * same industrial zone as the Kromberk meters of set 1, but no meter-to-meter link: its numbers
+     occur in none of the 419 node names, and weekly profiles give no clear match.
 
 3. ``weather``: weather/data.json, one Dark Sky "time machine" answer per line (US units),
    hourly 2014-01 → 2017-10 for Nova Gorica (45.9547 N, 13.6648 E), interpolated from weather
@@ -75,7 +83,7 @@ PROVENANCE = dict(
     licence_url="https://cordis.europa.eu/project/id/619437",
     attribution="Elektro Primorska and the SUNSEED project (EU FP7 619437); weather powered by Dark Sky",
     notes="Owner stated by K. Kenda. Meters 2016-17: most likely the SUNSEED field trial (inferred from dates, places "
-          "and the project plan). Load 2011-15: one site near Nova Gorica, unit (probably kW) not confirmed. "
+          "and the project plan). Load 2011-15: Kromberk test field, kW (from an unpublished paper draft of 2017). "
           "Customer names and meter serials are kept out of the series. Details: D-022.",
     watch=["no licence stated: clear with Elektro Primorska before redistributing the load data",
            "Dark Sky terms restricted redistribution of API data: check before redistributing the weather series"],
@@ -90,9 +98,10 @@ PER_CHUNK = 40
 COPIES = {11: 10, 15: 14, 20: 19, 23: 22}                      # column -> identical column that is kept
 TREE = {17: (18, 22), 18: (19, 26), 21: (7, 24, 25), 24: (28, 29), 26: (2, 5), 27: (4, 9), 29: (3, 12)}
 LONG_ZERO = 30 * 96                                            # 30 days of 15-min zeros -> suspect
-HISTORY_SITE = {"station_id": "history_nova_gorica", "station_name": "Elektro Primorska, site near Nova Gorica (2011–2015)",
-                "area": "Nova Gorica area", "lat": 45.9547, "lon": 13.6648,
-                "coord_source": "approximate (area inferred from the weather columns)"}
+HISTORY_SITE = {"station_id": "history_nova_gorica", "station_name": "Kromberk test field (2011–2015)",
+                "area": "Kromberk (Nova Gorica)", "lat": 45.9548, "lon": 13.6680,
+                "coord_source": "approximate (centre of the industrial zone, OpenStreetMap)"}
+HISTORY_LABEL = {17: "Gorica substation feeder", 21: "transformer station Kotlarna"}     # named in the draft
 ENERGY = {"pc": ("active_energy_consumed_wh", "Wh"), "pg": ("active_energy_generated_wh", "Wh"),
           "qc": ("reactive_energy_consumed_varh", "varh"), "qg": ("reactive_energy_generated_varh", "varh")}
 ELECTRIC = {**{f"v{k}": (f"voltage_l{k}_v", "V") for k in (1, 2, 3)},
@@ -199,10 +208,10 @@ def parse_history(df: pd.DataFrame) -> tuple[pd.DataFrame, list[dict]]:
         s.insert(0, "series_id", sid)
         frames.append(s)
         meta.append({"series_id": sid, "domain": DOMAIN, "dataset": "load 2011–2015", **HISTORY_SITE, "meter": f"h{k}",
-                     "variable": "active_power_kw", "unit": "kW", "unit_note": "probable, not confirmed", "freq": "15min",
+                     "variable": "active_power_kw", "unit": "kW", "unit_note": "from a 2017 paper draft", "freq": "15min",
                      "connection": "sum of other meters" if k in TREE else "meter",
                      "sum_of": [f"h{c}" for c in TREE.get(k, ())],
-                     "label": f"meter h{k}, site near Nova Gorica"})
+                     "label": f"{HISTORY_LABEL[k]}, h{k}, Kromberk" if k in HISTORY_LABEL else f"meter h{k}, Kromberk"})
     return pd.concat(frames, ignore_index=True), meta
 
 

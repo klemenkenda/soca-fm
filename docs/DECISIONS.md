@@ -189,6 +189,15 @@ Each image is reduced to the mean and the number of valid pixels per zone, at na
 - **Ranges allow known noise:** small negative gas concentrations (to −5 µg/m³) are instrument noise near zero, and tiny ERA5 negatives are numerical; neither is an error.
 - First check (store, 2026-12-18): 120,158 series described, all except `eles` (7). Largest share outside the range: EEA −9999/9999 codes, ARSO −999/999 in wind, humidity and pressure, and the hourly ARSO groundwater series. The last carry negative values under `gw_level_m_asl`, probably depth below the surface; this is a downloader issue to fix.
 
+### Warning and alarm thresholds (2026-12-19)
+
+- **Second flat table**, `src/soca_fm/thresholds.csv`, read by `thresholds.py`: value, averaging period, level (limit / warning / alarm), how many periods in a row, legal basis and link. Export: `data/semantic/thresholds.parquet`.
+- **Air:** Directive (EU) 2024/2881, Annex I (information threshold = warning, alert threshold = alarm; limits and the ozone target are only drawn). Numbers read from the adopted text (PE-CONS 88/1/24 REV 1). Transposition was due 2026-12-11. We found no amended Slovenian decree; the decree of 2011 has a higher NO2 alarm (400 instead of 200 µg/m³) and no PM alarm. ARSO already warns at 50 µg/m³ PM2.5 (press, December 2026).
+- **Radiation:** 250 and 500 nSv/h, the `WarningThreshold` and `AlarmThreshold` that URSJV's site returns for all 73 dose-rate meters. Operational levels, not limits in law. URSJV's network alarm needs three stations at once; we mark single stations. `radioaktivnost --latest` reads all stations in one request every 30 minutes; the daily run stays the archive.
+- **Rivers, lakes, sea:** the three high-water thresholds ARSO publishes per station for its leading quantity, stored as `high_water` in `series.jsonl`. Showing the first two as warning and the third as alarm is our choice, not ARSO's.
+- **A value is compared only with thresholds of its own averaging period.** Hourly PM is judged by the mean of its last 24 h (at least 18 hours), an approximation of the calendar-day mean in the law. The directive's condition on the area a station represents (100 km²) is not checked.
+- **Only official measurements raise warnings**, and only recent ones (hydro 6 h, hourly air 12 h, daily air 56 h, radiation 6 h). Models and citizen sensors just show the lines.
+
 ## D-021: Provenance of every source and every file (2026-12-19)
 
 **Context.** Sources were described in this log, in DATA-CATALOGUE.md and in module docstrings, but nothing recorded when a file was fetched, with which request, by which code, or which version of a published dataset it is. The metadata of the published datasets went to `raw/published/datasets.jsonl`, which parallel lanes overwrote: on sentinel 3 of 15 records survived. The licence summary was loose (e.g. "Copernicus: CC BY 4.0", while CMEMS and the CEMS flood products have their own licences).
@@ -213,30 +222,60 @@ None of these blocks research use, but each must be settled before the corpus, o
 
 ## D-022: Elektro Primorska load data from SUNSEED (2026-12-19)
 
-**Decision.** Import both load data sets found in the SUNSEED (EU FP7 619437) archive on sentinel with `sunseed`, plus the Dark Sky weather for Nova Gorica. Elektro Primorska owns the load data (stated by K. Kenda). All of it is public on the dashboard (approved by K. Kenda). No documentation came with the files, so the points below were derived from the data.
+**Decision.** Import both load data sets found in the SUNSEED (EU FP7 619437) archive on sentinel with `sunseed`, plus the Dark Sky weather for Nova Gorica. Elektro Primorska owns the load data (stated by K. Kenda). All of it is public on the dashboard (approved by K. Kenda). No documentation came with the files. The site and unit of the older set come from an unpublished 2017 paper draft found later; the other points were derived from the data.
 
 | | Smart meters 2016–2017 | Load 2011–2015 |
 |---|---|---|
 | Content | 419 meters: energy, some with reactive energy, voltage, current | 26 distinct meters (30 columns, 4 copies) |
 | Period | 2016-04-06 → 2017-04-05 | 2011-02-08 → 2015-02-01 |
 | Resolution | 15 min (392 meters), 1 h (27) | 15 min |
-| Place | Koper 228, Kromberk / Nova Gorica 80, Razdrto 70, not given 41 | one site near Nova Gorica, exact place unknown |
-| Unit | Wh per interval | kW, probable but not confirmed |
+| Place | Koper 228, Kromberk / Nova Gorica 80, Razdrto 70, not given 41 | Kromberk test field: industrial zone fed by the 110/20 kV substation Gorica |
+| Unit | Wh per interval | kW |
 | Clock in the file | UTC, end of interval | CET all year (UTC+1), start or end unknown |
-| Most likely origin | SUNSEED field trial | Elektro Primorska data from before the trial |
+| Most likely origin | SUNSEED field trial | Historical data of the SUNSEED test field Kromberk |
 
-- **Origin (inferred).** SUNSEED ran 2014-02 → 2017-04 and the 2016–2017 data covers its last year. The project plan lists a "Feeder Meblo" with about 70 measurement points and about 900 points in all, so the 419 are probably part of the trial. The older data comes from the feature table of the "Sunseed Learning Curves" notebook (Sensors 2019 paper); the paper gives no place, owner or dates.
+- **Origin (inferred).** SUNSEED started in 2014-02; its end is given as 2017-01-31 (CORDIS) or August 2017 (Kažič, Kenda, Mladenić, KDD 2018), so the 2016–2017 data falls in its last phase. The project plan lists a "Feeder Meblo" with about 70 measurement points and about 900 points in all, so the 419 are probably part of the trial. The KDD paper reports 750 smart-meter nodes in the testbed. The older data comes from the feature table of the "Sunseed Learning Curves" notebook (Sensors 2019 paper); that paper gives no place, owner or dates.
 - **Units and clock, 2016–2017.** Energy divided by three-phase V·I is 0.25 for directly connected meters, i.e. Wh per 15 min. Solar generation is centred on 11.2 UTC. Voltage and current are kept as read at the meter (secondary side of instrument transformers where present).
-- **Place, 2011–2015.** Its weather columns match ARSO Bilje (mean difference of daily extremes 0.25–0.30 °C; next station ≥ 1.4 °C). Load drops on Slovenian-only holidays but not on Italian ones.
+- **Place and unit, 2011–2015.** The draft `Draft_2017_12_08.KK.docx` (Dropbox, "Energy forecast") describes the data: Elektro Primorska, test field Kromberk, 50 nodes, about 20 smart meters of industrial consumers, the other nodes calculated along the grid, 2011-01-01 → 2015-02-19. It gives statistics for four named meters, and ours are equal for 2013-01-07 → 2013-01-20 (means 524.98, 107.44, 11.89, 1.56), so it is the same data. Its table gives kW, one figure labels the same numbers kWh. kW is supported by the load level: the feeder averages 632 in 2014, the 2016–2017 Kromberk meters about 670 kW together. The draft does not link points on its map to meter numbers, so all meters share one position.
+- **Independent evidence for the place.** The weather columns match ARSO Bilje (mean difference of daily extremes 0.25–0.30 °C; next station ≥ 1.4 °C). Load drops on Slovenian-only holidays but not on Italian ones.
 - **Clock, 2011–2015.** Load profiles jump by one hour at every clock change while the weather columns do not, and they run 60 min ahead of similar 2016–2017 meters in UTC. Hence loads are CET without summer time and the weather columns are local time.
 - **Structure and gaps, 2011–2015.** Seven meters are sums of others (one only within 0.2 %), stored in the metadata as `sum_of`; use either parents or children, not both, when adding up. Leading zeros are dropped. Zero runs of 30 days or more are flagged `suspect`; several meters share one from 2011-10-22 to 2012-01-25, which also lowers their sums. The table has no empty cells, so shorter gaps may have been filled. The total roughly triples from 2012 to 2013, partly because more meters report. Weather, lag and rolling columns are not imported.
-- **No link between the two sets.** The older numbers occur in none of the 419 node names, and weekly profiles give no clear match.
+- **Same zone, no meter-to-meter link.** Both sets cover Kromberk, but the older numbers occur in none of the 419 node names, and weekly profiles give no clear match.
 - **Weather.** Dark Sky values are interpolated from stations; daily maxima are 2.6 °C below ARSO Bilje (r = 0.993), so ARSO is preferred.
 - **Privacy.** Original node names contain customer names and meter serials, so series carry a neutral number, the transformer station or area, and the type of connection. The mappings stay in `data/private/` on sentinel. Positions are settlement-level and marked approximate.
 
-**Open.** Confirm with Elektro Primorska the unit and site of the 2011–2015 data, and the terms for redistribution.
+**Open.** Terms for redistribution (Elektro Primorska). Positions of the single meters: SUNSEED deliverable D4.2.1 "Smart grid forecasting algorithms and mechanisms description" (Kažič et al., JSI, 2015; COBISS 29471015) may have them; the project website is offline and no copy was found in Dropbox.
 
-## D-023: Legacy IJS crawls on atena, 2014 and 2019–2020 (2026-12-19)
+## D-023: One scheduler for all data collection, with a backup on a second machine (2026-12-19)
+
+**Decision.** All live services, unfinished downloads and the web site run under one supervisor (`python -m soca_fm.jobs`, package `src/soca_fm/jobs`). `services.py` is the only list of what runs and how often. No loop is started by hand any more.
+
+- **Start and recovery.** The Windows task "SOCA-FM supervisor" starts it at boot without a login and again within 5 minutes if it stops. Jobs are separate processes: they survive a restart of the supervisor, which finds them again by process id and start time.
+- **Periodic sources** (e.g. ELES, Borzen, ENTSO-E) are started when due and end after one run; a failed run is repeated after 5, 15 and then 60 minutes. Pollers with a state in memory (NAP, ARSO) stay running and are restarted when they end.
+- **One-off downloads** resume lane by lane until their plan is complete. After a run without progress the pause grows from 1 to 72 h (quotas, outages).
+- **What counts as a problem.** For the sources that publish only current data (NAP, traffic counters, plants, ARSO live) every feed has its own limit on the time since its last file, so one silent feed is noticed although the poller runs. Others are judged by their last successful run.
+- **Alerts.** E-mail when a critical problem opens, is solved, and once a day while open; the web site shows them on every page and lists all jobs at `/jobs/`.
+- **Backup.** atena polls NAP, the traffic counters and the plants in parallel, and ARSO only when sentinel has been silent for about 8 minutes (ARSO blocks machines that ask too often). atena also sends the alert when sentinel is down.
+
+**Consequence for the data.** Polls from atena enter the archive only inside holes of sentinel's own polls (longer than 1.6 periods), so the sampling interval stays the same. They carry a provenance record with `kind: imported` and `imported_from: atena.ijs.si`.
+
+**Alternatives.** One Windows task per source (no view of feeds, no shared queue for downloads); a workflow system such as Airflow or Prefect (a server and database to maintain for about 20 jobs).
+
+**Tested on 2026-12-19.** Killed poller: back after 7 s. Supervisor, pollers and web site killed: all back after 133 s, started by the Windows task alone. A real reboot of sentinel has not been tested.
+
+## D-024: Heatmaps on the sensor map (2026-12-19)
+
+**Decision.** The left column of the sensor map offers one heatmap at a time. `dashboard/heatmaps.py` is the only list; the page draws whatever it contains. Three kinds: `density` (events, summed), `field` (a value everywhere, never summed) and `lines` (a value per stretch of road).
+
+- **Slow traffic.** The NAP vehicle data lists only stretches that take at least twice the free-flow time. "Now" shows the speed there; "24 h" and "Week" show how often a stretch was listed. Stretches listed in 75 % of the checks or more are left out, because their free-flow time must be wrong.
+- **Accidents.** Police files since 2009, one count per accident, only day, severity and place are kept. Coordinates are converted from D48/GK without a library; the median difference to 1,553 traffic counters published in both systems is 0.14 m. November and December 2025 are missing in the police file.
+- **Air temperature.** Station differences from the monthly normal (SLOCLIM 1991–2020) are interpolated and added back to the normal, so height is taken into account. Stations more than 7 °C off their neighbours are dropped.
+- **PM10.** Shown only within 10 km of a station; 22 stations do not support a map of the whole country.
+- **Climate.** Precipitation and temperature for three periods share one colour scale, so they can be compared.
+
+**One-off inputs.** `python -m soca_fm.dashboard.climate_grids` and `python -m soca_fm.dashboard.road_segments <file>` write to `data/dashboard/heatmaps/`. Heatmaps whose input is missing are not offered.
+
+## D-025: Legacy IJS crawls on atena, 2014 and 2019–2020 (2026-12-19)
 
 **Context.** atena.ijs.si keeps raw crawls of public Slovenian feeds made by two IJS projects, NRG4CAST (EU FP7 600074) and iot-rapids. The feeds themselves publish no history, so for these periods the copies are the only record we know of.
 
@@ -258,5 +297,7 @@ None of these blocks research use, but each must be settled before the corpus, o
 - **ARSO 2020 stays separate from `arso_hydro`**, because it holds unchecked live values. File names are matched to ARSO station codes with a table shipped in the code (`assets/arso_amp2020_stations.csv`), since ARSO blocks sentinel. Check against the ARSO archive: daily means have a median r ≥ 0.998 for level, discharge and temperature. Groundwater is the depth relative to the surface in cm, not m a.s.l.
 - **Miren lamps: approximate position.** The platform's coordinates (one pair per lamp) lie near Solkan, about 8 km north of Miren. The user says the lamps were in Miren, so all 18 share one approximate position there (45.8954, 13.6081; `coord_source` = "approximate (settlement)"). The original values are kept as `source_lat` / `source_lon`.
 - **Left out.** The SUNSEED meters and weather on atena are the same data as `sunseed` (D-022).
+
+**Status.** Only `miren` is in the live corpus (2026-12-19); the other products wait in a scratch folder on sentinel.
 
 **Open.** The meaning of the counter status code. The ARSO code of four groundwater wells, which keep `amp-<name>` ids. Licences: goriva.si, the PIC/DRSC/DARS feeds, Bicikelj and LPT state none, so ask before redistributing.

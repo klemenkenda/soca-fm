@@ -4,9 +4,10 @@ version = "0.1.0"
 description = "Downloaders for Slovenian time series (meteo, hydro, air, energy, economy, satellite) for time-series foundation model training"
 requires-python = ">=3.10"
 dependencies = [
-  "requests>=2.31",
+  "requests[socks]>=2.31",
   "pandas>=2.0",
   "numpy",
+  "beautifulsoup4",
 ]
 
 [project.optional-dependencies]

@@ -111,3 +111,37 @@ main.mapwrap { position: relative; min-width: 0; max-width: none; margin: 0; pad
 .side-actions { flex-wrap: wrap; row-gap: 6px; }
 .side-actions .live-toggle .muted { margin-left: 0; }
 :root[data-theme="dark"].tiles-gurs .leaflet-tile-pane { filter: brightness(.62) contrast(1.1) saturate(.85); }
+
+/* warnings and alarms */
+.flag svg { width: 26px; height: 24px; display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+.warn-tip { white-space: normal; width: max-content; max-width: 320px; }
+.warn-panel { position: absolute; left: 56px; top: 12px; z-index: 600; width: max-content; max-width: min(360px, calc(100% - 120px)); padding: 8px 12px;
+  border-radius: 12px; background: var(--tip-bg); border: 1px solid var(--line-strong); font-size: 12px; }
+.warn-panel p { margin: 0; font-size: 11.5px; } .warn-panel details p { margin-top: 8px; }
+.warn-panel summary { cursor: pointer; font-weight: 600; }
+.warn-panel summary.warning { color: var(--th-warning); } .warn-panel summary.alarm { color: var(--th-alarm); }
+.warn-panel ul { list-style: none; margin: 8px 0 0; padding: 0; max-height: 40vh; overflow: auto; }
+.warn-panel li button { display: block; width: 100%; text-align: left; padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: var(--fg); font: 12px var(--sans); cursor: pointer; }
+.warn-panel li button:hover { background: var(--hover-row); }
+.warn-panel li b { display: block; } .warn-panel li span { display: block; color: var(--muted); font-size: 11.5px; }
+.warn-panel li .warning b { color: var(--th-warning); } .warn-panel li .alarm b { color: var(--th-alarm); }
+.srow .val.warning, .srow .wline.warning { color: var(--th-warning); } .srow .val.alarm, .srow .wline.alarm { color: var(--th-alarm); }
+.srow .wline { grid-column: 1 / -1; font-size: 11.5px; }
+
+/* heatmaps, in the left column */
+.heat { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+.heat summary { cursor: pointer; font-weight: 600; padding: 2px 0 4px; }
+.heat summary .muted { font-weight: 400; }
+.heat-group { margin: 8px 0 1px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.heat-row { display: flex; align-items: center; gap: 7px; padding: 3px 6px; border-radius: 8px; cursor: pointer; }
+.heat-row:hover { background: var(--hover-row); }
+.heat-row input { margin: 0; accent-color: var(--violet); cursor: pointer; }
+.heat-details { margin: 2px 0 8px 12px; padding: 0 0 2px 12px; border-left: 2px solid var(--violet); font-size: 11.5px; line-height: 1.4; }
+.heat-periods { display: flex; margin-top: 4px; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; }
+.heat-periods button { flex: 1; border: 0; border-radius: 0; background: transparent; color: var(--fg); font: 500 11px/1 var(--sans); padding: 6px 0; cursor: pointer; }
+.heat-periods button.on { background: var(--violet); color: #fff; }
+.heat-text { margin-top: 8px; }
+.heat-bar { height: 8px; margin-top: 6px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.heat-ticks { display: flex; justify-content: space-between; font: 10px var(--mono); color: var(--muted); margin-top: 2px; }
+.heat-unit, .heat-note { color: var(--muted); font-size: 10.5px; }
+.heat-note { margin-top: 4px; }

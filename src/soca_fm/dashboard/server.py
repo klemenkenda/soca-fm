@@ -7,6 +7,8 @@ Standard library only (http.server). Serves static/ and a small JSON API:
   /api/status     inventory snapshot + live status (processes, logs, disk, credentials)
   /api/history    inventory totals over time
   /api/rescan     start an inventory rescan in the background
+  /api/jobs       every job the supervisor runs; /api/alerts open problems; /api/jobs/log?job= log tail
+  /api/heatmaps   heatmaps of the sensor map; /api/heatmaps/grid?id=&period= one of them (see heatmaps.py)
   /api/catalogue/ data catalogue: sources, metadata, profiles, series (see catalogue.py)
 """
 from __future__ import annotations
@@ -18,6 +20,7 @@ import mimetypes
 import ssl
 import threading
 import time
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -70,7 +73,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"inventory": inv.snapshot if inv else None,
                             "scanning": bool(inv and inv.scanning), "scan_progress": inv.progress if inv else "",
                             "live": live_status(),
-                            "progress": State.planner.snapshot if State.planner else None, "server_time": time.strftime("%Y-%m-%dT%H:%M:%S")})
+                            "progress": State.planner.refresh_schedules() if State.planner else None, "server_time": time.strftime("%Y-%m-%dT%H:%M:%S")})
             elif path.startswith("/tiles/"):   # /tiles/<map>/<z>/<x>/<y>.jpg — GURS background, cached
                 from . import tiles
                 parts = path[len("/tiles/"):].split("/")
@@ -96,6 +99,8 @@ class Handler(BaseHTTPRequestHandler):
                 elif what == "site":
                     r = State.sensors.site(q.get("id", ""))
                     self._json(r) if r else self._json({"error": "unknown site"}, 404)
+                elif what == "warnings":  # sites above a warning or alarm threshold now
+                    self._json(State.sensors.warnings())
                 elif what == "outline":   # border + rounded bands for the fading veil
                     from ..ingest.geo import outline_bands
                     State.outline = State.outline if getattr(State, "outline", None) else outline_bands()
@@ -106,6 +111,14 @@ class Handler(BaseHTTPRequestHandler):
                     self._json(r) if r else self._json({"error": "unknown series"}, 404)
                 else:
                     self._json({"error": "unknown endpoint"}, 404)
+            elif path == "/api/heatmaps":
+                from . import heatmaps
+                self._json(heatmaps.listing())
+            elif path == "/api/heatmaps/grid":
+                from . import heatmaps
+                q = dict(urllib.parse.parse_qsl(self.path.partition("?")[2]))
+                r = heatmaps.grid(q.get("id", ""), q.get("period"))
+                self._json(r) if r else self._json({"error": "unknown heatmap or period"}, 404)
             elif path.startswith("/api/catalogue/"):
                 from urllib.parse import parse_qs, urlparse
                 from . import catalogue
@@ -143,8 +156,15 @@ class Handler(BaseHTTPRequestHandler):
                                                 min(500, max(1, int(q.get("limit", 50))))))
                 else:
                     self._json({"error": "unknown endpoint"}, 404)
+            elif path in ("/api/jobs", "/api/alerts", "/api/jobs/log"):
+                from . import jobs
+                if path == "/api/jobs/log":
+                    q = dict(urllib.parse.parse_qsl(self.path.partition("?")[2]))
+                    self._json(jobs.log_tail(q.get("job", "")))
+                else:
+                    self._json(jobs.snapshot() if path == "/api/jobs" else jobs.alerts())
             elif path == "/api/progress":
-                self._json(State.planner.snapshot if State.planner else None)
+                self._json(State.planner.refresh_schedules() if State.planner else None)
             elif path == "/api/history":
                 from . import collect
                 self._json(collect.history())

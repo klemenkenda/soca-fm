@@ -138,6 +138,7 @@ def log_limits(max_age_h: float = 24) -> dict[str, dict[str, dict]]:
 class Planner:
     def __init__(self):
         self.snapshot: dict | None = None
+        self._scheduled = 0.0
         try:
             self.samples: dict[str, list] = json.loads(SAMPLES.read_text())
         except Exception:
@@ -153,6 +154,30 @@ class Planner:
         if len(recent) < 2 or recent[-1][0] - recent[0][0] < 600:
             return None
         return (recent[-1][1] - recent[0][1]) / ((recent[-1][0] - recent[0][0]) / 3600)
+
+    def refresh_schedules(self, max_age: float = 20) -> dict | None:
+        """The snapshot with fresh last / next runs: a full plan can take minutes, the logs are quick to read."""
+        snap = self.snapshot
+        if not snap or time.time() - self._scheduled < max_age:
+            return snap
+        self._scheduled = time.time()
+        from . import jobs, schedule
+        state = jobs.C.read_json(jobs.C.STATE, {}) or {}
+        logs = sorted((DATA_DIR / "logs").glob("*.log"), key=lambda f: f.stat().st_mtime, reverse=True)
+        tasks = {t["task"]: t["schedule"] for t in schedule.windows_tasks()}
+        for it in snap["items"]:
+            if it["state"] != "live":
+                continue
+            try:
+                if it.get("job"):
+                    it["schedule"] = jobs.schedule_of(it["job"], state) or it.get("schedule")
+                    continue
+                it["schedule"] = (tasks.get(it["task"], it.get("schedule")) if it.get("task") else
+                                  schedule.of_command(it.get("running_command") or it["command"], it["source"], logs,
+                                                      it.get("log"), it.get("started")))
+            except Exception as e:
+                log.warning("schedule of %s: %s", it["command"], e)
+        return snap
 
     def run(self, processes: list[dict]):
         from ..ingest.bulk import PROFILES
@@ -208,6 +233,9 @@ class Planner:
             if live:
                 it["state"], it["pid"], it["started"] = "running", running[live]["pid"], running[live]["started"]
                 it["running_command"] = live
+                if running[live].get("wait"):    # alive, but queued behind another job or asleep
+                    it["wait"] = running[live]["wait"]
+                    it["state"] = it["wait"]["state"]
             elif state:
                 it["state"] = state
             elif r and r[1] and r[0] + it["open"] >= r[1]:
@@ -233,6 +261,14 @@ class Planner:
         for cmd, p in running.items():   # downloads started outside the profiles (gee, pollers, …)
             if cmd not in seen:
                 add(cmd, state=None)
+        from . import schedule
+        for t in schedule.windows_tasks():   # start, download and exit on a timetable: no process in between
+            if t["command"] not in seen:
+                add(t["command"], state="live" if t["enabled"] else "not run")
+                items[-1].update(task=t["task"], schedule=t["schedule"])
+                if t["enabled"]:
+                    items[-1]["state"] = "live"
+
         def lane_info(it):
             """The lane log, unless the command now runs on its own (process newer than that log)."""
             info = lanes.get((it["profile"], it["lane"])) if it["lane"] else None
@@ -263,7 +299,8 @@ class Planner:
         for name, hits in limits.items():
             for s in hits:
                 src_log.setdefault(s, name)
-        recent_logs = sorted((DATA_DIR / "logs").glob("*.log"), key=lambda f: f.stat().st_mtime, reverse=True)[:40]
+        all_logs = sorted((DATA_DIR / "logs").glob("*.log"), key=lambda f: f.stat().st_mtime, reverse=True)
+        recent_logs = all_logs[:40]
         for it in items:
             if it["state"] in ("complete", "finished", "not run"):
                 continue
@@ -294,6 +331,13 @@ class Planner:
             if "--loop" in cmd_live or "--repeat-minutes" in cmd_live:
                 it["state"] = "live" if cmd_live in running else it["state"]
                 it.pop("eta_hours", None)
+                if it["state"] == "live":
+                    try:
+                        it["schedule"] = schedule.of_command(cmd_live, it["source"], all_logs, it.get("log"), it.get("started"))
+                    except Exception as e:
+                        log.warning("schedule of %s: %s", it["command"], e)
+        from . import jobs
+        items = jobs.apply(items)        # the supervisor knows best what is live, queued or waiting
         try:
             SAMPLES.parent.mkdir(parents=True, exist_ok=True)
             SAMPLES.write_text(json.dumps(self.samples))

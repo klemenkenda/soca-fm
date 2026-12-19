@@ -34,6 +34,7 @@
     <a href="/" class="active">Data collection</a>
     <a href="/sensors/">Sensors</a>
     <a href="/catalogue/">Catalogue</a>
+    <a href="/jobs/">Jobs</a>
   </nav>
   <div class="meta">
     <span class="live-badge"><span class="pulse"></span><span id="updated">connecting…</span></span>
@@ -74,11 +75,20 @@
         <div class="rem-total"><span class="v" id="rem-pct">—</span><span class="s" id="rem-sub"></span></div>
       </div>
       <div class="bar big"><div class="bar-used" id="rem-bar"></div></div>
-      <div class="rem-filter" id="rem-filter"></div>
+      <div class="rem-tools">
+        <div class="rem-filter" id="rem-filter"></div>
+        <div class="rem-search">
+          <span class="s" id="rem-n" aria-live="polite"></span>
+          <select id="rem-col" aria-label="Column to search">
+            <option value="">All columns</option><option value="command">Command</option><option value="lane">Lane</option><option value="state">State</option>
+          </select>
+          <input id="rem-q" type="search" placeholder="Search downloads…" aria-label="Search downloads" autocomplete="off">
+        </div>
+      </div>
       <div class="tablewrap">
         <table class="tbl" id="tbl-rem">
-          <thead><tr><th>Command</th><th>Lane</th><th>State</th><th>Progress</th><th class="num">Done</th>
-            <th class="num">Left</th><th class="num">Rate</th><th class="num">ETA</th><th></th></tr></thead>
+          <thead><tr><th data-k="command">Command</th><th data-k="lane">Lane</th><th data-k="state">State</th><th data-k="progress">Progress</th><th data-k="done" class="num">Done</th>
+            <th data-k="left" class="num">Left</th><th data-k="rate" class="num">Rate</th><th data-k="last" class="num">Last run</th><th data-k="eta" class="num">Next run / ETA</th><th></th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
@@ -116,7 +126,7 @@
     <p class="section-title">Sources</p>
     <div class="card">
       <h2>All sources</h2>
-      <p class="cap">Click a column to sort · <b>Live</b> poller running · <b>Downloading</b> job running · <b>Limited</b> waiting on a quota · <b>Failing</b> server or login errors · <b>Updated</b> written in the last 24 h</p>
+      <p class="cap">Click a column to sort · <b>Live</b> poller running · <b>Downloading</b> job running · <b>Waiting</b> queued behind another job or asleep until the next try · <b>Limited</b> waiting on a quota · <b>Failing</b> server or login errors · <b>Updated</b> written in the last 24 h</p>
       <div class="tablewrap">
         <table class="tbl" id="tbl-sources">
           <thead><tr>
@@ -179,5 +189,6 @@
 <footer>SOČA·FM · Jožef Stefan Institute · data collected only through <code>python -m soca_fm.ingest</code></footer>
 <div class="tip" id="tip" hidden></div>
 <script src="/app.js"></script>
+<script src="/alerts.js"></script>
 </body>
 </html>

@@ -28,7 +28,7 @@ import zipfile
 
 import pandas as pd
 
-from .common import (chunk_dates, already_done, get_secret, note_request, parse_date, record_retrieval, save_frame,
+from .common import (current_end, chunk_dates, already_done, get_secret, note_request, parse_date, record_retrieval, save_frame,
                      source_dir, write_series_meta, yesterday)
 from .geo import SI_BBOX, resolve_points
 
@@ -230,6 +230,8 @@ def run(args):
     store, dataset, mode, dstart = PRODUCTS[args.product]
     start = parse_date(args.start or dstart)
     end = parse_date(args.end, yesterday() - dt.timedelta(days=7))
+    if mode == "point" and not args.end:
+        end = current_end(NAME, f"{args.product}_", end)
     c = client(store)
     fdir = source_dir(NAME) / "files" / args.product
     fdir.mkdir(parents=True, exist_ok=True)
@@ -282,6 +284,8 @@ def progress(args) -> tuple[int, int]:
     store, dataset, mode, dstart = PRODUCTS[args.product]
     start = parse_date(args.start or dstart)
     end = parse_date(args.end, yesterday() - dt.timedelta(days=7))
+    if mode == "point" and not args.end:
+        end = current_end(NAME, f"{args.product}_", end)
     if mode == "point":
         names = [f"{args.product}_{pt.id}_{start:%Y%m%d}_{end:%Y%m%d}" for pt in resolve_points(args.points)]
         return sum(_done(NAME, n) for n in names), len(names)

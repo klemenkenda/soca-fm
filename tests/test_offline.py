@@ -361,31 +361,22 @@ def test_arso_meteo_outage_pause_doubles_then_resets(monkeypatch):
     assert pacer.fails == 0 and pacer.outage_min == am.OUTAGE_PAUSE_MIN
 
 
-def test_arso_hydro_paces_every_response_and_stops_when_refused(tmp_path, monkeypatch):
+def test_arso_hydro_stops_when_refused(tmp_path, monkeypatch):
     import argparse
-    import requests
     from soca_fm.ingest import arso_hydro as ah, common
     monkeypatch.setattr(common, "RAW_DIR", tmp_path)
-    slept, calls = [], []
-    monkeypatch.setattr(ah.time, "sleep", lambda s: slept.append(s))
-    st = pd.DataFrame([{"sifra": str(i), "kind": "surface"} for i in range(20)])
-
-    def table(sess, kinds, refresh=False):
-        r = requests.Response()
-        for h in sess.hooks["response"][1:]:   # [0] is the provenance hook
-            h(r)
-        return st
+    calls = []
 
     def refused(*a):
         calls.append(a)
         raise ConnectionError("dropped")
-    monkeypatch.setattr(ah, "_station_table", table)
+    st = pd.DataFrame([{"sifra": str(i), "kind": "surface"} for i in range(20)])
+    monkeypatch.setattr(ah, "_station_table", lambda *a, **k: st)
     monkeypatch.setattr(ah, "fetch_archive", refused)
     p = argparse.ArgumentParser()
     ah.add_arguments(p)
     ah.run(p.parse_args([]))
     assert len(calls) == ah.MAX_FAILS
-    assert slept == [15.0] * ah.MAX_FAILS   # one response + a pause after each failure but the last
 
 
 def test_catalogue_browse(tmp_path, monkeypatch):

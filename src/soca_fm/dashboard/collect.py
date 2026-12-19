@@ -232,7 +232,31 @@ def processes() -> list[dict]:
         mgr = managers.get(ppid) or managers.get(next((r[1] for r in rows if r[0] == ppid), None))
         if mgr is not None:
             mgr.setdefault("lane_commands", []).extend(" ".join(c.split()) for c in cmds)
+    waits = _waiting()
+    for p in out:
+        w = waits.get(p["pid"])
+        if w and w["since"] >= _epoch(p["started"]):   # else: left by a dead process with the same pid
+            p["wait"] = {k: w.get(k) for k in ("state", "why", "since", "until")}
     return sorted(out, key=lambda p: p["started"] or "")
+
+
+def _epoch(started: str | None) -> float:
+    try:
+        return dt.datetime.fromisoformat(started).timestamp()
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _waiting() -> dict[int, dict]:
+    """{pid: status} of jobs that reported they are only waiting (common.report_waiting)."""
+    out = {}
+    for f in (DATA_DIR / "_cache" / "job_status").glob("*.json"):
+        try:
+            w = json.loads(f.read_text(encoding="utf-8"))
+            out.update({pid: w for pid in w["pids"]})
+        except (OSError, ValueError, KeyError):   # being written or removed
+            continue
+    return out
 
 
 def _cmd_tail(cl: str) -> str:

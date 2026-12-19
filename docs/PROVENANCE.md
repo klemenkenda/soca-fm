@@ -1,6 +1,6 @@
 # SOČA-FM data provenance
 
-*Generated 2026-12-19 11:54 UTC by `python -m soca_fm.ingest provenance --report` from `D:\Users\Klemen\soca-fm\data` on sentinel. Do not edit by hand: change the `PROVENANCE` dict in the source module (see D-021) and regenerate.*
+*Generated 2026-12-19 12:54 UTC by `python -m soca_fm.ingest provenance --report` from `D:\Users\Klemen\soca-fm\data` on sentinel. Do not edit by hand: change the `PROVENANCE` dict in the source module (see D-021) and regenerate.*
 
 **How to read the retrieval columns.** Times are UTC. *recorded*: from retrieval records written while downloading (request times, code commit, SHA-256). *reconstructed*: the files were written by code that predates retrieval records (D-021); first/last are the earliest creation and latest modification time of the source's files on the download host, and each file has a SHA-256 and MD5 in `data/provenance/<source>/backfill-<host>.jsonl`. Exact requests for those files follow from the module code at the time and the logs in `data/logs`.
 
@@ -20,6 +20,7 @@
 | [ecmwf_opendata](#ecmwf_opendata) | European Centre for Medium-Range Weather Forecasts | [CC BY 4.0](https://www.ecmwf.int/en/terms-use) | 2026-12-18 01:24 | 2026-12-19 05:05 | 1,439 | reconstructed |  |
 | [eea_aq](#eea_aq) | European Environment Agency | [CC BY 4.0](https://www.eea.europa.eu/en/legal-notice) | 2026-12-18 01:24 | 2026-12-18 13:57 | 550 | reconstructed |  |
 | [eles](#eles) | ELES, d.o.o. | [not stated by the publisher](https://www.eles.si/prevzem-in-proizvodnja) | 2026-12-18 16:01 | 2026-12-19 10:16 | 15 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
+| [eles_slovenija](#eles_slovenija) | ELES, d.o.o. | [not stated by the publisher](https://www.eles.si/podatki-slovenija) | 2026-12-19 12:54 | 2026-12-19 13:01 | 97 | recorded | ⚠ [see below](#licence-conditions-to-watch) |
 | [energy_charts](#energy_charts) | Fraunhofer Institute for Solar Energy Systems ISE | [CC BY 4.0](https://api.energy-charts.info/) | 2026-12-18 01:23 | 2026-12-18 02:35 | 424 | reconstructed |  |
 | [entsoe](#entsoe) | ENTSO-E | [ENTSO-E Transparency Platform terms](https://www.entsoe.eu/news/2019/02/01/tsos-increase-number-of-open-data-available-through-entso-e-s-transparency-platform/) | 2026-12-18 11:31 | 2026-12-19 11:17 | 467 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
 | [entsog](#entsog) | ENTSOG | [ENTSOG terms of use](https://transparency.entsog.eu/pdf/Terms_and_Conditions_of_Use.pdf) | 2026-12-18 16:32 | 2026-12-18 16:32 | 7 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
@@ -52,6 +53,8 @@ Before publishing the corpus, a model trained on it, or a commercial use, settle
 - **borzen**: no licence stated: research use with attribution; ask Borzen before redistributing
 - **calendar**: share-alike: OpenHolidays data is ODbL 1.0
 - **eles**: no licence stated: research use with attribution; ask ELES before redistributing
+- **eles_slovenija**: no licence stated: research use with attribution; ask ELES before redistributing
+- **eles_slovenija**: undocumented interface: can break when ELES changes the report
 - **entsoe**: re-use without permission only for data on ENTSO-E's free re-use list
 - **entsog**: ENTSOG terms of use: check before redistributing
 - **eo_sites**: fetched under a noncommercial Earth Engine project (platform terms; the data is open)
@@ -237,6 +240,19 @@ ELES transmission grid: hourly production/offtake (actual + day-ahead forecast),
 - **Attribution:** Vir: ELES, d.o.o., https://www.eles.si
 - **Notes:** No licence or re-use terms found on eles.si. Treated as research use with attribution; ask ELES before redistributing the data.
 - **Retrieved:** 2026-12-18 16:01 → 2026-12-19 10:16 UTC, 15 files (reconstructed; records: backfill 14, metadata 1)
+- **Links and licence checked:** 2026-12-19
+
+### eles_slovenija
+
+ELES Podatki Slovenija: 15-min offtake per distribution company and production by source, since 2023
+
+- **Publisher:** ELES, d.o.o. (Slovenian electricity transmission system operator)
+- **Landing page:** https://www.eles.si/podatki-slovenija
+- **Endpoints used by the downloader:** `https://www.eles.si/podatki-slovenija`, `https://wabi-north-europe-o-primary-api.analysis.windows.net/public/reports/querydata`
+- **Licence:** not stated by the publisher (https://www.eles.si/podatki-slovenija)
+- **Attribution:** Vir: ELES, d.o.o., https://www.eles.si/podatki-slovenija
+- **Notes:** Read through the public queries of the embedded Power BI report; this is not a documented API and can change without notice. No licence or re-use terms found. Treated as research use with attribution; ask ELES before redistributing the data.
+- **Retrieved:** 2026-12-19 12:54 → 2026-12-19 13:01 UTC, 97 files (recorded; records: download 97); code 369e475
 - **Links and licence checked:** 2026-12-19
 
 ### energy_charts
@@ -543,8 +559,8 @@ Elektro Primorska load (SUNSEED): 419 smart meters 2016-17, 26 meters 2011-15; w
 - **Endpoints used by the downloader:** `local copy on sentinel (project archive, not public)`
 - **Licence:** no licence text with the data; publication on the dashboard approved by K. Kenda (2026-12-19) (https://cordis.europa.eu/project/id/619437)
 - **Attribution:** Elektro Primorska and the SUNSEED project (EU FP7 619437); weather powered by Dark Sky
-- **Notes:** Owner stated by K. Kenda. Meters 2016-17: most likely the SUNSEED field trial (inferred from dates, places and the project plan). Load 2011-15: one site near Nova Gorica, unit (probably kW) not confirmed. Customer names and meter serials are kept out of the series. Details: D-022.
-- **Retrieved:** 2026-12-19 11:21 → 2026-12-19 11:22 UTC, 14 files (reconstructed + recorded; records: backfill 12, derived 1, metadata 1); code 0380ed1
+- **Notes:** Owner stated by K. Kenda. Meters 2016-17: most likely the SUNSEED field trial (inferred from dates, places and the project plan). Load 2011-15: Kromberk test field, kW (from an unpublished paper draft of 2017). Customer names and meter serials are kept out of the series. Details: D-022.
+- **Retrieved:** 2026-12-19 11:21 → 2026-12-19 11:22 UTC, 14 files (reconstructed + recorded; records: backfill 12, derived 2, metadata 1); code 0380ed1, 50a053c
 - **Links and licence checked:** 2026-12-19
 
 ### traffic

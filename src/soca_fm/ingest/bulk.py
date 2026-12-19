@@ -28,11 +28,13 @@ PROFILES: dict[str, dict[str, list[str]]] = {
     "noauth": {
         # meteo: WebMet backend is slow (≤1 month/request for 10-min data)
         "arso_meteo": [
+            # recent years of everything first, then back in time (each command also runs newest first)
             "arso_meteo --dataset daily --station-types 3",          # 48 main stations 1948→
             "arso_meteo --dataset halfhourly --start 2015-01-01",
-            "arso_meteo --dataset monthly",
-            "arso_meteo --dataset daily --station-types 1,2",        # ~1000 clim./precip. stations
+            "arso_meteo --dataset daily --station-types 1,2 --start 2015-01-01",   # ~1400 clim./precip. stations
             "arso_meteo --dataset halfhourly --start 1991-01-01 --end 2014-12-31",
+            "arso_meteo --dataset daily --station-types 1,2 --end 2014-12-31",
+            "arso_meteo --dataset monthly",
         ],
         "arso_hydro": [
             "arso_hydro --mode archive",
@@ -50,7 +52,8 @@ PROFILES: dict[str, dict[str, list[str]]] = {
         "stats_energy": [
             "calendar --official --school",
             "energy_charts",
-            "eles",
+            "eles --what grid,lines", "eles_slovenija", "elektro_ljubljana",
+            "radioaktivnost", "sensor_community",
             "borzen",
             "entsog",
             "jao",
@@ -93,6 +96,7 @@ PROFILES: dict[str, dict[str, list[str]]] = {
                           "net_position_da,ntc,outages,balancing,reserves"],   # on sentinel: --queries all, daily
         "entsoe_units": ["entsoe --queries gen_units"],   # A73: one request per day, ~4400 requests
         "gie": ["gie"],
+        "eumetsat": ["lightning"],
         "cdse": ["cdse_stats"],
         "cmems": ["cmems"],
         # Earth Engine: MODIS and Sentinel-1/5P zonal statistics (separate lanes, separate quotas)
@@ -102,7 +106,7 @@ PROFILES: dict[str, dict[str, list[str]]] = {
     },
     "daily": {  # short-window feeds that must be captured regularly
         "live": ["arso_live --feeds aq,meteo,hydro", "arso_hydro --mode recent",
-                 "eea_aq --datasets 1", "goriva --what history,snapshot", "eles", "borzen", "entsog",
+                 "eea_aq --datasets 1", "goriva --what history,snapshot", "eles", "eles_slovenija", "radioaktivnost", "sensor_community", "borzen", "entsog",
                  "arso_potresi",   # 30-day earthquake feed: our archive exists only if this runs
                  "jao", "plants_live", "nib_buoy --start-year %d" % dt.date.today().year],
     },

@@ -2,8 +2,8 @@
 
   /api/catalogue/sources               every source: inventory numbers, description, category,
                                        profile headline
-  /api/catalogue/source?name=X         one source in full: module documentation, download
-                                       commands, metadata fields, exploratory profile
+  /api/catalogue/source?name=X         one source in full: provenance (D-021), module documentation,
+                                       download commands, metadata fields, exploratory profile
   /api/catalogue/series?source=X&q=&variable=&sort=&desc=1&offset=&limit=[&format=csv]
                                        the source's series: metadata joined with per-series
                                        statistics; searchable, sortable, paged, CSV export
@@ -28,6 +28,7 @@ from pathlib import Path
 import pandas as pd
 
 from .. import semantics
+from ..ingest import provenance as prov
 from ..ingest.common import DATA_DIR
 from .profile import PROFILES
 from .sensors import CATEGORY, GROUP_KEYS, NAME_KEYS, SITE_KEYS, VAR_KEYS
@@ -329,6 +330,66 @@ def _commands(name: str) -> list[dict]:
     return out
 
 
+# ---------------------------------------------------------------------------- provenance (D-021)
+def _registry(name: str) -> dict:
+    mod = prov.sources().get(name)
+    return getattr(mod, "PROVENANCE", None) or {}
+
+
+def provenance_short(name: str) -> dict | None:
+    """Publisher and licence for the table of sources."""
+    reg = _registry(name)
+    if not reg:
+        return None
+    return {"publisher": reg.get("publisher", "").split(";")[0].split(" (")[0],
+            "licence": reg.get("licence_short") or reg.get("licence", "").split(";")[0].split(" (")[0],
+            "watch": len(reg.get("watch") or [])}
+
+
+def _datasets() -> list[dict]:
+    """Published datasets: citation, licence, version and whether our copy has the repository's checksums."""
+    out = []
+    for r in prov._published_rows():
+        files = r.get("files", [])
+        got = [f for f in files if f.get("present")]
+        out.append({"key": r.get("dataset"), "citation": r.get("citation_text") or r.get("title"),
+                    "url": f"https://doi.org/{r['doi']}" if r.get("doi") else r.get("record_url"),
+                    "licence": r.get("repository_licence") or r.get("licence_registry"),
+                    "version": r.get("version"), "published": r.get("publication_date"),
+                    "files": len(files), "present": len(got),
+                    "md5_ok": sum(f.get("md5_verified") is True for f in got),
+                    "md5_bad": sum(f.get("md5_verified") is False for f in got),
+                    "retrieved": min((f["retrieved_at"] for f in got if f.get("retrieved_at")), default=None),
+                    "newer": r.get("newer_version_record")})
+    return out
+
+
+def provenance_full(name: str) -> dict | None:
+    """Everything recorded about where a source comes from: registry, retrieval records, link check."""
+    reg = _registry(name)
+    if not reg:
+        return None
+    d = prov.PROVENANCE_DIR / name
+    # records are appended to, which does not change the folder's time: compare file sizes
+    sig = tuple(sorted((f.name, f.stat().st_size) for f in d.glob("*.jsonl")))
+    ret = _cached(("retrieval", name), d, lambda: prov.retrieval_summary(name), sig)
+    products = [{"name": k, **(v if isinstance(v, dict) else {"citation": v})}
+                for k, v in (reg.get("products") or {}).items()]
+    out = {**{k: reg.get(k) for k in ("publisher", "landing", "docs", "endpoints", "licence", "licence_url",
+                                      "attribution", "citations", "notes", "watch", "checked")},
+           "products": [{"name": p["name"], "citation": p.get("citation"), "licence": p.get("licence")} for p in products],
+           "retrieval": {k: ret[k] for k in ("first", "last", "files", "commits", "basis")}}
+    checks = sorted((prov.PROVENANCE_DIR / "_links").glob("check-*.json"))
+    if checks:
+        c = _cached(("links",), checks[-1], lambda: json.loads(checks[-1].read_text(encoding="utf-8")), (checks[-1].name,))
+        mine = {u: v for u, v in c["links"].items() if name in v.get("sources", [])}
+        out["links"] = {"checked_at": c["checked_at"], "n": len(mine),
+                        "failed": sorted(u for u, v in mine.items() if not v.get("status") or v["status"] >= 400)}
+    if name == "published":
+        out["datasets"] = _datasets()
+    return out
+
+
 def _summary(source: str) -> dict | None:
     p = PROFILES / source / "summary.json"
     return _cached(("summary", source), p,
@@ -379,6 +440,7 @@ def sources(inventory_snapshot: dict | None) -> dict:
             "rows": s.get("rows"), "series": s.get("series"), "size_bytes": s.get("size_bytes"),
             "files": s.get("files"), "first": s.get("first"), "last": s.get("last"),
             "last_write": s.get("last_write"), "semantic": _semantic_summary(name),
+            "provenance": provenance_short(name),
             "profile": None if not prof else {
                 "built": prof["built"], "median_completeness": prof["median_completeness"],
                 "freq": prof["freq_counts"][0][0] if prof["freq_counts"] else None,
@@ -394,7 +456,7 @@ def source(name: str, inventory_snapshot: dict | None) -> dict | None:
     base = next((s for s in allsrc if s["source"] == name), None)
     if base is None:
         return None
-    return {**base, "doc": _module_doc(base["module"]) if base.get("module") else "",
+    return {**base, "provenance": provenance_full(name), "doc": _module_doc(base["module"]) if base.get("module") else "",
             "commands": _commands(name), "path": f"data/raw/{name}/",
             "fields": meta_fields(name), "profile": _variables_with_semantics(name, _summary(name)),
             "n_meta": len(_meta_records(name))}

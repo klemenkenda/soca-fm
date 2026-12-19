@@ -223,6 +223,14 @@ goriva,price_*,Fuel retail price ({variable}),price,EUR/L,market,,measured,0.3,5
 goriva,price_cng,Fuel retail price (CNG),price,EUR/kg,market,,measured,0.3,5,
 goriva,n_stations_*,Petrol stations reporting ({variable}),count,stations,market,,measured,0,1000,
 police_accidents,*,Road traffic accidents ({variable}),count,accidents/day,traffic,yes,statistic,0,1000,
+sos112,incidents_1h,{category_name} (112 service),count,incidents/h,public safety,yes,statistic,0,3000,distinct start time + type + municipality; many reports of one storm can carry the same time
+sos112,live_incidents_1h,{category_name} (112 live list),count,incidents/h,public safety,yes,statistic,0,3000,from the public map within the hour; fewer types and less complete than the archive
+sos112,incidents,{category_name} (112 service),count,incidents/day,public safety,yes,statistic,0,10000,distinct start time + type + municipality; local days
+sos112,interventions,{category_name}: units sent,count,interventions/day,public safety,yes,statistic,0,20000,one unit at one incident; local days
+sos112,personnel,{category_name}: people of the units involved,count,people/day,public safety,yes,statistic,0,100000,local days
+sos112,injured_rescuers,{category_name}: injured members of the units,count,people/day,public safety,yes,statistic,0,1000,local days
+sos112,cost_eur,{category_name}: cost of the interventions,cost,EUR/day,public safety,yes,statistic,0,3000000,estimates entered by the units; single typing errors occur (11.4 M EUR in June 2026)
+lightning,flash_count,Lightning flashes seen by satellite (MTG Lightning Imager),count,flashes/10min,air,yes,measured,0,20000,cloud-to-ground and in-cloud together; 0 = none seen; missing = no satellite data
 seismic,event_count,Earthquakes in and around Slovenia (EMSC),count,events,seismic,yes,measured,0,10000,
 seismic,max_magnitude,Maximum earthquake magnitude (EMSC),magnitude,M,seismic,yes,measured,-1,10,
 arso_potresi,event_count,Earthquakes located by ARSO (Slovenian network),count,events,seismic,yes,measured,0,10000,0 = covered day without events; days outside the archive are missing
@@ -271,6 +279,14 @@ nib_buoy,wind_gust_ms,Wind gust (buoy Vida),wind speed,m/s,air,yes,measured,0,80
 nib_buoy,wind_dir_deg,Mean wind direction (buoy Vida),wind direction,°,air,yes,measured,0,360,direction the wind blows from
 nib_buoy,air_temp_c,Air temperature (buoy Vida),air temperature,°C,air,yes,measured,-30,50,
 nib_buoy,rh_pct,Relative humidity (buoy Vida),relative humidity,%,air,yes,measured,0,100,
+eles_slovenija,installed_power,{label},power,MW,power grid,,measured,0,3000,
+eles_slovenija,plants,{label},count,count,power grid,,measured,0,,
+eles_slovenija,offtake_*,{label},power,MW,power grid,,measured,-1500,3000,net offtake from the transmission grid; negative = export
+eles_slovenija,consumption_net,{label},power,MW,power grid,,measured,0,3000,published about 80 days later
+eles_slovenija,consumption_gross_est,{label},power,MW,power grid,,measured,0,3000,ELES estimate
+eles_slovenija,pumping_avce,{label},power,MW,power grid,,measured,0,250,
+eles_slovenija,*,{label},power,MW,power grid,,measured,-100,1500,transmission grid measured; distribution grid estimated by ELES
+eles,line_flow,{label},power,MW,power grid,,measured,-2500,2500,sign not documented by ELES
 eles,production_nuclear_nek,{label},power,MW,power grid,,measured,0,800,whole plant; ~700 MW net
 eles,*_forecast,{label},power,MW,power grid,,forecast,0,5000,
 eles,*,{label},power,MW,power grid,,measured,0,5000,
@@ -324,7 +340,7 @@ ecmwf_opendata,tp,Total precipitation since forecast start (ECMWF forecast),prec
 ecmwf_opendata,ssrd,Surface solar radiation since forecast start (ECMWF forecast),radiation energy,J/m2,air,yes,forecast,-10,,accumulated over the forecast
 ecmwf_opendata,tcc,Total cloud cover (ECMWF forecast),cloud cover,fraction,air,yes,forecast,0,1,
 modis_ornl,ET_500m,Evapotranspiration (MODIS via ORNL),evapotranspiration,,land surface,yes,satellite,,,
-sunseed,active_power_kw,"Electric load ({label})",power,kW,power grid,,measured,0,5000,unit probable (not documented); Elektro Primorska 2011-2015
+sunseed,active_power_kw,"Electric load ({label})",power,kW,power grid,,measured,0,5000,Kromberk test field 2011-2015
 sunseed,active_energy_consumed_wh,"Electricity consumption per interval ({label})",energy,Wh,power grid,,measured,0,1000000,Wh per metering interval (15 min or 1 h); multiply 15-min values by 4 for W
 sunseed,active_energy_generated_wh,"Electricity generation per interval ({label})",energy,Wh,power grid,,measured,0,1000000,Wh per metering interval (15 min or 1 h)
 sunseed,reactive_energy_consumed_varh,"Reactive energy consumed per interval ({label})",reactive energy,varh,power grid,,measured,0,1000000,
@@ -340,6 +356,15 @@ sunseed,wind_dir_deg,Wind direction (Nova Gorica; Dark Sky),wind direction,°,ai
 sunseed,cloud_cover_pct,Cloud cover (Nova Gorica; Dark Sky),cloud cover,%,air,yes,model,0,100,
 sunseed,precip_mm_h,Precipitation rate (Nova Gorica; Dark Sky),precipitation,mm/h,air,yes,model,0,200,
 sunseed,visibility_km,Visibility (Nova Gorica; Dark Sky),visibility,km,air,yes,model,0,100,
+elektro_ljubljana,supply_reactive_*,{label},reactive energy,kvarh,power grid,,measured,0,200000,per quarter hour
+elektro_ljubljana,*,{label},energy,kWh,power grid,,measured,0,300000,per quarter hour; places without a smart meter are estimated
+radioaktivnost,DoseRate,Ambient gamma dose rate,dose rate,nSv/h,air,yes,measured,0,2000,rain causes short natural rises
+radioaktivnost,PrecipSum,Precipitation,precipitation,mm,air,yes,measured,0,100,
+sensor_community,pm10,PM10 particulate matter (citizen sensor),mass concentration,µg/m3,air,yes,measured,0,1999,low-cost sensor; too high in humid air
+sensor_community,pm25,PM2.5 particulate matter (citizen sensor),mass concentration,µg/m3,air,yes,measured,0,999,low-cost sensor; too high in humid air
+sensor_community,temperature,Air temperature (citizen sensor),air temperature,°C,air,yes,measured,-40,60,low-cost sensor; affected by sun and housing
+sensor_community,humidity,Relative humidity (citizen sensor),relative humidity,%,air,yes,measured,0,100,low-cost sensor
+sensor_community,pressure,Air pressure (citizen sensor),air pressure,hPa,air,yes,measured,800,1100,station level
 atena,veh_per_h,Traffic flow (road counter; 2014 and 2020 archive),traffic volume,vehicles/h,traffic,yes,measured,0,10000,vehicles in the 5-min interval x 12; same lanes as nap:counter
 atena,speed_kmh,Mean vehicle speed (road counter; 2014 and 2020 archive),speed,km/h,traffic,yes,measured,0,250,
 atena,gap_s,Mean gap between vehicles (road counter; 2014 and 2020 archive),time gap,s,traffic,yes,measured,0,,the 2014 feed caps at 999.9 (no vehicles)
