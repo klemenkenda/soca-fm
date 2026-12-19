@@ -173,7 +173,7 @@ def _words(q: str) -> list[str]:
 THEME_OF_SETTING = {
     "surface water": "Rivers & groundwater", "ground water": "Rivers & groundwater", "sea": "Sea",
     "soil": "Land, soil & snow", "land surface": "Land, soil & snow", "snow": "Land, soil & snow",
-    "road surface": "Traffic & mobility", "traffic": "Traffic & mobility",
+    "road surface": "Traffic & mobility", "traffic": "Traffic & mobility", "public safety": "Public safety",
     "power grid": "Energy", "gas grid": "Energy", "building": "Energy", "market": "Prices & markets",
     "socio-economic": "Economy & society", "calendar": "Calendar", "seismic": "Earthquakes",
 }

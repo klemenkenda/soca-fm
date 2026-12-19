@@ -167,6 +167,8 @@ def aggregate(rows: list[dict], year: int, last_day: dt.date, regions: list[dict
         for c, s in names.items():
             meta[s] = {"series_id": s, "domain": DOMAIN, "variable": variable, "freq": freq, "unit": unit,
                        **{k: f(c) for k, f in info.items()}}
+            place = "Slovenia" if meta[s]["region"] == "SI" else meta[s]["region"]
+            meta[s]["name"] = f"{place}: {meta[s]['category_name']}"
 
     def with_total(table):
         table = table.copy()
@@ -292,7 +294,8 @@ def live_series(events: pd.DataFrame, since: pd.Timestamp, now: pd.Timestamp) ->
     long = g.rename_axis(index="timestamp", columns="key").stack().rename("value").reset_index()
     long["series_id"] = "spin:live:" + long.pop("key") + ":live_incidents_1h"
     meta = {s: {"series_id": f"spin:live:{s}:live_incidents_1h", "domain": DOMAIN, "variable": "live_incidents_1h",
-                "freq": "1h", "unit": "incidents/h", "region": "SI", "category": s, "category_name": n}
+                "freq": "1h", "unit": "incidents/h", "region": "SI", "category": s, "category_name": n,
+                "name": f"Slovenia: {n} (live)"}
             for s, n in names.items()}
     return long, meta
 
