@@ -245,3 +245,20 @@ None of these blocks research use, but each must be settled before the corpus, o
 - **Privacy.** Original node names contain customer names and meter serials, so series carry a neutral number, the transformer station or area, and the type of connection. The mappings stay in `data/private/` on sentinel. Positions are settlement-level and marked approximate.
 
 **Open.** Terms for redistribution (Elektro Primorska). Positions of the single meters: SUNSEED deliverable D4.2.1 "Smart grid forecasting algorithms and mechanisms description" (Kažič et al., JSI, 2015; COBISS 29471015) may have them; the project website is offline and no copy was found in Dropbox.
+
+## D-023: One scheduler for all data collection, with a backup on a second machine (2026-12-19)
+
+**Decision.** All live services, unfinished downloads and the web site run under one supervisor (`python -m soca_fm.jobs`, package `src/soca_fm/jobs`). `services.py` is the only list of what runs and how often. No loop is started by hand any more.
+
+- **Start and recovery.** The Windows task "SOCA-FM supervisor" starts it at boot without a login and again within 5 minutes if it stops. Jobs are separate processes: they survive a restart of the supervisor, which finds them again by process id and start time.
+- **Periodic sources** (e.g. ELES, Borzen, ENTSO-E) are started when due and end after one run; a failed run is repeated after 5, 15 and then 60 minutes. Pollers with a state in memory (NAP, ARSO) stay running and are restarted when they end.
+- **One-off downloads** resume lane by lane until their plan is complete. After a run without progress the pause grows from 1 to 72 h (quotas, outages).
+- **What counts as a problem.** For the sources that publish only current data (NAP, traffic counters, plants, ARSO live) every feed has its own limit on the time since its last file, so one silent feed is noticed although the poller runs. Others are judged by their last successful run.
+- **Alerts.** E-mail when a critical problem opens, is solved, and once a day while open; the web site shows them on every page and lists all jobs at `/jobs/`.
+- **Backup.** atena polls NAP, the traffic counters and the plants in parallel, and ARSO only when sentinel has been silent for about 8 minutes (ARSO blocks machines that ask too often). atena also sends the alert when sentinel is down.
+
+**Consequence for the data.** Polls from atena enter the archive only inside holes of sentinel's own polls (longer than 1.6 periods), so the sampling interval stays the same. They carry a provenance record with `kind: imported` and `imported_from: atena.ijs.si`.
+
+**Alternatives.** One Windows task per source (no view of feeds, no shared queue for downloads); a workflow system such as Airflow or Prefect (a server and database to maintain for about 20 jobs).
+
+**Tested on 2026-12-19.** Killed poller: back after 7 s. Supervisor, pollers and web site killed: all back after 133 s, started by the Windows task alone. A real reboot of sentinel has not been tested.
