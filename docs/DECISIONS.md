@@ -263,19 +263,32 @@ None of these blocks research use, but each must be settled before the corpus, o
 
 **Tested on 2026-12-19.** Killed poller: back after 7 s. Supervisor, pollers and web site killed: all back after 133 s, started by the Windows task alone. A real reboot of sentinel has not been tested.
 
+## D-025: Emergency interventions from the 112 system SPIN (2026-12-19)
+
+**Decision.** `sos112` imports the public intervention report of SPIN (URSZR, spin3.sos112.si), which goes back to 2005, and polls the live list of the public map every hour.
+
+- **Two measures.** An *incident* is a distinct start time, type and municipality; an *intervention* is one unit at one place. Both are kept because storms distort each of them: many damaged places share one entered time (incidents too low), and the report lists every unit at every place (interventions, people and costs too high).
+- **Check.** Incidents per year are 94–102 % of the event count SPIN publishes itself in quiet years, and up to 130 % in years with large storms, which SPIN counts as one event.
+- **Delay.** Units report late. The last 2 days are left out, the last 30 days are flagged `provisional` and fetched again every day. The live list fills the gap as separate series, because it has fewer types.
+- **Costs** before 2007 are in tolars (median 45,000 in December 2006, 260 in January 2007) and are converted at 239.64 SIT/EUR.
+- **Privacy.** The live list has a text per incident that can be about identifiable people. It is not stored; places are rounded to about 1 km and left out for help to ill people.
+
+**Open.** SPIN states no licence and is not listed on OPSI: confirm with URSZR before redistributing the data.
+
 ## D-024: Heatmaps on the sensor map (2026-12-19)
 
 **Decision.** The left column of the sensor map offers one heatmap at a time. `dashboard/heatmaps.py` is the only list; the page draws whatever it contains. Three kinds: `density` (events, summed), `field` (a value everywhere, never summed) and `lines` (a value per stretch of road).
 
 - **Slow traffic.** The NAP vehicle data lists only stretches that take at least twice the free-flow time. "Now" shows the speed there; "24 h" and "Week" show how often a stretch was listed. Stretches listed in 75 % of the checks or more are left out, because their free-flow time must be wrong.
-- **Accidents.** Police files since 2009, one count per accident, only day, severity and place are kept. Coordinates are converted from D48/GK without a library; the median difference to 1,553 traffic counters published in both systems is 0.14 m. November and December 2025 are missing in the police file.
+- **Accidents.** Police files since 2009, one count per accident; only day, severity and place are kept. Each accident is put on the nearest road of NAP's vehicle-data network if one is within 50 m, and the counts are spread only along connected roads (about 150 m, serious ones 300 m), as accidents per km and year. A quarter of the accidents is not shown: car parks, streets missing from that network, no position. November and December 2025 are missing in the police file.
+- **Grid of the police files.** Coordinates are D48/GK up to the 2014 file and D96/TM from 2015, which the files do not say. Evidence: accidents on motorways lie 2–3 m (median) from the motorway this way and some 170–200 m from the nearest road the other way round. The first version read all years as D48, so accidents from 2015 on were drawn about 600 m off.
 - **Air temperature.** Station differences from the monthly normal (SLOCLIM 1991–2020) are interpolated and added back to the normal, so height is taken into account. Stations more than 7 °C off their neighbours are dropped.
 - **PM10.** Shown only within 10 km of a station; 22 stations do not support a map of the whole country.
 - **Climate.** Precipitation and temperature for three periods share one colour scale, so they can be compared.
 
 **One-off inputs.** `python -m soca_fm.dashboard.climate_grids` and `python -m soca_fm.dashboard.road_segments <file>` write to `data/dashboard/heatmaps/`. Heatmaps whose input is missing are not offered.
 
-## D-025: Legacy IJS crawls on atena, 2014 and 2019–2020 (2026-12-19)
+## D-026: Legacy IJS crawls on atena, 2014 and 2019–2020 (2026-12-19)
 
 **Context.** atena.ijs.si keeps raw crawls of public Slovenian feeds made by two IJS projects, NRG4CAST (EU FP7 600074) and iot-rapids. The feeds themselves publish no history, so for these periods the copies are the only record we know of.
 

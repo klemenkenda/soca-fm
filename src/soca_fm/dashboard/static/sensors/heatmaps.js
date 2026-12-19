@@ -79,7 +79,7 @@ function heatDetails(m, msg) {   // periods, colour scale and notes of the chose
       `rgba(${rampAt(g.ramp, t)},${g.kind === "density" && !t ? 0 : Math.max(heatAlpha(g.kind, t), g.kind === "field" ? 0.8 : 0)}) ${t * 100}%`)})`;
     const at = (t) => g.min + (g.max - g.min) * (g.scale === "sqrt" ? t * t : t);
     const lab = el("div", { class: "heat-ticks" });
-    [0, .5, 1].forEach((t) => lab.append(el("span", {}, at(t).toLocaleString("en-US", { maximumSignificantDigits: 2 }))));
+    [0, .5, 1].forEach((t) => lab.append(el("span", {}, (g.over && t === 1 ? "≥ " : "") + at(t).toLocaleString("en-US", { maximumSignificantDigits: 2 }))));
     box.append(bar, lab, el("div", { class: "heat-unit" }, g.unit));
   }
   if (g.updated) box.append(el("div", { class: "heat-unit" }, "Updated " + ago(new Date(g.updated * 1000).toISOString())));

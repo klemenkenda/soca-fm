@@ -19,6 +19,9 @@ archive (default)  report "Pregled števila intervencij po različnih kategorija
   spin:live:<type>:live_incidents_1h   hourly, national, from the live list
 
 An *incident* is a distinct (start time, type, municipality); an *intervention* is one unit at one incident.
+The report can list many places with one shared time after a storm, so incidents undercount storms; use
+interventions for their size. Interventions, personnel and cost overstate them in turn: the report lists every
+unit at every place (2017-12-12, Kočevje: 303 places x each unit). Costs of 2005 and 2006 are converted from tolars.
 Daily values are per local calendar day (stamped 00:00), hourly values are in UTC. Zero = nothing reported.
 The live list also has a text per incident, which can be about identifiable people: it is not stored.
 """
@@ -59,11 +62,12 @@ TZ = "Europe/Ljubljana"
 FIRST_YEAR = 2005
 SETTLE_DAYS = 2
 PROVISIONAL_DAYS = 30
+SIT_PER_EUR = 239.64          # costs up to 2006 are in tolars (median 45,000 in 2006-12, 260 in 2007-01)
 MEASURES = {"interventions": ("steviloLokacij", "interventions/day"),
             "personnel": ("lokacijaAktiviranjeEZRSodelujociSestevek", "people/day"),
             "injured_rescuers": ("lokacijaAktiviranjeEZRPoskodovaniSestevek", "people/day"),
             "cost_eur": ("lokacijaAktiviranjeEZRStroskiSestevek", "EUR/day")}
-GROUPS = {0: ("retired", "Retired event types"), 10000: ("natural", "Natural disasters"),
+GROUPS = {-1: ("untyped", "Incidents without a type"), 0: ("retired", "Retired event types"), 10000: ("natural", "Natural disasters"),
           20000: ("rescue", "Rescue and other accidents"), 30000: ("transport", "Transport accidents"),
           40000: ("fire", "Fires and explosions"), 50000: ("hazmat", "Pollution and hazardous substances"),
           60000: ("nuclear_other", "Nuclear and other events"),
@@ -132,6 +136,8 @@ def aggregate(rows: list[dict], year: int, last_day: dt.date, regions: list[dict
     t = pd.to_datetime(df["nastanekCas"], format="ISO8601")
     keep = (t >= pd.Timestamp(first)) & (t < pd.Timestamp(last) + pd.Timedelta(days=1))
     df, t = df[keep].copy(), t[keep]
+    for c in ("dogodekSkupina", "dogodekPodskupina", "dogodek"):           # 41 rows of July 2023 have no type
+        df[c + "Id"] = pd.to_numeric(df[c + "Id"]).fillna(-1).astype(int)
     df["day"] = t.dt.floor("D")
     df["hour"] = _utc(df["nastanekCas"]).dt.floor("h")
     for code, name in df.drop_duplicates("dogodekSkupinaId").set_index("dogodekSkupinaId")["dogodekSkupinaNaziv"].items():
@@ -144,9 +150,9 @@ def aggregate(rows: list[dict], year: int, last_day: dt.date, regions: list[dict
     days = pd.date_range(first, last, freq="D")
     a, b = (pd.Timestamp(d, tz=TZ).tz_convert("UTC") for d in (first, last + dt.timedelta(days=1)))
     hours = pd.date_range(a, b, freq="h", inclusive="left")
-    single = {80000, 90000, 0}                       # groups with one type only: the group series is enough
+    single = {80000, 90000, 0, -1}                       # groups with one type only: the group series is enough
     groups = {s: n for s, n in GROUPS.values()}
-    types = {s: n for c, (s, n) in TYPES.items() if c // 10000 * 10000 not in single and c != 1}
+    types = {s: n for c, (s, n) in TYPES.items() if c > 1 and c // 10000 * 10000 not in single}
     out, meta = [], {}
 
     def add(table: pd.DataFrame, sid, variable, unit, freq, **info):
@@ -178,6 +184,8 @@ def aggregate(rows: list[dict], year: int, last_day: dt.date, regions: list[dict
         lambda c: f"spin:si:{c}:incidents", "incidents", "incidents/day", "1D", **si)
     for var, (col, unit) in MEASURES.items():
         w = pd.to_numeric(df[col], errors="coerce").fillna(0.0)
+        if var == "cost_eur" and year <= 2006:
+            w = w / SIT_PER_EUR
         add(with_total(_counts(df["group"], df["day"], days, list(groups), w)),
             lambda c, v=var: f"spin:si:{c}:{v}", var, unit, "1D", **si)
     centres = {r["coezrId"]: r["coezrNaziv"].title() for r in regions}

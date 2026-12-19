@@ -14,6 +14,7 @@ Standard library only (http.server). Serves static/ and a small JSON API:
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import logging
 import mimetypes
@@ -54,16 +55,21 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):  # quieter access log
         log.debug("%s %s", self.address_string(), fmt % args)
 
-    def _send(self, code: int, body: bytes, ctype: str, cache: str = "no-store"):
+    def _send(self, code: int, body: bytes, ctype: str, cache: str = "no-store", packed: bool = False):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
+        if packed:
+            self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", cache)
         self.end_headers()
         self.wfile.write(body)
 
     def _json(self, obj, code: int = 200):
-        self._send(code, json.dumps(obj, default=str).encode("utf-8"), "application/json; charset=utf-8")
+        body, packed = json.dumps(obj, default=str).encode("utf-8"), False
+        if len(body) > 100_000 and "gzip" in self.headers.get("Accept-Encoding", ""):
+            body, packed = gzip.compress(body, 4), True
+        self._send(code, body, "application/json; charset=utf-8", packed=packed)
 
     def do_GET(self):
         path = self.path.split("?", 1)[0]

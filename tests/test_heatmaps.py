@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from soca_fm.dashboard.road_net import RoadNet
 from soca_fm.dashboard import grids as G, heatmap_sources as S, heatmaps as H, road_segments
 from soca_fm.ingest import seismic_emsc
 
@@ -92,9 +93,11 @@ def test_lightning(tmp_path, monkeypatch):
 
 
 # ------------------------------------------------------------------ sources
-def test_old_grid_coordinates():
-    lat, lon = S.gk_to_wgs84([102722], [467134])          # NAP counter 1001-11, published in both systems
+def test_both_national_grids():
+    lat, lon = S.grid_to_wgs84([102722], [467134], old=True)     # NAP counter 1001-11, published in both systems
     assert lat[0] == pytest.approx(46.06786, abs=1e-5) and lon[0] == pytest.approx(14.570367, abs=1e-5)
+    lat2, lon2 = S.grid_to_wgs84([102722 + 485], [467134 - 370], old=False)   # the new grid is shifted by about this much
+    assert lat2[0] == pytest.approx(lat[0], abs=2e-4) and lon2[0] == pytest.approx(lon[0], abs=2e-4)
 
 
 def test_interpolation_stays_near_stations_and_in_range():
@@ -141,17 +144,38 @@ def test_jams(roads):
     assert S.jams("now", now + pd.Timedelta(days=3))["lines"] == []
 
 
-def test_accidents_count_places_not_people(tmp_path, monkeypatch):
-    d = tmp_path / "police_accidents" / "files"
+def net():
+    """A street of four 100 m stretches running north (the second stored in both directions), and one far away."""
+    p = [(46.0 + .0009 * i, 14.5) for i in range(5)]
+    segs = [[p[0], p[1]], [p[1], p[2]], [p[2], p[1]], [p[2], p[3]], [p[3], p[4]], [(46.1, 14.5), (46.1009, 14.5)]]
+    return RoadNet(np.arange(0, 13, 2), np.array(segs).reshape(-1, 2), np.full(6, 100.0))
+
+
+def test_road_net():
+    n = net()
+    assert len(n) == 5                                           # two directions of a road are one stretch
+    east = 14.5 + 20 / 77200
+    assert list(n.nearest(np.array([46.0004, 46.0013, 46.05, np.nan]), np.array([east, east, 14.5, 14.5]), 50)) == [0, 1, -1, -1]
+    v = n.spread([8, 0, 0, 0, 0], 200)
+    assert v.sum() / 10 == pytest.approx(8) and v[0] > v[1] > v[3] > 0 and v[4] == 0     # nothing jumps to the other road
+    lines = n.lines(np.array([1, 1, 1, 2, -1]))
+    assert [g for g, _ in lines] == [1, 2] and len(lines[0][1]) == 8
+    assert lines[0][1][0::2] == [4600000, 4600090, 4600180, 4600270]
+
+
+def test_accidents_are_on_the_road(roads, tmp_path):
+    d = tmp_path / "raw" / "police_accidents" / "files"
     d.mkdir(parents=True)
     head = "ZaporednaStevilkaPN;KlasifikacijaNesrece;DatumPN;GeoKoordinataX;GeoKoordinataY;Starost"
-    rows = ["1;S SMRTNIM IZIDOM;05.01.2026;102722;467134;30", "1;S SMRTNIM IZIDOM;05.01.2026;102722;467134;50",
-            "2;Z MATERIALNO ŠKODO;07.03.2026;102722;467134;40", "3;Z MATERIALNO ŠKODO;07.03.2026;0;0;40"]
+    rows = ["1;S SMRTNIM IZIDOM;05.01.2026;{0};30", "1;S SMRTNIM IZIDOM;05.01.2026;{0};50", "2;Z MATERIALNO ŠKODO;07.03.2026;{0};40",
+            "3;Z MATERIALNO ŠKODO;07.03.2026;0;0;40", "4;Z MATERIALNO ŠKODO;07.03.2026;102722;467134;40"]
+    n, e = 95842.6, 445784.2                                     # 46.00025 N, 14.3 E in the new grid
     with zipfile.ZipFile(d / "pn2026.zip", "w") as z:
-        z.writestr("pn2026.csv", "\n".join([head, *rows]).encode("cp1250"))
-    monkeypatch.setattr(S, "RAW", tmp_path)
-    monkeypatch.setattr(S, "CACHE", tmp_path / "cache")
+        z.writestr("pn2026.csv", "\n".join([head, *rows]).format(f"{n};{e}").encode("cp1250"))
+    lat, lon = S.grid_to_wgs84([n], [e], old=False)
+    assert abs(lat[0] - 46.00025) < 3e-4 and abs(lon[0] - 14.3) < 3e-4
     g = S.accidents("all", None)
-    assert g["n"] == 2 and "1 more without a position" in g["summary"] and "Feb 2026" in g["summary"]
+    assert g["n"] == 2 and "Not shown: 2 " in g["summary"] and "Feb 2026" in g["summary"]
+    assert len(g["lines"]) == 1 and g["lines"][0][2] == 1430000
     assert S.accidents_serious("years3", None)["n"] == 1
-    assert set(pd.read_parquet(tmp_path / "cache" / "accidents.parquet")) == {"day", "serious", "lat", "lon"}
+    assert set(pd.read_parquet(tmp_path / "cache" / "accidents_roads.parquet")) == {"day", "serious", "lat", "lon", "road"}

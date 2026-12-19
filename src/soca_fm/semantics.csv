@@ -226,10 +226,10 @@ police_accidents,*,Road traffic accidents ({variable}),count,accidents/day,traff
 sos112,incidents_1h,{category_name} (112 service),count,incidents/h,public safety,yes,statistic,0,3000,distinct start time + type + municipality; many reports of one storm can carry the same time
 sos112,live_incidents_1h,{category_name} (112 live list),count,incidents/h,public safety,yes,statistic,0,3000,from the public map within the hour; fewer types and less complete than the archive
 sos112,incidents,{category_name} (112 service),count,incidents/day,public safety,yes,statistic,0,10000,distinct start time + type + municipality; local days
-sos112,interventions,{category_name}: units sent,count,interventions/day,public safety,yes,statistic,0,20000,one unit at one incident; local days
-sos112,personnel,{category_name}: people of the units involved,count,people/day,public safety,yes,statistic,0,100000,local days
+sos112,interventions,{category_name}: units sent,count,interventions/day,public safety,yes,statistic,0,20000,one unit at one place; local days; after storms every unit is listed at every place (overstated)
+sos112,personnel,{category_name}: people of the units involved,count,people/day,public safety,yes,statistic,0,100000,local days; overstated after storms (every unit listed at every place); typing errors occur (a year instead of a number)
 sos112,injured_rescuers,{category_name}: injured members of the units,count,people/day,public safety,yes,statistic,0,1000,local days
-sos112,cost_eur,{category_name}: cost of the interventions,cost,EUR/day,public safety,yes,statistic,0,3000000,estimates entered by the units; single typing errors occur (11.4 M EUR in June 2026)
+sos112,cost_eur,{category_name}: cost of the interventions,cost,EUR/day,public safety,yes,statistic,0,3000000,estimates entered by the units; 2005-2006 converted from tolars; single typing errors occur (11.4 M EUR in June 2026)
 lightning,flash_count,Lightning flashes seen by satellite (MTG Lightning Imager),count,flashes/10min,air,yes,measured,0,20000,cloud-to-ground and in-cloud together; 0 = none seen; missing = no satellite data
 seismic,event_count,Earthquakes in and around Slovenia (EMSC),count,events,seismic,yes,measured,0,10000,
 seismic,max_magnitude,Maximum earthquake magnitude (EMSC),magnitude,M,seismic,yes,measured,-1,10,
