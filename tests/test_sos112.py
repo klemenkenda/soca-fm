@@ -36,6 +36,12 @@ def test_units_at_one_incident_are_interventions_not_incidents():
     assert not df.duplicated(["series_id", "timestamp"]).any() and set(df.series_id) == set(meta)
 
 
+def test_costs_before_the_euro_are_converted():
+    for year, eur in ((2006, 100), (2007, 23964)):
+        df, _ = s.aggregate([row(f"{year}-01-01T10:00:00", cost=23964.0)], year, dt.date(year, 1, 1), REG)
+        assert abs(get(df, "spin:si:fire:cost_eur", f"{year}-01-01") - eur) < 1e-6
+
+
 def test_hours_of_the_clock_change_days():
     for day, hours in (("2025-03-30", 23), ("2025-10-26", 25)):
         d = dt.date.fromisoformat(day)

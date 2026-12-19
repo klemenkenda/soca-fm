@@ -19,6 +19,8 @@ archive (default)  report "Pregled števila intervencij po različnih kategorija
   spin:live:<type>:live_incidents_1h   hourly, national, from the live list
 
 An *incident* is a distinct (start time, type, municipality); an *intervention* is one unit at one incident.
+The report can list many places with one shared time after a storm, so incidents undercount storms; use
+interventions for their size. Costs of 2005 and 2006 are converted from tolars.
 Daily values are per local calendar day (stamped 00:00), hourly values are in UTC. Zero = nothing reported.
 The live list also has a text per incident, which can be about identifiable people: it is not stored.
 """
@@ -59,6 +61,7 @@ TZ = "Europe/Ljubljana"
 FIRST_YEAR = 2005
 SETTLE_DAYS = 2
 PROVISIONAL_DAYS = 30
+SIT_PER_EUR = 239.64          # costs up to 2006 are in tolars (median 45,000 in 2006-12, 260 in 2007-01)
 MEASURES = {"interventions": ("steviloLokacij", "interventions/day"),
             "personnel": ("lokacijaAktiviranjeEZRSodelujociSestevek", "people/day"),
             "injured_rescuers": ("lokacijaAktiviranjeEZRPoskodovaniSestevek", "people/day"),
@@ -178,6 +181,8 @@ def aggregate(rows: list[dict], year: int, last_day: dt.date, regions: list[dict
         lambda c: f"spin:si:{c}:incidents", "incidents", "incidents/day", "1D", **si)
     for var, (col, unit) in MEASURES.items():
         w = pd.to_numeric(df[col], errors="coerce").fillna(0.0)
+        if var == "cost_eur" and year <= 2006:
+            w = w / SIT_PER_EUR
         add(with_total(_counts(df["group"], df["day"], days, list(groups), w)),
             lambda c, v=var: f"spin:si:{c}:{v}", var, unit, "1D", **si)
     centres = {r["coezrId"]: r["coezrNaziv"].title() for r in regions}
