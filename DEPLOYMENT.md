@@ -90,7 +90,25 @@ ssh klemen@sentinel.ijs.si
 
 `D:\Users\Klemen\soca-fm-scratch\` is for temporary scripts and samples.
 
-**There is no known backup of `data\` or `secrets.env`.** Archives can be downloaded again, but live feeds that publish only current data cannot. atena holds recent polls only.
+### 3.3.1 Backup
+
+The job `backup` runs once a day under the supervisor (`python -m soca_fm.jobs.backup`) and makes three copies:
+
+| Copy | Where | What | Kept |
+|---|---|---|---|
+| Mirror | `E:\Backup\soca-fm\data\` (the RAID disk) | All of `data\` except what can be built again (`dashboard\series_store`, `dashboard\tiles`, `_cache`) | Latest state. New and changed files are copied; nothing is ever deleted there |
+| Weekly | `E:\Backup\soca-fm\weekly\<year>-W<week>\` | What cannot be downloaded again (live feeds, job history, retrieval records) and `data\private` | 8 weeks |
+| Off-site | atena, `~/soca-fm-backup/data/` | The same without `data\private` and without keys | Latest state |
+
+`configs\secrets.env` is copied to `E:\Backup\soca-fm\secrets\`, a folder only the account, SYSTEM and administrators can read. It never leaves the machine.
+
+- The target is the setting `SOCA_FM_BACKUP_DIR`. Without it the job fails, and the failure shows as an alert.
+- The result of the last run is in `data\jobs\backup_run.json` and in `data\logs\backup.log`.
+- Try it without copying: `python -m soca_fm.jobs.backup --dry-run --no-offsite`.
+
+**Restore.** Stop nothing that is collecting. Copy the missing folder back from the mirror, for example `robocopy E:\Backup\soca-fm\data\raw\nap D:\Users\Klemen\soca-fm\data\raw\nap /E /XO` (`/XO` leaves newer files alone). For a file damaged some time ago take it from the right `weekly\` folder. The site notices the restored files at its next scan and rebuilds its own copies. A rehearsal is: copy one source from the mirror to a scratch folder and compare the SHA-256 of its files with the originals.
+
+Still open: a disk in another building. E: is in the same machine as D:, and atena holds only the part that cannot be downloaded again.
 
 ### 3.4 Jobs
 
@@ -154,7 +172,7 @@ This writes to the real data. Credentials are read from the worktree's own `conf
 
 ## 4. atena
 
-Ubuntu 20.04, 16 cores, 125 GB RAM, no NVIDIA driver, system Python 3.8, clock in UTC. We have no root there. The code that runs on atena must therefore work with **Python 3.8**.
+Ubuntu 20.04, 16 cores, 125 GB RAM, no NVIDIA driver, clock in UTC. We have no root there, and the system's Python is 3.8. The collector therefore runs on its own **Python 3.12** in `~/soca-fm/.venv312`, installed by `uv` in the user's home (`~/.local/bin/uv`); the same version as on sentinel. `.venv` (Python 3.8) is the old environment, used only if `.venv312` is missing.
 
 What it does:
 
@@ -168,10 +186,13 @@ What it does:
 |---|---|
 | Update the code | `git pull` (the supervisor reloads itself) |
 | Install or repair, including packages and cron | `bash scripts/atena/setup.sh` |
-| Status | `.venv/bin/python -m soca_fm.jobs status` |
+| Status | `SOCA_FM_ROLE=atena .venv312/bin/python -m soca_fm.jobs status` |
+| Tests | `.venv312/bin/python -m pytest -q` |
 
 - It starts from the user's crontab, at boot and every 5 minutes, through `scripts/atena/start.sh`. That crontab also has a job of another project: leave it alone.
-- `configs/secrets.env` there holds only `SOCA_FM_ALERT_TO`, `NAP_USERNAME` and `NAP_PASSWORD`. The owner of the NAP login copies it from sentinel with `scripts\sentinel\nap_login_to_atena.ps1`.
+- A new environment is used only by a newly started supervisor. Stop the old one (its jobs go on) and cron starts it again within five minutes; then restart the jobs one at a time, and only while sentinel is collecting. Never reboot the machine for this: other projects run on it.
+- It also receives sentinel's off-site backup in `~/soca-fm-backup/` (see 3.3.1).
+- `configs/secrets.env` there holds only `SOCA_FM_ALERT_TO`, `SOCA_FM_SITE_URL`, `NAP_USERNAME` and `NAP_PASSWORD`. The owner of the NAP login copies it from sentinel with `scripts\sentinel\nap_login_to_atena.ps1`.
 - Time comes from `time.ijs.si` (`/etc/systemd/timesyncd.conf.d/ijs.conf`); outside time servers do not answer from there.
 
 ## 5. Training machines
@@ -238,11 +259,15 @@ Credentials are only in `configs/secrets.env` on sentinel, with the small subset
 | `SOCA_FM_SMTP` | Mail server, default `mail.ijs.si` |
 | `SOCA_FM_ROLE` | `sentinel` (default) or `atena` |
 | `SOCA_FM_DATA_DIR` | Data folder, default `data` in the repository |
-| `SOCA_FM_ATENA_HOST` | Host for the ARSO tunnel; empty turns it off |
+| `SOCA_FM_ATENA_HOST` | `user@host` of the second machine, for the ARSO tunnel, the pull of missed polls and the off-site backup. No default: empty or unset turns all three off |
+| `SOCA_FM_SITE_URL` | Address of the public site. No default: without it atena does not watch sentinel and mails carry no link |
+| `SOCA_FM_BACKUP_DIR` | Target of the daily backup (3.3.1) |
+| `SOCA_FM_OPS_TOKEN`, `SOCA_FM_OPS_NETWORKS` | Who may see the operators' parts of the site: running processes, log lines, which credentials are set, job logs, `/api/rescan`. A token (header `X-Ops-Token`, or once as `?token=`) and/or a list of networks. Both empty: everybody, as before |
+| `SOCA_FM_TILE_CACHE_MB` | Size limit of the map tile cache, default 4000 |
 | `SOCA_FM_SSH` | ssh program to use |
 | `SOCA_FM_NO_COMPACT` | Set on atena: keeps single polls |
 
-Set the last four as environment variables; the first three also work in `secrets.env`.
+All of them are read by `soca_fm.config`: the environment first, then `configs/secrets.env`. Every name is listed in `configs/secrets.env.example`. `SOCA_FM_DATA_DIR` works only as an environment variable. The code holds no address, login or path of its own; a test (`tests/test_repo_rules.py`) keeps it so.
 
 Pasting into an editor over ssh crashes it. Set a credential like this in PowerShell on sentinel, replacing `NAME` in all three places:
 
