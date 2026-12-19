@@ -33,7 +33,9 @@ $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit
 $task = @{ TaskName = 'SOCA-FM arso_potresi'; Action = $action; Trigger = $trigger; Settings = $settings; Force = $true
            Description = 'Archive the ARSO earthquake feed (last ~30 days) into data\raw\arso_potresi' }
 try {   # S4U: runs whether or not anyone is logged on, no stored password
-    $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType S4U
+    # not $env:USERDOMAIN: over SSH it names the network domain (E3), not the local account's machine
+    $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $principal = New-ScheduledTaskPrincipal -UserId $me -LogonType S4U
     Register-ScheduledTask @task -Principal $principal | Out-Null
     "registered (runs whether or not you are logged on)"
 } catch {
