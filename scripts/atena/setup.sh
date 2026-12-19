@@ -8,7 +8,7 @@ cd ~
 cd soca-fm
 git pull -q --ff-only
 [ -d .venv ] || python3 -m venv .venv
-.venv/bin/pip install -q --disable-pip-version-check "requests[socks]>=2.31" "pandas>=2.0" numpy "pyarrow>=14"
+.venv/bin/pip install -q --disable-pip-version-check "requests[socks]>=2.31" "pandas>=2.0" numpy "pyarrow>=14" beautifulsoup4 lxml
 echo "$PWD/src" > "$(.venv/bin/python -c 'import site; print(site.getsitepackages()[0])')/soca_fm.pth"
 mkdir -p configs data/logs
 touch configs/secrets.env && chmod 600 configs/secrets.env
