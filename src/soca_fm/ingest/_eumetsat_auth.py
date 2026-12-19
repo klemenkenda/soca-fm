@@ -14,7 +14,6 @@ Tokens are never printed or logged.
 from __future__ import annotations
 
 import base64
-import getpass
 import hashlib
 import json
 import os
@@ -49,8 +48,10 @@ def _save(resp: dict) -> dict:
 
 
 def _request(data: dict) -> dict:
-    r = requests.post(TOKEN, data={"client_id": CLIENT_ID, **data}, timeout=60)
-    if r.status_code in (400, 401, 403):
+    r = requests.post(TOKEN, data={"client_id": CLIENT_ID, **data}, timeout=60,
+                      headers={"Accept": "application/json"})
+    # an unknown or expired code comes back as HTTP 500 with INVALID_TICKET
+    if r.status_code in (400, 401, 403) or "INVALID_TICKET" in r.text:
         raise LoginNeeded(f"EUMETSAT refused the login (HTTP {r.status_code}); run the login command again")
     r.raise_for_status()
     return _save(r.json())
@@ -68,7 +69,9 @@ def access_token(margin: float = 900) -> str:
 
 def parse_code(text: str, state: str) -> str:
     """The code from a pasted code or from the whole address it came in."""
-    text = text.strip().strip("'\"")
+    text = "".join(c for c in text if c.isprintable() and not c.isspace()).strip("'\"")
+    if len(text) < 10:
+        raise ValueError(f"that is only {len(text)} characters, so the paste did not work")
     if "code=" not in text:
         return text
     u = urlparse(text)
@@ -86,9 +89,17 @@ def login() -> None:
         "state": state, "code_challenge": challenge, "code_challenge_method": "S256", "response_mode": "fragment"})
     print("\n1. Open this link in the browser and log in to EUMETSAT if it asks:\n\n" + url)
     print("\n2. Copy the code from the page you land on (or its whole address).")
-    print("3. Paste it here and press Enter. It stays invisible, and is valid for a few minutes.\n")
-    _request({"grant_type": "authorization_code", "redirect_uri": REDIRECT, "code_verifier": verifier,
-              "code": parse_code(getpass.getpass("Code: "), state)})
+    print("3. Paste it here (right-click pastes) and press Enter. It works once, for a few minutes.\n")
+    for attempt in range(5):
+        try:
+            _request({"grant_type": "authorization_code", "redirect_uri": REDIRECT, "code_verifier": verifier,
+                      "code": parse_code(input("Code: "), state)})
+            break
+        except (LoginNeeded, ValueError) as e:
+            print(f"\nNot accepted: {e if isinstance(e, ValueError) else 'the code is wrong, used or expired'}.\n"
+                  "Open the same link again for a new code, and paste that one.\n")
+    else:
+        sys.exit("Giving up after 5 tries.")
     print("\nLogged in. The login is saved on this computer; nothing else to do.")
 
 
