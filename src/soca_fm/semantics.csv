@@ -278,6 +278,7 @@ eles_slovenija,consumption_net,{label},power,MW,power grid,,measured,0,3000,publ
 eles_slovenija,consumption_gross_est,{label},power,MW,power grid,,measured,0,3000,ELES estimate
 eles_slovenija,pumping_avce,{label},power,MW,power grid,,measured,0,250,
 eles_slovenija,*,{label},power,MW,power grid,,measured,-100,1500,transmission grid measured; distribution grid estimated by ELES
+eles,line_flow,{label},power,MW,power grid,,measured,-2500,2500,sign not documented by ELES
 eles,production_nuclear_nek,{label},power,MW,power grid,,measured,0,800,whole plant; ~700 MW net
 eles,*_forecast,{label},power,MW,power grid,,forecast,0,5000,
 eles,*,{label},power,MW,power grid,,measured,0,5000,
@@ -347,4 +348,13 @@ sunseed,wind_dir_deg,Wind direction (Nova Gorica; Dark Sky),wind direction,°,ai
 sunseed,cloud_cover_pct,Cloud cover (Nova Gorica; Dark Sky),cloud cover,%,air,yes,model,0,100,
 sunseed,precip_mm_h,Precipitation rate (Nova Gorica; Dark Sky),precipitation,mm/h,air,yes,model,0,200,
 sunseed,visibility_km,Visibility (Nova Gorica; Dark Sky),visibility,km,air,yes,model,0,100,
+elektro_ljubljana,supply_reactive_*,{label},reactive energy,kvarh,power grid,,measured,0,200000,per quarter hour
+elektro_ljubljana,*,{label},energy,kWh,power grid,,measured,0,300000,per quarter hour; places without a smart meter are estimated
+radioaktivnost,DoseRate,Ambient gamma dose rate,dose rate,nSv/h,air,yes,measured,0,2000,rain causes short natural rises
+radioaktivnost,PrecipSum,Precipitation,precipitation,mm,air,yes,measured,0,100,
+sensor_community,pm10,PM10 particulate matter (citizen sensor),mass concentration,µg/m3,air,yes,measured,0,1999,low-cost sensor; too high in humid air
+sensor_community,pm25,PM2.5 particulate matter (citizen sensor),mass concentration,µg/m3,air,yes,measured,0,999,low-cost sensor; too high in humid air
+sensor_community,temperature,Air temperature (citizen sensor),air temperature,°C,air,yes,measured,-40,60,low-cost sensor; affected by sun and housing
+sensor_community,humidity,Relative humidity (citizen sensor),relative humidity,%,air,yes,measured,0,100,low-cost sensor
+sensor_community,pressure,Air pressure (citizen sensor),air pressure,hPa,air,yes,measured,800,1100,station level
 *,*,{variable},,,,,,,,no semantic row yet
