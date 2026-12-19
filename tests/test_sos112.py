@@ -1,0 +1,81 @@
+import datetime as dt
+
+import pandas as pd
+
+from soca_fm.ingest import sos112 as s
+
+REG = [{"coezrId": 1, "coezrNaziv": "KRANJ", "obcinaMID": 10, "obcinaNaziv": "Kranj"},
+       {"coezrId": 2, "coezrNaziv": "NOVA GORICA", "obcinaMID": 20, "obcinaNaziv": "Šempeter - Vrtojba"}]
+
+
+def row(t, unit=1, town=10, group=40000, sub=40100, people=3, cost=10.0):
+    r = next(x for x in REG if x["obcinaMID"] == town)
+    return {"nastanekCas": t, "dogodekSkupinaId": group, "dogodekSkupinaNaziv": "x", "dogodekPodskupinaId": sub,
+            "dogodekPodskupinaNaziv": "y", "dogodekId": sub + 1, "coezrId": r["coezrId"], "obcinaMID": town,
+            "ezrId": unit, "steviloLokacij": 1, "lokacijaAktiviranjeEZRSodelujociSestevek": people,
+            "lokacijaAktiviranjeEZRPoskodovaniSestevek": 0, "lokacijaAktiviranjeEZRStroskiSestevek": cost}
+
+
+def get(df, sid, t):
+    return df[(df.series_id == sid) & (df.timestamp == pd.Timestamp(t, tz="UTC"))]["value"].item()
+
+
+def test_units_at_one_incident_are_interventions_not_incidents():
+    rows = [row("2025-01-01T00:20:00"), row("2025-01-01T00:20:00", unit=2), row("2025-01-02T12:00:00", town=20),
+            row("2025-01-05T12:00:00")]                                   # after last_day: not settled yet
+    df, meta = s.aggregate(rows, 2025, dt.date(2025, 1, 3), REG)
+    assert get(df, "spin:si:fire:incidents", "2025-01-01") == 1
+    assert get(df, "spin:si:fire:interventions", "2025-01-01") == 2
+    assert get(df, "spin:si:total:personnel", "2025-01-01") == 6
+    assert get(df, "spin:si:building_fire:incidents", "2025-01-02") == 1
+    assert get(df, "spin:si:flood:incidents", "2025-01-03") == 0           # explicit zero
+    assert get(df, "spin:reco:nova_gorica:total:incidents", "2025-01-02") == 1
+    assert get(df, "spin:obcina:sempeter_vrtojba:incidents", "2025-01-02") == 1
+    assert get(df, "spin:si:total:incidents_1h", "2024-12-31 23:00") == 1  # 00:20 local is 23:20 UTC
+    assert df.timestamp.max() < pd.Timestamp("2025-01-04", tz="UTC")
+    assert not df.duplicated(["series_id", "timestamp"]).any() and set(df.series_id) == set(meta)
+
+
+def test_hours_of_the_clock_change_days():
+    for day, hours in (("2025-03-30", 23), ("2025-10-26", 25)):
+        d = dt.date.fromisoformat(day)
+        df, _ = s.aggregate([row(day + "T02:30:00")], 2025, d, REG)
+        h = df[df.series_id == "spin:si:total:incidents_1h"]
+        local = h.timestamp.dt.tz_convert(s.TZ)
+        assert (local.dt.date == d).sum() == hours and h.value.sum() == 1
+
+
+def test_recent_days_are_provisional():
+    df, _ = s.aggregate([row("2025-01-01T10:00:00")], 2025, dt.date(2025, 3, 1), REG)
+    f = s.flag_provisional(df, dt.date(2025, 3, 3)).groupby("quality_flag")["timestamp"].agg(["min", "max"])
+    assert f.loc["provisional", "min"] == pd.Timestamp("2025-02-01", tz="UTC")
+    assert f.loc["", "max"] < pd.Timestamp("2025-02-01", tz="UTC")
+
+
+def test_which_years(monkeypatch):
+    monkeypatch.setattr(s, "already_done", lambda src, name: True)
+    assert s.wanted_years(2005, 2026, dt.date(2026, 12, 19)) == [2026]
+    assert s.wanted_years(2005, 2027, dt.date(2027, 2, 1)) == [2026, 2027]
+
+
+def live(start, reported=None, name="Požari", kind="Požar, eksplozija", town="Kranj"):
+    return {"nastanekCas": start, "prijavaCas": reported or start, "dogodekNaziv": name, "intervencijaVrstaNaziv": kind,
+            "obcinaNaziv": town, "wgsLatApprox": 46.268, "wgsLonApprox": 14.272, "besedilo": "private text"}
+
+
+def test_live_list_keeps_no_text_and_no_place_of_ill_people():
+    d = s.parse_live([live("2026-12-19T10:00:00"), live("2026-12-19T11:00:00", name="Reševanje obolelih oseb")])
+    assert "private" not in d.to_csv()
+    assert d.lat.tolist()[0] == 46.27 and d.lat.isna().tolist() == [False, True]
+
+
+def test_live_list_replaces_its_period_and_keeps_older_events():
+    now = pd.Timestamp("2026-12-19T12:10", tz="UTC")
+    old = s.parse_live([live("2026-12-17T10:00:00"), live("2026-12-19T09:00:00"), live("2026-12-19T09:30:00", town="Bled")])
+    new = s.parse_live([live("2026-12-19T08:00:00"), live("2026-12-19T09:00:00", kind="Novo"),
+                        live("2026-12-10T09:00:00", "2026-12-19T09:10:00")])       # reported late: no effect on the period
+    ev, since = s.merge_live(old, new, now)
+    assert len(ev) == 4 and "Bled" not in set(ev.municipality) and since == pd.Timestamp("2026-12-19T07:00", tz="UTC")
+    df, meta = s.live_series(ev, since, now)
+    tot = df[df.series_id == "spin:live:total:live_incidents_1h"].set_index("timestamp")["value"]
+    assert tot.tolist() == [1, 1, 0, 0] and "novo" in meta

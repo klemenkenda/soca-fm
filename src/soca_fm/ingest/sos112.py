@@ -1,0 +1,337 @@
+"""SPIN: interventions of firefighters, civil protection, mountain rescue etc. (URSZR, 112 centres), no auth.
+
+Public site: https://spin3.sos112.si/javno (behind sos112.si). Two parts:
+
+archive (default)  report "Pregled števila intervencij po različnih kategorijah", one request per year, 2005→:
+      POST /javno/PorociloApi/SteviloIntervencijPoDogodkih
+  one row per unit sent to an incident: start time, type of event, municipality, regional 112 centre, unit,
+  people involved, injured members of the units, cost. Units report with a delay: the last
+  ``SETTLE_DAYS`` days are left out and rows of the last ``PROVISIONAL_DAYS`` days get quality_flag
+  "provisional"; they are fetched again with every run.
+--live  the list behind the public map (since about yesterday 05:00), for the hours the archive lacks:
+      GET /javno/assets/data/lokacija.json
+
+  spin:si:<group>:incidents_1h         hourly, national, per event group and "total"
+  spin:si:<group|type>:incidents       daily, national
+  spin:si:<group>:interventions | personnel | injured_rescuers | cost_eur      daily, national
+  spin:reco:<centre>:<group>:incidents     daily, per regional 112 centre (13)
+  spin:obcina:<municipality>:incidents     daily, per municipality (212)
+  spin:live:<type>:live_incidents_1h   hourly, national, from the live list
+
+An *incident* is a distinct (start time, type, municipality); an *intervention* is one unit at one incident.
+Daily values are per local calendar day (stamped 00:00), hourly values are in UTC. Zero = nothing reported.
+The live list also has a text per incident, which can be about identifiable people: it is not stored.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import gzip
+import json
+import logging
+import re
+from email.utils import parsedate_to_datetime
+
+import pandas as pd
+
+from .common import (RateLimiter, already_done, get_session, out_path, save_frame, save_raw, source_dir,
+                     write_series_meta)
+
+NAME = "sos112"
+DOMAIN = "safety"
+DESCRIPTION = "112 / SPIN emergency interventions 2005→ (fires, storms, floods, traffic, rescue): hourly and daily counts"
+AUTH = None
+PROVENANCE = dict(
+    publisher="Uprava RS za zaščito in reševanje (URSZR), Ministrstvo za obrambo",
+    landing="https://spin3.sos112.si/javno/zemljevid",
+    endpoints=["https://spin3.sos112.si/javno/PorociloApi/SteviloIntervencijPoDogodkih",
+               "https://spin3.sos112.si/javno/assets/data/lokacija.json"],
+    licence="not stated (public reports of a state authority; no terms of use on the site, not listed on OPSI)",
+    licence_url="https://spin3.sos112.si/javno/porocilo",
+    attribution="Vir: URSZR, sistem SPIN (spin3.sos112.si)",
+    conditions=["no licence stated on the site: research use with attribution; confirm with URSZR before redistributing",
+                "data entered by 112 centres and rescue units, not revised; costs are estimates of the units"],
+    checked="2026-12-19",
+)
+
+SITE = "https://spin3.sos112.si/javno/"
+API = SITE + "PorociloApi/"
+TZ = "Europe/Ljubljana"
+FIRST_YEAR = 2005
+SETTLE_DAYS = 2
+PROVISIONAL_DAYS = 30
+MEASURES = {"interventions": ("steviloLokacij", "interventions/day"),
+            "personnel": ("lokacijaAktiviranjeEZRSodelujociSestevek", "people/day"),
+            "injured_rescuers": ("lokacijaAktiviranjeEZRPoskodovaniSestevek", "people/day"),
+            "cost_eur": ("lokacijaAktiviranjeEZRStroskiSestevek", "EUR/day")}
+GROUPS = {0: ("retired", "Retired event types"), 10000: ("natural", "Natural disasters"),
+          20000: ("rescue", "Rescue and other accidents"), 30000: ("transport", "Transport accidents"),
+          40000: ("fire", "Fires and explosions"), 50000: ("hazmat", "Pollution and hazardous substances"),
+          60000: ("nuclear_other", "Nuclear and other events"),
+          70000: ("ordnance_supply", "Unexploded ordnance, supply failures, damaged buildings"),
+          80000: ("assistance", "Technical and other assistance"), 90000: ("false_alarm", "False alarms")}
+TYPES = {10100: ("earthquake", "Earthquakes"), 10200: ("high_tide", "High sea tides"), 10300: ("flood", "Floods"),
+         10400: ("landslide", "Landslides and avalanches"), 10500: ("heavy_snow", "Heavy snow"), 10600: ("hail", "Hail"),
+         10800: ("strong_wind", "Strong wind"), 10900: ("lightning_strike", "Lightning strikes"),
+         11000: ("ice_storm", "Ice storms"), 11100: ("frost", "Frost"), 11200: ("drought", "Drought"),
+         11300: ("severe_cold", "Severe cold"), 11400: ("severe_heat", "Severe heat"),
+         11500: ("natural_road_closure", "Traffic cut off by natural events"), 11600: ("epidemic", "Epidemics"),
+         20100: ("mountain", "Mountain accidents"), 20200: ("animal_attack", "Animal attacks"),
+         20300: ("sport", "Sport and leisure accidents"), 20400: ("cableway", "Cableway accidents"),
+         20500: ("work", "Accidents at work and in mines"), 20600: ("medical_rescue", "Help with ill people"),
+         20700: ("cave", "Cave accidents"), 20800: ("water", "Accidents on and in water"),
+         20900: ("missing", "Missing people, animals and things"), 30100: ("road", "Road accidents"),
+         30200: ("rail", "Rail accidents"), 30300: ("maritime", "Maritime accidents"), 30400: ("air", "Air accidents"),
+         40100: ("building_fire", "Fires in buildings"), 40200: ("vehicle_fire", "Vehicle fires"),
+         40300: ("wildfire", "Fires in nature and outdoors"), 40400: ("container_fire", "Fires in waste containers"),
+         40500: ("explosion", "Explosions"), 50100: ("gas_release", "Releases of dangerous gases"),
+         50200: ("hazardous_substance", "Accidents with hazardous substances"), 50300: ("air_pollution", "Air pollution"),
+         60100: ("nuclear", "Nuclear or radiological danger"), 60200: ("space_debris", "Falling objects from space"),
+         60300: ("terror_unrest", "Attacks, demonstrations, mass migration, war"),
+         70100: ("ordnance", "Unexploded ordnance found"), 70200: ("supply_failure", "Unplanned supply failures"),
+         70300: ("building_collapse", "Damaged or collapsed buildings")}
+LIVE_TYPES = {"Tehnična in druga pomoč": ("assistance", "Technical and other assistance"),
+              "Požar, eksplozija": ("fire", "Fires and explosions"), "Prometna nesreča": ("transport", "Transport accidents"),
+              "Onesnaženje, nesreče z nevarnimi snovmi": ("hazmat", "Pollution and hazardous substances")}
+log = logging.getLogger(__name__)
+
+
+def _slug(s) -> str:
+    s = str(s).strip().lower().translate(str.maketrans("čšžćđ", "cszcd"))
+    return re.sub(r"[^0-9a-z]+", "_", s).strip("_")
+
+
+def _utc(local: pd.Series) -> pd.Series:
+    """Local clock times -> UTC (the repeated autumn hour counts as summer time)."""
+    t = pd.to_datetime(local, format="ISO8601")
+    return t.dt.tz_localize(TZ, ambiguous=[True] * len(t), nonexistent="shift_forward").dt.tz_convert("UTC")
+
+
+# ------------------------------------------------------------------------- archive
+def query_body(year: int, regions: list[dict], units: list[dict], large: list[dict]) -> dict:
+    """The report returns nothing it is not asked for, so ask for every code of every filter."""
+    ids = lambda rows, k: sorted({r[k] for r in rows})
+    return {"coezrId": ids(regions, "coezrId"), "obcinaMID": ids(regions, "obcinaMID"), "leto": [year],
+            "ezrVrstaId": ids(units, "ezrVrstaId"), "ezrId": ids(units, "ezrId"),
+            "vecjiObsegId": [0] + ids(large, "vecjiObsegId")}
+
+
+def _counts(keys: pd.Series, when: pd.Series, index: pd.DatetimeIndex, cols, weight=None) -> pd.DataFrame:
+    """Table index x cols with explicit zeros."""
+    w = pd.Series(1.0, index=keys.index) if weight is None else weight
+    g = w.groupby([when, keys]).sum().unstack() if len(keys) else pd.DataFrame()
+    return g.reindex(index=index, columns=cols).fillna(0.0)
+
+
+def aggregate(rows: list[dict], year: int, last_day: dt.date, regions: list[dict]) -> tuple[pd.DataFrame, dict]:
+    """Rows of one year -> (tidy frame, series metadata), local days up to ``last_day``."""
+    last = min(last_day, dt.date(year, 12, 31))
+    first = dt.date(year, 1, 1)
+    if last < first:
+        return pd.DataFrame(), {}
+    df = pd.DataFrame(rows)
+    t = pd.to_datetime(df["nastanekCas"], format="ISO8601")
+    keep = (t >= pd.Timestamp(first)) & (t < pd.Timestamp(last) + pd.Timedelta(days=1))
+    df, t = df[keep].copy(), t[keep]
+    df["day"] = t.dt.floor("D")
+    df["hour"] = _utc(df["nastanekCas"]).dt.floor("h")
+    for code, name in df.drop_duplicates("dogodekSkupinaId").set_index("dogodekSkupinaId")["dogodekSkupinaNaziv"].items():
+        GROUPS.setdefault(code, (_slug(name), name))
+    for code, name in df.drop_duplicates("dogodekPodskupinaId").set_index("dogodekPodskupinaId")["dogodekPodskupinaNaziv"].items():
+        TYPES.setdefault(code, (_slug(name), name))
+    df["group"] = df["dogodekSkupinaId"].map(lambda c: GROUPS[c][0])
+    df["type"] = df["dogodekPodskupinaId"].map(lambda c: TYPES[c][0])
+    inc = df.drop_duplicates(["nastanekCas", "dogodekId", "obcinaMID"])
+    days = pd.date_range(first, last, freq="D")
+    a, b = (pd.Timestamp(d, tz=TZ).tz_convert("UTC") for d in (first, last + dt.timedelta(days=1)))
+    hours = pd.date_range(a, b, freq="h", inclusive="left")
+    single = {80000, 90000, 0}                       # groups with one type only: the group series is enough
+    groups = {s: n for s, n in GROUPS.values()}
+    types = {s: n for c, (s, n) in TYPES.items() if c // 10000 * 10000 not in single and c != 1}
+    out, meta = [], {}
+
+    def add(table: pd.DataFrame, sid, variable, unit, freq, **info):
+        """One series per column; ``sid`` and ``info`` values are functions of the column."""
+        table = table.rename_axis(index="timestamp", columns="key")
+        long = table.stack().rename("value").reset_index()
+        names = {c: sid(c) for c in table.columns}
+        long["series_id"] = long.pop("key").map(names)
+        if long["timestamp"].dt.tz is None:
+            long["timestamp"] = long["timestamp"].dt.tz_localize("UTC")
+        out.append(long)
+        for c, s in names.items():
+            meta[s] = {"series_id": s, "domain": DOMAIN, "variable": variable, "freq": freq, "unit": unit,
+                       **{k: f(c) for k, f in info.items()}}
+
+    def with_total(table):
+        table = table.copy()
+        table.insert(0, "total", table.sum(axis=1))
+        return table
+
+    label = {**types, **groups, "total": "All emergency incidents"}
+    si = dict(region=lambda c: "SI", category=lambda c: c, category_name=label.get)
+    add(with_total(_counts(inc["group"], inc["hour"], hours, list(groups))),
+        lambda c: f"spin:si:{c}:incidents_1h", "incidents_1h", "incidents/h", "1h", **si)
+    g = with_total(_counts(inc["group"], inc["day"], days, list(groups)))
+    add(g, lambda c: f"spin:si:{c}:incidents", "incidents", "incidents/day", "1D", **si)
+    sub = inc[inc["type"].isin(types)]
+    add(_counts(sub["type"], sub["day"], days, list(types)),
+        lambda c: f"spin:si:{c}:incidents", "incidents", "incidents/day", "1D", **si)
+    for var, (col, unit) in MEASURES.items():
+        w = pd.to_numeric(df[col], errors="coerce").fillna(0.0)
+        add(with_total(_counts(df["group"], df["day"], days, list(groups), w)),
+            lambda c, v=var: f"spin:si:{c}:{v}", var, unit, "1D", **si)
+    centres = {r["coezrId"]: r["coezrNaziv"].title() for r in regions}
+    for code, name in sorted(centres.items()):
+        s = inc[inc["coezrId"] == code]
+        add(with_total(_counts(s["group"], s["day"], days, list(groups))),
+            lambda c, n=name: f"spin:reco:{_slug(n)}:{c}:incidents", "incidents", "incidents/day", "1D",
+            region=lambda c, n=name: n, category=lambda c: c, category_name=label.get)
+    towns = {r["obcinaMID"]: r["obcinaNaziv"] for r in regions}
+    add(_counts(inc["obcinaMID"], inc["day"], days, sorted(towns)),
+        lambda c: f"spin:obcina:{_slug(towns[c])}:incidents", "incidents", "incidents/day", "1D",
+        region=towns.get, municipality_code=lambda c: int(c), category=lambda c: "total",
+        category_name=lambda c: label["total"])
+    res = pd.concat(out, ignore_index=True)[["series_id", "timestamp", "value"]]
+    return res, meta
+
+
+def flag_provisional(df: pd.DataFrame, today: dt.date) -> pd.DataFrame:
+    recent = df["timestamp"] >= pd.Timestamp(today - dt.timedelta(days=PROVISIONAL_DAYS), tz="UTC")
+    df["quality_flag"] = pd.Series("", index=df.index).mask(recent, "provisional")
+    return df
+
+
+def wanted_years(start: int, end: int, today: dt.date, force: bool = False) -> list[int]:
+    """Years to fetch: the current one always, last year's until June, others once."""
+    open_from = today.year - (1 if today.month <= 6 else 0)
+    return [y for y in range(start, end + 1) if force or y >= open_from or not already_done(NAME, f"archive_{y}")]
+
+
+def _value(r):
+    r.raise_for_status()
+    j = r.json()
+    if not isinstance(j, dict) or j.get("statusCode", 200) != 200 or not isinstance(j.get("value"), list):
+        raise RuntimeError(f"SPIN answered {str(j)[:200]}")
+    return j["value"]
+
+
+def run_archive(args, today: dt.date) -> None:
+    years = wanted_years(args.start_year, args.end_year or today.year, today, args.force)
+    if not years:
+        return
+    sess, lim = get_session(retries=3), RateLimiter(5.0)
+    with lim:
+        regions = _value(sess.get(API + "SifrantReCOObcina", timeout=60))
+    units = _value(sess.get(API + "SifrantEZREZRVrsta", timeout=60))
+    for y in years:
+        large = _value(sess.get(API + "SifrantVecjiObseg", params={"leto": y}, timeout=60))
+        with lim:
+            r = sess.post(API + "SteviloIntervencijPoDogodkih", json=query_body(y, regions, units, large), timeout=300)
+        rows = _value(r)
+        if not rows:
+            if y == today.year and today.timetuple().tm_yday <= 10:
+                continue                             # nothing reported yet in a new year
+            raise RuntimeError(f"SPIN: no interventions for {y}")
+        save_raw(gzip.compress(r.content, mtime=0), NAME, f"interventions_{y}.json.gz")
+        df, meta = aggregate(rows, y, today - dt.timedelta(days=SETTLE_DAYS), regions)
+        if df.empty:
+            continue
+        save_frame(flag_provisional(df, today), NAME, f"archive_{y}")
+        write_series_meta(NAME, meta.values())
+        log.info("[%s] %d: %d interventions", NAME, y, len(rows))
+
+
+# ------------------------------------------------------------------------- live list
+LIVE_COLS = ["start", "reported", "type", "event", "municipality", "lat", "lon"]
+
+
+def parse_live(items: list[dict]) -> pd.DataFrame:
+    """Live list without the texts; places to ~1 km and none for help to ill people."""
+    rows = []
+    for x in items:
+        ill = "obolel" in (x.get("dogodekNaziv") or "").lower()
+        pos = [None if ill or x.get(k) is None else round(float(x[k]), 2) for k in ("wgsLatApprox", "wgsLonApprox")]
+        rows.append([x["nastanekCas"], x["prijavaCas"], x.get("intervencijaVrstaNaziv"), x.get("dogodekNaziv"),
+                     x.get("obcinaNaziv"), *pos])
+    df = pd.DataFrame(rows, columns=LIVE_COLS)
+    if len(df):
+        df["start"], df["reported"] = _utc(df["start"]), _utc(df["reported"])
+    return df
+
+
+def merge_live(old: pd.DataFrame | None, new: pd.DataFrame, now: pd.Timestamp) -> tuple[pd.DataFrame, pd.Timestamp]:
+    """(all events, start of the period the list covers). Within that period the new list replaces ours."""
+    since = max(new["reported"].min(), now - pd.Timedelta(hours=48))
+    if old is None or old.empty:
+        return new.reset_index(drop=True), since
+    key = ["start", "municipality"]
+    old = old[old["reported"] < since]
+    old = old[~pd.MultiIndex.from_frame(old[key]).isin(pd.MultiIndex.from_frame(new[key]))]
+    return pd.concat([old, new], ignore_index=True).sort_values("start", ignore_index=True), since
+
+
+def live_series(events: pd.DataFrame, since: pd.Timestamp, now: pd.Timestamp) -> tuple[pd.DataFrame, dict]:
+    """Full hours inside the covered period; the newest full hour waits, as reports come in late."""
+    hours = pd.date_range(since.ceil("h"), now.floor("h") - pd.Timedelta(hours=1), freq="h", inclusive="left")
+    if not len(hours):
+        return pd.DataFrame(), {}
+    names = {s: n for s, n in LIVE_TYPES.values()}
+    slug = events["type"].map(lambda t: LIVE_TYPES[t][0] if t in LIVE_TYPES else _slug(t or "other"))
+    names.update({s: t for s, t in zip(slug, events["type"]) if s not in names})
+    g = _counts(slug, events["start"].dt.floor("h"), hours, list(names))
+    g.insert(0, "total", g.sum(axis=1))
+    names["total"] = "All emergency incidents"
+    long = g.rename_axis(index="timestamp", columns="key").stack().rename("value").reset_index()
+    long["series_id"] = "spin:live:" + long.pop("key") + ":live_incidents_1h"
+    meta = {s: {"series_id": f"spin:live:{s}:live_incidents_1h", "domain": DOMAIN, "variable": "live_incidents_1h",
+                "freq": "1h", "unit": "incidents/h", "region": "SI", "category": s, "category_name": n}
+            for s, n in names.items()}
+    return long, meta
+
+
+def run_live(sess=None) -> int:
+    sess = sess or get_session(retries=2)
+    r = sess.get(SITE + "assets/data/lokacija.json", timeout=60)
+    items = _value(r)
+    stamp = lambda h: pd.Timestamp(parsedate_to_datetime(r.headers[h])).tz_convert("UTC")
+    now = stamp("Last-Modified")             # when the list was made; our own clock is not needed
+    if stamp("Date") - now > pd.Timedelta(hours=3):
+        raise RuntimeError(f"SPIN: the live list is from {now}")
+    if not items:
+        raise RuntimeError("SPIN: the live list is empty")
+    store = source_dir(NAME) / "files" / "live_events.parquet"
+    store.parent.mkdir(parents=True, exist_ok=True)
+    events, since = merge_live(pd.read_parquet(store) if store.exists() else None, parse_live(items), now)
+    tmp = store.with_name(store.name + ".part")
+    events.to_parquet(tmp, index=False)
+    tmp.replace(store)
+    df, meta = live_series(events, since, now)
+    for month, part in df.groupby(df["timestamp"].dt.strftime("%Y%m")) if len(df) else ():
+        name = f"live_{month}"
+        f = out_path(NAME, name)
+        if f.exists():
+            part = pd.concat([pd.read_parquet(f), part]).drop_duplicates(["series_id", "timestamp"], keep="last")
+        save_frame(part, NAME, name)
+    write_series_meta(NAME, meta.values())
+    return len(items)
+
+
+def add_arguments(p):
+    p.add_argument("--live", action="store_true", help="only the current list of the public map")
+    p.add_argument("--start-year", type=int, default=FIRST_YEAR)
+    p.add_argument("--end-year", type=int, default=None)
+    p.add_argument("--force", action="store_true", help="fetch finished years again")
+
+
+def run(args):
+    if args.live:
+        log.info("[%s] %d incidents on the live list", NAME, run_live())
+    else:
+        run_archive(args, dt.datetime.now(dt.timezone.utc).date())
+
+
+def progress(args) -> tuple[int, int]:
+    if args.live:
+        return 1, 1
+    years = range(args.start_year, (args.end_year or dt.date.today().year) + 1)
+    return sum(already_done(NAME, f"archive_{y}") for y in years), len(years)

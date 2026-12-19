@@ -59,6 +59,8 @@ SERVICES = [
     _ingest("radioaktivnost_live", "radioaktivnost --latest", 30, title="Radiation: latest readings for the warnings",
             timeout=15),
     _ingest("radioaktivnost", "radioaktivnost", 1440, title="Radiation monitoring network", timeout=2880, late=4500),
+    _ingest("sos112_live", "sos112 --live", 60, title="112 emergency incidents: live list (about a day and a half)",
+            timeout=15),
     # full archive at the provider: a late run catches up
     _ingest("eles", "eles", 360, title="ELES grid: load, production, exchange"),
     _ingest("eles_slovenija", "eles_slovenija", 360, title="ELES line flows"),
@@ -68,6 +70,7 @@ SERVICES = [
     _ingest("entsog", "entsog", 1440, title="Gas flows"),
     _ingest("entsoe", "entsoe --queries all", 1440, title="ENTSO-E electricity market and generation", timeout=2880,
             late=4500),
+    _ingest("sos112", "sos112", 1440, title="112 emergency interventions (SPIN archive)", timeout=120),
     _ingest("elektro_ljubljana", "elektro_ljubljana", 10080, title="Elektro Ljubljana load", timeout=1440),
     # the system itself
     Service("dashboard", "soca_fm.dashboard --port 80", 1440, kind="loop", title="This web site", group="system"),
