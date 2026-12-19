@@ -263,7 +263,7 @@ footer { position: relative; z-index: 1; text-align: center; color: var(--dim); 
 .mini { width: 140px; height: 6px; border-radius: 999px; background: var(--track); overflow: hidden; margin-top: 6px; }
 .mini > i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--violet), var(--cyan)); }
 .mini.full > i { background: var(--emerald); }
-.tbl td.cmd { font-family: var(--mono); font-size: 11.5px; font-weight: 500; }
+.tbl td.cmd { font-family: var(--mono); font-size: 11.5px; font-weight: 500; min-width: 240px; overflow-wrap: anywhere; }
 .tbl td.cmd small { display: block; color: var(--rose); font-family: var(--sans); font-weight: 400; margin-top: 3px; }
 .tbl td small.staged { display: block; color: var(--amber); font-family: var(--sans); font-size: 10.5px; margin-top: 2px; }
 .open-note { display: block; color: var(--muted); font-size: 10.5px; margin-top: 3px; }

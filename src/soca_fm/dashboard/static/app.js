@@ -321,7 +321,8 @@ function remaining(pr) {
     tr.addEventListener("click", () => {
       expanded.has(i.command) ? expanded.delete(i.command) : expanded.add(i.command); remaining(pr);
     });
-    const c0 = tr.insertCell(); c0.className = "cmd"; c0.textContent = i.command;
+    const c0 = tr.insertCell(); c0.className = "cmd";
+    i.command.split(/(?<=,)/).forEach((part) => c0.append(part, document.createElement("wbr")));   // long lists wrap at commas
     if (i.error) c0.append(el("small", {}, i.error));
     tr.insertCell().textContent = i.lane ? `${i.profile}/${i.lane}` : "—";
     const stLabel = i.state === "complete" ? "up to date" : i.state === "limited" ? (LIMIT_LABEL[i.limit?.kind] || "limited") : i.state;
