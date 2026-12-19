@@ -33,11 +33,10 @@ PROVENANCE = dict(
     publisher="Various authors; repositories Zenodo (CERN) and PANGAEA",
     landing="https://zenodo.org/",
     endpoints=["https://zenodo.org/api/records/<id>", "https://doi.pangaea.de/10.1594/PANGAEA.<id>"],
-    licence="per dataset (DATASETS[...]['lic'] and the repository record); CC BY 4.0 for all core datasets",
+    licence="stated per dataset in its repository record; CC BY 4.0 for all core datasets",
     licence_short="CC BY 4.0 (per dataset)",
     licence_url="https://zenodo.org/",
-    attribution="Cite every dataset used: provenance/published/records/<key>.json (citation_text), "
-                "summarised in docs/PROVENANCE.md",
+    attribution="Cite every dataset used; the citations are listed with the datasets",
     checked="2026-12-19",
 )
 

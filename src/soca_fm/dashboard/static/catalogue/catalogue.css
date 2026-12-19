@@ -182,3 +182,5 @@
 .watch b { color: var(--amber); font-weight: 600; }
 #prov-sets { margin-top: 22px; }
 @media (max-width: 720px) { .prov { grid-template-columns: 1fr; gap: 2px; } .prov dd { margin-bottom: 10px; } }
+[id^="sec-"] { scroll-margin-top: 60px; }   /* clear of the sticky section menu */
+#src-table td.auth { overflow-wrap: anywhere; min-width: 90px; }

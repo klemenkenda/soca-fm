@@ -340,15 +340,14 @@ function drawSourceTable() {
     const tr = el("tr", { class: "click" },
       el("td", {}, s.source, el("span", { class: "d" }, s.description || "")),
       licenceCell(s.provenance),
-      el("td", { class: "nowrap" }, el("i", { class: "catdot", style: `background:${catColor(s.category)}` }), s.category),
-      el("td", {}, s.domain || "—"),
+      el("td", { class: "nowrap" }, el("i", { class: "catdot", style: `background:${catColor(s.category)}` }), s.category, el("span", { class: "d" }, s.domain || "")),
       el("td", { class: "small", title: (s.semantic?.settings || []).join(", ") }, semText(s) || "—"),
       el("td", { class: "num" }, fmtInt(s.series)), el("td", { class: "num" }, fmtShort(s.rows)),
       el("td", { class: "num" }, fmtBytes(s.size_bytes)),
       el("td", { class: "date" }, s.first ? `${s.first} → ${s.last}` : "—"),
       el("td", {}, s.profile?.freq || "—"),
       el("td", { class: "num" }, meter(s.profile?.median_completeness)),
-      el("td", { class: "small" }, s.auth || "open"));
+      el("td", { class: "small auth" }, s.auth || "open"));
     tr.addEventListener("click", () => (location.hash = `source=${encodeURIComponent(s.source)}`));
     return tr;
   }));
@@ -415,7 +414,7 @@ function renderSource() {
     el("div", {},
       el("span", { class: "pill" }, el("i", { class: "catdot", style: `background:${catColor(d.category)}` }), d.category),
       d.domain ? el("span", { class: "pill" }, `domain: ${d.domain}`) : null,
-      el("span", { class: d.auth ? "pill warn" : "pill" }, d.auth ? `credentials: ${d.auth}` : "open access, no credentials"),
+      el("span", { class: d.auth ? "pill warn" : "pill" }, d.auth ? `credentials: ${d.auth}` : "no credentials needed"),
       d.module ? el("span", { class: "pill" }, `module: soca_fm.ingest.${d.module}`) : null));
   const tiles = [
     ["Series", fmtInt(d.series ?? p?.series), `${fmtInt(d.n_meta)} described in metadata`],
@@ -603,7 +602,7 @@ function renderProvenance(p) {
   add("Publisher", p.publisher);
   add("Web page", ...linkify(p.landing));
   if (p.docs) add("Documentation", ...linkify(p.docs));
-  add("Licence", p.licence, p.licence_url ? el("span", { class: "d" }, "Stated at: ", ...linkify(p.licence_url)) : null);
+  add("Licence", p.licence, p.licence_url && p.licence_url !== p.landing ? el("span", { class: "d" }, "Stated at: ", ...linkify(p.licence_url)) : null);
   add("Attribution", ...linkify(p.attribution));
   if (p.citations?.length) add("Cite", list(p.citations, (c) => el("li", {}, ...linkify(c))));
   if (p.products?.length) add("Products", list(p.products, (x) => el("li", {}, el("code", {}, x.name), " ", ...linkify(x.citation || ""), x.licence ? el("span", { class: "d" }, "Licence: ", ...linkify(x.licence)) : null)));
