@@ -342,7 +342,7 @@ class Supervisor:
         if now - self.web_at > 60:
             self.web_at = now
             try:
-                with urllib.request.urlopen("http://127.0.0.1/jobs/", timeout=20) as r:
+                with urllib.request.urlopen("http://127.0.0.1/api/alerts", timeout=20) as r:
                     self.web_fails = 0 if r.status == 200 else self.web_fails + 1
             except Exception:
                 self.web_fails += 1
