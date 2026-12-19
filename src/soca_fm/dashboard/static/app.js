@@ -111,7 +111,7 @@ function hbar(container, rows, { value, label, color, log = false, fmt = fmtShor
   const svg = el("svg:svg", { role: "img" });
   container.appendChild(svg);
   const lw = Math.min(measure(svg, rows.map(label)) + 10, W * 0.4);
-  const m = { l: lw, r: 48, t: 4, b: 22 };
+  const m = { l: lw, r: 72, t: 4, b: 22 };
   const H = m.t + m.b + rows.length * (bh + gap);
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H);
   const vmax = Math.max(...rows.map(value));
