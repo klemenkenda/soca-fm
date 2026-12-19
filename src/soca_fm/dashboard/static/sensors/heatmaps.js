@@ -5,6 +5,8 @@
 // Uses map, el, theme and ago of sensors.js.
 map.createPane("heat").style.zIndex = 340;   // above tiles, below the veil and the markers
 map.getPane("heat").style.pointerEvents = "none";
+map.createPane("heat-top").style.zIndex = 630;   // a few single events: above the markers, below tooltips and popups
+map.getPane("heat-top").style.pointerEvents = "none";
 const RAMPS = {   // low → high
   heat: { light: [[254, 217, 118], [253, 141, 60], [227, 26, 28], [128, 0, 38]],   // strong values stand out in both themes
           dark: [[150, 40, 90], [227, 60, 50], [253, 150, 50], [255, 240, 150]] },
@@ -36,8 +38,9 @@ function heatGrid(g, attribution) {
 }
 
 const LINE_BINS = 16;   // one polyline object per colour: thousands of stretches stay quick to draw
-const lineWeight = () => Math.max(2.5, Math.min(7, map.getZoom() - 6)) + (Heat.grid?.bold || 0);   // bold: a few single events
+const lineWeight = () => Math.max(2.5, Math.min(7, map.getZoom() - 6));
 const lineCanvas = L.canvas({ pane: "heat", padding: 0.3 });   // one for all: Leaflet keeps a canvas after its lines are gone
+const topCanvas = L.canvas({ pane: "heat-top", padding: 0.3 });
 function heatLines(g, attribution) {
   const bins = new Map();
   for (const [v, ...xy] of g.lines) {   // sent in drawing order, the worst last
@@ -46,12 +49,16 @@ function heatLines(g, attribution) {
     if (!bins.has(b)) bins.set(b, []);
     bins.get(b).push(pts);
   }
-  const group = L.featureGroup([...bins].map(([b, lines]) => L.polyline(lines, {
-    renderer: lineCanvas, pane: "heat", interactive: false, weight: lineWeight(), opacity: heatAlpha("lines"), color: `rgb(${rampAt(g.ramp, b / (LINE_BINS - 1))})` })));
+  const wide = g.bold || 0, where = wide ? { renderer: topCanvas, pane: "heat-top" } : { renderer: lineCanvas, pane: "heat" };
+  const style = (color, extra, opacity) => ({ ...where, interactive: false, extra, weight: lineWeight() + extra, opacity, color });
+  const group = L.featureGroup([...bins].flatMap(([b, lines]) => [   // single events get an outline, so they do not look like sensors
+    ...(wide ? [L.polyline(lines, style(theme() === "dark" ? "#000" : "#fff", wide + 8, 1)), L.polyline(lines, style(theme() === "dark" ? "#fff" : "#000", wide + 4, 1))] : []),
+    L.polyline(lines, style(`rgb(${rampAt(g.ramp, b / (LINE_BINS - 1))})`, wide, wide ? 1 : heatAlpha("lines")))]));
+  group.resize = () => group.eachLayer((l) => l.setStyle({ weight: lineWeight() + l.options.extra }));
   group.getAttribution = () => attribution;
   return group;
 }
-map.on("zoomend", () => Heat.overlay?.setStyle?.({ weight: lineWeight() }));
+map.on("zoomend", () => Heat.overlay?.resize?.());
 
 function drawHeat() {
   if (Heat.overlay) { map.removeLayer(Heat.overlay); Heat.overlay = null; }

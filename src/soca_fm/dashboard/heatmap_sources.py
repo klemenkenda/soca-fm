@@ -185,7 +185,7 @@ def _accidents_reported(period: str, now: pd.Timestamp) -> dict:
     stamps = [pd.to_datetime(f.name.split("_")[-1][:15], format="%Y%m%dT%H%M%S", utc=True) for f in (files[:1] + files[-1:])]
     if stamps and stamps[0] > start + pd.Timedelta(hours=1):
         text += f" since {stamps[0].day} {stamps[0]:%b %Y}, when collection began"
-    return {"lines": lines, "min": 0, "max": 24 if period == "day" else 7, "scale": "linear", "ramp": "speed", "bold": 7,
+    return {"lines": lines, "min": 0, "max": 24 if period == "day" else 7, "scale": "linear", "ramp": "speed", "bold": 9,
             "n": len(ev), "summary": text, "unit": "hours ago" if period == "day" else "days ago",
             "attribution": NAP.replace("Roads", "Accidents"),
             "note": "Accidents that the road operators announced on NAP, mostly on motorways and main roads. Many smaller "
