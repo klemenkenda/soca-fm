@@ -226,3 +226,30 @@ def test_meteo_blocks_newest_first_one_file_per_year(tmp_path, monkeypatch):
     assert len(recs) == 24 and all(len(r["requests"]) == 1 for r in recs)
     am.run(args)
     assert len(asked) == 6                                   # nothing is asked twice
+
+
+def test_meteo_closed_station_is_not_asked_again_for_the_open_year(tmp_path, monkeypatch):
+    import argparse
+    import os
+    import time
+    import pandas as pd
+    from soca_fm.ingest import arso_meteo as am
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path / "raw")
+    monkeypatch.setattr(common, "CACHE_DIR", tmp_path / "_cache")
+    monkeypatch.setattr(common, "PROVENANCE_DIR", tmp_path / "provenance")
+    monkeypatch.setattr(net, "YIELD_S", 0)
+    monkeypatch.setattr(am, "stations", lambda *a, **k: pd.DataFrame([{"id": "1"}]))
+    monkeypatch.setattr(am, "station_ids_cached", lambda *a, **k: ["1"])
+    asked = []
+    monkeypatch.setattr(am, "fetch", lambda *a: asked.append(a[4:]) or ({}, pd.DataFrame()))
+    p = argparse.ArgumentParser()
+    am.add_arguments(p)
+    args = p.parse_args(["--dataset", "daily", "--start", f"{am.yesterday().year}-01-01", "--pause", "0"])
+    am.run(args)
+    am.run(args)
+    name = f"daily_1_{am.yesterday().year}"
+    assert len(asked) == 1 and am.progress(args) == (1, 1, 0)
+    old = time.time() - (am.RECHECK_DAYS + 1) * 86400
+    os.utime(am._open_marker(name), (old, old))      # a month later: ask again
+    am.run(args)
+    assert len(asked) == 2

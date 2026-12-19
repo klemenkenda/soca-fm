@@ -74,12 +74,25 @@ BLOCK_YEARS = {"halfhourly": 1, "daily": 5, "monthly": 35}
 OUTAGE_AFTER = 5          # consecutive failed requests that count as a backend outage
 OUTAGE_PAUSE_MIN = 15     # minutes to wait before trying again; doubles while the outage lasts
 OUTAGE_PAUSE_MAX_MIN = 240
+RECHECK_DAYS = 30         # a still-open year without data (closed station) is asked again after this
 ATTEMPTS = 2              # per chunk, each paced like any other request
 STATION_TYPES = {"1": "precipitation", "2": "climatological", "3": "main", "4": "automatic"}
 log = logging.getLogger(__name__)
 
 
 # --------------------------------------------------------------------------- #
+def _open_marker(name: str):
+    return source_dir(NAME) / "_empty_open" / name
+
+
+def recently_empty(name: str) -> bool:
+    """The year is not over, but it had no data when asked less than RECHECK_DAYS ago."""
+    try:
+        return time.time() - _open_marker(name).stat().st_mtime < RECHECK_DAYS * 86400
+    except OSError:
+        return False
+
+
 def js_literal_to_obj(text: str):
     """Parse the ``AcademaPUJS.set({...})`` JS object literal into Python."""
     m = re.search(r"AcademaPUJS\.set\(\s*(\{.*\})\s*\)", text, re.S)
@@ -274,7 +287,8 @@ def _run(args):
         row, y0, y1 = job
         sid, meta = row["id"], {}
         years = [y for y in range(y0, y1 + 1)
-                 if args.force or not already_done(NAME, f"{args.dataset}_{sid}_{y}")]
+                 if args.force or not (already_done(NAME, f"{args.dataset}_{sid}_{y}")
+                                       or recently_empty(f"{args.dataset}_{sid}_{y}"))]
         if not years:
             return
         with turn(NAME, yield_after=True):
@@ -309,6 +323,10 @@ def _run(args):
                     save_frame(part, NAME, f"{args.dataset}_{sid}_{y}")
                 elif min(end, dt.date(y, 12, 31)) < yesterday() - dt.timedelta(days=30):
                     mark_empty(NAME, f"{args.dataset}_{sid}_{y}")  # don't re-query closed years without data
+                else:
+                    f = _open_marker(f"{args.dataset}_{sid}_{y}")
+                    f.parent.mkdir(exist_ok=True)
+                    f.touch()
             restore_requests([])
             if meta:
                 with meta_lock:
@@ -345,7 +363,7 @@ def progress(args) -> tuple[int, int]:
     done = opn = 0
     for sid in ids:
         for y in range(start.year, end.year + 1):
-            if _done(NAME, f"{args.dataset}_{sid}_{y}"):
+            if _done(NAME, f"{args.dataset}_{sid}_{y}") or recently_empty(f"{args.dataset}_{sid}_{y}"):
                 done += 1
             elif min(end, dt.date(y, 12, 31)) >= cutoff:
                 opn += 1
