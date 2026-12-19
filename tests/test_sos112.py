@@ -92,3 +92,17 @@ def test_live_list_replaces_its_period_and_keeps_older_events():
     df, meta = s.live_series(ev, since, now)
     tot = df[df.series_id == "spin:live:total:live_incidents_1h"].set_index("timestamp")["value"]
     assert tot.tolist() == [1, 1, 0, 0] and "novo" in meta
+
+
+def test_every_series_has_its_own_name():
+    from soca_fm import semantics
+    from soca_fm.dashboard.sensors import NAME_KEYS, SITE_KEYS
+    reg = REG + [{"coezrId": 1, "coezrNaziv": "KRANJ", "obcinaMID": 30, "obcinaNaziv": "Bled"}]
+    _, meta = s.aggregate([row("2025-01-01T10:00:00")], 2025, dt.date(2025, 1, 1), reg)
+    now = pd.Timestamp("2026-12-19T12:10", tz="UTC")
+    ev = s.parse_live([live("2026-12-19T08:00:00")])
+    meta.update(s.live_series(ev, ev.reported.min(), now)[1])
+    first = lambda m, keys: next(m[k] for k in keys if m.get(k))
+    for keys in (SITE_KEYS, NAME_KEYS):                    # per place in the sensor view, per row in the catalogue
+        names = [(first(m, keys), semantics.lookup("sos112", m)["long_name"]) for m in meta.values()]
+        assert len(set(names)) == len(names)

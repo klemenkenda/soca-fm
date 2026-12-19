@@ -93,6 +93,13 @@ TYPES = {10100: ("earthquake", "Earthquakes"), 10200: ("high_tide", "High sea ti
          60300: ("terror_unrest", "Attacks, demonstrations, mass migration, war"),
          70100: ("ordnance", "Unexploded ordnance found"), 70200: ("supply_failure", "Unplanned supply failures"),
          70300: ("building_collapse", "Damaged or collapsed buildings")}
+ALL = "All types"
+# what the catalogue graph calls each measure; the name of a single series is in semantics.csv ({category_name}: …)
+TITLES = {"incidents_1h": "Emergency incidents per hour (112 service)",
+          "incidents": "Emergency incidents per day (112 service)",
+          "live_incidents_1h": "Emergency incidents per hour (112 live list)",
+          "interventions": "Emergency interventions: units sent", "personnel": "Emergency interventions: people involved",
+          "injured_rescuers": "Emergency interventions: injured rescuers", "cost_eur": "Emergency interventions: cost"}
 LIVE_TYPES = {"Tehnična in druga pomoč": ("assistance", "Technical and other assistance"),
               "Požar, eksplozija": ("fire", "Fires and explosions"), "Prometna nesreča": ("transport", "Transport accidents"),
               "Onesnaženje, nesreče z nevarnimi snovmi": ("hazmat", "Pollution and hazardous substances")}
@@ -167,15 +174,15 @@ def aggregate(rows: list[dict], year: int, last_day: dt.date, regions: list[dict
         for c, s in names.items():
             meta[s] = {"series_id": s, "domain": DOMAIN, "variable": variable, "freq": freq, "unit": unit,
                        **{k: f(c) for k, f in info.items()}}
-            place = "Slovenia" if meta[s]["region"] == "SI" else meta[s]["region"]
-            meta[s]["name"] = f"{place}: {meta[s]['category_name']}"
+            meta[s].setdefault("region_name", "Slovenia")
+            meta[s].update(name=f"{meta[s]['region_name']}: {meta[s]['category_name']}", table_title=TITLES[variable])
 
     def with_total(table):
         table = table.copy()
         table.insert(0, "total", table.sum(axis=1))
         return table
 
-    label = {**types, **groups, "total": "All emergency incidents"}
+    label = {**types, **groups, "total": ALL}
     si = dict(region=lambda c: "SI", category=lambda c: c, category_name=label.get)
     add(with_total(_counts(inc["group"], inc["hour"], hours, list(groups))),
         lambda c: f"spin:si:{c}:incidents_1h", "incidents_1h", "incidents/h", "1h", **si)
@@ -195,11 +202,13 @@ def aggregate(rows: list[dict], year: int, last_day: dt.date, regions: list[dict
         s = inc[inc["coezrId"] == code]
         add(with_total(_counts(s["group"], s["day"], days, list(groups))),
             lambda c, n=name: f"spin:reco:{_slug(n)}:{c}:incidents", "incidents", "incidents/day", "1D",
-            region=lambda c, n=name: n, category=lambda c: c, category_name=label.get)
+            region=lambda c, n=name: f"reco:{_slug(n)}", region_name=lambda c, n=name: f"{n} (112 centre region)",
+            category=lambda c: c, category_name=label.get)
     towns = {r["obcinaMID"]: r["obcinaNaziv"] for r in regions}
     add(_counts(inc["obcinaMID"], inc["day"], days, sorted(towns)),
         lambda c: f"spin:obcina:{_slug(towns[c])}:incidents", "incidents", "incidents/day", "1D",
-        region=towns.get, municipality_code=lambda c: int(c), category=lambda c: "total",
+        region=lambda c: f"obcina:{_slug(towns[c])}", region_name=lambda c: f"{towns[c]} (municipality)",
+        municipality_code=lambda c: int(c), category=lambda c: "total",
         category_name=lambda c: label["total"])
     res = pd.concat(out, ignore_index=True)[["series_id", "timestamp", "value"]]
     return res, meta
@@ -290,12 +299,12 @@ def live_series(events: pd.DataFrame, since: pd.Timestamp, now: pd.Timestamp) ->
     names.update({s: t for s, t in zip(slug, events["type"]) if s not in names})
     g = _counts(slug, events["start"].dt.floor("h"), hours, list(names))
     g.insert(0, "total", g.sum(axis=1))
-    names["total"] = "All emergency incidents"
+    names["total"] = ALL
     long = g.rename_axis(index="timestamp", columns="key").stack().rename("value").reset_index()
     long["series_id"] = "spin:live:" + long.pop("key") + ":live_incidents_1h"
     meta = {s: {"series_id": f"spin:live:{s}:live_incidents_1h", "domain": DOMAIN, "variable": "live_incidents_1h",
                 "freq": "1h", "unit": "incidents/h", "region": "SI", "category": s, "category_name": n,
-                "name": f"Slovenia: {n} (live)"}
+                "region_name": "Slovenia", "name": f"Slovenia: {n}", "table_title": TITLES["live_incidents_1h"]}
             for s, n in names.items()}
     return long, meta
 
