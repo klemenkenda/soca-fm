@@ -25,14 +25,28 @@ Queries (``--queries``):
                        unit name in series.jsonl. Not in the default list (~4400 requests):
                        run it as its own lane.
 
+Market extras (not in the default list; the daily loop on sentinel asks for "all"):
+  generation_forecast_da, wind_solar_forecast_id, wind_solar_forecast_current
+                       day-ahead total generation forecast; later solar/wind forecast versions
+  net_position_da      day-ahead net position, export positive (Core + Italian border)
+  ntc                  day-ahead transfer capacity SI <-> neighbours (explicit/NTC borders: Italy)
+  outages              hourly MW unavailable per generation unit and 0/1 per transmission line,
+                       planned and forced apart, from A80/A78 events. 0 = no outage reported;
+                       a unit or line without any outage in a year has no rows in that year.
+                       Latest revision of each event: NOT what was known at the time
+  balancing            aFRR energy price (A84/A67, 4 s -> 1-min mean, 2026->), mFRR (15 min)
+  reserves             contracted FCR/aFRR/mFRR capacity: volume and price (A81, 2020->)
+
 Chunks are saved once and skipped on later runs, except the last (still open) chunk,
-which is re-downloaded every run so recent data keeps flowing.
+which is re-downloaded every run so recent data keeps flowing (also the previous one for
+10 days after it closes).
 A03 curves omit points that repeat the previous value; they are expanded here.
 """
 from __future__ import annotations
 
 import datetime as dt
 import io
+import itertools
 import logging
 import re
 import time
@@ -49,6 +63,22 @@ DOMAIN = "energy"
 DESCRIPTION = ("ENTSO-E Transparency: SI load (+day-ahead forecast), generation per type and per unit, "
                "prices (SI + neighbours), imbalance, flows, exchanges, reservoirs")
 AUTH = "ENTSOE_TOKEN"
+PROVENANCE = dict(
+    publisher="ENTSO-E (European Network of Transmission System Operators for Electricity); data owned by the "
+              "TSOs (ELES for Slovenia) and other primary owners",
+    landing="https://transparency.entsoe.eu/",
+    endpoints=["https://web-api.tp.entsoe.eu/api"],
+    licence="Transparency Platform terms. Since 2019 TSO-owned data may be re-used without asking permission; "
+            "data not on ENTSO-E's 'List of data available for free re-use' needs the owner's permission",
+    licence_url="https://www.entsoe.eu/news/2019/02/01/"
+                "tsos-increase-number-of-open-data-available-through-entso-e-s-transparency-platform/",
+    attribution="ENTSO-E Transparency Platform, https://transparency.entsoe.eu",
+    notes="Day-ahead prices come from power exchanges, not TSOs, and may not be on the free re-use list: check the "
+          "list (Transparency Platform knowledge base) before redistributing derived price data. The platform's "
+          "static terms pages were not reachable by script on 2026-12-19 (HTTP 400).",
+    watch=["re-use without permission only for data on ENTSO-E's free re-use list"],
+    checked="2026-12-19",
+)
 
 API = "https://web-api.tp.entsoe.eu/api"
 SI = "10YSI-ELES-----O"
@@ -73,7 +103,19 @@ QUERIES = {
     "imbalance_volume": ({"documentType": "A86", "controlArea_Domain": SI}, "MWh", "past"),
     "installed_capacity": ({"documentType": "A68", "processType": "A33", "in_Domain": SI}, "MW", "past"),
 }
-GROUPS = ("flows", "exchanges", "prices_neighbours", "gen_units")
+QUERIES_MARKET = {
+    "generation_forecast_da": ({"documentType": "A71", "processType": "A01", "in_Domain": SI}, "MW", "known_future"),
+    "wind_solar_forecast_id": ({"documentType": "A69", "processType": "A40", "in_Domain": SI}, "MW", "known_future"),
+    "wind_solar_forecast_current": ({"documentType": "A69", "processType": "A18", "in_Domain": SI}, "MW", "past"),
+    "net_position_da": ({"documentType": "A25", "businessType": "B09", "contract_MarketAgreement.Type": "A01",
+                         "in_Domain": SI, "out_Domain": SI}, "MW", "known_future"),
+}
+RESERVES = {"fcr": "A52", "afrr": "A51", "mfrr": "A47"}
+AGREEMENT = {"daily": "A01", "monthly": "A03"}
+START = {"afrr_price": dt.date(2026, 1, 1), "mfrr_price": dt.date(2023, 9, 1), "reserve": dt.date(2020, 1, 1)}
+OUTAGE_TYPE = {"A53": "planned", "A54": "forced"}
+GROUPS_MARKET = ("ntc", "outages", "balancing", "reserves")
+GROUPS = ("flows", "exchanges", "prices_neighbours", "gen_units") + GROUPS_MARKET
 DEFAULT_QUERIES = list(QUERIES) + ["flows", "exchanges", "prices_neighbours"]
 UNIT_QUERY = {"documentType": "A73", "processType": "A16", "in_Domain": SI}
 log = logging.getLogger(__name__)
@@ -82,9 +124,9 @@ log = logging.getLogger(__name__)
 def _dur(res: str) -> pd.DateOffset | pd.Timedelta:
     if res == "P1Y":
         return pd.DateOffset(years=1)
-    m = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?", res)
-    d, h, mi = (int(x) if x else 0 for x in m.groups())
-    return pd.Timedelta(days=d, hours=h, minutes=mi)
+    m = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?", res)
+    d, h, mi, sec = (int(x) if x else 0 for x in m.groups())
+    return pd.Timedelta(days=d, hours=h, minutes=mi, seconds=sec)
 
 
 def payloads(content: bytes) -> list[str]:
@@ -120,8 +162,13 @@ def parse_xml(text: str, query: str, zone: str = "si", units: dict | None = None
         if tsr.find("n:outBiddingZone_Domain.mRID", ns) is not None and query == "generation":
             sid += "_consumption"
         direction = tsr.findtext("n:flowDirection.direction", namespaces=ns)
-        if direction and query == "imbalance_volume":
-            sid += ":" + DIRECTION.get(direction, direction)
+        if direction and (query == "imbalance_volume" or query.split("_")[0] in ("afrr", "mfrr", "reserve")):
+            sid += ":" + ("symmetric" if query.startswith("reserve") and direction == "A03"
+                          else DIRECTION.get(direction, direction))
+        sign = -1 if query == "net_position_da" and tsr.findtext("n:in_Domain.mRID", namespaces=ns) == SI else 1
+        if query.startswith("reserve"):   # every point has an amount and a price: two series
+            rows += _reserve_rows(tsr, ns, sid, units)
+            continue
         for per in tsr.findall("n:Period", ns):
             t0 = pd.Timestamp(per.findtext("n:timeInterval/n:start", namespaces=ns))
             t1 = pd.Timestamp(per.findtext("n:timeInterval/n:end", namespaces=ns))
@@ -130,10 +177,11 @@ def parse_xml(text: str, query: str, zone: str = "si", units: dict | None = None
             for pt in per.findall("n:Point", ns):
                 pos = int(pt.findtext("n:position", namespaces=ns))
                 val = (pt.findtext("n:quantity", namespaces=ns) or pt.findtext("n:price.amount", namespaces=ns)
-                       or pt.findtext("n:imbalance_Price.amount", namespaces=ns))
-                cat = pt.findtext("n:imbalance_Price.category", namespaces=ns)
+                       or pt.findtext("n:imbalance_Price.amount", namespaces=ns)
+                       or pt.findtext("n:activation_Price.amount", namespaces=ns))
+                cat = pt.findtext("n:imbalance_Price.category", namespaces=ns) if query == "imbalance_price" else None
                 if val is not None:
-                    pts[pos] = (float(val), cat)
+                    pts[pos] = (sign * float(val), cat)
             if not pts:
                 continue
             # A03 curves omit repeated points: carry the last value to the end of the period
@@ -149,9 +197,85 @@ def parse_xml(text: str, query: str, zone: str = "si", units: dict | None = None
     return pd.DataFrame(rows, columns=["series_id", "timestamp", "value"])
 
 
+def _reserve_rows(tsr, ns, sid, units):
+    rows = []
+    for per in tsr.findall("n:Period", ns):
+        t0, t1 = (pd.Timestamp(per.findtext(f"n:timeInterval/n:{k}", namespaces=ns)) for k in ("start", "end"))
+        step = _dur(per.findtext("n:resolution", namespaces=ns))
+        for what, tag, unit in (("volume", "quantity", "MW"), ("price", "procurement_Price.amount", "EUR/MW")):
+            pts = {int(pt.findtext("n:position", namespaces=ns)): float(v) for pt in per.findall("n:Point", ns)
+                   if (v := pt.findtext(f"n:{tag}", namespaces=ns)) is not None}
+            if not pts:
+                continue
+            if units is not None:
+                units[f"{sid}:{what}"] = {"unit": unit}
+            last = None
+            for pos in range(1, int((t1 - t0) / step) + 1):   # A03: repeated points are left out
+                last = pts.get(pos, last)
+                if last is not None:
+                    rows.append((f"{sid}:{what}", t0 + (pos - 1) * step, last))
+    return rows
+
+
+def parse_outage(text: str, units: dict | None = None) -> pd.DataFrame:
+    """One A80/A78 event -> intervals (series_id, start, end, value): MW unavailable, or 1 for a line."""
+    root = ET.fromstring(text)
+    ns = {"n": root.tag.split("}")[0].strip("{")}
+    rows = []
+    if root.findtext("n:docStatus/n:value", namespaces=ns) != "A09":   # A09 = cancelled
+        for tsr in root.findall("n:TimeSeries", ns):
+            get = lambda tag, el=tsr: el.findtext(f"n:{tag}", namespaces=ns)
+            kind = OUTAGE_TYPE.get(get("businessType"), get("businessType"))
+            unit_tag = "production_RegisteredResource.pSRType.powerSystemResources."
+            if get(unit_tag + "mRID"):
+                nominal = get(unit_tag + "nominalP")
+                if nominal is None:
+                    continue
+                code = get(unit_tag + "mRID")
+                sid = f"entsoe:si:outage_generation:{code}:{kind}"
+                if units is not None:
+                    units[sid] = {"unit_eic": code, "unit_name": get(unit_tag + "name"), "outage_type": kind,
+                                  "nominal_mw": float(nominal), "unit": "MW"}
+                for per in tsr.findall("n:Available_Period", ns):
+                    t0, t1 = (pd.Timestamp(per.findtext(f"n:timeInterval/n:{k}", namespaces=ns)) for k in ("start", "end"))
+                    step = _dur(get("resolution", per))
+                    pts = sorted((int(get("position", pt)), float(get("quantity", pt))) for pt in per.findall("n:Point", ns))
+                    edges = [t0 + (pos - 1) * step for pos, _ in pts] + [t1]
+                    rows += [(sid, edges[i], edges[i + 1], max(0.0, float(nominal) - q)) for i, (_, q) in enumerate(pts)]
+                continue
+            t0, t1 = (pd.Timestamp(f"{get(k + '_DateAndOrTime.date')}T{get(k + '_DateAndOrTime.time')}") for k in ("start", "end"))
+            for res in tsr.findall("n:Asset_RegisteredResource", ns):
+                code = get("mRID", res)
+                sid = f"entsoe:si:outage_line:{code}:{kind}"
+                if units is not None:
+                    units[sid] = {"unit_eic": code, "unit_name": get("name", res), "outage_type": kind, "unit": "0/1"}
+                rows.append((sid, t0, t1, 1.0))
+    return pd.DataFrame(rows, columns=["series_id", "start", "end", "value"])
+
+
+def outages_hourly(ev: pd.DataFrame, a: dt.date, b: dt.date) -> pd.DataFrame:
+    """Events -> hourly series over days a..b: worst value touching each hour, 0 when none is reported."""
+    hours = pd.date_range(pd.Timestamp(a, tz="UTC"), pd.Timestamp(b + dt.timedelta(days=1), tz="UTC"),
+                          freq="h", inclusive="left")
+    out = []
+    for sid, g in ev.groupby("series_id"):
+        v = pd.Series(0.0, index=hours)
+        for e in g.itertuples():
+            m = (hours < e.end) & (hours + pd.Timedelta(hours=1) > e.start)
+            v[m] = v[m].clip(lower=e.value)   # overlapping events (and revisions) are not summed
+        if v.any():
+            out.append(pd.DataFrame({"series_id": sid, "timestamp": hours, "value": v.to_numpy()}))
+    return pd.concat(out, ignore_index=True) if out else pd.DataFrame()
+
+
 def jobs_for(queries: list[str]) -> list[tuple]:
-    """(chunk name prefix, params, unit, covariate_type, zone, per_day) for each requested query."""
+    """(chunk name prefix, params, unit, covariate_type, zone, per_day) for each requested query.
+    per_day: False = one request per yearly chunk, True = monthly chunks of daily requests,
+    "month" / "quarter" = yearly chunks of monthly / quarterly requests.
+    params can be a list: every parameter set is requested for every window of a chunk."""
     jobs = []
+    if queries == ["all"]:
+        queries = DEFAULT_QUERIES + list(QUERIES_MARKET) + list(GROUPS_MARKET) + ["gen_units"]
     for q in queries:
         if q == "flows":
             for cc, eic in NEIGHBOURS.items():
@@ -168,16 +292,46 @@ def jobs_for(queries: list[str]) -> list[tuple]:
                              "EUR/MWh", "past", cc.lower(), False))
         elif q == "gen_units":
             jobs.append(("gen_units", UNIT_QUERY, "MW", "target", "si", True))
+        elif q == "ntc":
+            for cc, eic in NEIGHBOURS.items():
+                for name, i, o in ((f"ntc_si_to_{cc}", eic, SI), (f"ntc_{cc}_to_si", SI, eic)):
+                    jobs.append((name, {"documentType": "A61", "contract_MarketAgreement.Type": "A01",
+                                        "in_Domain": i, "out_Domain": o}, "MW", "known_future", "si", False))
+        elif q == "outages":
+            jobs.append(("outage_generation", {"documentType": "A80", "biddingZone_Domain": SI}, "MW", "past", "si", "month"))
+            # one chunk for all borders: a line can be listed under several; both directions list the same lines
+            jobs.append(("outage_line", [{"documentType": "A78", "in_Domain": SI, "out_Domain": eic}
+                                         for eic in NEIGHBOURS.values()], "0/1", "past", "si", "quarter"))
+        elif q == "balancing":
+            jobs.append(("afrr_price", {"documentType": "A84", "processType": "A67", "controlArea_Domain": SI},
+                         "EUR/MWh", "past", "si", True))
+            jobs.append(("mfrr_price", {"documentType": "A84", "processType": "A60", "controlArea_Domain": SI},
+                         "EUR/MWh", "past", "si", "month"))
+        elif q == "reserves":
+            for r, process in RESERVES.items():
+                for agr, code in AGREEMENT.items():
+                    jobs.append((f"reserve_{r}_{agr}", {"documentType": "A81", "businessType": "B95",
+                                 "processType": process, "type_MarketAgreement.Type": code,
+                                 "controlArea_Domain": SI}, "MW", "past", "si", "month"))
         else:
-            jobs.append((q, *QUERIES[q], "si", False))
+            jobs.append((q, *{**QUERIES, **QUERIES_MARKET}[q], "si", False))
     return jobs
 
 
-def _chunks(start: dt.date, end: dt.date, per_day: bool):
+def _start_for(q: str, start: dt.date) -> dt.date:
+    """Skip years in which a product did not exist yet."""
+    return max([start] + [d for k, d in START.items() if q.startswith(k)])
+
+
+def _chunks(start: dt.date, end: dt.date, per_day):
     """(chunk suffix, [(day_from, day_to) request windows]) — yearly, or monthly of daily requests."""
-    if not per_day:
+    if per_day is not True:
         for a, b in chunk_years(start, end):
-            yield f"{a.year}", [(a, b)]
+            if not per_day:
+                yield f"{a.year}", [(a, b)]
+            else:
+                yield f"{a.year}", [(max(a, p.start_time.date()), min(b, p.end_time.date()))
+                                    for p in pd.period_range(a, b, freq={"month": "M", "quarter": "Q"}[per_day])]
         return
     for m in pd.period_range(start, end, freq="M"):
         a = max(start, m.start_time.date())
@@ -193,7 +347,7 @@ def add_arguments(p):
     p.add_argument("--start", default="2015-01-01")
     p.add_argument("--end", default=None)
     p.add_argument("--queries", default=",".join(DEFAULT_QUERIES),
-                   help=f"comma list of {list(QUERIES) + list(GROUPS)}")
+                   help=f"'all', or a comma list of {list(QUERIES) + list(QUERIES_MARKET) + list(GROUPS)}")
     p.add_argument("--force", action="store_true")
 
 
@@ -204,15 +358,16 @@ def run(args):
     meta = {}
     units: dict[str, dict] = {}
     for q, params, unit, cov, zone, per_day in jobs_for(args.queries.split(",")):
-        chunks = list(_chunks(start, end, per_day))
+        chunks = list(_chunks(_start_for(q, start), end, per_day))
         for i, (suffix, windows) in enumerate(chunks):
             name = _chunk_name(q, zone, suffix)
-            is_open = i == len(chunks) - 1  # last chunk: still growing, always refresh
+            # last chunk: still growing, always refresh; a chunk that just closed gets late data too
+            is_open = i == len(chunks) - 1 or windows[-1][1] > end - dt.timedelta(days=10)
             if already_done(NAME, name) and not args.force and not is_open:
                 continue
             frames, failed = [], False
-            for a, b in windows:
-                p = {**params, "securityToken": token,
+            for (a, b), prm in itertools.product(windows, params if isinstance(params, list) else [params]):
+                p = {**prm, "securityToken": token,
                      "periodStart": f"{a:%Y%m%d}0000",
                      "periodEnd": f"{b + dt.timedelta(days=1):%Y%m%d}0000"}
                 r, err = None, None
@@ -240,11 +395,23 @@ def run(args):
                     continue
                 try:
                     for doc in payloads(r.content):
-                        frames.append(parse_xml(doc, q, zone, units))
+                        if q.startswith("outage") and "Acknowledgement" not in doc[:200]:
+                            frames.append(parse_outage(doc, units))
+                            continue
+                        f = parse_xml(doc, q, zone, units)
+                        if q == "afrr_price" and not f.empty:   # 4 s -> 1 min
+                            f = (f.assign(timestamp=f["timestamp"].dt.floor("min"))
+                                 .groupby(["series_id", "timestamp"], as_index=False)["value"].mean())
+                        frames.append(f)
                 except Exception as e:
                     log.error("%s %s: unparsable response (%s)", q, a, type(e).__name__)
                     failed = True
+            frames = [f for f in frames if not f.empty]
             df = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+            if q.startswith("outage") and not df.empty:
+                df = outages_hourly(df, windows[0][0], windows[-1][1])
+            if q.startswith("reserve") and not df.empty:   # contracts cross the year end: keep each in one chunk
+                df = df[df["timestamp"].dt.year == windows[0][0].year]
             if df.empty:
                 if not failed and not is_open:
                     mark_empty(NAME, name)
@@ -269,5 +436,5 @@ def progress(args) -> tuple[int, int]:
     start, end = parse_date(args.start), parse_date(args.end, yesterday())
     names = [_chunk_name(q, zone, suffix)
              for q, _, _, _, zone, per_day in jobs_for(args.queries.split(","))
-             for suffix, _ in _chunks(start, end, per_day)]
+             for suffix, _ in _chunks(_start_for(q, start), end, per_day)]
     return sum(already_done(NAME, n) for n in names), len(names)

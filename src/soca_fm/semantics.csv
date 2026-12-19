@@ -279,8 +279,30 @@ borzen,sipx,{label},price,EUR/MWh,market,,measured,-500,4000,EU harmonised biddi
 borzen,balancing_index_quantity,{label},energy,MWh,market,,measured,0,5000,
 borzen,forecast_*,{label},power,MW,power grid,,forecast,0,5000,
 entsog,gas_flow_*,Natural gas flow at {station_name} ({direction}),gas flow,kWh/d,gas grid,,measured,0,,
+jao,maxNetPos_*,{label},power,MW,market,,forecast,-12000,12000,known before the day-ahead auction
+jao,d2cf_coreNetPosition_SI,{label},power,MW,market,,forecast,-5000,5000,
+jao,netPos_*,{label},power,MW,market,,measured,-5000,5000,export positive; Core region only (without the Italian border)
+jao,congestionIncome_*,{label},money,EUR,market,,measured,,,per market time unit
+jao,*,{label},power,MW,market,,measured,0,12000,
+plants_live,discharge,River flow at {station_name},discharge,m3/s,surface water,yes,measured,0,6000,read from a live page; DEM values carry the time of the request
+plants_live,water_temp,Sava water temperature at NEK,water temperature,°C,surface water,yes,measured,-1,35,
+plants_live,water_temp_rise,Warming of the Sava by the NEK plant,temperature difference,°C,surface water,yes,measured,-1,10,
+plants_live,air_temp,Air temperature at {station_name},air temperature,°C,air,yes,measured,-40,45,
+plants_live,rel_humidity,Relative humidity at {station_name},relative humidity,%,air,yes,measured,0,100,
+plants_live,wind_speed,Wind speed at {station_name},wind speed,m/s,air,yes,measured,0,75,
+plants_live,wind_direction,Wind direction at {station_name},wind direction,°,air,yes,measured,0,360,
+plants_live,pressure,Air pressure at {station_name},air pressure,hPa,air,yes,measured,800,1080,
+plants_live,operating,NEK connected to the grid,status,0/1,power grid,,measured,0,1,
+plants_live,energy_year_to_date,NEK electricity produced since 1 January,energy,MWh,power grid,,measured,0,7000000,cumulative counter
 entsoe,price_day_ahead,Day-ahead electricity price ({region}),price,EUR/MWh,market,,measured,-500,4000,EU harmonised bidding limits
 entsoe,sched_*,Scheduled commercial exchange ({variable}),power,MW,power grid,,measured,0,,
+entsoe,outage_generation:*,Unavailable capacity of a generation unit ({variable}),power,MW,power grid,,measured,0,800,hourly from outage events; latest revision of each event; 0 = none reported
+entsoe,outage_line:*,Transmission line out of service ({variable}),status,0/1,power grid,,measured,0,1,hourly from outage events; latest revision of each event
+entsoe,net_position_da,Day-ahead net position (export positive),power,MW,market,,measured,-6000,6000,
+entsoe,ntc_*,Day-ahead transfer capacity ({variable}),power,MW,power grid,,forecast,0,5000,
+entsoe,generation_forecast_da,Day-ahead total generation forecast,power,MW,power grid,,forecast,0,5000,
+entsoe,afrr_price*,aFRR balancing energy price ({variable}),price,EUR/MWh,market,,measured,-15000,15000,1-minute mean of 4-second prices
+entsoe,mfrr_price*,mFRR balancing energy price ({variable}),price,EUR/MWh,market,,measured,-15000,15000,
 entsoe,*,{dataset}: {variable},electricity market data,,power grid,,measured,,,imbalance; installed capacity; generation per unit
 traffic,veh_per_h,Traffic flow (motorway counter),traffic volume,vehicles/h,traffic,yes,measured,0,10000,
 traffic,speed_kmh,Mean vehicle speed (motorway counter),speed,km/h,traffic,yes,measured,0,250,

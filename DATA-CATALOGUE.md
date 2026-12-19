@@ -1,8 +1,10 @@
 # SOČA-FM data catalogue
 
-*Living document: last updated 2026-12-18 by the ingest work on branch `worktree-slovenia-ts-downloaders`.*
+*Living document: last updated 2026-12-19 by the ingest work on branch `worktree-slovenia-ts-downloaders`.*
 
 This catalogue lists every time-series source considered for SOČA-FM. For each it gives what the source contains, how far back it goes, whether credentials are needed, and the **script command that downloads it**. Data is only ever obtained through these scripts: `python -m soca_fm.ingest <source> …`. Raw files land in `data/raw/<source>/`. The target machine is **sentinel** (`D:\Users\Klemen\soca-fm`, data in `D:\Users\Klemen\soca-fm\data`).
+
+**Provenance** (D-021): publisher, landing page, endpoints, licence, attribution, citations/DOIs and retrieval dates for every source are in **[docs/PROVENANCE.md](docs/PROVENANCE.md)**, generated from the `PROVENANCE` dict in each source module and from the retrieval records in `data/provenance/`. A new source is not done until its `PROVENANCE` is filled in.
 
 **Status legend**
 
@@ -128,6 +130,9 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 | **ENTSOG Transparency** (Plinovodi) | `entsog` | daily natural-gas physical flows at Ceršak (AT), Rogatec (HR), Šempeter (IT), entry and exit, and the **exit to distribution (≈ daily Slovenian gas consumption)** | daily (gas day), last 5 years (live API window; kept locally from then on) | – | ✅ written 12-18 |
 | Eurostat retail energy prices | `eurostat --datasets nrg_pc_204,nrg_pc_202,nrg_pc_205,nrg_pc_203` | household and non-household **electricity and gas prices** by consumption band, with/without taxes (EUR, PPS, national currency) | half-yearly 1992→ | – | ✅ written 12-18 |
 | ENTSO-E extras | `entsoe --queries imbalance_price,imbalance_volume,installed_capacity,exchanges,prices_neighbours` / `--queries gen_units` | imbalance price and volume, installed capacity per type, day-ahead scheduled exchanges, **day-ahead prices AT/HR/HU/IT-North**, generation per unit (NEK, TEŠ 5/6, Brestanica, ČHE Avče) | 15-min / hourly 2015→ | ENTSOE_TOKEN | 🔄 backfilling since 12-18 17:13 |
+| **ENTSO-E market extras** | `entsoe --queries generation_forecast_da,wind_solar_forecast_id,wind_solar_forecast_current,net_position_da,ntc,outages,balancing,reserves` (or `all`) | day-ahead generation forecast, later solar/wind forecast versions, net position, SI–IT transfer capacity, **outages** per unit (MW) and line (0/1), aFRR/mFRR balancing prices, contracted reserves | 15-min / hourly 2015→; reserves 2020→; aFRR price 1-min 2026→ | ENTSOE_TOKEN | 🔄 backfill started 12-19, then daily |
+| **JAO** (Core flow-based coupling) | `jao` | limits of the Slovenian net position and exchanges, long-term capacity, D-2 forecast, net position, scheduled exchanges, congestion income | hourly / 15-min, 2022-06→ | – | 🔄 backfill started 12-19 |
+| **Power plants, live pages** (DEM, NEK) | `plants_live --repeat-minutes 15` | Drava flow at 8 hydropower plants + 2 dams; NEK operating state, output counter, Sava flow / temperature / warming, weather | 15 min (NEK hourly), from 2026-12-19 (no history exists) | – | 🔄 polling since 12-19 |
 | SiStat electricity / fuels | `sistat --tables 1817601S,1818001S,1817607S` | monthly electricity balance, consumption by municipality | 2000s→ | – | ✅ |
 
 ## 7. Mobility, socio-economic and calendar covariates
@@ -185,24 +190,24 @@ Access test 12-18 12:40: **33/34 return data** (one sample of each kept in `soca
 
 ### 8b. Published Slovenian research datasets (`published`)
 
-Downloaded from Zenodo / PANGAEA with checksum verification, then converted with `published --convert`. Series IDs are `published:<dataset>:…`.
+Downloaded from Zenodo / PANGAEA with checksum verification, then converted with `published --convert`. Series IDs are `published:<dataset>:…`. All Zenodo records below are CC BY 4.0. Full citations, record versions, file checksums (local vs repository) and retrieval dates: [docs/PROVENANCE.md → Published datasets](docs/PROVENANCE.md#published-datasets); one JSON record per dataset in `data/provenance/published/records/`.
 
 | Key | Record | Content | Coverage | Tidy result | Role |
 |---|---|---|---|---|---|
-| `land_patch_samples` | PANGAEA 10.1594/PANGAEA.914271: **Šircelj, Kenda, Koprivec (2020)**, *Land Patch Samples* | Sentinel-2 temporal **features** (FASTENER) per land patch with LULC labels, SI 2017 | 1.4 GB ARFF | kept raw; features, not raw sequences, so usable as an EO evaluation set | eval |
+| `land_patch_samples` | **Šircelj, Kenda, Koprivec (2020)**, *Land Patch Samples*, PANGAEA, [doi:10.1594/PANGAEA.914271](https://doi.org/10.1594/PANGAEA.914271) | Sentinel-2 temporal **features** (FASTENER) per land patch with LULC labels, SI 2017 | 1.4 GB ARFF | kept raw; features, not raw sequences, so usable as an EO evaluation set | eval |
 | `eolearn_si2019_sample` (optional) | eo-learn Slovenia 2019 EOPatches (S3) | full S2 time stacks per patch | ~375 GB total; not downloaded | – | optional |
-| `gw_ljubljana` | Zenodo 21789430 | groundwater level at **53 piezometers** (Ljubljansko polje / barje) | daily 2015→2026 | 182,719 rows / 53 series | **T** (hydro) |
-| `sloclim_v2` | Zenodo 20661640 | SLOCLIM 500 m gridded P/Tmax/Tmin | daily 1950→2024 (16 GB) | extracted at towns, regions, 0.1° grid | P / pretraining |
-| `energy_ljubljana` | Zenodo 7624644 | 3 buildings (waterpark, logistics, office): electricity, heat, water sub-meters; 900 kW PV plant | hourly 2011→2022 | 417,922 rows / 44 series | T (energy) |
-| `stream_transformers` | Zenodo 20927130 (+20927801) | 12 MV/LV transformers, active and reactive power, anonymised parameters | 15-min, 2025 | 838,368 rows / 24 series | T (energy) |
-| `household_load` | Zenodo 19183126 | one household, A+ energy | 15-min, 2024–2025 | 67,200 rows | T (energy) |
-| `telraam_ljubljana` | Zenodo 20276042 | Telraam counter, Gruberjevo nabrežje | hourly, 2020-11→2021-08 | 85,552 rows / 20 series | P (mobility) |
-| `telraam_nova_gorica` | Zenodo 21977130 | 26 Telraam segments, Nova Gorica | hourly, 2025-05→2026-04 | 3.2 M rows / 130 series | P (mobility) |
-| `hydro_inflows` | Zenodo 15853524 | ML run-of-river inflow **projections** (RCP2.6/4.5/8.5 × 9 GCM/RCM) | daily 2020→2071 | 26 SI series | scenario, *not* observation |
-| `s5p_grid_si` | Zenodo 15207219 | Sentinel-5P air quality on a 1 km SI grid + LULC | **annual** means per 1 km cell, 2019–2024, plus LULC shares, roads, population | raw only (static/annual covariate, D-017) | S |
-| `uremovic_sparse` | Zenodo 17091212 | sparse sensor dataset (7z, ~1 GB) | – | raw (converter TODO) | ? |
-| optional | grassland mowing (23801219), GREENDATAI water (17650117), PM exposure Ljubljana (10401258) | | | raw | P |
-| excluded | Ashcroft rescued observations (PANGAEA 887091) | **CC BY-NC**, excluded from the core corpus | | | |
+| `gw_ljubljana` | Bračič Železnik et al. (2026), [10.5281/zenodo.21789430](https://doi.org/10.5281/zenodo.21789430) | groundwater level at **53 piezometers** (Ljubljansko polje / barje) | daily 2015→2026 | 182,719 rows / 53 series | **T** (hydro) |
+| `sloclim_v2` | Serrano-Notivoli et al. (2026), SLOCLIM v2.0, [10.5281/zenodo.20661640](https://doi.org/10.5281/zenodo.20661640) | SLOCLIM 500 m gridded P/Tmax/Tmin | daily 1950→2024 (16 GB) | extracted at towns, regions, 0.1° grid | P / pretraining |
+| `energy_ljubljana` | Damjan & Bregar (2023), [10.5281/zenodo.7624644](https://doi.org/10.5281/zenodo.7624644) | 3 buildings (waterpark, logistics, office): electricity, heat, water sub-meters; 900 kW PV plant | hourly 2011→2022 | 417,922 rows / 44 series | T (energy) |
+| `stream_transformers` | Golja (2026), [10.5281/zenodo.20927130](https://doi.org/10.5281/zenodo.20927130) + parameters [10.5281/zenodo.20927801](https://doi.org/10.5281/zenodo.20927801) | 12 MV/LV transformers, active and reactive power, anonymised parameters | 15-min, 2025 | 838,368 rows / 24 series | T (energy) |
+| `household_load` | Fatima & Bernard (2026), [10.5281/zenodo.19183126](https://doi.org/10.5281/zenodo.19183126) | one household, A+ energy | 15-min, 2024–2025 | 67,200 rows | T (energy) |
+| `telraam_ljubljana` | Berčič (2026), [10.5281/zenodo.20276042](https://doi.org/10.5281/zenodo.20276042) | Telraam counter, Gruberjevo nabrežje | hourly, 2020-11→2021-08 | 85,552 rows / 20 series | P (mobility) |
+| `telraam_nova_gorica` | Berčič (2026), [10.5281/zenodo.21977130](https://doi.org/10.5281/zenodo.21977130) | 26 Telraam segments, Nova Gorica | hourly, 2025-05→2026-04 | 3.2 M rows / 130 series | P (mobility) |
+| `hydro_inflows` | Kavvadias & Govorukha (2025), [10.5281/zenodo.15853524](https://doi.org/10.5281/zenodo.15853524) | ML run-of-river inflow **projections** (RCP2.6/4.5/8.5 × 9 GCM/RCM) | daily 2020→2071 | 26 SI series | scenario, *not* observation |
+| `s5p_grid_si` | Sangawa Hmeljak (2025), [10.5281/zenodo.15207219](https://doi.org/10.5281/zenodo.15207219) | Sentinel-5P air quality on a 1 km SI grid + LULC | **annual** means per 1 km cell, 2019–2024, plus LULC shares, roads, population | raw only (static/annual covariate, D-017) | S |
+| `uremovic_sparse` | Uremovic (2025), [10.5281/zenodo.17091212](https://doi.org/10.5281/zenodo.17091212) | sparse sensor dataset (7z, ~1 GB) | – | raw (converter TODO) | ? |
+| optional | grassland mowing, Potočnik Buhvald et al. (2026) [10.5281/zenodo.23801219](https://doi.org/10.5281/zenodo.23801219); GREEN.DAT.AI water (2025) [10.5281/zenodo.17650117](https://doi.org/10.5281/zenodo.17650117); PM exposure Ljubljana, Novak et al. (2023) [10.5281/zenodo.10401258](https://doi.org/10.5281/zenodo.10401258) | | | raw | P |
+| excluded | Ashcroft et al. (2018) rescued observations, [doi:10.1594/PANGAEA.887091](https://doi.org/10.1594/PANGAEA.887091) | **CC BY-NC**, excluded from the core corpus | | | |
 
 ---
 
@@ -266,11 +271,33 @@ Notes:
 
 ## 11. Licences (summary)
 
-- **"Vir: ARSO"** attribution for ARSO data.
-- **CC BY 4.0** for EEA, Eurostat, SiStat/OPSI, Copernicus, ECMWF open data and energy-charts prices.
-- **Open-Meteo**: data CC BY 4.0, but the free API is **non-commercial**. For a licence-clean pipeline, prefer CDS ERA5 for production.
-- **ENTSO-E**: attribution.
-- **EMSC, NASA**: attribution.
-- **E-OBS**: free for research and non-commercial use; cite the E-OBS dataset and ECA&D.
-- **Published datasets**: CC BY 4.0 unless noted. Ashcroft rescued observations are CC BY-NC and excluded. eo-learn EOPatches have no explicit licence.
-- **Police accidents**: open data, attribution "Policija RS".
+Checked 2026-12-19 against the page that states each licence. The source of truth is `PROVENANCE` in each module, rendered with links in [docs/PROVENANCE.md](docs/PROVENANCE.md) (D-021).
+
+- **CC BY 4.0**:
+  - ARSO: monitoring data listed on OPSI as "Priznanje avtorstva", attribution "Vir: ARSO". The ARSO pages themselves state no licence.
+  - SURS/SiStat, police accidents ("Vir: Policija RS"), DRSI traffic counts and the holiday list, all on OPSI.
+  - EEA air quality, Eurostat, the EU Weekly Oil Bulletin.
+  - ERA5 / ERA5-Land and CAMS (Copernicus CDS/ADS), ECMWF open data (plus the ECMWF terms of use).
+  - energy-charts (unless a series says otherwise), EMSC, TOAR-II station metadata.
+  - All Zenodo datasets in §8b and PANGAEA *Land Patch Samples*.
+- **Own free licences, attribution required**:
+  - Copernicus Marine (CMEMS service licence).
+  - EFAS / GloFAS (CEMS-FLOODS licence).
+  - Copernicus Sentinel data (Sentinel legal notice), Copernicus DEM.
+  - NASA MODIS / POWER (open, no restrictions).
+  - Landsat (USGS, public domain).
+  - HydroSHEDS (scientific, educational and commercial use).
+  - GISCO boundaries ("© EuroGeographics for the administrative boundaries").
+- **Non-commercial only**:
+  - **E-OBS** (ECA&D data policy: strictly non-commercial research and education).
+  - The **free Open-Meteo API** (its data are CC BY 4.0). Prefer CDS ERA5 for a licence-clean production pipeline.
+  - Earth Engine downloads ran under a noncommercial Earth Engine project; the data themselves are open.
+- **Share-alike**: OpenHolidays (ODbL 1.0), used only to cross-check the computed calendar.
+- **Permission needed to redistribute**:
+  - ENTSO-E: data on its free re-use list may be re-used without asking; other data need the TSO's permission.
+  - JAO: "Legitimate Use" covers research, and reproduction rights are reserved.
+  - ENTSOG: own terms of use.
+- **No licence stated**: ELES, Borzen, NIB buoy Vida, DEM live pages, goriva.si and the goriva-data repository. NEK's legal notice forbids commercial redistribution. NAP feeds come under the B2B registration terms, with no public licence. We use these for research with attribution; ask the publisher before redistributing.
+- **Excluded**:
+  - Ashcroft et al. rescued observations (CC BY-NC).
+  - eo-learn EOPatches (no explicit licence).

@@ -53,6 +53,7 @@ PROFILES: dict[str, dict[str, list[str]]] = {
             "eles",
             "borzen",
             "entsog",
+            "jao",
             "sistat",
             "eurostat",
             "traffic --what pldp,bikes",
@@ -88,6 +89,8 @@ PROFILES: dict[str, dict[str, list[str]]] = {
         ],
         "cds_cams": ["copernicus_cds --product cams_eu_forecast"],
         "entsoe": ["entsoe"],
+        "entsoe_market": ["entsoe --queries generation_forecast_da,wind_solar_forecast_id,wind_solar_forecast_current,"
+                          "net_position_da,ntc,outages,balancing,reserves"],   # on sentinel: --queries all, daily
         "entsoe_units": ["entsoe --queries gen_units"],   # A73: one request per day, ~4400 requests
         "cdse": ["cdse_stats"],
         "cmems": ["cmems"],
@@ -100,7 +103,7 @@ PROFILES: dict[str, dict[str, list[str]]] = {
         "live": ["arso_live --feeds aq,meteo,hydro", "arso_hydro --mode recent",
                  "eea_aq --datasets 1", "goriva --what history,snapshot", "eles", "borzen", "entsog",
                  "arso_potresi",   # 30-day earthquake feed: our archive exists only if this runs
-                 "nib_buoy --start-year %d" % dt.date.today().year],
+                 "jao", "plants_live", "nib_buoy --start-year %d" % dt.date.today().year],
     },
 }
 log = logging.getLogger(__name__)
