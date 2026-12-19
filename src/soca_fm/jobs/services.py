@@ -76,7 +76,7 @@ SERVICES = [
 COVERED_LANES = {"credentials:entsoe", "credentials:entsoe_market", "credentials:entsoe_units", "credentials:gie",
                  "noauth:ecmwf"}
 # one-off downloads outside the bulk profiles: lane -> commands
-EXTRA_DOWNLOADS = {"noauth:arso_hydro": ["arso_hydro --mode stations --wait-wfs 12"]}
+EXTRA_DOWNLOADS = {"noauth:arso_hydro_stations": ["arso_hydro --mode stations --wait-wfs 12"]}
 
 
 def services(role: str) -> list[Service]:
@@ -108,7 +108,6 @@ def lanes() -> dict[str, list[str]]:
             if key in COVERED_LANES:
                 continue
             left = [" ".join(c.split()) for c in cmds if covering(c) is None and not c.startswith("arso_live ")]
-            left += EXTRA_DOWNLOADS.get(key, [])
             if left:
                 out[key] = left
-    return out
+    return {**out, **EXTRA_DOWNLOADS}
