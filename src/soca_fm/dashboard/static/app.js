@@ -292,6 +292,33 @@ const REM_COLOR = () => ({ limited: theme() === "light" ? "#d97706" : "#fbbf24",
   incomplete: theme() === "light" ? "#d97706" : "#fbbf24", failed: STATUS.Empty, complete: STATUS.Updated,
   finished: STATUS.Updated, "not run": STATUS.Idle });
 let remFilter = "open";
+const remSort = { k: null, asc: true };   // k null: default order (state, then most left)
+const remLabel = (i) => i.state === "complete" ? "up to date" : i.state === "limited" ? (LIMIT_LABEL[i.limit?.kind] || "limited") : i.state;
+const remLane = (i) => (i.lane ? `${i.profile}/${i.lane}` : "");
+const remEta = (i) => i.state === "limited" ? (!i.pid ? "stopped" : i.limit?.resume_at ? "resumes " + hhmm(i.limit.resume_at) : "blocked")
+  : i.state === "waiting" && i.wait?.until ? "next try " + hhmm(i.wait.until)
+  : i.state === "running" || i.state === "queued" ? fmtEta(i.eta_hours) : "—";
+const REM_VALUE = {   // what each column sorts by; null goes last in either direction
+  command: (i) => i.command, lane: (i) => remLane(i) || null, state: remLabel,
+  progress: (i) => { const closed = (i.total || 0) - (i.open || 0); return i.total ? (closed > 0 ? Math.min(1, i.done / closed) : 1) : null; },
+  done: (i) => (i.total ? i.done : null), left: (i) => (i.total ? Math.max(0, i.total - i.done - (i.open || 0)) : null),
+  rate: (i) => (i.rate_per_h != null && (i.pid || i.rate_per_h > 0) ? i.rate_per_h : null),
+  eta: (i) => {   // seconds from now
+    const at = i.state === "limited" ? i.pid && i.limit?.resume_at : i.state === "waiting" ? i.wait?.until : null;
+    return at ? at - Date.now() / 1000 : (i.state === "running" || i.state === "queued") && i.eta_hours != null ? i.eta_hours * 3600 : null;
+  },
+};
+function remMatches(i) {
+  const col = $("#rem-col").value, words = $("#rem-q").value.toLowerCase().split(/\s+/).filter(Boolean);
+  const text = { command: i.command, lane: remLane(i), state: `${remLabel(i)} ${i.state}` };
+  const hay = (col ? text[col] : [text.command, text.lane, text.state, remEta(i), i.error || ""].join(" ")).toLowerCase();
+  return words.every((w) => hay.includes(w));
+}
+function remCompare(a, b) {
+  const x = REM_VALUE[remSort.k](a), y = REM_VALUE[remSort.k](b);
+  if (x == null || y == null) return (x == null) - (y == null);
+  return (typeof x === "number" ? x - y : x.localeCompare(y, undefined, { numeric: true })) * (remSort.asc ? 1 : -1);
+}
 const fmtEta = (h) => (h == null ? "—" : h < 1 ? Math.max(1, Math.round(h * 60)) + " min" : h < 48 ? h.toFixed(1) + " h" : Math.round(h / 24) + " d");
 
 function remaining(pr) {
@@ -316,11 +343,21 @@ function remaining(pr) {
     f.append(b);
   });
   const order = (i) => REM_STATES.indexOf(i.state);
-  const rows = (remFilter === "open" ? open : remFilter === "all" ? items : items.filter((i) => i.state === remFilter))
-    .slice().sort((a, b) => order(a) - order(b) || ((b.total || 0) - (b.done || 0)) - ((a.total || 0) - (a.done || 0)));
+  const shown = (remFilter === "open" ? open : remFilter === "all" ? items : items.filter((i) => i.state === remFilter));
+  const searching = $("#rem-q").value.trim() !== "";
+  const rows = shown.filter(remMatches).sort((a, b) => (remSort.k && remCompare(a, b)) || order(a) - order(b) || ((b.total || 0) - (b.done || 0)) - ((a.total || 0) - (a.done || 0)));
+  $("#rem-n").textContent = searching ? `${rows.length} of ${shown.length}` : "";
+  document.querySelectorAll("#tbl-rem th[data-k]").forEach((th) => {
+    const on = th.dataset.k === remSort.k;
+    th.classList.toggle("sorted", on); th.classList.toggle("asc", on && remSort.asc);
+    th.setAttribute("aria-sort", on ? (remSort.asc ? "ascending" : "descending") : "none");
+  });
   const tb = $("#tbl-rem tbody"); tb.textContent = "";
   const colors = REM_COLOR();
-  if (!rows.length) { const tr = tb.insertRow(); const c = tr.insertCell(); c.colSpan = 9; c.className = "empty"; c.textContent = "Nothing open — every planned chunk is on disk."; }
+  if (!rows.length) { const tr = tb.insertRow(); const c = tr.insertCell(); c.colSpan = 9; c.className = "empty"; 
+    const inAll = searching ? items.filter(remMatches).length : 0;
+    c.textContent = !searching ? "Nothing open — every planned chunk is on disk."
+      : inAll ? `No match here; ${inAll} under “All”.` : "No download matches this search."; }
   rows.forEach((i) => {
     const tr = tb.insertRow(); tr.className = "item" + (expanded.has(i.command) ? " expanded" : "");
     tr.title = "Click for details";
@@ -330,8 +367,8 @@ function remaining(pr) {
     const c0 = tr.insertCell(); c0.className = "cmd";
     i.command.split(/(?<=,)/).forEach((part) => c0.append(part, document.createElement("wbr")));   // long lists wrap at commas
     if (i.error) c0.append(el("small", {}, i.error));
-    tr.insertCell().textContent = i.lane ? `${i.profile}/${i.lane}` : "—";
-    const stLabel = i.state === "complete" ? "up to date" : i.state === "limited" ? (LIMIT_LABEL[i.limit?.kind] || "limited") : i.state;
+    tr.insertCell().textContent = remLane(i) || "—";
+    const stLabel = remLabel(i);
     const severe = i.state === "limited" && ["server", "auth"].includes(i.limit?.kind);
     tr.insertCell().appendChild(pill(stLabel, severe ? STATUS.Empty : (colors[i.state] || STATUS.Idle)));
     const cp = tr.insertCell();
@@ -348,9 +385,7 @@ function remaining(pr) {
     num(i.total ? `${fmtInt(i.done)} / ${fmtInt(i.total)}` : "—");
     num(i.total ? fmtInt(Math.max(0, i.total - i.done - opn)) : "—");
     num(i.rate_per_h != null && (i.pid || i.rate_per_h > 0) ? i.rate_per_h.toFixed(1) + "/h" : "—");
-    num(i.state === "limited" ? (!i.pid ? "stopped" : i.limit?.resume_at ? "resumes " + hhmm(i.limit.resume_at) : "blocked")
-        : i.state === "waiting" && i.wait?.until ? "next try " + hhmm(i.wait.until)
-        : i.state === "running" || i.state === "queued" ? fmtEta(i.eta_hours) : "—");
+    num(remEta(i));
     tr.insertCell().textContent = "›";
     if (expanded.has(i.command)) tb.append(detailRow(i));
   });
@@ -459,6 +494,16 @@ async function load() {
   }
 }
 
+const redrawRem = () => state && remaining(state.s.progress);
+$("#rem-q").addEventListener("input", redrawRem);
+$("#rem-col").addEventListener("change", redrawRem);
+document.querySelectorAll("#tbl-rem th[data-k]").forEach((th) => th.addEventListener("click", () => {
+  const k = th.dataset.k, first = !["done", "left", "rate"].includes(k);   // amounts start with the largest
+  if (remSort.k !== k) Object.assign(remSort, { k, asc: first });
+  else if (remSort.asc === first) remSort.asc = !first;
+  else remSort.k = null;                                                  // third click: default order
+  redrawRem();
+}));
 document.querySelectorAll("#tbl-sources th").forEach((th) => th.addEventListener("click", () => {
   if (sortKey === th.dataset.k) sortAsc = !sortAsc; else { sortKey = th.dataset.k; sortAsc = false; }
   if (state) sourcesTable(enrich(state.s));
