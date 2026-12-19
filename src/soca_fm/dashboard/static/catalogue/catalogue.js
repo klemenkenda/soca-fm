@@ -24,6 +24,12 @@ function fmtShort(n) {
   if (a >= 1e4) return (n / 1e3).toFixed(0) + " k";
   return fmtInt(n);
 }
+// row counts: three decimals, so growth between scans is visible
+function fmtRows(n) {
+  if (n == null) return "—";
+  const [d, u] = n >= 1e9 ? [1e9, " B"] : n >= 1e6 ? [1e6, " M"] : n >= 1e3 ? [1e3, " k"] : [1, ""];
+  return d === 1 ? String(Math.round(n)) : (n / d).toFixed(3) + u;
+}
 function fmtBytes(b) {
   if (b == null) return "—";
   const u = ["B", "kB", "MB", "GB", "TB"]; let i = 0;
@@ -99,7 +105,7 @@ function renderAll() {
   const tiles = [
     ["Sources", fmtInt(sources.length), `${withData.length} with data`],
     ["Time series", fmtShort(totals.series), "distinct series"],
-    ["Rows", fmtShort(totals.rows), "observations stored"],
+    ["Rows", fmtRows(totals.rows), "observations stored"],
     ["On disk", fmtBytes(totals.size_bytes), `${fmtInt(totals.files)} files`],
     ["Earliest data", firsts[0] ? firsts[0].slice(0, 4) : "—", firsts[0] ? `from ${firsts[0]}` : ""],
     ["Profiled", `${profiled}/${withData.length}`, "sources with analysis"],
@@ -342,7 +348,7 @@ function drawSourceTable() {
       licenceCell(s.provenance),
       el("td", { class: "nowrap" }, el("i", { class: "catdot", style: `background:${catColor(s.category)}` }), s.category, el("span", { class: "d" }, s.domain || "")),
       el("td", { class: "small", title: (s.semantic?.settings || []).join(", ") }, semText(s) || "—"),
-      el("td", { class: "num" }, fmtInt(s.series)), el("td", { class: "num" }, fmtShort(s.rows)),
+      el("td", { class: "num" }, fmtInt(s.series)), el("td", { class: "num" }, fmtRows(s.rows)),
       el("td", { class: "num" }, fmtBytes(s.size_bytes)),
       el("td", { class: "date" }, s.first ? `${s.first} → ${s.last}` : "—"),
       el("td", {}, s.profile?.freq || "—"),
@@ -418,7 +424,7 @@ function renderSource() {
       d.module ? el("span", { class: "pill" }, `module: soca_fm.ingest.${d.module}`) : null));
   const tiles = [
     ["Series", fmtInt(d.series ?? p?.series), `${fmtInt(d.n_meta)} described in metadata`],
-    ["Rows", fmtShort(d.rows ?? p?.rows), "observations"],
+    ["Rows", fmtRows(d.rows ?? p?.rows), "observations"],
     ["On disk", fmtBytes(d.size_bytes), `${fmtInt(d.files)} files`],
     ["Coverage", d.first ? `${d.first.slice(0, 4)}–${d.last.slice(0, 4)}` : "—", d.first ? `${d.first} → ${d.last}` : ""],
     ["Typical step", p?.freq_counts?.[0]?.[0] || "—", p ? `${p.freq_counts.length} step types` : "no profile yet"],
@@ -464,7 +470,7 @@ function renderProfile(p) {
 
   const lowComp = Math.round((p.completeness_hist.counts.slice(0, 5).reduce((a, b) => a + b, 0)));
   $("#q-tiles").replaceChildren(...[
-    [pct(p.missing_rows / Math.max(1, p.rows)), `missing values (${fmtShort(p.missing_rows)} rows)`],
+    [pct(p.missing_rows / Math.max(1, p.rows)), `missing values (${fmtRows(p.missing_rows)} rows)`],
     [fmtInt(p.duplicate_timestamps), "duplicate timestamps"],
     [fmtInt(p.constant_series), "constant series"],
     ...(p.out_of_range_rows != null ? [[fmtShort(p.out_of_range_rows), `readings outside the plausible range (${fmtInt(p.out_of_range_series)} series)`]] : []),
@@ -536,7 +542,7 @@ function renderVariables(p) {
       el("td", { class: "id" }, v.variable),
       el("td", {}, v.long_name || "—", el("span", { class: "d" }, [v.quantity, v.setting, v.outdoor === "yes" ? "outdoor" : v.outdoor === "no" ? "indoor" : "", v.kind].filter(Boolean).join(" · "))),
       el("td", {}, v.unit || "—"), el("td", { class: "nowrap num" }, rangeText(v)),
-      el("td", { class: "num" }, fmtInt(v.series)), el("td", { class: "num" }, fmtShort(v.rows)), outCell(v.n_out, v.rows),
+      el("td", { class: "num" }, fmtInt(v.series)), el("td", { class: "num" }, fmtRows(v.rows)), outCell(v.n_out, v.rows),
       el("td", { class: "num" + (v.min_bad ? " bad" : "") }, fmtNum(v.min)), el("td", { class: "num" }, fmtNum(q.p1)), el("td", { class: "num" }, fmtNum(q.p50)),
       el("td", { class: "num" }, fmtNum(v.mean)), el("td", { class: "num" }, fmtNum(q.p99)), el("td", { class: "num" + (v.max_bad ? " bad" : "") }, fmtNum(v.max)),
       el("td", {}, v.hist ? spark(v) : "—"));

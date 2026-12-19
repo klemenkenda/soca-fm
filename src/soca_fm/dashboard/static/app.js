@@ -28,6 +28,12 @@ function fmtShort(n) {
   if (a >= 1e3) return (n / 1e3).toFixed(a >= 1e4 ? 0 : 1) + " k";
   return String(Math.round(n));
 }
+// row counts: three decimals, so growth between scans is visible
+function fmtRows(n) {
+  if (n == null) return "—";
+  const [d, u] = n >= 1e9 ? [1e9, " B"] : n >= 1e6 ? [1e6, " M"] : n >= 1e3 ? [1e3, " k"] : [1, ""];
+  return d === 1 ? String(Math.round(n)) : (n / d).toFixed(3) + u;
+}
 function fmtBytes(b) {
   if (b == null) return "—";
   const u = ["B", "kB", "MB", "GB", "TB"];
@@ -165,7 +171,7 @@ function coverage(container, rows) {
     const rect = el("svg:rect", { x: x(+r.a), y, height: bh, rx: 4, width: Math.max(3, x(+r.b) - x(+r.a)), class: "mark" });
     rect.style.fill = domainColor[r.domain || "other"]; rect.style.color = domainColor[r.domain || "other"];
     rect.style.fillOpacity = 0.9;
-    rect.addEventListener("pointermove", (ev) => showTip(ev, r.source, [`${r.first} → ${r.last}`, `${fmtInt(r.series)} series · ${fmtShort(r.rows)} rows`]));
+    rect.addEventListener("pointermove", (ev) => showTip(ev, r.source, [`${r.first} → ${r.last}`, `${fmtInt(r.series)} series · ${fmtRows(r.rows)} rows`]));
     rect.addEventListener("pointerleave", hideTip);
     svg.appendChild(rect);
   });
@@ -176,7 +182,7 @@ function growth(container, hist) {
   const pts = hist.map((h) => ({ t: new Date(h.t), v: h.rows })).filter((p) => !isNaN(p.t));
   if (pts.length < 2) {
     return container.appendChild(el("p", { class: "empty" },
-      pts.length ? `One scan so far (${fmtShort(pts[0].v)} rows). The line appears after the next scan.` : "No scans yet."));
+      pts.length ? `One scan so far (${fmtRows(pts[0].v)} rows). The line appears after the next scan.` : "No scans yet."));
   }
   const W = container.clientWidth || 500, H = 220, m = { l: 52, r: 12, t: 10, b: 24 };
   const svg = el("svg:svg", { role: "img", "aria-label": "Total rows over time", viewBox: `0 0 ${W} ${H}`, height: H });
@@ -237,7 +243,7 @@ function sourcesTable(srcs) {
     const rc = td(fmtInt(r.rows), "num");
     if (r.staged_rows) {
       const n = el("small", { class: "staged", title: "Poller snapshots waiting for the daily merge (after midnight UTC); repeated observations are de-duplicated then" },
-                   `incl. ${fmtShort(r.staged_rows)} staged`);
+                   `incl. ${fmtRows(r.staged_rows)} staged`);
       rc.append(n);
     } td(r.first || "—", "date"); td(r.last || "—", "date");
     td(fmtBytes(r.size_bytes), "num"); td(fmtInt(r.files), "num"); td(ago(r.last_write));
@@ -388,7 +394,7 @@ function render(s, hist) {
   const procs = live.processes.filter((p) => p.kind === "download");
   remaining(s.progress);
   const byStatus = (st) => srcs.filter((r) => r.status === st).length;
-  $("#t-rows").textContent = fmtShort(tot?.rows);
+  $("#t-rows").textContent = fmtRows(tot?.rows);
   $("#t-series").textContent = fmtInt(tot?.series);
   $("#t-sources").textContent = fmtInt(tot?.sources);
   $("#t-sources-s").textContent = tot ? `${byStatus("Live")} live · ${byStatus("Downloading")} downloading` : " ";
@@ -401,7 +407,7 @@ function render(s, hist) {
   $("#t-free-s").textContent = "of " + fmtBytes(live.disk.total_bytes);
   if (tot) {
     const lede = $("#lede");
-    lede.replaceChildren("Sentinel holds ", el("b", {}, fmtShort(tot.rows)), " rows in ", el("b", {}, fmtInt(tot.series)),
+    lede.replaceChildren("Sentinel holds ", el("b", {}, fmtRows(tot.rows)), " rows in ", el("b", {}, fmtInt(tot.series)),
       " time series from ", el("b", {}, fmtInt(tot.sources)), " sources (", el("b", {}, fmtBytes(tot.size_bytes)),
       "). ", el("b", {}, fmtInt(nRun)), " download processes are running; ",
       el("b", {}, fmtInt(byStatus("Live"))), " live pollers keep growing the archive.");
@@ -411,7 +417,7 @@ function render(s, hist) {
   $("#updated").textContent = inv ? `LIVE · scanned ${ago(inv.generated)}${s.scanning ? " · rescanning" : ""}` : "LIVE · first scan…";
 
   const withRows = srcs.filter((r) => r.rows > 0).sort((a, b) => b.rows - a.rows);
-  hbar($("#c-rows"), withRows, { value: (r) => r.rows, label: (r) => r.source, log: true,
+  hbar($("#c-rows"), withRows, { value: (r) => r.rows, label: (r) => r.source, log: true, fmt: fmtRows,
     color: (r) => domainColor[r.domain || "other"],
     tipLines: (r) => [`${fmtInt(r.rows)} rows · ${fmtInt(r.series)} series`, `${r.domain || "—"} · ${r.status}`, fmtBytes(r.size_bytes)] });
   $("#legend-domains").replaceChildren(...Object.entries(domainColor).map(([d, c]) => {
