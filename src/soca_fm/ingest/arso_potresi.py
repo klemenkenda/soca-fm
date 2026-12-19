@@ -36,7 +36,8 @@ from urllib.parse import urljoin
 
 import pandas as pd
 
-from .common import get_session, save_frame, save_raw, source_dir, write_series_meta
+from ._arso_net import arso_session as get_session
+from .common import save_frame, save_raw, source_dir, write_series_meta
 
 NAME = "arso_potresi"
 DOMAIN = "geo"

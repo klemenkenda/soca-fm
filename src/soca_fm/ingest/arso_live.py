@@ -33,7 +33,8 @@ import xml.etree.ElementTree as ET
 
 import pandas as pd
 
-from .common import get_session, record_retrieval, save_frame, save_raw, source_dir, write_series_meta
+from ._arso_net import arso_session
+from .common import record_retrieval, save_frame, save_raw, source_dir, write_series_meta
 
 NAME = "arso_live"
 DOMAIN = "aq"
@@ -217,7 +218,7 @@ def compact(before: dt.date) -> None:
 
 
 def run(args):
-    sess = get_session()
+    sess = arso_session()
     feeds = [f.strip() for f in args.feeds.split(",") if f.strip()]
     if not args.loop:
         for feed in feeds:

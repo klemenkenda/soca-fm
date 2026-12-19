@@ -30,8 +30,8 @@ stations Station table: coords and flood thresholds of active stations from
          Also writes the coordinates into existing series metadata.
 
 Times on AMP pages are taken as CET (UTC+1, ARSO convention 'datum_cet').
-Politeness: --pause seconds (default 15) after every response, station-list lookups
-included; a run stops after MAX_FAILS consecutive failed stations (rerun to resume).
+Politeness: every request passes the gate shared by all ARSO jobs (_arso_net: 20 s or
+--pause seconds apart, daily limit, fallback through atena), station-list lookups included; a run stops after MAX_FAILS consecutive failed stations (rerun to resume).
 License: "Vir: ARSO".
 """
 from __future__ import annotations
@@ -45,7 +45,8 @@ import xml.etree.ElementTree as ET
 import pandas as pd
 from bs4 import BeautifulSoup
 
-from .common import (already_done, get_session, mark_empty, save_frame, save_raw,
+from ._arso_net import arso_session
+from .common import (already_done, mark_empty, save_frame, save_raw,
                      write_series_meta)
 
 NAME = "arso_hydro"
@@ -402,8 +403,7 @@ def _station_table(sess, kinds, refresh=False) -> pd.DataFrame:
 
 
 def run(args):
-    sess = get_session(retries=0)   # failures are not retried at once: rerun to resume
-    sess.hooks["response"].append(lambda r, *a, **k: time.sleep(args.pause))
+    sess = arso_session(wait=True, pause=args.pause)   # paces every request; failures: rerun to resume
     kinds = args.kinds.split(",")
     if args.mode == "stations" and args.wait_wfs:
         while True:
@@ -444,7 +444,6 @@ def run(args):
             if fails >= MAX_FAILS:
                 log.error("%d stations failed in a row: stopping, rerun later to resume", fails)
                 break
-            time.sleep(args.pause)   # a dropped connection has no response to pace on
             continue
         if df.empty:
             if args.mode == "archive":   # station listed but no archived values at all (e.g. 5400)

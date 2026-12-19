@@ -267,6 +267,13 @@ def _push_request(entry: dict) -> None:
         del lst[: len(lst) - _MAX_PENDING // 2]
 
 
+def annotate_request(**kw) -> None:
+    """Add fields to this thread's latest captured request (e.g. the proxy it went through)."""
+    lst = getattr(_pending, "reqs", None)
+    if lst:
+        lst[-1].update(kw)
+
+
 def note_request(entry: dict | str) -> None:
     """Remember a request made in this thread; the next record written from this
     thread lists it. HTTP through ``get_session()`` is captured automatically; call

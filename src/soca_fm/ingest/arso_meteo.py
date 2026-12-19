@@ -16,7 +16,8 @@ Politeness: one worker by default and a pause of --pause seconds (default 15, so
 most 4 requests a minute) after every response; a failed chunk is retried once, at the
 same pace. After OUTAGE_AFTER consecutive failures the run pauses OUTAGE_PAUSE_MIN
 minutes and sends one request; each further failure doubles the pause, up to
-OUTAGE_PAUSE_MAX_MIN (the backend was down most of 2026-12-18, and ARSO then stopped
+OUTAGE_PAUSE_MAX_MIN. All requests also pass the gate shared by every ARSO job
+(_arso_net: 20 s apart, daily limit, fallback through atena) (the backend was down most of 2026-12-18, and ARSO then stopped
 answering sentinel altogether), rather than walking through every station.
 A station-year with any failed chunk is neither saved nor marked empty, so the next
 run fetches it again: saved years are complete, empty markers mean "no data".
@@ -34,7 +35,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pandas as pd
 
-from .common import (source_dir, already_done, get_session, mark_empty, parse_date,
+from ._arso_net import arso_session
+from .common import (source_dir, already_done, mark_empty, parse_date,
                      save_frame, write_series_meta, yesterday)
 
 NAME = "arso_meteo"
@@ -132,9 +134,8 @@ def station_ids_cached(d1: dt.date, d2: dt.date, types: str, dataset: str = "*")
     f = _station_cache(d1, d2, types)
     if not f.exists() or time.time() - f.stat().st_mtime > 86400:
         def refresh():
-            import requests
             try:
-                stations(requests.Session(), d1, d2, types, timeout=60)
+                stations(arso_session(), d1, d2, types, timeout=60)
             except Exception as e:
                 log.debug("station list refresh failed: %s", e)
         threading.Thread(target=refresh, daemon=True).start()
@@ -237,7 +238,7 @@ def run(args):
     types = args.station_types or types
     chunk = args.chunk_days or chunk
     start, end = parse_date(args.start or dstart), parse_date(args.end, yesterday())
-    sess = get_session(retries=0)   # urllib3's own retries would bypass the pacer
+    sess = arso_session(wait=True, pause=args.pause)   # shared gate, atena fallback, daily limit
     lim = Pacer(args.pause)
     wait = OUTAGE_PAUSE_MIN
 
