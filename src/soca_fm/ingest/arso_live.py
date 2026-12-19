@@ -163,6 +163,9 @@ def parse_hydro(root):
         ts = _cet(p.findtext("datum_cet") or "")
         if ts is None:
             continue
+        # three high-water thresholds, published for the station's leading quantity only
+        high = {var: [_num(p.findtext(f"{n}_vv_{tag}")) for n in ("prvi", "drugi", "tretji")]
+                for tag, var in (("vodostaj", "water_level_cm"), ("pretok", "discharge_m3s"))}
         for tag, var in HYDRO_VARS.items():
             val = _num(p.findtext(tag))
             if val is not None:
@@ -171,6 +174,8 @@ def parse_hydro(root):
                 meta[sid] = {"series_id": sid, "domain": "hydro", "station_id": sifra,
                              "station_name": p.findtext("merilno_mesto"), "water_body": p.findtext("reka"),
                              "lat": p.get("wgs84_sirina"), "lon": p.get("wgs84_dolzina"), "variable": var}
+                if None not in high.get(var, [None]):
+                    meta[sid]["high_water"] = high[var]
     return pd.DataFrame(rows, columns=["series_id", "timestamp", "value"]), list(meta.values())
 
 

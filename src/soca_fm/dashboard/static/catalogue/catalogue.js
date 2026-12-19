@@ -737,7 +737,7 @@ function drawSeriesChart(box, key, d, meta) {
   box.textContent = "";
   if (!d.t?.length) { box.append(el("p", { class: "empty" }, "No readings in this range.")); return; }
   const axis = { stroke: cssVar("--muted"), grid: { stroke: cssVar("--grid") }, ticks: { stroke: cssVar("--grid") }, font: "11px JetBrains Mono, monospace" };
-  const unit = meta.unit || "";
+  const unit = meta.unit || "", ths = d.series?.thresholds || [];
   const series = [{}, { label: meta.long_name || meta.variable || "value", stroke: cssVar("--seq"), width: 2, points: { show: d.t.length < 120 },
                         value: (u, v) => (v == null ? "—" : `${fmtNum(v)} ${unit}`) }];
   // break the line where readings are missing: a gap > 5× the median spacing gets a null point
@@ -756,7 +756,9 @@ function drawSeriesChart(box, key, d, meta) {
     bands = [{ series: [3, 2], fill: cssVar("--seq-soft") }];
   }
   S.charts[key] = new uPlot({ width: box.clientWidth, height: 260, series, bands, cursor: { drag: { x: true, y: false } },
-    axes: [{ ...axis }, { ...axis, size: 64, values: (u, vals) => vals.map(fmtNum) }], scales: { x: { time: true } }, legend: { live: true } }, data, box);
+    axes: [{ ...axis }, { ...axis, size: 64, values: (u, vals) => vals.map(fmtNum) }], scales: { x: { time: true }, ...(ths.length ? { y: { range: SocaThresholds.range(ths) } } : {}) }, legend: { live: true },
+    plugins: [SocaThresholds.plugin(ths, unit)] }, data, box);
+  const note = SocaThresholds.note(ths, unit); if (note) box.append(note);
   if (d.aggregated) box.append(el("p", { class: "muted small" }, `${fmtInt(d.n)} readings shown as ${fmtDur(d.bucket_s)} means with a min–max band.`));
 }
 

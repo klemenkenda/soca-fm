@@ -311,3 +311,10 @@ footer { position: relative; z-index: 1; text-align: center; color: var(--dim); 
 .appnav a:hover { color: var(--fg); text-decoration: none; }
 .appnav a.active { color: #fff; background: linear-gradient(135deg, rgba(139,92,246,.9), rgba(34,211,238,.75)); }
 
+
+/* thresholds: the notes under charts (colours as in thresholds.js) */
+:root { --th-warning: #fbbf24; --th-alarm: #fb7185; }
+:root[data-theme="light"] { --th-warning: #b45309; --th-alarm: #be123c; }
+.th-note { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 8px 4px 6px; font-size: 11.5px; line-height: 1.5; color: var(--muted); }
+.th-note .th-warning { color: var(--th-warning); } .th-note .th-alarm { color: var(--th-alarm); }
+.th-note a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }

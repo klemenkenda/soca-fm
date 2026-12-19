@@ -189,6 +189,15 @@ Each image is reduced to the mean and the number of valid pixels per zone, at na
 - **Ranges allow known noise:** small negative gas concentrations (to −5 µg/m³) are instrument noise near zero, and tiny ERA5 negatives are numerical; neither is an error.
 - First check (store, 2026-12-18): 120,158 series described, all except `eles` (7). Largest share outside the range: EEA −9999/9999 codes, ARSO −999/999 in wind, humidity and pressure, and the hourly ARSO groundwater series. The last carry negative values under `gw_level_m_asl`, probably depth below the surface; this is a downloader issue to fix.
 
+### Warning and alarm thresholds (2026-12-19)
+
+- **Second flat table**, `src/soca_fm/thresholds.csv`, read by `thresholds.py`: value, averaging period, level (limit / warning / alarm), how many periods in a row, legal basis and link. Export: `data/semantic/thresholds.parquet`.
+- **Air:** Directive (EU) 2024/2881, Annex I (information threshold = warning, alert threshold = alarm; limits and the ozone target are only drawn). Numbers read from the adopted text (PE-CONS 88/1/24 REV 1). Transposition was due 2026-12-11. We found no amended Slovenian decree; the decree of 2011 has a higher NO2 alarm (400 instead of 200 µg/m³) and no PM alarm. ARSO already warns at 50 µg/m³ PM2.5 (press, December 2026).
+- **Radiation:** 250 and 500 nSv/h, the `WarningThreshold` and `AlarmThreshold` that URSJV's site returns for all 73 dose-rate meters. Operational levels, not limits in law. URSJV's network alarm needs three stations at once; we mark single stations.
+- **Rivers, lakes, sea:** the three high-water thresholds ARSO publishes per station for its leading quantity, stored as `high_water` in `series.jsonl`. Showing the first two as warning and the third as alarm is our choice, not ARSO's.
+- **A value is compared only with thresholds of its own averaging period.** Hourly PM is judged by the mean of its last 24 h (at least 18 hours), an approximation of the calendar-day mean in the law. The directive's condition on the area a station represents (100 km²) is not checked.
+- **Only official measurements raise warnings**, and only recent ones (hydro 6 h, hourly air 12 h, daily air 56 h, radiation 36 h). Models and citizen sensors just show the lines.
+
 ## D-021: Provenance of every source and every file (2026-12-19)
 
 **Context.** Sources were described in this log, in DATA-CATALOGUE.md and in module docstrings, but nothing recorded when a file was fetched, with which request, by which code, or which version of a published dataset it is. The metadata of the published datasets went to `raw/published/datasets.jsonl`, which parallel lanes overwrote: on sentinel 3 of 15 records survived. The licence summary was loose (e.g. "Copernicus: CC BY 4.0", while CMEMS and the CEMS flood products have their own licences).

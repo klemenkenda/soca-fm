@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from .. import semantics
+from .. import semantics, thresholds
 from ..ingest.common import DATA_DIR
 
 RAW = DATA_DIR / "raw"
@@ -67,6 +67,7 @@ class SensorIndex:
         self.lock = threading.Lock()
         self.sites: dict[str, dict] = {}
         self.series: dict[str, dict] = {}   # series_id -> meta (+ site id)
+        self.warn_lock = threading.Lock()
         self._sig = None
         self._zones = None
         from .series_store import Store
@@ -83,6 +84,7 @@ class SensorIndex:
                 pass
         # edits to the semantic table rebuild the index too (not a source: it has no series.jsonl)
         sig.append(("_semantics", 0, semantics.TABLE.stat().st_mtime))
+        sig.append(("_thresholds", 0, thresholds.TABLE.stat().st_mtime))
         return tuple(sig)
 
     def refresh(self) -> None:
@@ -93,9 +95,11 @@ class SensorIndex:
             if sig == self._sig:
                 return
             t0 = time.time()
+            th_rows = thresholds.rows()
             if self._zones is None:
                 self._zones = _zone_coords()
             sites, series = {}, {}
+            high_water = {}             # (site, variable) -> ARSO's three high-water thresholds
             for src, _, _ in sig:
                 path = RAW / src / "series.jsonl"
                 try:
@@ -153,6 +157,16 @@ class SensorIndex:
                                    "statistic": m.get("statistic") or "",
                                    **{k: sem[k] for k in ("long_name", "quantity", "setting", "outdoor", "kind",
                                                           "valid_min", "valid_max")}}
+                    if m.get("high_water"):
+                        high_water[(site_id, var)] = m["high_water"]
+                    if (src, var) in th_rows:
+                        series[sid]["thresholds"] = (src, var, m)      # resolved below
+            # the live feed's high-water thresholds hold for the station's archive series as well
+            for v in series.values():
+                if "thresholds" in v:
+                    src, var, m = v["thresholds"]
+                    hw = m.get("high_water") or high_water.get((v["site"], var))
+                    v["thresholds"] = thresholds.lookup(src, var, {**m, "high_water": hw})
             # one site per physical station when sources use different codes (match by place, ~500 m):
             # ARSO live meteo (text codes) -> meteo archive; EEA air quality (EoI codes) -> ARSO live AQ
             for frm, dom, into in (("arso_live", "meteo", "arso_meteo"), ("eea_aq", "aq", "arso_live")):
@@ -236,6 +250,50 @@ class SensorIndex:
                                           "leaves", "n", "approx")},
                  "last": int(last[s["id"]]) if s["id"] in last else None}
                 for s in self.sites.values()]
+
+    def warnings(self) -> dict:
+        """Series above a warning or alarm threshold now, per site. Cached for two minutes."""
+        self.refresh()
+        with self.warn_lock:
+            hit = getattr(self, "_warn", None)
+            if hit and time.time() - hit[0] < 120 and hit[1] is self.series:
+                return hit[2]
+            series = self.series
+            now = pd.Timestamp.now(tz="UTC")
+            start = now - pd.Timedelta(days=5)      # three daily values, published a day or two late
+            by_src: dict[str, set] = {}
+            for sid, v in series.items():
+                if any(t["alerts"] for t in v.get("thresholds") or ()):
+                    by_src.setdefault(v["source"], set()).add(sid)
+            sites: dict[str, dict] = {}
+            fresh = 0
+            for src, ids in by_src.items():
+                files = [p for p, c in self.store.delta(src, self._files(src, ids))
+                         if c[4] is None or pd.Timestamp(c[4]).tz_localize(None) >= start.tz_localize(None)]
+                frames = [self._read(files, ids, start)]
+                for sid in ids:
+                    inf = self.store.info(src, sid)
+                    if inf and inf[1] is not None and inf[1] >= start:
+                        frames.insert(0, self.store.read(src, sid, start))   # delta last: wins duplicates
+                df = pd.concat([f for f in frames if f is not None and len(f)] or frames[-1:], ignore_index=True)
+                for sid, g in df.groupby("series_id"):
+                    v = series[sid]
+                    g = g[g["value"].map(lambda x: semantics.check(x, v))]
+                    if len(g) and now - g["timestamp"].max() <= pd.Timedelta(hours=thresholds.DAILY_AGE_H):
+                        fresh += 1
+                    r = thresholds.evaluate(g, v["thresholds"], now)
+                    if not r:
+                        continue
+                    s = sites.setdefault(v["site"], {"level": "warning", "name": self.sites[v["site"]]["name"], "items": []})
+                    s["items"].append({"series": sid, "long_name": v["long_name"], "unit": v["unit"], "source": src, **r})
+                    if r["level"] == "alarm":
+                        s["level"] = "alarm"
+            for s in sites.values():
+                s["items"].sort(key=lambda r: (-thresholds.RANK[r["level"]], -r["value"] / r["threshold"]))
+            res = {"generated": now.isoformat(), "sites": sites, "fresh": fresh,
+                   "series": sum(len(i) for i in by_src.values())}
+            self._warn = (time.time(), series, res)
+            return res
 
     # ------------------------------------------------------------------ readings
     def _files(self, source: str, ids: set[str]) -> list[tuple[str, tuple]]:

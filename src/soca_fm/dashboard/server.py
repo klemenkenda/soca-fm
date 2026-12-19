@@ -98,6 +98,8 @@ class Handler(BaseHTTPRequestHandler):
                 elif what == "site":
                     r = State.sensors.site(q.get("id", ""))
                     self._json(r) if r else self._json({"error": "unknown site"}, 404)
+                elif what == "warnings":  # sites above a warning or alarm threshold now
+                    self._json(State.sensors.warnings())
                 elif what == "outline":   # border + rounded bands for the fading veil
                     from ..ingest.geo import outline_bands
                     State.outline = State.outline if getattr(State, "outline", None) else outline_bands()
