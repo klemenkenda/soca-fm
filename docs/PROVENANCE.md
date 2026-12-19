@@ -1,6 +1,6 @@
 # SOČA-FM data provenance
 
-*Generated 2026-12-19 12:54 UTC by `python -m soca_fm.ingest provenance --report` from `D:\Users\Klemen\soca-fm\data` on sentinel. Do not edit by hand: change the `PROVENANCE` dict in the source module (see D-021) and regenerate.*
+*Generated 2026-12-19 18:57 UTC by `python -m soca_fm.ingest provenance --report` from `D:\Users\Klemen\soca-fm\data` on sentinel. Do not edit by hand: change the `PROVENANCE` dict in the source module (see D-021) and regenerate.*
 
 **How to read the retrieval columns.** Times are UTC. *recorded*: from retrieval records written while downloading (request times, code commit, SHA-256). *reconstructed*: the files were written by code that predates retrieval records (D-021); first/last are the earliest creation and latest modification time of the source's files on the download host, and each file has a SHA-256 and MD5 in `data/provenance/<source>/backfill-<host>.jsonl`. Exact requests for those files follow from the module code at the time and the logs in `data/logs`.
 
@@ -9,20 +9,21 @@
 | Source | Publisher | Licence | First retrieved | Last retrieved | Files | Basis | Watch |
 |---|---|---|---|---|---:|---|---|
 | [arso_hydro](#arso_hydro) | Agencija Republike Slovenije za okolje | [CC BY 4.0](https://podatki.gov.si/dataset/hidroloski-monitoring-podzemnih-voda-meritve-gladine-podzemne-vode) | 2026-12-18 01:24 | 2026-12-18 16:09 | 1,550 | reconstructed |  |
-| [arso_live](#arso_live) | Agencija Republike Slovenije za okolje | [CC BY 4.0](https://podatki.gov.si/dataset/podatki-o-meritvah-na-samodejnih-meteoroloskih-postajah) | 2026-12-18 01:48 | 2026-12-19 11:16 | 102 | reconstructed |  |
-| [arso_meteo](#arso_meteo) | Agencija Republike Slovenije za okolje | [CC BY 4.0](https://podatki.gov.si/dataset/podatki-o-meritvah-na-samodejnih-meteoroloskih-postajah) | 2026-12-18 01:23 | 2026-12-19 08:45 | 5,665 | reconstructed |  |
-| [arso_potresi](#arso_potresi) | Agencija Republike Slovenije za okolje | [not stated (feed); ARSO data on OPSI: CC BY 4.0](https://podatki.gov.si/dataset/drzavna-mreza-potresnih-opazovalnic) | 2026-12-19 11:04 | 2026-12-19 11:37 | 7 | reconstructed + recorded | ⚠ [see below](#licence-conditions-to-watch) |
+| [arso_live](#arso_live) | Agencija Republike Slovenije za okolje | [CC BY 4.0](https://podatki.gov.si/dataset/podatki-o-meritvah-na-samodejnih-meteoroloskih-postajah) | 2026-12-18 01:48 | 2026-12-19 18:51 | 168 | reconstructed + recorded |  |
+| [arso_meteo](#arso_meteo) | Agencija Republike Slovenije za okolje | [CC BY 4.0](https://podatki.gov.si/dataset/podatki-o-meritvah-na-samodejnih-meteoroloskih-postajah) | 2026-12-18 01:23 | 2026-12-19 18:51 | 5,712 | reconstructed + recorded |  |
+| [arso_potresi](#arso_potresi) | Agencija Republike Slovenije za okolje | [not stated (feed); ARSO data on OPSI: CC BY 4.0](https://podatki.gov.si/dataset/drzavna-mreza-potresnih-opazovalnic) | 2026-12-19 11:04 | 2026-12-19 13:00 | 9 | reconstructed + recorded | ⚠ [see below](#licence-conditions-to-watch) |
 | [borzen](#borzen) | Borzen, d.o.o. | [not stated by the publisher](https://ot.borzen.si/Domov/Podatki-trga) | 2026-12-18 16:20 | 2026-12-19 04:20 | 22 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
 | [calendar](#calendar) | Ministrstvo za javno upravo | [CC BY 4.0](https://podatki.gov.si/dataset/seznam-praznikov-in-dela-prostih-dni-v-republiki-sloveniji) | 2026-12-18 01:23 | 2026-12-18 01:23 | 4 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
 | [cdse_stats](#cdse_stats) | Copernicus Data Space Ecosystem | [Copernicus Sentinel terms](https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice) | 2026-12-18 10:52 | 2026-12-18 11:13 | 121 | reconstructed |  |
 | [cmems](#cmems) | Copernicus Marine Service | [Copernicus Marine licence](https://marine.copernicus.eu/user-corner/service-commitments-and-licence) | 2026-12-18 14:58 | 2026-12-18 15:11 | 357 | reconstructed |  |
-| [copernicus_cds](#copernicus_cds) | Copernicus Climate Change Service | [CC BY 4.0; CEMS-FLOODS licence](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land-timeseries) | 2026-12-18 10:46 | 2026-12-19 02:01 | 351 | reconstructed |  |
+| [copernicus_cds](#copernicus_cds) | Copernicus Climate Change Service | [CC BY 4.0; CEMS-FLOODS licence](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land-timeseries) | 2026-12-18 10:46 | 2026-12-19 18:55 | 382 | reconstructed + recorded |  |
 | [ecmwf_opendata](#ecmwf_opendata) | European Centre for Medium-Range Weather Forecasts | [CC BY 4.0](https://www.ecmwf.int/en/terms-use) | 2026-12-18 01:24 | 2026-12-19 05:05 | 1,439 | reconstructed |  |
 | [eea_aq](#eea_aq) | European Environment Agency | [CC BY 4.0](https://www.eea.europa.eu/en/legal-notice) | 2026-12-18 01:24 | 2026-12-18 13:57 | 550 | reconstructed |  |
-| [eles](#eles) | ELES, d.o.o. | [not stated by the publisher](https://www.eles.si/prevzem-in-proizvodnja) | 2026-12-18 16:01 | 2026-12-19 10:16 | 15 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
+| [elektro_ljubljana](#elektro_ljubljana) | Elektro Ljubljana, d.d. | [published as open data on podatki.gov.si](https://podatki.gov.si/dataset/a5618ff9-429b-44c8-8a31-b439437ca7b4) | 2026-12-19 13:24 | 2026-12-19 13:24 | 2 | recorded | ⚠ [see below](#licence-conditions-to-watch) |
+| [eles](#eles) | ELES, d.o.o. | [not stated by the publisher](https://www.eles.si/prevzem-in-proizvodnja) | 2026-12-18 16:01 | 2026-12-19 13:24 | 20 | reconstructed + recorded | ⚠ [see below](#licence-conditions-to-watch) |
 | [eles_slovenija](#eles_slovenija) | ELES, d.o.o. | [not stated by the publisher](https://www.eles.si/podatki-slovenija) | 2026-12-19 12:54 | 2026-12-19 13:01 | 97 | recorded | ⚠ [see below](#licence-conditions-to-watch) |
 | [energy_charts](#energy_charts) | Fraunhofer Institute for Solar Energy Systems ISE | [CC BY 4.0](https://api.energy-charts.info/) | 2026-12-18 01:23 | 2026-12-18 02:35 | 424 | reconstructed |  |
-| [entsoe](#entsoe) | ENTSO-E | [ENTSO-E Transparency Platform terms](https://www.entsoe.eu/news/2019/02/01/tsos-increase-number-of-open-data-available-through-entso-e-s-transparency-platform/) | 2026-12-18 11:31 | 2026-12-19 11:17 | 467 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
+| [entsoe](#entsoe) | ENTSO-E | [ENTSO-E Transparency Platform terms](https://www.entsoe.eu/news/2019/02/01/tsos-increase-number-of-open-data-available-through-entso-e-s-transparency-platform/) | 2026-12-18 11:31 | 2026-12-19 18:55 | 629 | reconstructed + recorded | ⚠ [see below](#licence-conditions-to-watch) |
 | [entsog](#entsog) | ENTSOG | [ENTSOG terms of use](https://transparency.entsog.eu/pdf/Terms_and_Conditions_of_Use.pdf) | 2026-12-18 16:32 | 2026-12-18 16:32 | 7 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
 | [eo_sites](#eo_sites) | Google Earth Engine | [Copernicus Sentinel terms; USGS public domain; CC BY 4.0](https://earthengine.google.com/terms/) | 2026-12-18 22:38 | 2026-12-19 04:41 | 430 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
 | [eobs](#eobs) | Copernicus Climate Change Service | [ECA&D policy, non-commercial](https://www.ecad.eu/download/ensembles/download.php) | 2026-12-18 01:50 | 2026-12-18 02:25 | 17 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
@@ -31,19 +32,23 @@
 | [gie](#gie) | Gas Infrastructure Europe | [GIE API data usage: data can be used or repackaged in any way, naming GIE as the source is mandatory](https://agsi.gie.eu/account) | 2026-12-19 11:47 | 2026-12-19 11:49 | 16 | recorded | ⚠ [see below](#licence-conditions-to-watch) |
 | [goriva](#goriva) | goriva.si | [not stated (prices); CC BY 4.0 (Oil Bulletin)](https://commission.europa.eu/legal-notice_en) | 2026-12-18 15:03 | 2026-12-18 15:20 | 14 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
 | [jao](#jao) | JAO, Joint Allocation Office S.A. | [JAO terms of use](https://www.jao.eu/terms-conditions) | 2026-12-19 11:11 | 2026-12-19 11:25 | 52 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
+| [lightning](#lightning) | EUMETSAT | [CC BY 4.0](https://user.eumetsat.int/resources/user-guides/data-registration-and-licensing) | 2026-12-19 18:22 | 2026-12-19 18:52 | 6 | recorded |  |
 | [modis_ornl](#modis_ornl) | ORNL DAAC | [NASA open data](https://www.earthdata.nasa.gov/engage/open-data-services-software-policies/data-use-guidance) | 2026-12-18 02:03 | 2026-12-18 02:03 | 1 | reconstructed |  |
-| [nap](#nap) | NAP, Nacionalna točka dostopa | [NAP B2B terms](https://www.nap.si/en) | 2026-12-18 11:37 | 2026-12-19 11:23 | 1,704 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
-| [nasa_power](#nasa_power) | NASA Langley Research Center, POWER project | [NASA open data](https://power.larc.nasa.gov/docs/referencing/) | 2026-12-18 01:27 | 2026-12-18 01:29 | 33 | reconstructed |  |
+| [nap](#nap) | NAP, Nacionalna točka dostopa | [NAP B2B terms](https://www.nap.si/en) | 2026-12-18 11:37 | 2026-12-19 18:45 | 1,851 | reconstructed + recorded | ⚠ [see below](#licence-conditions-to-watch) |
+| [nasa_power](#nasa_power) | NASA Langley Research Center, POWER project | [NASA open data](https://power.larc.nasa.gov/docs/referencing/) | 2026-12-18 01:27 | 2026-12-19 17:46 | 65 | reconstructed + recorded |  |
 | [nib_buoy](#nib_buoy) | Nacionalni inštitut za biologijo | [not stated by the publisher](https://www.nib.si/mbp/en/oceanographic-data-and-measurements/buoy-2) | 2026-12-18 15:53 | 2026-12-18 16:08 | 226 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
 | [open_meteo](#open_meteo) | Open-Meteo | [CC BY 4.0 data; free API non-commercial](https://open-meteo.com/en/terms) | 2026-12-18 02:10 | 2026-12-19 08:17 | 373 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
-| [plants_live](#plants_live) | Dravske elektrarne Maribor d.o.o. | [not stated (DEM); NEK legal notice](https://www.nek.si/pravna-obvestila) | 2026-12-19 11:11 | 2026-12-19 11:11 | 3 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
+| [plants_live](#plants_live) | Dravske elektrarne Maribor d.o.o. | [not stated (DEM); NEK legal notice](https://www.nek.si/pravna-obvestila) | 2026-12-19 11:11 | 2026-12-19 18:45 | 3 | reconstructed + recorded | ⚠ [see below](#licence-conditions-to-watch) |
 | [police_accidents](#police_accidents) | Policija | [CC BY 4.0](https://podatki.gov.si/dataset/mnzpprometne-nesrece-od-leta-2009-dalje) | 2026-12-18 01:47 | 2026-12-18 01:47 | 37 | reconstructed |  |
 | [published](#published) | Various authors | [CC BY 4.0 (per dataset)](https://zenodo.org/) | 2026-12-18 01:27 | 2026-12-18 17:07 | 57 | reconstructed |  |
-| [seismic](#seismic) | EMSC | [CC BY 4.0](https://www.seismicportal.eu/fdsn-wsevent.html) | 2026-12-18 02:36 | 2026-12-18 02:36 | 59 | reconstructed |  |
+| [radioaktivnost](#radioaktivnost) | Uprava Republike Slovenije za jedrsko varnost | [not stated by the publisher](https://www.radioaktivnost.si/rvo_public/RVO/BasicInformation) | 2026-12-19 13:24 | 2026-12-19 18:37 | 1,205 | recorded | ⚠ [see below](#licence-conditions-to-watch) |
+| [seismic](#seismic) | EMSC | [CC BY 4.0](https://www.seismicportal.eu/fdsn-wsevent.html) | 2026-12-18 02:36 | 2026-12-19 17:56 | 59 | reconstructed + recorded |  |
+| [sensor_community](#sensor_community) | Sensor.Community and its contributors | [Database Contents License](https://opendatacommons.org/licenses/dbcl/1-0/) | 2026-12-19 13:24 | 2026-12-19 18:57 | 981 | recorded | ⚠ [see below](#licence-conditions-to-watch) |
 | [sistat](#sistat) | Statistični urad Republike Slovenije | [CC BY 4.0](https://podatki.gov.si/dataset/surs1817601s) | 2026-12-18 02:35 | 2026-12-18 02:35 | 15 | reconstructed |  |
+| [sos112](#sos112) | Uprava RS za zaščito in reševanje | [not stated](https://spin3.sos112.si/javno/porocilo) | 2026-12-19 18:51 | 2026-12-19 18:57 | 45 | recorded |  |
 | [static](#static) | Eurostat GISCO | [per layer (GISCO, Copernicus DEM, HydroSHEDS, E-OBS)](https://ec.europa.eu/eurostat/web/gisco/geodata/administrative-units) | 2026-12-18 02:36 | 2026-12-18 02:37 | 16 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
 | [sunseed](#sunseed) | Elektro Primorska d.d. | [no licence text with the data](https://cordis.europa.eu/project/id/619437) | 2026-12-19 11:21 | 2026-12-19 11:22 | 14 | reconstructed + recorded | ⚠ [see below](#licence-conditions-to-watch) |
-| [traffic](#traffic) | Direkcija RS za infrastrukturo | [CC BY 4.0](https://podatki.gov.si/dataset/pldp-karte-prometnih-obremenitev) | 2026-12-18 02:35 | 2026-12-19 11:25 | 235 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
+| [traffic](#traffic) | Direkcija RS za infrastrukturo | [CC BY 4.0](https://podatki.gov.si/dataset/pldp-karte-prometnih-obremenitev) | 2026-12-18 02:35 | 2026-12-19 18:45 | 247 | reconstructed + recorded | ⚠ [see below](#licence-conditions-to-watch) |
 
 ## Licence conditions to watch
 
@@ -52,6 +57,7 @@ Before publishing the corpus, a model trained on it, or a commercial use, settle
 - **arso_potresi**: no licence stated for the earthquake feed: research use with 'Vir: ARSO'; confirm with ARSO before redistributing
 - **borzen**: no licence stated: research use with attribution; ask Borzen before redistributing
 - **calendar**: share-alike: OpenHolidays data is ODbL 1.0
+- **elektro_ljubljana**: no specific licence named: credit Elektro Ljubljana and podatki.gov.si
 - **eles**: no licence stated: research use with attribution; ask ELES before redistributing
 - **eles_slovenija**: no licence stated: research use with attribution; ask ELES before redistributing
 - **eles_slovenija**: undocumented interface: can break when ELES changes the report
@@ -67,6 +73,9 @@ Before publishing the corpus, a model trained on it, or a commercial use, settle
 - **nib_buoy**: no licence stated: research use with attribution; ask NIB before redistributing
 - **open_meteo**: non-commercial only: free Open-Meteo API (data itself CC BY 4.0)
 - **plants_live**: no licence stated (DEM); NEK: no redistribution for commercial purposes
+- **radioaktivnost**: no licence stated: credit URSJV, ask before redistributing
+- **radioaktivnost**: undocumented interface: can change
+- **sensor_community**: uncalibrated low-cost sensors: not comparable with reference stations
 - **static**: non-commercial only for the E-OBS elevation layer (ECA&D data policy)
 - **sunseed**: no licence stated: clear with Elektro Primorska before redistributing the load data
 - **sunseed**: Dark Sky terms restricted redistribution of API data: check before redistributing the weather series
@@ -98,7 +107,7 @@ Snapshot ARSO rolling feeds (7-day hourly AQ, latest meteo obs, latest hydro) in
 - **Licence:** CC BY 4.0 (ARSO lists its monitoring data on OPSI as 'Priznanje avtorstva (CC BY 4.0)', no restrictions, cite the source); the ARSO pages themselves state no licence (https://podatki.gov.si/dataset/podatki-o-meritvah-na-samodejnih-meteoroloskih-postajah)
 - **Attribution:** Vir: ARSO
 - **Notes:** Rolling feeds (latest value, 7-day AQ window): the archive exists only through our own polling, so the provenance records are the only evidence of when each value was seen.
-- **Retrieved:** 2026-12-18 01:48 → 2026-12-19 11:16 UTC, 102 files (reconstructed; records: backfill 101, metadata 1)
+- **Retrieved:** 2026-12-18 01:48 → 2026-12-19 18:51 UTC, 168 files (reconstructed + recorded; records: backfill 101, derived 33, download 33, metadata 1); code 50a053c, 6ffff84, 74722bb, 7ac565a
 - **Links and licence checked:** 2026-12-19
 
 ### arso_meteo
@@ -110,7 +119,7 @@ ARSO station archive: 10/30-min automatic stations (1990s→), daily/monthly cli
 - **Endpoints used by the downloader:** `https://meteo.arso.gov.si/webmet/archive`
 - **Licence:** CC BY 4.0 (ARSO lists its monitoring data on OPSI as 'Priznanje avtorstva (CC BY 4.0)', no restrictions, cite the source); the ARSO pages themselves state no licence (https://podatki.gov.si/dataset/podatki-o-meritvah-na-samodejnih-meteoroloskih-postajah)
 - **Attribution:** Vir: ARSO
-- **Retrieved:** 2026-12-18 01:23 → 2026-12-19 08:45 UTC, 5,665 files (reconstructed; records: backfill 1,695, empty 3,969, metadata 1)
+- **Retrieved:** 2026-12-18 01:23 → 2026-12-19 18:51 UTC, 5,712 files (reconstructed + recorded; records: backfill 1,695, download 47, empty 3,969, metadata 1); code db9bda0
 - **Links and licence checked:** 2026-12-19
 
 ### arso_potresi
@@ -124,7 +133,7 @@ ARSO earthquake feed (last ~30 days) → event archive + daily count / max magni
 - **Licence:** not stated for the event feed. ARSO lists its seismic station network on OPSI as CC BY 4.0 ('Priznanje avtorstva'), as it does its other monitoring data, but that listing covers station locations only (https://podatki.gov.si/dataset/drzavna-mreza-potresnih-opazovalnic)
 - **Attribution:** Vir: ARSO, Urad za seizmologijo (https://potresi.arso.gov.si)
 - **Notes:** Rolling ~30-day feed without history: the archive exists only through our daily runs, and the raw JSON of every run is kept in files/feed/. Earlier years: `seismic` (EMSC).
-- **Retrieved:** 2026-12-19 11:04 → 2026-12-19 11:37 UTC, 7 files (reconstructed + recorded; records: backfill 4, derived 3, download 1, metadata 1); code cd5ca67
+- **Retrieved:** 2026-12-19 11:04 → 2026-12-19 13:00 UTC, 9 files (reconstructed + recorded; records: backfill 4, derived 9, download 3, metadata 1); code 7ac565a, cd5ca67
 - **Links and licence checked:** 2026-12-19
 
 ### borzen
@@ -202,7 +211,7 @@ CDS/ADS/EWDS: ERA5(-Land) point series, EFAS/GloFAS discharge (hist + issued fc)
 - **Product `efas-forecast`:** Wetterhall, F. (2019). River discharge and related forecasted data by the European Flood Awareness System. ECMWF. https://doi.org/10.24381/cds.9f696a7a (CEMS-FLOODS datasets licence)
 - **Product `cems-glofas-historical`:** Zsoter, E. (2019). River discharge historical data from the Global Flood Awareness System. ECMWF. https://doi.org/10.24381/cds.a4fdd6b9 (CEMS-FLOODS datasets licence)
 - **Notes:** Licences, DOIs and titles from the CDS/ADS/EWDS catalogue API (api/catalogue/v1/collections/<id>).
-- **Retrieved:** 2026-12-18 10:46 → 2026-12-19 02:01 UTC, 351 files (reconstructed; records: backfill 350, metadata 1)
+- **Retrieved:** 2026-12-18 10:46 → 2026-12-19 18:55 UTC, 382 files (reconstructed + recorded; records: backfill 350, download 31, metadata 1); code 67590f5
 - **Links and licence checked:** 2026-12-19
 
 ### ecmwf_opendata
@@ -229,17 +238,30 @@ EEA air quality (ARSO-reported) for all SI sampling points: PM10, PM2.5, NO2, O3
 - **Retrieved:** 2026-12-18 01:24 → 2026-12-18 13:57 UTC, 550 files (reconstructed; records: backfill 549, metadata 1)
 - **Links and licence checked:** 2026-12-19
 
+### elektro_ljubljana
+
+Elektro Ljubljana: 15-min network load by customer group and supply from the transmission grid (2024)
+
+- **Publisher:** Elektro Ljubljana, d.d.
+- **Landing page:** https://podatki.gov.si/dataset/a5618ff9-429b-44c8-8a31-b439437ca7b4
+- **Endpoints used by the downloader:** `https://podatki.gov.si/api/3/action/package_search`
+- **Licence:** published as open data on podatki.gov.si; no specific licence given (https://podatki.gov.si/dataset/a5618ff9-429b-44c8-8a31-b439437ca7b4)
+- **Attribution:** Vir: Elektro Ljubljana, d.d., podatki.gov.si
+- **Notes:** Published for the research community. The publisher takes no responsibility for accuracy; loads of places without a smart meter are estimated.
+- **Retrieved:** 2026-12-19 13:24 → 2026-12-19 13:24 UTC, 2 files (recorded; records: download 2); code aa6e156
+- **Links and licence checked:** 2026-12-19
+
 ### eles
 
 ELES transmission grid: hourly production/offtake (actual + day-ahead forecast), NEK/thermal/hydro since 2015
 
 - **Publisher:** ELES, d.o.o. (Slovenian electricity transmission system operator)
 - **Landing page:** https://www.eles.si/prevzem-in-proizvodnja
-- **Endpoints used by the downloader:** `https://www.eles.si/prevzem-in-proizvodnja`
+- **Endpoints used by the downloader:** `https://www.eles.si/prevzem-in-proizvodnja`, `https://www.eles.si/obratovanje-prenosnega-omrezja`
 - **Licence:** not stated by the publisher (https://www.eles.si/prevzem-in-proizvodnja)
 - **Attribution:** Vir: ELES, d.o.o., https://www.eles.si
 - **Notes:** No licence or re-use terms found on eles.si. Treated as research use with attribution; ask ELES before redistributing the data.
-- **Retrieved:** 2026-12-18 16:01 → 2026-12-19 10:16 UTC, 15 files (reconstructed; records: backfill 14, metadata 1)
+- **Retrieved:** 2026-12-18 16:01 → 2026-12-19 13:24 UTC, 20 files (reconstructed + recorded; records: backfill 14, derived 4, download 1, metadata 1); code aa6e156
 - **Links and licence checked:** 2026-12-19
 
 ### eles_slovenija
@@ -278,7 +300,7 @@ ENTSO-E Transparency: SI load (+day-ahead forecast), generation per type and per
 - **Licence:** Transparency Platform terms. Since 2019 TSO-owned data may be re-used without asking permission; data not on ENTSO-E's 'List of data available for free re-use' needs the owner's permission (https://www.entsoe.eu/news/2019/02/01/tsos-increase-number-of-open-data-available-through-entso-e-s-transparency-platform/)
 - **Attribution:** ENTSO-E Transparency Platform, https://transparency.entsoe.eu
 - **Notes:** Day-ahead prices come from power exchanges, not TSOs, and may not be on the free re-use list: check the list (Transparency Platform knowledge base) before redistributing derived price data. The platform's static terms pages were not reachable by script on 2026-12-19 (HTTP 400).
-- **Retrieved:** 2026-12-18 11:31 → 2026-12-19 11:17 UTC, 467 files (reconstructed; records: backfill 436, empty 30, metadata 1)
+- **Retrieved:** 2026-12-18 11:31 → 2026-12-19 18:55 UTC, 629 files (reconstructed + recorded; records: backfill 436, download 227, empty 95, metadata 1); code 9e6ab55, c65604c
 - **Links and licence checked:** 2026-12-19
 
 ### entsog
@@ -404,6 +426,19 @@ JAO Core flow-based coupling: limits, net positions and exchanges of the Sloveni
 - **Retrieved:** 2026-12-19 11:11 → 2026-12-19 11:25 UTC, 52 files (reconstructed; records: backfill 51, metadata 1)
 - **Links and licence checked:** 2026-12-19
 
+### lightning
+
+EUMETSAT MTG Lightning Imager: flashes over Slovenia, per 10 minutes and region (2024-07 →)
+
+- **Publisher:** EUMETSAT
+- **Landing page:** https://data.eumetsat.int/data/map/EO:EUM:DAT:0691
+- **Documentation:** https://user.eumetsat.int/resources/user-guides/mtg-li-level-2-data-guide
+- **Endpoints used by the downloader:** `https://api.eumetsat.int/data/search-products/2.0.0/os`, `https://api.eumetsat.int/data/download/2.0.0/collections/EO:EUM:DAT:0691`
+- **Licence:** CC BY 4.0 (EUMETSAT core data) (https://user.eumetsat.int/resources/user-guides/data-registration-and-licensing)
+- **Attribution:** Contains modified EUMETSAT Meteosat data
+- **Retrieved:** 2026-12-19 18:22 → 2026-12-19 18:52 UTC, 6 files (recorded; records: derived 3, download 3); code a6164d1
+- **Links and licence checked:** 2026-12-19
+
 ### modis_ornl
 
 MODIS/VIIRS point series (NDVI, EVI, LST, LAI, ET, GPP) via ORNL DAAC web service (2000→)
@@ -428,7 +463,7 @@ NAP live road data poller: road weather, wind, travel times, FCD, parking, EV ch
 - **Licence:** terms accepted at NAP B2B registration; no public licence page found (https://www.nap.si/en)
 - **Attribution:** NAP, Nacionalna točka dostopa, https://www.nap.si (data owners: DARS, DRSI and others)
 - **Notes:** Access granted per dataset on 2026-12-18 until 2029-12-18. Keep a copy of the accepted terms with the project records. Dataset codes: DATA-CATALOGUE.md section 7b.
-- **Retrieved:** 2026-12-18 11:37 → 2026-12-19 11:23 UTC, 1,704 files (reconstructed; records: backfill 1,703, metadata 1)
+- **Retrieved:** 2026-12-18 11:37 → 2026-12-19 18:45 UTC, 1,851 files (reconstructed + recorded; records: backfill 1,703, derived 60, download 87, metadata 1); code 6ffff84, fd716cf
 - **Links and licence checked:** 2026-12-19
 
 ### nasa_power
@@ -441,7 +476,7 @@ NASA POWER daily point meteorology & solar radiation (1981→)
 - **Endpoints used by the downloader:** `https://power.larc.nasa.gov/api/temporal/daily/point`
 - **Licence:** NASA open data, no use restrictions; acknowledge NASA (https://power.larc.nasa.gov/docs/referencing/)
 - **Attribution:** The data was obtained from the National Aeronautics and Space Administration (NASA) Langley Research Center's Prediction Of Worldwide Energy Resources (POWER) project funded through the NASA Earth Science Division. Data reference: 'The data was obtained from the POWER Project's Daily <version> version on <YYYY/MM/DD>' (access dates: provenance records).
-- **Retrieved:** 2026-12-18 01:27 → 2026-12-18 01:29 UTC, 33 files (reconstructed; records: backfill 32, metadata 1)
+- **Retrieved:** 2026-12-18 01:27 → 2026-12-19 17:46 UTC, 65 files (reconstructed + recorded; records: backfill 32, download 32, metadata 1); code 6ffff84
 - **Links and licence checked:** 2026-12-19
 
 ### nib_buoy
@@ -484,7 +519,7 @@ Live values of DEM hydropower plants (Drava flow) and the Krško nuclear plant (
 - **Licence:** DEM: not stated (site copyright notice only); NEK legal notice: no copying or redistribution for commercial purposes, use for public information and education with the source named (https://www.nek.si/pravna-obvestila)
 - **Attribution:** Vir: Dravske elektrarne Maribor, https://www.dem.si/sl/pretoki/; Nuklearna elektrarna Krško, https://www.nek.si/aktualni-podatki
 - **Notes:** Live pages without history: the archive exists only through our own polling. No data licence: research use with attribution; ask DEM/NEK before redistributing.
-- **Retrieved:** 2026-12-19 11:11 → 2026-12-19 11:11 UTC, 3 files (reconstructed; records: backfill 2, metadata 1)
+- **Retrieved:** 2026-12-19 11:11 → 2026-12-19 18:45 UTC, 3 files (reconstructed + recorded; records: backfill 2, download 10, metadata 1); code 6ffff84, 7019f42, 8971d77, a6164d1, fd716cf
 - **Links and licence checked:** 2026-12-19
 
 ### police_accidents
@@ -506,9 +541,22 @@ Published SI datasets: groundwater Ljubljana, SLOCLIM, energy, transformers, Tel
 - **Publisher:** Various authors; repositories Zenodo (CERN) and PANGAEA
 - **Landing page:** https://zenodo.org/
 - **Endpoints used by the downloader:** `https://zenodo.org/api/records/<id>`, `https://doi.pangaea.de/10.1594/PANGAEA.<id>`
-- **Licence:** per dataset (DATASETS[...]['lic'] and the repository record); CC BY 4.0 for all core datasets (https://zenodo.org/)
-- **Attribution:** Cite every dataset used: provenance/published/records/<key>.json (citation_text), summarised in docs/PROVENANCE.md
+- **Licence:** stated per dataset in its repository record; CC BY 4.0 for all core datasets (https://zenodo.org/)
+- **Attribution:** Cite every dataset used; the citations are listed with the datasets
 - **Retrieved:** 2026-12-18 01:27 → 2026-12-18 17:07 UTC, 57 files (reconstructed; records: backfill 55, metadata 2)
+- **Links and licence checked:** 2026-12-19
+
+### radioaktivnost
+
+URSJV early-warning network: gamma dose rate (and precipitation) at ~75 stations, 10-30 min, since 2004
+
+- **Publisher:** Uprava Republike Slovenije za jedrsko varnost (URSJV, Slovenian Nuclear Safety Administration)
+- **Landing page:** https://www.radioaktivnost.si/rvo_public/RVO/Map
+- **Endpoints used by the downloader:** `https://www.radioaktivnost.si/rvo_public/RVO/Map/GetAllMarkers`, `https://www.radioaktivnost.si/rvo_public/RVO/Map/GetParameters`, `https://www.radioaktivnost.si/rvo_public/Reports/GetReportData`
+- **Licence:** not stated by the publisher; listed as a public record on podatki.gov.si (https://www.radioaktivnost.si/rvo_public/RVO/BasicInformation)
+- **Attribution:** Vir: Uprava RS za jedrsko varnost, https://www.radioaktivnost.si
+- **Notes:** Read through the public queries of the site's station charts, not a documented API. Automatic measurements.
+- **Retrieved:** 2026-12-19 13:24 → 2026-12-19 18:37 UTC, 1,205 files (recorded; records: download 1,205, empty 11); code aa6e156, c65604c
 - **Links and licence checked:** 2026-12-19
 
 ### seismic
@@ -521,7 +569,20 @@ EMSC FDSN earthquake catalogue around Slovenia → daily event counts / max magn
 - **Endpoints used by the downloader:** `https://www.seismicportal.eu/fdsnws/event/1/query`
 - **Licence:** CC BY 4.0 (https://www.seismicportal.eu/fdsn-wsevent.html)
 - **Attribution:** EMSC, Euro-Mediterranean Seismological Centre, https://www.seismicportal.eu (CC BY 4.0)
-- **Retrieved:** 2026-12-18 02:36 → 2026-12-18 02:36 UTC, 59 files (reconstructed; records: backfill 58, metadata 1)
+- **Retrieved:** 2026-12-18 02:36 → 2026-12-19 17:56 UTC, 59 files (reconstructed + recorded; records: backfill 58, derived 1, download 1, metadata 1); code fd716cf
+- **Links and licence checked:** 2026-12-19
+
+### sensor_community
+
+Sensor.Community citizen sensors in Slovenia: PM10, PM2.5, temperature, humidity, pressure (15-min means)
+
+- **Publisher:** Sensor.Community and its contributors
+- **Landing page:** https://sensor.community/
+- **Endpoints used by the downloader:** `https://data.sensor.community/airrohr/v1/filter/country=SI`, `https://archive.sensor.community`
+- **Licence:** Database Contents License (DbCL) 1.0 (https://opendatacommons.org/licenses/dbcl/1-0/)
+- **Attribution:** Data: Sensor.Community contributors, https://sensor.community
+- **Notes:** Uncalibrated low-cost sensors run by volunteers.
+- **Retrieved:** 2026-12-19 13:24 → 2026-12-19 18:57 UTC, 981 files (recorded; records: download 992, empty 1,323); code 40b8f7f, aa6e156
 - **Links and licence checked:** 2026-12-19
 
 ### sistat
@@ -534,6 +595,18 @@ SURS SiStat tables (traffic counts, tourism, energy, daily deaths/births, macro)
 - **Licence:** CC BY 4.0 (SURS tables on OPSI: 'Priznanje avtorstva', no restrictions, cite the source) (https://podatki.gov.si/dataset/surs1817601s)
 - **Attribution:** Vir: SURS, SiStat table <code> (each table is also listed at https://podatki.gov.si/dataset/surs<code>)
 - **Retrieved:** 2026-12-18 02:35 → 2026-12-18 02:35 UTC, 15 files (reconstructed; records: backfill 14, metadata 1)
+- **Links and licence checked:** 2026-12-19
+
+### sos112
+
+112 / SPIN emergency interventions 2005→ (fires, storms, floods, traffic, rescue): hourly and daily counts
+
+- **Publisher:** Uprava RS za zaščito in reševanje (URSZR), Ministrstvo za obrambo
+- **Landing page:** https://spin3.sos112.si/javno/zemljevid
+- **Endpoints used by the downloader:** `https://spin3.sos112.si/javno/PorociloApi/SteviloIntervencijPoDogodkih`, `https://spin3.sos112.si/javno/assets/data/lokacija.json`
+- **Licence:** not stated (public reports of a state authority; no terms of use on the site, not listed on OPSI) (https://spin3.sos112.si/javno/porocilo)
+- **Attribution:** Vir: URSZR, sistem SPIN (spin3.sos112.si)
+- **Retrieved:** 2026-12-19 18:51 → 2026-12-19 18:57 UTC, 45 files (recorded; records: derived 24, download 26); code 48e111a, 5d21c8a, 88bdf84
 - **Links and licence checked:** 2026-12-19
 
 ### static
@@ -573,7 +646,7 @@ DRSI/DARS traffic: annual PLDP per site, daily bicycle counts, real-time NAP cou
 - **Licence:** CC BY 4.0 (PLDP and bicycle counts, OPSI); NAP live counters: terms accepted at NAP B2B registration (https://podatki.gov.si/dataset/pldp-karte-prometnih-obremenitev)
 - **Attribution:** Vir: DRSI, Prometne obremenitve / Štetje kolesarjev (OPSI, CC BY 4.0); live counters: NAP, https://www.nap.si
 - **Notes:** Bicycle counts: https://podatki.gov.si/dataset/pldp-stevna-mesta-kolesarji. See nap.PROVENANCE for NAP.
-- **Retrieved:** 2026-12-18 02:35 → 2026-12-19 11:25 UTC, 235 files (reconstructed; records: backfill 234, metadata 1)
+- **Retrieved:** 2026-12-18 02:35 → 2026-12-19 18:45 UTC, 247 files (reconstructed + recorded; records: backfill 234, derived 7, download 7, metadata 1); code 6ffff84, fd716cf
 - **Links and licence checked:** 2026-12-19
 
 ## Published datasets
