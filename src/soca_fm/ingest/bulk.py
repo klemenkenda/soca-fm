@@ -50,7 +50,7 @@ PROFILES: dict[str, dict[str, list[str]]] = {
         "stats_energy": [
             "calendar --official --school",
             "energy_charts",
-            "eles",
+            "eles", "eles_slovenija",
             "borzen",
             "entsog",
             "jao",
@@ -102,7 +102,7 @@ PROFILES: dict[str, dict[str, list[str]]] = {
     },
     "daily": {  # short-window feeds that must be captured regularly
         "live": ["arso_live --feeds aq,meteo,hydro", "arso_hydro --mode recent",
-                 "eea_aq --datasets 1", "goriva --what history,snapshot", "eles", "borzen", "entsog",
+                 "eea_aq --datasets 1", "goriva --what history,snapshot", "eles", "eles_slovenija", "borzen", "entsog",
                  "arso_potresi",   # 30-day earthquake feed: our archive exists only if this runs
                  "jao", "plants_live", "nib_buoy --start-year %d" % dt.date.today().year],
     },

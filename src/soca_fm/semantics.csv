@@ -271,6 +271,13 @@ nib_buoy,wind_gust_ms,Wind gust (buoy Vida),wind speed,m/s,air,yes,measured,0,80
 nib_buoy,wind_dir_deg,Mean wind direction (buoy Vida),wind direction,°,air,yes,measured,0,360,direction the wind blows from
 nib_buoy,air_temp_c,Air temperature (buoy Vida),air temperature,°C,air,yes,measured,-30,50,
 nib_buoy,rh_pct,Relative humidity (buoy Vida),relative humidity,%,air,yes,measured,0,100,
+eles_slovenija,installed_power,{label},power,MW,power grid,,measured,0,3000,
+eles_slovenija,plants,{label},count,count,power grid,,measured,0,,
+eles_slovenija,offtake_*,{label},power,MW,power grid,,measured,-1500,3000,net offtake from the transmission grid; negative = export
+eles_slovenija,consumption_net,{label},power,MW,power grid,,measured,0,3000,published about 80 days later
+eles_slovenija,consumption_gross_est,{label},power,MW,power grid,,measured,0,3000,ELES estimate
+eles_slovenija,pumping_avce,{label},power,MW,power grid,,measured,0,250,
+eles_slovenija,*,{label},power,MW,power grid,,measured,-100,1500,transmission grid measured; distribution grid estimated by ELES
 eles,production_nuclear_nek,{label},power,MW,power grid,,measured,0,800,whole plant; ~700 MW net
 eles,*_forecast,{label},power,MW,power grid,,forecast,0,5000,
 eles,*,{label},power,MW,power grid,,measured,0,5000,
