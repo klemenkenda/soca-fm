@@ -10,17 +10,24 @@ most later). Some stations also report precipitation.
 A chart query takes the server about 10 s whatever its length, so history is read in whole years, one request
 at a time. The current year is read again on every run. Timestamps carry an offset and are stored in UTC as
 labelled by the source; whether a label marks the start or the end of the interval is not documented.
+
+  --latest   the last hours of dose rate at all known stations in one request (~10 s), for the warnings on the
+             sensor map; every 30 min. Kept for two days in _polls/live/latest.parquet; the daily run
+             writes the same readings to the archive.
 """
 from __future__ import annotations
 
 import datetime as dt
 import json
 import logging
+import os
 import re
+import time
 
 import pandas as pd
 
-from .common import (RateLimiter, already_done, get_session, mark_empty, parse_date, save_frame, write_series_meta)
+from .common import (RateLimiter, already_done, get_session, mark_empty, parse_date, record_retrieval, save_frame,
+                     source_dir, write_series_meta)
 
 NAME = "radioaktivnost"
 DOMAIN = "environment"
@@ -40,6 +47,7 @@ PROVENANCE = dict(
 )
 VIEW = "F4677099-DC58-44BB-A40D-3B5CFB9ACCB0"   # report view behind the station charts
 VARS = {"DoseRate": ("nSv/h", "Ambient gamma dose rate"), "PrecipSum": ("mm", "Precipitation")}
+POLL_H, KEEP_H = 6, 48
 log = logging.getLogger(__name__)
 
 
@@ -92,21 +100,24 @@ class Site:
         return year if year and year > 1990 else None
 
     def values(self, st: dict, a: dt.datetime, b: dt.datetime) -> list[dict]:
+        return self.query([st["id"]], st["cols"], a, b)
+
+    def query(self, ids: list[int], cols: list[str], a: dt.datetime, b: dt.datetime, by_station=False) -> list[dict]:
         t = "DateTimeGraph"
-        flt = ['{LeftExpr:"ID_MeasurementPoint", RightExpr:{ConstantValue:[%d]}, Operator:"In"}' % st["id"]] + [
+        flt = ['{LeftExpr:"ID_MeasurementPoint", RightExpr:{ConstantValue:%s}, Operator:"In"}' % json.dumps(ids)] + [
             '{LeftExpr:"%s", RightExpr:{ConstantValue:"%s"}, Operator:"%s"}' % (t, d.strftime("%Y-%m-%dT%H:%M:%S.000Z"), op)
             for d, op in ((a, "GreaterOrEqual"), (b, "LessOrEqual"))]
         req = {"viewId": VIEW, "globalFilters": flt, "reportAggregationRequests": [
-            {"RequestId": 1, "CrossFilters": False, "Filters": [], "GroupBy": [t, "MinutePart"], "ClusterBy": [],
+            {"RequestId": 1, "CrossFilters": False, "Filters": [], "GroupBy": ["ID_MeasurementPoint"] * by_station + [t, "MinutePart"], "ClusterBy": [],
              "ClusterByMaxRecords": 10, "AggregateColumns": [
                  {"BaseName": c, "AggregationType": "8" if c == "PrecipSum" else "1", "LimitDirection": "0"}
-                 for c in st["cols"]]}]}
+                 for c in cols]}]}
         with self.lim:
             r = self.sess.post(SITE + "Reports/GetReportData", data=_form(req), timeout=300)
         r.raise_for_status()
         j = r.json()
         if not j.get("success") or not j["result"][0].get("Success"):
-            raise RuntimeError(f"radioaktivnost.si query failed for station {st['id']}: {str(j)[:300]}")
+            raise RuntimeError(f"radioaktivnost.si query failed for stations {str(ids)[:60]}: {str(j)[:300]}")
         return j["result"][0]["AggregationResultData"]["Data"]
 
 
@@ -121,13 +132,53 @@ def parse(rows: list[dict], st: dict) -> pd.DataFrame:
     return df.drop_duplicates(["series_id", "timestamp"])
 
 
+def poll_latest(site: Site, now: dt.datetime) -> int:
+    """Dose rate of the last hours at every station of series.jsonl, merged into the two-day live file."""
+    ids = []
+    with (source_dir(NAME) / "series.jsonl").open(encoding="utf-8") as f:
+        for line in f:
+            m = json.loads(line) if line.strip() else {}
+            if m.get("variable") == "DoseRate":
+                ids.append(int(m["station_id"]))
+    rows = site.query(sorted(ids), ["DoseRate"], now - dt.timedelta(hours=POLL_H), now, by_station=True)
+    by_id: dict[int, list] = {}
+    for r in rows:
+        by_id.setdefault(r["ID_MeasurementPoint"], []).append(r)
+    frames = [parse(rs, {"id": i, "cols": ["DoseRate"]}) for i, rs in by_id.items()]
+    new = pd.concat([f for f in frames if len(f)], ignore_index=True) if any(len(f) for f in frames) else None
+    if new is None:
+        raise RuntimeError(f"radioaktivnost.si returned no dose rate for the last {POLL_H} h")
+    path = source_dir(NAME) / "_polls" / "live" / "latest.parquet"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    df = pd.concat([pd.read_parquet(path), new], ignore_index=True) if path.exists() else new
+    df = df[df["timestamp"] >= pd.Timestamp(now) - pd.Timedelta(hours=KEEP_H)]
+    df = df.drop_duplicates(["series_id", "timestamp"], keep="last").sort_values(["series_id", "timestamp"])
+    tmp = path.with_suffix(".tmp")
+    df.to_parquet(tmp, index=False)
+    for i in range(10):             # Windows refuses to replace a file while the dashboard reads it
+        try:
+            os.replace(tmp, path)
+            break
+        except PermissionError:
+            if i == 9:
+                raise
+            time.sleep(0.5)
+    record_retrieval(NAME, path, chunk="_polls/latest", df=new)
+    log.info("%s: %d readings, %d of %d stations in the last %d h", NAME, len(new), new["series_id"].nunique(), len(ids), POLL_H)
+    return len(new)
+
+
 def add_arguments(p):
+    p.add_argument("--latest", action="store_true", help="only the last hours at all stations, in one request")
     p.add_argument("--start", default="2004-01-01")
     p.add_argument("--force", action="store_true")
 
 
 def run(args):
     site, now = Site(), dt.datetime.now(dt.timezone.utc)
+    if args.latest:
+        poll_latest(site, now)
+        return
     stations = site.stations()
     log.info("%s: %d stations", NAME, len(stations))
     write_series_meta(NAME, [

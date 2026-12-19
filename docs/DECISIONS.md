@@ -193,10 +193,10 @@ Each image is reduced to the mean and the number of valid pixels per zone, at na
 
 - **Second flat table**, `src/soca_fm/thresholds.csv`, read by `thresholds.py`: value, averaging period, level (limit / warning / alarm), how many periods in a row, legal basis and link. Export: `data/semantic/thresholds.parquet`.
 - **Air:** Directive (EU) 2024/2881, Annex I (information threshold = warning, alert threshold = alarm; limits and the ozone target are only drawn). Numbers read from the adopted text (PE-CONS 88/1/24 REV 1). Transposition was due 2026-12-11. We found no amended Slovenian decree; the decree of 2011 has a higher NO2 alarm (400 instead of 200 µg/m³) and no PM alarm. ARSO already warns at 50 µg/m³ PM2.5 (press, December 2026).
-- **Radiation:** 250 and 500 nSv/h, the `WarningThreshold` and `AlarmThreshold` that URSJV's site returns for all 73 dose-rate meters. Operational levels, not limits in law. URSJV's network alarm needs three stations at once; we mark single stations.
+- **Radiation:** 250 and 500 nSv/h, the `WarningThreshold` and `AlarmThreshold` that URSJV's site returns for all 73 dose-rate meters. Operational levels, not limits in law. URSJV's network alarm needs three stations at once; we mark single stations. `radioaktivnost --latest` reads all stations in one request every 30 minutes; the daily run stays the archive.
 - **Rivers, lakes, sea:** the three high-water thresholds ARSO publishes per station for its leading quantity, stored as `high_water` in `series.jsonl`. Showing the first two as warning and the third as alarm is our choice, not ARSO's.
 - **A value is compared only with thresholds of its own averaging period.** Hourly PM is judged by the mean of its last 24 h (at least 18 hours), an approximation of the calendar-day mean in the law. The directive's condition on the area a station represents (100 km²) is not checked.
-- **Only official measurements raise warnings**, and only recent ones (hydro 6 h, hourly air 12 h, daily air 56 h, radiation 36 h). Models and citizen sensors just show the lines.
+- **Only official measurements raise warnings**, and only recent ones (hydro 6 h, hourly air 12 h, daily air 56 h, radiation 6 h). Models and citizen sensors just show the lines.
 
 ## D-021: Provenance of every source and every file (2026-12-19)
 

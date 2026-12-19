@@ -56,6 +56,8 @@ SERVICES = [
     _ingest("lightning", "lightning", 60, title="Lightning over Slovenia (EUMETSAT satellite)", timeout=2880, late=4500),
     _ingest("goriva", "goriva --what history,wob,snapshot", 1440, title="Fuel prices"),
     _ingest("sensor_community", "sensor_community", 1440, title="Sensor.Community citizen sensors", timeout=2880, late=4500),
+    _ingest("radioaktivnost_live", "radioaktivnost --latest", 30, title="Radiation: latest readings for the warnings",
+            timeout=15),
     _ingest("radioaktivnost", "radioaktivnost", 1440, title="Radiation monitoring network", timeout=2880, late=4500),
     # full archive at the provider: a late run catches up
     _ingest("eles", "eles", 360, title="ELES grid: load, production, exchange"),

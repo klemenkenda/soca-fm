@@ -38,3 +38,31 @@ def test_sensor_community_means_inside_slovenia():
 def test_sensor_community_place_names():
     assert sensor_community.place_name(4950, 46.042, 14.472) == "Ljubljana – Vič (citizen sensor 4950)"
     assert sensor_community.place_name(1, 46.55, 15.65) == "near Maribor (citizen sensor 1)"
+
+
+def test_radioaktivnost_latest_is_one_query_and_keeps_two_days(tmp_path, monkeypatch):
+    import datetime as dt
+    import json
+
+    import pandas as pd
+
+    from soca_fm.ingest import common
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    d = tmp_path / "radioaktivnost"
+    (d / "_polls" / "live").mkdir(parents=True)
+    (d / "series.jsonl").write_text("\n".join(json.dumps({"series_id": f"radioaktivnost:{i}:{v}", "variable": v, "station_id": str(i)})
+                                              for i, v in ((7, "DoseRate"), (8, "DoseRate"), (8, "PrecipSum"))), encoding="utf-8")
+    now = dt.datetime(2026, 12, 19, 18, tzinfo=dt.timezone.utc)
+    f = d / "_polls" / "live" / "latest.parquet"
+    pd.DataFrame({"series_id": "radioaktivnost:7:DoseRate", "value": [1.0, 2.0, 3.0],
+                  "timestamp": pd.to_datetime(["2026-12-16T00:00Z", "2026-12-18T20:00Z", "2026-12-19T17:30Z"])}).to_parquet(f)
+    calls = []
+
+    class Site:
+        def query(self, ids, cols, a, b, by_station=False):
+            calls.append((ids, cols, by_station))
+            return [{"ID_MeasurementPoint": i, "DateTimeGraph": "2026-12-19T18:30:00+01:00", "MinutePart": 30, "_001_Avg_DoseRate": v}
+                    for i, v in ((7, 90.0), (8, None))]
+    assert radioaktivnost.poll_latest(Site(), now) == 1
+    assert calls == [([7, 8], ["DoseRate"], True)]
+    assert pd.read_parquet(f)["value"].tolist() == [2.0, 90.0]      # old one dropped, corrected one replaced
