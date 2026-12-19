@@ -29,6 +29,7 @@ CATEGORY = {
     "published": "Published datasets",
     "copernicus_cds": "Models & reanalysis", "eobs": "Models & reanalysis", "nasa_power": "Models & reanalysis",
     "open_meteo": "Models & reanalysis", "ecmwf_opendata": "Models & reanalysis", "cmems": "Models & reanalysis",
+    "lightning": "Satellite",
     "gee": "Satellite", "eo_sites": "Satellite", "cdse_stats": "Satellite", "modis_ornl": "Satellite",
     "goriva": "In-situ sensors", "plants_live": "In-situ sensors", "nib_buoy": "In-situ sensors",
     "sunseed": "In-situ sensors", "radioaktivnost": "In-situ sensors", "sensor_community": "In-situ sensors",

@@ -131,11 +131,40 @@ def earthquakes(period: str, now: pd.Timestamp) -> dict:
     return out
 
 
+# ------------------------------------------------------------------ lightning
+def lightning(period: str, now: pd.Timestamp) -> dict:
+    """Single flashes of the MTG Lightning Imager."""
+    from ..ingest.lightning import BOX, NAME
+    files = sorted((RAW / NAME / "files").glob("flashes_*.csv"))
+    start = since(period, now)
+    if start is not None:
+        files = [f for f in files if f.stem[-7:] >= f"{start:%Y-%m}"]
+    cols = ["time", "lat", "lon"]
+    ev = pd.concat([pd.read_csv(f, usecols=cols) for f in files]) if files else pd.DataFrame(columns=cols)
+    ev["time"] = pd.to_datetime(ev["time"], utc=True, format="ISO8601")
+    if start is not None:
+        ev = ev[ev["time"] >= start]
+    out = density_grid(ev["lat"], ev["lon"], (BOX["minlat"], BOX["minlon"], BOX["maxlat"], BOX["maxlon"]))
+    text = f"{len(ev):,} flash{'' if len(ev) == 1 else 'es'} in and around Slovenia"
+    if len(ev):
+        if period == "all":
+            text += f" since {ev['time'].min():%b %Y}"
+        day = ev["time"].dt.floor("D").value_counts()
+        text += f", most on {day.index[0].day} {day.index[0]:%b %Y} ({day.iloc[0]:,})"
+    out.update(n=len(ev), summary=text, unit="flashes per 100 km²",
+               updated=max((f.stat().st_mtime for f in files), default=None))
+    return out
+
+
 HEATMAPS = {h.id: h for h in [
     Heatmap("earthquakes", "Earthquakes", "Events", "density", earthquakes,
             attribution='Earthquakes: <a href="https://www.seismicportal.eu">EMSC</a>, CC BY 4.0',
             note="Number of earthquakes, not their strength. Some are quarry blasts, and small ones were "
                  "recorded much more completely in some years than in others."),
+    Heatmap("lightning", "Lightning", "Events", "density", lightning, default="year",
+            attribution='Lightning: contains modified <a href="https://www.eumetsat.int">EUMETSAT</a> Meteosat data',
+            note="Flashes seen by satellite, in clouds and to the ground together. Positions are good to "
+                 "several kilometres."),
 ]}
 
 # ------------------------------------------------------------------ API

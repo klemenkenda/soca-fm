@@ -223,6 +223,7 @@ goriva,price_*,Fuel retail price ({variable}),price,EUR/L,market,,measured,0.3,5
 goriva,price_cng,Fuel retail price (CNG),price,EUR/kg,market,,measured,0.3,5,
 goriva,n_stations_*,Petrol stations reporting ({variable}),count,stations,market,,measured,0,1000,
 police_accidents,*,Road traffic accidents ({variable}),count,accidents/day,traffic,yes,statistic,0,1000,
+lightning,flash_count,Lightning flashes seen by satellite (MTG Lightning Imager),count,flashes/10min,air,yes,measured,0,20000,cloud-to-ground and in-cloud together; 0 = none seen; missing = no satellite data
 seismic,event_count,Earthquakes in and around Slovenia (EMSC),count,events,seismic,yes,measured,0,10000,
 seismic,max_magnitude,Maximum earthquake magnitude (EMSC),magnitude,M,seismic,yes,measured,-1,10,
 arso_potresi,event_count,Earthquakes located by ARSO (Slovenian network),count,events,seismic,yes,measured,0,10000,0 = covered day without events; days outside the archive are missing

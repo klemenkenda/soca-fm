@@ -75,3 +75,15 @@ def test_last_year_is_fetched_again_in_january(monkeypatch):
             return cls(2027, 1, 5)
     monkeypatch.setattr(seismic_emsc.dt, "date", Jan)
     assert seismic_emsc.settled(2025) and not seismic_emsc.settled(2026) and not seismic_emsc.settled(2027)
+
+
+def test_lightning(tmp_path, monkeypatch):
+    d = tmp_path / "lightning" / "files"
+    d.mkdir(parents=True)
+    (d / "flashes_2026-07.csv").write_text("slot,time,lat,lon\n2026-07-01T10:00Z,2026-07-01T10:00:01.5Z,46,14.5\n"
+                                           "2026-07-02T10:00Z,2026-07-02T10:00:01.0Z,46,14.5\n"
+                                           "2026-07-02T10:00Z,2026-07-02T10:00:02.0Z,46.1,14.5\n")
+    monkeypatch.setattr(H, "RAW", tmp_path)
+    g = H.lightning("all", pd.Timestamp("2026-12-19", tz="UTC"))
+    assert g["n"] == 3 and g["summary"] == "3 flashes in and around Slovenia since Jul 2026, most on 2 Jul 2026 (2)"
+    assert H.lightning("week", pd.Timestamp("2026-12-19", tz="UTC"))["n"] == 0

@@ -96,6 +96,7 @@ PROFILES: dict[str, dict[str, list[str]]] = {
                           "net_position_da,ntc,outages,balancing,reserves"],   # on sentinel: --queries all, daily
         "entsoe_units": ["entsoe --queries gen_units"],   # A73: one request per day, ~4400 requests
         "gie": ["gie"],
+        "eumetsat": ["lightning"],
         "cdse": ["cdse_stats"],
         "cmems": ["cmems"],
         # Earth Engine: MODIS and Sentinel-1/5P zonal statistics (separate lanes, separate quotas)
