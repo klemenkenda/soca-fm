@@ -49,6 +49,22 @@ NAME = "arso_hydro"
 DOMAIN = "hydro"
 DESCRIPTION = "ARSO rivers/sea/groundwater: validated daily archive (1900s→2024) + hourly recent pages"
 AUTH = None
+PROVENANCE = dict(
+    publisher="Agencija Republike Slovenije za okolje (ARSO, Slovenian Environment Agency)",
+    landing="https://vode.arso.gov.si/hidarhiv/",
+    endpoints=["https://vode.arso.gov.si/hidarhiv", "https://www.arso.gov.si/vode/podatki/",
+               "https://www.arso.gov.si/xml/vode/hidro_podatki_zadnji.xml", "https://gis.arso.gov.si/geoserver/ows",
+               "https://gis.arso.gov.si/related/atom/inspire/data/SI.ARSO.HIDR_MER_POV_VOD.zip",
+               "https://gis.arso.gov.si/related/atom/inspire/data/SI.ARSO.HID_MON_PODZ_VOD.zip",
+               "https://download.geonames.org/export/dump/SI.zip"],
+    licence="CC BY 4.0 (ARSO lists its monitoring data on OPSI as 'Priznanje avtorstva (CC BY 4.0)', "
+            "no restrictions, cite the source); the ARSO pages themselves state no licence",
+    licence_url="https://podatki.gov.si/dataset/hidroloski-monitoring-podzemnih-voda-meritve-gladine-podzemne-vode",
+    attribution="Vir: ARSO. Approximate station positions: GeoNames (CC BY 4.0), https://www.geonames.org",
+    notes="Validated archive (hidarhiv) lags about one year; the AMP pages ('recent') hold the last 30 days only, "
+          "so the sub-daily archive is built from our own repeated retrievals (see provenance records).",
+    checked="2026-12-19",
+)
 
 HIDARHIV = "https://vode.arso.gov.si/hidarhiv"
 AMP = "https://www.arso.gov.si/vode/podatki"

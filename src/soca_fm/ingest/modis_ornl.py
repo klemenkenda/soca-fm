@@ -22,6 +22,19 @@ NAME = "modis_ornl"
 DOMAIN = "satellite"
 DESCRIPTION = "MODIS/VIIRS point series (NDVI, EVI, LST, LAI, ET, GPP) via ORNL DAAC web service (2000→)"
 AUTH = None
+PROVENANCE = dict(
+    publisher="ORNL DAAC (NASA), MODIS/VIIRS subsetting web service",
+    landing="https://modis.ornl.gov/",
+    endpoints=["https://modis.ornl.gov/rst/api/v1"],
+    licence="NASA open data, no use restrictions; cite the products",
+    licence_short="NASA open data",
+    licence_url="https://www.earthdata.nasa.gov/engage/open-data-services-software-policies/data-use-guidance",
+    attribution="ORNL DAAC TESViS Global Subsets Tool; cite the MODIS product DOIs (see gee.PROVENANCE)",
+    citations=["ORNL DAAC (2018). Terrestrial Ecology Subsetting & Visualization Services (TESViS) Global Subsets "
+               "Tool. ORNL DAAC, Oak Ridge, Tennessee, USA. https://doi.org/10.3334/ORNLDAAC/1379"],
+    notes="ORNL refused bulk requests on 2026-12-18; replaced by gee (D-019). One partial file is kept.",
+    checked="2026-12-19",
+)
 
 API = "https://modis.ornl.gov/rst/api/v1"
 DEFAULT = {

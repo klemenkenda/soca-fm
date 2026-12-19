@@ -19,6 +19,20 @@ NAME = "nasa_power"
 DOMAIN = "meteo"
 DESCRIPTION = "NASA POWER daily point meteorology & solar radiation (1981→)"
 AUTH = None
+PROVENANCE = dict(
+    publisher="NASA Langley Research Center, POWER project",
+    landing="https://power.larc.nasa.gov/",
+    endpoints=["https://power.larc.nasa.gov/api/temporal/daily/point"],
+    docs="https://power.larc.nasa.gov/docs/",
+    licence="NASA open data, no use restrictions; acknowledge NASA",
+    licence_short="NASA open data",
+    licence_url="https://power.larc.nasa.gov/docs/referencing/",
+    attribution="The data was obtained from the National Aeronautics and Space Administration (NASA) Langley "
+                "Research Center's Prediction Of Worldwide Energy Resources (POWER) project funded through the "
+                "NASA Earth Science Division. Data reference: 'The data was obtained from the POWER Project's "
+                "Daily <version> version on <YYYY/MM/DD>' (access dates: provenance records).",
+    checked="2026-12-19",
+)
 
 API = "https://power.larc.nasa.gov/api/temporal/daily/point"
 PARAMS = "T2M,T2M_MAX,T2M_MIN,PRECTOTCORR,RH2M,WS2M,PS,ALLSKY_SFC_SW_DWN,CLRSKY_SFC_SW_DWN,GWETROOT,GWETTOP,EVPTRNS"

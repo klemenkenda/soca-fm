@@ -28,6 +28,19 @@ NAME = "cdse_stats"
 DOMAIN = "satellite"
 DESCRIPTION = "CDSE Sentinel Hub Statistical API: S2 NDVI, S1 backscatter, S5P NO2/CO per statistical region"
 AUTH = "CDSE_CLIENT_ID / CDSE_CLIENT_SECRET (OAuth client)"
+PROVENANCE = dict(
+    publisher="Copernicus Data Space Ecosystem (European Commission / ESA), Sentinel Hub Statistical API",
+    landing="https://dataspace.copernicus.eu/",
+    endpoints=["https://sh.dataspace.copernicus.eu/api/v1/statistics",
+               "https://identity.dataspace.copernicus.eu/auth/realms/CDSE/protocol/openid-connect/token"],
+    licence="Copernicus Sentinel data terms (free, full and open); CDSE terms and conditions",
+    licence_short="Copernicus Sentinel terms",
+    licence_url="https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
+    attribution="Contains modified Copernicus Sentinel data [year], processed with the CDSE Sentinel Hub "
+                "Statistical API",
+    notes="CDSE terms: https://dataspace.copernicus.eu/terms-and-conditions",
+    checked="2026-12-19",
+)
 
 TOKEN_URL = "https://identity.dataspace.copernicus.eu/auth/realms/CDSE/protocol/openid-connect/token"
 STATS_URL = "https://sh.dataspace.copernicus.eu/api/v1/statistics"

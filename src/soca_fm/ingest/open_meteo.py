@@ -31,6 +31,27 @@ NAME = "open_meteo"
 DOMAIN = "meteo"
 DESCRIPTION = "Open-Meteo: ERA5/ERA5-Land point reanalysis, CAMS Europe AQ, archived NWP forecasts (previous runs)"
 AUTH = None  # optional OPEN_METEO_API_KEY for commercial use
+PROVENANCE = dict(
+    publisher="Open-Meteo (P. Zippenfenig); models: ECMWF ERA5/ERA5-Land (Copernicus C3S), CAMS Europe, ECMWF IFS, "
+              "DWD ICON",
+    landing="https://open-meteo.com/",
+    endpoints=["https://archive-api.open-meteo.com/v1/archive",
+               "https://air-quality-api.open-meteo.com/v1/air-quality",
+               "https://previous-runs-api.open-meteo.com/v1/forecast",
+               "https://historical-forecast-api.open-meteo.com/v1/forecast"],
+    docs="https://open-meteo.com/en/docs",
+    licence="data CC BY 4.0; the free API is for non-commercial use only (D-009)",
+    licence_short="CC BY 4.0 data; free API non-commercial",
+    licence_url="https://open-meteo.com/en/terms",
+    attribution="Weather data by Open-Meteo.com (CC BY 4.0)",
+    citations=["Zippenfenig, P. (2024). Open-Meteo.com Weather API. Zenodo. https://doi.org/10.5281/zenodo.7970649",
+               "Hersbach, H. et al. (2020). The ERA5 global reanalysis. Q. J. R. Meteorol. Soc. "
+               "https://doi.org/10.1002/qj.3803",
+               "Muñoz-Sabater, J. et al. (2021). ERA5-Land: a state-of-the-art global reanalysis dataset for land "
+               "applications. Earth Syst. Sci. Data. https://doi.org/10.5194/essd-13-4349-2021"],
+    watch=["non-commercial only: free Open-Meteo API (data itself CC BY 4.0)"],
+    checked="2026-12-19",
+)
 
 HOSTS = {
     "archive": "archive-api.open-meteo.com/v1/archive",

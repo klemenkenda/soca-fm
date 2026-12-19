@@ -22,6 +22,15 @@ NAME = "eurostat"
 DOMAIN = "socio"
 DESCRIPTION = "Eurostat datasets for SI / SI NUTS3 (weekly deaths, degree days, energy incl. retail prices, STS, labour)"
 AUTH = None
+PROVENANCE = dict(
+    publisher="Eurostat (European Commission)",
+    landing="https://ec.europa.eu/eurostat/data/database",
+    endpoints=["https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data"],
+    licence="CC BY 4.0",
+    licence_url="https://ec.europa.eu/eurostat/help/copyright-notice",
+    attribution="Source: Eurostat, dataset <code> (codes in series.jsonl)",
+    checked="2026-12-19",
+)
 
 API = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data"
 SI_GEOS = ["SI", "SI0", "SI03", "SI04", "SI031", "SI032", "SI033", "SI034", "SI035",

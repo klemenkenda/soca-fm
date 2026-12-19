@@ -43,6 +43,18 @@ NAME = "eles"
 DOMAIN = "energy"
 DESCRIPTION = "ELES transmission grid: hourly production/offtake (actual + day-ahead forecast), NEK/thermal/hydro since 2015"
 AUTH = None
+PROVENANCE = dict(
+    publisher="ELES, d.o.o. (Slovenian electricity transmission system operator)",
+    landing="https://www.eles.si/prevzem-in-proizvodnja",
+    endpoints=["https://www.eles.si/prevzem-in-proizvodnja"],
+    licence="not stated by the publisher",
+    licence_url="https://www.eles.si/prevzem-in-proizvodnja",
+    attribution="Vir: ELES, d.o.o., https://www.eles.si",
+    notes="No licence or re-use terms found on eles.si. Treated as research use with attribution; ask ELES "
+          "before redistributing the data.",
+    watch=["no licence stated: research use with attribution; ask ELES before redistributing"],
+    checked="2026-12-19",
+)
 
 URL = "https://www.eles.si/prevzem-in-proizvodnja"
 FIELD = "dnn$ctr1215$View$ctl00$"

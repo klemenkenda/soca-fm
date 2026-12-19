@@ -30,6 +30,7 @@ PROVENANCE = dict(
     endpoints=["https://www.dem.si/sl/pretoki/", "https://www.nek.si/aktualni-podatki"],
     licence="DEM: not stated (site copyright notice only); NEK legal notice: no copying or redistribution for "
             "commercial purposes, use for public information and education with the source named",
+    licence_short="not stated (DEM); NEK legal notice",
     licence_url="https://www.nek.si/pravna-obvestila",
     attribution="Vir: Dravske elektrarne Maribor, https://www.dem.si/sl/pretoki/; Nuklearna elektrarna Krško, "
                 "https://www.nek.si/aktualni-podatki",

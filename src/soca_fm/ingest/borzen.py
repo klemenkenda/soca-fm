@@ -39,6 +39,18 @@ NAME = "borzen"
 DOMAIN = "energy"
 DESCRIPTION = "Borzen market operator: imbalance prices (2020->), balancing platform index, D+1 production/consumption forecast"
 AUTH = None
+PROVENANCE = dict(
+    publisher="Borzen, d.o.o. (Slovenian electricity market operator)",
+    landing="https://ot.borzen.si/Domov/Podatki-trga",
+    endpoints=["https://ot.borzen.si/DesktopModules/Borzen/WebService/MarketData/MarketDataService.asmx/"],
+    licence="not stated by the publisher",
+    licence_url="https://ot.borzen.si/Domov/Podatki-trga",
+    attribution="Vir: Borzen, d.o.o., https://www.borzen.si",
+    notes="No licence or re-use terms found on borzen.si. Treated as research use with attribution; ask Borzen "
+          "before redistributing the data.",
+    watch=["no licence stated: research use with attribution; ask Borzen before redistributing"],
+    checked="2026-12-19",
+)
 
 WS = "https://ot.borzen.si/DesktopModules/Borzen/WebService/MarketData/MarketDataService.asmx/"
 TZ = "Europe/Ljubljana"

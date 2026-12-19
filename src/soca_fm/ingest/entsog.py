@@ -30,6 +30,19 @@ NAME = "entsog"
 DOMAIN = "energy"
 DESCRIPTION = "ENTSOG: daily gas flows of Plinovodi (SI) at the AT/HR/IT borders and the exit to distribution"
 AUTH = None
+PROVENANCE = dict(
+    publisher="ENTSOG (European Network of Transmission System Operators for Gas); Slovenian points operated by "
+              "Plinovodi d.o.o.",
+    landing="https://transparency.entsog.eu/",
+    endpoints=["https://transparency.entsog.eu/api/v1/operationaldatas"],
+    licence="ENTSOG Transparency Platform Terms and Conditions of Use",
+    licence_short="ENTSOG terms of use",
+    licence_url="https://transparency.entsog.eu/pdf/Terms_and_Conditions_of_Use.pdf",
+    attribution="ENTSOG Transparency Platform, https://transparency.entsog.eu",
+    notes="Terms document located but not yet read in full: check re-use conditions before redistribution.",
+    watch=["ENTSOG terms of use: check before redistributing"],
+    checked="2026-12-19",
+)
 
 API = "https://transparency.entsog.eu/api/v1/operationaldatas"
 OPERATOR = "SI-TSO-0001"

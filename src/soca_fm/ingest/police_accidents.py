@@ -25,6 +25,15 @@ NAME = "police_accidents"
 DOMAIN = "mobility"
 DESCRIPTION = "Police traffic accidents 2009→ → daily counts by severity (national) and per administrative unit"
 AUTH = None
+PROVENANCE = dict(
+    publisher="Policija (Ministrstvo za notranje zadeve, Slovenian Police)",
+    landing="https://podatki.gov.si/dataset/mnzpprometne-nesrece-od-leta-2009-dalje",
+    endpoints=["https://www.policija.si/baza/pn<YYYY>.zip"],
+    licence="CC BY 4.0 (OPSI: 'Priznanje avtorstva', no restrictions, cite the source)",
+    licence_url="https://podatki.gov.si/dataset/mnzpprometne-nesrece-od-leta-2009-dalje",
+    attribution="Vir: Policija RS, Prometne nesreče od leta 2009 dalje (OPSI, CC BY 4.0)",
+    checked="2026-12-19",
+)
 
 URL = "https://www.policija.si/baza/pn{year}.zip"
 log = logging.getLogger(__name__)

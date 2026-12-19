@@ -47,13 +47,49 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .common import already_done, chunk_dates, mark_empty, out_path, parse_date, save_frame, write_series_meta, yesterday
+from .common import (already_done, chunk_dates, mark_empty, note_request, out_path, parse_date, save_frame,
+                     write_series_meta, yesterday)
 from .geo import SI_BBOX
 
 NAME = "eo_sites"
 DOMAIN = "earth_observation"
 DESCRIPTION = "Satellite series for fixed single-land-cover sites across Slovenia: Sentinel-2, Sentinel-1, Landsat (Earth Engine)"
 AUTH = "Earth Engine login + EE_PROJECT"
+PROVENANCE = dict(
+    publisher="Google Earth Engine (processing platform); data: ESA/Copernicus (Sentinel-1, Sentinel-2), "
+              "USGS (Landsat), Google (Cloud Score+); site outlines from MKGP RABA",
+    landing="https://developers.google.com/earth-engine/datasets/catalog",
+    endpoints=["https://earthengine-highvolume.googleapis.com"],
+    licence="Sentinel: Copernicus Sentinel data terms. Landsat: USGS, public domain. Cloud Score+: CC BY 4.0. "
+            "Platform: Earth Engine terms of service",
+    licence_short="Copernicus Sentinel terms; USGS public domain; CC BY 4.0",
+    licence_url="https://earthengine.google.com/terms/",
+    attribution="Contains modified Copernicus Sentinel data [year]; Landsat courtesy of the U.S. Geological Survey; "
+                "processed in Google Earth Engine",
+    products={
+        "COPERNICUS/S2_SR_HARMONIZED": "Copernicus Sentinel-2 L2A; terms: https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
+        "GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED": "Pasquarella, V. J., Brown, C. F., Czerwinski, W., Rucklidge, "
+            "W. J. (2023). Comprehensive Quality Assessment of Optical Satellite Imagery Using Weakly Supervised "
+            "Video Learning. CC BY 4.0, "
+            "https://developers.google.com/earth-engine/datasets/catalog/GOOGLE_CLOUD_SCORE_PLUS_V1_S2_HARMONIZED",
+        "COPERNICUS/S1_GRD": "Copernicus Sentinel-1 GRD; terms: https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
+        "LANDSAT/LC08, LC09/C02/T1_L2": "Earth Resources Observation and Science (EROS) Center (2013). Landsat 8-9 "
+            "OLI/TIRS Level-2, Collection 2. USGS. https://doi.org/10.5066/P9OGBGM6",
+        "LANDSAT/LT05, LE07/C02/T1_L2": "Landsat 5 TM and 7 ETM+ Level-2, Collection 2, USGS (public domain); "
+            "credit per https://www.usgs.gov/information-policies-and-instructions/acknowledging-or-crediting-usgs",
+    },
+    citations=["RABA, dejanska raba kmetijskih in gozdnih zemljišč, MKGP, https://rkg.gov.si/arhiv/RABA/ "
+               "(map of 2026-11-30; licence not checked)",
+               "Perko, D., Ciglič, R. (2024). Landscape typology of Slovenia. PANGAEA. "
+               "https://doi.org/10.1594/PANGAEA.969025 (CC BY-SA 4.0)",
+               "Gostinčar, P., Stepišnik, U. (2024). Extent and spatial distribution of karst in Slovenia. PANGAEA. "
+               "https://doi.org/10.1594/PANGAEA.965529 (CC BY 4.0)",
+               "Gorelick, N. et al. (2017). Google Earth Engine. Remote Sens. Environ. "
+               "https://doi.org/10.1016/j.rse.2017.06.031"],
+    notes="Site building (scripts/build_eo_sites.py) also uses CORINE Land Cover and JRC Global Surface Water.",
+    watch=["fetched under a noncommercial Earth Engine project (platform terms; the data is open)"],
+    checked="2026-12-19",
+)
 log = logging.getLogger(__name__)
 
 SITES = Path(__file__).with_name("assets") / "eo_sites_si.geojson"
@@ -62,6 +98,12 @@ PRODUCTS = {
     "s2": ("2017-03-28", 10, 31, {"NDVI": "1", "EVI": "1", "NDMI": "1", "NDWI": "1", "NDSI": "1"}, 10),
     "s1": ("2014-10-03", 20, 31, {"VV": "dB", "VH": "dB"}, 10),
     "landsat": ("1984-03-01", 30, 92, {"NDVI": "1", "LST": "°C"}, 30),
+}
+# product -> Earth Engine collections read (recorded in provenance with every chunk)
+COLLECTIONS = {
+    "s2": ["COPERNICUS/S2_SR_HARMONIZED", "GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED"],
+    "s1": ["COPERNICUS/S1_GRD"],
+    "landsat": [f"LANDSAT/{c}/C02/T1_L2" for c in ("LT05", "LE07", "LC08", "LC09")],
 }
 
 
@@ -229,6 +271,8 @@ def run(args):
     for key, name, a, b, is_open in _plan(args):
         if already_done(NAME, name) and not args.force and not is_open:
             continue
+        note_request({"api": "earthengine", "url": "https://earthengine-highvolume.googleapis.com",
+                      "collections": COLLECTIONS[key], "start": str(a), "end": str(b), "zones": "eo_sites patches"})
         for attempt in range(1, 6):
             try:
                 df = chunk_frame(ee, key, a, b, fc)

@@ -39,6 +39,16 @@ NAME = "arso_meteo"
 DOMAIN = "meteo"
 DESCRIPTION = "ARSO station archive: 10/30-min automatic stations (1990s→), daily/monthly climate (1948→)"
 AUTH = None
+PROVENANCE = dict(
+    publisher="Agencija Republike Slovenije za okolje (ARSO, Slovenian Environment Agency)",
+    landing="https://meteo.arso.gov.si/met/sl/archive/",
+    endpoints=["https://meteo.arso.gov.si/webmet/archive"],
+    licence="CC BY 4.0 (ARSO lists its monitoring data on OPSI as 'Priznanje avtorstva (CC BY 4.0)', "
+            "no restrictions, cite the source); the ARSO pages themselves state no licence",
+    licence_url="https://podatki.gov.si/dataset/podatki-o-meritvah-na-samodejnih-meteoroloskih-postajah",
+    attribution="Vir: ARSO",
+    checked="2026-12-19",
+)
 
 BASE = "https://meteo.arso.gov.si/webmet/archive"
 EPOCH = pd.Timestamp("1800-01-01")

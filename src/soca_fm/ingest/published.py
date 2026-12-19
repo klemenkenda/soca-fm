@@ -5,6 +5,12 @@ verification where the repository publishes a checksum (Zenodo). Conversion of
 each dataset to the tidy schema is done by per-dataset converters
 (``--convert``) once the file layout has been inspected.
 
+Provenance (D-021): every run writes ``provenance/published/records/<key>.json``
+with the repository metadata as listed at that time (DOI, version, title,
+creators, publication date, licence, record URL), every file with its size,
+repository md5 and whether the local copy matched it, and a ready citation.
+Each newly downloaded file also gets a retrieval record (common.record_retrieval).
+
 Selection: ``--datasets core`` (default), ``all``, or comma-separated keys.
 Licences are recorded per dataset; NC-licensed sets are excluded from 'core'.
 """
@@ -14,12 +20,26 @@ import fnmatch
 import hashlib
 import logging
 
-from .common import get_session, source_dir, write_series_meta
+import json
+
+from .common import (PROVENANCE_DIR, get_session, record_retrieval, source_dir, utcnow_iso,
+                     write_series_meta)
 
 NAME = "published"
 DOMAIN = "mixed"
 DESCRIPTION = "Published SI datasets: groundwater Ljubljana, SLOCLIM, energy, transformers, Telraam, Land Patch Samples, …"
 AUTH = None
+PROVENANCE = dict(
+    publisher="Various authors; repositories Zenodo (CERN) and PANGAEA",
+    landing="https://zenodo.org/",
+    endpoints=["https://zenodo.org/api/records/<id>", "https://doi.pangaea.de/10.1594/PANGAEA.<id>"],
+    licence="per dataset (DATASETS[...]['lic'] and the repository record); CC BY 4.0 for all core datasets",
+    licence_short="CC BY 4.0 (per dataset)",
+    licence_url="https://zenodo.org/",
+    attribution="Cite every dataset used: provenance/published/records/<key>.json (citation_text), "
+                "summarised in docs/PROVENANCE.md",
+    checked="2026-12-19",
+)
 
 # key -> dict(repo, id, include/exclude globs, licence, core, note)
 DATASETS = {
@@ -65,10 +85,34 @@ DATASETS = {
 log = logging.getLogger(__name__)
 
 
-def zenodo_files(sess, rid: str) -> list[dict]:
+def doi_of(ds: dict) -> str | None:
+    """DOI of a dataset in the registry (Zenodo and PANGAEA DOIs follow from the record id)."""
+    if ds["repo"] == "zenodo":
+        return f"10.5281/zenodo.{ds['id']}"
+    if ds["repo"] == "pangaea":
+        return f"10.1594/PANGAEA.{ds['id']}"
+    return None
+
+
+def zenodo_record(sess, rid: str) -> tuple[dict, list[dict]]:
+    """(record metadata, files) of a Zenodo record, as listed now."""
     r = sess.get(f"https://zenodo.org/api/records/{rid}", timeout=60)
     r.raise_for_status()
     js = r.json()
+    m, links = js.get("metadata", {}), js.get("links", {})
+    meta = {"doi": js.get("doi") or m.get("doi"), "concept_doi": js.get("conceptdoi"), "title": m.get("title"),
+            "creators": [c.get("name") for c in m.get("creators", [])], "version": m.get("version"),
+            "publication_date": m.get("publication_date"), "repository_licence": (m.get("license") or {}).get("id"),
+            "record_url": links.get("self_html") or f"https://zenodo.org/records/{rid}",
+            "latest_url": links.get("latest_html"), "record_modified": js.get("modified")}
+    return meta, _zenodo_file_list(js, rid)
+
+
+def zenodo_files(sess, rid: str) -> list[dict]:
+    return zenodo_record(sess, rid)[1]
+
+
+def _zenodo_file_list(js: dict, rid: str) -> list[dict]:
     out = []
     for f in js.get("files", []):
         out.append({"name": f["key"], "size": f.get("size"),
@@ -88,6 +132,51 @@ def pangaea_files(sess, rid: str) -> list[dict]:
     return [{"name": name, "size": int(r.headers.get("Content-Length", 0)) or None, "md5": None, "url": r.url}]
 
 
+def pangaea_record(sess, rid: str) -> tuple[dict, list[dict]]:
+    files = pangaea_files(sess, rid)
+    r = sess.get(f"https://doi.pangaea.de/10.1594/PANGAEA.{rid}?format=citation_text", timeout=60)
+    meta = {"doi": f"10.1594/PANGAEA.{rid}", "record_url": f"https://doi.pangaea.de/10.1594/PANGAEA.{rid}",
+            "citation": r.text.strip() if r.ok else None}
+    return meta, files
+
+
+def repository_record(sess, ds: dict) -> tuple[dict, list[dict]]:
+    """(metadata, all files) of a registry entry from its repository, as listed now."""
+    if ds["repo"] == "zenodo":
+        return zenodo_record(sess, ds["id"])
+    if ds["repo"] == "pangaea":
+        return pangaea_record(sess, ds["id"])
+    return ({"record_url": ds["urls"][0]},
+            [{"name": u.rsplit("/", 1)[-1], "size": None, "md5": None, "url": u} for u in ds["urls"]])
+
+
+def citation(meta: dict, ds: dict) -> str:
+    """Data citation: Creators (year). Title (version). Repository. https://doi.org/<doi>"""
+    if meta.get("citation"):           # PANGAEA formats its own
+        return meta["citation"]
+    who = "; ".join(meta.get("creators") or []) or "Unknown"
+    year = (meta.get("publication_date") or "")[:4] or "n.d."
+    ver = f" (version {meta['version']})" if meta.get("version") else ""
+    repo = {"zenodo": "Zenodo", "pangaea": "PANGAEA"}.get(ds["repo"], ds["repo"])
+    doi = meta.get("doi") or doi_of(ds)
+    link = f"https://doi.org/{doi}" if doi else meta.get("record_url", "")
+    return f"{who} ({year}). {meta.get('title') or ds.get('note')}{ver} [dataset]. {repo}. {link}"
+
+
+def write_dataset_record(key: str, ds: dict, meta: dict, files: list[dict], local: dict[str, dict]) -> None:
+    """provenance/published/records/<key>.json (one file per dataset: concurrent runs cannot clobber it)."""
+    d = PROVENANCE_DIR / NAME / "records"
+    d.mkdir(parents=True, exist_ok=True)
+    rec = {"dataset": key, "repo": ds["repo"], "record": ds.get("id"), "doi": meta.get("doi") or doi_of(ds),
+           **meta, "licence_registry": ds["lic"], "core": ds["core"], "description": ds["note"],
+           "citation_text": citation(meta, ds), "listed_at": utcnow_iso(),
+           "files": [{**f, "local": f"raw/{NAME}/files/{key}/{f['name'].replace('/', '_')}", **local.get(f["name"], {})}
+                     for f in files]}
+    tmp = d / f"{key}.json.part"
+    tmp.write_text(json.dumps(rec, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    tmp.replace(d / f"{key}.json")
+
+
 def select(files, ds) -> list[dict]:
     inc, exc = ds.get("include"), ds.get("exclude", [])
     return [f for f in files
@@ -95,11 +184,12 @@ def select(files, ds) -> list[dict]:
             and not any(fnmatch.fnmatch(f["name"], p) for p in exc)]
 
 
-def download(sess, f: dict, target) -> None:
+def download(sess, f: dict, target, key: str = "") -> dict:
+    """Fetch one file unless an identical copy exists; returns its local status."""
     if target.exists() and (f["size"] is None or target.stat().st_size == f["size"]):
         if not f["md5"] or _md5(target) == f["md5"]:
             log.info("ok (exists) %s", target.name)
-            return
+            return {"present": True, "md5_verified": True if f["md5"] else None, "verified_at": utcnow_iso()}
     tmp = target.with_name(target.name + ".part")
     h = hashlib.md5()
     with sess.get(f["url"], stream=True, timeout=600) as r:
@@ -113,6 +203,10 @@ def download(sess, f: dict, target) -> None:
         raise IOError(f"md5 mismatch for {target.name}")
     tmp.replace(target)
     log.info("downloaded %s (%s bytes)%s", target.name, f["size"], " md5 ok" if f["md5"] else "")
+    record_retrieval(NAME, target, chunk=f"files/{key}/{target.name}", dataset=key,
+                     repository_md5=f["md5"], md5_verified=bool(f["md5"]))
+    return {"present": True, "md5_verified": True if f["md5"] else None, "verified_at": utcnow_iso(),
+            "retrieved_at": utcnow_iso()}
 
 
 def _md5(path) -> str:
@@ -140,9 +234,7 @@ def run(args):
     for key in keys:
         ds = DATASETS[key]
         try:
-            files = (zenodo_files(sess, ds["id"]) if ds["repo"] == "zenodo" else
-                     pangaea_files(sess, ds["id"]) if ds["repo"] == "pangaea" else
-                     [{"name": u.rsplit("/", 1)[-1], "size": None, "md5": None, "url": u} for u in ds["urls"]])
+            meta, files = repository_record(sess, ds)
         except Exception as e:
             log.error("%s: listing failed: %s", key, e)
             continue
@@ -155,25 +247,14 @@ def run(args):
             continue
         d = source_dir(NAME) / "files" / key
         d.mkdir(parents=True, exist_ok=True)
+        local = {}
         for f in files:
             try:
-                download(sess, f, d / f["name"].replace("/", "_"))
+                local[f["name"]] = download(sess, f, d / f["name"].replace("/", "_"), key)
             except Exception as e:
                 log.error("%s/%s: %s", key, f["name"], e)
-        _write_dataset_meta(key, ds, files)
-
-
-def _write_dataset_meta(key, ds, files):
-    import json
-    p = source_dir(NAME) / "datasets.jsonl"
-    recs = {}
-    if p.exists():
-        for line in p.read_text(encoding="utf-8").splitlines():
-            r = json.loads(line)
-            recs[r["dataset"]] = r
-    recs[key] = {"dataset": key, "repo": ds["repo"], "record": ds.get("id"), "licence": ds["lic"],
-                 "description": ds["note"], "files": [f["name"] for f in files]}
-    p.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in recs.values()) + "\n", encoding="utf-8")
+                local[f["name"]] = {"present": False, "error": str(e)[:200]}
+        write_dataset_record(key, ds, meta, files, local)
 
 
 # --------------------------------------------------------------------------- #

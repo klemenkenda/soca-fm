@@ -70,6 +70,7 @@ PROVENANCE = dict(
     endpoints=["https://web-api.tp.entsoe.eu/api"],
     licence="Transparency Platform terms. Since 2019 TSO-owned data may be re-used without asking permission; "
             "data not on ENTSO-E's 'List of data available for free re-use' needs the owner's permission",
+    licence_short="ENTSO-E Transparency Platform terms",
     licence_url="https://www.entsoe.eu/news/2019/02/01/"
                 "tsos-increase-number-of-open-data-available-through-entso-e-s-transparency-platform/",
     attribution="ENTSO-E Transparency Platform, https://transparency.entsoe.eu",

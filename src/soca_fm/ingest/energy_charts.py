@@ -22,6 +22,17 @@ NAME = "energy_charts"
 DOMAIN = "energy"
 DESCRIPTION = "Slovenian electricity load, generation per type, day-ahead price, cross-border flows (energy-charts.info)"
 AUTH = None
+PROVENANCE = dict(
+    publisher="Fraunhofer Institute for Solar Energy Systems ISE (Energy-Charts)",
+    landing="https://www.energy-charts.info/",
+    endpoints=["https://api.energy-charts.info"],
+    docs="https://api.energy-charts.info/",
+    licence="CC BY 4.0 unless stated otherwise for a series",
+    licence_short="CC BY 4.0",
+    licence_url="https://api.energy-charts.info/",
+    attribution="Energy-Charts.info, Fraunhofer ISE (CC BY 4.0)",
+    checked="2026-12-19",
+)
 
 BASE = "https://api.energy-charts.info"
 ENDPOINTS = {

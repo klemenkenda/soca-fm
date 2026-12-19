@@ -41,7 +41,7 @@ import time
 
 import pandas as pd
 
-from .common import (already_done, chunk_dates, get_secret, mark_empty, parse_date, save_frame,
+from .common import (already_done, chunk_dates, get_secret, mark_empty, note_request, parse_date, save_frame,
                      write_series_meta, yesterday)
 from .geo import SI_BBOX, TOWNS, nuts3_regions, region_geojson
 
@@ -49,6 +49,43 @@ NAME = "gee"
 DOMAIN = "earth_observation"
 DESCRIPTION = "Google Earth Engine zonal stats: MODIS (NDVI, LST, LAI, ET, GPP, snow), Sentinel-1, Sentinel-5P"
 AUTH = "Earth Engine login + EE_PROJECT"
+PROVENANCE = dict(
+    publisher="Google Earth Engine (processing platform); data: NASA LP DAAC and NSIDC (MODIS), ESA/Copernicus "
+              "(Sentinel-1, Sentinel-5P)",
+    landing="https://developers.google.com/earth-engine/datasets/catalog",
+    endpoints=["https://earthengine-highvolume.googleapis.com"],
+    licence="MODIS: NASA open data, no restrictions. Sentinel: Copernicus Sentinel data terms (free, full and "
+            "open). Platform: Earth Engine terms of service (noncommercial project)",
+    licence_short="NASA open data; Copernicus Sentinel terms",
+    licence_url="https://earthengine.google.com/terms/",
+    attribution="Contains modified Copernicus Sentinel data [year] processed in Google Earth Engine. MODIS: cite "
+                "the product DOIs below.",
+    products={
+        "MODIS/061/MOD13Q1": "Didan, K. (2021). MODIS/Terra Vegetation Indices 16-Day L3 Global 250m SIN Grid V061. "
+                             "NASA EOSDIS LP DAAC. https://doi.org/10.5067/MODIS/MOD13Q1.061",
+        "MODIS/061/MOD11A1": "Wan, Z., Hook, S., Hulley, G. (2021). MODIS/Terra Land Surface Temperature/Emissivity "
+                             "Daily L3 Global 1km SIN Grid V061. NASA EOSDIS LP DAAC. "
+                             "https://doi.org/10.5067/MODIS/MOD11A1.061",
+        "MODIS/061/MCD15A3H": "Myneni, R., Knyazikhin, Y., Park, T. (2021). MODIS/Terra+Aqua Leaf Area Index/FPAR "
+                              "4-Day L4 Global 500m SIN Grid V061. NASA EOSDIS LP DAAC. "
+                              "https://doi.org/10.5067/MODIS/MCD15A3H.061",
+        "MODIS/061/MOD16A2GF": "Running, S., Mu, Q., Zhao, M. et al. (2021). MODIS/Terra Net Evapotranspiration "
+                               "Gap-Filled 8-Day L4 Global 500m SIN Grid V061. NASA EOSDIS LP DAAC. "
+                               "https://doi.org/10.5067/MODIS/MOD16A2GF.061",
+        "MODIS/061/MOD17A2H": "Running, S., Mu, Q., Zhao, M. (2021). MODIS/Terra Gross Primary Productivity 8-Day L4 "
+                              "Global 500m SIN Grid V061. NASA EOSDIS LP DAAC. "
+                              "https://doi.org/10.5067/MODIS/MOD17A2H.061",
+        "MODIS/061/MOD10A1": "Hall, D. K., Riggs, G. A. (2021). MODIS/Terra Snow Cover Daily L3 Global 500m SIN "
+                             "Grid, Version 61. NASA NSIDC DAAC. https://doi.org/10.5067/MODIS/MOD10A1.061",
+        "COPERNICUS/S1_GRD": "Contains modified Copernicus Sentinel-1 data; terms: https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
+        "COPERNICUS/S5P/OFFL/L3_*": "Contains modified Copernicus Sentinel-5P data (NO2, CO, O3, SO2, HCHO, AER_AI); "
+                                    "terms: https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
+    },
+    citations=["Gorelick, N. et al. (2017). Google Earth Engine: Planetary-scale geospatial analysis for everyone. "
+               "Remote Sens. Environ. https://doi.org/10.1016/j.rse.2017.06.031"],
+    watch=["fetched under a noncommercial Earth Engine project (platform terms; the data is open)"],
+    checked="2026-12-19",
+)
 log = logging.getLogger(__name__)
 
 # key: (collection, {band: (scale, offset, unit)}, native scale m, zones, start, mask)
@@ -194,6 +231,9 @@ def run(args):
             open_chunk = b >= end - dt.timedelta(days=10)   # recent data may still arrive
             if already_done(NAME, name) and not args.force and not open_chunk:
                 continue
+            note_request({"api": "earthengine", "url": "https://earthengine-highvolume.googleapis.com",
+                          "collection": coll_id, "bands": list(bands), "start": str(a), "end": str(b),
+                          "zones": kind, "scale_m": native_m})
             for attempt in range(1, 6):
                 try:
                     t0 = time.time()

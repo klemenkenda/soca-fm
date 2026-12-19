@@ -33,6 +33,7 @@ PROVENANCE = dict(
     docs="https://publicationtool.jao.eu/core/",
     licence="JAO General Terms and Conditions for the use of the information systems: 'Legitimate Use' includes "
             "educational, academic or research purposes; all rights of reproduction are reserved to JAO",
+    licence_short="JAO terms of use",
     licence_url="https://www.jao.eu/terms-conditions",
     attribution="Source: JAO Publication Tool (Core), https://publicationtool.jao.eu/core/",
     notes="Research use is permitted; redistribution of the data needs JAO's permission (reproduction rights "

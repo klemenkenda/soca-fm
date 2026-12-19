@@ -15,17 +15,36 @@ Parquet is used when ``pyarrow`` is installed, otherwise gzipped CSV.
 
 Downloads are resumable: ``already_done()`` lets a source skip chunks whose
 output file exists.
+
+Provenance (D-021)
+------------------
+Every file a source writes gets a retrieval record in
+``<DATA_DIR>/provenance/<source>/retrievals-<date>-<host>-<pid>.jsonl``: when
+it was fetched (UTC), the requests that fetched it (credentials redacted),
+SHA-256, size, rows and time span, the code commit and the command line.
+``save_frame``/``save_raw``/``mark_empty`` record automatically; HTTP requests
+made through ``get_session()`` are captured by a response hook. Clients that do
+not use ``requests`` (cdsapi, copernicusmarine, Earth Engine) call
+``note_request()`` with what they asked for; files written outside
+``save_*`` call ``record_retrieval()``. The static facts per source (publisher,
+landing page, licence, citation) live in each module's ``PROVENANCE`` dict.
 """
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 import logging
 import os
+import re
+import socket
+import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
 from typing import Iterable, Iterator
+from urllib.parse import parse_qsl, urlsplit, urlunsplit
 
 import pandas as pd
 import requests
@@ -36,6 +55,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DATA_DIR = Path(os.environ.get("SOCA_FM_DATA_DIR", PROJECT_ROOT / "data"))
 RAW_DIR = DATA_DIR / "raw"
 CACHE_DIR = DATA_DIR / "_cache"
+PROVENANCE_DIR = DATA_DIR / "provenance"
 SECRETS_FILE = PROJECT_ROOT / "configs" / "secrets.env"
 
 USER_AGENT = "soca-fm-ingest/0.1 (research time-series downloader)"
@@ -103,6 +123,7 @@ def get_session(retries: int = 5, backoff: float = 1.5, retry_429: bool = True) 
     s.mount("http://", adapter)
     s.mount("https://", adapter)
     s.headers["User-Agent"] = USER_AGENT
+    s.hooks["response"].append(_provenance_hook)
     return s
 
 
@@ -148,6 +169,213 @@ def cached_download(url: str, name: str, session: requests.Session | None = None
         if not path.exists():
             raise
     return path
+
+
+# --------------------------------------------------------------------------- #
+# Provenance (D-021): one retrieval record per written file
+# --------------------------------------------------------------------------- #
+# Query parameters, form fields and JSON keys whose values are never recorded.
+_SECRET_NAME = re.compile(r"(?i)(token|secret|passw|pwd|key|sig|credential|auth|session|cookie|"
+                          r"client_id|user|email)")
+# Request bodies to these paths carry credentials (OAuth token endpoints, logins): never recorded.
+_NO_BODY_PATH = re.compile(r"(?i)(token|oauth|openid|login|auth)")
+_MAX_REQUESTS_KEPT = 50      # distinct requests listed per record (the total is counted)
+_MAX_PENDING = 5000          # pending requests kept per thread between two saves
+_pending = threading.local()
+_prov_lock = threading.Lock()
+_code_version: dict | None = None
+
+
+def utcnow_iso() -> str:
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+
+
+def redact_url(url: str) -> str:
+    """URL without credentials: drops ``user:pass@`` and the values of secret-looking
+    query parameters (``securityToken``, ``apikey``, ``X-Amz-Signature``, SAS ``sig``…).
+    The rest of the query string is kept byte for byte."""
+    try:
+        p = urlsplit(url)
+    except ValueError:
+        return url
+    netloc = p.netloc.rsplit("@", 1)[-1]
+    query = "&".join(
+        (part.split("=", 1)[0] + "=REDACTED") if "=" in part and _SECRET_NAME.search(part.split("=", 1)[0])
+        else part for part in p.query.split("&")) if p.query else ""
+    return urlunsplit((p.scheme, netloc, p.path, query, ""))
+
+
+def redact_obj(obj):
+    """Copy of a JSON-like object with secret-looking keys' values replaced."""
+    if isinstance(obj, dict):
+        return {k: ("REDACTED" if _SECRET_NAME.search(str(k)) else redact_obj(v)) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [redact_obj(v) for v in obj]
+    return obj
+
+
+def _request_body(req) -> object | None:
+    """Small JSON or form body of a POST, redacted; None for anything else."""
+    body = getattr(req, "body", None)
+    if not body or _NO_BODY_PATH.search(urlsplit(req.url).path):
+        return None
+    if isinstance(body, bytes):
+        try:
+            body = body.decode("utf-8")
+        except UnicodeDecodeError:
+            return None
+    if not isinstance(body, str):      # streamed or file bodies
+        return None
+    ctype = (req.headers.get("Content-Type") or "").lower()
+    try:
+        if "json" in ctype:
+            obj = redact_obj(json.loads(body))
+        elif "x-www-form-urlencoded" in ctype:
+            obj = redact_obj(dict(parse_qsl(body, keep_blank_values=True)))
+        else:
+            return None
+    except ValueError:
+        return None
+    text = json.dumps(obj, ensure_ascii=False, default=str)
+    return obj if len(text) <= 4000 else text[:4000] + "…"
+
+
+def _provenance_hook(r, *args, **kwargs):
+    """requests response hook (installed by get_session): remember the request."""
+    try:
+        req = r.request
+        entry = {"method": req.method, "url": redact_url(req.url), "status": r.status_code, "at": utcnow_iso()}
+        if req.method in ("POST", "PUT"):
+            body = _request_body(req)
+            if body is not None:
+                entry["body"] = body
+        if req.headers.get("Range"):
+            entry["byte_range"] = True
+        _push_request(entry)
+    except Exception:  # provenance must never break a download
+        pass
+    return r
+
+
+def _push_request(entry: dict) -> None:
+    lst = getattr(_pending, "reqs", None)
+    if lst is None:
+        lst = _pending.reqs = []
+    lst.append(entry)
+    if len(lst) > _MAX_PENDING:          # a loop that fetches without saving: keep the newest
+        _pending.dropped = getattr(_pending, "dropped", 0) + len(lst) - _MAX_PENDING // 2
+        del lst[: len(lst) - _MAX_PENDING // 2]
+
+
+def note_request(entry: dict | str) -> None:
+    """Remember a request made in this thread; the next record written from this
+    thread lists it. HTTP through ``get_session()`` is captured automatically; call
+    this for other clients, e.g. ``note_request({"api": "cdsapi", "dataset": ds,
+    "request": req})``. Secret-looking keys are redacted."""
+    if isinstance(entry, str):
+        entry = {"request": entry}
+    entry = redact_obj(dict(entry))
+    if isinstance(entry.get("url"), str):
+        entry["url"] = redact_url(entry["url"])
+    entry.setdefault("at", utcnow_iso())
+    _push_request(entry)
+
+
+def _take_requests() -> tuple[list[dict], int]:
+    """Pending requests of this thread, deduplicated (repeats counted), and clear them."""
+    lst = getattr(_pending, "reqs", None) or []
+    total = len(lst) + getattr(_pending, "dropped", 0)
+    _pending.reqs, _pending.dropped = [], 0
+    out: dict[tuple, dict] = {}
+    for e in lst:
+        key = (e.get("method"), e.get("url"), json.dumps(e.get("body"), sort_keys=True, default=str),
+               json.dumps(e.get("request"), sort_keys=True, default=str), e.get("api"), e.get("dataset"))
+        if key in out:
+            o = out[key]
+            o["n"] = o.get("n", 1) + 1
+            o["last_at"] = e.get("at")
+            if e.get("status") is not None:
+                o["status"] = e["status"]
+        else:
+            out[key] = dict(e)
+    return list(out.values())[:_MAX_REQUESTS_KEPT], total
+
+
+def code_version() -> dict:
+    """Commit of the code doing the download (once per process)."""
+    global _code_version
+    if _code_version is None:
+        info: dict = {"package": "soca-fm"}
+        try:
+            def git(*a):
+                return subprocess.run(["git", "-C", str(PROJECT_ROOT), *a], capture_output=True,
+                                      text=True, timeout=10)
+            r = git("rev-parse", "HEAD")
+            if r.returncode == 0:
+                info["commit"] = r.stdout.strip()
+                info["dirty"] = bool(git("status", "--porcelain", "--untracked-files=no").stdout.strip())
+        except (OSError, subprocess.SubprocessError):
+            pass
+        _code_version = info
+    return _code_version
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 22), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def provenance_file(source: str, stem: str) -> Path:
+    d = PROVENANCE_DIR / source
+    d.mkdir(parents=True, exist_ok=True)
+    return d / f"{stem}.jsonl"
+
+
+def record_retrieval(source: str, path: Path | str | None = None, *, chunk: str | None = None,
+                     df: pd.DataFrame | None = None, content: bytes | None = None,
+                     kind: str = "download", request: dict | str | None = None, **extra) -> None:
+    """Append one provenance record for a file ``source`` wrote (never raises).
+
+    ``kind``: download (fetched now), empty (asked, nothing there), derived (built
+    from earlier downloads; set automatically when this thread made no request since
+    the last record). ``request`` describes a non-HTTP request (see note_request).
+    """
+    try:
+        if request is not None:
+            note_request(request)
+        reqs, total = _take_requests()
+        rec: dict = {"source": source, "chunk": chunk, "kind": kind, "written_at": utcnow_iso()}
+        if path is not None:
+            p = Path(path)
+            try:
+                rec["file"] = p.resolve().relative_to(DATA_DIR.resolve()).as_posix()
+            except ValueError:
+                rec["file"] = str(p)
+            rec["chunk"] = chunk or p.name
+            if p.is_file():
+                rec["bytes"] = p.stat().st_size
+                rec["sha256"] = hashlib.sha256(content).hexdigest() if content is not None else sha256_file(p)
+        if df is not None and len(df):
+            ts = pd.to_datetime(df["timestamp"], utc=True, errors="coerce")
+            rec.update(rows=int(len(df)), series=int(df["series_id"].nunique()),
+                       first=str(ts.min()), last=str(ts.max()))
+        rec["requests"] = reqs
+        if total > len(reqs):
+            rec["n_requests"] = total
+        if kind == "download" and not reqs:
+            rec["kind"] = "derived"
+        rec.update({k: v for k, v in extra.items() if v is not None})
+        rec.update(code=code_version(), host=socket.gethostname(),
+                   argv=[Path(sys.argv[0]).name] + sys.argv[1:])
+        line = json.dumps(rec, ensure_ascii=False, default=str) + "\n"
+        f = provenance_file(source, f"retrievals-{dt.date.today():%Y%m%d}-{socket.gethostname()}-{os.getpid()}")
+        with _prov_lock, f.open("a", encoding="utf-8") as fh:
+            fh.write(line)
+    except Exception as e:  # provenance must never break a download
+        log.warning("[%s] provenance record failed: %s", source, e)
 
 
 # --------------------------------------------------------------------------- #
@@ -209,6 +437,7 @@ def mark_empty(source: str, name: str) -> None:
     d = source_dir(source) / "_empty"
     d.mkdir(exist_ok=True)
     (d / name).touch()
+    record_retrieval(source, chunk=name, kind="empty")
 
 
 def save_frame(df: pd.DataFrame, source: str, name: str) -> Path | None:
@@ -236,6 +465,7 @@ def save_frame(df: pd.DataFrame, source: str, name: str) -> Path | None:
     tmp.replace(path)
     log.info("[%s] saved %s (%d rows, %d series)", source, path.name, len(df),
              df["series_id"].nunique())
+    record_retrieval(source, path, chunk=name, df=df)
     return path
 
 
@@ -244,11 +474,10 @@ def save_raw(content: bytes | str, source: str, name: str) -> Path:
     p = source_dir(source) / "files" / name
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_name(p.name + ".part")
-    if isinstance(content, str):
-        tmp.write_text(content, encoding="utf-8")
-    else:
-        tmp.write_bytes(content)
+    data = content.encode("utf-8") if isinstance(content, str) else content
+    tmp.write_bytes(data)
     tmp.replace(p)
+    record_retrieval(source, p, chunk=name, content=data)
     return p
 
 

@@ -49,6 +49,20 @@ NAME = "nib_buoy"
 DOMAIN = "marine"
 DESCRIPTION = "NIB buoy Vida off Piran: sea temp/salinity, waves, currents 2–22 m, O2, PAR, wind (30-min, 2008→)"
 AUTH = None
+PROVENANCE = dict(
+    publisher="Nacionalni inštitut za biologijo (NIB), Morska biološka postaja Piran (Marine Biology Station Piran)",
+    landing="https://www.nib.si/mbp/en/oceanographic-data-and-measurements/buoy-2",
+    endpoints=["https://www.nib.si/mbp/static/buoy.web/gui/scalar2excel",
+               "https://www.nib.si/mbp/static/buoy.web/gui/vector2excel"],
+    docs="https://www.nib.si/mbp/en/oceanographic-data-and-measurements/buoy-2/documentation-2",
+    licence="not stated by the publisher (buoy pages and documentation checked)",
+    licence_url="https://www.nib.si/mbp/en/oceanographic-data-and-measurements/buoy-2",
+    attribution="Oceanographic buoy Vida, Marine Biology Station Piran, National Institute of Biology (NIB)",
+    notes="Published openly without a licence (D-020): research use with attribution; ask NIB before "
+          "redistributing. The server omits its intermediate TLS certificate (handled in code).",
+    watch=["no licence stated: research use with attribution; ask NIB before redistributing"],
+    checked="2026-12-19",
+)
 
 BASE = "https://www.nib.si/mbp/static/buoy.web/gui"
 STATION = {"station_id": "vida", "station_name": "Oceanografska boja Vida (NIB MBP), Piran",

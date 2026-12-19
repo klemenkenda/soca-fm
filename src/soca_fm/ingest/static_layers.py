@@ -15,12 +15,38 @@ from __future__ import annotations
 
 import logging
 
-from .common import get_session, source_dir
+from .common import get_session, record_retrieval, source_dir
 
 NAME = "static"
 DOMAIN = "static"
 DESCRIPTION = "Static layers: NUTS/LAU boundaries, Copernicus DEM 30 m, HydroBASINS/HydroRIVERS, E-OBS elevation"
 AUTH = None
+PROVENANCE = dict(
+    publisher="Eurostat GISCO (NUTS, LAU); Copernicus DEM GLO-30 (via AWS Open Data); HydroSHEDS; "
+              "E-OBS elevation (C3S, ECA&D)",
+    landing="https://ec.europa.eu/eurostat/web/gisco/geodata/statistical-units/territorial-units-statistics",
+    endpoints=["https://gisco-services.ec.europa.eu/distribution/v2", "https://copernicus-dem-30m.s3.amazonaws.com",
+               "https://data.hydrosheds.org/file/HydroBASINS/standard/hybas_eu_lev01-12_v1c.zip",
+               "https://data.hydrosheds.org/file/HydroRIVERS/HydroRIVERS_v10_eu_shp.zip",
+               "https://knmi-ecad-assets-prd.s3.amazonaws.com/ensembles/data/Grid_0.1deg_reg_ensemble/"
+               "elev_ens_0.1deg_reg_v34.0e.nc"],
+    licence="per layer: GISCO (EC re-use policy; EuroGeographics notice for administrative boundaries); "
+            "Copernicus DEM licence (free); HydroSHEDS licence (scientific, educational and commercial use); "
+            "E-OBS: ECA&D non-commercial policy",
+    licence_short="per layer (GISCO, Copernicus DEM, HydroSHEDS, E-OBS)",
+    licence_url="https://ec.europa.eu/eurostat/web/gisco/geodata/administrative-units",
+    attribution="© EuroGeographics for the administrative boundaries; Copernicus DEM GLO-30 "
+                "(https://doi.org/10.5270/ESA-c5d3d65); HydroSHEDS (Lehner & Grill 2013); E-OBS (see eobs)",
+    products={
+        "dem": "Copernicus DEM (2022). ESA. https://doi.org/10.5270/ESA-c5d3d65; licence: "
+               "https://spacedata.copernicus.eu/en/web/guest/collections/copernicus-digital-elevation-model/#Licencing",
+        "hydrobasins, hydrorivers": "Lehner, B., Grill, G. (2013). Global river hydrography and network routing. "
+                                    "Hydrol. Process. https://doi.org/10.1002/hyp.9740; terms: "
+                                    "https://www.hydrosheds.org/terms-of-use",
+    },
+    watch=["non-commercial only for the E-OBS elevation layer (ECA&D data policy)"],
+    checked="2026-12-19",
+)
 
 GISCO = "https://gisco-services.ec.europa.eu/distribution/v2"
 DEM = "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N{lat:02d}_00_E{lon:03d}_00_DEM/Copernicus_DSM_COG_10_N{lat:02d}_00_E{lon:03d}_00_DEM.tif"
@@ -60,3 +86,4 @@ def run(args):
                     for chunk in r.iter_content(1 << 20):
                         f.write(chunk)
                 tmp.replace(target)
+                record_retrieval(NAME, target, chunk=f"files/{layer}/{target.name}")

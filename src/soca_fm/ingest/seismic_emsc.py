@@ -21,6 +21,16 @@ NAME = "seismic"
 DOMAIN = "geo"
 DESCRIPTION = "EMSC FDSN earthquake catalogue around Slovenia → daily event counts / max magnitude"
 AUTH = None
+PROVENANCE = dict(
+    publisher="EMSC (Euro-Mediterranean Seismological Centre)",
+    landing="https://www.seismicportal.eu/",
+    endpoints=["https://www.seismicportal.eu/fdsnws/event/1/query"],
+    docs="https://www.seismicportal.eu/fdsn-wsevent.html",
+    licence="CC BY 4.0",
+    licence_url="https://www.seismicportal.eu/fdsn-wsevent.html",
+    attribution="EMSC, Euro-Mediterranean Seismological Centre, https://www.seismicportal.eu (CC BY 4.0)",
+    checked="2026-12-19",
+)
 
 API = "https://www.seismicportal.eu/fdsnws/event/1/query"
 BOX = {"minlat": 45.2, "maxlat": 47.1, "minlon": 13.0, "maxlon": 16.9}

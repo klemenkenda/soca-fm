@@ -42,13 +42,27 @@ from xml.etree import ElementTree as ET
 
 import pandas as pd
 
-from .common import get_session, save_frame, save_raw, source_dir, write_series_meta
+from .common import get_session, record_retrieval, save_frame, save_raw, source_dir, write_series_meta
 from .traffic_si import NapAuth
 
 NAME = "nap"
 DOMAIN = "mobility"
 DESCRIPTION = "NAP live road data poller: road weather, wind, travel times, FCD, parking, EV charging, events"
 AUTH = "NAP_USERNAME/NAP_PASSWORD + per-dataset permission"
+PROVENANCE = dict(
+    publisher="NAP, Nacionalna točka dostopa (Slovenian National Access Point for road traffic data); data from "
+              "DARS, DRSI and others",
+    landing="https://www.nap.si/en",
+    endpoints=["https://b2b.nap.si/data/", "https://b2b.nap.si/uc/user/token"],
+    licence="terms accepted at NAP B2B registration; no public licence page found",
+    licence_short="NAP B2B terms",
+    licence_url="https://www.nap.si/en",
+    attribution="NAP, Nacionalna točka dostopa, https://www.nap.si (data owners: DARS, DRSI and others)",
+    notes="Access granted per dataset on 2026-12-18 until 2029-12-18. Keep a copy of the accepted terms with the "
+          "project records. Dataset codes: DATA-CATALOGUE.md section 7b.",
+    watch=["NAP B2B registration terms; no public licence"],
+    checked="2026-12-19",
+)
 
 DATA_URL = "https://b2b.nap.si/data/"
 LOCAL_TZ = "Europe/Ljubljana"
@@ -323,6 +337,8 @@ def poll_once(sess, auth, keys, n_poll, meta) -> dict:
                 tmp = out / f"{key}_{stamp}.parquet.part"
                 df.to_parquet(tmp, index=False)
                 tmp.replace(out / f"{key}_{stamp}.parquet")
+                record_retrieval(NAME, out / f"{key}_{stamp}.parquet", chunk=f"_polls/{key}_{stamp}", df=df,
+                                 nap_code=code)
             stats[key] = len(df)
         except Exception as e:  # one broken feed must not stop the others
             log.error("[nap] %s failed: %s", key, e)

@@ -42,6 +42,23 @@ NAME = "arso_potresi"
 DOMAIN = "geo"
 DESCRIPTION = "ARSO earthquake feed (last ~30 days) → event archive + daily count / max magnitude"
 AUTH = None
+PROVENANCE = dict(
+    publisher="Agencija Republike Slovenije za okolje (ARSO), Urad za seizmologijo",
+    landing="https://www.arso.gov.si/potresi/",
+    endpoints=["https://potresi.arso.gov.si/sc/potresi/public"],
+    docs="https://potresi.arso.gov.si/",
+    licence="not stated for the event feed. ARSO lists its seismic station network on OPSI as CC BY 4.0 "
+            "('Priznanje avtorstva'), as it does its other monitoring data, but that listing covers station "
+            "locations only",
+    licence_short="not stated (feed); ARSO data on OPSI: CC BY 4.0",
+    licence_url="https://podatki.gov.si/dataset/drzavna-mreza-potresnih-opazovalnic",
+    attribution="Vir: ARSO, Urad za seizmologijo (https://potresi.arso.gov.si)",
+    notes="Rolling ~30-day feed without history: the archive exists only through our daily runs, and the raw "
+          "JSON of every run is kept in files/feed/. Earlier years: `seismic` (EMSC).",
+    watch=["no licence stated for the earthquake feed: research use with 'Vir: ARSO'; confirm with ARSO before "
+           "redistributing"],
+    checked="2026-12-19",
+)
 
 URL = "https://potresi.arso.gov.si/sc/potresi/public"
 WINDOW_DAYS = 28        # the feed spans ~30 days; count only days well inside it as covered

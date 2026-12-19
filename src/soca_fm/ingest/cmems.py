@@ -26,13 +26,44 @@ import logging
 
 import pandas as pd
 
-from .common import (already_done, get_secret, mark_empty, parse_date, save_frame, source_dir,
-                     write_series_meta, yesterday)
+from .common import (already_done, get_secret, mark_empty, note_request, parse_date, record_retrieval, save_frame,
+                     source_dir, write_series_meta, yesterday)
 
 NAME = "cmems"
 DOMAIN = "marine"
 DESCRIPTION = "Copernicus Marine Adriatic subsets near Koper: SST, sea level, sea temperature, waves (reanalysis + NRT)"
 AUTH = "COPERNICUSMARINE_SERVICE_USERNAME / COPERNICUSMARINE_SERVICE_PASSWORD"
+PROVENANCE = dict(
+    publisher="Copernicus Marine Service (Mercator Ocean International)",
+    landing="https://data.marine.copernicus.eu/products",
+    endpoints=["copernicusmarine toolbox: subset() against the Copernicus Marine Data Store"],
+    licence="Copernicus Marine Service licence (free; attribution required)",
+    licence_short="Copernicus Marine licence",
+    licence_url="https://marine.copernicus.eu/user-corner/service-commitments-and-licence",
+    attribution="This study has been conducted using E.U. Copernicus Marine Service Information; product DOIs "
+                "below (guidance: https://help.marine.copernicus.eu/en/articles/"
+                "4444611-how-to-cite-or-reference-copernicus-marine-products-and-services)",
+    products={
+        "cmems_SST_MED_SST_L4_REP_OBSERVATIONS_010_021": "E.U. Copernicus Marine Service (2015). Mediterranean Sea - "
+            "High Resolution L4 Sea Surface Temperature Reprocessed. Mercator Ocean International. "
+            "https://doi.org/10.48670/moi-00173",
+        "cmems_obs-sst_med_phy_nrt_l4-0.063deg_P1D-m": "E.U. Copernicus Marine Service (2015). Mediterranean Sea High "
+            "Resolution and Ultra High Resolution Sea Surface Temperature Analysis (SST_MED_PHY_L4_NRT_010_004). "
+            "Mercator Ocean International. https://doi.org/10.48670/moi-00172",
+        "cmems_mod_med_phy-ssh_my_4.2km_PT1H-m, cmems_mod_med_phy-temp_my_4.2km_P1D-m": "E.U. Copernicus Marine "
+            "Service (2025). Mediterranean Sea Physics Reanalysis (MEDSEA_MULTIYEAR_PHY_006_004). Mercator Ocean "
+            "International. https://doi.org/10.48670/mds-00375",
+        "cmems_mod_med_wav_my_4.2km_PT1H-i": "E.U. Copernicus Marine Service (2025). Mediterranean Sea Waves "
+            "Reanalysis (MEDSEA_MULTIYEAR_WAV_006_012). Mercator Ocean International. "
+            "https://doi.org/10.48670/mds-00376",
+        "cmems_mod_med_phy-ssh_anfc_4.2km_PT15M-i": "E.U. Copernicus Marine Service (2025). Mediterranean Sea Physics "
+            "Analysis and Forecast (MEDSEA_ANALYSISFORECAST_PHY_006_013). Mercator Ocean International. "
+            "https://doi.org/10.48670/mds-00359",
+    },
+    notes="Dataset-to-product mapping and DOIs from the Copernicus Marine STAC catalogue; cite the product version "
+          "actually used (the dataset id is part of every retrieval record).",
+    checked="2026-12-19",
+)
 
 BOX = dict(minimum_longitude=13.3, maximum_longitude=13.8, minimum_latitude=45.4, maximum_latitude=45.7)
 PRODUCTS = {   # dataset id, variables, first year, depth range (m) or None, frequency
@@ -151,8 +182,12 @@ def run(args):
             if user:
                 kw.update(username=user, password=pwd)
             log.info("CMEMS %s %s..%s", prod, a.date(), b.date())
+            note_request({"api": "copernicusmarine.subset", "dataset": ds_id,
+                          "request": {k: v for k, v in kw.items() if k not in
+                                      ("username", "password", "output_directory", "output_filename", "overwrite")}})
             try:
                 cm.subset(**kw)
+                record_retrieval(NAME, out / f"{name}.nc", chunk=f"{name}.nc", dataset=ds_id)
             except Exception as e:
                 log.error("CMEMS %s %d: %s", prod, y, str(e)[:300])
                 continue

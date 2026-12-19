@@ -15,13 +15,31 @@ import logging
 
 import pandas as pd
 
-from .common import already_done, get_session, save_frame, source_dir, write_series_meta
+from .common import already_done, get_session, record_retrieval, save_frame, source_dir, write_series_meta
 from .geo import resolve_points
 
 NAME = "eobs"
 DOMAIN = "meteo"
 DESCRIPTION = "E-OBS v34 0.1° daily gridded obs (T, P, pressure, RH, wind, radiation) at SI points, 1950→"
 AUTH = None
+PROVENANCE = dict(
+    publisher="Copernicus Climate Change Service (C3S) and ECA&D (KNMI)",
+    landing="https://surfobs.climate.copernicus.eu/dataaccess/access_eobs.php",
+    endpoints=["https://knmi-ecad-assets-prd.s3.amazonaws.com/ensembles/data/Grid_0.1deg_reg_ensemble/"],
+    licence="ECA&D data policy: strictly non-commercial research and non-commercial education only",
+    licence_short="ECA&D policy, non-commercial",
+    licence_url="https://www.ecad.eu/download/ensembles/download.php",
+    attribution="We acknowledge the E-OBS dataset from the EU-FP6 project UERRA (https://www.uerra.eu) and the "
+                "Copernicus Climate Change Service, and the data providers in the ECA&D project "
+                "(https://www.ecad.eu)",
+    citations=["Cornes, R. C., van der Schrier, G., van den Besselaar, E. J. M., Jones, P. D. (2018). An Ensemble "
+               "Version of the E-OBS Temperature and Precipitation Data Sets. J. Geophys. Res. Atmos. "
+               "https://doi.org/10.1029/2017JD028200"],
+    notes="Version v34.0e. Non-commercial only: a model trained on E-OBS cannot be used commercially without "
+          "dropping it.",
+    watch=["non-commercial only (ECA&D data policy)"],
+    checked="2026-12-19",
+)
 
 BASE = "https://knmi-ecad-assets-prd.s3.amazonaws.com/ensembles/data/Grid_0.1deg_reg_ensemble"
 VERSION = "v34.0e"
@@ -45,6 +63,7 @@ def download(sess, var: str):
                 f.write(chunk)
     tmp.replace(target)
     log.info("downloaded %s (%.1f GB)", target.name, size / 1e9)
+    record_retrieval(NAME, target, chunk=f"files/{target.name}", version=VERSION)
     return target
 
 

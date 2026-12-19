@@ -28,14 +28,65 @@ import zipfile
 
 import pandas as pd
 
-from .common import (chunk_dates, already_done, get_secret, parse_date, save_frame, source_dir,
-                     write_series_meta, yesterday)
+from .common import (chunk_dates, already_done, get_secret, note_request, parse_date, record_retrieval, save_frame,
+                     source_dir, write_series_meta, yesterday)
 from .geo import SI_BBOX, resolve_points
 
 NAME = "copernicus_cds"
 DOMAIN = "nwp"
 DESCRIPTION = "CDS/ADS/EWDS: ERA5(-Land) point series, EFAS/GloFAS discharge (hist + issued fc), CAMS AQ issued forecasts"
 AUTH = "CDSAPI_KEY (ECMWF personal access token)"
+PROVENANCE = dict(
+    publisher="Copernicus Climate Change Service (C3S), Atmosphere Monitoring Service (CAMS) and Emergency "
+              "Management Service (CEMS), implemented by ECMWF",
+    landing="https://cds.climate.copernicus.eu/",
+    endpoints=["https://cds.climate.copernicus.eu/api", "https://ads.atmosphere.copernicus.eu/api",
+               "https://ewds.climate.copernicus.eu/api"],
+    licence="CC BY 4.0 (ERA5 and CAMS datasets); CEMS-FLOODS datasets licence (EFAS, GloFAS)",
+    licence_short="CC BY 4.0; CEMS-FLOODS licence",
+    licence_url="https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land-timeseries",
+    attribution="Cite each dataset by its DOI (products below); licence per dataset from the CDS/ADS/EWDS catalogue",
+    products={
+        "reanalysis-era5-land-timeseries": dict(
+            licence="CC BY 4.0", url="https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land-timeseries",
+            citation="C3S (2025). ERA5 Land hourly time-series data from 1950 to present. ECMWF. "
+                     "https://doi.org/10.24381/ee82e357"),
+        "reanalysis-era5-single-levels-timeseries": dict(
+            licence="CC BY 4.0",
+            url="https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels-timeseries",
+            citation="C3S (2025). ERA5 hourly time-series data on single levels from 1940 to present. ECMWF. "
+                     "https://doi.org/10.24381/1cf1ad76"),
+        "cams-solar-radiation-timeseries": dict(
+            licence="CC BY 4.0", url="https://ads.atmosphere.copernicus.eu/datasets/cams-solar-radiation-timeseries",
+            citation="Copernicus Atmosphere Monitoring Service (2020). CAMS solar radiation time-series. ECMWF. "
+                     "https://doi.org/10.24381/5cab0912"),
+        "cams-europe-air-quality-forecasts": dict(
+            licence="CC BY 4.0",
+            url="https://ads.atmosphere.copernicus.eu/datasets/cams-europe-air-quality-forecasts",
+            citation="Copernicus Atmosphere Monitoring Service (2020). CAMS European air quality forecasts. ECMWF. "
+                     "https://doi.org/10.24381/a4005cee"),
+        "cams-europe-air-quality-reanalyses": dict(
+            licence="CC BY 4.0",
+            url="https://ads.atmosphere.copernicus.eu/datasets/cams-europe-air-quality-reanalyses",
+            citation="Copernicus Atmosphere Monitoring Service (2021). CAMS European air quality reanalyses. ECMWF. "
+                     "https://doi.org/10.24381/7cc0465a"),
+        "efas-historical": dict(
+            licence="CEMS-FLOODS datasets licence", url="https://ewds.climate.copernicus.eu/datasets/efas-historical",
+            citation="Wetterhall, F. (2019). River discharge and related historical data from the European Flood "
+                     "Awareness System. ECMWF. https://doi.org/10.24381/cds.e3458969"),
+        "efas-forecast": dict(
+            licence="CEMS-FLOODS datasets licence", url="https://ewds.climate.copernicus.eu/datasets/efas-forecast",
+            citation="Wetterhall, F. (2019). River discharge and related forecasted data by the European Flood "
+                     "Awareness System. ECMWF. https://doi.org/10.24381/cds.9f696a7a"),
+        "cems-glofas-historical": dict(
+            licence="CEMS-FLOODS datasets licence",
+            url="https://ewds.climate.copernicus.eu/datasets/cems-glofas-historical",
+            citation="Zsoter, E. (2019). River discharge historical data from the Global Flood Awareness System. "
+                     "ECMWF. https://doi.org/10.24381/cds.a4fdd6b9"),
+    },
+    notes="Licences, DOIs and titles from the CDS/ADS/EWDS catalogue API (api/catalogue/v1/collections/<id>).",
+    checked="2026-12-19",
+)
 
 URLS = {"CDS": "https://cds.climate.copernicus.eu/api",
         "ADS": "https://ads.atmosphere.copernicus.eu/api",
@@ -189,7 +240,9 @@ def run(args):
             if already_done(NAME, name) and not args.force:
                 continue
             target = fdir / f"{name}.download"
-            c.retrieve(dataset, request_for(args.product, start, end, point=pt), str(target))
+            req = request_for(args.product, start, end, point=pt)
+            note_request({"api": "cdsapi", "service": store, "url": URLS[store], "dataset": dataset, "request": req})
+            c.retrieve(dataset, req, str(target))
             df = parse_point_csv(target.read_bytes(), args.product, pt)
             save_frame(df, NAME, name)
             if not df.empty:
@@ -214,7 +267,10 @@ def run(args):
             continue
         log.info("%s %s → %s", dataset, tag, target.name)
         try:
-            c.retrieve(dataset, request_for(args.product, **kw), str(target))
+            req = request_for(args.product, **kw)
+            note_request({"api": "cdsapi", "service": store, "url": URLS[store], "dataset": dataset, "request": req})
+            c.retrieve(dataset, req, str(target))
+            record_retrieval(NAME, target, chunk=f"files/{args.product}/{target.name}", dataset=dataset)
         except Exception as e:  # one bad period must not stop the archive; re-run resumes
             log.error("%s %s: %s", dataset, tag, str(e).replace("\n", " ")[:300])
 

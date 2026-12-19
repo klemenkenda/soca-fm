@@ -33,12 +33,28 @@ import xml.etree.ElementTree as ET
 
 import pandas as pd
 
-from .common import get_session, save_frame, save_raw, source_dir, write_series_meta
+from .common import get_session, record_retrieval, save_frame, save_raw, source_dir, write_series_meta
 
 NAME = "arso_live"
 DOMAIN = "aq"
 DESCRIPTION = "Snapshot ARSO rolling feeds (7-day hourly AQ, latest meteo obs, latest hydro) into an archive"
 AUTH = None
+PROVENANCE = dict(
+    publisher="Agencija Republike Slovenije za okolje (ARSO, Slovenian Environment Agency)",
+    landing="https://meteo.arso.gov.si/met/sl/weather/observ/surface/",
+    endpoints=["https://www.arso.gov.si/xml/zrak/ones_zrak_urni_podatki_7dni.xml",
+               "https://www.arso.gov.si/xml/zrak/ones_zrak_dnevni_podatki_zadnji.xml",
+               "https://meteo.arso.gov.si/uploads/probase/www/observ/surface/text/sl/observationAms_si_latest.xml",
+               "https://www.arso.gov.si/xml/vode/hidro_podatki_zadnji.xml"],
+    docs="https://www.arso.gov.si/zrak/kakovost%20zraka/podatki/",
+    licence="CC BY 4.0 (ARSO lists its monitoring data on OPSI as 'Priznanje avtorstva (CC BY 4.0)', "
+            "no restrictions, cite the source); the ARSO pages themselves state no licence",
+    licence_url="https://podatki.gov.si/dataset/podatki-o-meritvah-na-samodejnih-meteoroloskih-postajah",
+    attribution="Vir: ARSO",
+    notes="Rolling feeds (latest value, 7-day AQ window): the archive exists only through our own polling, so the "
+          "provenance records are the only evidence of when each value was seen.",
+    checked="2026-12-19",
+)
 
 FEEDS = {
     "aq": "https://www.arso.gov.si/xml/zrak/ones_zrak_urni_podatki_7dni.xml",
@@ -180,6 +196,7 @@ def _snapshot(sess, feed: str, staged: bool) -> int:
         d = source_dir(NAME) / "_polls" / stamp[:8]
         d.mkdir(parents=True, exist_ok=True)
         df.assign(fetched=pd.Timestamp(now)).to_parquet(d / f"{feed}_{stamp}.parquet", index=False)
+        record_retrieval(NAME, d / f"{feed}_{stamp}.parquet", chunk=f"_polls/{feed}_{stamp}", df=df)
     return len(df)
 
 

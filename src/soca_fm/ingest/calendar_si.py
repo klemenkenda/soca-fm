@@ -37,6 +37,21 @@ NAME = "calendar"
 DOMAIN = "calendar"
 DESCRIPTION = "Slovenian public holidays, work-free days, weekends, DST (computed locally)"
 AUTH = None
+PROVENANCE = dict(
+    publisher="Ministrstvo za javno upravo (official holiday list, via OPSI); OpenHolidays API (school holidays)",
+    landing="https://podatki.gov.si/dataset/seznam-praznikov-in-dela-prostih-dni-v-republiki-sloveniji",
+    endpoints=["https://podatki.gov.si/dataset/ada88e06-14a2-49c4-8748-3311822e3585/resource/",
+               "https://openholidaysapi.org/SchoolHolidays"],
+    licence="CC BY 4.0 (holiday list, OPSI); ODbL 1.0 (OpenHolidays data, share-alike for databases)",
+    licence_url="https://podatki.gov.si/dataset/seznam-praznikov-in-dela-prostih-dni-v-republiki-sloveniji",
+    attribution="Seznam praznikov in dela prostih dni v Republiki Sloveniji, OPSI (CC BY 4.0); "
+                "school holidays: OpenHolidays API, https://www.openholidaysapi.org (ODbL 1.0, "
+                "https://github.com/openpotato/openholidaysapi.data)",
+    notes="Public holidays are computed locally and only validated against the OPSI list. A redistributed "
+          "database containing the OpenHolidays school-holiday data must stay under ODbL.",
+    watch=["share-alike: OpenHolidays data is ODbL 1.0"],
+    checked="2026-12-19",
+)
 
 TZ = ZoneInfo("Europe/Ljubljana")
 

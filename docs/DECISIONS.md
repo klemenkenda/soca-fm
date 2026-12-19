@@ -189,6 +189,28 @@ Each image is reduced to the mean and the number of valid pixels per zone, at na
 - **Ranges allow known noise:** small negative gas concentrations (to −5 µg/m³) are instrument noise near zero, and tiny ERA5 negatives are numerical; neither is an error.
 - First check (store, 2026-12-18): 120,158 series described, all except `eles` (7). Largest share outside the range: EEA −9999/9999 codes, ARSO −999/999 in wind, humidity and pressure, and the hourly ARSO groundwater series. The last carry negative values under `gw_level_m_asl`, probably depth below the surface; this is a downloader issue to fix.
 
+## D-021: Provenance of every source and every file (2026-12-19)
+
+**Context.** Sources were described in this log, in DATA-CATALOGUE.md and in module docstrings, but nothing recorded when a file was fetched, with which request, by which code, or which version of a published dataset it is. The metadata of the published datasets went to `raw/published/datasets.jsonl`, which parallel lanes overwrote: on sentinel 3 of 15 records survived. The licence summary was loose (e.g. "Copernicus: CC BY 4.0", while CMEMS and the CEMS flood products have their own licences).
+
+**Decision.**
+- **Registry.** Every source module has a `PROVENANCE` dict: `publisher`, `landing`, `endpoints`, `docs`, `licence` and `licence_url` (the page that states it), `attribution` (text to print), `citations` and `products` (with DOIs), `notes`, `watch` (licence conditions to settle before redistribution or commercial use) and `checked` (date the links and licence were last checked). A test fails for a source without the required fields.
+- **Automatic retrieval records.** `get_session()` hooks every HTTP response. `save_frame`, `save_raw` and `mark_empty` append one JSON line per file to `data/provenance/<source>/retrievals-<date>-<host>-<pid>.jsonl`: UTC time; the requests made since the previous record (method, URL, status, time, JSON/form body, repeats counted); SHA-256, bytes, rows, series, first and last timestamp; git commit (and whether the tree was dirty), host and command line. Clients outside `requests` (cdsapi, copernicusmarine, earthengine) report their request with `note_request`. Files written directly call `record_retrieval`.
+- **No secrets in records.** Credentials in URLs, and query values or body fields named like token, key, secret, password, signature, session, user or email, become `REDACTED`. Bodies of token and login endpoints are never kept.
+- **Outside `raw/`.** Records live in `data/provenance/`, so the dashboard, the inventory and the readers are unaffected, and recording never rewrites data.
+- **Published datasets.** One record per dataset, `provenance/published/records/<key>.json`: DOI, concept DOI, version, publication date, creators, repository licence, formatted citation, and each file with the repository MD5, the local MD5 check and the retrieval time. `published` writes it atomically, and `provenance --published` refreshes it and flags newer Zenodo versions. This replaces `raw/published/datasets.jsonl`.
+- **Backfill.** Files written by code that predates this decision (everything downloaded on sentinel from 2026-12-18 02:23 CET until the D-021 code is deployed there) are recorded from the files themselves: per file, creation and last-modification time (UTC), size, SHA-256 and MD5, marked *reconstructed*. Their exact requests cannot be recovered beyond the module code at the time and the logs in `data/logs`.
+- **Report.** `python -m soca_fm.ingest provenance --backfill --published --check-links --report` writes `docs/PROVENANCE.md` (summary, licence watch list, sources, published datasets, link check). Regenerate it after every download campaign; never edit it by hand.
+- **Rule for every new source:** fill in `PROVENANCE` (all required fields, links checked that day). Download through `get_session` and `save_frame`/`save_raw`, or call `record_retrieval`/`note_request`. Regenerate the report.
+
+**Consequences.** Every file in the corpus can be traced to a publisher, a licence, a citation and a retrieval time. Files from 2026-12-19 on can also be traced to the exact request and code version. The audit surfaced these licence conditions:
+- **Non-commercial only:** E-OBS (ECA&D policy) and the free Open-Meteo API.
+- **Share-alike:** OpenHolidays (ODbL).
+- **Permission needed to redistribute:** ENTSO-E data outside its free re-use list, and JAO data.
+- **No licence stated:** ELES, Borzen, NIB, DEM, goriva.si and the NAP feeds.
+
+None of these blocks research use, but each must be settled before the corpus, or a model trained on it, is published or used commercially.
+
 ## D-022: SUNSEED smart meters and the 2011–2015 load file (2026-12-19)
 
 **Decision.** Import the SUNSEED (EU FP7 619437) archive found on sentinel with `sunseed`: 419 smart meters near Kromberk, Koper and Razdrto, 2016-04-06 → 2017-04-05 (392 at 15 min, 27 hourly), plus the Dark Sky weather for Nova Gorica. Both are public on the dashboard (approved by K. Kenda).

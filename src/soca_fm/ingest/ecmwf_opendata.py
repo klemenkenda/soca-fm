@@ -35,6 +35,17 @@ NAME = "ecmwf_opendata"
 DOMAIN = "nwp"
 DESCRIPTION = "ECMWF IFS/AIFS open-data forecasts as issued (2023-01→), selected surface fields via byte ranges"
 AUTH = None
+PROVENANCE = dict(
+    publisher="European Centre for Medium-Range Weather Forecasts (ECMWF)",
+    landing="https://www.ecmwf.int/en/forecasts/datasets/open-data",
+    endpoints=["https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com"],
+    licence="CC BY 4.0 and the ECMWF Terms of Use",
+    licence_short="CC BY 4.0",
+    licence_url="https://www.ecmwf.int/en/terms-use",
+    attribution="Source: ECMWF open data, https://www.ecmwf.int (CC BY 4.0); fields cropped to Slovenia and "
+                "converted to time series",
+    checked="2026-12-19",
+)
 
 BUCKET = "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com"
 DEFAULT_PARAMS = "2t,2d,tp,10u,10v,msl,sp,tcc,ssrd,sd"

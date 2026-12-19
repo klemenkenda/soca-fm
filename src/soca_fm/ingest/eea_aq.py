@@ -32,13 +32,27 @@ import logging
 
 import pandas as pd
 
-from .common import (HAS_PARQUET, RateLimiter, already_done, get_session, save_frame,
+from .common import (HAS_PARQUET, RateLimiter, already_done, get_session, record_retrieval, save_frame,
                      source_dir, write_series_meta)
 
 NAME = "eea_aq"
 DOMAIN = "aq"
 DESCRIPTION = "EEA air quality (ARSO-reported) for all SI sampling points: PM10, PM2.5, NO2, O3, SO2, CO, benzene (2002→)"
 AUTH = None
+PROVENANCE = dict(
+    publisher="European Environment Agency (EEA); Slovenian data reported by ARSO under the Ambient Air Quality "
+              "Directives",
+    landing="https://eeadmz1-downloads-webapp.azurewebsites.net/",
+    endpoints=["https://eeadmz1-downloads-api-appservice.azurewebsites.net/ParquetFile/urls",
+               "https://discomap.eea.europa.eu/map/fme/metadata/PanEuropean_metadata.csv",
+               "https://toar-data.fz-juelich.de/api/v2/stationmeta/"],
+    licence="CC BY 4.0 (EEA); station coordinates from TOAR-II also CC BY 4.0",
+    licence_url="https://www.eea.europa.eu/en/legal-notice",
+    attribution="European Environment Agency, Air Quality Download Service (data reported by ARSO). "
+                "Station coordinates where EEA has none: TOAR-II database, https://toar-data.fz-juelich.de "
+                "(terms: https://toar-data.fz-juelich.de/footer/terms-of-use.html)",
+    checked="2026-12-19",
+)
 
 API = "https://eeadmz1-downloads-api-appservice.azurewebsites.net"
 POLLUTANTS = {"PM10": 5, "PM2.5": 6001, "NO2": 8, "O3": 7, "SO2": 1, "CO": 10, "NOX": 9,
@@ -190,6 +204,7 @@ def run(args):
                     log.error("%s: HTTP %s", url, r.status_code)
                     continue
                 local.write_bytes(r.content)
+                record_retrieval(NAME, local, chunk=f"files/{DATASETS[ds]}/{fname}", content=r.content)
             name = f"{DATASETS[ds]}_{fname.replace('.parquet', '')}"
             if not HAS_PARQUET or (already_done(NAME, name) and not (args.force or refresh)):
                 continue

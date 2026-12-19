@@ -23,6 +23,16 @@ NAME = "sistat"
 DOMAIN = "socio"
 DESCRIPTION = "SURS SiStat tables (traffic counts, tourism, energy, daily deaths/births, macro)"
 AUTH = None
+PROVENANCE = dict(
+    publisher="Statistični urad Republike Slovenije (SURS, Statistical Office of the Republic of Slovenia)",
+    landing="https://pxweb.stat.si/SiStat/en",
+    endpoints=["https://pxweb.stat.si/SiStatData/api/v1/en/Data"],
+    licence="CC BY 4.0 (SURS tables on OPSI: 'Priznanje avtorstva', no restrictions, cite the source)",
+    licence_url="https://podatki.gov.si/dataset/surs1817601s",
+    attribution="Vir: SURS, SiStat table <code> (each table is also listed at "
+                "https://podatki.gov.si/dataset/surs<code>)",
+    checked="2026-12-19",
+)
 
 API = "https://pxweb.stat.si/SiStatData/api/v1/en/Data"
 DEFAULT_TABLES = {

@@ -44,6 +44,25 @@ NAME = "goriva"
 DOMAIN = "energy"
 DESCRIPTION = "Fuel prices: goriva.si per-station daily history since 2020 (via git-scraper), live snapshots, EU Oil Bulletin SI weekly since 2005"
 AUTH = None
+PROVENANCE = dict(
+    publisher="goriva.si (Slovenian fuel price portal; the goriva-data README credits the Ministry for economic "
+              "development); price history via the goriva-data git scraper (GitHub stefanb); EU Weekly Oil "
+              "Bulletin (European Commission, DG ENER)",
+    landing="https://goriva.si/",
+    endpoints=["https://goriva.si/api/v1/", "https://raw.githubusercontent.com/stefanb/goriva-data/master/history",
+               "https://energy.ec.europa.eu/document/download/906e60ca-8b6a-44e7-8589-652854d2fd3f_en"],
+    licence="goriva.si: not stated; goriva-data repository: no licence file; Weekly Oil Bulletin: CC BY 4.0 "
+            "(Commission re-use policy)",
+    licence_short="not stated (prices); CC BY 4.0 (Oil Bulletin)",
+    licence_url="https://commission.europa.eu/legal-notice_en",
+    attribution="Cene naftnih derivatov, goriva.si; history: https://github.com/stefanb/goriva-data; "
+                "Weekly Oil Bulletin, European Commission, "
+                "https://energy.ec.europa.eu/data-and-analysis/weekly-oil-bulletin_en (CC BY 4.0)",
+    notes="The per-station history is a third-party scrape of goriva.si (repository has no licence file): "
+          "research use with attribution; the scraper's commit is not pinned (master branch).",
+    watch=["no licence stated for goriva.si prices or the goriva-data repository"],
+    checked="2026-12-19",
+)
 
 API = "https://goriva.si/api/v1"
 HIST_RAW = "https://raw.githubusercontent.com/stefanb/goriva-data/master/history"

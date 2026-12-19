@@ -35,6 +35,20 @@ NAME = "traffic"
 DOMAIN = "mobility"
 DESCRIPTION = "DRSI/DARS traffic: annual PLDP per site, daily bicycle counts, real-time NAP counter poller"
 AUTH = "NAP_USERNAME/NAP_PASSWORD (only for --what nap)"
+PROVENANCE = dict(
+    publisher="Direkcija RS za infrastrukturo (DRSI); live counters via NAP, the Slovenian National Access Point "
+              "for road traffic data",
+    landing="https://podatki.gov.si/dataset/pldp-karte-prometnih-obremenitev",
+    endpoints=["https://podatki.gov.si/api/3/action/package_show", "https://b2b.nap.si/uc/user/token",
+               "https://b2b.nap.si/data/b2b.counters.geojson.sl_SI"],
+    licence="CC BY 4.0 (PLDP and bicycle counts, OPSI); NAP live counters: terms accepted at NAP B2B registration",
+    licence_url="https://podatki.gov.si/dataset/pldp-karte-prometnih-obremenitev",
+    attribution="Vir: DRSI, Prometne obremenitve / Štetje kolesarjev (OPSI, CC BY 4.0); live counters: NAP, "
+                "https://www.nap.si",
+    notes="Bicycle counts: https://podatki.gov.si/dataset/pldp-stevna-mesta-kolesarji. See nap.PROVENANCE for NAP.",
+    watch=["NAP live counters under NAP B2B registration terms"],
+    checked="2026-12-19",
+)
 
 CKAN = "https://podatki.gov.si/api/3/action/package_show"
 NAP_URL = "https://b2b.nap.si/data/b2b.counters.geojson.sl_SI"
