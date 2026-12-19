@@ -328,7 +328,7 @@ class SensorIndex:
         if not frames:
             return pd.DataFrame(columns=["series_id", "timestamp", "value"])
         df = pd.concat(frames, ignore_index=True)
-        df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True, errors="coerce")
+        df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True, errors="coerce").dt.tz_convert("UTC")
         df["value"] = pd.to_numeric(df["value"], errors="coerce")
         if "quality_flag" in df:   # flagged invalid (EEA validity -1/-99): missing for display
             df.loc[df["quality_flag"].astype(str).str.startswith("-"), "value"] = float("nan")

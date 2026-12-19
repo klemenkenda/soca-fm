@@ -124,3 +124,28 @@ def test_explorer_warnings(tmp_path, monkeypatch):
     ths = idx.series["arso:hydro:surface:7:water_level_cm:daily"]["thresholds"]
     assert [t["value"] for t in ths] == [100, 200, 300] and not any(t["alerts"] for t in ths)
     assert idx.readings("radioaktivnost:1:DoseRate")["series"]["thresholds"][0]["value"] == 250
+
+
+def test_stored_and_fresh_readings_join(tmp_path, monkeypatch):
+    """Store build + newer poll file: the chart and the warnings need one datetime column."""
+    from soca_fm.dashboard import sensors, series_store
+    raw = tmp_path / "raw"
+    monkeypatch.setattr(sensors, "RAW", raw)
+    monkeypatch.setattr(series_store, "RAW", raw)
+    monkeypatch.setattr(series_store, "STORE", tmp_path / "store")
+    monkeypatch.setattr(sensors, "_zone_coords", dict)
+    d = raw / "arso_live"
+    (d / "_polls" / "x").mkdir(parents=True)
+    sid = "arso:aq:E1:pm25:1h"
+    (d / "series.jsonl").write_text(json.dumps({"series_id": sid, "pollutant": "pm2.5", "freq": "1h", "station_id": "E1",
+                                                "station_name": "A", "lat": 46, "lon": 14, "domain": "aq"}), encoding="utf-8")
+    now = pd.Timestamp.now(tz="UTC").floor("h")
+    old, new = d / "a.parquet", d / "_polls" / "x" / "b.parquet"
+    frame([60] * 20, now - pd.Timedelta(hours=10), 1).assign(series_id=sid).to_parquet(old)
+    series_store.build("arso_live")
+    frame([70] * 10, now, 1).assign(series_id=sid).to_parquet(new)
+    cache = {str(f): (f.stat().st_size, f.stat().st_mtime, 1, None, None, {sid}) for f in (old, new)}
+    idx = sensors.SensorIndex(type("Inv", (), {"cache": cache})())
+    r = idx.readings(sid)
+    assert r["n"] == 30 and r["v"][-1] == 70 and r["t"][-1] == int(now.timestamp())
+    assert idx.warnings()["sites"]["arso_live:E1"]["items"][0]["threshold"] == 50
