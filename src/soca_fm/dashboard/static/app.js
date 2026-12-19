@@ -295,7 +295,12 @@ let remFilter = "open";
 const remSort = { k: null, asc: true };   // k null: default order (state, then most left)
 const remLabel = (i) => i.state === "complete" ? "up to date" : i.state === "limited" ? (LIMIT_LABEL[i.limit?.kind] || "limited") : i.state;
 const remLane = (i) => (i.lane ? `${i.profile}/${i.lane}` : "");
-const remEta = (i) => i.state === "limited" ? (!i.pid ? "stopped" : i.limit?.resume_at ? "resumes " + hhmm(i.limit.resume_at) : "blocked")
+// time of day today, else with the date
+const dayTime = (sec) => (new Date(sec * 1000).toDateString() === new Date().toDateString() ? "" :
+  new Date(sec * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + " ") + hhmm(sec);
+const every = (min) => (min == null ? "" : min < 60 ? `every ${min} min` : min < 1440 ? `every ${min / 60} h` : min === 1440 ? "every day" : `every ${min / 1440} days`);
+const remLast = (i) => (i.schedule?.last ? dayTime(i.schedule.last) : i.schedule?.running_since ? "first run" : "—");
+const remEta = (i) => i.schedule ? (i.schedule.running_since ? "running now" : i.schedule.next ? dayTime(i.schedule.next) : "—") : i.state === "limited" ? (!i.pid ? "stopped" : i.limit?.resume_at ? "resumes " + hhmm(i.limit.resume_at) : "blocked")
   : i.state === "waiting" && i.wait?.until ? "next try " + hhmm(i.wait.until)
   : i.state === "running" || i.state === "queued" ? fmtEta(i.eta_hours) : "—";
 const REM_VALUE = {   // what each column sorts by; null goes last in either direction
@@ -303,7 +308,9 @@ const REM_VALUE = {   // what each column sorts by; null goes last in either dir
   progress: (i) => { const closed = (i.total || 0) - (i.open || 0); return i.total ? (closed > 0 ? Math.min(1, i.done / closed) : 1) : null; },
   done: (i) => (i.total ? i.done : null), left: (i) => (i.total ? Math.max(0, i.total - i.done - (i.open || 0)) : null),
   rate: (i) => (i.rate_per_h != null && (i.pid || i.rate_per_h > 0) ? i.rate_per_h : null),
+  last: (i) => i.schedule?.last ?? null,
   eta: (i) => {   // seconds from now
+    if (i.schedule) return i.schedule.running_since ? 0 : i.schedule.next ? i.schedule.next - Date.now() / 1000 : null;
     const at = i.state === "limited" ? i.pid && i.limit?.resume_at : i.state === "waiting" ? i.wait?.until : null;
     return at ? at - Date.now() / 1000 : (i.state === "running" || i.state === "queued") && i.eta_hours != null ? i.eta_hours * 3600 : null;
   },
@@ -311,7 +318,7 @@ const REM_VALUE = {   // what each column sorts by; null goes last in either dir
 function remMatches(i) {
   const col = $("#rem-col").value, words = $("#rem-q").value.toLowerCase().split(/\s+/).filter(Boolean);
   const text = { command: i.command, lane: remLane(i), state: `${remLabel(i)} ${i.state}` };
-  const hay = (col ? text[col] : [text.command, text.lane, text.state, remEta(i), i.error || ""].join(" ")).toLowerCase();
+  const hay = (col ? text[col] : [text.command, text.lane, text.state, remLast(i), remEta(i), i.error || ""].join(" ")).toLowerCase();
   return words.every((w) => hay.includes(w));
 }
 function remCompare(a, b) {
@@ -354,7 +361,7 @@ function remaining(pr) {
   });
   const tb = $("#tbl-rem tbody"); tb.textContent = "";
   const colors = REM_COLOR();
-  if (!rows.length) { const tr = tb.insertRow(); const c = tr.insertCell(); c.colSpan = 9; c.className = "empty"; 
+  if (!rows.length) { const tr = tb.insertRow(); const c = tr.insertCell(); c.colSpan = 10; c.className = "empty"; 
     const inAll = searching ? items.filter(remMatches).length : 0;
     c.textContent = !searching ? "Nothing open — every planned chunk is on disk."
       : inAll ? `No match here; ${inAll} under “All”.` : "No download matches this search."; }
@@ -385,14 +392,17 @@ function remaining(pr) {
     num(i.total ? `${fmtInt(i.done)} / ${fmtInt(i.total)}` : "—");
     num(i.total ? fmtInt(Math.max(0, i.total - i.done - opn)) : "—");
     num(i.rate_per_h != null && (i.pid || i.rate_per_h > 0) ? i.rate_per_h.toFixed(1) + "/h" : "—");
+    num(remLast(i));
+    if (i.schedule?.errors) tr.lastChild.append(el("small", { class: "run-err", title: "Errors were logged in that run; click the row for the log" }, "with errors"));
     num(remEta(i));
+    if (i.schedule?.every_min) tr.lastChild.append(el("small", {}, every(i.schedule.every_min)));
     tr.insertCell().textContent = "›";
     if (expanded.has(i.command)) tb.append(detailRow(i));
   });
 }
 
 function detailRow(i) {
-  const tr = el("tr", { class: "detail" }); const td = el("td"); td.colSpan = 9; tr.append(td);
+  const tr = el("tr", { class: "detail" }); const td = el("td"); td.colSpan = 10; tr.append(td);
   if (i.limit) {
     const L = i.limit;
     const box = el("div", { class: "limit-box " + L.kind });
@@ -407,12 +417,18 @@ function detailRow(i) {
   const add = (k, v, cls) => { const d = el("div"); d.append(el("dt", {}, k), el("dd", cls ? { class: cls } : {}, v ?? "—")); dl.append(d); };
   add("Command", "python -m soca_fm.ingest " + i.command, "mono");
   add("Lane", i.lane ? `${i.profile} / ${i.lane}` : "started on its own");
-  add("Process", i.pid ? `PID ${i.pid} · since ${String(i.started).replace("T", " ").slice(0, 16)}` : "not running");
+  add("Process", i.pid ? `PID ${i.pid} · since ${String(i.started).replace("T", " ").slice(0, 16)}` : i.task ? `Windows scheduled task “${i.task}”` : "not running");
+  if (i.schedule) {
+    const c = i.schedule;
+    add("Last run finished", c.last ? `${dayTime(c.last)}${c.errors ? " · with errors" : ""}` : "not yet");
+    add("Next run", c.running_since ? `running since ${dayTime(c.running_since)}` : c.next ? `${dayTime(c.next)}${c.every_min ? ` · ${every(c.every_min)}` : ""}` : "—");
+    for (const [f, x] of Object.entries(c.feeds || {})) add(`Feed ${f}`, `last ${dayTime(x.last)}${x.errors ? " (failed)" : ""} · next ${dayTime(x.next)} · ${every(x.every_min)}`);
+  }
   if (i.wait) add(i.wait.state === "queued" ? "Queued" : "Waiting", waitText(i.wait));
   if (i.total) {
     add("Chunks", `${fmtInt(i.done)} done · ${fmtInt(i.open || 0)} open · ${fmtInt(Math.max(0, i.total - i.done - (i.open || 0)))} left of ${fmtInt(i.total)}`);
     add("Rate", i.rate_per_h != null ? `${i.rate_per_h.toFixed(1)} chunks / h (last 6 h)` : "measuring…");
-    if (i.state !== "limited") add("ETA", i.eta_hours != null ? `${fmtEta(i.eta_hours)} · around ${hhmm(Date.now() / 1000 + i.eta_hours * 3600)}` : "—");
+    if (i.state !== "limited" && !i.schedule) add("ETA", i.eta_hours != null ? `${fmtEta(i.eta_hours)} · around ${hhmm(Date.now() / 1000 + i.eta_hours * 3600)}` : "—");
   }
   if (i.exit != null) add("Last exit code", String(i.exit));
   if (i.error) add("Planning error", i.error);
@@ -498,7 +514,7 @@ const redrawRem = () => state && remaining(state.s.progress);
 $("#rem-q").addEventListener("input", redrawRem);
 $("#rem-col").addEventListener("change", redrawRem);
 document.querySelectorAll("#tbl-rem th[data-k]").forEach((th) => th.addEventListener("click", () => {
-  const k = th.dataset.k, first = !["done", "left", "rate"].includes(k);   // amounts start with the largest
+  const k = th.dataset.k, first = !["done", "left", "rate", "last"].includes(k);   // amounts start with the largest
   if (remSort.k !== k) Object.assign(remSort, { k, asc: first });
   else if (remSort.asc === first) remSort.asc = !first;
   else remSort.k = null;                                                  // third click: default order

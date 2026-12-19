@@ -236,6 +236,14 @@ class Planner:
         for cmd, p in running.items():   # downloads started outside the profiles (gee, pollers, …)
             if cmd not in seen:
                 add(cmd, state=None)
+        from . import schedule
+        for t in schedule.windows_tasks():   # start, download and exit on a timetable: no process in between
+            if t["command"] not in seen:
+                add(t["command"], state="live" if t["enabled"] else "not run")
+                items[-1].update(task=t["task"], schedule=t["schedule"])
+                if t["enabled"]:
+                    items[-1]["state"] = "live"
+
         def lane_info(it):
             """The lane log, unless the command now runs on its own (process newer than that log)."""
             info = lanes.get((it["profile"], it["lane"])) if it["lane"] else None
@@ -266,7 +274,8 @@ class Planner:
         for name, hits in limits.items():
             for s in hits:
                 src_log.setdefault(s, name)
-        recent_logs = sorted((DATA_DIR / "logs").glob("*.log"), key=lambda f: f.stat().st_mtime, reverse=True)[:40]
+        all_logs = sorted((DATA_DIR / "logs").glob("*.log"), key=lambda f: f.stat().st_mtime, reverse=True)
+        recent_logs = all_logs[:40]
         for it in items:
             if it["state"] in ("complete", "finished", "not run"):
                 continue
@@ -297,6 +306,11 @@ class Planner:
             if "--loop" in cmd_live or "--repeat-minutes" in cmd_live:
                 it["state"] = "live" if cmd_live in running else it["state"]
                 it.pop("eta_hours", None)
+                if it["state"] == "live":
+                    try:
+                        it["schedule"] = schedule.of_command(cmd_live, it["source"], all_logs, it.get("log"), it.get("started"))
+                    except Exception as e:
+                        log.warning("schedule of %s: %s", it["command"], e)
         try:
             SAMPLES.parent.mkdir(parents=True, exist_ok=True)
             SAMPLES.write_text(json.dumps(self.samples))
