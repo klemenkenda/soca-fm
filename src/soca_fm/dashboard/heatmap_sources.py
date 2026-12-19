@@ -177,7 +177,7 @@ def _report(r) -> dict:
 
 
 def _rescue_near(ev: list) -> list[list[dict]]:
-    """Road accidents on the 112 list within 5 km and an hour of each reported accident (places there are rounded to 1 km)."""
+    """Road accidents on the 112 list within 2 km and 30 min of each reported accident: probably, not surely, the same one."""
     f = RAW / "sos112" / "files" / "live_events.parquet"
     if not ev or not f.exists():
         return [[] for _ in ev]
@@ -186,7 +186,7 @@ def _rescue_near(ev: list) -> list[list[dict]]:
     out = []
     for t, lat, lon, *_ in ev:
         km = np.hypot((d["lat"] - lat) * 111.2, (d["lon"] - lon) * 111.2 * np.cos(np.radians(lat)))
-        near = d[(km <= 5) & ((d["start"] - t).abs() <= pd.Timedelta(hours=1))]
+        near = d[(km <= 2) & ((d["start"] - t).abs() <= pd.Timedelta(minutes=30))]
         out.append([{"start": s.isoformat(), "municipality": m} for s, m in zip(near["start"], near["municipality"])])
     return out
 

@@ -87,7 +87,7 @@ function eventCard(e) {
   row("Road", e.road);
   row("Traffic", [e.effect, e.capacity && `${e.capacity} % of the road capacity left`].filter(Boolean).join(", "));
   row("Severity", e.severity);
-  row("112 service", (e.rescue || []).map((r) => `road accident in ${r.municipality}, ${clock(r.start)}`).join("; "));
+  row("112 units nearby", (e.rescue || []).map((r) => `road accident in ${r.municipality}, ${clock(r.start)}`).join("; "));
   row("Reported by", e.reporter);
   const at = `${e.lat.toFixed(5)}, ${e.lon.toFixed(5)}`;
   row("Place", el("a", { href: `https://www.openstreetmap.org/?mlat=${e.lat}&mlon=${e.lon}#map=16/${e.lat}/${e.lon}`, target: "_blank", rel: "noopener" }, at));
