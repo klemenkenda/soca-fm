@@ -331,7 +331,7 @@ ecmwf_opendata,tp,Total precipitation since forecast start (ECMWF forecast),prec
 ecmwf_opendata,ssrd,Surface solar radiation since forecast start (ECMWF forecast),radiation energy,J/m2,air,yes,forecast,-10,,accumulated over the forecast
 ecmwf_opendata,tcc,Total cloud cover (ECMWF forecast),cloud cover,fraction,air,yes,forecast,0,1,
 modis_ornl,ET_500m,Evapotranspiration (MODIS via ORNL),evapotranspiration,,land surface,yes,satellite,,,
-sunseed,active_power_kw,"Electric load ({label})",power,kW,power grid,,measured,0,5000,unit probable (not documented); Elektro Primorska 2011-2015
+sunseed,active_power_kw,"Electric load ({label})",power,kW,power grid,,measured,0,5000,Kromberk test field 2011-2015
 sunseed,active_energy_consumed_wh,"Electricity consumption per interval ({label})",energy,Wh,power grid,,measured,0,1000000,Wh per metering interval (15 min or 1 h); multiply 15-min values by 4 for W
 sunseed,active_energy_generated_wh,"Electricity generation per interval ({label})",energy,Wh,power grid,,measured,0,1000000,Wh per metering interval (15 min or 1 h)
 sunseed,reactive_energy_consumed_varh,"Reactive energy consumed per interval ({label})",reactive energy,varh,power grid,,measured,0,1000000,

@@ -213,25 +213,26 @@ None of these blocks research use, but each must be settled before the corpus, o
 
 ## D-022: Elektro Primorska load data from SUNSEED (2026-12-19)
 
-**Decision.** Import both load data sets found in the SUNSEED (EU FP7 619437) archive on sentinel with `sunseed`, plus the Dark Sky weather for Nova Gorica. Elektro Primorska owns the load data (stated by K. Kenda). All of it is public on the dashboard (approved by K. Kenda). No documentation came with the files, so the points below were derived from the data.
+**Decision.** Import both load data sets found in the SUNSEED (EU FP7 619437) archive on sentinel with `sunseed`, plus the Dark Sky weather for Nova Gorica. Elektro Primorska owns the load data (stated by K. Kenda). All of it is public on the dashboard (approved by K. Kenda). No documentation came with the files. The site and unit of the older set come from an unpublished 2017 paper draft found later; the other points were derived from the data.
 
 | | Smart meters 2016–2017 | Load 2011–2015 |
 |---|---|---|
 | Content | 419 meters: energy, some with reactive energy, voltage, current | 26 distinct meters (30 columns, 4 copies) |
 | Period | 2016-04-06 → 2017-04-05 | 2011-02-08 → 2015-02-01 |
 | Resolution | 15 min (392 meters), 1 h (27) | 15 min |
-| Place | Koper 228, Kromberk / Nova Gorica 80, Razdrto 70, not given 41 | one site near Nova Gorica, exact place unknown |
-| Unit | Wh per interval | kW, probable but not confirmed |
+| Place | Koper 228, Kromberk / Nova Gorica 80, Razdrto 70, not given 41 | Kromberk test field: industrial zone fed by the 110/20 kV substation Gorica |
+| Unit | Wh per interval | kW |
 | Clock in the file | UTC, end of interval | CET all year (UTC+1), start or end unknown |
-| Most likely origin | SUNSEED field trial | Elektro Primorska data from before the trial |
+| Most likely origin | SUNSEED field trial | Historical data of the SUNSEED test field Kromberk |
 
-- **Origin (inferred).** SUNSEED started in 2014-02; its end is given as 2017-01-31 (CORDIS) or August 2017 (Kažič, Kenda, Mladenić, KDD 2018), so the 2016–2017 data falls in its last phase. The project plan lists a "Feeder Meblo" with about 70 measurement points and about 900 points in all, so the 419 are probably part of the trial. The KDD paper reports 750 smart-meter nodes in the testbed. The older data comes from the feature table of the "Sunseed Learning Curves" notebook (Sensors 2019 paper); the paper gives no place, owner or dates.
+- **Origin (inferred).** SUNSEED started in 2014-02; its end is given as 2017-01-31 (CORDIS) or August 2017 (Kažič, Kenda, Mladenić, KDD 2018), so the 2016–2017 data falls in its last phase. The project plan lists a "Feeder Meblo" with about 70 measurement points and about 900 points in all, so the 419 are probably part of the trial. The KDD paper reports 750 smart-meter nodes in the testbed. The older data comes from the feature table of the "Sunseed Learning Curves" notebook (Sensors 2019 paper); that paper gives no place, owner or dates.
 - **Units and clock, 2016–2017.** Energy divided by three-phase V·I is 0.25 for directly connected meters, i.e. Wh per 15 min. Solar generation is centred on 11.2 UTC. Voltage and current are kept as read at the meter (secondary side of instrument transformers where present).
-- **Place, 2011–2015.** Its weather columns match ARSO Bilje (mean difference of daily extremes 0.25–0.30 °C; next station ≥ 1.4 °C). Load drops on Slovenian-only holidays but not on Italian ones.
+- **Place and unit, 2011–2015.** The draft `Draft_2017_12_08.KK.docx` (Dropbox, "Energy forecast") describes the data: Elektro Primorska, test field Kromberk, 50 nodes, about 20 smart meters of industrial consumers, the other nodes calculated along the grid, 2011-01-01 → 2015-02-19. It gives statistics for four named meters, and ours are equal for 2013-01-07 → 2013-01-20 (means 524.98, 107.44, 11.89, 1.56), so it is the same data. Its table gives kW, one figure labels the same numbers kWh. kW is supported by the load level: the feeder averages 632 in 2014, the 2016–2017 Kromberk meters about 670 kW together. The draft does not link points on its map to meter numbers, so all meters share one position.
+- **Independent evidence for the place.** The weather columns match ARSO Bilje (mean difference of daily extremes 0.25–0.30 °C; next station ≥ 1.4 °C). Load drops on Slovenian-only holidays but not on Italian ones.
 - **Clock, 2011–2015.** Load profiles jump by one hour at every clock change while the weather columns do not, and they run 60 min ahead of similar 2016–2017 meters in UTC. Hence loads are CET without summer time and the weather columns are local time.
 - **Structure and gaps, 2011–2015.** Seven meters are sums of others (one only within 0.2 %), stored in the metadata as `sum_of`; use either parents or children, not both, when adding up. Leading zeros are dropped. Zero runs of 30 days or more are flagged `suspect`; several meters share one from 2011-10-22 to 2012-01-25, which also lowers their sums. The table has no empty cells, so shorter gaps may have been filled. The total roughly triples from 2012 to 2013, partly because more meters report. Weather, lag and rolling columns are not imported.
-- **No link between the two sets.** The older numbers occur in none of the 419 node names, and weekly profiles give no clear match.
+- **Same zone, no meter-to-meter link.** Both sets cover Kromberk, but the older numbers occur in none of the 419 node names, and weekly profiles give no clear match.
 - **Weather.** Dark Sky values are interpolated from stations; daily maxima are 2.6 °C below ARSO Bilje (r = 0.993), so ARSO is preferred.
 - **Privacy.** Original node names contain customer names and meter serials, so series carry a neutral number, the transformer station or area, and the type of connection. The mappings stay in `data/private/` on sentinel. Positions are settlement-level and marked approximate.
 
-**Open.** Confirm with Elektro Primorska the unit and site of the 2011–2015 data, and the terms for redistribution. A web search (2026-12-19) found no public description of the site. Best lead: SUNSEED deliverable D4.2.1 "Smart grid forecasting algorithms and mechanisms description" (Kažič et al., JSI, 2015; COBISS 29471015). It predates the 2016 meters, so it probably analyses the 2011–2015 data. The project website is offline and no copy was found on sentinel by file name.
+**Open.** Terms for redistribution (Elektro Primorska). Positions of the single meters: SUNSEED deliverable D4.2.1 "Smart grid forecasting algorithms and mechanisms description" (Kažič et al., JSI, 2015; COBISS 29471015) may have them; the project website is offline and no copy was found in Dropbox.
