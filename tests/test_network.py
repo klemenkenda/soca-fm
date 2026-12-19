@@ -4,7 +4,7 @@ import datetime as dt
 
 import pytest
 
-from soca_fm.ingest import (arso_hydro, arso_live, arso_meteo, eea_aq, energy_charts, eurostat,
+from soca_fm.ingest import (arso_hydro, arso_live, arso_meteo, arso_potresi, eea_aq, energy_charts, eurostat,
                             geo, modis_ornl, open_meteo, seismic_emsc, sistat)
 from soca_fm.ingest.common import get_session, jsonstat_frame
 
@@ -67,6 +67,15 @@ def test_modis_and_seismic():
     js = modis_ornl.subset(S, "MOD13Q1", "250m_16_days_NDVI", 46.05, 14.51, "A2024001", "A2024017")
     assert js["subset"]
     assert len(seismic_emsc.fetch_year(S, 2024)) > 50
+
+
+def test_arso_potresi_feed():
+    r = S.get(arso_potresi.URL, timeout=60)
+    r.raise_for_status()
+    ev = arso_potresi.parse_feed(r.json(), arso_potresi.pd.Timestamp.now(tz="UTC"))
+    assert len(ev) > 5 and ev["time"].notna().all() and ev["magnitude"].notna().all()
+    span = ev["time"].max() - ev["time"].min()
+    assert arso_potresi.pd.Timedelta(days=20) < span < arso_potresi.pd.Timedelta(days=35)  # ~30-day window
 
 
 @pytest.mark.parametrize("url,method", [

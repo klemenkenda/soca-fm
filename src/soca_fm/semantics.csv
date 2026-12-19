@@ -225,6 +225,9 @@ goriva,n_stations_*,Petrol stations reporting ({variable}),count,stations,market
 police_accidents,*,Road traffic accidents ({variable}),count,accidents/day,traffic,yes,statistic,0,1000,
 seismic,event_count,Earthquakes in and around Slovenia (EMSC),count,events,seismic,yes,measured,0,10000,
 seismic,max_magnitude,Maximum earthquake magnitude (EMSC),magnitude,M,seismic,yes,measured,-1,10,
+arso_potresi,event_count,Earthquakes located by ARSO (Slovenian network),count,events,seismic,yes,measured,0,10000,0 = covered day without events; days outside the archive are missing
+arso_potresi,felt_count,Earthquakes felt by people (ARSO),count,events,seismic,yes,measured,0,10000,
+arso_potresi,max_magnitude,Maximum earthquake magnitude (ARSO local magnitude),magnitude,ML,seismic,yes,measured,-1,10,
 calendar,days_to_easter,Days to Easter Sunday,days,days,calendar,,derived,-366,366,
 calendar,*,Calendar flag: {description},flag,bool,calendar,,derived,0,1,
 published,gw_level_m_asl,Groundwater level (height above sea level),groundwater level,m a.s.l.,ground water,yes,measured,0,1500,
