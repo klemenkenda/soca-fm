@@ -11,7 +11,7 @@ import datetime as dt
 
 import pandas as pd
 
-from .common import (RateLimiter, already_done, get_session, parse_date, save_frame,
+from .common import (current_end, RateLimiter, already_done, get_session, parse_date, save_frame,
                      write_series_meta, yesterday)
 from .geo import resolve_points
 
@@ -49,6 +49,7 @@ def add_arguments(p):
 def run(args):
     sess, lim = get_session(), RateLimiter(1.0)
     start, end = parse_date(args.start), parse_date(args.end, yesterday())
+    end = end if args.end else current_end(NAME, "daily_", end)
     for pt in resolve_points(args.points):
         name = f"daily_{pt.id}_{start:%Y%m%d}_{end:%Y%m%d}"
         if already_done(NAME, name) and not args.force:
@@ -78,5 +79,6 @@ def progress(args) -> tuple[int, int]:
     Mirrors the chunk naming of run(); touches only the local archive."""
     from .common import already_done as _done
     start, end = parse_date(args.start), parse_date(args.end, yesterday())
+    end = end if args.end else current_end(NAME, "daily_", end)
     names = [f"daily_{pt.id}_{start:%Y%m%d}_{end:%Y%m%d}" for pt in resolve_points(args.points)]
     return sum(_done(NAME, n) for n in names), len(names)

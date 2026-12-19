@@ -52,6 +52,7 @@ SERVICES = [
     _ingest("ecmwf_opendata", f"ecmwf_opendata --hours 0 --params 2t,tp,10u,10v,msl,ssrd,tcc --steps {ECMWF_STEPS}", 720,
             title="ECMWF open forecasts (kept for a few days)"),
     _ingest("arso_potresi", "arso_potresi", 1440, title="ARSO earthquakes (last 30 days)", timeout=60),
+    _ingest("seismic", "seismic", 360, title="EMSC earthquakes (heatmap on the sensor map)", timeout=60),
     _ingest("goriva", "goriva --what history,wob,snapshot", 1440, title="Fuel prices"),
     _ingest("sensor_community", "sensor_community", 1440, title="Sensor.Community citizen sensors", timeout=2880, late=4500),
     _ingest("radioaktivnost", "radioaktivnost", 1440, title="Radiation monitoring network", timeout=2880, late=4500),

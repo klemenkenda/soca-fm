@@ -49,6 +49,11 @@ def fetch_year(sess, year: int) -> pd.DataFrame:
     return df
 
 
+def settled(year: int) -> bool:
+    """A year's file is final once the year is 45 days over: late events and revisions are in."""
+    return year < (dt.date.today() - dt.timedelta(days=45)).year
+
+
 def daily_series(ev: pd.DataFrame) -> pd.DataFrame:
     t = pd.to_datetime(ev["Time"], utc=True).dt.floor("D")
     g = ev.assign(day=t).groupby("day")
@@ -68,7 +73,7 @@ def run(args):
     sess, lim = get_session(), RateLimiter(1.0)
     for y in range(args.start_year, args.end_year + 1):
         name = f"events_{y}"
-        if already_done(NAME, name) and not args.force and y < dt.date.today().year:
+        if already_done(NAME, name) and not args.force and settled(y):
             continue
         with lim:
             ev = fetch_year(sess, y)

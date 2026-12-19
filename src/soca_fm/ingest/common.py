@@ -479,6 +479,21 @@ def already_done(source: str, name: str) -> bool:
     return out_path(source, name).exists() or (source_dir(source) / "_empty" / name).exists()
 
 
+def current_end(source: str, prefix: str, end: dt.date, max_age_days: int = 30) -> dt.date:
+    """End date for sources that store a whole history in one file per point, named ``..._<start>_<end>``.
+
+    With "yesterday" as the end every day asks for all files anew. While the newest files
+    are at most ``max_age_days`` behind, go on with their end date (also after an interruption)."""
+    ends = []
+    for f in source_dir(source).glob(f"{prefix}*_{'[0-9]' * 8}.*"):
+        try:
+            ends.append(dt.datetime.strptime(f.name.split(".")[0][-8:], "%Y%m%d").date())
+        except ValueError:
+            continue
+    ends = [e for e in ends if e <= end and (end - e).days <= max_age_days]
+    return max(ends) if ends else end
+
+
 def mark_empty(source: str, name: str) -> None:
     """Remember that a (closed) chunk has no data so resumes skip it."""
     d = source_dir(source) / "_empty"

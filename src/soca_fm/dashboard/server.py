@@ -8,6 +8,7 @@ Standard library only (http.server). Serves static/ and a small JSON API:
   /api/history    inventory totals over time
   /api/rescan     start an inventory rescan in the background
   /api/jobs       every job the supervisor runs; /api/alerts open problems; /api/jobs/log?job= log tail
+  /api/heatmaps   heatmaps of the sensor map; /api/heatmaps/grid?id=&period= one of them (see heatmaps.py)
   /api/catalogue/ data catalogue: sources, metadata, profiles, series (see catalogue.py)
 """
 from __future__ import annotations
@@ -110,6 +111,14 @@ class Handler(BaseHTTPRequestHandler):
                     self._json(r) if r else self._json({"error": "unknown series"}, 404)
                 else:
                     self._json({"error": "unknown endpoint"}, 404)
+            elif path == "/api/heatmaps":
+                from . import heatmaps
+                self._json(heatmaps.listing())
+            elif path == "/api/heatmaps/grid":
+                from . import heatmaps
+                q = dict(urllib.parse.parse_qsl(self.path.partition("?")[2]))
+                r = heatmaps.grid(q.get("id", ""), q.get("period"))
+                self._json(r) if r else self._json({"error": "unknown heatmap or period"}, 404)
             elif path.startswith("/api/catalogue/"):
                 from urllib.parse import parse_qs, urlparse
                 from . import catalogue

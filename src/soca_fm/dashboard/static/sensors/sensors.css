@@ -127,3 +127,16 @@ main.mapwrap { position: relative; min-width: 0; max-width: none; margin: 0; pad
 .warn-panel li .warning b { color: var(--th-warning); } .warn-panel li .alarm b { color: var(--th-alarm); }
 .srow .val.warning, .srow .wline.warning { color: var(--th-warning); } .srow .val.alarm, .srow .wline.alarm { color: var(--th-alarm); }
 .srow .wline { grid-column: 1 / -1; font-size: 11.5px; }
+
+/* heatmap chooser, periods and colour scale */
+.heat-ctl { width: 216px; padding: 8px 10px; background: var(--panel-solid, #fff); color: var(--fg); border-radius: 8px; font-size: 11.5px; line-height: 1.4; }
+.heat-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; }
+.heat-top select { flex: 1; min-width: 0; padding: 4px 6px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--panel-solid, #fff); color: var(--fg); font: 12px var(--sans); }
+.heat-periods { display: flex; margin-top: 8px; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; }
+.heat-periods button { flex: 1; border: 0; border-radius: 0; background: transparent; color: var(--fg); font: 500 11px/1 var(--sans); padding: 6px 0; cursor: pointer; }
+.heat-periods button.on { background: var(--violet); color: #fff; }
+.heat-text { margin-top: 8px; }
+.heat-bar { height: 8px; margin-top: 6px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.heat-ticks { display: flex; justify-content: space-between; font: 10px var(--mono); color: var(--muted); margin-top: 2px; }
+.heat-unit, .heat-note { color: var(--muted); font-size: 10.5px; }
+.heat-note { margin-top: 4px; }

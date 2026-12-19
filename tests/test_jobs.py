@@ -157,3 +157,27 @@ def test_late_polls_merge_into_the_day_table(tmp_path, monkeypatch):
     poll(1, "110000")                                            # arrives after the day was merged
     nap.compact(dt.date(2026, 12, 19))
     assert len(pd.read_parquet(common.out_path("nap", "wind_20261218"))) == 2
+
+
+def test_history_files_are_not_fetched_daily(tmp_path, monkeypatch):
+    import datetime as dt
+    from soca_fm.ingest import common
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    end = dt.date(2026, 12, 19)
+    assert common.current_end("p", "daily_", end) == end
+    for e in ("20261101", "20261210", "20261212"):
+        (common.source_dir("p") / f"daily_SI1_19810101_{e}.parquet").touch()
+    assert common.current_end("p", "daily_", end) == dt.date(2026, 12, 12)
+    assert common.current_end("p", "daily_", dt.date(2027, 2, 1)) == dt.date(2027, 2, 1)
+
+
+def test_atena_takes_over_when_sentinel_is_silent(jobdir, monkeypatch):
+    monkeypatch.setattr(S, "SITE", "http://127.0.0.1:9")            # nothing listens there
+    sup = S.Supervisor("atena")
+    arso = next(s for s in SERVICES if s.name == "arso_live")
+    assert sup.waits_for_peer(arso)
+    for _ in range(3):
+        sup.ask_sentinel(1000.0)
+    assert sup.waits_for_peer(arso)                                  # a short hiccup is no outage
+    sup.ask_sentinel(1000.0)
+    assert not sup.waits_for_peer(arso) and "sentinel is down" == sup.surroundings(1001.0)["peer"]["title"]
