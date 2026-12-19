@@ -318,4 +318,19 @@ ecmwf_opendata,tp,Total precipitation since forecast start (ECMWF forecast),prec
 ecmwf_opendata,ssrd,Surface solar radiation since forecast start (ECMWF forecast),radiation energy,J/m2,air,yes,forecast,-10,,accumulated over the forecast
 ecmwf_opendata,tcc,Total cloud cover (ECMWF forecast),cloud cover,fraction,air,yes,forecast,0,1,
 modis_ornl,ET_500m,Evapotranspiration (MODIS via ORNL),evapotranspiration,,land surface,yes,satellite,,,
+sunseed,active_energy_consumed_wh,"Electricity consumption per interval ({label})",energy,Wh,power grid,,measured,0,1000000,Wh per metering interval (15 min or 1 h); multiply 15-min values by 4 for W
+sunseed,active_energy_generated_wh,"Electricity generation per interval ({label})",energy,Wh,power grid,,measured,0,1000000,Wh per metering interval (15 min or 1 h)
+sunseed,reactive_energy_consumed_varh,"Reactive energy consumed per interval ({label})",reactive energy,varh,power grid,,measured,0,1000000,
+sunseed,reactive_energy_generated_varh,"Reactive energy generated per interval ({label})",reactive energy,varh,power grid,,measured,0,1000000,
+sunseed,voltage_l*_v,"Phase voltage ({variable}; {label})",voltage,V,power grid,,measured,0,15000,as read at the meter: 230 V; 59 V behind a voltage transformer; 11.9 kV on medium voltage
+sunseed,current_l*_a,"Phase current ({variable}; {label})",electric current,A,power grid,,measured,0,5000,as read at the meter: secondary side when a current transformer is used
+sunseed,air_temp_c,Air temperature (Nova Gorica; Dark Sky),air temperature,°C,air,yes,model,-50,50,interpolated from weather stations
+sunseed,dew_point_c,Dew point (Nova Gorica; Dark Sky),dew point,°C,air,yes,model,-60,35,
+sunseed,rh_pct,Relative humidity (Nova Gorica; Dark Sky),relative humidity,%,air,yes,model,0,100,
+sunseed,pressure_hpa,Sea-level pressure (Nova Gorica; Dark Sky),air pressure,hPa,air,yes,model,940,1060,
+sunseed,wind_speed_ms,Wind speed (Nova Gorica; Dark Sky),wind speed,m/s,air,yes,model,0,60,
+sunseed,wind_dir_deg,Wind direction (Nova Gorica; Dark Sky),wind direction,°,air,yes,model,0,360,direction the wind blows from
+sunseed,cloud_cover_pct,Cloud cover (Nova Gorica; Dark Sky),cloud cover,%,air,yes,model,0,100,
+sunseed,precip_mm_h,Precipitation rate (Nova Gorica; Dark Sky),precipitation,mm/h,air,yes,model,0,200,
+sunseed,visibility_km,Visibility (Nova Gorica; Dark Sky),visibility,km,air,yes,model,0,100,
 *,*,{variable},,,,,,,,no semantic row yet
