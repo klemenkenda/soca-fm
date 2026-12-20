@@ -1,0 +1,6 @@
+{
+  "commands": [
+    "sunseed --what meters,history,weather"
+  ],
+  "legacy": []
+}
