@@ -177,7 +177,7 @@ Durations are rough and assume one maintainer with coding agents; phases 2 and 3
 | 🟢 **0 Stabilise** | Nothing can be lost; the worst waits are gone; the code has one branch and CI | 00, 01, 02, 03 | 1–2 weeks | Restore from backup rehearsed; cold sensor page under 2 s; CI green. *(Passed 2026-12-20. The reboot test was moved to the phase 1 gate by the owner's decision.)* |
 | 🟠 **1 Backbone** | Database, registry and loader run beside the old site; an API serves from them; the old pages read the API | 04, 05, 06, 07, 08 | 4–6 weeks | sentinel rebooted on purpose and everything came back, the database included if it runs there (moved from phase 0; do it on a working day, early in the phase); for 200 sampled series the API returns the same values as the raw files; latest value within 1 min of the file being written; series store, inventory scan and pickles deleted |
 | ⚪ **2 Twin core** | Events, alerts with a life cycle and delivery, data-quality checks, entities; connectors under one contract | 09, 10, 11, 12 (register part) | 5–7 weeks | A replayed flood day (2023-08-04) and a replayed sensor fault raise the expected alerts once each; every station is one entity |
-| ⚪ **3 Forecasts** | Forecasts for rivers, air quality, load and traffic, stored with quantiles, scored every day; forecast-based warnings; unusual values and suspect sensors told apart | 13, 19, 21 | 5–8 weeks, overlapping phase 2 | Baselines and Chronos-2 scored on a rolling window; forecast warnings back-tested on past exceedances with stated hit and false-alarm rates |
+| 🟠 **3 Forecasts** | Forecasts for rivers, air quality, load and traffic, stored with quantiles, scored every day; forecast-based warnings; unusual values and suspect sensors told apart | 13, 19, 21 | 5–8 weeks, overlapping phase 2 | Baselines and Chronos-2 scored on a rolling window; forecast warnings back-tested on past exceedances with stated hit and false-alarm rates |
 | ⚪ **4 Infrastructure and what-if** | Hazard and population layers, dependency graph, four scenario types | 12 (layers and graph), 14 | 6–10 weeks | Each scenario type reproduced on a known past event and reviewed by a domain expert |
 | ⚪ **5 Product** | New web app with audience dashboards in Slovenian and English, logins and roles, production host, written operating procedures | 15, 16, 17, 18 | 6–10 weeks, started in phase 2 | External security review passed; availability target met for 30 days; two real users from two institutions have used it for a week |
 
@@ -207,7 +207,7 @@ flowchart LR
   p10["🟢 <b>10</b> Events<br/><i>phase 2</i>"]:::done
   p12["🟠 <b>12</b> Entities and infrastructure<br/><i>phases 2 and 4</i>"]:::doing
   p11["⚪ <b>11</b> Rules and alerts<br/><i>phase 2</i>"]:::todo
-  p13["⚪ <b>13</b> Forecasting<br/><i>phase 3</i>"]:::todo
+  p13["🟠 <b>13</b> Forecasting<br/><i>phase 3</i>"]:::doing
   p19["⚪ <b>19</b> Foundation-model track<br/><i>phase 3, beside 13</i>"]:::todo
   p21["⚪ <b>21</b> Anomaly detection<br/><i>phase 3, after 11</i>"]:::todo
   p14["⚪ <b>14</b> Scenarios<br/><i>phase 4</i>"]:::todo
@@ -269,7 +269,7 @@ The reasoning is in [plan/00 §6](plan/00-conventions-and-hints.md): Fable for d
 | 10 Events | 🟢 | Sonnet | Opus for the 112 privacy review | Contained parsers |
 | 11 Rules and alerts | ⚪ | Opus | Fable: evaluation semantics before alerts go to outside recipients | State machines; a wrong alert costs trust |
 | 12 Entities and infrastructure | 🟠 | Opus; Sonnet for simple registers and tiles | **Fable: the dependency model** | What may honestly be inferred from public data |
-| 13 Forecasting | ⚪ | Opus; Sonnet for baselines, endpoints, panels | **Fable: evaluation design and leakage review** | Silent errors invalidate every number after |
+| 13 Forecasting | 🟠 | Opus; Sonnet for baselines, endpoints, panels | **Fable: evaluation design and leakage review** | Silent errors invalidate every number after |
 | 14 Scenarios | ⚪ | Opus; Sonnet for endpoints and exports | **Fable: specification of each type and its validation** | A plausible but wrong design does real harm |
 | 15 Web application | 🟠 | Sonnet | Opus for the skeleton, map architecture and dashboard engine | Bulk of components is routine |
 | 16 Dashboards | ⚪ | Sonnet | Opus for indicator definitions | Definitions and SQL |

@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 13 started: forecasting, first part (code; on sentinel only reading)
+
+- New: `src/soca_fm/forecast/` (target groups, the context a model may see, runs as issued, scores, back-test), `src/soca_fm/models/` (the interface, persistence, seasonal naive), migration 0013 (`forecast_score`), extra `forecast` in `pyproject.toml`. D-057.
+- **Nothing runs on a schedule and nothing was written to the database.** Migration 0013 is not applied on sentinel.
+- On sentinel: a worktree `D:\Users\Klemen\soca-fm-plan13` (detached, the branch of this change) and the files of four back-tests in `D:\Users\Klemen\soca-fm-plan13-out` (outside `data`). Both may be deleted once the change is merged. The database was read through the application role: the registry, `series_latest`, and the observations of the target series.
+- Found while looking: no forecast of any provider was in `forecast_value` at the time (the ECMWF runs were loaded later the same night, see the entry above); the plan's hourly schedule for rivers and air would write about 25 million rows a day with four models (D-057, open for the owner).
 ## 2026-12-20, night: operations pages deployed; nine sources backfilled; measurements counted (code)
 
 - PR #70 deployed: sentinel pulled, `jobs restart api`, `web/` built; `peer_status` runs. atena pulled, `scripts/atena/setup.sh` installed `psutil` into `.venv312`, its supervisor was stopped and started again with `scripts/atena/start.sh` (its jobs ran on). Both machines write `data/jobs/machine.json`.

@@ -1,0 +1,231 @@
+"""A forecast run: context, every model of the group, the store (plan 13 part D).
+
+    run.predict(group, series, issue_time, reader=..., lags=..., targets=...)   # nothing is written
+    run.issue(group, issue_time)                                                # ... and stored as issued
+
+**As issued.** A row of ``forecast_run`` is one model at one issue time; the groups it has covered
+are named in ``inputs.groups``. A group is written once for a model and an issue time, in one
+transaction, and never again: running it twice changes nothing, and no value is ever overwritten
+or deleted (D-005).
+
+**Where the values stand.** ``forecast_value.valid_ts`` carries the time stamp the target series
+itself would carry for that step: the start of the step where the series labels its periods by
+their start, the end otherwise. A forecast therefore lies on its observations without a shift.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import datetime as dt
+import logging
+import time
+from collections.abc import Sequence
+from typing import Any
+
+import numpy as np
+import pandas as pd
+import psycopg
+from psycopg.types.json import Jsonb
+
+from soca_fm import models
+from soca_fm.models.base import QuantileForecast, SeriesInfo
+from soca_fm.store import db
+
+from . import dataset
+from .targets import Group, Targets, resolve
+
+log = logging.getLogger(__name__)
+
+COLUMNS = ["model", "series_id", "issue_time", "e", "q", "value"]
+
+
+@dataclasses.dataclass
+class Prediction:
+    model: models.Forecaster
+    forecast: QuantileForecast
+    inputs: dict[str, Any]
+    seconds: float
+
+
+def tidy(fc: QuantileForecast, series: Sequence[SeriesInfo]) -> QuantileForecast:
+    """What every model's answer goes through: inside the valid range, quantiles in order, all or nothing."""
+    v = fc.values.copy()
+    lo = np.array([-np.inf if s.valid_min is None else s.valid_min for s in series])[:, None, None]
+    hi = np.array([np.inf if s.valid_max is None else s.valid_max for s in series])[:, None, None]
+    v = np.sort(np.clip(v, lo, hi), axis=2)  # NaN sorts last: a cell with any NaN is caught below
+    v[np.isnan(v).any(axis=2)] = np.nan
+    return dataclasses.replace(fc, values=v)
+
+
+def predict(
+    group: Group,
+    series: Sequence[SeriesInfo],
+    issue_time: Any,
+    *,
+    reader: dataset.Reader,
+    lags: dataset.Lags | None,
+    targets: Targets,
+    only: Sequence[str] | None = None,
+) -> list[Prediction]:
+    """The forecasts of every model of the group for one issue time. Series without enough
+    context are left out for all models alike, so that the models are compared on the same cases."""
+    ctx = dataset.build_context(group, series, issue_time, reader=reader, lags=lags)
+    ok = dataset.usable(ctx, group)
+    kept = [s for s, k in zip(ctx.series, ok, strict=True) if k]
+    inputs = {
+        **ctx.inputs,
+        "n_series": len(kept),
+        "left_out": [s.series_id for s, k in zip(ctx.series, ok, strict=True) if not k],
+    }
+    kept_ids = {str(s.series_id) for s in kept}
+    for name in ("missing_share", "from_history", "stale_steps"):
+        inputs[name] = {k: v for k, v in inputs[name].items() if k in kept_ids}
+    ctx = dataclasses.replace(ctx, series=kept, y=ctx.y[ok], inputs=inputs)
+    out = []
+    for name in group.models:
+        if only and name not in only:
+            continue
+        model = models.load(name)
+        t = time.perf_counter()
+        quantiles = list(targets.quantiles)
+        if kept:
+            fc = tidy(model.predict(ctx, group.horizon, quantiles), kept)
+        else:
+            fc = QuantileForecast([], ctx.future_index, quantiles, np.empty((0, group.horizon, len(quantiles))))
+        out.append(Prediction(model, fc, inputs, time.perf_counter() - t))
+    return out
+
+
+def long_frame(model: str, issue_time: pd.Timestamp, fc: QuantileForecast) -> pd.DataFrame:
+    """A forecast as rows: model, series_id, issue_time, e (the end of the step), q (x 1000), value."""
+    n, h, nq = fc.values.shape
+    frame = pd.DataFrame(
+        {
+            "series_id": np.repeat(np.asarray(fc.series_ids, dtype="int64"), h * nq),
+            "e": np.tile(np.repeat(fc.index.to_numpy(), nq), n),
+            "q": np.tile(np.round(np.asarray(fc.quantiles) * 1000).astype("int16"), n * h),
+            "value": fc.values.reshape(-1),
+        }
+    )
+    frame = frame[np.isfinite(frame["value"])]
+    frame["e"] = pd.to_datetime(frame["e"], utc=True)
+    frame.insert(0, "model", model)
+    frame.insert(2, "issue_time", issue_time)
+    return frame[COLUMNS].reset_index(drop=True)
+
+
+# ------------------------------------------------------------------ the store
+_MODEL = """
+INSERT INTO model (name, version, kind) VALUES (%s, %s, %s)
+ON CONFLICT (name, version) DO UPDATE SET kind = EXCLUDED.kind RETURNING model_id
+"""
+_RUN = """
+INSERT INTO forecast_run (model_id, issue_time, inputs) VALUES (%s, %s, '{}')
+ON CONFLICT (model_id, issue_time, scenario_run_id) DO NOTHING
+"""
+_LOCK = """
+SELECT run_id, inputs FROM forecast_run
+ WHERE model_id = %s AND issue_time = %s AND scenario_run_id IS NULL FOR UPDATE
+"""
+_STAGE = """
+CREATE TEMP TABLE IF NOT EXISTS _forecast (series_id integer, valid_ts timestamptz, q smallint, value double precision)
+ON COMMIT DELETE ROWS
+"""
+_VALUES = """
+INSERT INTO forecast_value (run_id, series_id, valid_ts, q, value)
+SELECT %s, series_id, valid_ts, q, value FROM _forecast ORDER BY series_id, valid_ts, q
+ON CONFLICT (series_id, valid_ts, run_id, q) DO NOTHING
+"""
+_GROUP = """
+UPDATE forecast_run
+   SET inputs = inputs || jsonb_build_object('groups', coalesce(inputs->'groups', '{}'::jsonb) || %s)
+ WHERE run_id = %s
+"""
+
+
+def store(
+    conn: psycopg.Connection[Any],
+    group: Group,
+    series: Sequence[SeriesInfo],
+    issue_time: pd.Timestamp,
+    p: Prediction,
+) -> tuple[int, int] | None:
+    """Write one model's forecast of a group as issued: (run_id, rows). None: it was issued before."""
+    with conn.transaction():
+        model_id = conn.execute(_MODEL, [p.model.name, p.model.version, p.model.kind]).fetchone()[0]  # type: ignore[index]
+        when = issue_time.to_pydatetime()
+        conn.execute(_RUN, [model_id, when])
+        run_id, inputs = conn.execute(_LOCK, [model_id, when]).fetchone()  # type: ignore[misc]
+        if group.name in (inputs or {}).get("groups", {}):
+            return None
+        frame = long_frame(p.model.name, issue_time, p.forecast)
+        offset = {s.series_id: dataset.label_offset(s, group.step) for s in series}
+        valid = frame["e"] - pd.to_timedelta(frame["series_id"].map(offset).to_numpy())
+        conn.execute(_STAGE)
+        conn.execute("TRUNCATE _forecast")  # the caller's transaction may still hold the rows of an earlier call
+        rows = zip(
+            frame["series_id"].tolist(),
+            valid.dt.to_pydatetime(),
+            frame["q"].tolist(),
+            frame["value"].tolist(),
+            strict=True,
+        )
+        db.copy_rows(conn, "_forecast", ["series_id", "valid_ts", "q", "value"], rows)
+        n = conn.execute(_VALUES, [run_id]).rowcount
+        conn.execute(_GROUP, [Jsonb({group.name: {**p.inputs, "rows": n, "seconds": round(p.seconds, 3)}}), run_id])
+    return int(run_id), int(n)
+
+
+def code() -> dict[str, Any]:
+    from soca_fm.ingest.common import code_version
+
+    v = code_version()
+    return {k: v[k] for k in ("commit", "dirty") if k in v}
+
+
+def issue(
+    group: Group,
+    targets: Targets,
+    issue_time: Any = None,
+    *,
+    now: Any = None,
+    conn: psycopg.Connection[Any] | None = None,
+) -> dict[str, Any]:
+    """Forecast a group and store it. Without ``issue_time``: for its newest scheduled issue time.
+
+    An issue time older than one period of the schedule is no longer "now": the store has meanwhile
+    received what was not known then, so the context is cut by the publication lags, and the run
+    says so (``availability: lagged``).
+    """
+    clock = dataset.utc(now if now is not None else dt.datetime.now(dt.UTC))
+    at = dataset.utc(issue_time) if issue_time is not None else group.slot(clock)
+    if at > clock:
+        raise ValueError(f"the issue time {at} is in the future")
+    late = clock - at > group.every
+    report: dict[str, Any] = {"group": group.name, "issue_time": at.isoformat(), "models": {}}
+    with db.use(conn) as c:
+        series = resolve(group, c)
+        todo = [m for m in group.models if not issued(c, m, group.name, at)]
+        if todo:
+            t = time.perf_counter()
+            predictions = predict(group, series, at, reader=dataset.store_reader(c), lags=targets if late else None,
+                                  targets=targets, only=todo)  # fmt: skip
+            version = code()
+            for p in predictions:
+                p.inputs = {**p.inputs, "code": version, "started": clock.isoformat()}
+                done = store(c, group, series, at, p)
+                report["models"][p.model.name] = {"run_id": done[0], "rows": done[1]} if done else "issued before"
+            report.update(series=len(series), forecast=predictions[0].inputs["n_series"] if predictions else 0,
+                          seconds=round(time.perf_counter() - t, 2))  # fmt: skip
+        for m in group.models:
+            report["models"].setdefault(m, "issued before")
+    return report
+
+
+def issued(conn: psycopg.Connection[Any], model: str, group: str, issue_time: pd.Timestamp) -> bool:
+    row = conn.execute(
+        "SELECT 1 FROM forecast_run r JOIN model m USING (model_id) WHERE m.name = %s AND r.issue_time = %s "
+        "AND r.scenario_run_id IS NULL AND r.inputs->'groups' ? %s",
+        [model, issue_time.to_pydatetime(), group],
+    ).fetchone()
+    return row is not None

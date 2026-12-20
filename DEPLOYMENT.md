@@ -412,6 +412,22 @@ Outlines and official codes of municipalities, administrative units and settleme
 - Order at the first deployment: `alembic upgrade head` (revision 0012: the tables `river_edge` and `register_import`), the download, `infra rivers`. The command writes the entity type `watercourse` itself.
 - Run `infra rivers` again when the gauges' positions change in the registry (277 gauges carry only their settlement's position until ARSO's map service answers), and after a newer download.
 - `river_edge` takes about 290 MB in the database.
+### 3.15 Forecasts (plan 13)
+
+The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a file in `src/soca_fm/models/`. **Nothing of it is a service yet**, and migration 0013 (`forecast_score`) is applied with the pull request that makes it one (D-057).
+
+| To | Run |
+|---|---|
+| See the groups and how many series each selects now | `python -m soca_fm.forecast targets` |
+| Forecast a group for its newest issue time **without storing anything** | `python -m soca_fm.forecast run --group power --dry` |
+| Forecast and store (once per model and issue time; a second run changes nothing) | `python -m soca_fm.forecast run --group power`, or `--due` for every enabled group |
+| Score the stored forecasts of the last days against what happened | `python -m soca_fm.forecast score` (`--days 10`; needs migration 0013) |
+| Forecast past issue times and score them, **into files only** | `python -m soca_fm.forecast backtest --group rivers --start 2026-12-02 --end 2026-12-16 --every 6h` (`--out <folder>`; default `data\forecast\backtest\<group>\<period>`) |
+
+- Needs the extras `db` and `forecast` (PyYAML, pyarrow); both libraries are in sentinel's environment already.
+- `backtest`, `targets` and `run --dry` only read the database, so they may be run from a separate worktree (§3.7, with `SOCA_FM_DATABASE_URL` in the environment and `--out` outside `data`). A back-test of rivers over two weeks, every six hours, took 3.5 minutes; of power over 53 days, 11 seconds.
+- A stored forecast is never changed or deleted (D-005). Do not run `run` without `--dry` on sentinel before the owner has decided what is kept (D-057, the table of rows a day).
+- A run made for an issue time older than one period of the group's schedule knows only what had been published by then (the publication lags of `targets.yaml`), and says so in `forecast_run.inputs`.
 
 ## 4. atena
 
@@ -474,7 +490,7 @@ uv pip install --python .venv\Scripts\python.exe -e ".[all,dashboard,lake,test]"
 ```
 
 - The tests need no credentials or downloaded data; some are skipped without them. The run takes about a minute.
-- The database tests are skipped without a database. With Docker on the laptop: put `SOCA_FM_DB_ADMIN_PASSWORD=<anything>` in `configs\secrets.env` (and `SOCA_FM_DB_PORT` if 5432 is taken), add `db` to the extras above, then `python -m soca_fm.store.admin compose up -d`, and set `SOCA_FM_TEST_DATABASE_URL=postgresql://postgres:<the password>@127.0.0.1:<port>/postgres`. Write `127.0.0.1`, not `localhost`: on Windows every connection to `localhost` waits two seconds first. CI runs these tests in its own job (`database`).
+- The database tests are skipped without a database. With Docker on the laptop: put `SOCA_FM_DB_ADMIN_PASSWORD=<anything>` in `configs\secrets.env` (and `SOCA_FM_DB_PORT` if 5432 is taken), add `db` (and `forecast` for the forecasting tests) to the extras above, then `python -m soca_fm.store.admin compose up -d`, and set `SOCA_FM_TEST_DATABASE_URL=postgresql://postgres:<the password>@127.0.0.1:<port>/postgres`. Write `127.0.0.1`, not `localhost`: on Windows every connection to `localhost` waits two seconds first. CI runs these tests in its own job (`database`).
 - To see the website with whatever data is in `data\`:
   ```powershell
   .venv\Scripts\python.exe -X utf8 -m soca_fm.dashboard --port 8080 --https-port 0
