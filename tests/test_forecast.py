@@ -1,0 +1,488 @@
+"""Forecasting (plan 13): the context leaks nothing, the baselines are the textbook ones, runs are
+stored once and as issued, scores compare like with like."""
+
+import dataclasses
+import datetime as dt
+
+import numpy as np
+import pandas as pd
+import pytest
+
+pytest.importorskip("yaml")
+
+from soca_fm import models  # noqa: E402
+from soca_fm.forecast import backtest, dataset, run, score, targets  # noqa: E402
+from soca_fm.models.base import Context, SeriesInfo  # noqa: E402
+
+H = pd.Timedelta("1h")
+T0 = pd.Timestamp("2026-11-01", tz="UTC")
+
+
+def group(**kw):
+    base = dict(name="g", title="g", enabled=True, step=H, horizon=6, context=96, min_context=48, max_stale=3,
+                season=24, every=pd.Timedelta("6h"), offset=pd.Timedelta("20min"),
+                models=("persistence", "seasonal_naive"), select=({"source": "src"},), history=())  # fmt: skip
+    return targets.Group(**{**base, **kw})
+
+
+class Lag:
+    def __init__(self, **lags):
+        self.lags = lags
+
+    def lag(self, source):
+        return pd.Timedelta(self.lags.get(source, "0h"))
+
+
+def rows(series_id, times, values):
+    return pd.DataFrame(
+        {"series_id": series_id, "ts": pd.DatetimeIndex(times), "value": np.asarray(values, dtype=float)}
+    )
+
+
+def instants(series_id=1, start=T0, n=24 * 10 * 2, every="30min"):
+    """A series whose every value is its own time in hours since T0: what is in a cell says when it is from."""
+    ts = pd.date_range(start, periods=n, freq=every)
+    return rows(series_id, ts, (ts - T0) / H)
+
+
+# ------------------------------------------------------------------ the grid
+def test_an_instant_belongs_to_the_step_that_ends_at_or_after_it():
+    s = SeriesInfo(1, "a", "src")
+    ends = pd.date_range(T0 + H, periods=3, freq=H)
+    r = rows(1, [T0 + pd.Timedelta("30min"), T0 + H, T0 + pd.Timedelta("90min"), T0 + pd.Timedelta("3h")], [1, 2, 3, 4])
+    assert dataset.to_grid(r, [s], H, ends).tolist() == [[2.0, 3.0, 4.0]]  # the last value of each step
+
+
+def test_means_are_placed_by_the_end_of_their_period_whichever_end_labels_them():
+    start = SeriesInfo(1, "a", "src", statistic="mean", period=dt.timedelta(minutes=15), time_label="period_start")
+    end = SeriesInfo(2, "b", "src", statistic="mean", period=dt.timedelta(hours=1), time_label="period_end")
+    quarter = pd.date_range(T0, periods=8, freq="15min")  # two hours of quarters, labelled by their start
+    r = pd.concat([rows(1, quarter, [1, 2, 3, 4, 10, 20, 30, 40]), rows(2, [T0 + H, T0 + 2 * H], [5, 6])])
+    ends = pd.date_range(T0 + H, periods=2, freq=H)
+    grid = dataset.to_grid(r, [start, end], H, ends)
+    assert grid.tolist() == [[2.5, 25.0], [5.0, 6.0]]
+    assert dataset.label_offset(start, H) == H and dataset.label_offset(end, H) == pd.Timedelta(0)
+
+
+def test_a_step_with_too_few_values_is_missing_and_values_out_of_range_do_not_count():
+    s = SeriesInfo(
+        1, "a", "src", statistic="mean", period=dt.timedelta(minutes=15), time_label="period_start", valid_min=0
+    )
+    quarter = pd.date_range(T0, periods=8, freq="15min")
+    r = rows(1, quarter, [1, 2, np.nan, np.nan, 10, 20, 30, -5])  # hour 1: two of four; hour 2: three of four
+    ends = pd.date_range(T0 + H, periods=2, freq=H)
+    grid = dataset.to_grid(r, [s], H, ends)
+    assert np.isnan(grid[0, 0]) and grid[0, 1] == 20.0
+    summed = dataclasses.replace(s, statistic="sum")
+    assert np.isnan(dataset.to_grid(r, [summed], H, ends)).all()  # a sum of three quarters is not the hour's sum
+
+
+def test_daily_series_are_refused_for_an_hourly_grid():
+    assert "local day" in targets.check(
+        SeriesInfo(1, "a", "src", time_label="local_day", period=dt.timedelta(days=1)), H
+    )
+    assert "longer" in targets.check(SeriesInfo(1, "a", "src", period=dt.timedelta(days=1)), H)
+    assert targets.check(SeriesInfo(1, "a", "src", period=dt.timedelta(minutes=15)), H) is None
+
+
+# ------------------------------------------------------------------ leakage
+@pytest.mark.parametrize("label,period", [("instant", None), ("period_start", "30min"), ("period_end", "30min")])
+@pytest.mark.parametrize("lag", ["0h", "1h", "150min"])
+def test_a_context_holds_nothing_from_after_its_issue_time(label, period, lag):
+    info = SeriesInfo(1, "a", "src", statistic="instant" if label == "instant" else "mean",
+                      period=pd.Timedelta(period).to_pytimedelta() if period else None, time_label=label)  # fmt: skip
+    data = instants()
+    issue = T0 + pd.Timedelta("7D 13h 20min")
+    g = group()
+    ctx = dataset.build_context(g, [info], issue, reader=dataset.frame_reader(data), lags=Lag(src=lag))
+    assert ctx.index[-1] == issue.floor(H) and ctx.future_index[0] == ctx.index[-1] + H and len(ctx.future_index) == 6
+    # every cell is made of values whose time ended inside its step: nothing later than the step's end
+    shift = pd.Timedelta(period) if label == "period_start" else pd.Timedelta(0)
+    stamped = (ctx.index - T0) / H  # what an instant at the step's end would hold
+    known = np.isfinite(ctx.y[0])
+    assert known.any() and (ctx.y[0][known] <= stamped[known] - shift / H + 1e-9).all()
+    # ... and none that was published after the issue time
+    newest = T0 + pd.Timedelta(hours=float(np.nanmax(ctx.y[0]))) + shift
+    assert newest + pd.Timedelta(lag) <= issue
+    # poison: whatever is written into the time after the issue time, the context stays the same
+    poisoned = data.copy()
+    late = poisoned["ts"] + shift + pd.Timedelta(lag) > issue
+    assert late.any()
+    poisoned.loc[late, "value"] = 1e9
+    again = dataset.build_context(g, [info], issue, reader=dataset.frame_reader(poisoned), lags=Lag(src=lag))
+    np.testing.assert_array_equal(ctx.y, again.y)
+
+
+def test_live_and_past_differ_only_by_the_publication_lag():
+    info = SeriesInfo(1, "a", "src")
+    data = instants()
+    issue = T0 + pd.Timedelta("6D 10h 20min")
+    live = dataset.build_context(group(), [info], issue, reader=dataset.frame_reader(data), lags=None)
+    past = dataset.build_context(group(), [info], issue, reader=dataset.frame_reader(data), lags=Lag(src="2h"))
+    assert live.inputs["availability"] == "store" and past.inputs["availability"] == "lagged"
+    assert np.isfinite(live.y[0, -1]) and np.isnan(past.y[0, -2:]).all() and np.isfinite(past.y[0, -3])
+    np.testing.assert_array_equal(live.y[0, :-2], past.y[0, :-2])
+    assert past.inputs["stale_steps"] == {"1": 2} and live.inputs["missing_share"] == {"1": 0.0}
+
+
+def test_history_fills_only_where_the_target_has_nothing():
+    old = SeriesInfo(2, "old", "archive", period=dt.timedelta(hours=1))
+    info = SeriesInfo(1, "a", "src", history=(old,))
+    data = pd.concat(
+        [instants(1, start=T0 + pd.Timedelta("5D")), rows(2, pd.date_range(T0, periods=24 * 6, freq=H), -1.0)]
+    )
+    ctx = dataset.build_context(
+        group(context=24 * 7), [info], T0 + pd.Timedelta("7D"), reader=dataset.frame_reader(data), lags=None
+    )
+    y = ctx.y[0]
+    assert (y[ctx.index < T0 + pd.Timedelta("5D")][1:] == -1).all() and (
+        y[ctx.index >= T0 + pd.Timedelta("5D")] >= 0
+    ).all()
+    assert ctx.inputs["from_history"] == {"1": int((y == -1).sum())}
+
+
+# ------------------------------------------------------------------ the baselines
+def context(y, season=24, horizon=6):
+    y = np.atleast_2d(np.asarray(y, dtype=float))
+    index = pd.date_range(end=T0, periods=y.shape[1], freq=H)
+    future = pd.date_range(T0 + H, periods=horizon, freq=H)
+    series = [SeriesInfo(i + 1, f"s{i}", "src") for i in range(len(y))]
+    return Context("g", T0, H, series, index, y, future, season=season)
+
+
+Q = [0.1, 0.5, 0.9]
+
+
+def test_persistence_repeats_the_newest_known_value_and_widens_with_the_distance():
+    rng = np.random.default_rng(1)
+    walk = np.cumsum(rng.normal(size=400))
+    late = walk.copy()
+    late[-3:] = np.nan  # the last three hours are not yet published
+    fc = models.load("persistence").predict(context([walk, late]), 6, Q)
+    assert fc.values.shape == (2, 6, 3)
+    np.testing.assert_allclose(fc.values[0, :, 1], walk[-1])
+    np.testing.assert_allclose(fc.values[1, :, 1], walk[-4])
+    width = fc.values[:, :, 2] - fc.values[:, :, 0]
+    assert (np.diff(width[0]) > 0).sum() >= 4 and width[1, 0] > width[0, 0]  # three hours further from its value
+
+
+def test_seasonal_naive_takes_the_same_hour_a_cycle_earlier_and_falls_back_a_cycle_when_it_is_missing():
+    t = np.arange(24 * 20, dtype=float)
+    y = 10 + 5 * np.sin(2 * np.pi * t / 24) + np.random.default_rng(2).normal(scale=0.1, size=len(t))
+    fc = models.load("seasonal_naive").predict(context(y, horizon=30), 30, Q)
+    np.testing.assert_allclose(fc.values[0, :24, 1], y[-24:])
+    np.testing.assert_allclose(fc.values[0, 24:, 1], y[-24:-18])  # beyond one cycle: the same values again
+    assert (fc.values[0, :, 0] < fc.values[0, :, 1]).all() and (fc.values[0, :, 1] < fc.values[0, :, 2]).all()
+    gap = y.copy()
+    gap[-24] = np.nan
+    fc2 = models.load("seasonal_naive").predict(context(gap), 6, Q)
+    assert fc2.values[0, 0, 1] == y[-48] and fc2.values[0, 1, 1] == y[-23]
+
+
+def test_a_model_gives_nothing_rather_than_quantiles_from_a_handful_of_values():
+    short = np.full(400, np.nan)
+    short[-10:] = 1.0
+    for name in ("persistence", "seasonal_naive"):
+        assert np.isnan(models.load(name).predict(context(short), 6, Q).values).all()
+    with pytest.raises(ValueError, match="no such model"):
+        models.load("crystal_ball")
+
+
+def test_every_model_of_the_targets_file_exists_and_the_file_is_sound():
+    t = targets.load()
+    assert t.reference == "seasonal_naive" and {0.01, 0.1, 0.5, 0.9, 0.99} <= set(t.quantiles)
+    for g in t.groups.values():
+        for name in g.models:
+            assert models.load(name).name == name
+        assert g.slot(pd.Timestamp("2026-12-20 21:35", tz="UTC")) <= pd.Timestamp("2026-12-20 21:35", tz="UTC")
+        for sel in g.select:
+            assert "open_meteo" not in sel["source"]  # non-commercial data: not in a production forecast (D-009)
+    assert t.group("power").slot(pd.Timestamp("2026-12-20 21:35", tz="UTC")) == pd.Timestamp(
+        "2026-12-20 18:20", tz="UTC"
+    )
+    with pytest.raises(ValueError, match="no such target group"):
+        t.group("weather")
+
+
+def test_tidy_keeps_forecasts_inside_the_valid_range_and_whole():
+    fc = models.QuantileForecast(
+        [1], pd.date_range(T0, periods=2, freq=H), Q, np.array([[[-2.0, 1.0, 0.5], [np.nan, 1.0, 2.0]]])
+    )
+    out = run.tidy(fc, [SeriesInfo(1, "a", "src", valid_min=0.0)])
+    assert out.values[0, 0].tolist() == [0.0, 0.5, 1.0] and np.isnan(out.values[0, 1]).all()
+
+
+# ------------------------------------------------------------------ the scores
+def forecast_rows(model, series_id, issue, e, q10, q50, q90):
+    return pd.DataFrame({"model": model, "series_id": series_id, "issue_time": issue, "e": e,
+                         "q": [100, 500, 900], "value": [q10, q50, q90]})  # fmt: skip
+
+
+def test_scores_by_hand():
+    issue = T0 + pd.Timedelta("20min")
+    fc = pd.concat([
+        forecast_rows("m", 1, issue, T0 + 1 * H, 8, 10, 12),
+        forecast_rows("m", 1, issue, T0 + 7 * H, 8, 10, 12),
+        forecast_rows("ref", 1, issue, T0 + 1 * H, 4, 6, 8),
+        forecast_rows("m", 1, issue, T0 + 2 * H, 0, 1, 2),  # never observed
+    ])  # fmt: skip
+    seen = pd.DataFrame({"series_id": 1, "e": [T0 + 1 * H, T0 + 7 * H], "y": [11.0, 20.0]})
+    cell = score.cells(fc, seen, H)
+    assert len(cell) == 3 and sorted(cell["lead_bucket"]) == [1, 1, 7]
+    one = cell[(cell["model"] == "m") & (cell["lead_h"] == 1)].iloc[0]
+    assert one["abs_err"] == 1 and one["in_80"] == 1
+    assert one["pinball"] == pytest.approx((0.1 * 3 + 0.5 * 1 + 0.1 * 1) / 3)
+    assert one["crps"] == pytest.approx(2 * (0.25 * 0.3 + 0.4 * 0.5 + 0.25 * 0.1))
+    table = score.aggregate(cell, "ref")
+    m1 = table[(table["model"] == "m") & (table["lead_bucket"] == 1)].iloc[0]
+    assert (m1["n"], m1["n_all"], m1["mae"], m1["mae_ref"]) == (1, 1, 1.0, 5.0)
+    m7 = table[(table["model"] == "m") & (table["lead_bucket"] == 7)].iloc[0]
+    assert (m7["n"], m7["n_all"]) == (0, 1) and np.isnan(m7["mae"])  # the reference said nothing there: not compared
+    s = score.skill(table).set_index(["model", "lead_bucket"])
+    assert s.loc[("m", 1), "skill_mae"] == pytest.approx(0.8) and s.loc[("ref", 1), "skill_mae"] == pytest.approx(0.0)
+    assert ("m", 7) not in s.index
+
+
+def test_skill_is_a_geometric_mean_over_series_so_a_big_river_does_not_decide_it():
+    rows_ = []
+    for series_id, (mae, ref) in {
+        1: (1000.0, 500.0),
+        2: (0.5, 1.0),
+    }.items():  # twice as bad on one, twice as good on the other
+        for model, v in (("m", mae), ("ref", ref)):
+            rows_.append({"model": model, "series_id": series_id, "issue_date": dt.date(2026, 11, 1), "lead_bucket": 1,
+                          "n": 10, "n_all": 10, "mae": v, "rmse": v, "pinball_avg": v, "crps_approx": v,
+                          "coverage_80": 0.8, "mae_ref": ref, "pinball_ref": ref})  # fmt: skip
+    s = score.skill(pd.DataFrame(rows_)).set_index("model")
+    assert s.loc["m", "skill_mae"] == pytest.approx(0.0) and s.loc["m", "series_in_skill"] == 2
+
+
+def test_lead_buckets():
+    assert score.lead_bucket(np.array([1, 6, 7, 24, 25, 48, 49, 72, 73, 168])).tolist() == [
+        1,
+        1,
+        7,
+        7,
+        25,
+        25,
+        49,
+        49,
+        73,
+        73,
+    ]
+
+
+def test_issue_times_of_a_backtest():
+    times = backtest.issue_times(group(), "2026-11-01", "2026-11-03", "24h")
+    assert [str(t) for t in times] == ["2026-11-01 00:20:00+00:00", "2026-11-02 00:20:00+00:00"]
+
+
+# ------------------------------------------------------------------ with the database
+def seed(db, *, live_from="2026-12-01", until="2026-12-10 12:00", history=True):
+    """One gauge with a young live series (instants every 30 min) and an older hourly one; one load series
+    of quarter-hour means labelled by their start."""
+    db.execute(
+        "INSERT INTO source (name, title, domain) VALUES ('live', 'Live', 'hydro'), ('pages', 'Pages', 'hydro'), ('grid', 'Grid', 'energy')"
+    )
+    db.execute(
+        "INSERT INTO quantity (code, name_en, unit, valid_min) VALUES ('discharge', 'Discharge', 'm3/s', 0), ('electric_load', 'Load', 'MW', 0)"
+    )
+    db.execute(
+        "INSERT INTO entity_type (code, name_en, geom_kind) VALUES ('t_gauge', 'Gauge', 'point') ON CONFLICT DO NOTHING"
+    )
+    entity = db.execute(
+        "INSERT INTO entity (type, name, geom) VALUES ('t_gauge', 'Gauge', ST_SetSRID(ST_MakePoint(14.5, 46.05), 4326)) RETURNING entity_id"
+    ).fetchone()[0]
+
+    def series(key, source, quantity, statistic="instant", period=None, label="instant", entity_id=None):
+        return db.execute(
+            "INSERT INTO series (key, source_id, quantity_id, entity_id, statistic, period, time_label, access_class) "
+            "SELECT %s, s.source_id, q.quantity_id, %s, %s, %s::interval, %s, 'public' FROM source s, quantity q "
+            "WHERE s.name = %s AND q.code = %s RETURNING series_id",
+            [key, entity_id, statistic, period, label, source, quantity],
+        ).fetchone()[0]
+
+    live = series("gauge:live", "live", "discharge", entity_id=entity)
+    pages = series("gauge:hourly", "pages", "discharge", period="1 hour", entity_id=entity) if history else None
+    load = series("load", "grid", "electric_load", "mean", "15 minutes", "period_start")
+
+    def wave(ts):
+        hours = np.asarray((ts - pd.Timestamp("2026-11-01", tz="UTC")) / H, dtype=float)
+        return 50 + 10 * np.sin(2 * np.pi * hours / 24) + 0.01 * hours
+
+    obs = []
+    ts = pd.date_range(live_from, until, freq="30min", tz="UTC")
+    obs += list(zip([live] * len(ts), ts.to_pydatetime(), wave(ts).tolist(), strict=True))
+    if history:
+        ts = pd.date_range("2026-11-01", live_from, freq="1h", tz="UTC")[:-1]
+        obs += list(zip([pages] * len(ts), ts.to_pydatetime(), wave(ts).tolist(), strict=True))
+    ts = pd.date_range("2026-11-01", until, freq="15min", tz="UTC")
+    obs += list(zip([load] * len(ts), ts.to_pydatetime(), (10 * wave(ts)).tolist(), strict=True))
+    from soca_fm.store import db as store_db
+
+    store_db.copy_rows(db, "obs", ["series_id", "ts", "value"], obs)
+    db.commit()
+    return {"live": live, "pages": pages, "load": load}
+
+
+def db_group(name="rivers", **kw):
+    base = dict(name=name, horizon=12, context=24 * 14, min_context=24 * 7, max_stale=6, every=pd.Timedelta("1h"),
+                select=({"source": "live", "quantity": ["discharge"]},), history=("pages",))  # fmt: skip
+    return group(**{**base, **kw})
+
+
+def all_targets(*groups):
+    t = targets.load()
+    return dataclasses.replace(t, lags={"default": pd.Timedelta("1h")}, groups={g.name: g for g in groups})
+
+
+def test_resolve_finds_the_series_and_their_history(db):
+    ids = seed(db)
+    (info,) = targets.resolve(db_group(), db)
+    assert (info.series_id, info.source, info.quantity, info.valid_min) == (ids["live"], "live", "discharge", 0.0)
+    assert [h.series_id for h in info.history] == [ids["pages"]] and info.lat == pytest.approx(46.05)
+    assert targets.resolve(db_group(history=()), db)[0].history == ()
+    assert targets.resolve(db_group(select=({"source": "live", "keys": ["nothing"]},)), db) == []
+
+
+def test_a_run_is_stored_once_and_as_issued(db):
+    ids = seed(db)
+    rivers = db_group()
+    power = db_group("power", select=({"source": "grid", "keys": ["load"]},), history=())
+    t = all_targets(rivers, power)
+    now = "2026-12-10 12:25"
+    first = run.issue(rivers, t, now=now, conn=db)
+    assert first["issue_time"] == "2026-12-10T12:20:00+00:00" and first["forecast"] == 1
+    n = len(t.quantiles) * rivers.horizon
+    assert {k: v["rows"] for k, v in first["models"].items()} == {"persistence": n, "seasonal_naive": n}
+    stored = db.execute(
+        "SELECT run_id, series_id, valid_ts, q, value FROM forecast_value ORDER BY 1, 2, 3, 4"
+    ).fetchall()
+    assert len(stored) == 2 * n and {r[1] for r in stored} == {ids["live"]}
+    assert min(r[2] for r in stored) == dt.datetime(2026, 12, 10, 13, tzinfo=dt.UTC)  # instants: the end of the step
+    # the context reached back into the hourly pages, and says so
+    inputs = db.execute("SELECT inputs FROM forecast_run ORDER BY run_id LIMIT 1").fetchone()[0]["groups"]["rivers"]
+    assert inputs["availability"] == "store" and inputs["from_history"][str(ids["live"])] > 0 and inputs["rows"] == n
+    assert set(inputs["code"]) <= {"commit", "dirty"} and inputs["left_out"] == []
+
+    # again, and after new data arrived: nothing changes
+    db.execute("INSERT INTO obs (series_id, ts, value) VALUES (%s, '2026-12-10 12:10+00', 999)", [ids["live"]])
+    again = run.issue(rivers, t, now="2026-12-10 12:40", conn=db)
+    assert set(again["models"].values()) == {"issued before"}
+    assert (
+        db.execute("SELECT run_id, series_id, valid_ts, q, value FROM forecast_value ORDER BY 1, 2, 3, 4").fetchall()
+        == stored
+    )
+
+    # another group at the same issue time shares the runs; its values lie on its own labels (period start)
+    second = run.issue(power, t, "2026-12-10 12:20", now=now, conn=db)
+    assert second["models"]["seasonal_naive"]["run_id"] == first["models"]["seasonal_naive"]["run_id"]
+    assert db.execute("SELECT count(*) FROM forecast_run").fetchone()[0] == 2
+    assert db.execute("SELECT min(valid_ts) FROM forecast_value WHERE series_id = %s", [ids["load"]]).fetchone()[
+        0
+    ] == dt.datetime(2026, 12, 10, 12, tzinfo=dt.UTC)
+    groups = db.execute("SELECT inputs->'groups' FROM forecast_run ORDER BY run_id LIMIT 1").fetchone()[0]
+    assert set(groups) == {"rivers", "power"}
+    assert db.execute("SELECT name, version, kind FROM model ORDER BY 1").fetchall() == [
+        ("persistence", "1", "baseline"),
+        ("seasonal_naive", "1", "baseline"),
+    ]
+
+
+def test_a_late_run_knows_only_what_was_published_then_and_a_future_one_is_refused(db):
+    ids = seed(db)
+    g = db_group()
+    t = all_targets(g)
+    report = run.issue(g, t, "2026-12-05 06:20", now="2026-12-10 12:25", conn=db)
+    inputs = db.execute(
+        "SELECT inputs FROM forecast_run WHERE run_id = %s", [report["models"]["persistence"]["run_id"]]
+    ).fetchone()[0]
+    assert inputs["groups"]["rivers"]["availability"] == "lagged"
+    assert inputs["groups"]["rivers"]["stale_steps"] == {str(ids["live"]): 1}  # the lag of an hour
+    with pytest.raises(ValueError, match="future"):
+        run.issue(g, t, "2026-12-11", now="2026-12-10 12:25", conn=db)
+
+
+def test_a_series_without_enough_context_is_left_out_for_every_model(db):
+    seed(db, live_from="2026-12-08", history=False)
+    g = db_group(history=())
+    report = run.issue(g, all_targets(g), now="2026-12-10 12:25", conn=db)
+    assert report["forecast"] == 0 and db.execute("SELECT count(*) FROM forecast_value").fetchone()[0] == 0
+    assert db.execute("SELECT count(*) FROM forecast_run").fetchone()[0] == 2  # issued, and empty: not tried again
+
+
+def test_stored_forecasts_are_scored_against_what_happened(db):
+    ids = seed(db)
+    power = db_group("power", select=({"source": "grid", "keys": ["load"]},), history=())
+    t = all_targets(power)
+    for at in ("2026-12-08 00:20", "2026-12-08 06:20", "2026-12-09 00:20"):
+        run.issue(power, t, at, now="2026-12-10 12:25", conn=db)
+    table = score.stored(power, t, "2026-12-08", "2026-12-10", db)
+    assert set(table["model"]) == {"persistence", "seasonal_naive"} and set(table["lead_bucket"]) == {1, 7}
+    naive = table[table["model"] == "seasonal_naive"]
+    assert (naive["n"] == naive["n_all"]).all() and naive["n"].sum() == 3 * 12
+    assert (naive["mae"] < 3).all()  # a daily wave with a slow drift: the same hour yesterday is close
+    np.testing.assert_allclose(naive["mae"], naive["mae_ref"])
+    kept = db.execute(
+        "SELECT m.name, s.issue_date, s.lead_bucket, s.n, s.mae, s.target_group FROM forecast_score s JOIN model m USING (model_id) ORDER BY 1, 2, 3"
+    ).fetchall()
+    assert len(kept) == len(table) == 8 and {r[5] for r in kept} == {"power"} and {r[2] for r in kept} == {1, 7}
+    score.stored(power, t, "2026-12-08", "2026-12-10", db)  # again: the same rows
+    assert db.execute("SELECT count(*) FROM forecast_score").fetchone()[0] == 8
+    worse = score.skill(table).set_index(["model", "lead_bucket"])
+    assert worse.loc[("persistence", 7), "skill_mae"] < 0  # persistence against a daily wave
+    assert ids["load"] in set(table["series_id"])
+
+
+def test_a_backtest_reads_only_and_scores_like_the_live_path(db, tmp_path):
+    seed(db)
+    g = db_group()
+    t = all_targets(g)
+    result = backtest.run_backtest(g, t, "2026-12-01", "2026-12-08", every="12h", conn=db)
+    assert db.execute(
+        "SELECT (SELECT count(*) FROM forecast_run), (SELECT count(*) FROM forecast_value), (SELECT count(*) FROM model)"
+    ).fetchone() == (0, 0, 0)
+    s = result.summary
+    assert (s["issue_times"], s["series_forecast_min"], s["with_history"], s["publication_lag"]) == (
+        14,
+        1,
+        1,
+        {"live": "0 days 01:00:00", "pages": "0 days 01:00:00"},
+    )
+    assert set(result.skill["model"]) == {"persistence", "seasonal_naive"}
+    naive = result.skill[result.skill["model"] == "seasonal_naive"]
+    assert naive["skill_mae"].abs().max() < 1e-9 and (naive["n"] == naive["n_all"]).all()
+    # no forecast used a value from after its issue time: the newest value a context could hold is older
+    assert (result.forecasts["e"] > result.forecasts["issue_time"]).all()
+    out = backtest.save(result, tmp_path / "bt")
+    assert {p.name for p in out.iterdir()} == {
+        "forecasts.parquet",
+        "scores.parquet",
+        "skill.csv",
+        "skill.md",
+        "summary.json",
+    }
+    assert "| seasonal_naive | 1-6 h |" in (out / "skill.md").read_text(encoding="utf-8")
+
+
+def test_covariates_are_the_run_that_was_published_not_a_later_one(db):
+    seed(db)
+    sid = db.execute("SELECT series_id FROM series WHERE key = 'load'").fetchone()[0]
+    model = db.execute(
+        "INSERT INTO model (name, version, kind) VALUES ('nwp', 'provider', 'nwp') RETURNING model_id"
+    ).fetchone()[0]
+    for day, value in ((1, 10.0), (2, 20.0), (3, 30.0)):
+        run_id = db.execute("INSERT INTO forecast_run (model_id, issue_time) VALUES (%s, %s) RETURNING run_id",
+                            [model, dt.datetime(2026, 12, day, tzinfo=dt.UTC)]).fetchone()[0]  # fmt: skip
+        for h in range(1, 97):
+            db.execute("INSERT INTO forecast_value (run_id, series_id, valid_ts, q, value) VALUES (%s, %s, %s, -1, %s)",
+                       [run_id, sid, dt.datetime(2026, 12, day, tzinfo=dt.UTC) + dt.timedelta(hours=h), value])  # fmt: skip
+    seven = pd.Timedelta("7h")
+    hi = "2026-12-03 00:00"
+    # 2 December 06:20: the run of midnight exists but was not published yet (seven hours)
+    early = dataset.as_issued([sid], "2026-12-02 06:20", hi, available_after=seven, conn=db)
+    assert set(early["value"]) == {10.0} and early["issue_time"].max() == pd.Timestamp("2026-12-01", tz="UTC")
+    late = dataset.as_issued([sid], "2026-12-02 07:20", hi, available_after=seven, conn=db)
+    assert set(late["value"]) == {20.0} and late["valid_ts"].min() > pd.Timestamp("2026-12-02 07:20", tz="UTC")
+    assert (late["issue_time"] + seven <= pd.Timestamp("2026-12-02 07:20", tz="UTC")).all()  # never a run from after
+    assert dataset.as_issued([sid], "2026-11-30", hi, available_after=seven, conn=db).empty

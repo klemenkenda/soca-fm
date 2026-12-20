@@ -1,0 +1,130 @@
+# What is forecast, how often and by which models (plan 13 part A).
+#
+# A group is forecast as one batch. Its series come from the registry through `select`; a model is
+# a file in src/soca_fm/models/ and a name in `models`. Lengths (`horizon`, `context`,
+# `min_context`, `max_stale`, `season`) count steps.
+#
+#   enabled      false: never run on a schedule; a back-test may still be made
+#   select       list of selectors, joined: source (one), and any of keys, quantity, statistic, kind
+#   history      older sources of the same quantity at the same entity: they fill the context where
+#                the target itself has no value (the live feeds are young)
+#   min_context  a series with fewer known steps in its context is not forecast
+#   max_stale    nor is one whose newest known value is older than this at the issue time
+#   season       steps in the main cycle: what "seasonal naive" repeats
+#   every/offset the schedule: issue times are offset past every whole `every`, UTC
+#
+# Nothing here may name a model that reads Open-Meteo: its data is non-commercial (D-009).
+
+# quantiles stored for every forecast; 0.01 and 0.99 are what plan 21 asks of a short-lead forecast
+quantiles: [0.01, 0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95, 0.99]
+
+# every model's skill is shown against this one (plan 13 step 14)
+reference: seasonal_naive
+
+# How long after the end of a measured step its value is in our store. Used when a forecast is
+# made for a past issue time (back-tests): a value counts as known from its step's end plus this.
+# Live runs use what the store holds. Measured on 2026-12-20 from series_latest (updated_at - ts
+# and the age of the newest value); to be measured again once the feeds have run for some weeks.
+publication_lag:
+  default: 1h
+  arso_live: 1h        # half-hourly values, loaded about an hour after their time
+  arso_hydro: 1h       # the hourly pages of the last 30 days; taken to be published like the live feed
+  eea_aq: 1h           # stands in for arso_live in back-tests of air; its verified data would come months later
+  eles: 7h             # hourly, the newest value was 1 to 7.5 hours old
+  eles_slovenija: 3h   # 15 minutes, the newest value was 1 to 3.5 hours old
+  traffic: 15min
+
+groups:
+  power:
+    title: National electricity offtake and production (ELES)
+    enabled: true
+    step: 1h
+    horizon: 168
+    context: 1344        # eight weeks
+    min_context: 336
+    max_stale: 24
+    season: 168          # the same hour a week earlier: working days and weekends differ
+    every: 6h
+    offset: 20min
+    models: [persistence, seasonal_naive]
+    select:
+      - source: eles
+        keys:
+          - eles:si:offtake_actual
+          - eles:si:production_actual
+          - eles:si:production_hydro
+          - eles:si:production_thermal
+          - eles:si:production_nuclear_nek
+      - source: eles_slovenija
+        keys:
+          - eles_slovenija:consumption_gross_est
+
+  rivers:
+    title: River discharge and water level at ARSO gauges
+    enabled: true
+    step: 1h
+    horizon: 72
+    context: 672
+    min_context: 336
+    max_stale: 6
+    season: 24
+    every: 1h
+    offset: 20min
+    models: [persistence, seasonal_naive]
+    select:
+      - source: arso_live
+        quantity: [discharge, water_level]
+    history: [arso_hydro]
+
+  air:
+    title: Air quality at ARSO stations (PM10, PM2.5, NO2, O3)
+    enabled: true
+    step: 1h
+    horizon: 72
+    context: 672
+    min_context: 336
+    max_stale: 6
+    season: 24
+    every: 1h
+    offset: 20min
+    models: [persistence, seasonal_naive]
+    select:
+      - source: arso_live
+        quantity: [pm10, pm2_5, no2, o3]
+        statistic: mean
+    history: [eea_aq]
+
+  sea:
+    title: Sea level and temperature at Koper
+    enabled: true
+    step: 1h
+    horizon: 72
+    context: 672
+    min_context: 336
+    max_stale: 6
+    season: 24           # a day; the tide's own cycle of 12.4 h does not fit an hourly grid
+    every: 1h
+    offset: 20min
+    models: [persistence, seasonal_naive]
+    select:
+      - source: arso_live
+        quantity: [sea_level, sea_temperature]
+    history: [arso_hydro]
+
+  traffic:
+    title: Traffic flow at road counters
+    # Off: the counters have been collected since 2026-12-18 only, and 1,552 of them every hour
+    # would write about 16 million rows a day for each model (see D-055).
+    enabled: false
+    step: 1h
+    horizon: 48
+    context: 672
+    min_context: 336
+    max_stale: 3
+    season: 168
+    every: 1h
+    offset: 20min
+    models: [persistence, seasonal_naive]
+    select:
+      - source: traffic
+        quantity: [traffic_flow]

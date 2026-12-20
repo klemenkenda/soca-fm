@@ -1,0 +1,192 @@
+"""The target groups of ``targets.yaml`` and the series they select in the registry."""
+
+from __future__ import annotations
+
+import dataclasses
+import functools
+import logging
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+import psycopg
+
+from soca_fm.models.base import SeriesInfo
+
+log = logging.getLogger(__name__)
+
+FILE = Path(__file__).with_name("targets.yaml")
+_SELECTOR_KEYS = {"source", "keys", "quantity", "statistic", "kind"}
+
+
+@dataclasses.dataclass(frozen=True)
+class Group:
+    name: str
+    title: str
+    enabled: bool
+    step: pd.Timedelta
+    horizon: int
+    context: int
+    min_context: int
+    max_stale: int
+    season: int
+    every: pd.Timedelta
+    offset: pd.Timedelta
+    models: tuple[str, ...]
+    select: tuple[dict[str, Any], ...]
+    history: tuple[str, ...] = ()
+
+    def slot(self, now: pd.Timestamp) -> pd.Timestamp:
+        """The newest scheduled issue time at or before ``now``."""
+        return (now - self.offset).floor(self.every) + self.offset
+
+
+@dataclasses.dataclass(frozen=True)
+class Targets:
+    quantiles: tuple[float, ...]
+    reference: str
+    lags: dict[str, pd.Timedelta]  # source -> publication lag; "default" for the rest
+    groups: dict[str, Group]
+
+    def group(self, name: str) -> Group:
+        if name not in self.groups:
+            raise ValueError(f"no such target group: {name!r} (there are: {', '.join(sorted(self.groups))})")
+        return self.groups[name]
+
+    def lag(self, source: str) -> pd.Timedelta:
+        return self.lags.get(source, self.lags["default"])
+
+
+def _list(x: Any) -> list[Any]:
+    return [] if x is None else list(x) if isinstance(x, (list, tuple)) else [x]
+
+
+def parse(doc: dict[str, Any]) -> Targets:
+    quantiles = tuple(float(q) for q in doc["quantiles"])
+    if list(quantiles) != sorted(set(quantiles)) or not all(0 < q < 1 for q in quantiles):
+        raise ValueError("quantiles must rise and lie strictly between 0 and 1")
+    if not {0.1, 0.5, 0.9} <= set(quantiles):
+        raise ValueError("quantiles must hold 0.1, 0.5 and 0.9: the scores need them")
+    lags = {str(k): pd.Timedelta(v) for k, v in (doc.get("publication_lag") or {}).items()}
+    lags.setdefault("default", pd.Timedelta("1h"))
+    groups = {}
+    for name, g in doc["groups"].items():
+        select = tuple(dict(s) for s in g["select"])
+        for s in select:
+            if "source" not in s or set(s) - _SELECTOR_KEYS:
+                raise ValueError(f"group {name}: a selector needs a source and may hold only {sorted(_SELECTOR_KEYS)}")
+        group = Group(
+            name=name,
+            title=g.get("title", name),
+            enabled=bool(g.get("enabled", False)),
+            step=pd.Timedelta(g["step"]),
+            horizon=int(g["horizon"]),
+            context=int(g["context"]),
+            min_context=int(g["min_context"]),
+            max_stale=int(g["max_stale"]),
+            season=int(g["season"]),
+            every=pd.Timedelta(g["every"]),
+            offset=pd.Timedelta(g.get("offset", "0min")),
+            models=tuple(g["models"]),
+            select=select,
+            history=tuple(_list(g.get("history"))),
+        )
+        if not 0 < group.min_context <= group.context or group.horizon < 1 or group.season < 1:
+            raise ValueError(f"group {name}: lengths do not fit together")
+        if doc["reference"] not in group.models:
+            raise ValueError(f"group {name}: the reference model {doc['reference']!r} must be among its models")
+        groups[name] = group
+    return Targets(quantiles, str(doc["reference"]), lags, groups)
+
+
+@functools.cache
+def load(path: Path = FILE) -> Targets:
+    import yaml
+
+    return parse(yaml.safe_load(path.read_text(encoding="utf-8")))
+
+
+_COLUMNS = """
+  r.series_id, r.key, s.name AS source, q.code AS quantity, r.unit, r.statistic, r.period, r.time_label,
+  r.entity_id, e.type AS entity_type, ST_Y(ST_Centroid(e.geom)) AS lat, ST_X(ST_Centroid(e.geom)) AS lon,
+  e.elevation_m, q.valid_min, q.valid_max
+  FROM series r JOIN source s USING (source_id)
+  LEFT JOIN quantity q USING (quantity_id) LEFT JOIN entity e USING (entity_id)
+"""
+_SELECT = (
+    "SELECT"
+    + _COLUMNS
+    + """
+ WHERE r.backend = 'db' AND s.name = %(source)s AND r.kind = ANY(%(kind)s)
+   AND (%(keys)s::text[] IS NULL OR r.key = ANY(%(keys)s))
+   AND (%(quantity)s::text[] IS NULL OR q.code = ANY(%(quantity)s))
+   AND (%(statistic)s::text[] IS NULL OR r.statistic = ANY(%(statistic)s))
+ ORDER BY r.series_id
+"""
+)
+# the same quantity at the same entity, from a source that may fill the context
+_HISTORY = (
+    "SELECT t.series_id AS target_id,"
+    + _COLUMNS
+    + """
+  JOIN series t ON t.entity_id = r.entity_id AND t.quantity_id = r.quantity_id AND t.series_id <> r.series_id
+ WHERE t.series_id = ANY(%(ids)s) AND s.name = ANY(%(sources)s) AND r.backend = 'db' AND r.kind = 'measured'
+   AND r.time_label <> 'local_day' AND (r.period IS NULL OR r.period <= %(step)s)
+ ORDER BY t.series_id, r.series_id
+"""
+)
+
+
+def _info(row: dict[str, Any], history: tuple[SeriesInfo, ...] = ()) -> SeriesInfo:
+    fields = {f.name for f in dataclasses.fields(SeriesInfo)} - {"history"}
+    return SeriesInfo(**{k: v for k, v in row.items() if k in fields}, history=history)
+
+
+def check(info: SeriesInfo, step: pd.Timedelta) -> str | None:
+    """Why a series cannot be put on a grid of this step; None when it can."""
+    if info.time_label == "local_day":
+        return "it is labelled by local day"  # a pitfall of plan 13: never mixed with hourly targets
+    if info.period is not None and pd.Timedelta(info.period) > step:
+        return f"its period {info.period} is longer than the step"
+    return None
+
+
+def resolve(group: Group, conn: psycopg.Connection[Any]) -> list[SeriesInfo]:
+    """The series of a group as they are in the registry now, each with its history series."""
+    found: dict[int, dict[str, Any]] = {}
+    with conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
+        for sel in group.select:
+            params = {
+                "source": sel["source"],
+                "keys": _list(sel.get("keys")) or None,
+                "quantity": _list(sel.get("quantity")) or None,
+                "statistic": _list(sel.get("statistic")) or None,
+                "kind": _list(sel.get("kind")) or ["measured"],
+            }
+            for row in cur.execute(_SELECT, params):
+                found[row["series_id"]] = row
+        history: dict[int, dict[str, list[SeriesInfo]]] = {}
+        if group.history and found:
+            params = {"ids": list(found), "sources": list(group.history), "step": group.step.to_pytimedelta()}
+            for row in cur.execute(_HISTORY, params):
+                history.setdefault(row["target_id"], {}).setdefault(row["source"], []).append(_info(row))
+    out = []
+    for series_id, row in sorted(found.items()):
+        info = _info(row)
+        why = check(info, group.step)
+        if why:
+            log.warning("group %s: %s is left out, %s", group.name, info.key, why)
+            continue
+        older: list[SeriesInfo] = []
+        for source in group.history:
+            candidates = history.get(series_id, {}).get(source, [])
+            regular = [c for c in candidates if c.period is not None]
+            if len(candidates) > 1 and len(regular) == 1:
+                candidates = regular
+            if len(candidates) > 1:  # which of them is the same thing? better none than a wrong one
+                log.warning("group %s: %s has %d history series in %s, none is used",
+                            group.name, info.key, len(candidates), source)  # fmt: skip
+            elif candidates:
+                older.append(candidates[0])
+        out.append(dataclasses.replace(info, history=tuple(older)))
+    return out
