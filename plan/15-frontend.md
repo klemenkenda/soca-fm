@@ -95,7 +95,7 @@ All third-party code is bundled (no CDN), so the site works in closed networks a
 
 - [ ] The four old pages are gone and their functions are reachable in the app; a checklist of every old feature (taken from the old JS) is ticked or explicitly dropped with the owner's agreement.
   - *With the old pages goes what only they use (owner, 2026-12-20: the old site is retired as a whole, its pages are not moved onto `/api/v1` first; the list is kept in plan 06, part F, steps 17 and 18): remove `dashboard/series_store.py`, `collect.Inventory`, the builds of `profile.py`, the threads `store_keeper`, `profile_keeper` and `scanner`, and `filecache.pkl`; delete `data\dashboard\series_store` (19.5 GB) and the pickles on sentinel, with the owner's yes at that moment; generate `docs/INVENTORY.md` from the database.*
-  - *State, 2026-12-20 (D-050): the pages and what only they used are removed from the code. Still to do from the list above: delete the directories on sentinel (owner's yes), `docs/INVENTORY.md` from the database. The old features:*
+  - *State, 2026-12-20 (D-050): the pages and what only they used are removed from the code. The directories on sentinel were deleted the same evening with the owner's yes. Still to do from the list above: `docs/INVENTORY.md` from the database. The old features:*
 
     | Old feature | Now |
     |---|---|
