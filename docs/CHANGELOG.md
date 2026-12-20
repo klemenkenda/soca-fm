@@ -4,6 +4,35 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 07, the lake (code only; nothing is built on the live machine yet)
+
+Nothing was deployed: the live checkout on sentinel was fetched into, not switched or pulled; the database `twin` and `data\` were not written to.
+
+### On sentinel
+
+- `duckdb` 2.0.1 was installed into the live `.venv` (`uv pip install "duckdb>=1.1"`): the new job needs it, nothing that runs today imports it.
+- A separate worktree `D:\Users\Klemen\soca-fm-plan07` (detached, the branch of this plan). It can be removed after the deployment (`git worktree remove`).
+- In `twin_test`: a schema `plan07` was built with the migrations and filled by `registry sync` from the real `data\raw\*\series.jsonl` (read only). All twelve lake sources were built from the real files into `D:\Users\Klemen\soca-fm-scratch\plan07\`, read, verified and timed. The schema was dropped and the folder deleted afterwards. Results in `plan/07-lake.md`.
+- `jobs status` afterwards: every service ok.
+
+### To deploy (after the pull, and after plan 05's deployment has filled the registry)
+
+1. Nothing by hand: the supervisor reloads itself and runs the new job `lake` every 6 hours. Its first run builds all twelve sources into `data\lake\` (under 7 minutes, 4.8 GB on D:, scratch space under `data\_cache\duckdb` while it runs).
+2. `python -m soca_fm.store.lake status` shows the result; `python -m soca_fm.store.lake verify` checks it against the raw files.
+3. Until the registry is filled the job fails and says so (it cannot give the series their ids).
+
+### In the repository
+
+- `src/soca_fm/store/lake.py`: `python -m soca_fm.store.lake build | status | verify`.
+- `src/soca_fm/store/read.py`: `read_series`, one function for the backends `db`, `lake` and `forecast`; `choose_resolution`, `resolution_for`.
+- `src/soca_fm/store/export.py`: `python -m soca_fm.store.export`, the hand-over format for the training machines.
+- `src/soca_fm/store/flags.py`: the text of a quality flag -> its id.
+- `jobs/services.py`: the service `lake`, every 6 hours, on sentinel. `jobs/backup.py`: `data/lake` is not mirrored (it is built from `data/raw`).
+- `pyproject.toml`: the extra `lake` (`duckdb`, `pyarrow`). Settings `SOCA_FM_LAKE_*` (all optional) in `configs/secrets.env.example`.
+- CI: the lake tests run in both jobs; those that need a database in the database job.
+- `PLAN.md`: the order of work is a diagram with the state of every plan.
+- Decisions: D-032.
+
 ## 2026-12-20: Plan 05, the registry (code only; the live database is not filled yet)
 
 Nothing was deployed: the live checkout on sentinel was fetched into, not switched or pulled, and the database `twin` was not written to.

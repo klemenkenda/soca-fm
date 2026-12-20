@@ -199,6 +199,8 @@ def test_parts_hold_ranges_of_series_and_a_read_opens_only_its_part(data, monkey
     assert [r[1:3] for r in rows_of("cmems", {104: "s4"}, T0 + 10 * HOUR, T0 + 12 * HOUR)] == [
         (T0 + i * HOUR, float(i)) for i in (10, 11, 12)
     ]
+    many = {104: "s4", 109: "s9"} | {5000 + i: f"none{i}" for i in range(1500)}  # more ids than a statement lists
+    assert len(rows_of("cmems", many, T0 + 10 * HOUR, T0 + 12 * HOUR)) == 6
     assert lake.views() == ["lake_cmems"] and lake.cursor().execute(
         "SELECT count(*), count(DISTINCT series_id) FROM lake_cmems"
     ).fetchone() == (1000, 10)
@@ -270,11 +272,12 @@ def test_old_versions_go_after_the_grace_time_and_one_build_runs_at_a_time(data,
     three = lake.build("gee", resolve=resolver({"g": 1}))["version"]
     assert sorted(p.name for p in home.iterdir()) == ["current.json", three]
 
-    (home / ".building").write_text("pid 1")
+    (home / ".building").write_text(f"pid {os.getpid()}")
     with pytest.raises(RuntimeError, match="is running"):
         lake.build("gee", resolve=resolver({"g": 1}))
     assert lake.current("gee").name == three
-    (home / ".building").unlink()
+    (home / ".building").write_text("pid 999999999")  # a build that died: its lock does not block the next
+    assert lake.build("gee", resolve=resolver({"g": 1}))["rows"] == 10 and not (home / ".building").exists()
     assert [r["source"] for r in lake.status() if r.get("version")] == ["gee"]
 
 
@@ -332,7 +335,7 @@ def _sample():
     return rows
 
 
-def test_read_series_is_the_same_from_the_database_and_from_the_lake(data, db):
+def test_read_series_is_the_same_from_the_database_and_from_the_lake(data, db, db_schema, monkeypatch):
     from soca_fm.registry import entities
     from soca_fm.store import db as store_db
     from soca_fm.store.read import read_series, resolution_for
@@ -415,6 +418,26 @@ def test_read_series_is_the_same_from_the_database_and_from_the_lake(data, db):
     assert resolution_for([in_db, in_lake], T0, T0 + dt.timedelta(days=30), 500, conn=db) == "1d"
     db.execute("UPDATE series SET period = NULL WHERE series_id = %s", [in_lake])  # irregular: n_obs tells the spacing
     assert resolution_for([in_lake], T0, T0 + dt.timedelta(days=30), 1000, conn=db) == "1h"
+
+    # the job, from the command line
+    monkeypatch.setenv(
+        "SOCA_FM_DATABASE_URL", db_schema.url + "?options=-csearch_path%3D" + db_schema.name + "%2Cpublic"
+    )
+    config.reload()
+    db.commit()
+    try:
+        assert lake.main(["build", "--if-needed", "--source", "eobs"]) == 0
+        assert lake.current("eobs").name == man["version"], "one small new file: read on top, not rebuilt"
+        assert lake.main(["build", "--force", "--source", "eobs"]) == 0
+        forced = lake.current("eobs")
+        assert (
+            forced.name != man["version"]
+            and forced.manifest["rows"] == man["rows"]
+            and "c.parquet" in forced.manifest["files"]
+        )
+        assert read_series([in_lake], conn=db).value[0] == 42.0
+    finally:
+        store_db.close()
 
     # a registry that was made anew gives other ids: the lake must not go on answering with the old ones
     db.execute("UPDATE series SET key = key || ':renamed' WHERE series_id = %s", [new_id])

@@ -164,7 +164,7 @@ Before any of this is redistributed or shown to third parties, the licence list 
 
 Durations are rough and assume one maintainer with coding agents; phases 2 and 3 overlap.
 
-**State, 2026-12-20:** 🟢 done · 🟠 being worked on · ⚪ not started. Phase 0 is closed except for the reboot test, which moved to the phase 1 gate; plan 02 is done; plan 03 waits only for measurements over time (the status tables in those files say which). Phase 1 has begun: plan 04 is done (the database runs on sentinel in Docker, its data in a Docker volume, its dumps on E:; it does not come back by itself after a reboot, which the phase 1 gate will show). Plan 05 is written and its checks passed on sentinel in a test schema; it turns green when it is deployed and the job `registry` has filled the live database. What was done on which day is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
+**State, 2026-12-20:** 🟢 done · 🟠 being worked on · ⚪ not started. Phase 0 is closed except for the reboot test, which moved to the phase 1 gate; plan 02 is done; plan 03 waits only for measurements over time (the status tables in those files say which). Phase 1 has begun: plan 04 is done (the database runs on sentinel in Docker, its data in a Docker volume, its dumps on E:; it does not come back by itself after a reboot, which the phase 1 gate will show). Plan 05 is written and its checks passed on sentinel in a test schema; it turns green when it is deployed and the job `registry` has filled the live database. Plan 06 is being written. Plan 07 is written and its checks passed on sentinel in a test schema and a scratch folder; it turns green when it is deployed and the job `lake` has built the sources against the live registry. What was done on which day is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 | Phase | Outcome | Plans | Rough size | Gate to pass |
 |---|---|---|---|---|
@@ -179,17 +179,57 @@ Order inside phase 0 matters: **backup first**, then the rest.
 
 ## 6. Order of work
 
+An arrow means "is needed by". 🟢 done · 🟠 being worked on · ⚪ not started (state of 2026-12-20; the table in §7 says the same, plan by plan).
+
+```mermaid
+flowchart LR
+  classDef done  fill:#d8f3e1,stroke:#2f9e5e,stroke-width:2px,color:#0f3d22
+  classDef doing fill:#ffe8c7,stroke:#e58a17,stroke-width:2px,color:#4d2c03
+  classDef todo  fill:#f3f4f6,stroke:#a3acb9,stroke-width:1px,color:#374151
+  classDef gate  fill:#374151,stroke:#374151,color:#ffffff
+
+  p01["🟢 <b>01</b> Backup and operations<br/><i>phase 0</i>"]:::done
+  p02["🟢 <b>02</b> Repository, CI, settings<br/><i>phase 0</i>"]:::done
+  p03["🟠 <b>03</b> Quick wins<br/><i>phase 0</i>"]:::doing
+  p04["🟢 <b>04</b> Database<br/><i>phase 1</i>"]:::done
+  p05["🟠 <b>05</b> Registry<br/><i>phase 1</i>"]:::doing
+  p06["🟠 <b>06</b> Loader and backfill<br/><i>phase 1</i>"]:::doing
+  p07["🟠 <b>07</b> Lake<br/><i>phase 1</i>"]:::doing
+  p09["🟠 <b>09</b> Connector contract<br/><i>phase 2, any time after 02</i>"]:::doing
+  ready(["series in one place,<br/>read one way"]):::gate
+  p08["⚪ <b>08</b> API<br/><i>phase 1</i>"]:::todo
+  p10["⚪ <b>10</b> Events<br/><i>phase 2</i>"]:::todo
+  p12["⚪ <b>12</b> Entities and infrastructure<br/><i>phases 2 and 4</i>"]:::todo
+  p11["⚪ <b>11</b> Rules and alerts<br/><i>phase 2</i>"]:::todo
+  p13["⚪ <b>13</b> Forecasting<br/><i>phase 3</i>"]:::todo
+  p19["⚪ <b>19</b> Foundation-model track<br/><i>phase 3, beside 13</i>"]:::todo
+  p14["⚪ <b>14</b> Scenarios<br/><i>phase 4</i>"]:::todo
+  p15["⚪ <b>15</b> Web application<br/><i>phase 5</i>"]:::todo
+  p16["⚪ <b>16</b> Dashboards<br/><i>phase 5</i>"]:::todo
+  p17["⚪ <b>17</b> Security and governance<br/><i>phase 5</i>"]:::todo
+  p18["⚪ <b>18</b> Deployment target<br/><i>host decided in phase 0, move in phase 5</i>"]:::todo
+
+  p01 --> p02
+  p02 --> p03
+  p02 --> p04 --> p05
+  p05 --> p06 --> ready
+  p05 --> p07 --> ready
+  p02 --> p09 --> ready
+  ready --> p08
+  ready --> p10 --> p11
+  ready --> p12 --> p11
+  ready --> p13
+  p08 --> p15 --> p16
+  p08 --> p17
+  p11 --> p14
+  p13 --> p14
+  p13 -.- p19
+  p17 -.- p18
 ```
-🟢01 backup ─┬─ 🟢02 repo+CI ─┬─ 🟠03 quick wins
-           │              └─ 🟢04 database ─ 🟠05 registry ─ 06 loader ─┬─ 08 API ──┬─ 15 web app ── 16 dashboards
-           │                                   │                      │           └─ 17 security
-           │                                   └─ 07 lake ────────────┤
-           │                                                          ├─ 10 events ─┐
-           └─ 09 connector contract (any time after 02) ──────────────┤             ├─ 11 rules+alerts
-                                                                      ├─ 12 entities┘        │
-                                                                      └─ 13 forecasting ─────┴─ 14 scenarios
-18 deployment target: decide the host in phase 0, move in phase 5.     19 FM track: runs beside 13.
-```
+
+- A solid arrow is a dependency; a dotted line joins plans that run side by side.
+- **09** can be done at any time after 02; the plans after it need its contract only for the connectors they touch.
+- **18**: the host is decided in phase 0 and moved to in phase 5, with 17. **19** runs beside 13 and shares its data sets and scoring.
 
 ## 7. How to use the component plans
 
@@ -209,8 +249,8 @@ The reasoning is in [plan/00 §6](plan/00-conventions-and-hints.md): Fable for d
 | 03 Quick wins | 🟠 | Opus | – | Concurrent code in a live public server |
 | 04 Database | 🟢 | Sonnet (migrations, access layer); Opus (installation, backup rehearsal) | Fable or Opus: one schema review before first use | DDL is given; the schema is costly to change later |
 | 05 Registry | 🟠 | Opus | Fable: entity-matching rules before the first full run | Judgement on messy metadata |
-| 06 Loader and backfill | ⚪ | Opus | – | Exactly-once loading of 400 M rows beside live collection |
-| 07 Lake | ⚪ | Sonnet | Opus if the read function leaks backend details | Well specified |
+| 06 Loader and backfill | 🟠 | Opus | – | Exactly-once loading of 400 M rows beside live collection |
+| 07 Lake | 🟠 | Sonnet | Opus if the read function leaks backend details | Well specified |
 | 08 API | ⚪ | Sonnet | Opus for caching and for moving the old pages over | Regular endpoints; the switch is the risky part |
 | 09 Connector contract | 🟠 | Opus (framework, live pollers); Sonnet (other connectors, one by one); Haiku (argument aliases) | – | A naming mistake re-downloads an archive; a poller mistake loses data |
 | 10 Events | ⚪ | Sonnet | Opus for the 112 privacy review and the official-warnings feed | Contained parsers |

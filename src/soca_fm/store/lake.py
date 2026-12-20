@@ -1,4 +1,4 @@
-"""The lake: research corpora as sorted Parquet, read through DuckDB (plan 07, D-031).
+"""The lake: research corpora as sorted Parquet, read through DuckDB (plan 07, D-032).
 
 The large sources that the twin reads rarely and the model training reads in bulk (reanalysis,
 satellite statistics, national statistics, published datasets: ``registry.normalise.LAKE``) are not
@@ -491,11 +491,18 @@ def _lock(source: str) -> Iterator[None]:
     path = lake_dir() / source / ".building"
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        if time.time() - path.stat().st_mtime < LOCK_STALE_S:
-            raise RuntimeError(f"a build of {source} is running ({path.read_text(encoding='utf-8')}): {path}")
-        path.unlink()
+        owner = path.read_text(encoding="utf-8")
+        age = time.time() - path.stat().st_mtime
     except FileNotFoundError:
-        pass
+        owner, age = "", 0.0
+    if owner:
+        from soca_fm.jobs.common import born  # is that process still there?
+
+        pid = int(owner.split()[1]) if owner.split()[1:2] and owner.split()[1].isdigit() else None
+        if age < LOCK_STALE_S and born(pid) is not None:
+            raise RuntimeError(f"a build of {source} is running ({owner}): {path}")
+        log.warning("[%s] the build with %s left its lock behind: taken over", source, owner)
+        path.unlink(missing_ok=True)
     try:
         with open(path, "x", encoding="utf-8") as f:
             f.write(f"pid {os.getpid()}")
@@ -755,7 +762,7 @@ def verify(source: str) -> dict[str, Any]:
 def _low_priority() -> None:
     """Builds must not compete with the pollers and the site."""
     try:
-        if os.name == "nt":
+        if sys.platform == "win32":
             import ctypes
 
             k = ctypes.windll.kernel32
@@ -763,7 +770,7 @@ def _low_priority() -> None:
             k.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint]
             k.SetPriorityClass(k.GetCurrentProcess(), 0x4000)  # BELOW_NORMAL_PRIORITY_CLASS
         else:
-            os.nice(10)  # type: ignore[attr-defined,unused-ignore]
+            os.nice(10)
     except (OSError, AttributeError) as e:
         log.warning("could not lower the priority: %s", e)
 
@@ -841,6 +848,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         results = [verify(s) for s in chosen]
         _print(results, ("source", "version", "lake_rows", "bronze_rows", "equal", "changed_since_build"))
         return 0 if all(r.get("equal", True) for r in results) else 1
+    from soca_fm.store import db
+
+    if not db.fetch_df("SELECT 1 FROM series LIMIT 1").shape[0]:
+        log.error("the registry is empty: the lake takes its series ids from it (python -m soca_fm.registry sync)")
+        return 1
     _low_priority()
     failed = 0
     for source in chosen:
