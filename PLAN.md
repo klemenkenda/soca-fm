@@ -212,7 +212,7 @@ The reasoning is in [plan/00 §6](plan/00-conventions-and-hints.md): Fable for d
 | 06 Loader and backfill | ⚪ | Opus | – | Exactly-once loading of 400 M rows beside live collection |
 | 07 Lake | ⚪ | Sonnet | Opus if the read function leaks backend details | Well specified |
 | 08 API | ⚪ | Sonnet | Opus for caching and for moving the old pages over | Regular endpoints; the switch is the risky part |
-| 09 Connector contract | ⚪ | Opus (framework, live pollers); Sonnet (other connectors, one by one); Haiku (argument aliases) | – | A naming mistake re-downloads an archive; a poller mistake loses data |
+| 09 Connector contract | 🟠 | Opus (framework, live pollers); Sonnet (other connectors, one by one); Haiku (argument aliases) | – | A naming mistake re-downloads an archive; a poller mistake loses data |
 | 10 Events | ⚪ | Sonnet | Opus for the 112 privacy review and the official-warnings feed | Contained parsers |
 | 11 Rules and alerts | ⚪ | Opus | Fable: evaluation semantics before alerts go to outside recipients | State machines; a wrong alert costs trust |
 | 12 Entities and infrastructure | ⚪ | Opus; Sonnet for simple registers and tiles | **Fable: the dependency model** | What may honestly be inferred from public data |

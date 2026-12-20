@@ -4,6 +4,38 @@
 
 **Suggested model:** Opus for part A–C (the shared framework: time helpers, poller base, chunk planning) and for the three live pollers, where a mistake loses data. Sonnet for migrating the remaining modules one by one against the checklist in part D; each migration is small and test-guarded. Haiku is enough for the mechanical renames of CLI arguments once the alias table exists.
 
+## State (2026-12-20)
+
+🟢 done · 🟠 partly done or being worked on · ⚪ open. Decisions taken on the way: `docs/DECISIONS.md` D-029.
+
+| Part | State | Note |
+|---|---|---|
+| A Shared helpers | 🟢 | `ingest/timeutil.py`, `textutil.py`, `http.py`, `chunks.py`, `meta.py` |
+| B Contract | 🟢 | `ingest/contract.py`; the command line is built from `SPEC` (`ingest/cli.py`); `tests/test_contract.py` with a listing of `raw/<source>` from sentinel per source (`tests/fixtures/raw_listing/`, 41 sources, 18,894 names) |
+| C Poller base | 🟢 | `ingest/poller.py`, `tests/test_poller.py` |
+| C Poller migrations | ⚪ | one pull request each, after this one; none is deployed |
+| D Other connectors | 🟢 | 38 connectors, one commit each. Not yet: `plants_live`, `traffic`, `arso_live`, `nap` (pollers), the reports `inventory` and `provenance`, and the live parts of `radioaktivnost`, `sos112`, `goriva`, which run unchanged inside their new products |
+| E Known defects | 🟢 | each its own commit with a test; see below for the one left to the owner |
+| F Scheduler from manifests | ⚪ | after the pollers |
+
+**What a run does differently now** (all connectors on the contract):
+
+- A chunk that fails is logged as an error and the run goes on; the run ends with a failure only if something failed and nothing was written. Before, most connectors stopped at the first failure.
+- A closed chunk with no data gets an empty marker, so it is not asked again (`entsog`, `jao`, `eurostat`, `police_accidents`, `seismic`, `cdse_stats`, `eea_aq`, `copernicus_cds`, `lightning` did not mark all of these).
+- A file that still grows is asked again once it is older than a set age, not at every start. The age is below the interval of the scheduled job, so every scheduled run still refreshes; a second run by hand within the hour does nothing without `--force`.
+- Files with a moving end date in the name (`nasa_power`, `copernicus_cds` point series, the running window of `gee`) are now named by their start alone. The first run writes the new file, then removes the old one. `copernicus_cds` counts an old file younger than 30 days as current, so nothing is asked again at once; `nasa_power` asks its 44 points once.
+- `published --convert` and `atena` skip tables that are on disk; `--force` rebuilds.
+- `eurostat --start` is now the common date; the provider's `sinceTimePeriod` is `--since`. No scheduled command used it.
+- New metadata carries the fixed fields (`period`, `time_label`, `time_source`, `station_id`, …) next to the old names; a fixed field without a value is left out instead of written as `null`.
+- Hourly groundwater of `arso_hydro` is written as `gw_level_rel_surface_cm` (the plan said `gw_depth_cm`; the 2020 crawl of the same pages already uses this name, and the values are negative below the surface). Fuel snapshots are written as `goriva:<pk>:<fuel>:snapshot`. Files on disk keep the old keys.
+
+**Left for the owner**
+
+- `arso_meteo`: a year file written while the year was running is never asked again, so it stays partial (the old code did the same). A fix means more requests to ARSO, so it is not made here.
+- Files on sentinel left by older runs and not touched by any code: 10 `ecmwf_opendata/run_*_partial` and `modis_ornl/MOD16A2GF_ljubljana_partial` (each goes when its run is fetched whole), 8 `gee` files of a running window with the last day in the name (each goes at the next run).
+- `open_meteo` and `cdse_stats` never ask again for the running year (as before): a rhythm costs quota or processing units and is the owner's choice.
+- NAP "first wins" (PLAN.md O-7) before `nap` is migrated.
+
 ## Goal
 
 Every connector declares what it is and how it runs in one form, uses the same helpers for time, retries, chunking, polling and metadata, and the scheduler is driven by those declarations. Behaviour and file names of existing data do not change.
