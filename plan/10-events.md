@@ -2,7 +2,20 @@
 
 **Phase 2.** Depends on 04, 05; uses the loader's file-notice path from 06.
 
-**State, 2026-12-20:** written and tested against a local database, not deployed: steps 1 to 8 (types, the importers for earthquakes, lightning, police accidents, NAP road events and roadworks, 112 interventions, grid outages), 10 (the loader's dispatch and the notices for raw files), 11 (`python -m soca_fm.events backfill`) and the list part of 12 (`GET /events`, `/events/types`, `/events/{id}`, GeoJSON). Open: step 9 (official warnings: the feed is still to verify), the tiles of step 12, step 13 (the heatmaps; `heatmap_sources._reported` stays where it is until then), step 14 (derived counts), linking events to municipalities, road segments, plants and lines (plan 12 brings those entities), and every acceptance check that needs sentinel's data in the database. Where the build differs from this text is in D-036.
+**State, 2026-12-20:** deployed on sentinel (code at 16:30, migration 0010) and the history read into the live database between 16:55 and 17:02: steps 1 to 8 (types, the importers for earthquakes, lightning, police accidents, NAP road events and roadworks, 112 interventions, grid outages), 10 (the loader's dispatch and the notices for raw files), 11 (`python -m soca_fm.events backfill`) and the list part of 12 (`GET /events`, `/events/types`, `/events/{id}`, GeoJSON). Open: step 9 (official warnings: the feed is still to verify), the tiles of step 12, step 13 (the heatmaps; `heatmap_sources._reported` stays where it is until then), step 14 (derived counts), and linking events to municipalities, road segments, plants and lines (plan 12 brings those entities). Where the build differs from this text is in D-036.
+
+**In the live database after the backfill** (no file failed): 1,843,550 events, 1.1 GB with indexes.
+
+| Kind | Files | Events |
+|---|---|---|
+| Lightning | 30 months, from 2024-07 | 1,106,538 |
+| 112 interventions | 22 yearly reports, from 2005, and the live list | 389,721 (96 of them live) |
+| Police accidents | 18 years, 2009 to 2026-06 | 333,355, 95.8 % with a place |
+| Earthquakes | EMSC 29 files from 1998; ARSO's list | 11,532 and 41; 12 are pairs of the same quake |
+| Grid outages | 23 hourly tables, from 2015 | 1,960 (1,537 planned, 423 forced) |
+| NAP road events and roadworks | 642 polls, from 2026-12-18 | 403, of which 196 open |
+
+Known gaps: grid outages carry no unit or line name, because the ENTSO-E series in the registry have no `unit_name` in `meta` yet; the police gaps (November and December 2025) are not recorded in `source.meta.gaps`.
 
 **Suggested model:** Sonnet. Each importer is a contained parser with clear input and output. Use Opus for the privacy review of the 112 importer (step 7) and for the official-warnings connector (step 9) if the feed format needs investigation.
 
@@ -57,13 +70,15 @@ Common shape: `import_<kind>(paths) -> int` reads bronze files, builds a frame w
 
 ## Acceptance checks
 
-- [ ] Counts per year of police accidents in `event` equal the yearly sums of the existing `police:si:accidents:*` series.
-- [ ] 2023-08-04 (floods) and 2014-02-02 (ice storm) show the intervention peaks named in D-025.
-- [ ] Median distance of motorway accidents to the nearest motorway segment is a few metres for both coordinate eras (the D-024 check, as a test on a sample).
-- [ ] Re-importing any file changes no row except `last_seen`.
-- [ ] An intervention of the medical group has no geometry; no event row contains the SPIN free text (test on a fixture that includes it).
-- [ ] `GET /events?type=earthquake&start=…` answers in under 100 ms.
-- [ ] Old and new heatmaps of the same period differ by less than 1 % of total count.
+Run on sentinel's live database on 2026-12-20 after the backfill, reading only.
+
+- [x] Counts per year of police accidents in `event` equal the yearly sums of the existing `police:si:accidents:*` series. *All 18 years, 2009 to 2026, equal `police:si:accidents:total` exactly (from 23,113 in 2011 to 15,044 in 2020).*
+- [x] 2023-08-04 (floods) and 2014-02-02 (ice storm) show the intervention peaks named in D-025. *2023-08-04: 5,793 incidents (4,561 natural disasters), the highest day of 2023, whose median day has 50. 2014-02-02: 566 (499 natural disasters), the highest day of 2014, median 36.*
+- [x] Median distance of motorway accidents to the nearest motorway segment is a few metres for both coordinate eras (the D-024 check, as a test on a sample). *Accidents the police mark as on a motorway, against the 32,194 motorway segments of NAP: median 0.5 m in 2013 and 2014 (D48/GK), 0.8 m in 2015 and 2016, 1.2 m in 2024 (D96/TM); the 90th percentile is under 5 m in every year. Measured by hand on all such accidents of five years; the repository's test compares the transformation with the heatmaps' own on points, not with the motorways.*
+- [ ] Re-importing any file changes no row except `last_seen`. *Holds on a sample of real files in a throw-away schema and in the tests; not repeated on the live database.*
+- [x] An intervention of the medical group has no geometry; no event row contains the SPIN free text (test on a fixture that includes it). *Live: 7,352 medical interventions, none with a geometry. The attributes of 112 events are counts, costs, codes and names of types, centres and municipalities; the longest text among them has 68 characters. Places of live 112 events have two decimals (about 1 km).*
+- [ ] `GET /events?type=earthquake&start=…` answers in under 100 ms. *The query behind it takes 4 ms for the operator and 9 ms for an anonymous caller (100 rows since 2026-06). Not measured through HTTP: the API does not run on sentinel yet.*
+- [ ] Old and new heatmaps of the same period differ by less than 1 % of total count. *Step 13 is not built.*
 
 ## Pitfalls
 
