@@ -1,0 +1,35 @@
+// The whole application in a test: a router in memory and an API that answers from a table.
+import { render } from '@testing-library/react';
+import { createMemoryRouter } from 'react-router';
+
+import { createApp } from '../app';
+import i18n from '../i18n';
+import { PAGES, type Page } from '../pages';
+
+type Answer = { status?: number; body: unknown };
+export const ANONYMOUS = { anonymous: true, via: 'anonymous', scopes: [], sees_everything: false };
+export const person = (role: string, more: object = {}) => ({
+  anonymous: false, user_id: 1, login: 'ana.novak', role, via: 'session', scopes: ['read'], sees_everything: false, ...more,
+});
+
+/** Answers by "METHOD path"; a request nobody expected fails the test with its name. */
+export function stubApi(answers: Record<string, Answer>) {
+  const calls: Request[] = [];
+  vi.stubGlobal('fetch', async (request: Request) => {
+    calls.push(request);
+    const key = `${request.method} ${new URL(request.url).pathname}`;
+    const answer = answers[key];
+    if (!answer) throw new Error(`unexpected request: ${key}`);
+    return new Response(JSON.stringify(answer.body), {
+      status: answer.status ?? 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+  return calls;
+}
+
+export async function renderApp(at = '/', pages: Page[] = PAGES, lang = 'en') {
+  await i18n.changeLanguage(lang);
+  const app = createApp(pages, (routes) => createMemoryRouter(routes, { initialEntries: [at] }));
+  return { ...app, ...render(app.element) };
+}

@@ -1,0 +1,64 @@
+/* The palette of the old pages (dashboard/static/style.css), reduced to what the application uses.
+   Dark is the first theme: the control room. Light is for paper, sunlight and print. */
+:root {
+  --bg: #07080c;
+  --panel: rgba(20, 23, 34, 0.72);
+  --panel-solid: #141722;
+  --bar: rgba(7, 8, 12, 0.88);
+  --line: rgba(255, 255, 255, 0.07);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --chip: rgba(255, 255, 255, 0.05);
+  --fg: #eef0f6;
+  --muted: #a2a7b8;
+  --dim: #8a8fa3;
+  --violet: #8b5cf6;
+  --cyan: #22d3ee;
+  --emerald: #34d399;
+  --amber: #fbbf24;
+  --rose: #fb7185;
+  --warn-wash: rgba(251, 191, 36, 0.1);
+  --bad-wash: rgba(251, 113, 133, 0.1);
+  --sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --radius: 14px;
+  --radius-s: 10px;
+  color-scheme: dark;
+}
+:root[data-theme='light'] {
+  --bg: #f4f5fa;
+  --panel: rgba(255, 255, 255, 0.82);
+  --panel-solid: #ffffff;
+  --bar: rgba(244, 245, 250, 0.9);
+  --line: rgba(15, 23, 42, 0.09);
+  --line-strong: rgba(15, 23, 42, 0.2);
+  --chip: rgba(15, 23, 42, 0.05);
+  --fg: #0f172a;
+  --muted: #4b5468;
+  --dim: #5f677a;
+  --violet: #7c3aed;
+  --cyan: #0e7490;
+  --emerald: #047857;
+  --amber: #b45309;
+  --rose: #be123c;
+  --warn-wash: rgba(180, 83, 9, 0.08);
+  --bad-wash: rgba(190, 18, 60, 0.07);
+  color-scheme: light;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--bg); }
+body {
+  margin: 0;
+  color: var(--fg);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+h1 { margin: 0 0 20px; font-size: 26px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.2; }
+p { margin: 0 0 12px; }
+a { color: var(--cyan); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

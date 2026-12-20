@@ -34,6 +34,8 @@ All third-party code is bundled (no CDN), so the site works in closed networks a
 
 ### A. Skeleton
 
+*State, 2026-12-20: built in `web/`, not served on any machine yet (D-042). Steps 1, 3, 4 and 5 are done. Of step 2 the navigation comes from the table in `web/src/pages.tsx` and there is no alert bell: `GET /dashboards` and `/alerts` do not exist yet (plans 16 and 11). The second factor is still given on the API's own plain page; the application links to it. Playwright comes with the first page that has a path to test (step B).*
+
 1. `web/` with the stack above; `npm run dev` proxies `/api` to the local API; `npm run build` in CI; a CI check that the generated API types are current.
 2. Shell: header (product name, language switch, theme switch, user menu, alert bell with count), left navigation built from `GET /dashboards` the user may see, content area. Responsive: navigation collapses under 900 px.
 3. Auth: login page, session cookie, `GET /auth/me` on load; routes and navigation entries hidden by role; a 401 anywhere returns to login. Public mode (no login) shows public dashboards only.

@@ -1,0 +1,47 @@
+{
+  "app": { "name": "SOCA-DT", "tagline": "Digital twin of Slovenia" },
+  "nav": { "label": "Main menu", "toggle": "Menu", "situation": "Situation" },
+  "header": {
+    "language": "Language",
+    "toLight": "Light theme",
+    "toDark": "Dark theme"
+  },
+  "user": {
+    "login": "Log in",
+    "logout": "Log out",
+    "role": { "viewer": "viewer", "analyst": "analyst", "operator": "operator", "admin": "admin" }
+  },
+  "secondFactor": {
+    "notice": "The role {{role}} needs a second factor. Until you enter the code you work as an analyst.",
+    "action": "Enter the code"
+  },
+  "login": {
+    "title": "Log in",
+    "intro": "You can log in if you were invited. Public data is visible without logging in.",
+    "with": "Log in with {{name}}",
+    "none": "No way to log in is switched on.",
+    "already": "You are logged in as {{login}}.",
+    "back": "Back to the situation"
+  },
+  "state": {
+    "loading": "Loading …",
+    "noData": "No data",
+    "stale": "The data is older than expected: the last is from {{age}}.",
+    "forbidden": "You may not see this. If you should, ask an admin.",
+    "loginNeeded": "Log in to see this page.",
+    "failed": "The data could not be loaded.",
+    "retry": "Try again",
+    "notFound": "There is no such page."
+  },
+  "value": { "asOf": "{{time}} ({{age}})" },
+  "attribution": { "label": "Data sources", "licence": "licence {{licence}}" },
+  "situation": {
+    "title": "Situation",
+    "store": "Data in the store",
+    "lag": "Loader lag",
+    "sources": "Sources",
+    "series": "Time series",
+    "notReady": "The database does not answer."
+  },
+  "unit": { "second": "s" }
+}

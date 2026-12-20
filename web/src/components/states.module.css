@@ -1,0 +1,21 @@
+.state {
+  margin: 0;
+  padding: 14px 16px;
+  color: var(--muted);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-s);
+}
+.state p { margin: 0; }
+.warn { color: var(--fg); border-style: solid; border-color: var(--amber); background: var(--warn-wash); }
+.bad { color: var(--fg); border-style: solid; border-color: var(--rose); background: var(--bad-wash); }
+.retry {
+  margin-top: 10px;
+  padding: 6px 12px;
+  font: inherit;
+  color: var(--fg);
+  background: var(--panel-solid);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.retry:hover { border-color: var(--cyan); }

@@ -12,7 +12,7 @@ from soca_fm.store.queries import registry
 from .. import cache, models, shape
 from ..deps import Caller, Database, Page, box, credits, get_page
 from ..errors import Problem, not_found
-from ..models.common import ERRORS, NOT_FOUND
+from ..models.common import ERRORS, NOT_FOUND, inlined
 
 router = APIRouter(tags=["entities"], responses=ERRORS)
 
@@ -33,7 +33,7 @@ def _page(
     "/entities",
     response_model=models.EntityPage,
     summary="Entities by type, place and name",
-    responses={200: {"content": {"application/geo+json": {"schema": models.FeatureCollection.model_json_schema()}}}},
+    responses={200: {"content": {"application/geo+json": {"schema": inlined(models.FeatureCollection)}}}},
 )
 def entities(
     request: Request,

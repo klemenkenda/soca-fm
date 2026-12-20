@@ -59,6 +59,20 @@ Tests that need the database take the fixture `db` (a connection into a fresh sc
 migrations applied, dropped afterwards). They are skipped where `SOCA_FM_TEST_DATABASE_URL` is not
 set and run in CI's `database` job.
 
+## Web application
+
+`web/` (plan 15). Node 24.
+
+```
+cd web
+npm ci
+npm run dev          # passes /api on to the API on this machine; SOCA_DT_API=<address> names another
+npm run lint && npm test && npm run build
+npm run gen:api      # after docs/openapi.json changed: the client's types
+```
+
+Every text a person reads goes into `src/i18n/locales/sl.json` and `en.json`; the lint refuses words in the markup. Numbers are shown through `Value`, with unit and time.
+
 ## Database
 
 - SQL that reads for somebody else is a function in `src/soca_fm/store/queries/`; values are

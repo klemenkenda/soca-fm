@@ -5950,126 +5950,118 @@
             "content": {
               "application/geo+json": {
                 "schema": {
-                  "$defs": {
-                    "Credit": {
-                      "additionalProperties": false,
-                      "description": "A source to name wherever the data of an answer is shown.",
-                      "properties": {
-                        "attribution": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "examples": [
-                            "Slovenian Environment Agency (ARSO)"
-                          ],
-                          "title": "Attribution"
-                        },
-                        "licence": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "examples": [
-                            "CC BY 4.0"
-                          ],
-                          "title": "Licence"
-                        },
-                        "licence_url": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "title": "Licence Url"
-                        },
-                        "source": {
-                          "examples": [
-                            "arso_live"
-                          ],
-                          "title": "Source",
-                          "type": "string"
-                        },
-                        "title": {
-                          "examples": [
-                            "ARSO live measurements"
-                          ],
-                          "title": "Title",
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "source",
-                        "title"
-                      ],
-                      "title": "Credit",
-                      "type": "object"
-                    },
-                    "Feature": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "geometry": {
-                          "anyOf": [
-                            {
-                              "additionalProperties": true,
-                              "type": "object"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "title": "Geometry"
-                        },
-                        "id": {
-                          "title": "Id",
-                          "type": "integer"
-                        },
-                        "properties": {
-                          "additionalProperties": true,
-                          "title": "Properties",
-                          "type": "object"
-                        },
-                        "type": {
-                          "const": "Feature",
-                          "default": "Feature",
-                          "title": "Type",
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "geometry",
-                        "properties"
-                      ],
-                      "title": "Feature",
-                      "type": "object"
-                    }
-                  },
                   "additionalProperties": false,
                   "description": "GeoJSON (RFC 7946), with the page's `next` beside the features.",
                   "properties": {
                     "attribution": {
                       "default": [],
                       "items": {
-                        "$ref": "#/$defs/Credit"
+                        "additionalProperties": false,
+                        "description": "A source to name wherever the data of an answer is shown.",
+                        "properties": {
+                          "attribution": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "examples": [
+                              "Slovenian Environment Agency (ARSO)"
+                            ],
+                            "title": "Attribution"
+                          },
+                          "licence": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "examples": [
+                              "CC BY 4.0"
+                            ],
+                            "title": "Licence"
+                          },
+                          "licence_url": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "title": "Licence Url"
+                          },
+                          "source": {
+                            "examples": [
+                              "arso_live"
+                            ],
+                            "title": "Source",
+                            "type": "string"
+                          },
+                          "title": {
+                            "examples": [
+                              "ARSO live measurements"
+                            ],
+                            "title": "Title",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "source",
+                          "title"
+                        ],
+                        "title": "Credit",
+                        "type": "object"
                       },
                       "title": "Attribution",
                       "type": "array"
                     },
                     "features": {
                       "items": {
-                        "$ref": "#/$defs/Feature"
+                        "additionalProperties": false,
+                        "properties": {
+                          "geometry": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": true,
+                                "type": "object"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "title": "Geometry"
+                          },
+                          "id": {
+                            "title": "Id",
+                            "type": "integer"
+                          },
+                          "properties": {
+                            "additionalProperties": true,
+                            "title": "Properties",
+                            "type": "object"
+                          },
+                          "type": {
+                            "const": "Feature",
+                            "default": "Feature",
+                            "title": "Type",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "geometry",
+                          "properties"
+                        ],
+                        "title": "Feature",
+                        "type": "object"
                       },
                       "title": "Features",
                       "type": "array"
@@ -6563,126 +6555,118 @@
             "content": {
               "application/geo+json": {
                 "schema": {
-                  "$defs": {
-                    "Credit": {
-                      "additionalProperties": false,
-                      "description": "A source to name wherever the data of an answer is shown.",
-                      "properties": {
-                        "attribution": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "examples": [
-                            "Slovenian Environment Agency (ARSO)"
-                          ],
-                          "title": "Attribution"
-                        },
-                        "licence": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "examples": [
-                            "CC BY 4.0"
-                          ],
-                          "title": "Licence"
-                        },
-                        "licence_url": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "title": "Licence Url"
-                        },
-                        "source": {
-                          "examples": [
-                            "arso_live"
-                          ],
-                          "title": "Source",
-                          "type": "string"
-                        },
-                        "title": {
-                          "examples": [
-                            "ARSO live measurements"
-                          ],
-                          "title": "Title",
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "source",
-                        "title"
-                      ],
-                      "title": "Credit",
-                      "type": "object"
-                    },
-                    "Feature": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "geometry": {
-                          "anyOf": [
-                            {
-                              "additionalProperties": true,
-                              "type": "object"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "title": "Geometry"
-                        },
-                        "id": {
-                          "title": "Id",
-                          "type": "integer"
-                        },
-                        "properties": {
-                          "additionalProperties": true,
-                          "title": "Properties",
-                          "type": "object"
-                        },
-                        "type": {
-                          "const": "Feature",
-                          "default": "Feature",
-                          "title": "Type",
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "geometry",
-                        "properties"
-                      ],
-                      "title": "Feature",
-                      "type": "object"
-                    }
-                  },
                   "additionalProperties": false,
                   "description": "GeoJSON (RFC 7946), with the page's `next` beside the features.",
                   "properties": {
                     "attribution": {
                       "default": [],
                       "items": {
-                        "$ref": "#/$defs/Credit"
+                        "additionalProperties": false,
+                        "description": "A source to name wherever the data of an answer is shown.",
+                        "properties": {
+                          "attribution": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "examples": [
+                              "Slovenian Environment Agency (ARSO)"
+                            ],
+                            "title": "Attribution"
+                          },
+                          "licence": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "examples": [
+                              "CC BY 4.0"
+                            ],
+                            "title": "Licence"
+                          },
+                          "licence_url": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "title": "Licence Url"
+                          },
+                          "source": {
+                            "examples": [
+                              "arso_live"
+                            ],
+                            "title": "Source",
+                            "type": "string"
+                          },
+                          "title": {
+                            "examples": [
+                              "ARSO live measurements"
+                            ],
+                            "title": "Title",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "source",
+                          "title"
+                        ],
+                        "title": "Credit",
+                        "type": "object"
                       },
                       "title": "Attribution",
                       "type": "array"
                     },
                     "features": {
                       "items": {
-                        "$ref": "#/$defs/Feature"
+                        "additionalProperties": false,
+                        "properties": {
+                          "geometry": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": true,
+                                "type": "object"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "title": "Geometry"
+                          },
+                          "id": {
+                            "title": "Id",
+                            "type": "integer"
+                          },
+                          "properties": {
+                            "additionalProperties": true,
+                            "title": "Properties",
+                            "type": "object"
+                          },
+                          "type": {
+                            "const": "Feature",
+                            "default": "Feature",
+                            "title": "Type",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "geometry",
+                          "properties"
+                        ],
+                        "title": "Feature",
+                        "type": "object"
                       },
                       "title": "Features",
                       "type": "array"
