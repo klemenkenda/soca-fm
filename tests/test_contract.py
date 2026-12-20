@@ -129,6 +129,8 @@ def test_plan_names_are_the_names_on_disk(name, tmp_path, monkeypatch):
         pytest.skip(case["skip"])
     monkeypatch.setattr(common, "RAW_DIR", tmp_path)
     monkeypatch.setattr(common, "CACHE_DIR", tmp_path / "_cache")
+    from conftest import seed_cache
+    seed_cache(tmp_path / "_cache")
     monkeypatch.setattr(requests.Session, "request", lambda *a, **k: pytest.fail("planning must not use the network"))
     files, empty = _put_listing(name, tmp_path)
     planned: set[str] = set()
@@ -217,6 +219,8 @@ def _writes(path: Path) -> set[tuple[str, str, str]]:
                 continue
             attr = isinstance(n.func, ast.Attribute)
             call = n.func.attr if attr else getattr(n.func, "id", "")
+            if call == "to_csv" and not n.args and not any(k.arg == "path_or_buf" for k in n.keywords):
+                continue                                  # no target: it returns the text
             if call in WRITERS:
                 found.add((path.stem, fn.name, call))
             elif call == "open":
