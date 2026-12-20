@@ -4,6 +4,18 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 12, the spatial units on sentinel (20:55 to 21:01)
+
+With the owner's go, in the live checkout:
+
+- `git pull` to 813874b. This also brought the code of plan 15 step B (#57); `dashboard` was **not** restarted, `web/` not built, the firewall not touched, so the site runs as before until that session deploys it.
+- `registry sync`: 33 entity types and the source `gurs_rpe` written, nothing else changed.
+- `python -m soca_fm.ingest gurs_rpe`: four layers, 19 MB, under `data\raw\gurs_rpe\files`.
+- `python -m soca_fm.infra units`: 6,035 settlements created, 282 known entities updated (212 municipalities and 58 administrative units got their outline, 12 regions their code), 12,846 codes, 6,305 parents.
+- `jobs restart loader`, so that new 112 events are written with their municipality.
+- `python -m soca_fm.events backfill --kind interventions --again`: 23 files, 389,726 events changed (their municipality), none failed. 17 older events of the live list stay unlinked.
+- Checked afterwards, reading only: the registry's job leaves `attrs.register`; the interventions of 2023-08-04 per municipality come back in 6 ms; the police accidents of 2024 per municipality, by a spatial join, in 0.2 s.
+
 ## 2026-12-20: Plan 12 begun: entity types, the GURS spatial units (code only; nothing is deployed)
 
 On sentinel only reading (which codes the registry and the 112 events carry). The register was downloaded to the development machine and tried in a throw-away schema.
