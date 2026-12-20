@@ -71,6 +71,11 @@ npm run lint && npm test && npm run build
 npm run gen:api      # after docs/openapi.json changed: the client's types
 ```
 
+A page is a line in `src/pages.tsx`; what it asks of the API is a hook in `src/api/queries.ts`. The chart (`components/TimeChart.tsx`) is loaded only where one is shown; tests replace it, since there is no canvas in them.
+
+```
+```
+
 Every text a person reads goes into `src/i18n/locales/sl.json` and `en.json`; the lint refuses words in the markup. Numbers are shown through `Value`, with unit and time.
 
 ## Database
