@@ -59,7 +59,7 @@ For each: connector → importer → `entity` (+ `entity_xref` with the register
 4. **Rivers**: `river_reach` entities with `relation(upstream_of)` between consecutive reaches. Snap every hydrological `monitoring_station` to its reach (nearest reach within 200 m with a matching river name where the station metadata has one; otherwise flag for review). Derived relation `upstream_of` between gauges (transitive closure limited to the next gauge downstream) with `attrs.river_km_between` when lengths are known. Check on the Sava: Radovljica → Šentjakob → Litija → Hrastnik → Čatež must come out in order.
 5. **Roads**: table `road_edge(edge_id, src_node, dst_node, geom, class, length_m, free_flow_s, entity_id)` and `road_node`. Build from the segment geometry (split at shared end points; tolerance 5 m). Install `pgrouting` if available on the host for shortest paths; otherwise export to `networkx`/`igraph` in the scenario worker (the graph fits in memory). Attach live travel times: NAP FCD series are per segment (`series.entity_id` = the segment).
 6. **Power**: `substation` and `power_line` entities with `connects` relations. Match ELES line-flow series to lines by name (the slug table in `eles.py`) and write `series.entity_id`. Mark the whole graph `attrs.completeness = 'transmission only, from open data'`.
-7. Vector tiles for every network and point layer: SQL functions `tiles_entities(z, x, y, types text[])` returning `ST_AsMVT`, simplified per zoom (`ST_SimplifyPreserveTopology` with tolerance by zoom; drop minor roads under z 10). Served by plan 08, cached by Caddy.
+7. Vector tiles for every network and point layer: SQL functions `tiles_entities(z, x, y, types text[])` returning `ST_AsMVT`, simplified per zoom (`ST_SimplifyPreserveTopology` with tolerance by zoom; drop minor roads under z 10). Served by plan 08, cached by Caddy. The same for events (moved here from plan 10, D-038): a layer `events` over the table `event` with `type`, `severity`, `t_start`, filtered by the caller's access like `GET /events`.
 
 ## D. Dependencies between infrastructures (design first, then code)
 
@@ -90,6 +90,10 @@ For each: connector → importer → `entity` (+ `entity_xref` with the register
     | Industrial (later) | planning zones around major-hazard sites | ministry register |
 12. Precomputed exposure: materialised view `exposure_static(hazard, scenario, level, municipality_id, entity_type, n_entities, people, building_area_m2)` from intersections of `hazard_zone` with point entities, `pop_grid` and `building`. Refresh when a layer changes. This makes the standard questions instant; ad-hoc polygons are computed on request (plan 14).
 13. Cost coefficients: table `unit_cost(asset_class, hazard, level, eur_per_unit, unit, basis, basis_url)`: replacement or damage cost per m² of building by use, per km of road by class, per affected person-day. **Every row needs a citable basis** (national damage-assessment methodology, published studies). Without a basis, no row: the dashboards then show counts and areas, not euros.
+
+## F. Official warnings (moved here from plan 10, D-038)
+
+14. **Official warnings** (new connector, `ingest/arso_warnings.py`): ARSO publishes weather and hydrological warnings per region; *verify the current feed address and format (CAP XML is expected) before writing the parser*. Store the raw CAP file per poll (bronze), one event per (region, hazard, validity), type `official_warning` and its sub-types (they are in `events/event_types.csv` already). Poll every 10–15 minutes through the ARSO gate. The importer is one more kind in `events/files.py` (`KINDS`), with its file pattern in `ingest/common.EVENT_FILES`; link each event to the region or municipality entities of part B. These are shown first wherever our own alerts are shown (PLAN.md O-5); plan 11, step 18 reads them.
 
 ## Acceptance checks
 

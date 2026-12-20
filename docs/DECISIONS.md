@@ -587,3 +587,15 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 - `api/cache.py` `dumps` uses `json` with the same contract: compact, UTF-8, times in UTC with `Z`, numpy arrays as lists, NaN and the infinities as null (the rows are copied for that only when the encoder meets one). One difference, on purpose: a time with another zone leaves as the same instant in UTC, where orjson kept its offset. Problem JSON is written in ASCII, since it repeats the path of the request.
 - **Cost**, measured on a laptop: the latest values of 5000 entities take about 27 ms to write (1 MB before compression), thirty years of daily buckets about 33 ms, a million raw values about 1.4 s. The first is a fifth to a quarter of the 100 ms budget of `latest`; the figures on sentinel decide whether that endpoint needs a leaner shape.
 - orjson may come back when a release fixes all four and the audit is clean; the place to change is `cache.dumps` alone.
+
+## D-038: Plan 10 is cut down: warnings and tiles move, the heatmaps stay as they are (2026-12-20)
+
+**Context.** After the events were in the live database (D-036), four parts of plan 10 were not built: official warnings, vector tiles of events, the event heatmaps on SQL, and the nightly counts. The owner decided about three of them.
+
+**Decision.**
+
+- **Official warnings** (the ARSO connector and its importer) move to plan 12, step 14: they come with the other new data, and they need the regions as entities. The event types for them exist already.
+- **Vector tiles of events** move to plan 12, step 7, beside the tiles of entities.
+- **The event heatmaps are not ported to SQL.** They keep reading the raw files (`dashboard/heatmap_sources.py`), and the DATEX parser there stays. The acceptance check that compared old and new heatmaps is gone with it. Consequence: there are two readers of the same raw files, the heatmaps and the importers of events; a change in a file's format has to be made in both.
+- **Still in plan 10:** the nightly derived counts (step 14) and the links from events to entities, which wait for plan 12.
+

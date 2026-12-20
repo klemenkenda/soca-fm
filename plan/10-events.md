@@ -2,7 +2,7 @@
 
 **Phase 2.** Depends on 04, 05; uses the loader's file-notice path from 06.
 
-**State, 2026-12-20:** deployed on sentinel (code at 16:30, migration 0010) and the history read into the live database between 16:55 and 17:02: steps 1 to 8 (types, the importers for earthquakes, lightning, police accidents, NAP road events and roadworks, 112 interventions, grid outages), 10 (the loader's dispatch and the notices for raw files), 11 (`python -m soca_fm.events backfill`) and the list part of 12 (`GET /events`, `/events/types`, `/events/{id}`, GeoJSON). Open: step 9 (official warnings: the feed is still to verify), the tiles of step 12, step 13 (the heatmaps; `heatmap_sources._reported` stays where it is until then), step 14 (derived counts), and linking events to municipalities, road segments, plants and lines (plan 12 brings those entities). Where the build differs from this text is in D-036.
+**State, 2026-12-20:** deployed on sentinel (code at 16:30, migration 0010) and the history read into the live database between 16:55 and 17:02: steps 1 to 8 (types, the importers for earthquakes, lightning, police accidents, NAP road events and roadworks, 112 interventions, grid outages), 10 (the loader's dispatch and the notices for raw files), 11 (`python -m soca_fm.events backfill`) and the list part of 12 (`GET /events`, `/events/types`, `/events/{id}`, GeoJSON). Open here: step 14 (derived counts), and linking events to municipalities, road segments, plants and lines once plan 12 has brought those entities. Moved or dropped by the owner on 2026-12-20 (D-038): official warnings (step 9) and the tiles of events (step 12) are now in plan 12; the heatmaps stay as they are (step 13 is dropped). Where the build differs from this text is in D-036.
 
 **In the live database after the backfill** (no file failed): 1,843,550 events, 1.1 GB with indexes.
 
@@ -17,7 +17,7 @@
 
 Known gaps: grid outages carry no unit or line name, because the ENTSO-E series in the registry have no `unit_name` in `meta` yet; the police gaps (November and December 2025) are not recorded in `source.meta.gaps`.
 
-**Suggested model:** Sonnet. Each importer is a contained parser with clear input and output. Use Opus for the privacy review of the 112 importer (step 7) and for the official-warnings connector (step 9) if the feed format needs investigation.
+**Suggested model:** Sonnet. Each importer is a contained parser with clear input and output. Use Opus for the privacy review of the 112 importer (step 7).
 
 ## Goal
 
@@ -58,14 +58,14 @@ Common shape: `import_<kind>(paths) -> int` reads bronze files, builds a frame w
 6. **NAP events and roadworks**: parse the stored DATEX II payloads (the parser exists in `heatmap_sources._reported`; move it here). `ext_id` = situation record id; `t_start`/`t_end` from validity; update `last_seen` at every poll in which the record is present and set `t_end` to the last poll time when it disappears. `attrs`: record type, road, direction, Slovenian text.
 7. **112 interventions**: archive rows have municipality only → `entity_id` of the municipality, no geometry. Live rows: rounded position as stored; **never** store the free text; no position for medical help (D-025). `access_class = 'restricted'` until the licence question with URSZR is settled. Costs go to `magnitude` only for the archive type that has them, in EUR (the tolar conversion exists).
 8. **Grid outages**: from the ENTSO-E outage tables: unit or line name, start, end, unavailable MW, planned or forced. Link to `power_plant` / `power_line` entities when plan 12 has them.
-9. **Official warnings** (new connector, `ingest/arso_warnings.py`): ARSO publishes weather and hydrological warnings per region; *verify the current feed address and format (CAP XML is expected) before writing the parser*. Store the raw CAP file per poll (bronze), one event per (region, hazard, validity). Poll every 10–15 minutes through the ARSO gate. These are shown first wherever our own alerts are shown (PLAN.md O-5).
+9. *Moved to plan 12, step 14 (D-038).* ~~**Official warnings** (new connector, `ingest/arso_warnings.py`): ARSO publishes weather and hydrological warnings per region; *verify the current feed address and format (CAP XML is expected) before writing the parser*. Store the raw CAP file per poll (bronze), one event per (region, hazard, validity). Poll every 10–15 minutes through the ARSO gate. These are shown first wherever our own alerts are shown (PLAN.md O-5).~~
 
 ### C. Wiring
 
 10. The loader (plan 06) gains a dispatch table `source → event importer`: a notice for `raw/sos112/files/live_events.parquet` or a NAP events payload triggers the importer for that file. For payloads saved with `save_raw` extend the notice to raw files of a listed set of feeds (plan 06 step 1 limits notices to tidy tables).
 11. Backfill command: `python -m soca_fm.events backfill --kind accidents|…`.
-12. API (plan 08): `GET /events` with filters; GeoJSON; vector tiles layer `events` with `type`, `severity`, `t_start`.
-13. Port the event heatmaps (`earthquakes`, `lightning`, `interventions`, `accidents`) to SQL over `event` (grid with `ST_SnapToGrid` or road-segment aggregation), behind the same `/layers` endpoints. Check each against the old output on the same period.
+12. API (plan 08): `GET /events` with filters; GeoJSON. *The vector tiles layer `events` with `type`, `severity`, `t_start` moved to plan 12, step 7 (D-038).*
+13. *Dropped (D-038): the event heatmaps keep reading the raw files, and `heatmap_sources._reported` stays where it is.* ~~Port the event heatmaps (`earthquakes`, `lightning`, `interventions`, `accidents`) to SQL over `event` (grid with `ST_SnapToGrid` or road-segment aggregation), behind the same `/layers` endpoints. Check each against the old output on the same period.~~
 14. Derived series: a nightly job writes counts per type, municipality and day into `obs` as `derived` series, replacing the per-connector aggregation over time. Do not remove the existing count series; mark the new ones as the preferred source in the registry once they agree.
 
 ## Acceptance checks
@@ -78,7 +78,7 @@ Run on sentinel's live database on 2026-12-20 after the backfill, reading only.
 - [ ] Re-importing any file changes no row except `last_seen`. *Holds on a sample of real files in a throw-away schema and in the tests; not repeated on the live database.*
 - [x] An intervention of the medical group has no geometry; no event row contains the SPIN free text (test on a fixture that includes it). *Live: 7,352 medical interventions, none with a geometry. The attributes of 112 events are counts, costs, codes and names of types, centres and municipalities; the longest text among them has 68 characters. Places of live 112 events have two decimals (about 1 km).*
 - [ ] `GET /events?type=earthquake&start=…` answers in under 100 ms. *The query behind it takes 4 ms for the operator and 9 ms for an anonymous caller (100 rows since 2026-06). Not measured through HTTP: the API does not run on sentinel yet.*
-- [ ] Old and new heatmaps of the same period differ by less than 1 % of total count. *Step 13 is not built.*
+- ~~Old and new heatmaps of the same period differ by less than 1 % of total count.~~ *Dropped with step 13 (D-038).*
 
 ## Pitfalls
 
