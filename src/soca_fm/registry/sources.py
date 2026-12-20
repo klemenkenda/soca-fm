@@ -30,6 +30,7 @@ ACCESS: dict[str, tuple[str, str]] = {
     "eurostat": ("public", "CC BY 4.0"),
     "gurs_rpe": ("public", "CC BY 4.0, GURS general terms"),
     "drsv_hidro": ("public", "CC BY 4.0, stated in the dataset's record on OPSI"),
+    "gurs_kgi": ("public", "CC BY 4.0, GURS general terms"),
     "lightning": ("public", "CC BY 4.0 (EUMETSAT core data)"),
     "modis_ornl": ("public", "NASA open data"),
     "nasa_power": ("public", "NASA open data"),

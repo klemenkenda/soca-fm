@@ -4,10 +4,12 @@
     python -m soca_fm.infra rivers [--again] [--open]            the DRSV river network -> river_edge,
                                                                  watercourses, gauges on them
     python -m soca_fm.infra downstream NAME                      the gauges below a gauge, in order
+    python -m soca_fm.infra roads [--again]                      the GURS road network -> road_edge, bridges, tunnels
+    python -m soca_fm.infra route LON LAT LON LAT                the shortest way on the public roads, in km
     python -m soca_fm.infra check                                the numbers of plan 12's checks
 
 The raw files come from their connectors first (``python -m soca_fm.ingest gurs_rpe``,
-``python -m soca_fm.ingest drsv_hidro --layers lines``).
+``python -m soca_fm.ingest drsv_hidro --layers lines``, ``python -m soca_fm.ingest gurs_kgi``).
 """
 
 from __future__ import annotations
@@ -20,7 +22,7 @@ from soca_fm.config import get_settings
 from soca_fm.registry import entities
 from soca_fm.store import db
 
-from . import rivers, units
+from . import rivers, roads, units
 
 log = logging.getLogger("soca_fm.infra")
 
@@ -37,6 +39,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--open", action="store_true", help="list the gauges that could not be placed")
     p = sub.add_parser("downstream", help="the gauges below a gauge, with river kilometres")
     p.add_argument("name", help="the gauge's name as in the registry, e.g. 'Radovljica I'")
+    p = sub.add_parser("roads", help="the road network of the GURS cadastre of public infrastructure")
+    p.add_argument("--again", action="store_true", help="import the file even if the table holds it already")
+    p = sub.add_parser("route", help="the shortest way on the public roads between two points")
+    for name in ("lon1", "lat1", "lon2", "lat2"):
+        p.add_argument(name, type=float)
     sub.add_parser("check", help="the numbers of the acceptance checks")
     a = ap.parse_args(argv)
     if not logging.getLogger().handlers:
@@ -66,6 +73,14 @@ def main(argv: list[str] | None = None) -> int:
                 raise SystemExit(f"no river gauge is called {a.name!r}")
             for (gauge,) in found:
                 print(" -> ".join(f"{name} ({km:.1f} km)" for _i, name, km in rivers.downstream(conn, gauge)))
+        elif a.cmd == "roads":
+            entities.sync_types(conn)
+            done = roads.run(conn, get_settings().data_dir, a.again)
+            log.info("[roads] %s", done)
+            print(json.dumps(done))
+        elif a.cmd == "route":
+            km = roads.route_km(conn, (a.lon1, a.lat1), (a.lon2, a.lat2))
+            print("no way between the two points" if km is None else f"{km:.1f} km")
         else:
-            print(json.dumps({**units.check(conn), "rivers": rivers.check(conn)}))
+            print(json.dumps({**units.check(conn), "rivers": rivers.check(conn), "roads": roads.check(conn)}))
     return 0
