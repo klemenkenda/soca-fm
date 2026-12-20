@@ -14,13 +14,16 @@ Docs: https://publicationtool.jao.eu/core/
 """
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import logging
 
 import pandas as pd
 
-from .common import (RateLimiter, already_done, chunk_dates, get_session, mark_empty, parse_date,
-                     save_frame, write_series_meta, yesterday)
+from .chunks import Chunk, plan_months, run_chunks
+from .common import RateLimiter, chunk_dates, get_session, write_series_meta
+from .contract import Alias, Connector, Options, Product
+from .meta import SeriesMeta
 
 NAME = "jao"
 DOMAIN = "energy"
@@ -43,7 +46,7 @@ PROVENANCE = dict(
 )
 
 API = "https://publicationtool.jao.eu/core/api/data/"
-START = "2022-06-08"
+START = dt.date(2022, 6, 8)
 DATASETS = {   # name -> (unit, covariate type, label)
     "maxNetPos": ("MW", "known_future", "Net position limit"),
     "maxExchanges": ("MW", "known_future", "Maximum bilateral exchange"),
@@ -79,48 +82,51 @@ def _label(dataset: str, col: str) -> str:
     return f"{base}: " + {"minSI": "lowest", "maxSI": "highest", "hub_SI": "Slovenia"}.get(col, p[0])
 
 
-def add_arguments(p):
-    p.add_argument("--datasets", default=",".join(DATASETS), help=f"comma list of {', '.join(DATASETS)}")
-    p.add_argument("--start", default=START)
-    p.add_argument("--end", default=None)
-    p.add_argument("--force", action="store_true")
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[Product("datasets", mode="periodic", every=dt.timedelta(minutes=720), job="jao",
+                      title="Cross-border capacity auctions")],
+    aliases=[Alias("--datasets", to="only")],      # comma list of the datasets above
+)
+OPEN_DAYS = 5                               # a month stays open until its last day is this old
+REFRESH_OPEN = dt.timedelta(hours=1)        # an open month is asked again on every run (the service runs twice a day)
 
 
-def _plan(args):
-    end = parse_date(args.end, yesterday())
-    start = max(parse_date(args.start), parse_date(START))
-    for ds in args.datasets.split(","):
-        for m in pd.period_range(start, end, freq="M"):
-            a, b = max(start, m.start_time.date()), min(end, m.end_time.date())
-            yield ds, f"{ds}_{m.year}_{m.month:02d}", a, b, m.end_time.date() > end - dt.timedelta(days=5)
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """One file per dataset and month (``<dataset>_<year>_<month>``) from the first Core day to ``--end``.
+    A month is open until five days after its end."""
+    end, start = opts.end_or_yesterday(), max(opts.start or START, START)
+    out = []
+    for ds in opts.items(DATASETS):
+        if ds not in DATASETS:
+            raise SystemExit(f"jao: unknown dataset {ds!r} (known: {', '.join(DATASETS)})")
+        for c in plan_months(start, end, open_last=0, today=opts.today, item=ds,
+                             name=lambda a, b, is_open, d=ds: f"{d}_{a.year}_{a.month:02d}"):
+            out.append(dataclasses.replace(c, open=c.end > end - dt.timedelta(days=OPEN_DAYS)))
+    return out
 
 
-def run(args):
+def run(product: str, opts: Options) -> list[str]:
     sess, lim = get_session(), RateLimiter(0.5)
-    for ds, name, a, b, is_open in _plan(args):
-        if already_done(NAME, name) and not args.force and not is_open:
-            continue
+
+    def fetch_one(c: Chunk):
         rows = []
-        for x, y in chunk_dates(a, b, 2):
+        for x, y in chunk_dates(c.start, c.end, 2):
             with lim:
-                r = sess.get(API + ds, timeout=90, params={
+                r = sess.get(API + c.item, timeout=90, params={
                     "Filter": "{}", "Skip": 0, "Take": 1000,
                     "FromUtc": f"{x}T00:00:00.000Z", "ToUtc": f"{y + dt.timedelta(days=1)}T00:00:00.000Z"})
             r.raise_for_status()
             rows += r.json().get("data") or []
-        df = tidy_rows(rows, ds)
-        if df.empty:
-            if not is_open:
-                mark_empty(NAME, name)
-            continue
-        save_frame(df, NAME, name)
-        unit, cov, _ = DATASETS[ds]
+        return tidy_rows(rows, c.item)
+
+    def after(c: Chunk, df):
+        unit, cov, _ = DATASETS[c.item]
         write_series_meta(NAME, [
-            {"series_id": sid, "domain": DOMAIN, "dataset": ds, "variable": f"{ds}_{sid.split(':')[-1]}",
-             "label": _label(ds, sid.split(":")[-1]), "unit": unit, "covariate_type": cov, "region": "SI",
-             "provenance": "JAO Publication Tool, Core region"} for sid in df["series_id"].unique()])
+            SeriesMeta(sid, domain=DOMAIN, variable=f"{c.item}_{sid.split(':')[-1]}", unit=unit, time_source="feed",
+                       extra={"dataset": c.item, "label": _label(c.item, sid.split(":")[-1]),
+                              "covariate_type": cov, "region": "SI",
+                              "provenance": "JAO Publication Tool, Core region"})
+            for sid in df["series_id"].unique()])
 
-
-def progress(args) -> tuple[int, int]:
-    plan = [name for _, name, *_ in _plan(args)]
-    return sum(already_done(NAME, n) for n in plan), len(plan)
+    return run_chunks(NAME, plan(product, opts), fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)
