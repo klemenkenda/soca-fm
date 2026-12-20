@@ -432,6 +432,18 @@ Outlines and official codes of municipalities, administrative units and settleme
 
 - Order at the first deployment: `alembic upgrade head` (revision 0014: the table `road_edge`), the download, `infra roads`.
 - Bridges and tunnels are entities; a later file that lacks one leaves its entity and counts it as `missing`.
+
+**Health and care** (D-064; **not deployed yet**): hospitals, health centres, pharmacies and care homes of RIZDDZ, placed with GURS's register of addresses.
+
+| To | Run |
+|---|---|
+| Download the register of providers (0.5 MB) | `python -m soca_fm.ingest zzzs_rizddz` (by hand; ZZZS publishes it nightly, a date on disk is not fetched again) |
+| Download the register of addresses (110 MB, a minute) | `python -m soca_fm.ingest gurs_rn` (by hand; GURS prepares it about weekly) |
+| Write the entities | `python -m soca_fm.infra health` (about 30 s; the pair of files the database holds is skipped) |
+| See the numbers of the acceptance checks | `python -m soca_fm.infra check` |
+
+- Needs the municipalities of register B1 (the entities' parents); no migration.
+- The entities are `restricted` while the licence of the register's publication is not stated (D-064).
 ### 3.15 Forecasts (plan 13)
 
 The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a file in `src/soca_fm/models/`. **Nothing of it is a service yet.** Migration 0013 (`forecast_score`) is applied on sentinel since 2026-12-21, with the road network's 0014; the table stays empty until a run or `forecast score` is started.

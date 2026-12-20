@@ -6,7 +6,7 @@
 
 ## State (2026-12-20)
 
-Begun. Deployed on sentinel on 2026-12-20 (about 21:00): part A (the entity types), register B1 (connector `gurs_rpe`, importer `soca_fm.infra.units`: municipalities, administrative units and settlements with outlines and official codes, D-048), and of step 15 the link from 112 interventions to their municipality. In the live database: 212 municipalities and 58 administrative units got their outline (no entity was made twice), 6,035 settlements are new, and 389,726 interventions of 112 carry their municipality. 17 older events of the live 112 list, which the list no longer holds, stay without one. Deployed on 2026-12-20 (23:00): the river network of step 4 (D-055): connector `drsv_hidro`, table `river_edge`, watercourses as entities, gauges placed on them and chained downstream. Deployed on 2026-12-21 (00:25): the road network of step 5 with the bridges and tunnels of B9 (D-059): connector `gurs_kgi`, table `road_edge`. Open: everything else, and of B2 the catchments.
+Begun. Deployed on sentinel on 2026-12-20 (about 21:00): part A (the entity types), register B1 (connector `gurs_rpe`, importer `soca_fm.infra.units`: municipalities, administrative units and settlements with outlines and official codes, D-048), and of step 15 the link from 112 interventions to their municipality. In the live database: 212 municipalities and 58 administrative units got their outline (no entity was made twice), 6,035 settlements are new, and 389,726 interventions of 112 carry their municipality. 17 older events of the live 112 list, which the list no longer holds, stay without one. Deployed on 2026-12-20 (23:00): the river network of step 4 (D-055): connector `drsv_hidro`, table `river_edge`, watercourses as entities, gauges placed on them and chained downstream. Deployed on 2026-12-21 (00:25): the road network of step 5 with the bridges and tunnels of B9 (D-059): connector `gurs_kgi`, table `road_edge`. Written and tested, **not deployed**: of B4 the health group (hospitals, health centres, pharmacies, care homes; D-064). Open: everything else, and of B2 the catchments.
 
 The design of part D: `docs/DEPENDENCY-MODEL.md` is written as a draft (D-043) and waits for the owner's review. Where it differs from steps 8 to 10 below, the document holds: it adds the entity type `supply_area`, gives assumed supply areas as a range, has no assumed links for water, and returns effects (`supply_lost`, `out_of_service`, …) in place of one `fails_at`.
 
@@ -56,6 +56,8 @@ Each dataset enters through a **connector** like any other source (`ingest/<name
 | B9 | Bridges and tunnels | derived from road network attributes where present | simple |
 
 *B3 and B9 are built otherwise (D-059): all public roads and paths come from the GURS cadastre of public infrastructure (CC BY 4.0, through GURS's download application), with their class; the NAP segments have no geometry, DRSI's axis is not open, OpenStreetMap is not needed. Bridges and tunnels are the cadastre's structures, not derived.*
+
+*B4 is begun otherwise (D-064): hospitals, health centres, pharmacies and care homes come from RIZDDZ, the official register of providers of health care, placed with GURS's register of addresses; not from OpenStreetMap. A hospital is an institution, as NIJZ counts. Schools, kindergartens, fire and police stations wait for their registers.*
 
 *B2 is half built (D-055): the lines of the DRSV hydrography (CC BY 4.0), 406,871 segments with direction of flow; the catchments are not imported.*
 

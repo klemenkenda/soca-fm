@@ -7,9 +7,7 @@ roads     "Ceste za območje Slovenije"    100 MB    every public road and path 
                                                     and the structures on them: bridges, viaducts, tunnels
 
 GURS prepares the files about weekly and offers them through its download application JGP
-(https://ipi.eprostor.gov.si/jgp/). The application's own interface is used as the application
-uses it: ``.../result`` names the prepared file and its date, ``.../file`` gives a short-lived
-address of it. The WFS of the same cadastre refuses whole-country requests and points to JGP.
+(https://ipi.eprostor.gov.si/jgp/). How the files are asked for is in ``jgp.py``. The WFS of the same cadastre refuses whole-country requests and points to JGP.
 
 A file is kept under the date in its name: ``raw/gurs_kgi/files/roads_<yyyymmdd>.zip``. A file
 of that date on disk is not fetched again, so nothing on disk is overwritten. The zip holds a
@@ -20,9 +18,9 @@ The importer (``soca_fm.infra.roads``) reads the newest.
 from __future__ import annotations
 
 import logging
-import re
 
-from .common import get_session, save_raw, source_dir
+from . import jgp
+from .common import get_session
 from .contract import Alias, Connector, Options, Product
 
 NAME = "gurs_kgi"
@@ -46,10 +44,10 @@ PROVENANCE = dict(
     checked="2026-12-20",
 )
 
-API = "https://ipi.eprostor.gov.si/jgp-service-api/display-views/groups/301/composite-products/"
+API = jgp.api(301)  # group "Graphical and attribute data on public infrastructure"
 PRODUCTS = {"roads": 221}  # JGP's display id of the composite product "Ceste za območje Slovenije"
-FILTER = {"filterParam": "DRZAVA", "filterValue": "1"}  # the whole country
-_DATE = re.compile(r"_(\d{8})\.zip$")
+FILTER = jgp.FILTER
+file_name = jgp.file_name
 log = logging.getLogger(__name__)
 
 SPEC = Connector(
@@ -65,23 +63,6 @@ SPEC = Connector(
 )
 
 
-def file_name(layer: str, published: str) -> str:
-    return f"{layer}_{published}.zip"
-
-
-def prepared(sess, layer: str) -> tuple[str, int | None]:
-    """(the date in the name of the file GURS has prepared, its size in bytes)."""
-    r = sess.get(API + f"{PRODUCTS[layer]}/result", params=FILTER, timeout=120)
-    r.raise_for_status()
-    js = r.json()
-    name = str((js.get("file") or {}).get("name") or "")
-    m = _DATE.search(name)
-    if js.get("statusText") != "OK" or not m:
-        raise RuntimeError(f"[{NAME}] {layer}: no prepared file ({js.get('statusText')!r}, {name!r})")
-    size = js.get("fileSize")
-    return m.group(1), int(size) if size else None
-
-
 def run(product: str, opts: Options) -> list[str]:
     """Download the layers whose prepared file is not on disk. Returns the file names written (in
     a dry run: the layers that would be asked for)."""
@@ -92,23 +73,5 @@ def run(product: str, opts: Options) -> list[str]:
     if opts.dry_run:
         return layers
     sess = get_session()
-    folder = source_dir(NAME) / "files"
-    written: list[str] = []
-    for layer in layers:
-        published, size = prepared(sess, layer)
-        name = file_name(layer, published)
-        if (folder / name).exists():
-            log.info("[%s] %s: %s is on disk already", NAME, layer, name)
-            continue
-        r = sess.get(API + f"{PRODUCTS[layer]}/file", params=FILTER, timeout=120)
-        r.raise_for_status()
-        url = r.json()["url"]
-        with sess.get(url, stream=True, timeout=900) as f:
-            f.raise_for_status()
-            data = b"".join(f.iter_content(1 << 20))  # about 100 MB: it fits in memory
-        if size is not None and size != len(data):
-            raise RuntimeError(f"[{NAME}] {layer}: {len(data)} bytes read, {size} announced")
-        save_raw(data, NAME, name)
-        log.info("[%s] %s: %s, %.1f MB", NAME, layer, name, len(data) / 1e6)
-        written.append(name)
-    return written
+    written = [jgp.fetch(sess, NAME, f"{API}{PRODUCTS[layer]}/", layer) for layer in layers]
+    return [x for x in written if x]
