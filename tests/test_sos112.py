@@ -110,3 +110,13 @@ def test_every_series_has_its_own_name():
     for keys in (SITE_KEYS, NAME_KEYS):                    # per place in the sensor view, per row in the catalogue
         names = [(first(m, keys), semantics.lookup("sos112", m)["long_name"]) for m in meta.values()]
         assert len(set(names)) == len(names)
+
+
+def test_aggregate_leaves_the_module_tables_alone():
+    before = dict(s.GROUPS), dict(s.TYPES)
+    df, meta = s.aggregate([row("2025-01-01T10:00:00", group=770000, sub=770100)], 2025, dt.date(2025, 1, 1), REG)
+    assert (dict(s.GROUPS), dict(s.TYPES)) == before and 770000 not in s.GROUPS
+    assert "spin:si:x:incidents" in set(df.series_id)              # the unknown group, named from the rows
+    df, _ = s.aggregate([row("2025-01-01T10:00:00", group=770000, sub=770100)], 2025, dt.date(2025, 1, 1), REG,
+                        groups={770000: ("mine", "Mine")}, types={})
+    assert "spin:si:mine:incidents" in set(df.series_id)

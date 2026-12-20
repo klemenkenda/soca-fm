@@ -146,8 +146,12 @@ def _counts(keys: pd.Series, when: pd.Series, index: pd.DatetimeIndex, cols, wei
     return g.reindex(index=index, columns=cols).fillna(0.0)
 
 
-def aggregate(rows: list[dict], year: int, last_day: dt.date, regions: list[dict]) -> tuple[pd.DataFrame, dict]:
-    """Rows of one year -> (tidy frame, series metadata), local days up to ``last_day``."""
+def aggregate(rows: list[dict], year: int, last_day: dt.date, regions: list[dict],
+              groups: dict | None = None, types: dict | None = None) -> tuple[pd.DataFrame, dict]:
+    """Rows of one year -> (tidy frame, series metadata), local days up to ``last_day``.
+    ``groups`` and ``types``: code -> (slug, name), by default the tables of this module. A code they
+    lack gets the name found in the rows, in a copy: the tables themselves are not changed."""
+    group_of, type_of = dict(GROUPS if groups is None else groups), dict(TYPES if types is None else types)
     last = min(last_day, dt.date(year, 12, 31))
     first = dt.date(year, 1, 1)
     if last < first:
@@ -161,18 +165,18 @@ def aggregate(rows: list[dict], year: int, last_day: dt.date, regions: list[dict
     df["day"] = t.dt.floor("D")
     df["hour"] = _utc(df["nastanekCas"]).dt.floor("h")
     for code, name in df.drop_duplicates("dogodekSkupinaId").set_index("dogodekSkupinaId")["dogodekSkupinaNaziv"].items():
-        GROUPS.setdefault(code, (_slug(name), name))
+        group_of.setdefault(code, (_slug(name), name))
     for code, name in df.drop_duplicates("dogodekPodskupinaId").set_index("dogodekPodskupinaId")["dogodekPodskupinaNaziv"].items():
-        TYPES.setdefault(code, (_slug(name), name))
-    df["group"] = df["dogodekSkupinaId"].map(lambda c: GROUPS[c][0])
-    df["type"] = df["dogodekPodskupinaId"].map(lambda c: TYPES[c][0])
+        type_of.setdefault(code, (_slug(name), name))
+    df["group"] = df["dogodekSkupinaId"].map(lambda c: group_of[c][0])
+    df["type"] = df["dogodekPodskupinaId"].map(lambda c: type_of[c][0])
     inc = df.drop_duplicates(["nastanekCas", "dogodekId", "obcinaMID"])
     days = pd.date_range(first, last, freq="D")
     a, b = (timeutil.local_to_utc(pd.Timestamp(d), ambiguous="first") for d in (first, last + dt.timedelta(days=1)))
     hours = pd.date_range(a, b, freq="h", inclusive="left")
     single = {80000, 90000, 0, -1}                       # groups with one type only: the group series is enough
-    groups = {s: n for s, n in GROUPS.values()}
-    types = {s: n for c, (s, n) in TYPES.items() if c > 1 and c // 10000 * 10000 not in single}
+    groups = {s: n for s, n in group_of.values()}
+    types = {s: n for c, (s, n) in type_of.items() if c > 1 and c // 10000 * 10000 not in single}
     out, meta = [], {}
 
     def add(table: pd.DataFrame, sid, variable, unit, freq, **info):
