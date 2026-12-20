@@ -38,7 +38,7 @@ On sentinel only reading (which codes the registry and the 112 events carry). Th
 - `soca_fm.dashboard` serves `web/dist` at `/` on ports 443 and 80. Kept: redirect to HTTPS, certificate renewal, `/api/v1` passed on to the API, `/tiles/`, `/api/jobs` and `/api/alerts` in their public form (atena and the supervisor ask them).
 - Removed: `dashboard/static` (four pages), their endpoints, the inventory scan, the series store, profiles, the sensor index, heatmaps, the operators' token; 11 modules and the tests of them. Port 8443, `--app-port` and `/to-app` of the entry below are gone before they were used on a machine.
 - Not shown any more for now: sensor map, heatmaps, "still to download", growth chart.
-- On sentinel: see the entry of the deployment below, when it is made.
+- On sentinel, 21:20: `main` pulled to `11d46b8`, `web/` built there (`npm ci`, `npm run build`), `jobs restart dashboard`. Checked afterwards: the process listens on 80 and 443 only; `/` and `/catalogue` give the application, `/api/v1/sources` answers through it, `/api/jobs` and `/api/alerts` answer the machines, `/api/status` is 404. Between the pull and the restart (about two minutes) the old process had lost its page files. Nothing under `data\dashboard` was deleted.
 
 ## 2026-12-20: Plan 15 step B: catalogue, entity panel, operations; the application on port 8443 (code only)
 
