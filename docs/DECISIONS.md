@@ -623,3 +623,11 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 **Moved out of plan 17 (owner, 2026-12-20).** What concerns production waits until there is one: the readings by the owner and the data-protection officer, the review from outside, the edge, the host and the backups are now plan 18 part G.
 
 **Not decided here.** Retention of the audit log (two years proposed).
+
+## D-040: The old web site passes `/api/v1` on to the API until there is an edge (2026-12-20)
+
+**Context.** The owner wants to log in on sentinel now. Logging in needs the API under the site's HTTPS address, and ports 80 and 443 there belong to the old dashboard process; Caddy (plan 18) is not installed.
+
+**Decision.** The dashboard's server forwards every request under `/api/v1` to the API on the loopback address (`SOCA_FM_API_UPSTREAM`), with the visitor's true address in `X-Forwarded-For` and any such header of the visitor's dropped. The API is the supervisor's job `api`. Request bodies over 1 MiB are refused; answers are passed back whole, headers and cookies unchanged.
+
+**Consequences.** The whole API is public from the moment the setting is there, not only the login: anonymous callers get public data, the rest is behind grants (plan 17). The limits per address are the API's own. One Python thread of the site is held per API request. Emptying the setting closes it again without a restart. Caddy replaces the forwarder with plan 18; the code is then removed.

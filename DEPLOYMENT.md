@@ -289,7 +289,7 @@ People log in with Google or GitHub, by invitation only (D-033, plan 17). There 
 Once per installation:
 
 1. `alembic upgrade head` (revision 0009: identities, invitations, sessions, grants; 0011: the second factor).
-2. Register an OAuth client at each provider. The address to return to is `<SOCA_FM_SITE_URL>/api/v1/auth/callback/google` and `.../github`, exactly. Put the four values into `configs\secrets.env` (§7). A provider without both values is off and its button is not shown.
+2. Register an OAuth client at each provider that is wanted (GitHub only for now; Google is off until it has a client). The address to return to is `<SOCA_FM_SITE_URL>/api/v1/auth/callback/google` and `.../github`, exactly. Put the four values into `configs\secrets.env` (§7). A provider without both values is off and its button is not shown.
 3. `python -m soca_fm.auth bootstrap-admin --github <user name>`: writes the first admin by GitHub's permanent number for that name. It refuses when an admin exists.
 
 | To | Run |
@@ -314,12 +314,13 @@ Once per installation:
 
 ### 3.11 API
 
-The HTTP interface `/api/v1` (plan 08, D-034; `docs/API.md` for callers). **Not running anywhere yet**: it needs the registry and the observations in the database (plans 05 and 06 deployed) and Caddy in front, and it has no service entry until then.
+The HTTP interface `/api/v1` (plan 08, D-034; `docs/API.md` for callers). It is the supervisor's job `api`, listening on `127.0.0.1:8001`. Until Caddy stands in front (plan 18), the web site of §3.5 passes `https://<site>/api/v1/...` on to it when `SOCA_FM_API_UPSTREAM=127.0.0.1:8001` is set in `configs\secrets.env`, and says whose request it is; without that setting the site answers 404 there and the API is reachable from the machine itself only.
 
 | To | Run |
 |---|---|
 | Install what it needs | `uv pip install --python .venv\Scripts\python.exe -e ".[api,db,lake]"` |
-| Serve on this machine only | `python -m soca_fm.api --port 8001` (two worker processes; `--workers 1` for one) |
+| Serve on this machine only | `python -m soca_fm.api --port 8001` (two worker processes; `--workers 1` for one). On sentinel the job `api` does this: `jobs restart api` after a change of `src/soca_fm/api/`, `auth/` or `store/queries/` |
+| Open or close it to the internet | set or empty `SOCA_FM_API_UPSTREAM` in `configs\secrets.env`, no restart is needed: the site reads the setting when the file changes |
 | See that it is up, and how far behind the loader is | `curl http://127.0.0.1:8001/api/v1/health`, `.../api/v1/ready` |
 | Read the reference | `http://127.0.0.1:8001/api/v1/docs` |
 | Regenerate the committed OpenAPI document after a change | `python -m soca_fm.api openapi --write` |

@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: The API behind the site's address (code; deployment noted below when done)
+
+- The old web site forwards `/api/v1/*` to the API on the same machine when `SOCA_FM_API_UPSTREAM` is set (D-040); new supervisor job `api` (`soca_fm.api --port 8001`).
+- **To deploy on sentinel, in this order:** install the packages with the extra `api` (and `defusedxml`); `alembic upgrade head` (0011); pull (the supervisor then starts `api`); `jobs restart dashboard`; set `SOCA_FM_API_UPSTREAM=127.0.0.1:8001`; `python -m soca_fm.auth bootstrap-admin --github <user name>`.
+
 ## 2026-12-20: Plan 17 part 2 (code only; nothing is deployed)
 
 Nothing was read or changed on sentinel or atena.

@@ -48,6 +48,9 @@ SYSTEM = [
             group="system", timeout=600, late=2880),
     Service("lake", "soca_fm.store.lake build --if-needed", 360, title="Research corpora as sorted Parquet",
             group="system", timeout=720, late=2880),
+    # the API (plan 08), on the loopback address; the web site passes /api/v1 on to it (SOCA_FM_API_UPSTREAM)
+    Service("api", "soca_fm.api --port 8001", 1440, kind="loop", title="API of the digital twin (/api/v1)",
+            group="system"),
     Service("backup", "soca_fm.jobs.backup", 1440, title="Backup of data and settings", group="system",
             timeout=600, late=2880),
 ]
