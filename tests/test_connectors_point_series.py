@@ -134,10 +134,13 @@ def test_modis_partial_file_goes_when_the_complete_one_is_written(monkeypatch, t
             raise x
         return x
     monkeypatch.setattr(modis_ornl, "subset", subset)
-    c = Chunk("MOD13Q1_a", item=(PTS[0], "MOD13Q1"))
-    assert modis_ornl._one(c, 2000, None) is None                      # the second block failed
+    monkeypatch.setattr(common, "PROVENANCE_DIR", tmp_path / "_prov")
+    monkeypatch.setattr(modis_ornl, "plan", lambda product, opts: [Chunk("MOD13Q1_a", item=(PTS[0], "MOD13Q1"))])
+    opts = default_options(modis_ornl.SPEC)
+    with pytest.raises(RuntimeError, match="nothing was written"):     # the second block failed
+        modis_ornl.run("points", opts)
     partial = common.out_path("modis_ornl", "MOD13Q1_a_partial")
     assert partial.exists() and not common.already_done("modis_ornl", "MOD13Q1_a")
     answers[:] = [ok]
-    assert modis_ornl._one(c, 2000, None) is True
+    assert modis_ornl.run("points", opts) == ["MOD13Q1_a"]
     assert common.already_done("modis_ornl", "MOD13Q1_a") and not partial.exists()

@@ -16,7 +16,7 @@ import pandas as pd
 
 from . import chunks as chunklib
 from .chunks import Chunk
-from .common import RateLimiter, get_session, mark_empty, save_frame, write_series_meta
+from .common import RateLimiter, get_session, save_frame, write_series_meta
 from .contract import Alias, Connector, Opt, Options, Product
 from .geo import resolve_points
 from .http import fetch
@@ -113,42 +113,39 @@ def plan(product: str, opts: Options) -> list[Chunk]:
 
 
 def run(product: str, opts: Options) -> list[str]:
-    from concurrent.futures import ThreadPoolExecutor
-
-    left = chunklib.todo(NAME, plan(product, opts), force=opts.force)
-    if opts.dry_run:
-        return [c.name for c in left]
     lim = RateLimiter(0.5)
     from_year = opts.start.year if opts.start else FROM_YEAR
-    with ThreadPoolExecutor(max_workers=opts.get("workers", 3)) as ex:  # ORNL is slow (~5 s/request), not strict
-        results = list(ex.map(lambda c: _safe(c, from_year, lim), left))
-    written = [c.name for c, ok in zip(left, results) if ok]
-    failed = sum(1 for ok in results if ok is None)
-    if failed and not written:
-        raise RuntimeError(f"[{NAME}] {failed} chunk(s) failed and nothing was written")
-    if failed:
-        log.warning("[%s] %d chunk(s) failed, %d written", NAME, failed, len(written))
-    return written
+    found: dict[str, dict] = {}
+
+    def fetch_one(c: Chunk):
+        df, found[c.name] = _one(c, from_year, lim)
+        return df
+
+    def after(c: Chunk, df) -> None:
+        pt, product_ = c.item
+        chunklib.remove_replaced(NAME, c.name, c.name + "_partial")      # the file of an earlier, failed try
+        write_series_meta(NAME, [
+            SeriesMeta(sid, domain=DOMAIN, station_id=pt.id, station_name=pt.name, lat=pt.lat, lon=pt.lon,
+                       variable=sid.split(":")[-1], unit=m["unit"], time_source="feed",
+                       aliases={"point_id": "station_id", "point_name": "station_name", "band": "variable"},
+                       extra={"product": product_, "raw_integer": True, "scale": m["scale"]})
+            for sid, m in found.pop(c.name).items()])
+
+    # ORNL is slow (~5 s/request), not strict: a few points at a time
+    return chunklib.run_chunks(NAME, plan(product, opts), fetch_one, opts, after=after, workers=opts.get("workers", 3))
 
 
-def _safe(c: Chunk, from_year: int, lim) -> bool | None:
-    try:
-        return _one(c, from_year, lim)
-    except Exception as e:          # one chunk must not end the others; the error is counted
-        log.error("[%s] %s failed: %s: %s", NAME, c.name, type(e).__name__, e)
-        return None
+class Incomplete(RuntimeError):
+    """Some requests of a chunk failed: what came is kept as ``<name>_partial`` and the chunk is asked again."""
 
 
-def _one(c: Chunk, from_year: int, lim) -> bool | None:
-    """True: stored; False: nothing there (marked empty); None: failed (logged)."""
+def _one(c: Chunk, from_year: int, lim) -> tuple[pd.DataFrame, dict]:
+    """The values of one product at one point, and what its bands say about themselves. An empty
+    frame: nothing there (the runner marks the chunk). Raises when a request failed."""
     pt, product = c.item
     sess = get_session()
-    try:
-        all_dates = [d for d in dates(sess, product, pt.lat, pt.lon, lim) if int(d[1:5]) >= from_year]
-    except Exception as e:
-        log.error("%s %s: dates failed (%s) — skipping, re-run to resume", product, pt.id, e)
-        return None
-    rows, meta, failed = [], {}, False
+    all_dates = [d for d in dates(sess, product, pt.lat, pt.lon, lim) if int(d[1:5]) >= from_year]
+    rows, meta, failed = [], {}, 0
     for band in DEFAULT.get(product, []):
         for i in range(0, len(all_dates), 10):
             part = all_dates[i:i + 10]
@@ -156,25 +153,14 @@ def _one(c: Chunk, from_year: int, lim) -> bool | None:
                 js = subset(sess, product, band, pt.lat, pt.lon, part[0], part[-1], lim)
             except Exception as e:
                 log.error("%s %s %s %s: %s", product, pt.id, band, part[0], e)
-                failed = True
+                failed += 1
                 continue
             sid = f"modis:{product}:{pt.id}:{band}"
             meta[sid] = {"scale": js.get("scale"), "unit": js.get("units")}
             for s in js.get("subset", []):
                 rows.append((sid, s["calendar_date"], s["data"][0] if s["data"] else None))
     df = pd.DataFrame(rows, columns=["series_id", "timestamp", "value"])
-    if failed:  # save under a partial name so a re-run retries the full set
+    if failed:  # kept under a partial name; the next run asks for the full set
         save_frame(df, NAME, c.name + "_partial")
-        return None
-    if df.empty:
-        mark_empty(NAME, c.name)
-        return False
-    save_frame(df, NAME, c.name)
-    chunklib.remove_replaced(NAME, c.name, c.name + "_partial")      # the file of an earlier, failed try
-    write_series_meta(NAME, [
-        SeriesMeta(sid, domain=DOMAIN, station_id=pt.id, station_name=pt.name, lat=pt.lat, lon=pt.lon,
-                   variable=sid.split(":")[-1], unit=m["unit"], time_source="feed",
-                   aliases={"point_id": "station_id", "point_name": "station_name", "band": "variable"},
-                   extra={"product": product, "raw_integer": True, "scale": m["scale"]})
-        for sid, m in meta.items()])
-    return True
+        raise Incomplete(f"{failed} request(s) failed; kept as {c.name}_partial")
+    return df, meta

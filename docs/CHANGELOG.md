@@ -38,6 +38,14 @@ Nothing was changed on sentinel or atena. The pages were looked at on a laptop w
 - The old pages are not moved onto `/api/v1`; the old site is retired with plan 15 (D-046). Plan 08 loses steps 11 to 13 and one acceptance check; Caddy stays.
 - Plan 08 records the first latency run on sentinel with the loaded data: every budget held.
 
+## 2026-12-20: Plan 09, second pass over the connectors the audit named (code only; nothing restarted)
+
+- `chunks.run_chunks` can fetch several chunks at a time (`workers=`) and knows the answer `SKIPPED` (not now: nothing stored, nothing marked, no failure).
+- `modis_ornl`, `ecmwf_opendata`, `static_layers` and the bicycle files of `traffic` run through it; `radioaktivnost` lets it mark the empty years.
+- Changed behaviour: a `modis_ornl` point or an `ecmwf_opendata` run with failed requests is still kept as `_partial` and asked again, but now counts as failed, so a run in which nothing complete was written ends non-zero. `static_layers` marks a file the provider does not have (404) as empty and does not ask again; `--force` asks for everything.
+- Metadata: `ecmwf_opendata` writes series records (it wrote none); `traffic` (`pldp`, `bikes`) and `nap` write through `SeriesMeta`, old names kept. For `nap` this takes effect at its next restart; no restart was made for it.
+- What is left is a list of eight cases in `plan/09-connector-contract.md`, part D, for the owner to decide one by one.
+
 ## 2026-12-20: atena on the current code (20:04 to 20:20)
 
 - Before: the pollers of sentinel (new code since 17:00) were compared with atena (old code) over three hours; they agree (`plan/09-connector-contract.md`, "Compared with atena").

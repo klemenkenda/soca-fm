@@ -117,5 +117,34 @@ def test_static_layers_dry_run_and_download(raw, monkeypatch):
     assert static_layers.run("layers", opts) == [f"nuts/NUTS_RG_01M_2021_4326_LEVL_{i}.geojson" for i in range(4)]
     assert not (raw / "static" / "files").exists()
     assert run(static_layers, ["--layers", "nuts"]) == ["nuts/NUTS_RG_01M_2021_4326_LEVL_0.geojson"]
+    # the three files the provider did not have are marked, so the next run asks for nothing
+    assert len(list((raw / "static" / "_empty").iterdir())) == 3
+    _, opts = cli.parse_command(static_layers, ["--layers", "nuts", "--dry-run"])
+    assert static_layers.run("layers", opts) == []
     with pytest.raises(SystemExit):
         run(static_layers, ["--layers", "nope"])
+
+
+def test_bicycle_files_go_through_the_runner_and_describe_their_series(raw, monkeypatch):
+    """One table per CSV of the catalogue; a table on disk is not fetched again; records carry the fixed names."""
+    from soca_fm.ingest import traffic_si
+
+    csv = "Stevna mesta kolesarjev\nDatum;1001 Nova Gorica;1002 Solkan\n01.06.2024;120;80\n02.06.2024;130;\n"
+    asked = []
+
+    def handler(url, **kw):
+        asked.append(url)
+        if "package_show" in url:
+            return Resp(js={"result": {"resources": [{"format": "CSV", "url": "https://x/kolesarji_2024.csv"},
+                                                     {"format": "PDF", "url": "https://x/opis.pdf"}]}})
+        return Resp(content=csv.encode("utf-8"))
+    fake_session(monkeypatch, traffic_si, handler)
+    assert run(traffic_si, ["--what", "bikes"]) == ["bikes_kolesarji_2024"]
+    df = pd.read_parquet(raw / "traffic" / "bikes_kolesarji_2024.parquet")
+    assert sorted(df.series_id.unique()) == ["drsi:bikes:1001:daily", "drsi:bikes:1002:daily"]
+    recs = {r["series_id"]: r for r in map(json.loads, (raw / "traffic" / "series.jsonl").read_text("utf-8").splitlines())}
+    r = recs["drsi:bikes:1001:daily"]
+    assert (r["station_id"], r["station_name"], r["site"], r["site_name"], r["unit"], r["period"], r["freq"]) == (
+        "1001", "Nova Gorica", "1001", "Nova Gorica", "bicycles/day", "1 day", "1D")
+    n = len(asked)
+    assert run(traffic_si, ["--what", "bikes"]) == [] and len(asked) == n + 1      # only the catalogue is asked

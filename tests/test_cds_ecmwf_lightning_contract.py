@@ -1,5 +1,6 @@
 """Behaviour of the migrated copernicus_cds, ecmwf_opendata and lightning beyond tests/test_contract.py."""
 import datetime as dt
+import json
 import os
 import time
 
@@ -105,7 +106,8 @@ def test_lightning_arguments_and_plan():
 
 def test_ecmwf_partial_file_goes_when_the_run_is_complete(raw, monkeypatch):
     """A run with failed steps is stored as ``_partial`` and asked again; the complete file replaces it."""
-    _, opts = cli.parse_command(E, ["--start", "2026-12-19", "--end", "2026-12-19", "--hours", "0"])
+    _, opts = cli.parse_command(E, ["--start", "2026-12-19", "--end", "2026-12-19", "--hours", "0",
+                                     "--params", "2t", "--steps", "0,3", "--workers", "1"])
     monkeypatch.setattr(E, "_session", lambda: None)
     monkeypatch.setattr(E, "detect_model_path", lambda *a: "ifs/0p25")
     index = type("R", (), {"status_code": 200, "text": "", "raise_for_status": lambda self: None})()
@@ -123,12 +125,15 @@ def test_ecmwf_partial_file_goes_when_the_run_is_complete(raw, monkeypatch):
             raise RuntimeError("dropped")
         return b""
     monkeypatch.setattr(E, "fetch_fields", fields)
-    day = dt.date(2026, 12, 19)
-    assert E.process_run(day, 0, opts, {"2t"}, [0, 3], None) == "run_2026121900_partial"
+    with pytest.raises(RuntimeError, match="nothing was written"):     # one step failed
+        E.run("runs", opts)
     partial = common.out_path(E.NAME, "run_2026121900_partial")
     assert partial.exists() and not common.already_done(E.NAME, "run_2026121900")
-    assert E.process_run(day, 0, opts, {"2t"}, [0, 3], None) == "run_2026121900"
+    assert E.run("runs", opts) == ["run_2026121900"]
     assert common.already_done(E.NAME, "run_2026121900") and not partial.exists()
+    recs = [json.loads(x) for x in (common.source_dir(E.NAME) / "series.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [(r["series_id"], r["variable"], r["unit"], r["lat"], r["lon"]) for r in recs] == [
+        ("ecmwf:46.00_14.50:2t", "2t", "K", 46.0, 14.5)]
 
 
 def test_cds_gridded_files_on_disk_count_as_done(raw):
