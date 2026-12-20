@@ -267,7 +267,7 @@ def test_nib_buoy_parse_local_time_and_flags():
     assert wd.index[0] == pd.Timestamp("2024-01-15 11:00", tz="UTC")
     assert wd.index[1] == pd.Timestamp("2024-07-15 10:00", tz="UTC")
     assert wd["quality_flag"].tolist() == [None, "suspect", None]   # 655.35 sentinel
-    assert {m["unit"] for m in meta if m["variable"].startswith("current")} == {"cm/s"}
+    assert {m.unit for m in meta if m.variable.startswith("current")} == {"cm/s"}
 
 
 def test_nib_buoy_drops_ambiguous_autumn_hour():
@@ -346,9 +346,9 @@ def test_arso_meteo_failed_chunk_not_saved_or_marked_empty(tmp_path, monkeypatch
                            "value": [1.0]})
         return {"params": {}}, df
     monkeypatch.setattr(am, "fetch", fake_fetch)
-    p = argparse.ArgumentParser()
-    am.add_arguments(p)
-    am.run(p.parse_args(["--dataset", "halfhourly", "--start", "2019-01-01", "--end", "2020-12-31", "--pause", "0"]))
+    (product,), opts = cli.parse_command(am, ["--dataset", "halfhourly", "--start", "2019-01-01", "--end",
+                                              "2020-12-31", "--pause", "0"])
+    assert am.run(product, opts) == ["halfhourly_1_2020"]
     assert not common.already_done("arso_meteo", "halfhourly_1_2019")     # failed chunk: retried next run
     assert common.already_done("arso_meteo", "halfhourly_1_2020")
     assert not (tmp_path / "arso_meteo" / "_empty" / "halfhourly_1_2019").exists()
