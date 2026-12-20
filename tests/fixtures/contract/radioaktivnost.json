@@ -1,0 +1,7 @@
+{
+  "commands": [
+    "radioaktivnost",
+    "radioaktivnost --latest"
+  ],
+  "skip": "the archive is one file per station and year; the stations are known only from the site's map (or from series.jsonl of the last run), so the names cannot be planned from nothing. tests/test_radioaktivnost.py plans them from the station numbers in the listing."
+}
