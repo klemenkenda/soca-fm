@@ -33,6 +33,7 @@ class Me(Model):
     via: str = Field(description="`anonymous`, `session` or `token`.", examples=["session"])
     scopes: list[str] = Field(examples=[["read", "read:restricted"]])
     sees_everything: bool = Field(description="True for an admin.")
+    may_download: bool = Field(False, description="May download values in bulk as Parquet (`/download`).")
     pending_role: Role | None = Field(
         None, description="The role this session gets once the second factor is given at `/auth/second-factor`."
     )

@@ -916,3 +916,16 @@ They say three things. For rivers the stronger naive forecast is persistence, no
 3. The ECMWF runs were loaded the same night, after this part was written. Covariates, the nearest-point selection and the leak test with the `oracle` label are therefore the next step, no longer blocked.
 4. Whether the forecasts run straight from the scheduler (a job every few minutes that issues what is due) or through the `job` queue as PLAN.md §3.2 says. The first is less machinery while a cycle takes seconds on the CPU; the queue earns its place when the GPU is shared.
 
+
+## D-058: The catalogue as a graph, and Parquet downloads for people of IJS (2026-12-20)
+
+**Context.** The owner asked for the catalogue to work as the old one did: from a theme to a source with pictures on the way. They also asked that IJS users may download the data as Parquet, with a group made if needed. The old catalogue read files on disk and went with the old site (D-050).
+
+**Decision.**
+
+- **`GET /api/v1/catalogue`** counts the series the caller sees by domain, quantity and source: a few hundred rows, made in well under a second from the registry. With `source`, it also lists that source's variables with their series, values and time span, at most 200. `q` searches the key, the provider's variable, the quantity's names and the place's name. `/series` accepts the same search and the filters `domain` and `variable`.
+- **The page:** a graph of columns (field → quantity → source → variable) with bands for the paths the series take, counts on every node, and the choices in the address. Below it are the matching series, and while nothing is chosen, all sources with licence and coverage. A source's page shows its variables over time.
+- **Who may download:** a person whose account has the institution `IJS` (or `JSI`), and every admin. No new group: the institution is already on every account, and grants by institution already exist (D-033). The list is `DOWNLOAD_ORGS` in `auth/access.py`. `/auth/me` says `may_download`.
+- **`GET /api/v1/download`** writes the selected series (by the same filters, or by ids) as one Parquet file: `series_id`, `key`, `ts` (UTC), `value`, zstd. Flagged values are left out. The file's metadata holds the units and the attribution. It is limited to 5,000 series and 100 million values (by the registry's counts). It reads 200 series at a time into a spooled file. Only what the caller sees is in it. `pyarrow` becomes a dependency of the base install.
+
+**Consequences.** A large download holds one API worker while it is written. The limits keep that to minutes; a queue of exports is for later, if people need more. The value profiles of the old catalogue (histograms per source) are not back yet. They stay with plan 16.

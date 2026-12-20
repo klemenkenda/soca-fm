@@ -98,8 +98,10 @@ export function useSource(name: string) {
   });
 }
 
-/** Series of a source or by part of the key, a page at a time. */
-export function useSeriesList(filter: { source?: string; q?: string }, enabled = true) {
+export type SeriesFilter = { source?: string; q?: string; domain?: string; quantity?: string; variable?: string };
+
+/** Series by source, domain, quantity, variable or words, a page at a time. */
+export function useSeriesList(filter: SeriesFilter, enabled = true) {
   return useInfiniteQuery({
     queryKey: ['series', filter],
     queryFn: ({ pageParam }) =>
@@ -109,6 +111,30 @@ export function useSeriesList(filter: { source?: string; q?: string }, enabled =
     enabled,
     staleTime: 300_000,
   });
+}
+
+export type Catalogue = Schemas['Catalogue'];
+export type CatalogueGroup = Schemas['CatalogueGroup'];
+export type CatalogueVariable = Schemas['CatalogueVariable'];
+
+/** The catalogue's paths (domain, quantity, source) and, for a source, its variables. */
+export function useCatalogue(filter: { q?: string; source?: string; quantity?: string }) {
+  return useQuery({
+    queryKey: ['catalogue', filter],
+    queryFn: () => unwrap(api.GET('/api/v1/catalogue', { params: { query: filter } })),
+    staleTime: 300_000,
+    placeholderData: (before) => before, // the graph stays while the next selection loads
+  });
+}
+
+/** The address of a Parquet download of what a filter selects (for those who may download). */
+export function downloadUrl(filter: SeriesFilter & { series?: number[] }): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filter)) {
+    if (Array.isArray(value)) value.forEach((v) => params.append(key, String(v)));
+    else if (value) params.set(key, value);
+  }
+  return `/api/v1/download?${params.toString()}`;
 }
 
 export function useEntitySearch(q: string, lang: string) {

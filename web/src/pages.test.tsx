@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import en from './i18n/locales/en.json';
@@ -31,26 +31,56 @@ const BASE = {
   'GET /api/v1/quantities': { body: { items: [{ code: 'discharge', name: 'Discharge', unit: 'm3/s' }] } },
 };
 
-test('the catalogue lists the sources; a search finds places and series', async () => {
-  stubApi({
+const GROUPS = [
+  { domain: 'hydro', quantity: 'discharge', source: 'arso_hydro', n_series: 300, n_obs: 4_000_000 },
+  { domain: 'hydro', quantity: 'water_level', source: 'arso_hydro', n_series: 200, n_obs: 1_000_000 },
+  { domain: 'meteo', quantity: 'air_temperature', source: 'arso_live', n_series: 40, n_obs: 90_000 },
+];
+
+test('the catalogue goes from a field to a source; a search finds places and series', async () => {
+  const calls = stubApi({
     ...BASE,
     'GET /api/v1/sources': { body: { items: [SOURCE] } },
+    'GET /api/v1/catalogue': { body: { groups: GROUPS } },
     'GET /api/v1/entities': { body: { items: [{ entity_id: 1049, type: 'monitoring_station', name: 'Bača pri Modreju', geom_quality: 'exact' }], attribution: [] } },
     'GET /api/v1/series': { body: { items: [SERIES], next: null, attribution: [CREDIT] } },
   });
   const { router } = await renderApp('/catalogue');
+  // all sources, with licence and coverage, while nothing is chosen
   expect(await screen.findByRole('link', { name: 'ARSO rivers' })).toHaveAttribute('href', '/catalogue/sources/arso_hydro');
   expect(screen.getByText('1 Jan 1940 – 31 Dec 2024')).toBeInTheDocument();
-  expect(screen.getByText('water')).toBeInTheDocument();
+  // the graph: a field leads on to its quantities and sources, counted
+  const fields = within(await screen.findByRole('group', { name: 'Field' }));
+  const water = fields.getByRole('button', { name: /water/ });
+  expect(water).toHaveTextContent('500');
+  await userEvent.click(water);
+  expect(router.state.location.search).toBe('?domain=hydro');
+  expect(water).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: /Field water/ })).toBeInTheDocument(); // the choice as a chip
+  expect(await screen.findByRole('link', { name: 'Discharge' })).toHaveAttribute('href', '/series/2');
+  expect(calls.some((c) => c.url.includes('/api/v1/series?') && c.url.includes('domain=hydro'))).toBe(true);
+  expect(screen.queryByRole('link', { name: /Download Parquet/ })).not.toBeInTheDocument(); // nobody may not
 
   await userEvent.type(screen.getByRole('searchbox'), 'bača');
-  await userEvent.click(screen.getByRole('button', { name: 'Search' }));
-  expect(router.state.location.search).toBe('?q=ba%C4%8Da');
+  await waitFor(() => expect(router.state.location.search).toBe('?domain=hydro&q=ba%C4%8Da'));
   expect(await screen.findByRole('link', { name: 'Bača pri Modreju' })).toHaveAttribute('href', '/entities/1049');
   expect(screen.getByText('monitoring station')).toBeInTheDocument();
-  expect(await screen.findByRole('link', { name: 'Discharge' })).toHaveAttribute('href', '/series/2');
   expect(screen.getByText('m³/s')).toBeInTheDocument();
   expect(screen.getByText(/Vir: ARSO/)).toBeInTheDocument();
+});
+
+test('a person of an institution that may download is offered Parquet of the choice', async () => {
+  stubApi({
+    ...BASE,
+    'GET /api/v1/auth/me': { body: { ...person('viewer'), may_download: true } },
+    'GET /api/v1/sources': { body: { items: [SOURCE] } },
+    'GET /api/v1/catalogue': { body: { groups: GROUPS } },
+    'GET /api/v1/series': { body: { items: [SERIES], next: null, attribution: [CREDIT] } },
+  });
+  await renderApp('/catalogue?quantity=discharge');
+  const link = await screen.findByRole('link', { name: /Download Parquet/ });
+  expect(link).toHaveAttribute('href', '/api/v1/download?quantity=discharge');
+  expect(link).toHaveTextContent(/300 series, 4\s?m values/i); // compact numbers differ a little between ICU versions
 });
 
 test('a source shows its licence and its series, a page at a time', async () => {
@@ -263,9 +293,9 @@ test('an operator sees the jobs and a log, and the loader; the navigation offers
 });
 
 test('nobody is not offered the operations page', async () => {
-  stubApi({ ...BASE, 'GET /api/v1/sources': { body: { items: [] } } });
+  stubApi({ ...BASE, 'GET /api/v1/sources': { body: { items: [] } }, 'GET /api/v1/catalogue': { body: { groups: [] } } });
   await renderApp('/catalogue');
-  await screen.findByText('No data');
+  await screen.findAllByText('No data');
   const nav = within(screen.getByRole('navigation'));
   expect(nav.getByRole('link', { name: 'Catalogue' })).toBeInTheDocument();
   expect(nav.queryByRole('link', { name: 'Operations' })).not.toBeInTheDocument();

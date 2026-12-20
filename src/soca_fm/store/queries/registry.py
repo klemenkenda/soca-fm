@@ -221,6 +221,71 @@ _LATEST_JOINS = """
     LEFT JOIN series_latest l ON l.series_id = s.series_id LEFT JOIN flag f ON f.flag_id = l.flag"""
 
 
+# a word of the search: in the key, the provider's variable, the quantity's names or the place's name
+_MATCH = """(s.key ILIKE %(q)s OR s.variable ILIKE %(q)s OR qn.name_en ILIKE %(q)s OR qn.name_sl ILIKE %(q)s
+     OR EXISTS (SELECT 1 FROM entity e WHERE e.entity_id = s.entity_id AND e.name ILIKE %(q)s))"""
+
+
+def _browse_where(filters: Mapping[str, str | None], q: str | None) -> tuple[list[str], dict[str, Any]]:
+    where: list[str] = []
+    params: dict[str, Any] = {}
+    for column, name in (("so.domain", "domain"), ("so.name", "source")):
+        if filters.get(name) is not None:
+            where.append(f"{column} = %({name})s")
+            params[name] = filters[name]
+    if filters.get("quantity") == "-":
+        where.append("s.quantity_id IS NULL")
+    elif filters.get("quantity") is not None:
+        where.append("qn.code = %(quantity)s")
+        params["quantity"] = filters["quantity"]
+    if q:
+        where.append(_MATCH)
+        params["q"] = like(q)
+    return where, params
+
+
+def catalogue(conn: Conn, access: Access, *, q: str | None = None) -> list[Row]:
+    """The series the caller sees, counted by domain, quantity and source: the paths of the
+    catalogue's graph. A few hundred rows; a series of no quantity counts under ``-``."""
+    more, params = _browse_where({}, q)
+    where = " AND ".join([access.clause("s.access_class", "s.source_id"), *more])
+    return _rows(
+        conn,
+        f"""
+        SELECT so.domain, coalesce(qn.code, '-') AS quantity, so.name AS source,
+               count(*) AS n_series, sum(coalesce(s.n_obs, 0))::bigint AS n_obs
+        FROM series s JOIN source so ON so.source_id = s.source_id
+        LEFT JOIN quantity qn ON qn.quantity_id = s.quantity_id
+        WHERE {where}
+        GROUP BY 1, 2, 3 ORDER BY 1, 2, 3
+        """,
+        params,
+    )
+
+
+def variables(
+    conn: Conn, access: Access, source: str, *, quantity: str | None = None, q: str | None = None, limit: int = 200
+) -> list[Row]:
+    """A source's variables the caller sees, with their series, values and the time they cover;
+    the most series first. The window function counts what ``limit`` leaves out."""
+    more, params = _browse_where({"source": source, "quantity": quantity}, q)
+    where = " AND ".join([access.clause("s.access_class", "s.source_id"), *more])
+    params["limit"] = limit
+    return _rows(
+        conn,
+        f"""
+        SELECT coalesce(s.variable, '-') AS variable, coalesce(qn.code, '-') AS quantity, min(s.unit) AS unit,
+               count(*) AS n_series, sum(coalesce(s.n_obs, 0))::bigint AS n_obs,
+               min(s.first_ts) AS first_ts, max(s.last_ts) AS last_ts, count(*) OVER () AS n_variables
+        FROM series s JOIN source so ON so.source_id = s.source_id
+        LEFT JOIN quantity qn ON qn.quantity_id = s.quantity_id
+        WHERE {where}
+        GROUP BY 1, 2 ORDER BY count(*) DESC, 1 LIMIT %(limit)s
+        """,
+        params,
+    )
+
+
 def series(
     conn: Conn,
     access: Access,
@@ -231,14 +296,27 @@ def series(
     kind: str | None = None,
     official: bool | None = None,
     q: str | None = None,
+    domain: str | None = None,
+    variable: str | None = None,
     after: int = 0,
     limit: int = 100,
     latest: bool = False,
 ) -> list[Row]:
-    """Series by source, quantity, entity, kind and words of their key. ``latest``: with the latest value."""
+    """Series by source, quantity, entity, kind, domain and words of their key, variable, place or
+    quantity. ``latest``: with the latest value. ``quantity="-"``: series of no quantity."""
     where = [access.clause("s.access_class", "s.source_id"), "s.series_id > %(after)s"]
     params: dict[str, Any] = {"after": after, "limit": limit}
-    for column, value in (("so.name", source), ("qn.code", quantity), ("s.entity_id", entity), ("s.kind", kind)):
+    if quantity == "-":
+        where.append("s.quantity_id IS NULL")
+        quantity = None
+    for column, value in (
+        ("so.name", source),
+        ("qn.code", quantity),
+        ("s.entity_id", entity),
+        ("s.kind", kind),
+        ("so.domain", domain),
+        ("s.variable", variable),
+    ):
         if value is not None:
             name = column.split(".")[1] + "_"
             where.append(f"{column} = %({name})s")
@@ -246,7 +324,7 @@ def series(
     if official is not None:
         where.append("s.official" if official else "NOT s.official")
     if q:
-        where.append("s.key ILIKE %(q)s")
+        where.append(_MATCH)
         params["q"] = like(q)
     query = _SERIES.format(more=_LATEST_COLUMNS if latest else "", joins=_LATEST_JOINS if latest else "")
     return _rows(conn, f"{query} WHERE {' AND '.join(where)} ORDER BY s.series_id LIMIT %(limit)s", params)
@@ -282,6 +360,7 @@ def visible_series(conn: Conn, access: Access, series_ids: Sequence[int]) -> lis
 
 __all__ = [
     "RELATED_MAX",
+    "catalogue",
     "entities",
     "entity",
     "like",
@@ -291,5 +370,6 @@ __all__ = [
     "series",
     "series_one",
     "sources",
+    "variables",
     "visible_series",
 ]
