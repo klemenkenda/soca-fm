@@ -82,6 +82,9 @@ class Poller:
     feeds: ClassVar[dict[str, FeedSpec]] = {}
     stamp: str = "%H%M%S"  # of a staged poll's file name (the day is its folder)
     tick: float = 60.0  # longest sleep between two looks at the clock, seconds
+    # when a round starts because a feed is due, a feed due within this many seconds (at most a tenth
+    # of its period) is asked with it: feeds whose last polls lie seconds apart stay one round
+    slack: float = 60.0
     log_feeds: bool = False  # one log line per feed and poll ("[source] feed: n values"), not one per round
 
     # ------------------------------------------------------------------ to be written by the connector
@@ -204,11 +207,19 @@ class Poller:
 
     def poll(self, feeds: Iterable[str], state: dict, *, due_only: bool) -> dict[str, int]:
         """One round over ``feeds``: {feed: values, -1 for a failure}; feeds not due are left out."""
-        stats = {}
-        for feed in feeds:
-            spec = self.feeds[feed]
+        stats, start = {}, time.time()
+
+        def wait(feed: str) -> float:  # seconds until the feed is due (0: now)
             last = state["feeds"].get(feed, {}).get("last")
-            if due_only and last is not None and 0 <= time.time() - last < spec.every.total_seconds():
+            if not due_only or last is None or start < last:
+                return 0.0
+            return max(0.0, last + self.feeds[feed].every.total_seconds() - start)
+
+        feeds = list(feeds)
+        if not any(wait(f) == 0 for f in feeds):
+            return stats  # nothing is due: no feed is asked early, the rate never rises
+        for feed in feeds:
+            if wait(feed) > min(self.slack, self.feeds[feed].every.total_seconds() / 10):
                 continue
             try:
                 stats[feed] = self.poll_feed(feed, state)

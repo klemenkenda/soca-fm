@@ -203,3 +203,35 @@ def test_extra_names_of_a_series_meta_are_not_reported_as_unknown(tmp_path, monk
     assert "outside the fixed set" not in caplog.text
     rec = json.loads((tmp_path / "one" / "series.jsonl").read_text(encoding="utf-8").splitlines()[0])
     assert rec["day"] == "calendar day (CET)" and rec["time_source"] == "feed"
+
+
+def test_feeds_due_seconds_apart_are_one_round(tmp_path, monkeypatch):
+    """Seen on sentinel: the first round of nap took 25 s, so every feed was due at its own second
+    and each later round became a dozen rounds of one feed."""
+    import pandas as pd
+
+    from soca_fm.ingest import common, poller
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    monkeypatch.setattr(common, "PROVENANCE_DIR", tmp_path / "_prov")
+    clock = [1_000_000.0]
+    monkeypatch.setattr(poller.time, "time", lambda: clock[0])
+
+    class Two(poller.Poller):
+        source = "two"
+        feeds = {k: poller.FeedSpec(every=pd.Timedelta(minutes=15), parsed=False) for k in ("a", "b")}
+
+        def fetch(self, feed):
+            clock[0] += 20                       # a slow provider
+            return b"x"
+
+    p, state = Two(), {"feeds": {}}
+    p.now = lambda: pd.Timestamp(clock[0], unit="s", tz="UTC")
+    assert set(p.poll(["a", "b"], state, due_only=True)) == {"a", "b"}
+    apart = state["feeds"]["b"]["last"] - state["feeds"]["a"]["last"]
+    assert apart >= 20
+    clock[0] = state["feeds"]["a"]["last"] + 899
+    assert p.poll(["a", "b"], state, due_only=True) == {}            # a second early: the pause ends when a is due
+    clock[0] = state["feeds"]["a"]["last"] + 900
+    assert set(p.poll(["a", "b"], state, due_only=True)) == {"a", "b"}   # b, due 20 s later, comes along
+    clock[0] += 300
+    assert p.poll(["a", "b"], state, due_only=True) == {}            # and nothing in between
