@@ -46,6 +46,8 @@ All third-party code is bundled (no CDN), so the site works in closed networks a
 
 *State, 2026-12-20 (D-047): the catalogue (8), the entity panel (7) and the operations page (10) are built on what the API serves today. Still open in them: threshold lines, alert state and forecast bands in the entity panel (the API has none yet: plans 11 and 13); the entity panel opens from the catalogue's search, not from a map; names of quantities come in English where the registry has no Slovenian name. The situation page (6) and the alerts page (9) wait for tiles and for plan 11. No old page is deleted yet (11).*
 
+*State, 2026-12-21 (D-062): the overview is the first page (map with layers, the last day's events, a week of events by hour) and the map page of the old site is back on Leaflet.*
+
 *State, 2026-12-20, later at night (D-060): the whole application has a new look: light and analytical, a sidebar, the language and theme in the person's menu, fields coloured by family.*
 
 *State, 2026-12-20, night (D-058): the catalogue (8) is a graph from field to quantity to source to variable, with the matching series, the sources and a picture of each source's variables over time. People of IJS download Parquet of what they select.*

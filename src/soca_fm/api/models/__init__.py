@@ -28,7 +28,7 @@ from .auth import (
 )
 from .common import Credit, Health, Problem, Ready
 from .data import DataQuery, DataSeries, LatestItem, LatestPage, QueryData, SeriesData
-from .events import Event, EventDetail, EventPage, EventType, EventTypeList
+from .events import Event, EventCell, EventDetail, EventHour, EventPage, EventSummary, EventType, EventTypeList
 from .ops import OpsIngest, OpsJobs, OpsLog, OpsMachines
 from .registry import (
     Catalogue,
@@ -36,6 +36,8 @@ from .registry import (
     EntityDetail,
     EntityPage,
     FeatureCollection,
+    MapBase,
+    MapSites,
     Neighbourhood,
     Quantity,
     QuantityPage,
@@ -59,8 +61,11 @@ __all__ = [
     "EntityDetail",
     "EntityPage",
     "Event",
+    "EventCell",
     "EventDetail",
+    "EventHour",
     "EventPage",
+    "EventSummary",
     "EventType",
     "EventTypeList",
     "FeatureCollection",
@@ -72,6 +77,8 @@ __all__ = [
     "LatestItem",
     "LatestPage",
     "LinkStart",
+    "MapBase",
+    "MapSites",
     "Me",
     "Neighbourhood",
     "NewToken",

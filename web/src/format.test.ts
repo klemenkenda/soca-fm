@@ -1,4 +1,4 @@
-import { formatAge, formatDay, formatNumber, formatTime } from './format';
+import { formatAge, formatCompact, formatDay, formatNumber, formatTime } from './format';
 
 test('numbers follow the language', () => {
   expect(formatNumber(12345.6, 'sl')).toBe('12.345,6');
@@ -48,4 +48,13 @@ test('a missing stretch becomes a hole in the curve, not a line across it', () =
   expect(withGaps([0, 86400, 172800, 259200], [[1, 2, 3, 4]], hour).ts).toHaveLength(4);
   // without a period the commonest distance is the step
   expect(withGaps([0, 10, 20, 100, 110], [[1, 1, 1, 1, 1]]).columns[0]).toEqual([1, 1, 1, null, 1, 1]);
+});
+
+test('large counts in few characters, with B for billions', () => {
+  expect(formatCompact(1_121_972_269, 'en')).toBe('1.1B');
+  expect(formatCompact(902_859_133, 'en')).toBe('902.9M');
+  expect(formatCompact(999_960, 'en')).toBe('1M');
+  expect(formatCompact(34_200, 'en')).toBe('34.2K');
+  expect(formatCompact(812, 'en')).toBe('812');
+  expect(formatCompact(1_121_972_269, 'sl')).toBe('1,1\u00a0mrd.');
 });

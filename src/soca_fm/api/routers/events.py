@@ -142,6 +142,28 @@ def events(
     return cache.respond(request, access, ttl=cache.TTL_LATEST, live=True, build=build, media_type=media_type)
 
 
+SUMMARY_DAYS_MAX = 31
+
+
+@router.get("/events/summary", response_model=models.EventSummary, summary="How many events, by hour and by place")
+def event_summary(
+    request: Request,
+    db: Database,
+    access: Caller,
+    days: Annotated[int, Query(ge=1, le=SUMMARY_DAYS_MAX, description="The days up to now.")] = 7,
+) -> Response:
+    """Counts of the events that began in the last ``days`` days, per type and hour and per type and
+    cell of a grid: what a heatmap of activity needs, without the events themselves."""
+    end = dt.datetime.now(dt.UTC).replace(minute=0, second=0, microsecond=0) + dt.timedelta(hours=1)
+    start = end - dt.timedelta(days=days)
+
+    def build() -> tuple[Any, list[int]]:
+        found = queries.summary(db.conn, access, start=start, end=end)
+        return {"start": start, "end": end, "cell_deg": queries.CELL_DEG, **found}, []
+
+    return cache.respond(request, access, ttl=cache.TTL_LIST, build=build, extra=(days,))
+
+
 @router.get("/events/{event_id}", response_model=models.EventDetail, summary="One event", responses=NOT_FOUND)
 def event(event_id: int, request: Request, db: Database, access: Caller) -> Response:
     """The event with its geometry."""

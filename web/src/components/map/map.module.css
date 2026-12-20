@@ -1,0 +1,89 @@
+/* The map page fills the window: layers on the left, the map, a place's series on the right. */
+.page {
+  display: grid; grid-template-columns: 280px minmax(0, 1fr) auto; height: calc(100vh - 72px); min-height: 560px;
+  margin: -12px -20px -36px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
+}
+@media (max-width: 900px) { .page { grid-template-columns: 1fr; grid-template-rows: auto 60vh auto; height: auto; } }
+
+.side { overflow-y: auto; padding: 20px 18px 24px; border-right: 1px solid var(--line); font-size: 13.5px; }
+.title { margin: 0 0 14px; font-size: 20px; }
+.search, .seriesHead input {
+  width: 100%; height: 36px; padding: 0 12px; font: inherit; color: var(--fg); background: var(--panel-solid);
+  border: 1px solid var(--line-strong); border-radius: var(--radius-s);
+}
+.search:focus-visible, .seriesHead input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 12px 0 6px; }
+.actions > button, .segment button {
+  height: 28px; padding: 0 10px; font: inherit; font-size: 12.5px; color: var(--fg); background: var(--chip);
+  border: 0; border-radius: 6px; cursor: pointer;
+}
+.actions > button:hover { filter: brightness(0.96); }
+.live { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--muted); font-size: 12.5px; cursor: pointer; }
+.shown { margin: 4px 0 14px; color: var(--muted); font-size: 12.5px; }
+
+.tree, .tree ul, .heat, .unplaced { list-style: none; margin: 0; padding: 0; }
+.tree ul { padding-left: 22px; }
+.tree > li + li { margin-top: 6px; }
+.row { display: flex; align-items: center; gap: 2px; }
+.twisty { width: 22px; height: 26px; padding: 0; font: inherit; color: var(--muted); background: none; border: 0; cursor: pointer; }
+.twisty span { display: inline-block; font-size: 16px; transition: transform 120ms; }
+.twisty span[data-open] { transform: rotate(90deg); }
+.check { display: flex; align-items: center; gap: 8px; min-height: 28px; cursor: pointer; }
+.check input { accent-color: var(--accent); margin: 0; }
+.check b { font-weight: 600; }
+.swatch { flex: none; width: 10px; height: 10px; border-radius: 3px; }
+.srcName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.n { color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+.block { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.block h2 { margin: 0 0 8px; font-size: 14px; font-weight: 650; }
+.blockHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.blockHead h2 { margin: 0; }
+.segment { display: flex; gap: 2px; padding: 2px; background: var(--chip); border-radius: 7px; }
+.segment button { height: 24px; background: transparent; color: var(--muted); }
+.segment button[aria-pressed='true'] { background: var(--panel-solid); color: var(--fg); font-weight: 600; box-shadow: 0 1px 2px rgba(14, 34, 48, 0.12); }
+.hint { margin: 0 0 8px; color: var(--muted); font-size: 12.5px; }
+.unplaced { max-height: 260px; overflow-y: auto; }
+.unplaced button {
+  display: flex; width: 100%; gap: 8px; padding: 5px 6px; font: inherit; font-size: 13px; text-align: left; color: var(--fg);
+  background: none; border: 0; border-radius: 5px; cursor: pointer;
+}
+.unplaced button:hover, .unplaced button[aria-pressed='true'] { background: var(--accent-wash); }
+
+.mapArea { position: relative; min-height: 0; }
+.leaflet { position: absolute; inset: 0; background: var(--bg); }
+.basemaps {
+  position: absolute; z-index: 500; right: 12px; bottom: 28px; display: flex; gap: 2px; padding: 3px;
+  background: var(--panel-solid); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow-pop);
+}
+.basemaps button { height: 26px; padding: 0 10px; font: inherit; font-size: 12px; color: var(--muted); background: none; border: 0; border-radius: 5px; cursor: pointer; }
+.basemaps button[aria-pressed='true'] { color: var(--on-accent); background: var(--accent); }
+.wait { position: absolute; z-index: 500; top: 12px; left: 50%; transform: translateX(-50%); margin: 0; padding: 6px 12px; background: var(--panel-solid); border-radius: 6px; box-shadow: var(--shadow-pop); }
+.leafTip { font: 12.5px var(--sans); color: var(--fg); background: var(--panel-solid); border: 1px solid var(--line-strong); border-radius: 6px; box-shadow: var(--shadow-pop); }
+.leafTip b { font-weight: 600; }
+.leafTip::before { display: none; }
+:global(.leaflet-container) { font: 12px var(--sans); }
+:global(.leaflet-control-attribution) { background: color-mix(in srgb, var(--panel-solid) 85%, transparent) !important; color: var(--muted); }
+:global(.leaflet-control-attribution a) { color: var(--muted); }
+:global(.leaflet-bar a) { background: var(--panel-solid); color: var(--fg); border-color: var(--line); }
+
+.drawer { position: relative; width: 380px; overflow-y: auto; padding: 22px 22px 28px; border-left: 1px solid var(--line); }
+@media (max-width: 900px) { .drawer { width: auto; border-left: 0; border-top: 1px solid var(--line); } }
+.close { position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; font-size: 20px; color: var(--muted); background: none; border: 0; border-radius: 6px; cursor: pointer; }
+.close:hover { background: var(--chip); color: var(--fg); }
+.drawerTitle { margin: 0 36px 4px 0; font-size: 18px; font-weight: 650; }
+.drawerSub { margin: 0 0 18px; color: var(--muted); font-size: 13px; }
+.chartCard { padding: 14px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-s); }
+.chartHead { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-size: 13.5px; }
+.seriesHead { display: flex; flex-direction: column; gap: 8px; margin: 22px 0 8px; }
+.seriesHead h3 { margin: 0; font-size: 14px; font-weight: 650; }
+.seriesList { list-style: none; margin: 0; padding: 0; }
+.seriesList button {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; width: 100%; padding: 9px 10px; font: inherit;
+  font-size: 13.5px; text-align: left; color: var(--fg); background: none; border: 0; border-top: 1px solid var(--line); cursor: pointer;
+}
+.seriesList button:hover { background: var(--panel-2); }
+.seriesList button[aria-pressed='true'] { background: var(--accent-wash); box-shadow: inset 3px 0 0 var(--accent); }
+.seriesName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.seriesValue { font-variant-numeric: tabular-nums; }
+.seriesMeta { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }

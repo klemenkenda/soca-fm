@@ -77,7 +77,9 @@ groups:
     select:
       - source: arso_live
         quantity: [discharge, water_level]
-    history: [arso_hydro]
+    # arso_hydro: the hourly pages of the last 30 days. atena: the same pages crawled by IJS every
+    # half hour from 2020-05-23 to 2020-09-16 (D-026), the only other hourly record of the gauges
+    history: [arso_hydro, atena]
 
   air:
     title: Air quality at ARSO stations (PM10, PM2.5, NO2, O3)
@@ -114,6 +116,84 @@ groups:
       - source: arso_live
         quantity: [sea_level, sea_temperature]
     history: [arso_hydro]
+
+  # ---- Groups on the archives. They are never run on a schedule (the archives end in the past or
+  # arrive late); they exist so that models can be tested, and later trained, on years of history
+  # instead of the few weeks the live feeds have (D-057). A back-test of them asks what a model
+  # would have done had each value arrived an hour after its time.
+  air_history:
+    title: Air quality, hourly archive of the EEA (PM10, PM2.5, NO2, O3)
+    enabled: false
+    step: 1h
+    horizon: 72
+    context: 672
+    min_context: 336
+    max_stale: 6
+    season: 24
+    every: 6h
+    offset: 20min
+    models: [persistence, seasonal_naive]
+    select:
+      - source: eea_aq
+        quantity: [pm10, pm2_5, no2, o3]
+        statistic: mean
+        period: 1h
+
+  rivers_daily:
+    title: River discharge and water level, daily archive of ARSO (to the end of 2024)
+    enabled: false
+    step: 1D
+    horizon: 10
+    context: 730
+    min_context: 365
+    max_stale: 3
+    season: 365          # the same day a year earlier: a weak reference for a river, kept for the record
+    every: 1D
+    offset: 6h
+    models: [persistence, seasonal_naive]
+    select:
+      - source: arso_hydro
+        quantity: [discharge, water_level]
+        statistic: mean
+        period: 1D
+
+  groundwater_daily:
+    title: Groundwater level, daily archive of ARSO (to the end of 2025)
+    enabled: false
+    step: 1D
+    horizon: 90          # drought is a matter of weeks and months (PROPOSAL 2.1)
+    context: 1095
+    min_context: 365
+    max_stale: 7
+    season: 365
+    every: 7D
+    offset: 6h
+    models: [persistence, seasonal_naive]
+    select:
+      - source: arso_hydro
+        quantity: [groundwater_level]
+        statistic: mean
+        period: 1D
+
+  groundwater_hourly:
+    title: Groundwater level below the surface, hourly pages of ARSO (last 30 days, and summer 2020)
+    # Off: no feed brings these values as they are measured. They come with each run of
+    # `arso_hydro --mode recent`, which reads the pages of the last 30 days.
+    enabled: false
+    step: 1h
+    horizon: 168
+    context: 672
+    min_context: 336
+    max_stale: 24
+    season: 24
+    every: 6h
+    offset: 20min
+    models: [persistence, seasonal_naive]
+    select:
+      - source: arso_hydro
+        quantity: [groundwater_level_rel_surface]
+        period: 1h
+    history: [atena]
 
   traffic:
     title: Traffic flow at road counters

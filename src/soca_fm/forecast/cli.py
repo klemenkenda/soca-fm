@@ -5,7 +5,7 @@
     python -m soca_fm.forecast run --due                   ... every enabled group (what the scheduler will call)
     python -m soca_fm.forecast run --group power --dry     ... nothing is stored; the forecast is summarised
     python -m soca_fm.forecast score [--group G] [--days N]   score the stored forecasts of the last N issue days
-    python -m soca_fm.forecast backtest --group power --start 2026-11-01 --end 2026-12-01 [--every 24h] [--out DIR]
+    python -m soca_fm.forecast backtest --group power --start 2026-11-01 --end 2026-12-01 [--every 24h] [--out DIR] [--forecasts]
 
 ``run`` is idempotent: a group is stored once for a model and an issue time. ``backtest`` reads the
 database and writes files only (default: ``data/forecast/backtest/<group>/<start>_<end>``).
@@ -106,7 +106,14 @@ def cmd_backtest(args: argparse.Namespace) -> int:
     g = t.group(args.group)
     with db.connect() as conn:
         result = backtest.run_backtest(
-            g, t, args.start, args.end, every=args.every, conn=conn, models=args.models or None
+            g,
+            t,
+            args.start,
+            args.end,
+            every=args.every,
+            conn=conn,
+            models=args.models or None,
+            keep_forecasts=args.forecasts,
         )
     name = f"{pd.Timestamp(args.start):%Y%m%d}_{pd.Timestamp(args.end):%Y%m%d}"
     out = Path(args.out) if args.out else get_settings().data_dir / "forecast" / "backtest" / g.name / name
@@ -138,6 +145,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--every", default="24h")
     p.add_argument("--models", nargs="*")
     p.add_argument("--out")
+    p.add_argument("--forecasts", action="store_true", help="keep every forecast value in a file too (large)")
     p.set_defaults(f=cmd_backtest)
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s", stream=sys.stderr)

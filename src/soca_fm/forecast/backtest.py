@@ -64,7 +64,10 @@ def run_backtest(
     every: Any = "24h",
     conn: psycopg.Connection[Any],
     models: list[str] | None = None,
+    keep_forecasts: bool = True,
 ) -> Result:
+    """``keep_forecasts=False``: every issue time is scored as soon as it is forecast and its values are
+    let go, so that a year of a large group fits in memory; the result then has no forecasts."""
     began = time.perf_counter()
     issues = issue_times(group, start, end, every)
     if not issues:
@@ -75,20 +78,26 @@ def run_backtest(
     hi = issues[-1].floor(group.step) + group.step * group.horizon
     rows = dataset.store_reader(conn)(dataset.all_ids(series), lo, hi)
     reader = dataset.frame_reader(rows)
+    seen = score.truth(reader, series, group.step, issues[0].floor(group.step) + group.step, hi)
     frames: list[pd.DataFrame] = []
+    scored: list[pd.DataFrame] = []
     forecast_series: list[int] = []
     seconds: dict[str, float] = {}
     for at in issues:
         predictions = run.predict(group, series, at, reader=reader, lags=targets, targets=targets, only=models)
+        issued = [run.long_frame(p.model.name, at, p.forecast) for p in predictions]
         for p in predictions:
-            frames.append(run.long_frame(p.model.name, at, p.forecast))
             seconds[p.model.name] = seconds.get(p.model.name, 0.0) + p.seconds
+        now = pd.concat(issued, ignore_index=True) if issued else pd.DataFrame(columns=run.COLUMNS)
+        if len(now):
+            scored.append(score.cells(now, seen, group.step))
+        if keep_forecasts:
+            frames.append(now)
         forecast_series.append(predictions[0].inputs["n_series"] if predictions else 0)
     forecasts = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=run.COLUMNS)
-    seen = score.truth(reader, series, group.step, issues[0].floor(group.step) + group.step, hi)
     table = (
-        score.aggregate(score.cells(forecasts, seen, group.step), targets.reference)
-        if len(forecasts)
+        score.aggregate(pd.concat(scored, ignore_index=True), targets.reference)
+        if scored
         else pd.DataFrame(columns=[*score.KEYS, *score.METRICS])
     )
     summary = {
@@ -138,7 +147,8 @@ def markdown(result: Result) -> str:
 
 def save(result: Result, directory: Path) -> Path:
     directory.mkdir(parents=True, exist_ok=True)
-    result.forecasts.to_parquet(directory / "forecasts.parquet", index=False)
+    if len(result.forecasts):
+        result.forecasts.to_parquet(directory / "forecasts.parquet", index=False)
     result.scores.to_parquet(directory / "scores.parquet", index=False)
     result.skill.to_csv(directory / "skill.csv", index=False)
     (directory / "summary.json").write_text(json.dumps(result.summary, indent=1), encoding="utf-8")

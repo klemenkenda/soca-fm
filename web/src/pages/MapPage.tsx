@@ -1,0 +1,506 @@
+// The map of every place the twin has series for. On the left a tree of layers (kind of data, then
+// field, then source) with a search and a "live only" switch, the event layers, and the places
+// without a position; on the right, for a chosen place, its series and a chart.
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useSearchParams } from 'react-router';
+
+import type { Schemas } from '../api/client';
+import {
+  useEntity,
+  useEventSummary,
+  useEventTypes,
+  useMapBase,
+  useMapSites,
+  useQuantities,
+  useSources,
+  type MapSite,
+} from '../api/queries';
+import { colourOf, FAMILIES, familyOf, type Family } from '../components/catalogue/fields';
+import { BASEMAPS, LeafletMap, type Basemap, type Dot, type HeatCell } from '../components/map/Leaflet';
+import css from '../components/map/map.module.css';
+import { SeriesChart } from '../components/SeriesChart';
+import { Answer } from '../components/states';
+import { formatAge, formatCompact, formatInstant, formatNumber, formatUnit, plainCode } from '../format';
+import { useNow, useTheme } from '../hooks';
+
+/** The kinds of series, as the tree's first level. */
+const KIND_OF: Record<string, string> = {
+  measured: 'measured',
+  derived: 'measured',
+  metadata: 'measured',
+  forecast: 'models',
+  model: 'models',
+  satellite: 'satellite',
+  statistic: 'statistics',
+};
+const KINDS = ['measured', 'satellite', 'models', 'statistics'];
+/** Event layers in a fixed order, each with its categorical slot: the colour follows the layer. */
+const EVENT_LAYERS = [
+  'lightning',
+  'intervention',
+  'road_event',
+  'traffic_accident',
+  'earthquake',
+  'official_warning',
+  'roadworks',
+  'grid_outage',
+];
+const LIVE_S = 48 * 3600;
+const OFF_KEY = 'soca-map-off';
+const BASE_KEY = 'soca-map-base';
+
+const leaf = (kind: string, source: string) => `${KIND_OF[kind] ?? 'measured'}|${source}`;
+const isLive = (s: MapSite, now: number) => s.last_ts != null && now - Date.parse(s.last_ts) < LIVE_S * 1000;
+
+/** The layers switched off, as saved; null until someone chooses (then only measured places show). */
+function readOff(): Set<string> | null {
+  try {
+    const saved = localStorage.getItem(OFF_KEY);
+    return saved == null ? null : new Set(JSON.parse(saved) as string[]);
+  } catch {
+    return null;
+  }
+}
+
+type SeriesWithLatest = Schemas['SeriesWithLatest'];
+
+function Drawer({ id, onClose }: { id: number; onClose: () => void }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const entity = useEntity(id, lang);
+  const quantities = useQuantities(lang);
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [filter, setFilter] = useState('');
+  const name = (s: SeriesWithLatest) =>
+    quantities.data?.get(s.quantity ?? '')?.name ?? plainCode(s.variable ?? s.quantity ?? s.key);
+
+  return (
+    <aside className={css.drawer} aria-label={t('map.place')}>
+      <button type="button" className={css.close} onClick={onClose} aria-label={t('map.close')}>
+        ×
+      </button>
+      <Answer query={entity}>
+        {(data) => {
+          const list = [...data.series].sort(
+            (a, b) => (b.last_ts ?? '').localeCompare(a.last_ts ?? '') || name(a).localeCompare(name(b), lang),
+          );
+          const q = filter.trim().toLowerCase();
+          const shown = q ? list.filter((s) => `${name(s)} ${s.key}`.toLowerCase().includes(q)) : list;
+          const open = list.find((s) => s.series_id === chosen) ?? list[0];
+          return (
+            <>
+              <h2 className={css.drawerTitle}>{data.name}</h2>
+              <p className={css.drawerSub}>
+                {t(`entityType.${data.type}`, { defaultValue: plainCode(data.type) })}
+                {data.lat != null &&
+                  data.lon != null &&
+                  `, ${formatNumber(data.lat, lang, 4)}° N ${formatNumber(data.lon, lang, 4)}° E`}{' '}
+                <Link to={`/entities/${data.entity_id}`}>{t('map.openPlace')}</Link>
+              </p>
+              {open && (
+                <div className={css.chartCard}>
+                  <div className={css.chartHead}>
+                    <b>{name(open)}</b>
+                    <Link to={`/series/${open.series_id}`}>{t('map.openSeries')}</Link>
+                  </div>
+                  <SeriesChart key={open.series_id} series={open} label={name(open)} />
+                </div>
+              )}
+              <div className={css.seriesHead}>
+                <h3>{t('map.seriesHere', { count: list.length, n: formatNumber(list.length, lang) })}</h3>
+                {list.length > 8 && (
+                  <input
+                    type="search"
+                    value={filter}
+                    onChange={(e) => setFilter(e.target.value)}
+                    placeholder={t('map.filterSeries')}
+                    aria-label={t('map.filterSeries')}
+                  />
+                )}
+              </div>
+              <ul className={css.seriesList}>
+                {shown.map((s) => {
+                  const unit = formatUnit(s.unit);
+                  return (
+                    <li key={s.series_id}>
+                      <button
+                        type="button"
+                        aria-pressed={s.series_id === open?.series_id}
+                        onClick={() => setChosen(s.series_id)}
+                      >
+                        <span className={css.seriesName}>{name(s)}</span>
+                        <span className={css.seriesValue}>
+                          {s.latest?.value != null ? `${formatNumber(s.latest.value, lang)} ${unit}` : ''}
+                        </span>
+                        <span className={css.seriesMeta}>
+                          {s.source}
+                          {s.last_ts ? `, ${formatInstant(s.last_ts, lang, s.time_label ?? undefined)}` : ''}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          );
+        }}
+      </Answer>
+    </aside>
+  );
+}
+
+export function MapPage() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const now = useNow();
+  const [theme] = useTheme();
+  const [params, setParams] = useSearchParams();
+  const selected = params.get('place') ? Number(params.get('place')) : null;
+  const sites = useMapSites();
+  const base = useMapBase();
+  const sources = useSources(lang);
+  const types = useEventTypes(lang);
+  const [days, setDays] = useState(1);
+  const summary = useEventSummary(days);
+
+  const [saved, setSaved] = useState<Set<string> | null>(readOff);
+  const [open, setOpen] = useState<Set<string>>(() => new Set(['measured']));
+  const [search, setSearch] = useState('');
+  const [liveOnly, setLiveOnly] = useState(false);
+  const [heat, setHeat] = useState<Set<string>>(new Set());
+  const [basemap, setBasemap] = useState<Basemap>(() => {
+    const b = localStorage.getItem(BASE_KEY);
+    return b && b in BASEMAPS ? (b as Basemap) : 'osm'; // OpenStreetMap unless chosen otherwise
+  });
+  useEffect(() => {
+    if (saved) localStorage.setItem(OFF_KEY, JSON.stringify([...saved]));
+  }, [saved]);
+  useEffect(() => localStorage.setItem(BASE_KEY, basemap), [basemap]);
+
+  const domainOf = useMemo(() => new Map((sources.data?.items ?? []).map((s) => [s.name, s.domain])), [sources.data]);
+  const titleOf = useMemo(() => new Map((sources.data?.items ?? []).map((s) => [s.name, s.title])), [sources.data]);
+  const familyOfSource = useCallback((source: string) => familyOf(domainOf.get(source) ?? ''), [domainOf]);
+
+  // the tree: kind → field → source, with how many places each holds
+  const tree = useMemo(() => {
+    const out = new Map<string, Map<Family, Map<string, number>>>();
+    for (const s of [...(sites.data?.sites ?? []), ...(sites.data?.unplaced ?? [])])
+      for (const g of s.groups) {
+        const kind = KIND_OF[g.kind] ?? 'measured';
+        const fam = familyOfSource(g.source);
+        const k = out.get(kind) ?? new Map<Family, Map<string, number>>();
+        const f = k.get(fam) ?? new Map<string, number>();
+        f.set(g.source, (f.get(g.source) ?? 0) + 1);
+        k.set(fam, f);
+        out.set(kind, k);
+      }
+    return out;
+  }, [sites.data, familyOfSource]);
+
+  // until chosen, models, satellites and statistics stay off: their grids would hide the stations
+  const off = useMemo(() => {
+    if (saved) return saved;
+    const out = new Set<string>();
+    for (const [kind, fams] of tree)
+      if (kind !== 'measured')
+        for (const srcs of fams.values()) for (const src of srcs.keys()) out.add(`${kind}|${src}`);
+    return out;
+  }, [saved, tree]);
+
+  const q = search.trim().toLowerCase();
+  const visibleGroup = useCallback((s: MapSite) => s.groups.find((g) => !off.has(leaf(g.kind, g.source))), [off]);
+  const passes = useCallback(
+    (s: MapSite) =>
+      (!q || s.name.toLowerCase().includes(q)) && (!liveOnly || isLive(s, now)) && visibleGroup(s) !== undefined,
+    [q, liveOnly, now, visibleGroup],
+  );
+
+  const dots: Dot[] = useMemo(
+    () =>
+      (sites.data?.sites ?? []).filter(passes).map((s) => {
+        const g = visibleGroup(s)!;
+        return {
+          id: s.entity_id,
+          lon: s.lon!,
+          lat: s.lat!,
+          colour: colourOf(familyOfSource(g.source)),
+          tip: [
+            s.name,
+            t('map.seriesCount', { count: s.n_series, n: formatNumber(s.n_series, lang) }),
+            s.last_ts ? t('map.newest', { age: formatAge((now - Date.parse(s.last_ts)) / 1000, lang) }) : '',
+          ].filter(Boolean),
+        };
+      }),
+    [sites.data, passes, visibleGroup, familyOfSource, t, lang, now],
+  );
+  const unplaced = useMemo(() => (sites.data?.unplaced ?? []).filter(passes), [sites.data, passes]);
+  const liveCount = useMemo(() => (sites.data?.sites ?? []).filter((s) => isLive(s, now)).length, [sites.data, now]);
+
+  // event layers
+  const groupOf = useCallback(
+    (code: string) => {
+      let at = code;
+      for (let i = 0; i < 4; i++) {
+        const parent = types.data?.get(at)?.parent;
+        if (!parent) break;
+        at = parent;
+      }
+      return at;
+    },
+    [types.data],
+  );
+  const eventName = (code: string) => types.data?.get(code)?.name ?? plainCode(code);
+  const eventTotals = useMemo(() => {
+    const by = new Map<string, number>();
+    for (const c of summary.data?.cells ?? []) by.set(groupOf(c.type), (by.get(groupOf(c.type)) ?? 0) + c.n);
+    return by;
+  }, [summary.data, groupOf]);
+  const cells: HeatCell[] = useMemo(() => {
+    if (!summary.data || heat.size === 0) return [];
+    const by = new Map<string, { lon: number; lat: number; group: string; n: number }>();
+    for (const c of summary.data.cells) {
+      const group = groupOf(c.type);
+      if (!heat.has(group)) continue;
+      const k = `${group}|${c.lon}|${c.lat}`;
+      const cell = by.get(k) ?? { lon: c.lon, lat: c.lat, group, n: 0 };
+      cell.n += c.n;
+      by.set(k, cell);
+    }
+    const max = new Map<string, number>();
+    for (const c of by.values()) max.set(c.group, Math.max(max.get(c.group) ?? 1, c.n));
+    return [...by.values()].map((c) => ({
+      lon: c.lon,
+      lat: c.lat,
+      colour: `var(--cat-${EVENT_LAYERS.indexOf(c.group) + 1})`,
+      strength: Math.log1p(c.n) / Math.log1p(max.get(c.group) ?? 1),
+      tip: [eventName(c.group), t('overview.eventCount', { count: c.n, n: formatNumber(c.n, lang) })],
+    }));
+    // eventName reads types.data, which groupOf already follows
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [summary.data, heat, groupOf, t, lang]);
+
+  const pick = useCallback(
+    (id: number) =>
+      setParams(
+        (p) => {
+          const next = new URLSearchParams(p);
+          next.set('place', String(id));
+          return next;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
+  const close = () => setParams({}, { replace: true });
+
+  const toggle = (keys: string[], on: boolean) =>
+    setSaved(() => {
+      const next = new Set(off);
+      for (const k of keys) {
+        if (on) next.delete(k);
+        else next.add(k);
+      }
+      return next;
+    });
+  const leavesOf = (kind: string, fam?: Family) =>
+    [...(tree.get(kind) ?? new Map<Family, Map<string, number>>())]
+      .filter(([f]) => !fam || f === fam)
+      .flatMap(([, srcs]) => [...srcs.keys()].map((src) => `${kind}|${src}`));
+  const allLeaves = KINDS.flatMap((k) => leavesOf(k));
+  const state = (keys: string[]) => {
+    const n = keys.filter((k) => !off.has(k)).length;
+    return n === 0 ? 'off' : n === keys.length ? 'on' : 'some';
+  };
+
+  return (
+    <div className={css.page}>
+      <aside className={css.side} aria-label={t('map.layers')}>
+        <h1 className={css.title}>{t('map.title')}</h1>
+        <input
+          type="search"
+          className={css.search}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={t('map.search')}
+          aria-label={t('map.search')}
+        />
+        <div className={css.actions}>
+          <button type="button" onClick={() => toggle(allLeaves, true)}>
+            {t('map.all')}
+          </button>
+          <button type="button" onClick={() => toggle(allLeaves, false)}>
+            {t('map.none')}
+          </button>
+          <label className={css.live}>
+            <input type="checkbox" checked={liveOnly} onChange={(e) => setLiveOnly(e.target.checked)} />
+            {t('map.liveOnly', { n: formatNumber(liveCount, lang) })}
+          </label>
+        </div>
+        <p className={css.shown}>{t('map.shown', { count: dots.length, n: formatNumber(dots.length, lang) })}</p>
+
+        <ul className={css.tree} role="tree" aria-label={t('map.layers')}>
+          {KINDS.filter((k) => tree.has(k)).map((kind) => {
+            const keys = leavesOf(kind);
+            const expanded = open.has(kind);
+            const fams = [...tree.get(kind)!].sort((a, b) => FAMILIES.indexOf(a[0]) - FAMILIES.indexOf(b[0]));
+            return (
+              <li key={kind} role="treeitem" aria-expanded={expanded} aria-selected={false}>
+                <div className={css.row}>
+                  <button
+                    type="button"
+                    className={css.twisty}
+                    aria-label={t(expanded ? 'map.collapse' : 'map.expand')}
+                    onClick={() =>
+                      setOpen((o) => {
+                        const n = new Set(o);
+                        if (n.has(kind)) n.delete(kind);
+                        else n.add(kind);
+                        return n;
+                      })
+                    }
+                  >
+                    <span data-open={expanded || undefined}>›</span>
+                  </button>
+                  <label className={css.check}>
+                    <input
+                      type="checkbox"
+                      checked={state(keys) !== 'off'}
+                      ref={(el) => {
+                        if (el) el.indeterminate = state(keys) === 'some';
+                      }}
+                      onChange={(e) => toggle(keys, e.target.checked)}
+                    />
+                    <b>{t(`map.kind.${kind}`)}</b>
+                  </label>
+                </div>
+                {expanded && (
+                  <ul role="group">
+                    {fams.map(([fam, srcs]) => {
+                      const fkeys = leavesOf(kind, fam);
+                      return (
+                        <li key={fam} role="treeitem" aria-selected={false}>
+                          <label className={css.check}>
+                            <input
+                              type="checkbox"
+                              checked={state(fkeys) !== 'off'}
+                              ref={(el) => {
+                                if (el) el.indeterminate = state(fkeys) === 'some';
+                              }}
+                              onChange={(e) => toggle(fkeys, e.target.checked)}
+                            />
+                            <span className={css.swatch} style={{ background: colourOf(fam) }} aria-hidden="true" />
+                            {t(`field.${fam}`)}
+                          </label>
+                          <ul role="group">
+                            {[...srcs]
+                              .sort((a, b) => b[1] - a[1])
+                              .map(([src, n]) => (
+                                <li key={src} role="treeitem" aria-selected={false}>
+                                  <label className={css.check} title={titleOf.get(src) ?? src}>
+                                    <input
+                                      type="checkbox"
+                                      checked={!off.has(`${kind}|${src}`)}
+                                      onChange={(e) => toggle([`${kind}|${src}`], e.target.checked)}
+                                    />
+                                    <span className={css.srcName}>{titleOf.get(src) ?? src}</span>
+                                    <span className={css.n}>{formatCompact(n, lang)}</span>
+                                  </label>
+                                </li>
+                              ))}
+                          </ul>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+
+        <section className={css.block}>
+          <div className={css.blockHead}>
+            <h2>{t('map.events')}</h2>
+            <div className={css.segment} role="group" aria-label={t('map.period')}>
+              {[1, 7].map((d) => (
+                <button key={d} type="button" aria-pressed={days === d} onClick={() => setDays(d)}>
+                  {t(d === 1 ? 'map.day' : 'map.week')}
+                </button>
+              ))}
+            </div>
+          </div>
+          <ul className={css.heat}>
+            {EVENT_LAYERS.filter((g) => types.data?.has(g)).map((g, i) => (
+              <li key={g}>
+                <label className={css.check}>
+                  <input
+                    type="checkbox"
+                    checked={heat.has(g)}
+                    onChange={(e) =>
+                      setHeat((h) => {
+                        const n = new Set(h);
+                        if (e.target.checked) n.add(g);
+                        else n.delete(g);
+                        return n;
+                      })
+                    }
+                  />
+                  <span
+                    className={css.swatch}
+                    style={{ background: `var(--cat-${EVENT_LAYERS.indexOf(g) + 1})` }}
+                    aria-hidden="true"
+                    data-i={i}
+                  />
+                  <span className={css.srcName}>{eventName(g)}</span>
+                  <span className={css.n}>{formatNumber(eventTotals.get(g) ?? 0, lang)}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {unplaced.length > 0 && (
+          <section className={css.block}>
+            <h2>{t('map.unplaced', { n: formatNumber(unplaced.length, lang) })}</h2>
+            <p className={css.hint}>{t('map.unplacedHint')}</p>
+            <ul className={css.unplaced}>
+              {unplaced.slice(0, 200).map((s) => (
+                <li key={s.entity_id}>
+                  <button type="button" aria-pressed={s.entity_id === selected} onClick={() => pick(s.entity_id)}>
+                    <span className={css.srcName}>{s.name}</span>
+                    <span className={css.n}>{formatNumber(s.n_series, lang)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </aside>
+
+      <div className={css.mapArea}>
+        <LeafletMap
+          base={base.data}
+          dots={dots}
+          cells={cells}
+          cellDeg={summary.data?.cell_deg ?? 0.05}
+          selected={selected}
+          basemap={basemap}
+          dark={theme === 'dark'}
+          onPick={pick}
+          label={t('map.title')}
+        />
+        <div className={css.basemaps} role="group" aria-label={t('map.basemap')}>
+          {(Object.keys(BASEMAPS) as Basemap[]).map((b) => (
+            <button key={b} type="button" aria-pressed={basemap === b} onClick={() => setBasemap(b)}>
+              {t(`map.base.${b}`)}
+            </button>
+          ))}
+        </div>
+        {sites.isPending && <p className={css.wait}>{t('state.loading')}</p>}
+      </div>
+
+      {selected != null && <Drawer key={selected} id={selected} onClose={close} />}
+    </div>
+  );
+}

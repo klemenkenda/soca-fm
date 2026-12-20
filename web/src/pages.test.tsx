@@ -9,6 +9,18 @@ vi.mock('./components/TimeChart', () => ({
   default: (props: { label: string; ts: string[] }) => <div data-testid="chart">{`${props.label} ${props.ts.length}`}</div>,
 }));
 
+// Leaflet draws nothing in a page without layout: the test sees the dots it would draw instead
+vi.mock('./components/map/Leaflet', async (actual) => ({
+  ...(await actual<typeof import('./components/map/Leaflet')>()),
+  LeafletMap: (props: { dots: { id: number; tip: string[] }[] }) => (
+    <ul data-testid="dots">
+      {props.dots.map((d) => (
+        <li key={d.id}>{d.tip[0]}</li>
+      ))}
+    </ul>
+  ),
+}));
+
 const CREDIT = { source: 'arso_hydro', title: 'ARSO rivers', attribution: 'Vir: ARSO', licence: 'CC BY 4.0', licence_url: 'https://example.org/cc' };
 const SERIES = {
   series_id: 2, key: 'arso:hydro:surface:8500:discharge_m3s:daily', source: 'arso_hydro', entity_id: 1049,
@@ -309,4 +321,61 @@ test('both languages have the same texts', () => {
   // plural forms differ by language (Slovenian has four): compare without them
   const plain = (all: string[]) => [...new Set(all.map((key) => key.replace(/_(one|two|few|other)$/, '')))].sort();
   expect(plain(keys(sl))).toEqual(plain(keys(en)));
+});
+
+test('the map shows measured places first, filters them, and opens a place beside the map', async () => {
+  localStorage.removeItem('soca-map-off');
+  const site = (id: number, name: string, kind: string, source: string, last: string | null) => ({
+    entity_id: id, name, type: 'monitoring_station', lon: 14.5 + id / 10, lat: 46, n_series: 2, last_ts: last,
+    groups: [{ kind, source, n: 2 }],
+  });
+  stubApi({
+    ...BASE,
+    'GET /api/v1/sources': {
+      body: {
+        items: [
+          { ...SOURCE, n_series: 2, n_obs: 10 },
+          { ...SOURCE, name: 'open_meteo', title: 'Open-Meteo', domain: 'nwp', n_series: 2, n_obs: 10 },
+        ],
+      },
+    },
+    'GET /api/v1/map/base': { body: { country: null, municipalities: [], rivers: [], bands: [] } },
+    'GET /api/v1/map/sites': {
+      body: {
+        sites: [
+          site(5, 'Kamnik', 'measured', 'arso_hydro', new Date().toISOString()),
+          site(2, 'Old gauge', 'measured', 'arso_hydro', '1990-01-01T00:00:00Z'),
+          site(3, 'Grid point', 'forecast', 'open_meteo', new Date().toISOString()),
+        ],
+        unplaced: [{ ...site(1, 'Litija', 'measured', 'arso_hydro', null), lon: null, lat: null }],
+      },
+    },
+    'GET /api/v1/events/types': { body: { items: [{ code: 'lightning', parent: null, name: 'Lightning' }] } },
+    'GET /api/v1/events/summary': {
+      body: { start: '2026-12-20T00:00:00Z', end: '2026-12-21T00:00:00Z', cell_deg: 0.05, by_hour: [], cells: [] },
+    },
+    'GET /api/v1/entities/1': {
+      body: {
+        entity_id: 1, name: 'Litija', type: 'monitoring_station', lon: 14.8, lat: 46.06, geom_quality: 'exact',
+        access_class: 'public', attrs: {}, xrefs: [], relations: [], attribution: [], geometry: null,
+        series: [{ ...SERIES, entity_id: 1, latest: LATEST }],
+      },
+    },
+    'GET /api/v1/series/2/data': { body: DATA },
+  });
+  await renderApp('/map');
+  // models stay off until chosen: two measured places of three
+  expect(await screen.findByText('2 places on the map')).toBeInTheDocument();
+  expect(within(screen.getByTestId('dots')).queryByText('Grid point')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Live only (2)' }));
+  expect(screen.getByText('1 place on the map')).toBeInTheDocument();
+  await userEvent.type(screen.getByRole('searchbox', { name: 'Search places' }), 'zzz');
+  expect(screen.getByText('0 places on the map')).toBeInTheDocument();
+  await userEvent.clear(screen.getByRole('searchbox', { name: 'Search places' }));
+  // a place without a position is listed below the tree and opens beside the map
+  await userEvent.click(screen.getByRole('checkbox', { name: /Live only/ }));
+  await userEvent.click(screen.getByRole('button', { name: /^Litija/ }));
+  const drawer = await screen.findByRole('complementary', { name: 'Place' });
+  expect(await within(drawer).findByRole('heading', { name: 'Litija' })).toBeInTheDocument();
+  expect(within(drawer).getByRole('link', { name: 'Open the series' })).toHaveAttribute('href', '/series/2');
 });

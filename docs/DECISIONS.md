@@ -909,12 +909,23 @@ The plan's hourly schedule for rivers and air, with four models, is about 25 mil
 
 They say three things. For rivers the stronger naive forecast is persistence, not seasonal naive: a model for rivers must beat both, whatever the skill column is measured against. For power the newest ELES value is seven hours old at issue time, which is why "the last value" is so poor in the first hours. And the bands taken from the context are too wide for rivers in quiet weather and somewhat narrow for air: calibration per lead (the plan's conformal step) will be needed. These are not the plan's 30-day tables, which also ask for ETS and Chronos-2.
 
+**Over a year, on the archives** (added after the owner's answer to the second question below; sentinel, read only, files only; skill of persistence against seasonal naive by MAE):
+
+| Group | Period, issue times | Series forecast | 1–6 h | 7–24 h | 25–48 h | 49–72 h | beyond | Band of seasonal naive |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| power | 2025-12 to 2026-11, 302 | 6 | −0.38 | −0.44 | −0.66 | −0.77 | −0.84 | 77–78 % |
+| air_history (EEA, hourly) | 2025-12 to 2026-11, 302 | 58 of 80 | +0.11 | −0.15 | −0.11 | −0.13 | – | 78–79 % |
+| rivers_daily (ARSO archive) | 2023 to 2024, 102 | 384 of 1,175 | – | +0.76 | +0.56 | +0.44 | +0.29 | 73–74 % |
+| groundwater_daily (ARSO archive) | 2023-01 to 2025-09, 72 | 143 of 580 | – | +0.96 | +0.93 | +0.90 | +0.47 | 74–78 % |
+
+Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 to 90 %: the 95 % and 67 % of the two-week runs were the short window. For rivers and groundwater persistence is the naive forecast to beat, for power and air seasonal naive. Most series of the two ARSO archives ended before the test years, hence the counts. The lead buckets were made for hourly targets: for the 90 days of groundwater nearly everything falls into "beyond", so daily groups need buckets of their own (days and weeks) before their tables say much. The daily archives are validated data that came a year later; these runs ask what a model would have done had each value arrived the next day.
+
 **Open, for the owner.**
 
 1. What is kept of a run, and how often rivers and air are issued (the table above). Candidates: six-hourly as now; hourly with a shorter horizon; only gauges that have high-water levels; the outer quantiles only for short leads.
-2. Whether the first groups may start running on sentinel (a service, migration 0013), baselines only, so that scoring has something to score by the time better models come.
+2. Whether the first groups may start running on sentinel (a service, migration 0013), baselines only, so that scoring has something to score by the time better models come. **Answered 2026-12-20:** there is plenty of history, and models are to learn and be tested on it, not on the live feeds alone. So the archives became groups of their own (below), and live runs are not needed for the models to have something to stand on; when they start is still to be said.
 3. The ECMWF runs were loaded the same night, after this part was written. Covariates, the nearest-point selection and the leak test with the `oracle` label are therefore the next step, no longer blocked.
-4. Whether the forecasts run straight from the scheduler (a job every few minutes that issues what is due) or through the `job` queue as PLAN.md §3.2 says. The first is less machinery while a cycle takes seconds on the CPU; the queue earns its place when the GPU is shared.
+4. Whether the forecasts run straight from the scheduler (a job every few minutes that issues what is due) or through the `job` queue as PLAN.md §3.2 says. The first is less machinery while a cycle takes seconds on the CPU; the queue earns its place when the GPU is shared. **Decided by the owner, 2026-12-20: through the `job` queue**, as PLAN.md §3.2 has it. The scheduler puts a job in for every group that is due, a worker takes it; `forecast run --due` stays as the way to do the same by hand.
 
 ## D-058: The catalogue as a graph, and Parquet downloads for people of IJS (2026-12-20)
 
@@ -975,3 +986,17 @@ They say three things. For rivers the stronger naive forecast is persistence, no
 - **The notifier runs as a job now; the engine stays `--quiet`.** Without jobs on the queue and without subscriptions the worker sends nothing. Telling begins when `--quiet` is taken from the job `rules` and somebody has subscribed: a decision of the team, not of a deployment.
 
 **Consequences.** The acknowledgement is a command now and becomes `POST /alerts/{id}/ack` with part E. Notifications outside the team need `SOCA_FM_RULES_OUTBOUND=1`, after the alerts have been watched by the team for a while.
+
+## D-062: The overview and the map: drawn by the browser from three small answers; tiles from Esri and OpenStreetMap (2026-12-21)
+
+**Context.** The owner asked for an overview of what the twin knows now (sensors, heatmaps, events) and for the map page of the old site back: a tree of layers, search, "live only", a place's series and chart beside the map, heatmaps, and a fading veil outside Slovenia over OpenStreetMap.
+
+**Decision.**
+
+- **The overview is the first page.** Under the store's counts, a map of Slovenia drawn as SVG from outlines (no tiles), with one layer at a time: stations by their newest value (only those measured in the last day; classes by quantiles in one hue, temperatures in seven classes around 0 °C, cold to warm with a grey middle), or the last day's events per cell of a 0.05° grid. Beside it the last 24 hours by kind of event and the latest events (lightning counted, not listed); below, a week of events by hour as a heatmap. Every colour has a legend, a hover tells the number, and the stations can be shown as a table.
+- **The map page** keeps the old page's way of working: a tree of kind of data (measured, satellite, models and forecasts, statistics), field and source with checkboxes, saved in the browser; measured places only until someone chooses. A search, "live only" (a value in the last 48 hours), the places without a position listed below, event layers over 24 hours or 7 days each in its own colour of the categorical palette, and a place's series with a chart beside the map. Leaflet draws it and is fetched only with this page.
+- **Background maps:** OpenStreetMap by default, Esri's muted grey, terrain and imagery as choices; no keys. The site's policy now allows images from these two hosts and no others. OpenStreetMap's tiles alone carry the site's origin as Referer, as its rules ask.
+- **Three answers of the API:** `GET /map/base` (the country, municipalities, rivers over 40 km and nine rounded bands from 10 to 70 km outside the border, simplified; cached six hours), `GET /map/sites` (every place with series the caller may see, counted by kind and source; road stretches without a position left out) and `GET /events/summary` (counts by type and hour and by type and cell). All three follow the caller's access like every other answer.
+- **Large counts** read 1.1B, 902.9M, 34.2K (1,1 mrd., 902,9 mio., 34,2 tis.); the suffixes are fixed in the code, not left to the browser.
+
+**Consequences.** The rule alerts are not on the overview yet: the alert table holds none. A new event type with no parent of its own needs a place in the map's list of event layers to be offered there.

@@ -121,4 +121,36 @@ def event(conn: Conn, access: Access, event_id: int) -> Row | None:
     return found[0] if found else None
 
 
-__all__ = ["event", "events", "types", "with_children"]
+CELL_DEG = 0.05  # the grid of the density map: about 4 km by 5.5 km in Slovenia
+
+
+def summary(conn: Conn, access: Access, *, start: dt.datetime, end: dt.datetime) -> dict[str, list[Row]]:
+    """How many events began in ``[start, end)``: per type and hour, and per type and cell of a
+    ``CELL_DEG`` grid (the cell's south-west corner). Polygons count at a point on their surface."""
+    clause = access.clause("e.access_class", "e.source_id")
+    params = {"start": start, "end": end, "cell": CELL_DEG}
+    by_hour = _rows(
+        conn,
+        f"""
+        SELECT e.type, date_trunc('hour', e.t_start) AS hour, count(*) AS n
+        FROM event e
+        WHERE {clause} AND e.t_start >= %(start)s AND e.t_start < %(end)s
+        GROUP BY 1, 2 ORDER BY 2, 1
+        """,
+        params,
+    )
+    cells = _rows(
+        conn,
+        f"""
+        SELECT e.type, floor(ST_X(p.pt) / %(cell)s) * %(cell)s AS lon, floor(ST_Y(p.pt) / %(cell)s) * %(cell)s AS lat,
+               count(*) AS n
+        FROM event e CROSS JOIN LATERAL (SELECT {_POINT} AS pt) p
+        WHERE {clause} AND e.t_start >= %(start)s AND e.t_start < %(end)s AND e.geom IS NOT NULL
+        GROUP BY 1, 2, 3
+        """,
+        params,
+    )
+    return {"by_hour": by_hour, "cells": cells}
+
+
+__all__ = ["CELL_DEG", "event", "events", "summary", "types", "with_children"]

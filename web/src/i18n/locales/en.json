@@ -6,9 +6,10 @@
   "nav": {
     "label": "Main menu",
     "toggle": "Menu",
-    "situation": "Situation",
+    "situation": "Overview",
     "catalogue": "Catalogue",
-    "ops": "Operations"
+    "ops": "Operations",
+    "map": "Map"
   },
   "header": {
     "language": "Language",
@@ -409,5 +410,74 @@
     "earth": "Earth observation",
     "society": "Society",
     "other": "Other"
+  },
+  "overview": {
+    "title": "Overview",
+    "map": "Now on the map",
+    "layers": "Map layer",
+    "eventsLayer": "Events",
+    "mapLabel": "Map of Slovenia: {{layer}}",
+    "mapBox": "Slovenia, from {{w}}° to {{e}}° east",
+    "legend": "Legend",
+    "all": "all values",
+    "below": "below {{v}}",
+    "from": "{{v}} and more",
+    "perCell": "events per cell, last 24 hours",
+    "perHour": "events per hour",
+    "eventsDay": "Where events began in the last 24 hours",
+    "stations_one": "{{n}} station, measured in the last day",
+    "stations_other": "{{n}} stations, measured in the last day",
+    "asTable": "Show as a table",
+    "station": "Station",
+    "measured": "Measured",
+    "lastDay": "Last 24 hours",
+    "recent": "Latest events",
+    "noEvents": "No events in this time.",
+    "activity": "Events by hour, last 7 days",
+    "eventCount_one": "{{n}} event",
+    "eventCount_other": "{{n}} events",
+    "severity": "severity {{n}}",
+    "behind": "behind"
+  },
+  "map": {
+    "title": "Map",
+    "layers": "Layers",
+    "search": "Search places",
+    "all": "All",
+    "none": "None",
+    "liveOnly": "Live only ({{n}})",
+    "shown_one": "{{n}} place on the map",
+    "shown_other": "{{n}} places on the map",
+    "collapse": "Collapse",
+    "expand": "Expand",
+    "kind": {
+      "measured": "Measured",
+      "satellite": "Satellite",
+      "models": "Models and forecasts",
+      "statistics": "Statistics"
+    },
+    "events": "Events",
+    "period": "Period",
+    "day": "24 h",
+    "week": "7 days",
+    "unplaced": "Not on the map ({{n}})",
+    "unplacedHint": "National series and places without a position.",
+    "basemap": "Background map",
+    "base": {
+      "muted": "Muted",
+      "terrain": "Terrain",
+      "imagery": "Imagery",
+      "osm": "OpenStreetMap"
+    },
+    "place": "Place",
+    "close": "Close",
+    "openPlace": "Open the place",
+    "openSeries": "Open the series",
+    "seriesHere_one": "{{n}} series here",
+    "seriesHere_other": "{{n}} series here",
+    "filterSeries": "Filter series",
+    "seriesCount_one": "{{n}} series",
+    "seriesCount_other": "{{n}} series",
+    "newest": "newest {{age}}"
   }
 }

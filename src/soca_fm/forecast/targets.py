@@ -145,7 +145,10 @@ def _info(row: dict[str, Any], history: tuple[SeriesInfo, ...] = ()) -> SeriesIn
 
 def check(info: SeriesInfo, step: pd.Timedelta) -> str | None:
     """Why a series cannot be put on a grid of this step; None when it can."""
-    if info.time_label == "local_day":
+    day = pd.Timedelta("1D")
+    if info.time_label == "local_day" and not (
+        step == day and info.period is not None and pd.Timedelta(info.period) == day
+    ):
         return "it is labelled by local day"  # a pitfall of plan 13: never mixed with hourly targets
     if info.period is not None and pd.Timedelta(info.period) > step:
         return f"its period {info.period} is longer than the step"
