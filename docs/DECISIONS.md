@@ -384,6 +384,7 @@ A Windows folder reaches a Linux container through a file-sharing layer; Postgre
 | `eles` | repeated hour: the first of the two; skipped hour: no time | the export lists the repeated hour once, as summer time; the rule the files on disk were written with |
 | `sos112` | repeated hour: the first of the two | an incident needs a time; the count of the day is the same either way |
 | `plants_live` (Krško page) | repeated hour: the second of the two (winter time) | the rule the day tables were written with; the page is read every 15 minutes, so the hour is not lost |
+| `traffic` (NAP counters) | repeated hour: the pass we are in when we ask (`timeutil.local_to_utc_near`) | a live reading is at most minutes old, so the time of the request tells the two passes apart. Before, the time of the request itself was stored |
 | `borzen` (balancing market) | skipped hour: no time (repeated hour: the default) | the rows of both hours were dropped before; kept so that the files do not change |
 | `nib_buoy` | skipped hour: no time (repeated hour: the default) | as above |
 | `published` (converters with local time) | skipped hour: no time (repeated hour: the default) | as above |

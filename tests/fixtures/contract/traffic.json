@@ -1,0 +1,7 @@
+{
+  "commands": [
+    "traffic --what pldp,bikes",
+    "traffic --what nap --loop-minutes 15"
+  ],
+  "skip": "a poller and two tables that are not made of chunks: the names are checked in tests/test_traffic.py"
+}

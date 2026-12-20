@@ -11,8 +11,9 @@ There is NO public archive of historical hourly counter data. Options:
          B2B account at https://www.nap.si/en/registration (NAP_USERNAME = registered
          e-mail, NAP_PASSWORD) plus an approved permission for the dataset
          "Traffic counters (slovene GeoJSON)"; OAuth2 bearer token (NapAuth).
-         Run it on a schedule (cron / Windows Task Scheduler) or with
-         --loop-minutes to BUILD our own archive going forward.
+         A poller (``ingest/poller.py``): ``traffic nap`` keeps asking every 15 minutes,
+         ``traffic nap --once`` asks once. Each poll is staged under ``_polls/<UTC day>/`` and a
+         finished day is merged into ``nap_<day>``; the raw answer of every poll is kept.
 
 Historical hourly counts must be requested from DRSI (gp.drsi@gov.si) / DARS;
 put received files under data/raw/traffic/manual/.
@@ -20,16 +21,20 @@ Monthly motorway counts per counting place are in SiStat (2284803S/2284804S).
 """
 from __future__ import annotations
 
-import gzip
+import datetime as dt
 import io
+import json
 import logging
 import re
 import time
 
 import pandas as pd
 
+from . import timeutil
 from .common import (already_done, get_secret, get_session, save_frame, save_raw,
                      source_dir, write_series_meta)
+from .contract import Alias, Connector, Options, Product
+from .poller import FeedSpec, Poller
 
 NAME = "traffic"
 DOMAIN = "mobility"
@@ -160,9 +165,9 @@ def _parse_nap(gj: dict, fetched: pd.Timestamp) -> pd.DataFrame:
         ts = None
         if p.get("stevci_datum") and p.get("stevci_ura"):
             ts = pd.to_datetime(f"{p['stevci_datum']} {p['stevci_ura']}", dayfirst=True, errors="coerce")
-            if ts is not pd.NaT and ts is not None:
-                ts = ts.tz_localize("Europe/Ljubljana", ambiguous="NaT", nonexistent="NaT")
-        if ts is None or pd.isna(ts):
+            if ts is not pd.NaT and ts is not None:      # the repeated autumn hour: the pass we are in
+                ts = timeutil.local_to_utc_near(ts, fetched)
+        if ts is None or pd.isna(ts):    # a counter without a time of its own
             ts = fetched
         for key, var in [("stevci_stev", "veh_per_h"), ("stevci_hit", "speed_kmh"),
                          ("stevci_gap", "gap_s"), ("stevci_occ", "occupancy_x10")]:
@@ -204,42 +209,58 @@ class NapAuth:
         return {"Authorization": f"bearer {self.tok}"}
 
 
-def run_nap(sess, loop_minutes: float | None):
-    auth = NapAuth(sess)
-    while True:
-        fetched = pd.Timestamp.now(tz="UTC").floor("min")
-        try:
-            r = sess.get(NAP_URL, headers=auth.header(), timeout=60)
-            if r.status_code == 401:  # token revoked/expired early → log in again once
-                r = sess.get(NAP_URL, headers=auth.header(force=True), timeout=60)
-            if r.status_code in (401, 403):
-                raise RuntimeError(f"NAP: {r.status_code} on the counters dataset — is the permission for "
-                                   "'Traffic counters (slovene GeoJSON)' approved in your NAP profile?")
-            r.raise_for_status()
-            stamp = fetched.strftime("%Y%m%dT%H%M")
-            save_raw(gzip.compress(r.content), NAME, f"nap/{fetched:%Y%m%d}/counters_{stamp}.geojson.gz")
-            df = _parse_nap(r.json(), fetched)
-            save_frame(df, NAME, f"nap_{stamp}")
-        except Exception as e:  # keep polling
-            log.error("NAP poll failed: %s", e)
-            if not loop_minutes:
-                raise
-        if not loop_minutes:
-            break
-        time.sleep(loop_minutes * 60)
+EVERY = dt.timedelta(minutes=15)
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[Product("pldp", mode="backfill", chunked=False),       # one table, rebuilt from the yearly files
+              Product("bikes", mode="backfill", chunked=False),      # one table per file of the catalogue
+              Product("nap", mode="poll", every=EVERY, critical=True, job="traffic_nap", title="NAP traffic counters",
+                      hosts=("sentinel", "atena"), feeds={"nap": dt.timedelta(minutes=50)})],
+    default=("pldp", "bikes"),
+    aliases=[Alias("--what", to="product"), Alias("--loop-minutes", to="every")],
+)
+
+
+class Counters(Poller):
+    """The NAP counters: only the present is published, so every poll and its raw answer are kept."""
+    source = NAME
+
+    def __init__(self, session=None, every: dt.timedelta = EVERY):
+        self.feeds = {"nap": FeedSpec(every=every, raw_every=1)}      # the counters carry their own time
+        self.session = session
+        self.auth = None
+
+    def fetch(self, feed: str) -> bytes:
+        self.session = self.session or get_session()
+        self.auth = self.auth or NapAuth(self.session)
+        r = self.session.get(NAP_URL, headers=self.auth.header(), timeout=60)
+        if r.status_code == 401:  # token revoked/expired early → log in again once
+            r = self.session.get(NAP_URL, headers=self.auth.header(force=True), timeout=60)
+        if r.status_code in (401, 403):
+            raise RuntimeError(f"NAP: {r.status_code} on the counters dataset — is the permission for "
+                               "'Traffic counters (slovene GeoJSON)' approved in your NAP profile?")
+        r.raise_for_status()
+        return r.content
+
+    def parse(self, feed: str, payload: bytes, fetched_at: pd.Timestamp):
+        return _parse_nap(json.loads(payload), fetched_at), None
+
+    def raw_name(self, feed: str, fetched_at: pd.Timestamp) -> str:      # where the raw answers always went
+        return f"nap/{fetched_at:%Y%m%d}/counters_{fetched_at:%Y%m%dT%H%M}.geojson.gz"
 
 
 # --------------------------------------------------------------------------- #
-def add_arguments(p):
-    p.add_argument("--what", default="pldp,bikes", help="comma list of pldp, bikes, nap")
-    p.add_argument("--loop-minutes", type=float, default=None,
-                   help="nap: keep polling every N minutes (otherwise one snapshot)")
-    p.add_argument("--force", action="store_true")
-
-
-def run(args):
+def run(product: str, opts: Options) -> list[str] | None:
+    if opts.dry_run:
+        return []
+    if product == "nap":
+        poller = Counters(every=opts.every or EVERY)
+        if not opts.once:
+            poller.run()                       # for ever
+        stats = poller.run(once=True)
+        if stats.get("nap", 0) < 0:
+            raise RuntimeError("the NAP counters could not be read")
+        return None
     sess = get_session()
-    for what in args.what.split(","):
-        {"pldp": lambda: run_pldp(sess, args.force),
-         "bikes": lambda: run_bikes(sess, args.force),
-         "nap": lambda: run_nap(sess, args.loop_minutes)}[what.strip()]()
+    {"pldp": run_pldp, "bikes": run_bikes}[product](sess, opts.force)
+    return None
