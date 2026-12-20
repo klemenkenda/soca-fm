@@ -13,6 +13,14 @@ On sentinel only reading (which codes the registry and the 112 events carry). Th
 - `registry/entity_types.csv`: the types of plan 12, part A. The registry's sync keeps `attrs.register`.
 - Events: an importer may name the entity by one of its codes (`entity_key`); 112 interventions name their municipality.
 - To deploy: DEPLOYMENT.md §3.13.
+## 2026-12-20: atena on the current code (20:04 to 20:20)
+
+- Before: the pollers of sentinel (new code since 17:00) were compared with atena (old code) over three hours; they agree (`plan/09-connector-contract.md`, "Compared with atena").
+- `defusedxml` 0.7.1 installed into `~/soca-fm/.venv312` with `uv`; it was missing, and `scripts/atena/setup.sh` now installs it.
+- `git pull` from `98c8cb5` to `22c2dfd`, then `jobs reload`: the supervisor started again with the new code at 20:04:41, its jobs kept running.
+- `jobs restart traffic_nap` at 20:06:57 and `jobs restart nap` at 20:18:57, each right after its own poll; `plants_live` ran on the new code at 20:11. All three made complete polls. `arso_live` is on standby there and was not started.
+- New on disk on atena: `raw/traffic/_polls/`, `raw/plants_live/_polls/` (single polls; atena does not merge days) and the pollers' `state.json`. The older per-poll tables stay.
+- A worktree `~/soca-fm-check` and an empty folder `~/soca-fm-check-data`, made for the check before the pull, were removed again.
 
 ## 2026-12-20: Plan 15 step A, the skeleton of the web application (code only; nothing is deployed)
 
