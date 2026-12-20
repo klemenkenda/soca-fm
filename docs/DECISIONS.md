@@ -537,7 +537,22 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 
 **Consequences.** Plans 10 to 15 add routers under `src/soca_fm/api/routers/` and queries under `store/queries/`, each taking `Access`. `docs/openapi.json` is committed and a test compares it with the generated document, so the document depends on the versions of FastAPI and Pydantic: after an upgrade of either, regenerate it.
 
-## D-035: Events: one table, one upsert, the loader's dispatch (2026-12-20)
+## D-035: The API: operators' endpoints, the fuzz test, how latency is measured (2026-12-20)
+
+**Context.** After the first part of plan 08 (D-034) was merged, the parts that need neither sentinel nor real data were done.
+
+**Decision.**
+
+- **`/ops/jobs`, `/ops/jobs/{name}/log`, `/ops/ingest`** need the scope `ops`: an operator who is logged in holds it, a token only if it was made with it. Anonymous is 401, anybody else 403. They are never cached (`no-store`).
+- **`/ops/jobs` gives the supervisor's record as it is**, with its times in seconds since 1970, not ISO 8601 as elsewhere in the API. The record is free-form and the jobs page reads it in this shape; it is rewritten when plan 15 replaces that page. The reader moved from `dashboard/jobs.py` to `jobs/report.py`, so the API does not import the old site; the old module still offers the same names.
+- **A job's log** is given only for names the supervisor knows, so the name in the address can never choose a file. Lines pass through `jobs.common.clean`, which blanks addresses and credentials.
+- **`/ops/ingest`** lists the loader's ledger filtered by the caller's access to the source, like everything else: an operator without a grant on a restricted source does not see its files.
+- **The public `age_s` of the old `/api/jobs`**, which atena's watchdog reads without a token, has no counterpart yet. It stays on the old server until step D decides where it goes (`/ready` is the likely place).
+- **Fuzz test.** `tests/test_api_fuzz.py` generates requests from the OpenAPI document (schemathesis), as nobody and as an admin, and checks that no answer is a 500 and that every answer has the shape the document gives. The `/auth/*` endpoints are left out: they change accounts and would call the providers; they have their own tests. A value the database cannot take (`psycopg.DataError`: a NUL character, a number beyond its type) is answered 422.
+- **Latency** is measured by `scripts/api_latency.py`: each question cold (an argument the cache has not seen) and warm, medians against the budgets of the plan. An argument the API does not know is part of the cache key, which is what makes a cold request possible; the cache is bounded, so this cannot fill memory. `scripts/api_bench_twin.py` makes an invented twin in the test database for trying it without real data; its numbers do not count as the acceptance check.
+- **Requests per minute** can be set (`SOCA_FM_API_RATE_ANONYMOUS`, `SOCA_FM_API_RATE_AUTHENTICATED`); the defaults are the plan's.
+
+## D-036: Events: one table, one upsert, the loader's dispatch (2026-12-20)
 
 **Context.** Plan 10 turns the side files that only the heatmap code could read into rows of `event`. This is what was built first (steps 1 to 8, 10, 11 and the list part of 12) and what the plan left open or what came out differently.
 

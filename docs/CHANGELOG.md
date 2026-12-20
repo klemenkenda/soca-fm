@@ -10,7 +10,7 @@ On sentinel only reading: the raw files of events were counted and looked at (li
 
 ### In the repository
 
-- `src/soca_fm/events/`: the event types (`event_types.csv`), one upsert, the importers for earthquakes (ARSO, EMSC), lightning, police accidents, NAP road events and roadworks, 112 interventions (report and live list) and grid outages; `python -m soca_fm.events` (`types`, `backfill`, `reconcile`, `status`). D-035.
+- `src/soca_fm/events/`: the event types (`event_types.csv`), one upsert, the importers for earthquakes (ARSO, EMSC), lightning, police accidents, NAP road events and roadworks, 112 interventions (report and live list) and grid outages; `python -m soca_fm.events` (`types`, `backfill`, `reconcile`, `status`). D-036.
 - Migration `0010`: `event_type.severity_scale`, an index on `event (source_id, t_start)`.
 - The loader reads raw files of events and, after an outage table, the outages. `ingest/common.save_raw` writes a notice for raw files of events; `sos112` for its live list.
 - `GET /events`, `/events/{id}`, `/events/types`; `docs/openapi.json` regenerated.
@@ -21,6 +21,49 @@ On sentinel only reading: the raw files of events were counted and looked at (li
 1. `alembic upgrade head` (0010) **before** the loader runs this code: without it the first event file fails.
 2. Pull. The loader then reads event files it is told of. The pollers and jobs write those notices only after their next start (`nap`: restart it alone, when convenient; the periodic jobs pick the code up by themselves).
 3. `python -m soca_fm.events backfill --kind …`, one kind at a time; then the acceptance checks of plan 10.
+
+## 2026-12-20: Plan 05 checked on the live database (16:02, read only)
+
+- The acceptance checks of plan 05 were repeated on `twin` with the read-only role; the numbers are in `plan/05-registry.md`. Every key of the 39 metadata files has its row (170,431), the five named stations are one entity each, and a forced `registry sync --dry-run` (it rolls back) found nothing to change.
+- Of 1,000 random rows of raw data 49 have keys that no metadata file describes (ECMWF forecasts, NAP counters). The loader registers such keys when it loads their files; this closes with the backfill of plan 06.
+- Nothing was changed on sentinel. The worktree `D:\Users\Klemen\soca-fm-plan05` from before the deployment is still there and can be removed (`git worktree remove`).
+- Plan 05 is green in PLAN.md.
+
+## 2026-12-20: Plan 07, the lake is built on sentinel
+
+Nothing was changed on the machines for this entry; it records what was found after the deployment.
+
+- The job `lake` ran for the first time 15:55–16:03 and built all twelve sources into `data\lake` against the live registry: 729,389,766 rows of 37,350 series, 4.8 GB, the same count per source as in the trial.
+- `python -m soca_fm.store.lake verify` (reads the raw files, writes only to the temporary folder): equal for all twelve.
+- `jobs status` ok on sentinel and on atena. atena's checkout is still at the merge of plan 04; nothing of the lake runs there.
+- The trial worktree `D:\Users\Klemen\soca-fm-plan07` on sentinel is no longer needed and can be removed.
+- Plan 07's last acceptance check is ticked; `PLAN.md` shows the plan as done.
+
+## 2026-12-20: Deployment of `e3f0980` on sentinel (15:53 to 15:56); plan 03 finished
+
+From `98c8cb5`. It brings the code of plans 05, 06, 07, 08, 09 and 17 part 1 to sentinel. atena stays on `98c8cb5`.
+
+- The new jobs `registry`, `loader`, `loader_reconcile` and `lake` were paused before the update, then `store.admin bootstrap` and `alembic upgrade head` (revisions 0008 and 0009) were run.
+- The old supervisor stopped with an error once, because it watched `ingest/bulk.py`, which the update deletes. It was started again within seconds; the downloads kept running.
+- `registry` was resumed and filled the live database: 170,431 series in 26.5 s. Then `loader` was resumed, the dashboard restarted and `lake` resumed: all twelve sources were built in 7.5 minutes (15:55 to 16:03), 4.8 GB, no errors.
+- **`loader_reconcile` is still paused**: it would load the whole history of every source with one loaded file (DEPLOYMENT.md §3.8).
+- `nap`, `traffic_nap` and `arso_live` were not restarted: they run the code from before and write no notices for the loader yet. `plants_live` and the other timed jobs use the new code from their next run.
+- The API is not started.
+- Checked from atena: the pages answer 200, the job log 403. All jobs ok.
+- Plan 03: the check of `series_store.log` is ticked after 18 hours instead of 24, by the owner's decision. The daily rebuild of `arso_meteo`, due after 20:43, had not run by then.
+
+## 2026-12-20: Plan 08, operators' endpoints, fuzz test, latency script (code only)
+
+Nothing was deployed and nothing on sentinel or atena was touched.
+
+### In the repository
+
+- `/api/v1/ops/jobs`, `/ops/jobs/{name}/log`, `/ops/ingest` (scope `ops`): `src/soca_fm/api/routers/ops.py`, `store/queries/ingest.py`.
+- `src/soca_fm/jobs/report.py`: the reader of the supervisor's record, moved out of `dashboard/jobs.py` (which still offers the same names to the old pages).
+- `tests/test_api_fuzz.py` (schemathesis, new in the `dev` extra); CI runs it in the `database` job.
+- `scripts/api_latency.py` and `scripts/api_bench_twin.py` (DEPLOYMENT.md 3.11).
+- Settings `SOCA_FM_API_RATE_ANONYMOUS`, `SOCA_FM_API_RATE_AUTHENTICATED` (optional) in `configs/secrets.env.example`.
+- Decisions: `docs/DECISIONS.md` D-035.
 
 ## 2026-12-20: Plan 17, the /auth endpoints (code only; nothing is deployed)
 

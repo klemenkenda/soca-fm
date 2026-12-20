@@ -2,7 +2,7 @@
 
 Counted on sentinel on 2026-12-20: 298 thousand flashes in the second half of 2024, 379 thousand in
 2025, 430 thousand in 2026. That is far below the 5 million a year at which the plan asks for a
-table of their own, so flashes are rows of ``event`` (D-035). The satellite has no id for a flash:
+table of their own, so flashes are rows of ``event`` (D-036). The satellite has no id for a flash:
 the id is its time and place as the file writes them.
 """
 

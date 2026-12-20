@@ -215,7 +215,7 @@ In `D:\Users\Klemen\soca-fm`, with `python` short for `.venv\Scripts\python.exe 
 
 - **A file that cannot be loaded** (not a table, damaged) is logged as an error, gets a ledger line with `status = 'failed'` and the reason, and its notice goes to `outbox\failed`; the others go on. `loader status` lists the last twenty. The nightly `loader_reconcile` tries such a file again.
 - **`loader_reconcile`** (every night) compares the files of every source that is being loaded with the ledger, loads what is missing or has changed, and makes `series.first_ts`, `last_ts` and `n_obs` exact (during the day they may lag by an hour; `series_latest` is always exact). More than ten files that no notice announced make it end with an error: then the notices are being lost, look at `data\logs\loader.log` and at who writes into `data\outbox`.
-- **A source is loaded from its first `backfill` on.** Before that, `loader_reconcile` leaves it alone, so the night never starts a load of 200 million rows by itself.
+- **A source counts as being loaded from its first loaded file on**, and a notice is enough for that, not only a `backfill`. `loader_reconcile` then loads the rest of that source's files, its whole history, without the check of free disk space: for `arso_meteo` about 200 million rows. **`loader_reconcile` is therefore paused on sentinel since 2026-12-20** (`jobs pause loader_reconcile`); resume it when the history has been loaded in the order below.
 - **Values of quality flags** are in `src/soca_fm/store/flags.py`. A remark without a rule is stored as `other` and named in the loader's log line ("flags without a rule").
 
 **Moving the history into the database** (plan 06 D, not yet done). Order matters: compression before the backfill would make it many times slower.
@@ -318,13 +318,18 @@ The HTTP interface `/api/v1` (plan 08, D-034; `docs/API.md` for callers). **Not 
 | See that it is up, and how far behind the loader is | `curl http://127.0.0.1:8001/api/v1/health`, `.../api/v1/ready` |
 | Read the reference | `http://127.0.0.1:8001/api/v1/docs` |
 | Regenerate the committed OpenAPI document after a change | `python -m soca_fm.api openapi --write` |
+| Measure it against the budgets of plan 08 | `python scripts\api_latency.py http://127.0.0.1:8001` (asks each question cold and warm; exit code 1 when a budget is missed). Run it once more while a NAP poll is being loaded. |
+| Try it without real data | `python scripts\api_bench_twin.py make`, then serve with the address `... url` prints as `SOCA_FM_DATABASE_URL`; `... drop` afterwards. It writes only to the test database. |
 
 - It reads `SOCA_FM_DATABASE_URL` (the application role) and nothing else. It listens on `127.0.0.1`; it is not meant to face the network without Caddy, which adds TLS and says whose request it is (`X-Forwarded-For` is believed from `127.0.0.1` only).
 - Each worker keeps its own cache of answers (at most 256 MB) and its own count of requests per caller, and holds one extra database connection that listens for the loader's `obs_loaded`.
 - One log line per request: method, path template, status, milliseconds, user, bytes. A request of more than a second is a warning.
+- Requests per minute per caller are 60 without logging in and 600 with; `SOCA_FM_API_RATE_ANONYMOUS` and `SOCA_FM_API_RATE_AUTHENTICATED` change that (for a measurement, or when somebody floods the site).
+- Operators read the scheduler and the loader at `/api/v1/ops/jobs`, `/ops/jobs/<name>/log` and `/ops/ingest`: the role operator when logged in, or a token made with the scope `ops`.
+
 ### 3.12 Events
 
-Accidents, interventions, earthquakes, lightning, road events and grid outages as rows of `event` (plan 10, D-035). **Not deployed yet**: it needs migration 0010 and the loader of plan 06 running.
+Accidents, interventions, earthquakes, lightning, road events and grid outages as rows of `event` (plan 10, D-036). **Not deployed yet**: it needs migration 0010 and the loader of plan 06 running.
 
 | To | Run |
 |---|---|
