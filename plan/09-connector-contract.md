@@ -18,7 +18,7 @@
 | E Known defects | 🟢 | each its own commit with a test; see below for the one left to the owner |
 | F Scheduler from manifests | 🟠 | In code: `jobs/services.py` is built from `SPEC`; `bulk.py`, `covering()`, `COVERED_LANES`, `EXTRA_DOWNLOADS` are deleted. Not deployed. The same 25 services and 17 queues as before (`tests/fixtures/scheduler_before_plan09.json`) |
 
-**Pull requests, in the order they must be merged** (each is based on the one before): #6 framework and connectors · #8 `plants_live` · #9 `traffic` · #10 `goriva` snapshot · #13 `arso_live` · #15 `nap` · the scheduler.
+**Pull requests, in the order they must be merged** (each is based on the one before): #6 framework and connectors (merged) · #12 `plants_live` (merged) · #9 `traffic` · #10 `goriva` snapshot · #13 `arso_live` · #15 `nap` · #16 the scheduler.
 
 **Deployment, one poller at a time** (owner; nothing below was done):
 
