@@ -349,6 +349,37 @@ Accidents, interventions, earthquakes, lightning, road events and grid outages a
 - 112 interventions, NAP road events, ARSO's earthquake list and ENTSO-E outages are `restricted`: a caller sees them only with a grant on the source (§3.10).
 - Reading a file again changes nothing, so every command here may be repeated. `--again` of a polled feed (`road`) reads all its polls in their order, which takes as long as the first time.
 
+### 3.13 Web application (plan 15)
+
+The new application is served at `https://<the site's address>:8443/` by the job `dashboard` (`--app-port 8443`, D-047), until an edge serves it under the main address (plan 18). It shows what the API gives the visitor: public data to anybody, the rest after a login.
+
+| To | Do |
+|---|---|
+| Build it (after a pull that changed `web/`) | `cd web`, then `npm ci` and `npm run build` with `SOCA_DT_LOGIN_RETURN=/to-app` set (cmd: `set SOCA_DT_LOGIN_RETURN=/to-app`) |
+| Serve a new build | nothing: files are read at each request |
+| Take the port into use the first time | pull, build, then `python -m soca_fm.jobs restart dashboard`; allow TCP 8443 inbound in the Windows firewall |
+| Switch it off | remove `--app-port 8443` in `jobs/services.py` |
+
+- Node 24 is installed on sentinel. `web/dist` is not in git; without a build the port answers 503 "the web application is not built".
+- Only three things are answered on that port: `/api/v1` (passed on to the API, as on 443), the files of `web/dist`, and the application's page for every other address.
+- **Logging in** starts in the application and ends at the main address, because the provider returns there; the old site's `/to-app/<page>` then leads back to port 8443. The session holds on both ports.
+- atena does not run the job `dashboard`, so nothing of this exists there.
+
+### 3.14 Registers (plan 12)
+
+Outlines and official codes of municipalities, administrative units and settlements, from the GURS register of spatial units (D-048). **Not deployed yet.**
+
+| To | Run |
+|---|---|
+| Download the register (four layers, 19 MB, half a minute) | `python -m soca_fm.ingest gurs_rpe` (by hand: it is not in the scheduler's download queue) |
+| Download it anew after GURS changed outlines | `python -m soca_fm.ingest gurs_rpe --force` |
+| Write the units into the database | `python -m soca_fm.infra units` (half a minute; a second run changes nothing) |
+| See the numbers of the acceptance check | `python -m soca_fm.infra check` |
+| Give the stored 112 interventions their municipality | `python -m soca_fm.events backfill --kind interventions --again` |
+
+- Order at the first deployment: `registry sync` (it writes the new entity types and the source `gurs_rpe`), the download, `infra units`, then the interventions again. No migration is needed.
+- Run `infra units` after a `--force` download. An entity that the new download no longer has is left as it is and counted as `missing` in the output.
+
 ## 4. atena
 
 Ubuntu 20.04, 16 cores, 125 GB RAM, no NVIDIA driver, clock in UTC. We have no root there, and the system's Python is 3.8. The collector therefore runs on its own **Python 3.12** in `~/soca-fm/.venv312`, installed by `uv` in the user's home (`~/.local/bin/uv`); the same version as on sentinel. `.venv` (Python 3.8) is the old environment, used only if `.venv312` is missing.

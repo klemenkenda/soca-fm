@@ -28,7 +28,7 @@ from soca_fm.store import db
 Conn = psycopg.Connection[Any]
 
 TYPES = Path(__file__).with_name("event_types.csv")
-COLUMNS = ("type", "ext_id", "t_start", "t_end", "x", "y", "srid", "geom_quality", "entity_id", "severity", "magnitude", "attrs")  # fmt: skip
+COLUMNS = ("type", "ext_id", "t_start", "t_end", "x", "y", "srid", "geom_quality", "entity_id", "entity_key", "severity", "magnitude", "attrs")  # fmt: skip
 QUALITIES = ("exact", "approximate", "settlement", "unknown")
 
 # D48/GK (EPSG:3912) with the national seven-parameter shift: what D-024 checked against the
@@ -99,8 +99,16 @@ def type_codes(path: Path | None = None) -> set[str]:
 _STAGE = """
 CREATE TEMP TABLE IF NOT EXISTS _event (
   type text, ext_id text, t_start timestamptz, t_end timestamptz, x float8, y float8, srid int,
-  geom_quality text, entity_id bigint, severity smallint, magnitude float8, attrs jsonb, geom geometry
+  geom_quality text, entity_id bigint, entity_key text, severity smallint, magnitude float8, attrs jsonb,
+  geom geometry
 ) ON COMMIT DELETE ROWS
+"""
+# ``entity_key`` is "<scheme>:<code>" of entity_xref: the importer names the thing as its provider
+# does, and the entity is looked up here. A code the registry does not know leaves the event unlinked.
+_ENTITY = """
+UPDATE _event i SET entity_id = x.entity_id FROM entity_xref x
+ WHERE i.entity_id IS NULL AND i.entity_key IS NOT NULL
+   AND x.scheme = split_part(i.entity_key, ':', 1) AND x.code = substr(i.entity_key, strpos(i.entity_key, ':') + 1)
 """
 # The geometry is made once per staged row: both statements below need it.
 _GEOM = """
@@ -239,6 +247,7 @@ def _stage(conn: Conn, rows: pd.DataFrame, known: set[str]) -> int:
                 int(srid),
                 quality,
                 _whole(cols["entity_id"][i]),
+                _none(cols["entity_key"][i]),
                 _whole(cols["severity"][i]),
                 _none(cols["magnitude"][i]),
                 Jsonb(clean(_none(cols["attrs"][i]))),
@@ -249,6 +258,8 @@ def _stage(conn: Conn, rows: pd.DataFrame, known: set[str]) -> int:
         conn.execute(_GEOM.format(d48=_d48(conn)), {"d48": D48})
     else:
         conn.execute(_GEOM.format(d48="NULL"))
+    if any(k is not None for k in cols["entity_key"]):
+        conn.execute(_ENTITY)
     conn.execute("ANALYZE _event")
     return n
 

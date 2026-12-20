@@ -10,6 +10,23 @@ Times are local (CET) unless marked UTC.
 - The budget for `alerts?state=open` is now a check of plan 11, which builds that endpoint (D-050).
 - On sentinel only reading: HTTP requests to the API and two read-only questions to the database.
 
+## 2026-12-20: Plan 12 begun: entity types, the GURS spatial units (code only; nothing is deployed)
+
+On sentinel only reading (which codes the registry and the 112 events carry). The register was downloaded to the development machine and tried in a throw-away schema.
+
+- `ingest/gurs_rpe.py`: municipalities, administrative units, statistical regions and settlements from the open WFS of GURS (CC BY 4.0), one file per layer under `raw/gurs_rpe/files/`.
+- `src/soca_fm/infra/`: `python -m soca_fm.infra units` writes them as entities with outline, official codes and parents; known municipalities and administrative units get their outline and no second entity. D-048.
+- `registry/entity_types.csv`: the types of plan 12, part A. The registry's sync keeps `attrs.register`.
+- Events: an importer may name the entity by one of its codes (`entity_key`); 112 interventions name their municipality.
+- To deploy: DEPLOYMENT.md §3.14.
+## 2026-12-20: Plan 15 step B: catalogue, entity panel, operations; the application on port 8443 (code only)
+
+Nothing was changed on sentinel or atena. The pages were looked at on a laptop with requests passed on to the public API on sentinel, as nobody.
+
+- `web/`: the catalogue (sources with licence and coverage, search over stations and series, a page per source and per series with its curve and a CSV of the values shown), the entity panel (series by quantity with the latest value, a chart with holes where data is missing, relations, events nearby) and, for operators, the operations page (open problems, jobs, a job's log, what the loader did). D-047.
+- `soca_fm.dashboard --app-port 8443`: the old site's process also serves the built application on a port of its own, with the same certificate. `/to-app/<page>` on the old site leads there, for the way back from a login. The job `dashboard` is started with the port.
+- To deploy: DEPLOYMENT.md §3.13.
+
 ## 2026-12-20: Plan 08 without the move of the old pages (documentation only)
 
 - The old pages are not moved onto `/api/v1`; the old site is retired with plan 15 (D-046). Plan 08 loses steps 11 to 13 and one acceptance check; Caddy stays.

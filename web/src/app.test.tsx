@@ -47,7 +47,7 @@ test('switching the language changes labels, number format and the language of t
 
 test('a page for operators is not in the navigation of an analyst, and its address says no', async () => {
   stubApi({ ...PUBLIC, 'GET /api/v1/auth/me': { body: person('analyst') } });
-  await renderApp('/ops', [...PAGES, OPS]);
+  await renderApp('/ops', [PAGES[0]!, OPS]);
   expect(await screen.findByText(/You may not see this/)).toBeInTheDocument();
   expect(screen.queryByText('jobs and feeds')).not.toBeInTheDocument();
   expect(within(screen.getByRole('navigation')).queryByRole('link', { name: 'Menu' })).not.toBeInTheDocument();
@@ -56,12 +56,12 @@ test('a page for operators is not in the navigation of an analyst, and its addre
 
 test('an operator has it; nobody is sent to log in and back', async () => {
   stubApi({ ...PUBLIC, 'GET /api/v1/auth/me': { body: person('operator') } });
-  await renderApp('/ops', [...PAGES, OPS]);
+  await renderApp('/ops', [PAGES[0]!, OPS]);
   expect(await screen.findByText('jobs and feeds')).toBeInTheDocument();
   expect(within(screen.getByRole('navigation')).getByRole('link', { name: 'Menu' })).toBeInTheDocument();
 
   stubApi({ ...PUBLIC, 'GET /api/v1/auth/me': { body: ANONYMOUS } });
-  const { router } = await renderApp('/ops?x=1', [...PAGES, OPS]);
+  const { router } = await renderApp('/ops?x=1', [PAGES[0]!, OPS]);
   await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
   expect(router.state.location.search).toBe('?next=%2Fops%3Fx%3D1');
   const link = await screen.findAllByRole('link', { name: 'Log in with GitHub' });

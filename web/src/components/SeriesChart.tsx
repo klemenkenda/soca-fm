@@ -1,0 +1,91 @@
+// A series over a chosen range: the curve, what it says in words, where it is from, and the same
+// values as a file.
+import { lazy, Suspense, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { useSeriesData, type Series } from '../api/queries';
+import { API } from '../auth';
+import { formatInstant, formatNumber, formatUnit } from '../format';
+import { Attribution } from './Attribution';
+import css from './SeriesChart.module.css';
+import { Answer, Loading } from './states';
+
+const TimeChart = lazy(() => import('./TimeChart'));
+
+const RANGES = { '7d': 7, '30d': 30, '1y': 365, all: 0 } as const;
+type Range = keyof typeof RANGES;
+
+/** The range ends at the series' last value, not at today: an archive that ended in 2024 shows 2024. */
+function span(series: Series, range: Range): { start: string; end: string } {
+  const last = series.last_ts ? Date.parse(series.last_ts) : Date.now();
+  const end = new Date(last + 1000); // the end is not part of the answer
+  const first = series.first_ts ? Date.parse(series.first_ts) : last - 365 * 86400_000;
+  const start = range === 'all' ? new Date(first) : new Date(Math.max(first, last - RANGES[range] * 86400_000));
+  return { start: start.toISOString(), end: end.toISOString() };
+}
+
+export function SeriesChart({ series, label }: { series: Series; label: string }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const [range, setRange] = useState<Range>((series.period_s ?? 0) >= 86400 ? '1y' : '7d');
+  const { start, end } = span(series, range);
+  const data = useSeriesData(series.series_id, start, end);
+  const unit = formatUnit(series.unit);
+
+  return (
+    <div className={css.chart}>
+      <div className={css.ranges} role="group" aria-label={t('chart.range')}>
+        {(Object.keys(RANGES) as Range[]).map((key) => (
+          <button key={key} type="button" aria-pressed={range === key} onClick={() => setRange(key)}>
+            {t(`chart.ranges.${key}`)}
+          </button>
+        ))}
+      </div>
+      <Answer query={data} isEmpty={(answer) => answer.value.every((v) => v == null)}>
+        {(answer) => {
+          const present = answer.value
+            .map((v, i) => ({ v, ts: answer.ts[i]! }))
+            .filter((point): point is { v: number; ts: string } => point.v != null);
+          const lows = (answer.min ?? answer.value).filter((v): v is number => v != null);
+          const highs = (answer.max ?? answer.value).filter((v): v is number => v != null);
+          const last = present.at(-1)!;
+          const number = (v: number) => `${formatNumber(v, lang, 3)}${unit ? ` ${unit}` : ''}`;
+          const csv = `${API}/series/${series.series_id}/data?${new URLSearchParams({ format: 'csv', start, end, resolution: answer.resolution })}`;
+          return (
+            <>
+              <Suspense fallback={<Loading />}>
+                <TimeChart
+                  ts={answer.ts}
+                  value={answer.value}
+                  min={answer.min}
+                  max={answer.max}
+                  unit={unit}
+                  localDay={series.time_label === 'local_day'}
+                  periodS={series.period_s}
+                  lang={lang}
+                  label={label}
+                />
+              </Suspense>
+              <p className={css.summary}>
+                {t('chart.summary', {
+                  from: formatInstant(answer.ts[0]!, lang, series.time_label),
+                  to: formatInstant(last.ts, lang, series.time_label),
+                  min: number(Math.min(...lows)),
+                  max: number(Math.max(...highs)),
+                  last: number(last.v),
+                })}
+                {answer.resolution !== 'raw' && ` ${t(`chart.resolution.${answer.resolution}`)}`}
+              </p>
+              <p className={css.download}>
+                <a href={csv} download>
+                  {t('chart.csv', { count: answer.ts.length })}
+                </a>
+              </p>
+              <Attribution credits={answer.attribution} />
+            </>
+          );
+        }}
+      </Answer>
+    </div>
+  );
+}

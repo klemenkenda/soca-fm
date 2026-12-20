@@ -25,3 +25,27 @@ test('Slovenian ages use the four plural forms', () => {
   expect(formatAge(5 * 60, 'sl')).toBe('pred 5 minutami');
   expect(formatAge(5 * 60, 'en')).toBe('5 minutes ago');
 });
+
+import { formatPeriod, formatUnit, withGaps } from './format';
+
+test('units are written as people write them', () => {
+  expect(formatUnit('m3/s')).toBe('m³/s');
+  expect(formatUnit('ug/m3')).toBe('µg/m³');
+  expect(formatUnit('{count}')).toBe('');
+  expect(formatUnit('1')).toBe('');
+  expect(formatUnit('hPa')).toBe('hPa');
+  expect(formatUnit('W/m2')).toBe('W/m²');
+  expect(formatUnit(null)).toBe('');
+  expect([900, 3600, 86400, 45].map(formatPeriod)).toEqual(['15 min', '1 h', '1 d', '45 s']);
+});
+
+test('a missing stretch becomes a hole in the curve, not a line across it', () => {
+  const hour = 3600;
+  const { ts, columns } = withGaps([0, hour, 2 * hour, 10 * hour, 11 * hour], [[1, 2, 3, 4, 5]], hour);
+  expect(ts).toEqual([0, hour, 2 * hour, 3 * hour, 10 * hour, 11 * hour]);
+  expect(columns[0]).toEqual([1, 2, 3, null, 4, 5]);
+  // evenly spaced values stay as they are, whatever the series' own period (a bucketed answer)
+  expect(withGaps([0, 86400, 172800, 259200], [[1, 2, 3, 4]], hour).ts).toHaveLength(4);
+  // without a period the commonest distance is the step
+  expect(withGaps([0, 10, 20, 100, 110], [[1, 1, 1, 1, 1]]).columns[0]).toEqual([1, 1, 1, null, 1, 1]);
+});

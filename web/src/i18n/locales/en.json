@@ -1,6 +1,15 @@
 {
-  "app": { "name": "SOCA-DT", "tagline": "Digital twin of Slovenia" },
-  "nav": { "label": "Main menu", "toggle": "Menu", "situation": "Situation" },
+  "app": {
+    "name": "SOCA-DT",
+    "tagline": "Digital twin of Slovenia"
+  },
+  "nav": {
+    "label": "Main menu",
+    "toggle": "Menu",
+    "situation": "Situation",
+    "catalogue": "Catalogue",
+    "ops": "Operations"
+  },
   "header": {
     "language": "Language",
     "toLight": "Light theme",
@@ -9,7 +18,12 @@
   "user": {
     "login": "Log in",
     "logout": "Log out",
-    "role": { "viewer": "viewer", "analyst": "analyst", "operator": "operator", "admin": "admin" }
+    "role": {
+      "viewer": "viewer",
+      "analyst": "analyst",
+      "operator": "operator",
+      "admin": "admin"
+    }
   },
   "secondFactor": {
     "notice": "The role {{role}} needs a second factor. Until you enter the code you work as an analyst.",
@@ -33,8 +47,13 @@
     "retry": "Try again",
     "notFound": "There is no such page."
   },
-  "value": { "asOf": "{{time}} ({{age}})" },
-  "attribution": { "label": "Data sources", "licence": "licence {{licence}}" },
+  "value": {
+    "asOf": "{{time}} ({{age}})"
+  },
+  "attribution": {
+    "label": "Data sources",
+    "licence": "licence {{licence}}"
+  },
   "situation": {
     "title": "Situation",
     "store": "Data in the store",
@@ -43,5 +62,189 @@
     "series": "Time series",
     "notReady": "The database does not answer."
   },
-  "unit": { "second": "s" }
+  "unit": {
+    "second": "s"
+  },
+  "list": {
+    "more": "Show more"
+  },
+  "catalogue": {
+    "title": "Catalogue",
+    "lead": "The sources of the data, with their licences, and a search over stations and series.",
+    "search": "Search",
+    "searchLabel": "Search stations and series",
+    "searchHint": "A station's name, or part of a series key",
+    "tooShort": "Type at least two letters.",
+    "places": "Stations and other places",
+    "seriesByKey": "Series by key",
+    "sources": "Sources"
+  },
+  "source": {
+    "title": "Source",
+    "domain": "Field",
+    "coverage": "From – to",
+    "series": "Series",
+    "publisher": "Publisher",
+    "licence": "Licence",
+    "noLicence": "None stated",
+    "licenceText": "Text of the licence",
+    "attribution": "To be credited as",
+    "access": "Access",
+    "origin": "Where it is from",
+    "itsSeries": "Series of this source"
+  },
+  "access": {
+    "public": "public",
+    "restricted": "for people with a grant",
+    "internal": "internal"
+  },
+  "series": {
+    "quantity": "Quantity",
+    "key": "Key",
+    "period": "Period",
+    "values": "Values",
+    "latest": "Latest value",
+    "about": "About the series",
+    "source": "Source",
+    "place": "Measured at",
+    "openPlace": "Open the place",
+    "kind": "Kind",
+    "official": "measured by the responsible authority",
+    "statistic": "Statistic",
+    "stamp": "Time stamp"
+  },
+  "kind": {
+    "measured": "measured",
+    "derived": "derived",
+    "forecast": "forecast",
+    "modelled": "modelled"
+  },
+  "statistic": {
+    "mean": "mean",
+    "min": "minimum",
+    "max": "maximum",
+    "sum": "sum",
+    "instant": "instantaneous",
+    "last": "last value",
+    "median": "median",
+    "count": "count"
+  },
+  "timeLabel": {
+    "instant": "the instant of the measurement",
+    "period_start": "the start of the period",
+    "period_end": "the end of the period",
+    "local_day": "the local day"
+  },
+  "timeSource": {
+    "feed": "given by the source",
+    "fetch": "the time we fetched it; the source gives none"
+  },
+  "chart": {
+    "range": "Range",
+    "ranges": {
+      "7d": "7 days",
+      "30d": "30 days",
+      "1y": "1 year",
+      "all": "All"
+    },
+    "summary": "From {{from}} to {{to}}: lowest {{min}}, highest {{max}}, last {{last}}.",
+    "resolution": {
+      "1h": "Shown as hourly means, with the band from lowest to highest.",
+      "1d": "Shown as daily means, with the band from lowest to highest."
+    },
+    "csv_one": "Download these values as CSV ({{count}} line)",
+    "csv_other": "Download these values as CSV ({{count}} lines)"
+  },
+  "entity": {
+    "name": "Name",
+    "type": "Type",
+    "position": "Position",
+    "codes": "Codes at the sources",
+    "relations": "Tied to",
+    "series": "Measured here",
+    "noSeries": "No series you may see are tied to this place.",
+    "chart": "Chart",
+    "nearby": "Latest events nearby"
+  },
+  "entityType": {
+    "monitoring_station": "monitoring station",
+    "road_segment": "road segment",
+    "counter": "traffic counter",
+    "power_plant": "power plant",
+    "municipality": "municipality",
+    "region": "region",
+    "border_crossing": "border crossing",
+    "car_park": "car park"
+  },
+  "geomQuality": {
+    "exact": "exact",
+    "approximate": "approximate",
+    "settlement": "centre of the settlement",
+    "unknown": "unknown"
+  },
+  "event": {
+    "type": "Event",
+    "start": "Start",
+    "magnitude": "Size"
+  },
+  "eventType": {
+    "lightning": "lightning",
+    "earthquake": "earthquake",
+    "accident": "road accident",
+    "intervention": "intervention",
+    "roadworks": "roadworks",
+    "outage": "outage",
+    "road_event": "road event"
+  },
+  "domain": {
+    "hydro": "water",
+    "weather": "weather",
+    "meteo": "weather",
+    "traffic": "traffic",
+    "energy": "energy",
+    "air": "air quality",
+    "seismic": "earthquakes",
+    "aq": "air quality",
+    "satellite": "satellite",
+    "marine": "sea"
+  },
+  "ops": {
+    "title": "Operations",
+    "host": "Free disk space",
+    "problems": "Open problems",
+    "noProblems": "No open problems.",
+    "jobs": "Jobs",
+    "job": "Job",
+    "state": "State",
+    "health": "Health",
+    "lastOk": "Last success",
+    "log": "Log",
+    "logOf": "End of the log of {{job}}",
+    "loader": "Loader",
+    "lastDay": "Last 24 hours, by source",
+    "files": "Files",
+    "rows": "Rows",
+    "failed": "Failed",
+    "lastLoaded": "Loaded",
+    "recentFiles": "Files finished last",
+    "file": "File",
+    "states": {
+      "running": "running",
+      "idle": "waiting for its time",
+      "paused": "paused",
+      "queued": "queued",
+      "waiting": "waiting"
+    },
+    "healths": {
+      "ok": "ok",
+      "warning": "warning",
+      "critical": "critical"
+    },
+    "fileStates": {
+      "loaded": "loaded",
+      "failed": "failed",
+      "skipped": "skipped",
+      "superseded": "replaced by a newer file"
+    }
+  }
 }

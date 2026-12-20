@@ -46,6 +46,7 @@ class State:
     planner = None              # progress.Planner (what is still to download)
     sensors = None              # sensors.SensorIndex (sensor explorer)
     https_port = 0              # set while HTTPS is served: HTTP then redirects to it
+    app_port = 0                # set while the web application is served on a port of its own
     hsts = False                # the certificate is from a CA: browsers may insist on HTTPS
     live: dict = {}
     live_at = 0.0
@@ -317,6 +318,19 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             self.forwarded = False
 
+    def _to_app(self):
+        """``/to-app/<path>``: on to ``<path>`` of the web application on its own port.
+
+        A login ends at this site's address, wherever it began: the provider knows one address to
+        return to. The application names this path as the place to come back to."""
+        host = re.sub(r":\d+$", "", self.headers.get("Host", ""))
+        if not State.app_port or not re.fullmatch(r"[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\]", host):
+            return self._send(404, b"not found", "text/plain")
+        rest = self.path[len("/to-app"):]
+        if not rest.startswith("/") or rest.startswith("//") or "\\" in rest:
+            rest = "/"
+        self._moved(302, f"https://{host}:{State.app_port}{rest}")
+
     def _api_only(self):
         """PUT, PATCH, DELETE: only the API has such endpoints."""
         path = self.path.split("?", 1)[0]
@@ -353,6 +367,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if self._is_api(path):
                 return self._forward()
+            if path == "/to-app" or path.startswith("/to-app/"):
+                return self._to_app()
             if path == "/ops-login":          # /ops-login?token=...: leaves the cookie, then shows the jobs
                 if not self.ops():
                     return self._refused()
@@ -611,6 +627,69 @@ def scanner(interval_min: float):
         time.sleep(interval_min * 60)
 
 
+APP_DIST = Path(__file__).resolve().parents[3] / "web" / "dist"
+APP_POLICY = ("default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+              "frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+
+
+class AppHandler(Handler):
+    """The web application (plan 15) on a port of its own, until an edge serves it (plan 18).
+
+    It answers three things and nothing else of the old site: ``/api/v1`` is passed on to the API,
+    a file of ``web/dist`` is sent as it is, and any other address gets ``index.html``, because the
+    application reads the address itself."""
+    dist = APP_DIST
+
+    def end_headers(self):
+        if not self.forwarded:
+            self.send_header("Content-Security-Policy", APP_POLICY)
+        super().end_headers()
+
+    def do_GET(self):
+        path = self.path.split("?", 1)[0]
+        try:
+            if self._is_api(path):
+                return self._forward()
+            self._app_file(path)
+        except (BrokenPipeError, ConnectionError, TimeoutError):   # the visitor left
+            self.close_connection = True
+
+    def do_POST(self):
+        if self._is_api(self.path.split("?", 1)[0]):
+            return self._forward()
+        self.close_connection = True          # a body, if any, is not read
+        self._json({"error": "unknown endpoint"}, 404)
+
+    do_PUT = do_PATCH = do_DELETE = do_POST
+
+    def _app_file(self, path: str):
+        root = self.dist.resolve()
+        rel = urllib.parse.unquote(path).lstrip("/")
+        f = (root / rel).resolve()
+        if not rel or root not in f.parents or not f.is_file():
+            if "." in rel.rsplit("/", 1)[-1]:              # a file was meant, and there is none
+                return self._send(404, b"not found", "text/plain")
+            f = root / "index.html"
+            if not f.is_file():
+                return self._send(503, b"the web application is not built: npm ci && npm run build in web/",
+                                  "text/plain")
+        ctype = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
+        if ctype.startswith("text/") or ctype.endswith("javascript"):
+            ctype += "; charset=utf-8"
+        st = f.stat()
+        etag = f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
+        # the build names a file under assets/ after its content: such a file never changes
+        cache = "public, max-age=31536000, immutable" if f.parent.name == "assets" else "no-cache"
+        if self.headers.get("If-None-Match") == etag:
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", cache)
+            self.end_headers()
+            return
+        body, packed = _static_body(f, st, ctype, "gzip" in self.headers.get("Accept-Encoding", ""))
+        self._send(200, body, ctype, cache, packed=packed, etag=etag)
+
+
 def cert_watcher(ctx: ssl.SSLContext, cert: Path, key: Path):
     """Reload the certificate when the files change; renew Let's Encrypt certs < 30 days."""
     from . import acme_cert
@@ -637,6 +716,8 @@ def main(argv=None):
     p.add_argument("--host", default="0.0.0.0")
     p.add_argument("--port", type=int, default=80, help="HTTP port (0 = off)")
     p.add_argument("--https-port", type=int, default=443, help="HTTPS port (0 = off)")
+    p.add_argument("--app-port", type=int, default=0,
+                   help="HTTPS port of the web application (plan 15); 0 = off. Needs --https-port")
     p.add_argument("--cert", default=None, help="PEM certificate (default data/dashboard/tls/cert.pem)")
     p.add_argument("--key", default=None, help="PEM private key (default data/dashboard/tls/key.pem)")
     p.add_argument("--scan-minutes", type=float, default=15, help="inventory rescan interval")
@@ -671,6 +752,12 @@ def main(argv=None):
         State.https_port, State.hsts = a.https_port, not a.cert and is_acme_cert()
         threading.Thread(target=cert_watcher, args=(ctx, cert, key), daemon=True).start()
         log.info("dashboard on https://%s:%d/", a.host, a.https_port)
+        if a.app_port:                # the same certificate: a renewal reaches both
+            s = Server((a.host, a.app_port), AppHandler)
+            s.socket = ctx.wrap_socket(s.socket, server_side=True, do_handshake_on_connect=False)
+            servers.append(s)
+            State.app_port = a.app_port
+            log.info("web application on https://%s:%d/", a.host, a.app_port)
     if a.port:
         servers.append(Server((a.host, a.port), Handler))
         log.info("dashboard on http://%s:%d/", a.host, a.port)
