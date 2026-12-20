@@ -4,7 +4,7 @@ traffic_counter,Traffic counter,Števec prometa,point,false
 road_segment,Road segment,Cestni odsek,line,false
 car_park,Car park,Parkirišče,point,false
 charging_site,Charging site,Polnilno mesto,point,false
-border_crossing,Border crossing,Mejni prehod,point,false
+border_crossing,Border crossing,Mejni prehod,point,true
 power_plant,Power plant,Elektrarna,point,true
 substation,Substation,Transformatorska postaja,point,true
 power_line,Power line,Daljnovod,line,true
@@ -19,3 +19,35 @@ admin_unit,Administrative unit,Upravna enota,polygon,false
 statistical_region,Statistical region,Statistična regija,polygon,false
 country,Country,Država,polygon,false
 bidding_zone,Bidding zone,Trgovalno območje,polygon,false
+settlement,Settlement,Naselje,polygon,false
+river_reach,River reach,Odsek vodotoka,line,false
+catchment,Catchment,Porečje,polygon,false
+water_body,Water body,Vodno telo,polygon,false
+dam,Dam,Pregrada,point,true
+reservoir,Reservoir,Zadrževalnik,polygon,false
+flood_defence,Flood defence,Protipoplavni objekt,line,false
+gas_pipeline,Gas pipeline,Plinovod,line,true
+fuel_depot,Fuel depot,Skladišče goriva,point,true
+road_junction,Road junction,Križišče,point,false
+bridge,Bridge,Most,point,true
+tunnel,Tunnel,Predor,line,true
+railway_segment,Railway segment,Odsek železniške proge,line,false
+railway_station,Railway station,Železniška postaja,point,false
+airport,Airport,Letališče,point,true
+port,Port,Pristanišče,point,true
+hospital,Hospital,Bolnišnica,point,true
+health_centre,Health centre,Zdravstveni dom,point,true
+pharmacy,Pharmacy,Lekarna,point,false
+care_home,Care home,Dom za starejše,point,true
+fire_station,Fire station,Gasilska postaja,point,true
+police_station,Police station,Policijska postaja,point,true
+civil_protection_unit,Civil protection unit,Enota civilne zaščite,point,true
+shelter,Shelter,Zaklonišče,point,false
+siren,Siren,Sirena,point,false
+school,School,Šola,point,false
+kindergarten,Kindergarten,Vrtec,point,false
+public_building,Public building,Javna stavba,point,false
+water_source,Water source,Vodni vir,point,true
+water_treatment,Water treatment plant,Priprava pitne vode,point,true
+wastewater_plant,Wastewater treatment plant,Čistilna naprava,point,true
+telecom_site,Telecommunications site,Telekomunikacijski objekt,point,true
