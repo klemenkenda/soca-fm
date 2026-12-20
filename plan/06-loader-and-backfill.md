@@ -4,6 +4,14 @@
 
 **Suggested model:** Opus. The loader must be exactly-once, crash-safe and must never disturb collection; the backfill moves 400 M rows on a live machine. Sonnet can write the reconciliation report and the tests once the core exists.
 
+## State (2026-12-20)
+
+Code for parts A to E is written and tested against a local database (pull request "Plan 06"); **nothing is deployed and no data is loaded yet**. What differs from the text below is in `docs/DECISIONS.md` D-031; how to operate it and the order of the backfill are in DEPLOYMENT.md §3.8.
+
+- Done: notices (A), `store/loader.py` with `load_file`, the service, forecasts (B, C), `backfill` (D 10), the aggregates as migration 0008 (D 14), `store/maintenance.py` for compression and the aggregates' history (D 13, 14), `reconcile` and `verify` (E).
+- To do on sentinel, by the owner or with the owner's go-ahead: `alembic upgrade head`, pull (the scheduler then starts `loader` and `loader_reconcile`), restart the pollers one at a time so that they write notices, the backfill in the order of step 11, `verify`, compression, the aggregates' history, and the acceptance checks below with their numbers.
+- Not started: part F.
+
 ## Goal
 
 Every observation in the bronze files of `db`-backed sources is in `obs` exactly once, new files arrive within a minute of being written, and `series_latest` is always current. Then the series store, the inventory scan and the pickles are deleted.

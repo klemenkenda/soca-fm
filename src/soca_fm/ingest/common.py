@@ -61,6 +61,7 @@ DATA_DIR = config.get_settings().data_dir
 RAW_DIR = DATA_DIR / "raw"
 CACHE_DIR = DATA_DIR / "_cache"
 PROVENANCE_DIR = DATA_DIR / "provenance"
+OUTBOX_DIR = DATA_DIR / "outbox"     # notices for the loader (plan 06): one small file per table written
 SECRETS_FILE = config.SECRETS_FILE
 
 
@@ -328,6 +329,36 @@ def provenance_file(source: str, stem: str) -> Path:
 
 
 ON_WRITE: list = []   # callbacks (source, chunk, kind, rows) after every saved file; see soca_fm.jobs.child
+_notice_n = 0
+_notice_lock = threading.Lock()
+
+
+def write_notice(source: str, file: str, sha256: str | None, rows: int | None, kind: str) -> Path | None:
+    """Tell the loader (``soca_fm.store.loader``) that a table was written: a small file in the outbox.
+
+    ``file`` is relative to the data directory, with forward slashes. The notice is written under
+    another name and renamed, so the loader never reads half of one; names sort by the time of
+    writing. Nothing is written where ``SOCA_FM_NO_OUTBOX`` is set (a machine without a loader).
+    A notice that cannot be written is logged and forgotten (the loader's nightly comparison of
+    files and ledger finds the table): it must never fail a download. Standard library only."""
+    global _notice_n
+    if os.environ.get("SOCA_FM_NO_OUTBOX", "") not in ("", "0", "false", "no"):
+        return None
+    try:
+        with _notice_lock:
+            _notice_n += 1
+            n = _notice_n
+        now = dt.datetime.now(dt.timezone.utc)
+        name = f"{now:%Y%m%dT%H%M%S%f}-{socket.gethostname()}-{os.getpid()}-{n}.json"
+        OUTBOX_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = OUTBOX_DIR / (name + ".part")
+        tmp.write_text(json.dumps({"path": file, "source": source, "sha256": sha256, "rows": rows, "kind": kind}),
+                       encoding="utf-8")
+        os.replace(tmp, OUTBOX_DIR / name)
+        return OUTBOX_DIR / name
+    except OSError as e:
+        log.warning("[%s] notice for the loader not written: %s", source, e)
+        return None
 
 
 def record_retrieval(source: str, path: Path | str | None = None, *, chunk: str | None = None,
@@ -370,6 +401,8 @@ def record_retrieval(source: str, path: Path | str | None = None, *, chunk: str 
         f = provenance_file(source, f"retrievals-{dt.date.today():%Y%m%d}-{socket.gethostname()}-{os.getpid()}")
         with _prov_lock, f.open("a", encoding="utf-8") as fh:
             fh.write(line)
+        if df is not None and len(df) and "bytes" in rec and not Path(rec["file"]).is_absolute():
+            write_notice(source, rec["file"], rec.get("sha256"), rec.get("rows"), rec["kind"])   # a tidy table
         for hook in ON_WRITE:
             hook(source, rec.get("chunk"), rec["kind"], rec.get("rows"))
     except Exception as e:  # provenance must never break a download

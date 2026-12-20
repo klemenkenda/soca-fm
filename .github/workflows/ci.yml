@@ -76,7 +76,7 @@ jobs:
           uv run --no-sync alembic upgrade head
           uv run --no-sync python -m soca_fm.store.admin check
       - name: Tests
-        run: uv run --no-sync pytest -q -rs tests/test_schema.py tests/test_store.py tests/test_registry.py
+        run: uv run --no-sync pytest -q -rs tests/test_schema.py tests/test_store.py tests/test_registry.py tests/test_loader.py
 
   secrets:
     runs-on: ubuntu-latest

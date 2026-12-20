@@ -11,6 +11,7 @@ merged into the day tables by them; each gets a provenance record with ``importe
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import io
 import json
 import logging
@@ -206,6 +207,8 @@ def main() -> int:
         tmp.replace(out)
         ingest.record_retrieval(path.split("/", 1)[0], out, content=blob, kind="imported",
                                 imported_from=HOST.split("@")[-1])
+        if path.endswith(".parquet"):       # a table: the loader has to hear of it (plan 06)
+            ingest.write_notice(path.split("/", 1)[0], f"raw/{path}", hashlib.sha256(blob).hexdigest(), None, "imported")
         n += 1
     recent = {f"{dt.datetime.fromtimestamp(now - k * 86400, dt.timezone.utc):%Y%m%d}" for k in range(3)}
     holes = [p for p in remote["files"] if _plants_day_table(p) and Path(p).stem[-8:] in recent]

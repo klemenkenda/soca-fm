@@ -1,0 +1,428 @@
+"""The loader (plan 06): notices, one file exactly once, the service, backfill, reconcile, verify.
+
+The tests with ``store`` need a database (see conftest); the first few need nothing.
+"""
+
+import datetime as dt
+import json
+import os
+import re
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from soca_fm.ingest import common
+from soca_fm.ingest.poller import FeedSpec, Poller
+from soca_fm.store import flags
+
+UTC = dt.timezone.utc
+T0 = pd.Timestamp("2026-12-20 10:00", tz="UTC")
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture
+def data(tmp_path, monkeypatch):
+    """An empty data directory of its own."""
+    for name, sub in (("DATA_DIR", ""), ("RAW_DIR", "raw"), ("PROVENANCE_DIR", "provenance"), ("OUTBOX_DIR", "outbox")):
+        monkeypatch.setattr(common, name, tmp_path / sub if sub else tmp_path)
+    monkeypatch.delenv("SOCA_FM_NO_OUTBOX", raising=False)
+    monkeypatch.delenv("SOCA_FM_NO_COMPACT", raising=False)
+    return tmp_path
+
+
+def frame(rows, **extra):
+    """rows: (key, minutes after T0, value[, flag])."""
+    d = {"series_id": [r[0] for r in rows], "timestamp": [T0 + pd.Timedelta(minutes=r[1]) for r in rows],
+         "value": [r[2] for r in rows]}
+    if any(len(r) > 3 for r in rows):
+        d["quality_flag"] = [r[3] if len(r) > 3 else None for r in rows]
+    return pd.DataFrame({**d, **extra})
+
+
+def write(source, name, df):
+    """A table written past save_frame (which sorts and cleans): exactly these rows, no notice."""
+    path = common.RAW_DIR / source / f"{name}.parquet"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    df.to_parquet(path, index=False)
+    return path
+
+
+def notices(data):
+    return [json.loads(f.read_text(encoding="utf-8")) for f in sorted((data / "outbox").glob("*.json"))]
+
+
+# ------------------------------------------------------------------ without a database
+def test_flags_of_the_providers():
+    f = flags.flag_of
+    assert [f("goriva", x)[0] for x in (None, "", "nan", "provisional", "Provisional", "suspect", "gap_filled", "invalid")] == [0, 0, 0, 1, 1, 2, 3, 4]
+    assert f("entsog", "Confirmed") == (0, True) and f("gie", "E") == (5, True) and f("gie", "C") == (0, True)
+    assert [f("eea_aq", x)[0] for x in ("1/1", "2/1", "1/3", "1.0/2.0", "-1/1", "-99/3")] == [0, 0, 1, 1, 4, 4]
+    assert f("eea_aq", "nan/nan") == (9, False) and f("arso_live", "odd") == (9, False)
+    assert f("traffic", "3") == (9, True) and f("goriva", "3") == (9, False)      # undocumented codes of the counters
+    assert f("borzen", "BO1") == (1, True) and f("borzen", "BO2") == (0, True)
+
+
+def test_the_views_mask_the_flags_the_code_names():
+    text = (ROOT / "migrations" / "versions" / "0008_aggregates.py").read_text(encoding="utf-8")
+    assert re.search(r"flag NOT IN \(([\d, ]+)\)", text).group(1).replace(" ", "") == ",".join(map(str, flags.MASKING))
+    seed = (ROOT / "migrations" / "versions" / "0002_observations.py").read_text(encoding="utf-8")
+    assert {int(m) for m in re.findall(r"\((\d), '\w+',\s+'[^']*', true\)", seed)} == set(flags.MASKING)
+
+
+def test_a_saved_table_leaves_a_notice(data):
+    path = common.save_frame(frame([("x:a", 0, 1.0), ("x:a", 10, 2.0)]), "x", "a_2026")
+    (n,) = notices(data)
+    assert n == {"path": "raw/x/a_2026.parquet", "source": "x", "sha256": common.sha256_file(path), "rows": 2, "kind": "derived"}
+    assert not list((data / "outbox").glob("*.part"))
+    common.mark_empty("x", "a_2027")                              # nothing to load: no notice
+    common.save_raw(b"<xml/>", "x", "files/a.xml")                # a raw answer is not a table
+    assert len(notices(data)) == 1
+    names = sorted(f.name for f in (data / "outbox").iterdir())
+    common.save_frame(frame([("x:a", 20, 3.0)]), "x", "a_2028")
+    assert sorted(f.name for f in (data / "outbox").iterdir())[0] == names[0]     # names sort by time of writing
+
+
+def test_no_notice_where_no_loader_runs_and_never_an_error(data, monkeypatch, caplog):
+    monkeypatch.setenv("SOCA_FM_NO_OUTBOX", "1")
+    assert common.save_frame(frame([("x:a", 0, 1.0)]), "x", "a") and not (data / "outbox").exists()
+    monkeypatch.delenv("SOCA_FM_NO_OUTBOX")
+    (data / "outbox").write_text("in the way")                    # the outbox cannot be made: the download goes on
+    assert common.save_frame(frame([("x:a", 0, 2.0)]), "x", "b").exists()
+    assert "notice for the loader not written" in caplog.text
+
+
+def test_a_poll_and_its_day_table_both_leave_notices(data):
+    class One(Poller):
+        source = "fake"
+        feeds = {"a": FeedSpec(every=dt.timedelta(minutes=15))}
+        clock = T0
+
+        def now(self):
+            return self.clock
+
+        def fetch(self, feed):
+            return b"x"
+
+        def parse(self, feed, payload, fetched_at):
+            return frame([("fake:a", 0, 1.0)]), []
+
+    p = One()
+    p.run(once=True)
+    p.clock = T0 + pd.Timedelta(days=1)
+    p.run(once=True)
+    assert [n["path"] for n in notices(data)] == [
+        "raw/fake/_polls/20261220/a_100000.parquet", "raw/fake/a_20261220.parquet", "raw/fake/_polls/20261221/a_100000.parquet"]
+
+
+def test_the_loader_is_a_service_of_sentinel_only():
+    from soca_fm.jobs.services import services
+
+    here = {s.name: s for s in services("sentinel")}
+    assert here["loader"].kind == "loop" and here["loader"].critical and here["loader"].feeds == {"heartbeat": 10}
+    assert here["loader"].args == "soca_fm.store.loader run" and here["loader_reconcile"].every == 1440
+    assert not [s for s in services("atena") if s.name.startswith("loader")]
+    assert "SOCA_FM_NO_OUTBOX=1" in (ROOT / "scripts" / "atena" / "start.sh").read_text(encoding="utf-8")
+
+
+# ------------------------------------------------------------------ with a database
+@pytest.fixture
+def store(db_schema, data, monkeypatch):
+    """The pool of the process talks to the throw-away schema; the data directory is empty."""
+    from soca_fm import config
+    from soca_fm.store import db as store_db
+
+    sep = "&" if "?" in db_schema.url else "?"
+    monkeypatch.setenv("SOCA_FM_DATABASE_URL", f"{db_schema.url}{sep}options=-csearch_path%3D{db_schema.name},public")
+    config.reload()
+    store_db.close()
+    from soca_fm.registry import entities, quantities
+
+    with db_schema.connect() as conn:                             # what a first run of the registry leaves behind
+        quantities.sync(conn)
+        entities.sync_types(conn)
+    try:
+        yield db_schema
+    finally:
+        store_db.close()
+        monkeypatch.undo()
+        config.reload()
+
+
+def q(store, query, params=None):
+    with store.connect() as conn:
+        return conn.execute(query, params).fetchall()
+
+
+def obs(store, key=None):
+    where = "WHERE s.key = %s" if key else ""
+    return q(store, f"SELECT s.key, o.ts, o.value, o.flag FROM obs o JOIN series s USING (series_id) {where} ORDER BY 1, 2",
+             [key] if key else None)
+
+
+def at(minutes):
+    return (T0 + pd.Timedelta(minutes=minutes)).to_pydatetime()
+
+
+def test_one_file_goes_in_whole_and_only_once(store):
+    from soca_fm.store import loader
+
+    df = frame([("goriva:1:95", 0, 1.5), ("goriva:1:95", 10, 1.6, "suspect"), ("goriva:1:95", 20, None, "invalid"),
+                ("goriva:1:95", 30, None), ("goriva:2:95", 0, 7.0), ("goriva:2:95", 0, 8.0), ("goriva:2:95", 5, float("nan"))])
+    df.loc[len(df)] = ["goriva:2:95", pd.NaT, 9.0, None]
+    df["timestamp"] = df["timestamp"].astype("datetime64[ns, UTC]") + pd.Timedelta(nanoseconds=999)   # finer than the store keeps
+    path = write("goriva", "prices_2026", df)
+    r = loader.load_file(path, "goriva")
+    assert (r.status, r.rows_read, r.rows_loaded, r.rows_new, r.series_new) == ("loaded", 8, 4, 4, 2)
+    assert obs(store) == [("goriva:1:95", at(0), 1.5, 0), ("goriva:1:95", at(10), 1.6, 2), ("goriva:1:95", at(20), None, 4),
+                          ("goriva:2:95", at(0), 8.0, 0)]            # the last row of an instant; no time or no value: left out
+    assert q(store, "SELECT key, needs_review, first_ts, last_ts, n_obs FROM series ORDER BY 1") == [
+        ("goriva:1:95", True, at(0), at(20), 3), ("goriva:2:95", True, at(0), at(0), 1)]
+    assert q(store, "SELECT s.key, l.ts, l.value, l.flag, l.prev_ts, l.prev_value FROM series_latest l JOIN series s USING (series_id) ORDER BY 1") == [
+        ("goriva:1:95", at(10), 1.6, 2, at(0), 1.5), ("goriva:2:95", at(0), 8.0, 0, None, None)]   # the newest row with a value
+    (led,) = q(store, "SELECT path, sha256, bytes, rows_read, rows_loaded, series_new, first_ts, last_ts, status FROM ingest_file")
+    assert led == ("raw/goriva/prices_2026.parquet", r.sha256, path.stat().st_size, 8, 4, 2, at(0), at(20), "loaded")
+    again = loader.load_file(path, "goriva")
+    assert (again.status, again.reason, again.rows_loaded) == ("skipped", "loaded before", 0)
+    assert len(q(store, "SELECT 1 FROM ingest_file")) == 1 and len(obs(store)) == 4
+
+
+def test_a_new_version_of_a_file_changes_only_what_differs(store):
+    from soca_fm.store import loader
+
+    path = write("goriva", "p", frame([("goriva:1:95", 0, 1.0), ("goriva:1:95", 10, 2.0)]))
+    loader.load_file(path, "goriva")
+    stamp = q(store, "SELECT updated_at FROM series_latest")
+    path = write("goriva", "p", frame([("goriva:1:95", 0, 1.0), ("goriva:1:95", 10, 2.5, "provisional"), ("goriva:1:95", 20, 3.0)]))
+    r = loader.load_file(path, "goriva")
+    assert (r.rows_read, r.rows_loaded, r.rows_new, r.series_new) == (3, 2, 1, 0)
+    assert [(v, f) for _, _, v, f in obs(store)] == [(1.0, 0), (2.5, 1), (3.0, 0)]
+    assert q(store, "SELECT status FROM ingest_file ORDER BY loaded_at") == [("superseded",), ("loaded",)]
+    assert q(store, "SELECT ts, value, prev_ts, prev_value FROM series_latest") == [(at(20), 3.0, at(10), 2.5)]
+    assert q(store, "SELECT n_obs, last_ts FROM series") == [(2, at(10))]      # the series row may lag an hour ...
+    assert q(store, "SELECT updated_at FROM series_latest") != stamp
+    # ... until the nightly reconcile, or a look at series_latest, which is always exact
+    assert loader.exact_counts("goriva") == 1 and q(store, "SELECT n_obs, last_ts FROM series") == [(3, at(20))]
+
+
+def test_the_latest_file_wins_and_a_file_found_late_only_fills(store):
+    from soca_fm.store import loader
+
+    old = write("arso_hydro", "h_1", frame([("arso:hydro:1:level", 0, 10.0), ("arso:hydro:1:level", 10, 11.0)]))
+    os.utime(old, (old.stat().st_atime, old.stat().st_mtime - 3600))
+    new = write("arso_hydro", "h_2", frame([("arso:hydro:1:level", 10, 99.0), ("arso:hydro:1:level", 20, 12.0)]))
+    loader.load_file(new, "arso_hydro")                          # the notice of the new file came first
+    r = loader.load_file(old, "arso_hydro", overwrite=None)      # the old one is found by the backfill
+    assert (r.rows_loaded, r.rows_new) == (1, 1)
+    assert [v for _, _, v, _ in obs(store)] == [10.0, 99.0, 12.0]
+    assert q(store, "SELECT ts, value, prev_ts, prev_value FROM series_latest") == [(at(20), 12.0, at(10), 99.0)]
+    newer = write("arso_hydro", "h_3", frame([("arso:hydro:1:level", 10, 11.5)]))
+    os.utime(newer, (newer.stat().st_atime, newer.stat().st_mtime + 60))
+    loader.load_file(newer, "arso_hydro", overwrite=None)        # younger than all that is loaded: it wins
+    assert [v for _, _, v, _ in obs(store)] == [10.0, 11.5, 12.0]
+
+
+def test_a_crash_in_the_middle_leaves_nothing_and_the_file_is_loaded_once(store, data, monkeypatch):
+    from soca_fm.store import loader
+
+    common.save_frame(frame([("goriva:1:95", 0, 1.0), ("goriva:1:95", 10, 2.0)]), "goriva", "p")
+
+    class Killed(BaseException):                                  # not an error of the file: the process dies
+        pass
+
+    def die(step):
+        if step == "copied":
+            raise Killed
+
+    monkeypatch.setattr(loader, "fault", die)
+    with pytest.raises(Killed):
+        loader.drain()
+    assert obs(store) == [] and q(store, "SELECT 1 FROM ingest_file") == [] and len(notices(data)) == 1
+    assert q(store, "SELECT 1 FROM series_latest") == []
+    monkeypatch.setattr(loader, "fault", lambda step: (_ for _ in ()).throw(Killed) if step == "loaded" else None)
+    with pytest.raises(Killed):                                   # dies after all the work, before the commit
+        loader.drain()
+    assert obs(store) == [] and len(notices(data)) == 1
+    monkeypatch.setattr(loader, "fault", None)
+    assert loader.drain() == (1, 2)
+    assert len(obs(store)) == 2 and q(store, "SELECT rows_loaded, status FROM ingest_file") == [(2, "loaded")]
+    assert notices(data) == [] and len(list((data / "outbox" / "done").glob("*/*.json"))) == 1
+    # the commit happened but the notice was not put away (a crash between the two): nothing is loaded twice
+    done = next((data / "outbox" / "done").glob("*/*.json"))
+    os.replace(done, data / "outbox" / done.name)
+    assert loader.drain() == (0, 0) and notices(data) == []
+    assert q(store, "SELECT rows_loaded, status FROM ingest_file") == [(2, "loaded")] and q(store, "SELECT n_obs FROM series") == [(2,)]
+
+
+def test_polls_go_in_together_and_a_bad_file_fails_alone(store, data, caplog):
+    from soca_fm.store import loader
+
+    for i in range(3):
+        df = frame([("nap:fcd:71:speed", 15 * i, 50.0 + i), ("nap:fcd:72:speed", 15 * i, 60.0 + i)])
+        path = common.RAW_DIR / "nap" / "_polls" / "20261220" / f"fcd_10{15 * i:02d}00.parquet"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if i == 1:
+            path.write_bytes(b"this is no parquet")
+        else:
+            df.to_parquet(path, index=False)
+        common.record_retrieval("nap", path, chunk=f"_polls/{path.stem}", df=df)
+    common.record_retrieval("nap", common.RAW_DIR / "nap" / "_polls" / "20261220" / "fcd_gone.parquet", df=frame([("a", 0, 1.0)]))
+    common.save_frame(frame([("eobs:x", 0, 1.0)]), "eobs", "grid")       # a source of the lake: not for the database
+    assert [[n.path.rsplit("/", 1)[-1] for n in b] for b in loader.batches(loader.pending())] == [
+        ["fcd_100000.parquet", "fcd_101500.parquet", "fcd_103000.parquet"], ["grid.parquet"]]
+    assert loader.drain() == (2, 4)
+    assert [v for _, _, v, _ in obs(store, "nap:fcd:71:speed")] == [50.0, 52.0]
+    assert q(store, "SELECT path, status, error LIKE 'LoadError: not readable as parquet%%' FROM ingest_file WHERE status <> 'loaded'") == [
+        ("raw/nap/_polls/20261220/fcd_101500.parquet", "failed", True)]
+    assert [f.name for f in (data / "outbox" / "failed").iterdir()] == [sorted(f.name for f in (data / "outbox" / "done").glob("*/*"))[0].replace("-1.json", "-2.json")] or len(list((data / "outbox" / "failed").iterdir())) == 1
+    assert notices(data) == [] and "fcd_101500.parquet not loaded" in caplog.text
+    assert q(store, "SELECT count(*) FROM series WHERE key LIKE 'eobs%%'") == [(0,)]
+    assert q(store, "SELECT ts, value, prev_value FROM series_latest l JOIN series s USING (series_id) WHERE key = 'nap:fcd:72:speed'") == [
+        (at(30), 62.0, 60.0)]
+
+
+def test_the_day_table_replaces_its_polls(store, data):
+    from soca_fm.store import loader
+
+    class Two(Poller):
+        source = "plants_live"
+        feeds = {"nek": FeedSpec(every=dt.timedelta(minutes=15)), "nek_x": FeedSpec(every=dt.timedelta(minutes=15))}
+        clock, n = T0, 0
+
+        def now(self):
+            return self.clock
+
+        def fetch(self, feed):
+            return b"x"
+
+        def parse(self, feed, payload, fetched_at):
+            return frame([(f"plants:{feed}:power", self.n, 700.0 + self.n)]), []
+
+    p = Two()
+    for i in range(2):
+        p.n, p.clock = 15 * i, T0 + pd.Timedelta(minutes=15 * i)
+        p.run(once=True)
+    assert loader.drain() == (4, 4)
+    p.clock = T0 + pd.Timedelta(days=1)
+    p.compact()
+    assert loader.drain() == (2, 0)                               # the same rows again: nothing changes
+    assert q(store, "SELECT regexp_replace(path, '.*/', ''), status, rows_loaded FROM ingest_file ORDER BY path LIKE '%%polls%%', path") == [
+        ("nek_20261220.parquet", "loaded", 0), ("nek_x_20261220.parquet", "loaded", 0),
+        ("nek_100000.parquet", "superseded", 1), ("nek_101500.parquet", "superseded", 1),
+        ("nek_x_100000.parquet", "superseded", 1), ("nek_x_101500.parquet", "superseded", 1)]
+    assert len(obs(store)) == 4 and loader.missing("plants_live") == ([], set())
+
+
+def test_without_the_database_the_notices_wait(store, data, monkeypatch, caplog):
+    from soca_fm import config
+    from soca_fm.store import db as store_db
+    from soca_fm.store import loader
+
+    beats = []
+    good = os.environ["SOCA_FM_DATABASE_URL"]
+    monkeypatch.setenv("SOCA_FM_DATABASE_URL", "postgresql://nobody:x@127.0.0.1:1/none?connect_timeout=1")
+    config.reload()
+    store_db.close()
+    monkeypatch.setattr(store_db, "pool", lambda: (_ for _ in ()).throw(loader.psycopg_pool.PoolTimeout("no connection")))
+    common.save_frame(frame([("goriva:1:95", 0, 1.0)]), "goriva", "p")      # the connector does not notice
+    monkeypatch.setattr(common, "ON_WRITE", [lambda *a: beats.append(a)])
+    assert loader.run(once=True) == 1 and len(notices(data)) == 1 and beats == []
+    assert "the database does not answer" in caplog.text and not [r for r in caplog.records if r.levelname == "ERROR"]
+    monkeypatch.undo()                                            # the database is back
+    monkeypatch.setattr(common, "ON_WRITE", [lambda *a: beats.append(a)])
+    for name, sub in (("DATA_DIR", ""), ("RAW_DIR", "raw"), ("PROVENANCE_DIR", "provenance"), ("OUTBOX_DIR", "outbox")):
+        monkeypatch.setattr(common, name, data / sub if sub else data)
+    monkeypatch.setenv("SOCA_FM_DATABASE_URL", good)
+    config.reload()
+    assert loader.run(once=True) == 0 and notices(data) == [] and len(obs(store)) == 1
+    assert beats == [("loader", "heartbeat", "load", 1)]
+
+
+def test_forecasts_are_stored_as_issued(store):
+    from soca_fm.store import loader
+
+    runs = [pd.Timestamp("2026-12-20 00:00", tz="UTC"), pd.Timestamp("2026-12-20 12:00", tz="UTC")]
+    rows = [("ecmwf:46.00_14.50:2t", 720, 1.0), ("ecmwf:46.00_14.50:2t", 780, 2.0)]
+    for i, issue in enumerate(runs):
+        df = frame([(k, m, v + i) for k, m, v in rows], issue_time=issue, model="ifs", lat=46.0, lon=14.5)
+        r = loader.load_file(write("ecmwf_opendata", f"ifs_{issue:%Y%m%d%H}", df), "ecmwf_opendata")
+        assert (r.status, r.rows_loaded, r.series_new) == ("loaded", 2, 1 - i)
+    assert q(store, "SELECT name, version, kind FROM model") == [("ecmwf_opendata:ifs", "provider", "nwp")]
+    got = q(store, """SELECT r.issue_time, v.valid_ts, v.q, v.value FROM forecast_value v JOIN forecast_run r USING (run_id)
+                      JOIN series s USING (series_id) WHERE s.backend = 'forecast' ORDER BY 1, 2""")
+    assert got == [(runs[0], at(720), -1, 1.0), (runs[0], at(780), -1, 2.0), (runs[1], at(720), -1, 2.0), (runs[1], at(780), -1, 3.0)]
+    assert obs(store) == [] and q(store, "SELECT 1 FROM series_latest") == []
+
+
+def test_what_is_not_a_table_is_left_alone(store, data):
+    from soca_fm.store import loader
+
+    assert loader.load_file(data / "raw" / "goriva" / "files" / "x.parquet", "goriva").reason == "not a table of the raw layout"
+    assert loader.load_file(data / "raw" / "eobs" / "x.parquet", "eobs").reason == "a source of the lake"
+    assert loader.load_file(data / "raw" / "goriva" / "x.parquet", "goriva").status == "gone"
+    with pytest.raises(loader.LoadError, match="no column value"):
+        loader.load_file(write("goriva", "odd", pd.DataFrame({"series_id": ["a"], "timestamp": [T0]})), "goriva")
+    assert q(store, "SELECT 1 FROM ingest_file") == []
+    r = loader.load_file(write("goriva", "empty", frame([("goriva:1:95", 0, None)])), "goriva")
+    assert (r.status, r.reason) == ("skipped", "no rows for this store")
+    assert q(store, "SELECT status, error FROM ingest_file") == [("skipped", "no rows for this store")]
+
+
+def test_backfill_reconcile_and_verify(store, data, monkeypatch):
+    from soca_fm.store import loader
+
+    monkeypatch.setattr(loader, "COPY_ROWS", 10)                  # so that the test's tables count as large
+    keys = [f"arso:hydro:{i}:level" for i in range(8)]
+    for n in range(3):                                            # overlapping files, as "recent" downloads are
+        df = frame([(k, 10 * (n + j), float(100 * n + j + i)) for i, k in enumerate(keys) for j in range(4)])
+        path = write("arso_hydro", f"recent_{n}", df)
+        os.utime(path, (path.stat().st_atime, path.stat().st_mtime - 3600 + 60 * n))
+    res = loader.backfill("arso_hydro", workers=3)
+    assert (res["files"], res["loaded"], res["failed"], res["rows_read"]) == (3, 3, 0, 96)
+    assert len(obs(store)) == 8 * 6 and loader.backfill("arso_hydro")["files"] == 0
+    assert [v for _, _, v, _ in obs(store, keys[0])] == [0.0, 100.0, 200.0, 201.0, 202.0, 203.0]
+    ver = loader.verify(sample=5, seed=1)
+    assert (ver["series"], ver["sources"], ver["differences"]) == (5, 1, []) and ver["rows"] == 30
+    assert loader.exact_counts("arso_hydro") == 8 and loader.exact_counts("arso_hydro") == 0
+    with store.connect() as conn:                                 # a value changed behind the loader's back
+        conn.execute("UPDATE obs SET value = 0 WHERE series_id = (SELECT series_id FROM series WHERE key = %s) AND ts = %s", [keys[3], at(0)])
+    (diff,) = loader.verify(sample=8, seed=2)["differences"]
+    assert diff["key"] == keys[3] and diff["files"][0] == diff["store"][0] == 6 and diff["files"][3] - diff["store"][3] == 3.0
+    # a file whose notice was lost, a file that changed, and a count that drifted
+    lost = write("arso_hydro", "recent_3", frame([(keys[0], 90, 5.0)]))
+    os.utime(lost, (lost.stat().st_atime, lost.stat().st_mtime - 1800))
+    df.loc[(df.series_id == keys[1]) & (df.timestamp == at(50)), "value"] = -1.0
+    write("arso_hydro", "recent_2", df)
+    with store.connect() as conn:
+        conn.execute("UPDATE series SET n_obs = 1 WHERE key = %s", [keys[2]])
+    rec = loader.reconcile()
+    assert rec["sources"]["arso_hydro"] == {"missing": 2, "lost": 1, "loaded": 2, "failed": 0, "rows": 2, "series_corrected": 2}
+    assert q(store, "SELECT n_obs FROM series WHERE key = ANY(%s) ORDER BY key", [keys[:3]]) == [(7,), (6,), (6,)]
+    assert obs(store, keys[1])[-1][2] == -1.0
+    assert q(store, "SELECT status, count(*) FROM ingest_file GROUP BY 1 ORDER BY 1") == [("loaded", 4), ("superseded", 1)]
+    assert loader.reconcile()["sources"]["arso_hydro"]["missing"] == 0
+    assert loader.main(["verify", "--sample", "8"]) == 1          # the value changed by hand is still found
+    st = loader.status()
+    assert st["waiting"] == 0 and {(x["status"], x["files"]) for x in st["ledger"]} == {("loaded", 4), ("superseded", 1)}
+
+
+def test_compression_and_aggregates_after_the_backfill(store):
+    from soca_fm.store import loader, maintenance
+
+    old = pd.Timestamp("2025-03-01", tz="UTC")
+    df = pd.DataFrame({"series_id": "goriva:1:95", "timestamp": [old + pd.Timedelta(minutes=20 * i) for i in range(6)],
+                       "value": [1.0, 2.0, 3.0, 4.0, 5.0, 60.0], "quality_flag": [None] * 5 + ["invalid"]})
+    loader.load_file(write("goriva", "old", df), "goriva")
+    with store.connect(autocommit=True) as conn:
+        assert maintenance.size(conn=conn)["compressed"] == 0
+        res = maintenance.compress(pause_s=0, conn=conn)
+        assert res["compressed_now"] == 1 and res["after"]["compressed"] == 1
+        assert maintenance.compress(pause_s=0, conn=conn)["compressed_now"] == 0          # nothing left: safe to repeat
+        assert maintenance.aggregates(pause_s=0, conn=conn) == {"obs_1h": 2, "obs_1d": 2}
+        assert conn.execute("SELECT ts, mean, min, max, n FROM obs_1h ORDER BY ts").fetchall() == [
+            (old.to_pydatetime(), 2.0, 1.0, 3.0, 3), ((old + pd.Timedelta(hours=1)).to_pydatetime(), 4.5, 4.0, 5.0, 2)]
+        assert conn.execute("SELECT mean, n FROM obs_1d").fetchall() == [(3.0, 5)]          # the invalid value is left out
+    # a late correction into a compressed chunk still works
+    df.loc[0, "value"] = 1.5
+    r = loader.load_file(write("goriva", "old", df), "goriva")
+    assert (r.rows_loaded, r.rows_new) == (1, 0) and obs(store)[0][2] == 1.5
