@@ -14,7 +14,18 @@ from typing import Any
 APP_ROLE = "twin_app"
 RO_ROLE = "twin_ro"
 # accounts, tokens, who did what, and who is told about alerts
-PRIVATE = ("app_user", "api_token", "audit_log", "subscription", "notification")
+PRIVATE = (
+    "app_user",
+    "api_token",
+    "audit_log",
+    "subscription",
+    "notification",
+    "user_identity",
+    "invitation",
+    "user_session",
+    "login_state",
+    "source_grant",
+)
 
 _SQL = """
 DO $do$

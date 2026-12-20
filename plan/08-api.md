@@ -1,6 +1,6 @@
 # 08 API: one documented, versioned HTTP interface
 
-**Phase 1.** Depends on 04–07 for data; authentication details come from plan 17.
+**Phase 1.** Depends on 04–07 for data and on **part 1 of plan 17** (the library `soca_fm/auth/` with `Access`, sessions, tokens and the Google and GitHub logins), which is merged before this plan starts. Part 2 of plan 17 comes after this plan.
 
 **Suggested model:** Sonnet for the endpoints, models and tests (regular, well-specified work). Opus for step D (moving the old pages onto the API without breaking them) and for the caching layer. Authentication is specified in plan 17 and should be implemented or at least reviewed by Opus.
 
@@ -54,7 +54,7 @@ Everything a page, a dashboard, a model or another institution's system needs is
 | `GET /tiles/{layer}/{z}/{x}/{y}.mvt` | vector tiles of entities and events | `ST_AsMVT`; plan 12, 15 |
 | `GET /dashboards`, `GET/PUT /dashboards/{slug}` | dashboard definitions | plan 15 |
 | `GET /ops/jobs`, `/ops/jobs/{name}/log`, `/ops/ingest` | scheduler state, log tail, loader lag and recent files | role operator; replaces `/api/status`, `/api/jobs*` |
-| `POST /auth/login`, `/auth/logout`, `GET /auth/me`, `POST /auth/tokens` | sessions and API tokens | plan 17 |
+| `GET /auth/login/{provider}`, `GET /auth/callback/{provider}`, `GET /auth/invite/{token}`, `POST /auth/logout`, `GET /auth/me`, `GET/POST/DELETE /auth/tokens`, `GET/POST /auth/users`, `POST /auth/users/{id}/invite` | login with Google or GitHub by invitation, sessions, API tokens, accounts (role admin) | thin handlers over `soca_fm/auth/`; plan 17 B |
 
 ## Steps
 
