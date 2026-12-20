@@ -574,6 +574,191 @@
         "title": "Health",
         "type": "object"
       },
+      "IngestFile": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bytes"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "file_id": {
+            "title": "File Id",
+            "type": "integer"
+          },
+          "first_ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Ts"
+          },
+          "host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Host"
+          },
+          "last_ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Ts"
+          },
+          "loaded_at": {
+            "format": "date-time",
+            "title": "Loaded At",
+            "type": "string"
+          },
+          "mtime": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mtime"
+          },
+          "path": {
+            "description": "Relative to the data directory.",
+            "title": "Path",
+            "type": "string"
+          },
+          "rows_loaded": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows Loaded"
+          },
+          "rows_read": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows Read"
+          },
+          "series_new": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Series New"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "examples": [
+              "loaded"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file_id",
+          "path",
+          "source",
+          "status",
+          "loaded_at"
+        ],
+        "title": "IngestFile",
+        "type": "object"
+      },
+      "IngestSource": {
+        "additionalProperties": false,
+        "properties": {
+          "failed": {
+            "description": "Of those files, the ones that failed.",
+            "title": "Failed",
+            "type": "integer"
+          },
+          "files": {
+            "description": "Files finished in the last 24 hours.",
+            "title": "Files",
+            "type": "integer"
+          },
+          "last_loaded": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Loaded"
+          },
+          "rows_loaded": {
+            "description": "Rows loaded from them.",
+            "title": "Rows Loaded",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "files",
+          "rows_loaded",
+          "failed"
+        ],
+        "title": "IngestSource",
+        "type": "object"
+      },
       "Latest": {
         "additionalProperties": false,
         "properties": {
@@ -848,6 +1033,254 @@
           "depth"
         ],
         "title": "Node",
+        "type": "object"
+      },
+      "OpsAlerts": {
+        "additionalProperties": false,
+        "properties": {
+          "mail_error": {
+            "title": "Mail Error"
+          },
+          "open": {
+            "description": "Open problems: key, level, title, text, since, job, mailed.",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Open",
+            "type": "array"
+          }
+        },
+        "required": [
+          "open"
+        ],
+        "title": "OpsAlerts",
+        "type": "object"
+      },
+      "OpsIngest": {
+        "additionalProperties": false,
+        "properties": {
+          "files": {
+            "description": "The files finished last, the newest first.",
+            "items": {
+              "$ref": "#/components/schemas/IngestFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "last_loaded": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the loader last finished a file.",
+            "title": "Last Loaded"
+          },
+          "loader_lag_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seconds since then.",
+            "title": "Loader Lag S"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/IngestSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sources",
+          "files"
+        ],
+        "title": "OpsIngest",
+        "type": "object"
+      },
+      "OpsJobs": {
+        "additionalProperties": false,
+        "description": "The supervisor's own record, as it wrote it. Its times are seconds since 1970 (UTC).",
+        "properties": {
+          "age_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seconds since the supervisor last wrote; null: never.",
+            "title": "Age S"
+          },
+          "alerts": {
+            "$ref": "#/components/schemas/OpsAlerts"
+          },
+          "boot": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Boot"
+          },
+          "downloads": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One-off downloads, by command.",
+            "title": "Downloads"
+          },
+          "free_gb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free Gb"
+          },
+          "host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Host"
+          },
+          "jobs": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The state of each job, by name.",
+            "title": "Jobs"
+          },
+          "now": {
+            "title": "Now",
+            "type": "number"
+          },
+          "peer": {
+            "description": "What is known of the other machine.",
+            "title": "Peer"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "runs": {
+            "additionalProperties": {
+              "items": {
+                "items": {},
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "description": "Per job its last runs, oldest first: started, finished, exit code, errors, writes, rows.",
+            "title": "Runs",
+            "type": "object"
+          },
+          "services": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What is scheduled, by job name.",
+            "title": "Services"
+          },
+          "solved": {
+            "description": "Problems that closed lately, the newest first.",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Solved",
+            "type": "array"
+          },
+          "started": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started"
+          }
+        },
+        "required": [
+          "now",
+          "alerts",
+          "runs",
+          "solved"
+        ],
+        "title": "OpsJobs",
+        "type": "object"
+      },
+      "OpsLog": {
+        "additionalProperties": false,
+        "properties": {
+          "job": {
+            "title": "Job",
+            "type": "string"
+          },
+          "lines": {
+            "description": "The end of the job's log, credentials blanked.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Lines",
+            "type": "array"
+          }
+        },
+        "required": [
+          "job",
+          "lines"
+        ],
+        "title": "OpsLog",
         "type": "object"
       },
       "Problem": {
@@ -2993,6 +3426,291 @@
         "summary": "The latest value of a quantity at every entity",
         "tags": [
           "data"
+        ]
+      }
+    },
+    "/api/v1/ops/ingest": {
+      "get": {
+        "description": "How far behind the loader is, per source the files and rows of the last 24 hours, and the\nfiles it finished last with what became of each.",
+        "operationId": "ingest_api_v1_ops_ingest_get",
+        "parameters": [
+          {
+            "description": "Only the files of this source.",
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only the files of this source.",
+              "title": "Source"
+            }
+          },
+          {
+            "description": "How many files.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "How many files.",
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsIngest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Logged in, but not as an operator."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "What the loader did lately",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/ops/jobs": {
+      "get": {
+        "description": "The supervisor's record of this machine: every service and download with its state, the open\nproblems, the last runs of each job and the problems that closed lately. `age_s` says how old\nthe record is; over three minutes the supervisor itself is counted as a problem.",
+        "operationId": "jobs_api_v1_ops_jobs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsJobs"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Logged in, but not as an operator."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "What the scheduler runs and how it goes",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/ops/jobs/{name}/log": {
+      "get": {
+        "description": "The last lines a job wrote, with tokens and passwords in addresses blanked. Only jobs the\nsupervisor knows have a log here.",
+        "operationId": "job_log_api_v1_ops_jobs__name__log_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many lines, from the end.",
+            "in": "query",
+            "name": "lines",
+            "required": false,
+            "schema": {
+              "default": 60,
+              "description": "How many lines, from the end.",
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Lines",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsLog"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Logged in, but not as an operator."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The end of a job's log",
+        "tags": [
+          "ops"
         ]
       }
     },

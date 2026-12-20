@@ -194,13 +194,17 @@ INSIDER = Access(
 )
 
 
+# an operator who is logged in holds the scope "ops"; a token holds only the scopes it was made with
+OPERATOR = Access(user_id=8, login="operator", role="operator", via="session", scopes=frozenset({"read", "ops"}))
+READER = Access(user_id=9, login="reader", role="operator", via="token", scopes=frozenset({"read"}))
+
+
 @pytest.fixture
 def insider(app, monkeypatch):
     """A client whose token belongs to somebody with a grant on the smart meters."""
 
     def resolve(conn, session_cookie=None, bearer=None, ip=None):
-        assert bearer == "good"
-        return INSIDER
+        return {"good": INSIDER, "ops": OPERATOR, "reader": READER}[bearer]
 
     monkeypatch.setattr(deps, "resolve", resolve)
     return TestClient(app, headers={"Authorization": "Bearer good"})
@@ -416,6 +420,9 @@ def test_the_latest_value_of_a_quantity_at_every_entity(client):
     assert ok(client.get(f"{V1}/latest", params={"quantity": "active_power"}))["items"] == []
     assert client.get(f"{V1}/latest", params={"quantity": "nothing"}).status_code == 404
     assert client.get(f"{V1}/latest").status_code == 422
+    # a value the database cannot take is the caller's mistake, not ours (found by the fuzz run)
+    assert client.get(f"{V1}/latest", params={"quantity": "a\x00b"}).status_code == 422
+    assert client.get(f"{V1}/series/99999999999").status_code == 404
 
 
 def test_who_may_see_internal_data_sees_it_and_nobody_else_does(client, insider):
@@ -549,3 +556,104 @@ def test_one_log_line_per_request_with_the_path_template(client, insider, caplog
     assert lines[0].startswith("GET /api/v1/series/{series_id} 200 ") and "user=- bytes=" in lines[0]
     assert lines[1].startswith("GET /api/v1/series/{series_id} 404 ") and "user=7 " in lines[1]
     assert lines[2].startswith("GET (no route) 404 ") and "abc" not in lines[2]
+
+
+# ------------------------------------------------------------------ for operators
+@pytest.fixture
+def scheduler(tmp_path, monkeypatch):
+    """What a supervisor would have written down: its state, a log, the history of runs."""
+    from soca_fm.jobs import common as C
+
+    for name, sub in (("JOBS", "jobs"), ("RUNS", "jobs/runs"), ("LOGS", "logs")):
+        monkeypatch.setattr(C, name, tmp_path / sub)
+        (tmp_path / sub).mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(C, "STATE", tmp_path / "jobs" / "state.json")
+    monkeypatch.setattr(C, "HISTORY", tmp_path / "jobs" / "history.jsonl")
+    now = time.time()
+    state = {
+        "at": now - 5,
+        "host": "testhost",
+        "role": "sentinel",
+        "started": now - 3600,
+        "boot": now - 7200,
+        "free_gb": 123.4,
+        "services": {"nap": {"kind": "loop", "every": 1}},
+        "jobs": {"nap": {"state": "running", "last_start": now - 60}},
+        "downloads": {"eobs --all": {"job": "dl_eobs", "state": "queued"}},
+        "peer": None,
+        "alerts": {"open": {"job:nap": {"level": "warning", "title": "nap is late", "since": now - 600}}},
+    }
+    C.STATE.write_text(json.dumps(state), encoding="utf-8")
+    run = {"job": "nap", "started": now - 120, "finished": now - 100, "exit": 0, "errors": 0, "writes": 3, "rows": 42}
+    C.HISTORY.write_text(json.dumps(run) + "\n", encoding="utf-8")
+    lines = ["cut by the reader", *(f"line {i}" for i in range(100)), "GET https://example.org/x?token=abc123 ok"]
+    (C.LOGS / "nap.log").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (C.LOGS / "other.log").write_text("not a job of the supervisor\n", encoding="utf-8")
+    return C
+
+
+@pytest.fixture
+def operator(app, insider):
+    return TestClient(app, headers={"Authorization": "Bearer ops"})
+
+
+def test_only_operators_reach_the_operators_endpoints(app, client, insider, scheduler):
+    reader = TestClient(app, headers={"Authorization": "Bearer reader"})
+    for url in ("/ops/jobs", "/ops/jobs/nap/log", "/ops/ingest"):
+        r = client.get(V1 + url)
+        assert r.status_code == 401 and r.headers["content-type"] == "application/problem+json", url
+        assert insider.get(V1 + url).status_code == 403, url  # may see the meters, may not operate
+        assert reader.get(V1 + url).status_code == 403, url  # an operator's token made without the scope
+        assert "running" not in r.text and "testhost" not in r.text
+
+
+def test_the_scheduler_as_the_supervisor_wrote_it(operator, scheduler):
+    r = operator.get(f"{V1}/ops/jobs")
+    body = ok(r, models.OpsJobs)
+    assert r.headers["cache-control"] == "no-store" and "etag" not in r.headers
+    assert body["host"] == "testhost" and 4 < body["age_s"] < 60 and body["free_gb"] == 123.4
+    assert body["jobs"]["nap"]["state"] == "running" and body["services"]["nap"]["kind"] == "loop"
+    assert [a["key"] for a in body["alerts"]["open"]] == ["job:nap"] and body["solved"] == []
+    assert [run[2:] for run in body["runs"]["nap"]] == [[0, 0, 3, 42]]
+    scheduler.STATE.unlink()  # no supervisor has ever run here
+    gone = ok(operator.get(f"{V1}/ops/jobs"), models.OpsJobs)
+    assert gone["age_s"] is None and gone["jobs"] is None
+    assert gone["alerts"]["open"][0]["key"] == "supervisor"
+
+
+def test_the_end_of_a_jobs_log_without_credentials(operator, scheduler):
+    body = ok(operator.get(f"{V1}/ops/jobs/nap/log"), models.OpsLog)
+    assert body["job"] == "nap" and len(body["lines"]) == 60 and body["lines"][-2] == "line 99"
+    assert body["lines"][-1] == "GET <url> ok"  # an address may carry a token: none is shown
+    assert len(ok(operator.get(f"{V1}/ops/jobs/nap/log", params={"lines": 5}))["lines"]) == 5
+    assert ok(operator.get(f"{V1}/ops/jobs/dl_eobs/log"))["lines"] == []  # a known job that has not written yet
+    for name in ("other", "nothing", "..%2Fjobs%2Fstate"):  # only the supervisor's jobs have a log here
+        assert operator.get(f"{V1}/ops/jobs/{name}/log").status_code == 404, name
+    assert operator.get(f"{V1}/ops/jobs/nap/log", params={"lines": 0}).status_code == 422
+
+
+def test_what_the_loader_did(operator, twin):
+    with twin.connect() as conn:
+        conn.execute(
+            "INSERT INTO ingest_file (path, source_id, status, rows_read, rows_loaded, error, loaded_at) VALUES "
+            "('raw/eea_aq/tables/a.parquet', 2, 'failed', 5, 0, 'no such column', now() - interval '1 hour'), "
+            "('raw/eea_aq/tables/old.parquet', 2, 'loaded', 7, 7, NULL, now() - interval '3 days'), "
+            "('raw/sunseed/tables/m.parquet', 3, 'loaded', 9, 9, NULL, now() - interval '2 hours')"
+        )
+    body = ok(operator.get(f"{V1}/ops/ingest"), models.OpsIngest)
+    assert body["loader_lag_s"] >= 0 and body["last_loaded"].endswith("Z")
+    # this operator has no grant on the meters: their files are not listed
+    assert [f["path"].split("/")[-1] for f in body["files"]] == ["x.parquet", "a.parquet", "old.parquet"]
+    assert body["files"][1] | {"source": "eea_aq", "status": "failed", "error": "no such column"} == body["files"][1]
+    assert body["sources"] == [
+        {
+            "source": "arso_live",
+            "last_loaded": body["files"][0]["loaded_at"],
+            "files": 1,
+            "rows_loaded": 10,
+            "failed": 0,
+        },
+        {"source": "eea_aq", "last_loaded": body["files"][1]["loaded_at"], "files": 1, "rows_loaded": 0, "failed": 1},
+    ]
+    one = ok(operator.get(f"{V1}/ops/ingest", params={"source": "eea_aq", "limit": 1}))
+    assert [f["path"] for f in one["files"]] == ["raw/eea_aq/tables/a.parquet"]

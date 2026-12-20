@@ -75,6 +75,11 @@ def install(app: FastAPI) -> None:
         log.warning("statement timeout: %s %s", request.method, request.url.path)
         return response(request, Problem(504, "The query took too long. Ask for less."))
 
+    @app.exception_handler(psycopg.DataError)
+    def unusable(request: Request, exc: psycopg.DataError) -> Response:
+        # a value the database cannot take: a NUL character in a text, a number beyond its type
+        return response(request, Problem(422, "An argument holds a value that cannot be used."))
+
     @app.exception_handler(psycopg_pool.PoolTimeout)
     @app.exception_handler(psycopg.OperationalError)
     def no_database(request: Request, exc: Exception) -> Response:

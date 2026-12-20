@@ -7,6 +7,7 @@ its model, or the other way round, fails the tests.
 
 from .common import Credit, Health, Problem, Ready
 from .data import DataQuery, DataSeries, LatestItem, LatestPage, QueryData, SeriesData
+from .ops import OpsIngest, OpsJobs, OpsLog
 from .registry import (
     Entity,
     EntityDetail,
@@ -35,6 +36,9 @@ __all__ = [
     "LatestItem",
     "LatestPage",
     "Neighbourhood",
+    "OpsIngest",
+    "OpsJobs",
+    "OpsLog",
     "Problem",
     "Quantity",
     "QuantityPage",

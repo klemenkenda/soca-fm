@@ -120,6 +120,20 @@ def require_role(least: str) -> Callable[[Access], Access]:
     return check
 
 
+def require_scope(scope: str) -> Callable[[Access], Access]:
+    """A dependency: the caller, who must hold this scope. A person who is logged in holds the scopes
+    of the role; a token only those it was made with. Anonymous: 401; without the scope: 403."""
+
+    def check(access: Caller) -> Access:
+        if access.is_anonymous:
+            raise Problem(401, "Log in first.", headers={"WWW-Authenticate": "Bearer"})
+        if not access.has_scope(scope):
+            raise Problem(403, f"This needs the scope {scope}.")
+        return access
+
+    return check
+
+
 # ------------------------------------------------------------------ language
 def get_lang(
     request: Request,
