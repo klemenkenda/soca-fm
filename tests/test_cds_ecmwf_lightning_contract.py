@@ -92,8 +92,15 @@ def test_ecmwf_plan_and_arguments():
 def test_ecmwf_run_not_in_the_bucket_is_not_marked_empty(raw, monkeypatch):
     monkeypatch.setattr(E, "detect_model_path", lambda *a: None)
     _, opts = cli.parse_command(E, ["--start", "2026-12-19", "--end", "2026-12-19", "--hours", "0"])
+    opts.today = dt.date(2026, 12, 20)                       # yesterday's run may still come
     assert E.run("runs", opts) == []
-    assert not list((raw / "_empty").glob("*")) if (raw / "_empty").exists() else True
+    empty = common.source_dir(E.NAME) / "_empty"
+    assert not empty.exists() or not list(empty.iterdir())
+    opts.today = dt.date(2027, 1, 15)                        # weeks later it does not come any more
+    assert E.run("runs", opts) == []
+    assert [x.name for x in empty.iterdir()] == ["run_2026121900"]
+    assert E.run("runs", cli.parse_command(E, ["--start", "2026-12-19", "--end", "2026-12-19", "--hours", "0",
+                                               "--dry-run"])[1]) == []       # not asked again
 
 
 def test_lightning_arguments_and_plan():

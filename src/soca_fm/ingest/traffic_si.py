@@ -36,6 +36,7 @@ from .common import (get_secret, get_session, save_frame, save_raw,
 from .chunks import Chunk, run_chunks
 from .contract import Alias, Connector, Download, Options, Product
 from .meta import SeriesMeta
+from .textutil import to_number
 from .poller import FeedSpec, Poller
 
 NAME = "traffic"
@@ -184,11 +185,48 @@ def _parse_nap(gj: dict, fetched: pd.Timestamp) -> pd.DataFrame:
                 ts = timeutil.local_to_utc_near(ts, fetched)
         if ts is None or pd.isna(ts):    # a counter without a time of its own
             ts = fetched
-        for key, var in [("stevci_stev", "veh_per_h"), ("stevci_hit", "speed_kmh"),
-                         ("stevci_gap", "gap_s"), ("stevci_occ", "occupancy_x10")]:
+        for key, var in COUNTER_KEYS.items():
             if key in p:
                 rows.append((f"nap:counter:{fid}:{var}", ts, p[key], p.get("stevci_stat")))
     return pd.DataFrame(rows, columns=["series_id", "timestamp", "value", "quality_flag"])
+
+
+COUNTER_VARS = {"veh_per_h": "vehicles/h", "speed_kmh": "km/h", "gap_s": "s", "occupancy_x10": "0.1 %"}
+COUNTER_KEYS = {"stevci_stev": "veh_per_h", "stevci_hit": "speed_kmh", "stevci_gap": "gap_s", "stevci_occ": "occupancy_x10"}
+
+
+def counters_meta(gj: dict) -> list[SeriesMeta]:
+    """What the feed says about each counter: where it is, on which road, lane and direction.
+    Positions come in the old national grid (D48/GK, EPSG:3912) and are converted."""
+    from .geo import grid_to_wgs84
+
+    feats = [(str(f.get("id") or f.get("properties", {}).get("id")), f.get("properties", {})) for f in gj.get("features", [])]
+    if not feats:
+        return []
+    east = [to_number(p.get("stevci_geoX")) for _, p in feats]
+    north = [to_number(p.get("stevci_geoY")) for _, p in feats]
+    ok = [e is not None and n is not None and e > 0 and n > 0 for e, n in zip(east, north)]
+    lat, lon = grid_to_wgs84([n if k else 0.0 for n, k in zip(north, ok)], [e if k else 0.0 for e, k in zip(east, ok)], old=True)
+    out = []
+    for i, (fid, p) in enumerate(feats):
+        pos = ok[i] and 44.0 < float(lat[i]) < 48.0 and 12.0 < float(lon[i]) < 18.0      # in or near Slovenia
+        site = _text(p.get("stevci_lokacija")) or fid.split("-")[0]
+        extra = {"dataset": "nap_counters", "lane_id": fid, "freq": "5min",
+                 "road": _text(p.get("stevci_cestaOpis")), "road_section": _text(p.get("stevci_odsek")),
+                 "chainage": _text(p.get("stevci_stacionaza")), "direction": _text(p.get("stevci_smerOpis")),
+                 "lane": _text(p.get("stevci_pasOpis")), "region": _text(p.get("stevci_regija")),
+                 "vmax_kmh": to_number(p.get("stevci_vmax")),
+                 "quality_flag_note": "feed status code stevci_stat (0-6, not documented)"}
+        for key, var in COUNTER_KEYS.items():
+            if key in p:
+                out.append(SeriesMeta(
+                    f"nap:counter:{fid}:{var}", domain=DOMAIN, station_id=f"counter-{site}",
+                    station_name=_text(p.get("stevci_lokacijaOpis")) or site, variable=var, unit=COUNTER_VARS[var],
+                    period="5 minutes", lat=round(float(lat[i]), 6) if pos else None,
+                    lon=round(float(lon[i]), 6) if pos else None,
+                    coord_source="feed, converted from EPSG:3912" if pos else None,
+                    extra={k: v for k, v in extra.items() if v is not None}))
+    return out
 
 
 NAP_TOKEN_URL = "https://b2b.nap.si/uc/user/token"
@@ -262,7 +300,13 @@ class Counters(Poller):
         return r.content
 
     def parse(self, feed: str, payload: bytes, fetched_at: pd.Timestamp):
-        return _parse_nap(json.loads(payload), fetched_at), None
+        gj = json.loads(payload)
+        try:
+            metas = counters_meta(gj)
+        except Exception as e:      # the description must never cost a poll: the values are stored without it
+            log.warning("[%s] the counters could not be described: %s: %s", NAME, type(e).__name__, e)
+            metas = None
+        return _parse_nap(gj, fetched_at), metas
 
     def raw_name(self, feed: str, fetched_at: pd.Timestamp) -> str:      # where the raw answers always went
         return f"nap/{fetched_at:%Y%m%d}/counters_{fetched_at:%Y%m%dT%H%M}.geojson.gz"

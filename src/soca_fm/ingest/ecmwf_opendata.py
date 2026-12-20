@@ -181,6 +181,14 @@ def _session():
     return _TLS.sess
 
 
+MISSING_AFTER = dt.timedelta(days=7)    # a run not in the bucket by then does not come any more
+
+
+def _late(day: dt.date, opts) -> bool:
+    """The run of ``day`` is old enough that its absence is final: the runner marks it empty."""
+    return day < (getattr(opts, "today", None) or dt.date.today()) - MISSING_AFTER
+
+
 COLUMNS = ["series_id", "timestamp", "value", "issue_time", "lat", "lon", "param", "units", "model"]
 
 
@@ -189,8 +197,9 @@ class Incomplete(RuntimeError):
 
 
 def process_run(day: dt.date, hour: int, opts, params, steps, lim):
-    """Fetch one run. Returns its frame, or ``SKIPPED`` when the bucket has nothing for it yet (it is
-    asked again, not marked empty). A failed listing or a failed step raises; with some steps
+    """Fetch one run. Returns its frame; ``SKIPPED`` when the bucket has nothing for it yet (it is
+    asked again, not marked); or None when it is older than ``MISSING_AFTER`` and still not there
+    (the runner marks it empty, so the many runs the bucket never had are not asked at every run). A failed listing or a failed step raises; with some steps
     stored, what came is kept under ``<name>_partial`` first."""
     sess = _session()
     name = f"run_{day:%Y%m%d}{hour:02d}"
@@ -200,7 +209,7 @@ def process_run(day: dt.date, hour: int, opts, params, steps, lim):
         raise RuntimeError(f"run {day} {hour:02d}z: listing failed ({e})") from e
     if model is None:
         log.warning("run %s %02dz: no IFS data in bucket", day, hour)
-        return SKIPPED
+        return None if _late(day, opts) else SKIPPED
     pref = run_prefix(day, hour, model, opts.stream)
     parts, n_err = [], 0
     for step in steps:
@@ -227,7 +236,7 @@ def process_run(day: dt.date, hour: int, opts, params, steps, lim):
         if n_err:
             raise RuntimeError(f"run {day} {hour:02d}z: all {n_err} steps failed")
         log.warning("run %s %02dz: no step there yet", day, hour)
-        return SKIPPED
+        return None if _late(day, opts) else SKIPPED
     df = pd.concat(parts, ignore_index=True)
     df["series_id"] = ("ecmwf:" + df["lat"].map("{:.2f}".format) + "_" + df["lon"].map("{:.2f}".format)
                        + ":" + df["param"])
@@ -273,4 +282,4 @@ def run(product: str, opts: Options) -> list[str]:
         remove_replaced(NAME, c.name, c.name + "_partial")      # the file of an earlier try with failed steps
         write_series_meta(NAME, series_meta(df))
 
-    return run_chunks(NAME, plan(product, opts), fetch_one, opts, mark_empty=False, after=after, workers=opts.workers)
+    return run_chunks(NAME, plan(product, opts), fetch_one, opts, after=after, workers=opts.workers)
