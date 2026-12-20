@@ -743,3 +743,18 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 - **Entity types.** `entity_types.csv` has the types of plan 12, part A. `border_crossing` becomes critical, as the plan marks it. `supply_area` (D-043) waits for the owner's review of the dependency model.
 
 **Not decided here.** Police accidents and road events get no `entity_id` yet: an accident belongs to a municipality and to a road segment, and `event` has one column. With the outlines in, the municipality of any event with a place is a spatial join.
+
+## D-049: Anomaly detection is a plan of its own (21), tied to the rules engine as forecasting is (2026-12-20, draft)
+
+**Context.** Anomaly detection existed only as an optional last part of plan 13 (`off_forecast`: a value outside the forecast's interval) and as one row in plan 19. The data-quality kinds of plan 11 (`stale`, `range`, `flatline`, `spike`, `gap`, `neighbour`) need no idea of what is usual, so a drifting sensor, or a quiet motorway on a working morning, passes all of them. The owner asked for a plan, linked to plan 11 the way forecasting is.
+
+**Decision** (the plan is the owner's request; its content is a draft and not yet reviewed).
+
+- **[Plan 21](../plan/21-anomaly-detection.md)**, phase 3. It delivers expected bands (quantiles per series and calendar slot, from history; or the interval of a short-lead forecast; later a model's score). Plan 11's engine evaluates them as one rule kind, `unexpected`, and owns the alerts: no second engine and no second alert table.
+- **Two outcomes, two words.** Outside the band while neighbours are inside is *suspect*: class `data`. Outside together with the neighbours, or explained by an event, is *unusual*: class `hazard`, level `info`, rolled up per area. No new alert class.
+- **Such a verdict never suppresses a hazard alert**, unlike `range`, `flatline` and `spike` (plan 11 step 7): a flood is the most unusual value a gauge shows.
+- **`off_forecast` moves** from plan 13 part F to plan 21 and is built once, there.
+- **No history of scores is stored** at first: alerts keep what fired, and a past score can be recomputed from data before its date. To revisit if plan 19 wants scores as training input.
+- **Nothing is enabled before the evaluation** of plan 21 part E: injected faults, a one-year replay against a budget of alerts, and known days.
+
+**Open, for the owner:** the first set of quantities, the budgets of alerts, and whether *unusual* may ever be more than `info`.

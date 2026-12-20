@@ -45,6 +45,7 @@ Access: sentinel is Windows, reached with the Windows OpenSSH client (`ssh kleme
     models/          Forecaster implementations (plan 13)
     forecast/        dataset building, runs, scoring (plan 13)
     scenarios/       scenario types and worker (plan 14)
+    anomaly/         expected bands and their back-test (plan 21)
     api/             FastAPI application (plan 08)
     dashboard/       the old site; shrinks and is finally removed (plans 03, 08, 15)
   web/               the new front end (plan 15)
@@ -104,7 +105,7 @@ Each plan names its own suggestion. The rule behind them:
 
 | Model | Use for | Examples in this plan |
 |---|---|---|
-| **Fable** | Design decisions that are expensive to reverse, research judgement, and reviews where a plausible but wrong answer does harm | Dependency model (12 D), scenario specifications and their validation (14), evaluation and leakage review (13, 19), threat model and access-control review (17), schema review (04) |
+| **Fable** | Design decisions that are expensive to reverse, research judgement, and reviews where a plausible but wrong answer does harm | Dependency model (12 D), scenario specifications and their validation (14), evaluation and leakage review (13, 19), evaluation of anomaly detection without labels (21), threat model and access-control review (17), schema review (04) |
 | **Opus** | Implementation that touches live machines or concurrent, stateful code; migrations of data; anything where a mistake loses data or sends a wrong alert | Operations (01, 18), loader and backfill (06), rules engine (11), live pollers (09 C), entity matching (05), strangler switch of the old pages (08 D) |
 | **Sonnet** | Well-specified building with tests to lean on | Migrations and access layer (04), lake (07), API endpoints (08), event importers (10), front-end components (15), dashboards and indicators (16), per-connector migrations (09 D) |
 | **Haiku** | Mechanical edits at volume once a table or pattern exists | Argument aliases (09), translations scaffolding, fixture generation |

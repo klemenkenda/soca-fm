@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 21 written: anomaly detection (documentation only)
+
+Nothing was changed on the machines and no code was written.
+
+- `plan/21-anomaly-detection.md`: expected bands per series, and the rule kind `unexpected` that plan 11's engine evaluates; a value outside its band is a *suspect* sensor or an *unusual* situation. D-049, a draft.
+- `off_forecast` moved there from plan 13 part F; plans 00, 11, 13 and 19 point to it.
+- `PLAN.md`: component O, the gap it closes, phase 3, and a box in the order of work: 11 is needed by 21, and 21 runs beside 13.
+
 ## 2026-12-20: Plan 12, the spatial units on sentinel (20:55 to 21:01)
 
 With the owner's go, in the live checkout:

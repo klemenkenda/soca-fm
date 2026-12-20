@@ -68,9 +68,9 @@ Keep the list in `src/soca_fm/forecast/targets.yaml` (quantity, selector, step, 
 18. Level is at most `warning`; the alert text says it is a forecast, gives the probability, the expected time and the model. It closes when a later run drops below `p × 0.7` or when the observed alert takes over (link the two in `evidence`).
 19. Choose `p` from the back-test table to meet a stated false-alarm ratio (decide the target with the owner; start with at most one false alarm in three). Record the choice and the evidence in `docs/DECISIONS.md`.
 
-## F. Anomaly detection from forecasts (optional, after E)
+## F. Anomaly detection from forecasts (moved to plan 21)
 
-20. A `data` rule kind `off_forecast`: observed value outside the 1–99 % interval of the short-lead forecast for `n` consecutive steps while neighbours stay inside. Feeds the data-quality view; never opens hazard alerts.
+20. Built in [plan 21](21-anomaly-detection.md) (D-049): `off_forecast` is its rule kind `unexpected` with the forecast as the source of the expected band (observed value outside the 1–99 % interval of the short-lead forecast for `n` consecutive steps), beside bands from history. This plan owes it only what it stores anyway: short-lead quantiles in `forecast_value` and the flag of step 14.
 
 ## G. Serving and display
 
