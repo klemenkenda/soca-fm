@@ -399,6 +399,9 @@ def _store_obs(conn: Conn, t: Any, overwrite: bool) -> tuple[int, int]:
         conn.execute("ANALYZE _obs")
     if fault:
         fault("copied")
+    # A table that reaches back into compressed chunks (a yearly archive written again) makes TimescaleDB
+    # decompress what it compares; its limit of 100,000 tuples per transaction would refuse the file.
+    conn.execute("SET LOCAL timescaledb.max_tuples_decompressed_per_dml_transaction = 0")
     row = conn.execute(_UPSERT.format(action=_OVERWRITE if overwrite else "NOTHING"), {"lag": SERIES_LAG}).fetchone()
     conn.execute(_LATEST)
     assert row is not None
@@ -685,7 +688,10 @@ def batches(notices: list[Notice]) -> Iterator[list[Notice]]:
 
 
 def _transient(e: BaseException) -> bool:
-    """The database is away or busy, not the file bad: try again later, keep the notice."""
+    """The database is away or busy, not the file bad: try again later, keep the notice. A limit of the
+    configuration is not that: the same file meets it every time, and waiting would hold every notice behind it."""
+    if isinstance(e, psycopg.errors.ConfigurationLimitExceeded):
+        return False
     return isinstance(e, psycopg.OperationalError | psycopg.InterfaceError | psycopg_pool.PoolTimeout)
 
 

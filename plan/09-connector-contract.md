@@ -33,7 +33,9 @@
 Each was restarted with `jobs restart <name>` between two of its polls; after each, `jobs status` was ok and the loader had taken the new poll (nothing waiting, nothing failed). The 48-hour comparisons with atena end on 2026-12-22 at these times.
 
 - `arso_live` has no copy on atena, so its comparison cannot be made as the acceptance check says. Done instead on the day: the last poll of the old code against the first of the new one. Same columns and types, the same series; for the instants both hold, all values equal (aq 12,799 of 12,799, aq_daily 81 of 81). Hydro had 5 series fewer; the raw answer of 17:00 holds no values for them (station 3060 none, 3300 only the water temperature). Whether this replaces the check is the owner's decision.
-- Compared on the same evening instead of after 48 hours (owner, 2026-12-20: long tests do not hold up development); see "Compared with atena" below. Still to do: pull on atena; a look at the first day table of `traffic` (after 01:00 on 2026-12-21).
+- Compared on the same evening instead of after 48 hours (owner, 2026-12-20: long tests do not hold up development); see "Compared with atena" below.
+- atena updated the same evening (20:04 to 20:20 CET), on the owner's word: `defusedxml` installed, `git pull` to `22c2dfd`, the supervisor reloaded by itself, then `traffic_nap` (20:06:57) and `nap` (20:18:57) restarted, each right after its poll and while sentinel was collecting. `plants_live` took the new code at its run of 20:11. Each made a complete poll at once. Before the pull the new code was loaded on atena from a separate worktree: every connector imports, the same four services, and the listing that sentinel's `pull_backup` asks for works under atena's Python 3.8.
+- Still to do: a look at the first day table of `traffic` (after 01:00 on 2026-12-21).
 - `pull_backup` on sentinel reads both forms from atena (staged polls and whole tables), so the two machines may differ in code for these days.
 
 **What a run does differently now** (all connectors on the contract):

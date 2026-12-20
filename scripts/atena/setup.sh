@@ -16,7 +16,7 @@ git pull -q --ff-only
 uv=~/.local/bin/uv
 [ -x "$uv" ] || curl -LsSf https://astral.sh/uv/install.sh | env UV_NO_MODIFY_PATH=1 sh
 [ -d .venv312 ] || "$uv" venv -q --python 3.12 .venv312
-"$uv" pip install -q --python .venv312/bin/python "requests[socks]>=2.31" "pandas>=2.0" numpy "pyarrow>=14" beautifulsoup4 lxml pytest
+"$uv" pip install -q --python .venv312/bin/python "requests[socks]>=2.31" "pandas>=2.0" numpy "pyarrow>=14" beautifulsoup4 lxml "defusedxml>=0.7" pytest
 echo "$PWD/src" > "$(.venv312/bin/python -c 'import site; print(site.getsitepackages()[0])')/soca_fm.pth"
 mkdir -p configs data/logs
 touch configs/secrets.env && chmod 600 configs/secrets.env
