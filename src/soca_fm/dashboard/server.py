@@ -111,6 +111,20 @@ def _static_body(f: Path, st, ctype: str, accepts_gzip: bool) -> tuple[bytes, bo
     return hit[2], True
 
 
+class Server(ThreadingHTTPServer):
+    """A visitor (mostly a scanner) that drops the connection or fails the TLS handshake is not an
+    error of ours: one debug line, no traceback in the log."""
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        import sys
+        e = sys.exc_info()[1]
+        if isinstance(e, (ConnectionError, TimeoutError, ssl.SSLError, OSError)):
+            log.debug("connection from %s ended: %s", client_address[0], type(e).__name__)
+        else:
+            log.error("request from %s failed", client_address[0], exc_info=True)
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "soca-fm-dashboard"
     protocol_version = "HTTP/1.1"     # connections are kept: a page's 20 requests are not 20 TLS handshakes
@@ -471,13 +485,13 @@ def main(argv=None):
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ctx.minimum_version = ssl.TLSVersion.TLSv1_2
         ctx.load_cert_chain(cert, key)
-        s = ThreadingHTTPServer((a.host, a.https_port), Handler)
+        s = Server((a.host, a.https_port), Handler)
         s.socket = ctx.wrap_socket(s.socket, server_side=True, do_handshake_on_connect=False)
         servers.append(s)
         threading.Thread(target=cert_watcher, args=(ctx, cert, key), daemon=True).start()
         log.info("dashboard on https://%s:%d/", a.host, a.https_port)
     if a.port:
-        servers.append(ThreadingHTTPServer((a.host, a.port), Handler))
+        servers.append(Server((a.host, a.port), Handler))
         log.info("dashboard on http://%s:%d/", a.host, a.port)
     for s in servers[1:]:
         threading.Thread(target=s.serve_forever, daemon=True).start()

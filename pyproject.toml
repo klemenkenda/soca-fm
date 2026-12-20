@@ -2,7 +2,7 @@
 name = "soca-fm"
 version = "0.1.0"
 description = "Downloaders for Slovenian time series (meteo, hydro, air, energy, economy, satellite) for time-series foundation model training"
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 dependencies = [
   "requests[socks]>=2.31",
   "pandas>=2.0",
@@ -42,7 +42,7 @@ testpaths = ["tests"]
 # the existing modules are not rewritten under the sessions that work on them (plan 02).
 [tool.ruff]
 line-length = 120
-target-version = "py310"
+target-version = "py312"
 extend-exclude = ["src/soca_fm/dashboard/static", ".claude", "data"]
 
 [tool.ruff.lint]

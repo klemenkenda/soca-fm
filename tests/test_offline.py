@@ -495,7 +495,7 @@ def test_dashboard_server_basics(tmp_path, monkeypatch):
     import http.client
     import json
     import threading
-    from http.server import ThreadingHTTPServer
+    import time
     from soca_fm.dashboard import server
     from soca_fm.jobs import common as jc
     static = tmp_path / "static"
@@ -510,10 +510,31 @@ def test_dashboard_server_basics(tmp_path, monkeypatch):
     monkeypatch.setattr(server.State, "live_at", 9e12)
     monkeypatch.setattr(server.State, "inventory", None)
     monkeypatch.setattr(server.State, "planner", None)
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+    srv = server.Server(("127.0.0.1", 0), server.Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
         c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=10)
+        # a visitor that hangs up mid-request leaves no traceback in the log
+        import io as _io
+        import logging
+        import socket
+        seen = _io.StringIO()
+        h = logging.StreamHandler(seen)
+        logging.getLogger("soca_fm.dashboard").addHandler(h)
+        monkeypatch.setattr(server.Handler, "handle", lambda self: (_ for _ in ()).throw(ConnectionResetError()))
+        s = socket.create_connection(("127.0.0.1", srv.server_address[1]))
+        s.close()
+        time.sleep(0.3)
+        monkeypatch.undo()
+        logging.getLogger("soca_fm.dashboard").removeHandler(h)
+        assert "Traceback" not in seen.getvalue()
+        monkeypatch.setattr(server, "STATIC", static)
+        monkeypatch.setattr(jc, "setting", lambda name, default="": settings.get(name, default))
+        monkeypatch.setattr(server.State, "live", {"processes": [{"pid": 1}], "logs": ["l"], "credentials": ["c"],
+                                                   "disk": {"free_bytes": 1, "path": "D:/x"}, "version": "v", "pollers": []})
+        monkeypatch.setattr(server.State, "live_at", 9e12)
+        monkeypatch.setattr(server.State, "inventory", None)
+        monkeypatch.setattr(server.State, "planner", None)
 
         def get(path, **headers):
             c.request("GET", path, headers=headers)
