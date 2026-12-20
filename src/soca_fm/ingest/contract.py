@@ -47,6 +47,7 @@ class Product:
     late: dt.timedelta | None = None            # time without a good run before we worry
     hosts: tuple[str, ...] | None = None        # where it runs, if not where the connector says
     chunked: bool = True                        # backfill/periodic: ``plan`` lists its chunks
+    plan_needs_network: bool = False            # the plan depends on a list only the provider has (stations, tables)
 
     def __post_init__(self):
         if self.mode not in MODES:

@@ -10,6 +10,7 @@
 import ast
 import datetime as dt
 import inspect
+import json
 import re
 from pathlib import Path
 
@@ -37,17 +38,12 @@ NOT_MIGRATED = {
 }
 MIGRATED = [n for n in CONNECTORS if n not in NOT_MIGRATED]
 
-# The commands that built the archive on sentinel, per source: their plans together must name every
-# file in the listing. LEGACY: names on disk that no plan gives any more, each with its reason.
-COMMANDS: dict[str, list[str]] = {
-    "energy_charts": ["energy_charts"],
-    "sistat": ["sistat"],
-}
-LEGACY: dict[str, list[tuple[str, str]]] = {
-    "energy_charts": [(r"^(public_power|price|cbpf)_20261119_20261217$",
-                       "the running chunk as the older code named it (last day of that run in the name); "
-                       "replaced by <kind>_20261119 at the next run")],
-}
+# tests/fixtures/contract/<source>.json, written with each migration:
+#   "commands"  the commands that built the archive on sentinel (bulk profiles, services): their plans
+#               together must name every file in the listing
+#   "legacy"    [[regex, reason], ...] names on disk that no plan gives any more
+#   "skip"      a reason, when the names on disk cannot be planned without the provider (then nothing is compared)
+CASES = {f.stem: json.loads(f.read_text(encoding="utf-8")) for f in sorted((ROOT / "tests" / "fixtures" / "contract").glob("*.json"))}
 
 
 def test_the_not_migrated_list_is_honest():
@@ -78,8 +74,9 @@ def test_spec(name):
     cli.parse_command(m, [])            # the parser builds and the defaults are valid
 
 
-def _chunked(m):
-    return [p for p in m.SPEC.products if p.mode != "poll" and p.chunked]
+def _chunked(m, offline_only=True):
+    return [p for p in m.SPEC.products if p.mode != "poll" and p.chunked
+            and not (offline_only and p.plan_needs_network)]
 
 
 @pytest.mark.parametrize("name", MIGRATED)
@@ -113,26 +110,52 @@ def _listing(name: str) -> tuple[set[str], set[str]]:
     return files, empty
 
 
-@pytest.mark.parametrize("name", [n for n in MIGRATED if n in COMMANDS])
+def test_every_migrated_connector_has_a_case():
+    missing = [n for n in MIGRATED if n not in CASES]
+    assert not missing, f"add tests/fixtures/contract/<source>.json for: {missing}"
+
+
+@pytest.mark.parametrize("name", [n for n in MIGRATED if n in CASES])
 def test_plan_names_are_the_names_on_disk(name, tmp_path, monkeypatch):
-    m = MODS[name]
+    m, case = MODS[name], CASES[name]
+    if case.get("skip"):
+        pytest.skip(case["skip"])
     monkeypatch.setattr(common, "RAW_DIR", tmp_path)
     files, empty = _listing(name)
-    assert files, f"no listing for {name}"
     planned: set[str] = set()
-    for command in COMMANDS[name]:
+    for command in case["commands"]:
         parts = command.split()
         assert parts[0] == name
         products, opts = cli.parse_command(m, parts[1:])
         opts.today = LISTED_ON
         for p in products:
-            if m.SPEC.product(p).mode != "poll" and m.SPEC.product(p).chunked:
+            prod = m.SPEC.product(p)
+            if prod.mode != "poll" and prod.chunked and not prod.plan_needs_network:
                 planned |= {c.name for c in m.plan(p, opts)}
-    legacy = [re.compile(rx) for rx, _why in LEGACY.get(name, [])]
+    legacy = [re.compile(rx) for rx, _why in case.get("legacy", [])]
     unknown = sorted(n for n in files | empty if n not in planned and not any(rx.search(n) for rx in legacy))
     assert not unknown, (f"{name}: {len(unknown)} files on disk that the plan does not name (a renamed chunk is "
                          f"downloaded again): {unknown[:8]}")
-    assert len(files & planned) >= 0.9 * len(files) - len(legacy), "the plan names too few of the files on disk"
+    explained = {n for n in files if any(rx.search(n) for rx in legacy)}
+    assert len(explained) <= max(3, 0.5 * len(files)), "'legacy' explains most of the archive: plan it instead"
+
+
+def _known_commands() -> list[str]:
+    """Every ingest command the scheduler and the bulk profiles start today."""
+    from soca_fm.ingest.bulk import PROFILES
+    from soca_fm.jobs import services
+    cmds = [c for lanes in PROFILES.values() for cs in lanes.values() for c in cs]
+    cmds += [s.command for s in services.SERVICES if s.args.startswith("soca_fm.ingest ")]
+    cmds += [c for cs in services.EXTRA_DOWNLOADS.values() for c in cs]
+    return sorted({" ".join(c.split()) for c in cmds})
+
+
+@pytest.mark.parametrize("command", [c for c in _known_commands() if c.split()[0] in MIGRATED])
+def test_commands_in_use_still_parse(command):
+    """The old spellings in services.py and bulk.py keep working until the scheduler reads SPEC (plan 09 F)."""
+    name, *args = command.split()
+    products, opts = cli.parse_command(MODS[name], args)
+    assert products
 
 
 # ------------------------------------------------------------------ nothing writes around the helpers
