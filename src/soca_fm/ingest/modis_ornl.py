@@ -170,6 +170,7 @@ def _one(c: Chunk, from_year: int, lim) -> bool | None:
         mark_empty(NAME, c.name)
         return False
     save_frame(df, NAME, c.name)
+    chunklib.remove_replaced(NAME, c.name, c.name + "_partial")      # the file of an earlier, failed try
     write_series_meta(NAME, [
         SeriesMeta(sid, domain=DOMAIN, station_id=pt.id, station_name=pt.name, lat=pt.lat, lon=pt.lon,
                    variable=sid.split(":")[-1], unit=m["unit"], time_source="feed",

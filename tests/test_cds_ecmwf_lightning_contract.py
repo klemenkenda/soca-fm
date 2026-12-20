@@ -101,3 +101,31 @@ def test_lightning_arguments_and_plan():
     ch = L.plan("flashes", opts)
     assert products == ["flashes"] and opts.workers == 2
     assert [(c.name, c.open) for c in ch] == [("lfl_2026-10", False), ("lfl_2026-11", True), ("lfl_2026-12", True)]
+
+
+def test_ecmwf_partial_file_goes_when_the_run_is_complete(raw, monkeypatch):
+    """A run with failed steps is stored as ``_partial`` and asked again; the complete file replaces it."""
+    _, opts = cli.parse_command(E, ["--start", "2026-12-19", "--end", "2026-12-19", "--hours", "0"])
+    monkeypatch.setattr(E, "_session", lambda: None)
+    monkeypatch.setattr(E, "detect_model_path", lambda *a: "ifs/0p25")
+    index = type("R", (), {"status_code": 200, "text": "", "raise_for_status": lambda self: None})()
+    monkeypatch.setattr(E, "get", lambda *a: index)
+    monkeypatch.setattr(E, "parse_index", lambda text: [{"param": "2t"}])
+    part = pd.DataFrame({"timestamp": [pd.Timestamp("2026-12-19", tz="UTC")], "value": [1.0],
+                         "issue_time": [pd.Timestamp("2026-12-19", tz="UTC")], "lat": [46.0], "lon": [14.5],
+                         "param": ["2t"], "units": ["K"]})
+    monkeypatch.setattr(E, "crop_grib", lambda blob: part)
+    bad = {"n": 1}
+
+    def fields(*a):
+        if bad["n"]:
+            bad["n"] -= 1
+            raise RuntimeError("dropped")
+        return b""
+    monkeypatch.setattr(E, "fetch_fields", fields)
+    day = dt.date(2026, 12, 19)
+    assert E.process_run(day, 0, opts, {"2t"}, [0, 3], None) == "run_2026121900_partial"
+    partial = common.out_path(E.NAME, "run_2026121900_partial")
+    assert partial.exists() and not common.already_done(E.NAME, "run_2026121900")
+    assert E.process_run(day, 0, opts, {"2t"}, [0, 3], None) == "run_2026121900"
+    assert common.already_done(E.NAME, "run_2026121900") and not partial.exists()

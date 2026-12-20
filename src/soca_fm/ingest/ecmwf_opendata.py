@@ -27,7 +27,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pandas as pd
 
-from .chunks import Chunk, todo
+from .chunks import Chunk, remove_replaced, todo
 from .common import RateLimiter, get_session, save_frame, source_dir
 from .contract import Connector, Opt, Options, Product
 from .geo import SI_BBOX
@@ -228,6 +228,8 @@ def process_run(day: dt.date, hour: int, opts, params, steps, lim) -> str | None
     stored = name if not n_err else name + "_partial"
     save_frame(df[["series_id", "timestamp", "value", "issue_time", "lat", "lon", "param", "units", "model"]],
                NAME, stored)
+    if stored == name:      # complete: the file of an earlier try with failed steps goes
+        remove_replaced(NAME, name, name + "_partial")
     log.info("run %s %02dz (%s): %d steps, %d rows", day, hour, model, len(parts), len(df))
     return stored
 

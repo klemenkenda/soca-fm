@@ -209,6 +209,12 @@ def _remove_superseded(source: str, chunk: Chunk) -> None:
                 log.warning("[%s] %s not removed: %s", source, p.name, e)
 
 
+def remove_replaced(source: str, name: str, *old: str) -> None:
+    """After ``name`` was written: remove the files it replaces (names, or patterns with ``*`` / ``?``).
+    For connectors with a loop of their own; ``run_chunks`` does it from ``Chunk.supersedes``."""
+    _remove_superseded(source, Chunk(name, supersedes=tuple(old)))
+
+
 def run_chunks(source: str, chunks: Iterable[Chunk], fetch_one: Callable[[Chunk], Any], opts=None, *,
                refresh_open_after: dt.timedelta = dt.timedelta(hours=20),
                recheck_empty_after: dt.timedelta | None = None, mark_empty: bool = True,

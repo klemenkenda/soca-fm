@@ -118,3 +118,26 @@ def test_open_meteo_names_do_not_depend_on_today(monkeypatch):
     b = open_meteo.plan("prevruns", default_options(open_meteo.SPEC, today=dt.date(2026, 12, 25)))
     assert [c.name for c in a][:30] == [c.name for c in b][:30]
     assert [c.open for c in a].count(True) == 1 and a[-1].open
+
+
+def test_modis_partial_file_goes_when_the_complete_one_is_written(monkeypatch, tmp_path):
+    from soca_fm.ingest.chunks import Chunk
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    monkeypatch.setattr(modis_ornl, "dates", lambda *a: [f"A20240{i:02d}" for i in range(1, 13)])
+    monkeypatch.setattr(modis_ornl, "DEFAULT", {"MOD13Q1": ["ndvi"]})
+    ok = {"scale": "0.0001", "units": "NDVI", "subset": [{"calendar_date": "2024-01-01", "data": [5000]}]}
+    answers = [ok, RuntimeError("refused")]
+
+    def subset(*a):
+        x = answers.pop(0) if len(answers) > 1 else answers[0]
+        if isinstance(x, Exception):
+            raise x
+        return x
+    monkeypatch.setattr(modis_ornl, "subset", subset)
+    c = Chunk("MOD13Q1_a", item=(PTS[0], "MOD13Q1"))
+    assert modis_ornl._one(c, 2000, None) is None                      # the second block failed
+    partial = common.out_path("modis_ornl", "MOD13Q1_a_partial")
+    assert partial.exists() and not common.already_done("modis_ornl", "MOD13Q1_a")
+    answers[:] = [ok]
+    assert modis_ornl._one(c, 2000, None) is True
+    assert common.already_done("modis_ornl", "MOD13Q1_a") and not partial.exists()
