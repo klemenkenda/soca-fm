@@ -4,7 +4,7 @@
 
 **Suggested model:** Sonnet for the endpoints, models and tests (regular, well-specified work). Opus for step D (moving the old pages onto the API without breaking them) and for the caching layer. Authentication is specified in plan 17 and should be implemented or at least reviewed by Opus.
 
-**State, 2026-12-20:** steps A, B, C and E are written for the registry and the values (`health`, `ready`, `sources`, `quantities`, `entities`, `series`, `series/data`, `data/query`, `latest`), with tests against a small twin. Not deployed and not measured on sentinel: the live database has no registry and no observations yet, and nothing listens in front of the API. Added since: `/auth/*` (plan 17), `/ops/jobs`, `/ops/jobs/{name}/log` and `/ops/ingest`, a fuzz test, and `scripts/api_latency.py` for the latency checks (within every budget on an invented twin of 5000 stations on a laptop, which says the queries are sound and nothing about sentinel). Open: the service entry of step 2 (goes in with the deployment), step D, step F, and the endpoints of plans 10 to 15. Where the code differs from the steps below is said in `docs/DECISIONS.md` D-034.
+**State, 2026-12-20:** steps A, B, C and E are written for the registry and the values (`health`, `ready`, `sources`, `quantities`, `entities`, `series`, `series/data`, `data/query`, `latest`), with tests against a small twin. Not deployed and not measured on sentinel: the live database has no registry and no observations yet, and nothing listens in front of the API. Added since: `/auth/*` (plan 17), `/ops/jobs`, `/ops/jobs/{name}/log` and `/ops/ingest`, a fuzz test, and `scripts/api_latency.py` for the latency checks (within every budget on an invented twin of 5000 stations on a laptop, which says the queries are sound and nothing about sentinel). Open: the service entry of step 2 (goes in with the deployment), step D, step F, and the endpoints of plans 10 to 15. Where the code differs from the steps below is said in `docs/DECISIONS.md` D-034, D-035 and D-037.
 
 ## Goal
 
@@ -18,7 +18,7 @@ Everything a page, a dashboard, a model or another institution's system needs is
 
 ## Stack
 
-- **FastAPI** + **uvicorn** (two worker processes on sentinel), Pydantic v2 models, `orjson` responses. Extra `api = ["fastapi>=0.115", "uvicorn>=0.30", "orjson", "python-multipart"]`.
+- **FastAPI** + **uvicorn** (two worker processes on sentinel), Pydantic v2 models, `orjson` responses. Extra `api = ["fastapi>=0.115", "uvicorn>=0.30", "orjson", "python-multipart"]`. *Since D-037 without `orjson`: it has open memory-safety advisories with no fixed release; the standard `json` writes the answers.*
 - Database access only through `soca_fm.store` functions, called from `def` (sync) endpoints: FastAPI runs them in its thread pool, and psycopg's pool handles the rest. Do not mix async database code in.
 - **Caddy** in front: TLS with automatic certificates, HTTP/2, gzip/zstd, static files, `Cache-Control` honoured. On sentinel Caddy is a single Windows binary run as a scheduler service (`kind="loop"`); the API listens on `127.0.0.1:8001`. This replaces `tls.py`, `acme_cert.py` and the dual-port server.
 
