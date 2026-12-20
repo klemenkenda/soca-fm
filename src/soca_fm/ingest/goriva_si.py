@@ -35,7 +35,6 @@ Tuesdays) for most of 2020-2026; deregulated on 2026-12-16.
 from __future__ import annotations
 
 import datetime as dt
-import gzip
 import io
 import json
 import logging
@@ -45,9 +44,10 @@ import pandas as pd
 
 from . import timeutil
 from .chunks import Chunk, todo
-from .common import cached_download, get_session, save_frame, save_raw, source_dir, write_series_meta
+from .common import cached_download, get_session, save_frame, source_dir, write_series_meta
 from .contract import Alias, Connector, Options, Product
 from .meta import SeriesMeta, period
+from .poller import FeedSpec, Poller
 
 NAME = "goriva"
 DOMAIN = "energy"
@@ -349,24 +349,40 @@ def parse_snapshot(js: dict, fetched: pd.Timestamp) -> pd.DataFrame:
     return df
 
 
-def run_snapshot(sess):
-    franchises = {f["pk"]: f["name"] for f in sess.get(f"{API}/franchise/", timeout=60).json()}
-    fetched = pd.Timestamp.now(tz="UTC").floor("min")
-    js = fetch_snapshot(sess)
-    stamp = fetched.strftime("%Y%m%dT%H%M")
-    save_raw(gzip.compress(json.dumps(js, ensure_ascii=False).encode()), NAME,
-             f"snapshot/{fetched:%Y%m%d}/search_{stamp}.json.gz")
-    save_frame(parse_snapshot(js, fetched), NAME, f"snapshot_{stamp}")
-    write_series_meta(NAME, [
-        {"series_id": snapshot_id(s["pk"], fuel), "domain": DOMAIN, "unit": _unit(fuel),
-         "variable": f"price_{fuel}", "fuel": fuel, "station_pk": s["pk"],
-         "station_id": str(s["pk"]), "dataset": "snapshot", "daily_series": f"goriva:{s['pk']}:{fuel}",
-         "time_source": "fetch",
-         "station_name": s["name"], "address": s["address"], "zip_code": s["zip_code"],
-         "lat": s["lat"], "lon": s["lng"], "franchise": franchises.get(s["franchise"]),
-         "covariate_type": "past"}
-        for s in js["results"] for fuel, p in (s.get("prices") or {}).items()
-        if p is not None])
+class Snapshot(Poller):
+    """Today's prices of every station. Each poll is staged under ``_polls/<UTC day>/`` and a finished
+    day becomes ``snapshot_<day>``; the raw answer is kept. (The older code wrote one table per
+    poll, ``snapshot_<day>T<HHMM>``; those stay.)"""
+    source = NAME
+    feeds = {"snapshot": FeedSpec(every=DAY, time="fetch", raw_every=1)}     # the answer carries no time
+
+    def __init__(self, session=None):
+        self.session = session
+        self.franchises: dict = {}
+
+    def fetch(self, feed: str) -> bytes:
+        self.session = self.session or get_session()
+        self.franchises = {f["pk"]: f["name"] for f in self.session.get(f"{API}/franchise/", timeout=60).json()}
+        return json.dumps(fetch_snapshot(self.session), ensure_ascii=False).encode()
+
+    def now(self) -> pd.Timestamp:
+        return pd.Timestamp.now(tz="UTC").floor("min")
+
+    def parse(self, feed: str, payload: bytes, fetched_at: pd.Timestamp):
+        js = json.loads(payload)
+        meta = [
+            {"series_id": snapshot_id(s["pk"], fuel), "domain": DOMAIN, "unit": _unit(fuel),
+             "variable": f"price_{fuel}", "fuel": fuel, "station_pk": s["pk"],
+             "station_id": str(s["pk"]), "dataset": "snapshot", "daily_series": f"goriva:{s['pk']}:{fuel}",
+             "station_name": s["name"], "address": s["address"], "zip_code": s["zip_code"],
+             "lat": s["lat"], "lon": s["lng"], "franchise": self.franchises.get(s["franchise"]),
+             "covariate_type": "past"}
+            for s in js["results"] for fuel, p in (s.get("prices") or {}).items()
+            if p is not None]
+        return parse_snapshot(js, fetched_at), meta
+
+    def raw_name(self, feed: str, fetched_at: pd.Timestamp) -> str:      # where the raw answers always went
+        return f"snapshot/{fetched_at:%Y%m%d}/search_{fetched_at:%Y%m%dT%H%M}.json.gz"
 
 
 # --------------------------------------------------------------------------- #
@@ -423,9 +439,11 @@ def plan(product: str, opts: Options) -> list[Chunk]:
 
 def run(product: str, opts: Options) -> list[str] | None:
     if product == "snapshot":
-        if not opts.dry_run:
-            run_snapshot(get_session())
-        return [] if opts.dry_run else None
+        if opts.dry_run:
+            return []
+        if Snapshot().run(once=True).get("snapshot", 0) < 0:
+            raise RuntimeError("the snapshot of the prices could not be read")
+        return None
     # history and wob are rebuilt whole: the files go through the rule for open chunks (read again when older
     # than REFRESH_OPEN; the job runs once a day), and one stale file means one rebuild of all
     left = todo(NAME, plan(product, opts), force=opts.force, refresh_open_after=REFRESH_OPEN)
