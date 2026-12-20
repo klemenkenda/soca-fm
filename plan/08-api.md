@@ -4,7 +4,7 @@
 
 **Suggested model:** Sonnet for the endpoints, models and tests (regular, well-specified work). Opus for step D (moving the old pages onto the API without breaking them) and for the caching layer. Authentication is specified in plan 17 and should be implemented or at least reviewed by Opus.
 
-**State, 2026-12-20:** steps A, B, C and E are written for the registry and the values (`health`, `ready`, `sources`, `quantities`, `entities`, `series`, `series/data`, `data/query`, `latest`), with tests against a small twin. Not deployed and not measured on sentinel: the live database has no registry and no observations yet, and nothing listens in front of the API. Added since: `/auth/*` (plan 17), `/ops/jobs`, `/ops/jobs/{name}/log` and `/ops/ingest`, a fuzz test, and `scripts/api_latency.py` for the latency checks (within every budget on an invented twin of 5000 stations on a laptop, which says the queries are sound and nothing about sentinel). Open: the service entry of step 2 (goes in with the deployment), step D, step F, and the endpoints of plans 10 to 15. Where the code differs from the steps below is said in `docs/DECISIONS.md` D-034, D-035 and D-037.
+**State, 2026-12-20:** steps A, B, C and E are done for the registry and the values (`health`, `ready`, `sources`, `quantities`, `entities`, `series`, `series/data`, `data/query`, `latest`), with `/auth/*` (plan 17), `/ops/jobs`, `/ops/jobs/{name}/log`, `/ops/ingest`, a fuzz test and `scripts/api_latency.py`. The API runs on sentinel as the job `api` on `127.0.0.1:8001`, not open to the internet; the old web site passes `/api/v1` on to it (D-040). The history of observations is loaded there; compression and the history of the aggregates were still to run when this was written, so the latency checks below are not measured yet (on an invented twin of 5000 stations on a laptop every budget held, which says the queries are sound and nothing about sentinel). Open: the latency checks on sentinel, Caddy and step D (the old pages), step F, and the endpoints of plans 10 to 15. Where the code differs from the steps below is said in `docs/DECISIONS.md` D-034, D-035, D-037 and D-041.
 
 ## Goal
 
@@ -18,7 +18,7 @@ Everything a page, a dashboard, a model or another institution's system needs is
 
 ## Stack
 
-- **FastAPI** + **uvicorn** (two worker processes on sentinel), Pydantic v2 models, `orjson` responses. Extra `api = ["fastapi>=0.115", "uvicorn>=0.30", "orjson", "python-multipart"]`. *Since D-037 without `orjson`: it has open memory-safety advisories with no fixed release; the standard `json` writes the answers.*
+- **FastAPI** + **uvicorn** (two worker processes on sentinel; *one since D-041, Windows*), Pydantic v2 models, `orjson` responses. Extra `api = ["fastapi>=0.115", "uvicorn>=0.30", "orjson", "python-multipart"]`. *Since D-037 without `orjson`: it has open memory-safety advisories with no fixed release; the standard `json` writes the answers.*
 - Database access only through `soca_fm.store` functions, called from `def` (sync) endpoints: FastAPI runs them in its thread pool, and psycopg's pool handles the rest. Do not mix async database code in.
 - **Caddy** in front: TLS with automatic certificates, HTTP/2, gzip/zstd, static files, `Cache-Control` honoured. On sentinel Caddy is a single Windows binary run as a scheduler service (`kind="loop"`); the API listens on `127.0.0.1:8001`. This replaces `tls.py`, `acme_cert.py` and the dual-port server.
 
@@ -62,12 +62,16 @@ Everything a page, a dashboard, a model or another institution's system needs is
 
 ### A. Skeleton
 
+*Done (D-034, D-041).*
+
 1. `src/soca_fm/api/`: `app.py` (factory `create_app(settings)`), `deps.py` (database connection, current user, language), `errors.py`, `models/` (Pydantic), `routers/` one file per group above, `cache.py`.
 2. `python -m soca_fm.api --port 8001` starts uvicorn. Service entry: `Service("api", "soca_fm.api --port 8001", 1440, kind="loop", group="system")`.
 3. Request log: one structured line per request (method, path template, status, ms, user id, bytes); slow requests (> 1 s) at warning.
 4. Limits: per-IP token bucket in memory (anonymous 60 requests/min, authenticated 600), request timeout 30 s through `statement_timeout` set per connection for API roles.
 
 ### B. Read endpoints
+
+*Done for the endpoints named in the state above; those of plans 10 to 15 come with their plans.*
 
 5. Implement in this order, each with tests against the database fixture loaded with a small fixture dataset (`tests/fixtures/twin_small.sql`: 3 sources, 10 entities, 30 series, 2 days of data): `health`, `sources`, `quantities`, `entities`, `series`, `series/data`, `latest`, `data/query`.
 6. `latest` must be one query:
@@ -81,10 +85,14 @@ Everything a page, a dashboard, a model or another institution's system needs is
 
 ### C. Caching
 
+*Done.*
+
 8. `cache.py`: an in-process TTL cache keyed by (path, normalised query, access classes) storing the **serialised, compressed** body and an `ETag`. TTL per route: `latest` 15 s, `alerts` 10 s, `entities` and `series` lists 5 min, `series/data` 30 s when `end` is open and 1 h when `end` is in the past. Send `Cache-Control: public, max-age=<ttl>` for public data and `private` for anything access-controlled, so Caddy and browsers share the work.
 9. Invalidate on data arrival where it matters: one listener thread per process does `LISTEN obs_loaded` and drops `latest` and open-ended `series/data` entries of that source.
 
 ### D. Move the old pages onto the API (strangler)
+
+*Not started. Until Caddy is in, the old web site passes `/api/v1` on to the API (D-040).*
 
 10. Caddy routes `/api/v1/*` to the new API and everything else to the old dashboard, so both live under one origin.
 11. In the old JS, replace calls one page at a time, behind a flag in `localStorage` (`useV1`) so the owner can compare: sensor map (`sites` → `entities` + `latest`; `site` → `entities/{id}`; `series` → `series/{id}/data`; `warnings` → `alerts`), then catalogue, then jobs. Keep the old endpoint until its page has run on the new one for a week.
@@ -92,6 +100,8 @@ Everything a page, a dashboard, a model or another institution's system needs is
 13. When all four pages use v1: delete the old endpoints, `sensors.py`, `catalogue.py`, `collect.py`; the old server only serves static files until plan 15 replaces the pages, or Caddy serves them directly and `dashboard/server.py` is deleted.
 
 ### E. Documentation and clients
+
+*Done: `docs/openapi.json`, `docs/API.md`.*
 
 14. OpenAPI at `/api/v1/openapi.json`, human docs at `/api/v1/docs`. Every endpoint has a summary, a description, examples and declared error responses. Add a CI check that the committed `docs/openapi.json` equals the generated one (so API changes show up in review).
 15. A short `docs/API.md`: authentication, paging, time conventions, attribution, three worked examples with `curl` and with pandas.
@@ -103,11 +113,11 @@ Everything a page, a dashboard, a model or another institution's system needs is
 
 ## Acceptance checks
 
-- [ ] Latency on sentinel from localhost, warm and cold alike: `latest` (whole country, one quantity) < 100 ms; `entities/{id}` < 100 ms; `series/{id}/data` for 7 days < 100 ms and for 30 years (auto resolution) < 500 ms; `alerts?state=open` < 50 ms.
-- [ ] No endpoint's latency depends on whether a file was just written (run the latency script during a NAP poll).
+- [ ] Latency on sentinel from localhost, warm and cold alike: `latest` (whole country, one quantity) < 100 ms; `entities/{id}` < 100 ms; `series/{id}/data` for 7 days < 100 ms and for 30 years (auto resolution) < 500 ms; `alerts?state=open` < 50 ms. *Open: `scripts/api_latency.py` measures the first four; to run on sentinel once the observations are compressed and the aggregates have their history. `alerts` comes with plan 11.*
+- [ ] No endpoint's latency depends on whether a file was just written (run the latency script during a NAP poll). *Open: the same run, repeated during a poll.*
 - [ ] A request with a role that may not see `internal` data gets no `sunseed` series in any list, and 404 (not 403) for its ids. *Holds in the tests on the small twin (anonymous against a caller with a grant); to be repeated on sentinel with real accounts once plan 17 is in.*
 - [x] `schemathesis` or an equivalent fuzz run against the OpenAPI document finds no 500. *`tests/test_api_fuzz.py`, in CI with 20 requests per endpoint; by hand with 200, as nobody and as an admin, on the small twin. It found one: a NUL character in a text argument, now 422. The login endpoints are left out of it.*
-- [ ] The four old pages work with `useV1` on; side-by-side screenshots in the pull request.
+- [ ] The four old pages work with `useV1` on; side-by-side screenshots in the pull request. *Open: step D is not started.*
 - [x] `docs/openapi.json` check runs in CI (`tests/test_api.py`, in both jobs).
 
 ## Pitfalls

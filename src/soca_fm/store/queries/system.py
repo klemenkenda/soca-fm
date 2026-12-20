@@ -23,9 +23,12 @@ def extensions(conn: psycopg.Connection[Any] | None = None) -> dict[str, str]:
 
 
 def revision(conn: psycopg.Connection[Any] | None = None) -> str | None:
-    """The Alembic revision of the current schema; None before the first migration."""
+    """The Alembic revision of the current schema; None before the first migration, and None for a
+    role that may not read the version table (it belongs to the owner alone: ``grants.py``)."""
     with db.use(conn) as c:
         if not c.execute("SELECT to_regclass('alembic_version')").fetchone()[0]:  # type: ignore[index]
+            return None
+        if not c.execute("SELECT has_table_privilege('alembic_version', 'SELECT')").fetchone()[0]:  # type: ignore[index]
             return None
         row = c.execute("SELECT version_num FROM alembic_version").fetchone()
     return row[0] if row else None

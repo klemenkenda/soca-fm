@@ -319,7 +319,7 @@ The HTTP interface `/api/v1` (plan 08, D-034; `docs/API.md` for callers). It is 
 | To | Run |
 |---|---|
 | Install what it needs | `uv pip install --python .venv\Scripts\python.exe -e ".[api,db,lake]"` |
-| Serve on this machine only | `python -m soca_fm.api --port 8001` (two worker processes; `--workers 1` for one). On sentinel the job `api` does this: `jobs restart api` after a change of `src/soca_fm/api/`, `auth/` or `store/queries/` |
+| Serve on this machine only | `python -m soca_fm.api --port 8001` (one worker process on Windows, two elsewhere; `--workers N` for another number). `/api/v1/ready` says whether the database answers; its `schema_revision` is null on sentinel, where the API's role may not read it, and a 503 leaves its reason in the job's log. On sentinel the job `api` does this: `jobs restart api` after a change of `src/soca_fm/api/`, `auth/` or `store/queries/` |
 | Open or close it to the internet | set or empty `SOCA_FM_API_UPSTREAM` in `configs\secrets.env`, no restart is needed: the site reads the setting when the file changes |
 | See that it is up, and how far behind the loader is | `curl http://127.0.0.1:8001/api/v1/health`, `.../api/v1/ready` |
 | Read the reference | `http://127.0.0.1:8001/api/v1/docs` |
