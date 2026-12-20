@@ -10,7 +10,7 @@ Parts A to E are deployed on sentinel and the history is loaded. What differs fr
 
 - Done in code: notices (A), `store/loader.py` with `load_file`, the service, forecasts (B, C), `backfill` (D 10), the aggregates as migration 0008 (D 14), `store/maintenance.py` for compression and the aggregates' history (D 13, 14), `reconcile` and `verify` (E).
 - Done on sentinel on 2026-12-20: the services `loader` and `loader_reconcile` run; the pollers `nap`, `traffic_nap` and `arso_live` write notices; the history of nine sources is in `obs`, 302.9 million rows, no failed file: `arso_meteo` 231.3 M (87 minutes at 44,000 rows a second), `radioaktivnost` 41.2 M, `arso_hydro` 15.4 M, `sos112` 5.8 M, `goriva` 4.6 M, `nap` 1.8 M, `traffic` 1.4 M, `arso_live` 0.1 M, `plants_live` 2,000. `obs` was 26 GB in 517 chunks before compression; the database's disk lost 38 GB of free space to the load.
-- Still to do on sentinel: the numbers of the open acceptance checks below (compression and the aggregates' history were started on 2026-12-20 in the evening).
+- Still to do on sentinel: the numbers of the open acceptance checks below (compression is done; the aggregates' history was started on 2026-12-20 in the evening).
 - Not started: part F.
 
 ## Goal
@@ -100,7 +100,7 @@ Only after plan 08 has switched the old pages to the new API, the verify gate pa
 - [x] Killing the loader mid-file and restarting loads that file exactly once (test with a fault injected after `COPY`). *`tests/test_loader.py::test_a_crash_in_the_middle_leaves_nothing_and_the_file_is_loaded_once`: a fault after the copy and one after the load each leave no row, no ledger line and the notice in place; the next run loads the file once. Runs in CI against PostgreSQL with TimescaleDB.*
 - [ ] Stopping PostgreSQL for 10 min: pollers keep writing, notices accumulate, everything loads after restart, no alert except `database` and `loader`.
 - [x] Loading the same file twice changes zero rows (`rows_loaded = 0` the second time). *`test_one_file_goes_in_whole_and_only_once` (second load: skipped, "loaded before", 0 rows). On sentinel the first nightly reconcile (2026-12-20 19:03) met four files written again with the same content and loaded 0 rows from them.*
-- [ ] `SELECT pg_size_pretty(hypertable_size('obs'))` recorded before and after compression.
+- [x] `SELECT pg_size_pretty(hypertable_size('obs'))` recorded before and after compression. *2026-12-20 on sentinel, 302.9 million rows in 517 chunks: 26 GB (27,943,247,872 bytes) before, 2,823 MB (2,960,146,432 bytes) after, 9.4 times smaller; 515 chunks compressed in 17 minutes, the two newest stay open (policy: older than 45 days).*
 - [ ] After step 17: the old site still works, `data\dashboard` is under 1 GB, no process above 2 GB.
 
 ## Pitfalls
