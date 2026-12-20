@@ -42,8 +42,11 @@ import ssl
 
 import pandas as pd
 
-from .common import (CACHE_DIR, RateLimiter, already_done, get_session, mark_empty, save_frame,
-                     save_raw, write_series_meta)
+from . import timeutil
+from .chunks import Chunk, plan_years, run_chunks
+from .common import CACHE_DIR, RateLimiter, get_session, save_raw, write_series_meta
+from .contract import Alias, Connector, Opt, Options, Product
+from .meta import SeriesMeta, period
 
 NAME = "nib_buoy"
 DOMAIN = "marine"
@@ -69,7 +72,6 @@ STATION = {"station_id": "vida", "station_name": "Oceanografska boja Vida (NIB M
            "lat": 45.55084, "lon": 13.54542}   # position as given by ARSO for station 9400
 FIRST_YEAR = 2008
 DEPTHS = list(range(2, 23))
-TZ = "Europe/Ljubljana"
 INTERMEDIATE_URL = "http://crt.sectigo.com/SectigoPublicServerAuthenticationCADVR36.crt"
 
 # group -> NIB plot name (None = vector export)
@@ -101,6 +103,15 @@ COLUMNS = {
 VECTOR_SKIP = {"Mean Wind Speed", "Waves mean height"}   # already in the scalar groups
 CURRENT_RANGE = (-300, 300)   # cm/s
 log = logging.getLogger(__name__)
+
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[Product("archive", mode="backfill")],      # one file per group and year; the current year is asked again
+    options=[Opt("--depths", default="all", help="current depths in m for the vector group, e.g. 2,5,10")],
+    aliases=[Alias("--groups", to="only"),               # comma list of groups, default: all
+             Alias("--start-year", to="start", year=True), Alias("--end-year", to="end", year=True)],
+)
+REFRESH_OPEN = dt.timedelta(hours=1)      # the current year is asked again at every run (a run is at most daily)
 
 
 # --------------------------------------------------------------------------- #
@@ -173,12 +184,13 @@ def _column(col: str):
     return None
 
 
-def parse(content: bytes, group: str) -> tuple[pd.DataFrame, list[dict]]:
+def parse(content: bytes, group: str) -> tuple[pd.DataFrame, list[SeriesMeta]]:
     """NIB Excel export -> tidy frame (series_id, timestamp UTC, value, quality_flag) + metadata."""
     df = pd.read_excel(io.BytesIO(content))
     tcol = df.columns[0]
     local = pd.to_datetime(df[tcol], errors="coerce")
-    df["timestamp"] = (local.dt.tz_localize(TZ, ambiguous="NaT", nonexistent="NaT").dt.tz_convert("UTC"))
+    # the repeated autumn hour and the skipped spring hour give no time; those rows are dropped below
+    df["timestamp"] = timeutil.local_to_utc(local, ambiguous="NaT", nonexistent="NaT")
     frames, meta = [], []
     for col in df.columns[1:]:
         if col == "timestamp" or (group == "vector" and col in VECTOR_SKIP):
@@ -196,9 +208,10 @@ def parse(content: bytes, group: str) -> tuple[pd.DataFrame, list[dict]]:
         s["quality_flag"] = None
         s.loc[(s["value"] < lo) | (s["value"] > hi), "quality_flag"] = "suspect"
         frames.append(s)
-        meta.append({"series_id": sid, "domain": DOMAIN, **STATION, "variable": var, "unit": unit,
-                     "nib_column": str(col), "freq": "30min", "group": group,
-                     "operator": "NIB – Marine Biology Station Piran"})
+        meta.append(SeriesMeta(sid, domain=DOMAIN, variable=var, unit=unit, period=period("30min"),
+                               time_source="feed", coord_source="ARSO hydro station 9400", **STATION,
+                               extra={"nib_column": str(col), "freq": "30min", "group": group,
+                                      "operator": "NIB – Marine Biology Station Piran"}))
     if not frames:
         return pd.DataFrame(columns=["series_id", "timestamp", "value", "quality_flag"]), []
     out = pd.concat(frames, ignore_index=True)[["series_id", "timestamp", "value", "quality_flag"]]
@@ -206,68 +219,50 @@ def parse(content: bytes, group: str) -> tuple[pd.DataFrame, list[dict]]:
 
 
 # --------------------------------------------------------------------------- #
-def add_arguments(p):
-    p.add_argument("--groups", default=",".join(GROUPS), help=f"comma-separated: {','.join(GROUPS)}")
-    p.add_argument("--start-year", type=int, default=FIRST_YEAR)
-    p.add_argument("--end-year", type=int, default=dt.date.today().year)
-    p.add_argument("--depths", default="all", help="current depths in m for the vector group, e.g. 2,5,10")
-    p.add_argument("--force", action="store_true", help="re-download closed years")
+def _depths(opts: Options) -> list[int]:
+    depths = opts.get("depths", "all")
+    return DEPTHS if depths == "all" else [int(x) for x in depths.split(",")]
 
 
-def _chunk(group: str, year: int) -> str:
-    return f"{group}_{year}"
-
-
-def _depths(args):
-    return DEPTHS if args.depths == "all" else [int(x) for x in args.depths.split(",")]
-
-
-def progress(args):
-    """(chunks done, planned, open) — the current year is open (re-fetched every run)."""
-    done = total = opn = 0
-    this_year = dt.date.today().year
-    for g in args.groups.split(","):
-        for y in range(args.start_year, args.end_year + 1):
-            if y >= this_year:
-                opn += 1
-                continue
-            total += 1
-            done += already_done(NAME, _chunk(g, y))
-    return done, total, opn
-
-
-def run(args):
-    sess, lim = _session(), RateLimiter(3.0)
-    now = dt.datetime.now()
-    this_year = now.year
-    groups = args.groups.split(",")
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """One chunk per group and year, ``<group>_<year>``; the current year is open."""
+    start = opts.start or dt.date(FIRST_YEAR, 1, 1)
+    end = min(opts.end or opts.today, dt.date(opts.today.year, 12, 31))
+    groups = opts.items(GROUPS)
     unknown = set(groups) - set(GROUPS)
     if unknown:
         raise SystemExit(f"unknown groups {sorted(unknown)}; choose from {list(GROUPS)}")
-    for g in groups:
-        for y in range(args.start_year, min(args.end_year, this_year) + 1):
-            name = _chunk(g, y)
-            closed = y < this_year
-            if closed and already_done(NAME, name) and not args.force:
-                continue
-            span = _span(y, now)
-            if span is None:
-                continue
-            with lim:
-                try:
-                    content = fetch(sess, g, *span, depths=_depths(args))
-                except Exception as e:
-                    log.error("NIB %s %d: %s", g, y, str(e)[:300])
-                    continue
-            df, meta = parse(content, g)
-            if df.empty:
-                log.info("NIB %s %d: no data", g, y)
-                if closed:
-                    mark_empty(NAME, name)
-                continue
-            save_raw(content, NAME, f"{name}.xlsx")
-            save_frame(df, NAME, name)
-            write_series_meta(NAME, meta)
-            n_bad = int(df["quality_flag"].notna().sum())
-            log.info("NIB %s %d: %s values, %d series%s", g, y, f"{len(df):,}", df["series_id"].nunique(),
-                     f", {n_bad} flagged suspect" if n_bad else "")
+    return [c for g in groups
+            for c in plan_years(start, end, today=opts.today, item=g, name=lambda a, b, is_open, g=g: f"{g}_{a.year}")]
+
+
+def run(product: str, opts: Options) -> list[str]:
+    chunks = plan(product, opts)
+    if opts.dry_run:
+        return run_chunks(NAME, chunks, None, opts, refresh_open_after=REFRESH_OPEN)
+    sess, lim = _session(), RateLimiter(3.0)
+    now = dt.datetime.now()
+    depths = _depths(opts)
+    found: dict[str, list[SeriesMeta]] = {}
+
+    def fetch_one(c: Chunk):
+        span = _span(c.start.year, now)
+        if span is None:
+            return None
+        with lim:
+            content = fetch(sess, c.item, *span, depths=depths)
+        df, meta = parse(content, c.item)
+        if df.empty:
+            log.info("NIB %s %d: no data", c.item, c.start.year)
+            return None
+        save_raw(content, NAME, f"{c.name}.xlsx")
+        found[c.name] = meta
+        return df
+
+    def after(c: Chunk, df):
+        write_series_meta(NAME, found.pop(c.name))
+        n_bad = int(df["quality_flag"].notna().sum())
+        log.info("NIB %s %d: %s values, %d series%s", c.item, c.start.year, f"{len(df):,}", df["series_id"].nunique(),
+                 f", {n_bad} flagged suspect" if n_bad else "")
+
+    return run_chunks(NAME, chunks, fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)
