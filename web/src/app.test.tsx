@@ -238,6 +238,21 @@ test('logging out sends the header the API asks for and forgets what was fetched
   await waitFor(() => expect(calls.slice(before).some((c) => c.url.endsWith('/auth/me'))).toBe(true));
 });
 
+test('the menu can be minimized to its icons and keeps the choice', async () => {
+  localStorage.removeItem('soca-nav');
+  stubApi({ ...PUBLIC, 'GET /api/v1/auth/me': { body: ANONYMOUS } });
+  await renderApp('/');
+  await userEvent.click(await screen.findByRole('button', { name: 'Minimize the menu' }));
+  // the names stay for screen readers and in the hover
+  expect(within(screen.getByRole('navigation')).getByRole('link', { name: 'Overview' })).toHaveAttribute(
+    'title',
+    'Overview',
+  );
+  expect(localStorage.getItem('soca-nav')).toBe('mini');
+  await userEvent.click(screen.getByRole('button', { name: 'Expand the menu' }));
+  expect(localStorage.getItem('soca-nav')).toBe('full');
+});
+
 test('roles are ordered; the way back after a login never leaves the site', () => {
   expect(hasRole(person('operator') as never, 'analyst')).toBe(true);
   expect(hasRole(person('viewer') as never, 'analyst')).toBe(false);

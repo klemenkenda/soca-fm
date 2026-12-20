@@ -9,7 +9,9 @@
     "situation": "Overview",
     "catalogue": "Catalogue",
     "ops": "Operations",
-    "map": "Map"
+    "map": "Map",
+    "minimize": "Minimize the menu",
+    "expand": "Expand the menu"
   },
   "header": {
     "language": "Language",
@@ -479,8 +481,8 @@
     "seriesCount_one": "{{n}} series",
     "seriesCount_other": "{{n}} series",
     "newest": "newest {{age}}",
-    "hidePanel": "Hide the layers",
-    "showPanel": "Show the layers",
+    "hidePanel": "Minimize the layers",
+    "showPanel": "Expand the layers",
     "full": "Full screen",
     "exitFull": "Leave full screen"
   }

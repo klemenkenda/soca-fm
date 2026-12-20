@@ -342,8 +342,34 @@ export function MapPage() {
 
   return (
     <div ref={page} className={css.page} data-panel={panel ? undefined : 'hidden'} data-full={full || undefined}>
+      {!panel && (
+        <div className={css.strip}>
+          <button
+            type="button"
+            onClick={() => setPanel(true)}
+            title={t('map.showPanel')}
+            aria-label={t('map.showPanel')}
+          >
+            <Icon name="collapse" size={18} />
+          </button>
+          <span className={css.stripLabel} aria-hidden="true">
+            {t('map.layers')}
+          </span>
+        </div>
+      )}
       <aside className={css.side} aria-label={t('map.layers')} hidden={!panel}>
-        <h1 className={css.title}>{t('map.title')}</h1>
+        <div className={css.sideHead}>
+          <h1 className={css.title}>{t('map.title')}</h1>
+          <button
+            type="button"
+            className={css.minimize}
+            onClick={() => setPanel(false)}
+            title={t('map.hidePanel')}
+            aria-label={t('map.hidePanel')}
+          >
+            <Icon name="collapse" size={18} />
+          </button>
+        </div>
         <input
           type="search"
           className={css.search}
@@ -518,15 +544,6 @@ export function MapPage() {
           label={t('map.title')}
         />
         <div className={css.tools}>
-          <button
-            type="button"
-            aria-pressed={!panel}
-            onClick={() => setPanel((p) => !p)}
-            title={t(panel ? 'map.hidePanel' : 'map.showPanel')}
-            aria-label={t(panel ? 'map.hidePanel' : 'map.showPanel')}
-          >
-            <Icon name="panel" size={18} />
-          </button>
           <button
             type="button"
             aria-pressed={full}

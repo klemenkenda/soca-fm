@@ -16,7 +16,13 @@ function Mark() {
   return (
     <svg className={css.mark} viewBox="0 0 32 32" aria-hidden="true">
       <rect width="32" height="32" rx="8" fill="currentColor" />
-      <path d="M6 19.5c2.6-6.5 5.2-6.5 7-1.6s4.4 4.9 7-1.6 3.8-4.9 6-3.3" stroke="#fff" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+      <path
+        d="M6 19.5c2.6-6.5 5.2-6.5 7-1.6s4.4 4.9 7-1.6 3.8-4.9 6-3.3"
+        stroke="#fff"
+        strokeWidth="2.4"
+        fill="none"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
@@ -124,8 +130,9 @@ function Account() {
         </button>
       ) : (
         <div className={css.guest}>
-          <Link className={css.login} to={`/login?next=${encodeURIComponent(here)}`}>
-            {t('user.login')}
+          <Link className={css.login} to={`/login?next=${encodeURIComponent(here)}`} title={t('user.login')}>
+            <Icon name="in" size={18} />
+            <span className={css.label}>{t('user.login')}</span>
           </Link>
           <button
             type="button"
@@ -143,10 +150,15 @@ function Account() {
   );
 }
 
+const NAV_KEY = 'soca-nav';
+
 export function Shell({ pages }: { pages: Page[] }) {
   const { t } = useTranslation();
   const me = useMe();
   const [menuOpen, setMenuOpen] = useState(false);
+  // the menu can be minimized to its icons; the choice is kept in the browser
+  const [mini, setMini] = useState(() => localStorage.getItem(NAV_KEY) === 'mini');
+  useEffect(() => localStorage.setItem(NAV_KEY, mini ? 'mini' : 'full'), [mini]);
   const location = useLocation();
   const here = location.pathname + location.search;
   const person = me.data && !me.data.anonymous ? me.data : undefined;
@@ -154,7 +166,7 @@ export function Shell({ pages }: { pages: Page[] }) {
 
   return (
     <div className={css.shell}>
-      <aside className={css.side} data-open={menuOpen || undefined}>
+      <aside className={css.side} data-open={menuOpen || undefined} data-mini={mini || undefined}>
         <Link to="/" className={css.brand} onClick={() => setMenuOpen(false)}>
           <Mark />
           <span className={css.brandText}>
@@ -170,17 +182,30 @@ export function Shell({ pages }: { pages: Page[] }) {
                   to={`/${page.path}`}
                   end={page.path === ''}
                   onClick={() => setMenuOpen(false)}
+                  title={mini ? t(page.label!) : undefined}
                   className={({ isActive }) =>
-                    isActive || (page.path !== '' && location.pathname.startsWith(`/${page.path}/`)) ? css.active : undefined
+                    isActive || (page.path !== '' && location.pathname.startsWith(`/${page.path}/`))
+                      ? css.active
+                      : undefined
                   }
                 >
                   <Icon name={page.icon ?? 'situation'} />
-                  {t(page.label!)}
+                  <span className={css.label}>{t(page.label!)}</span>
                 </NavLink>
               </li>
             ))}
           </ul>
         </nav>
+        <button
+          type="button"
+          className={css.minimize}
+          aria-pressed={mini}
+          onClick={() => setMini((m) => !m)}
+          title={t(mini ? 'nav.expand' : 'nav.minimize')}
+        >
+          <Icon name="collapse" size={18} />
+          <span className={css.label}>{t(mini ? 'nav.expand' : 'nav.minimize')}</span>
+        </button>
         <Account />
       </aside>
 

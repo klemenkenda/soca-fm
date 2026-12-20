@@ -43,6 +43,16 @@ const paths: Record<string, ReactNode> = {
       <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
     </>
   ),
+  collapse: (
+    <>
+      <path d="M11 17l-5-5 5-5M18 17l-5-5 5-5" />
+    </>
+  ),
+  in: (
+    <>
+      <path d="M10 17l5-5-5-5M15 12H3M15 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" />
+    </>
+  ),
   menu: (
     <>
       <path d="M4 7h16M4 12h16M4 17h16" />
