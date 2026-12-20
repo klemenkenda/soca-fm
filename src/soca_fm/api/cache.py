@@ -18,6 +18,7 @@ import datetime as dt
 import decimal
 import gzip
 import hashlib
+import json
 import logging
 import math
 import threading
@@ -26,7 +27,7 @@ from collections import OrderedDict
 from collections.abc import Callable, Hashable, Iterable
 from typing import Any
 
-import orjson
+import numpy as np
 import psycopg
 from starlette.requests import Request
 from starlette.responses import Response
@@ -47,10 +48,46 @@ TTL_LIST = 300
 TTL_DATA_OPEN = 30
 TTL_DATA_PAST = 3600
 
-_OPTIONS = orjson.OPT_SERIALIZE_NUMPY | orjson.OPT_UTC_Z | orjson.OPT_NAIVE_UTC | orjson.OPT_NON_STR_KEYS
+
+# ------------------------------------------------------------------ JSON
+# The standard library writes it, not orjson: orjson has open memory-safety advisories in dumps and
+# loads with no fixed release (D-037), and a serialiser that can put one caller's data into
+# another's answer is not worth its speed.
+def _time(when: dt.datetime) -> str | None:
+    """A time in UTC with Z; without a zone it is UTC already. Fractions of a second only when there are some."""
+    if when != when:  # pandas' NaT
+        return None
+    if when.tzinfo is not None:
+        when = when.astimezone(dt.UTC).replace(tzinfo=None)
+    return when.isoformat() + "Z"
+
+
+def _array(values: np.ndarray[Any, Any]) -> list[Any]:
+    """A numpy array as a list: times as text in UTC, numbers as they are, what is not a number as null."""
+    if values.dtype.kind == "M":
+        micro = values.astype("datetime64[us]")
+        missing = np.isnat(micro)
+        whole = not (micro[~missing].astype("int64") % 1_000_000).any()
+        text = np.datetime_as_string(micro, unit="s" if whole else "us", timezone="UTC").tolist()
+        return [None if gone else t for t, gone in zip(text, missing.tolist(), strict=True)] if missing.any() else text
+    if values.dtype.kind == "f":
+        bad = ~np.isfinite(values)
+        if bad.any():
+            boxed = values.astype(object)
+            boxed[bad] = None
+            return boxed.tolist()  # type: ignore[no-any-return]
+    return values.tolist()  # type: ignore[no-any-return]
 
 
 def _default(value: Any) -> Any:
+    if isinstance(value, dt.datetime):
+        return _time(value)
+    if isinstance(value, dt.date):
+        return value.isoformat()
+    if isinstance(value, np.ndarray):
+        return _array(value)
+    if isinstance(value, np.generic):
+        return value.item()
     if isinstance(value, decimal.Decimal):
         return float(value)
     if isinstance(value, dt.timedelta):
@@ -60,9 +97,28 @@ def _default(value: Any) -> Any:
     raise TypeError(type(value).__name__)
 
 
+def _finite(value: Any) -> Any:
+    """The same structure with NaN and the infinities as None: JSON has no word for them."""
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, dict):
+        return {k: _finite(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_finite(v) for v in value]
+    if isinstance(value, np.ndarray):
+        return _array(value)
+    return value
+
+
+_ENCODER = json.JSONEncoder(default=_default, allow_nan=False, ensure_ascii=False, separators=(",", ":"))
+
+
 def dumps(payload: Any) -> bytes:
     """JSON as the API writes it: times in UTC with Z, NaN as null, numpy arrays as lists."""
-    return orjson.dumps(payload, default=_default, option=_OPTIONS)
+    try:
+        return _ENCODER.encode(payload).encode("utf-8")
+    except ValueError:  # a NaN or an infinity among the rows: rare, so the copy is made only then
+        return _ENCODER.encode(_finite(payload)).encode("utf-8")
 
 
 @dataclasses.dataclass(frozen=True)

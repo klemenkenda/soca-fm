@@ -4,6 +4,7 @@ import gzip
 import json
 import logging
 import os
+import re
 import time
 from pathlib import Path
 
@@ -136,8 +137,54 @@ def test_json_times_are_utc_with_z_and_nan_is_null():
         )
     )
     assert out["utc"] == "2026-01-01T12:00:00Z" and out["ts"] == ["2026-01-01T12:00:00Z"]
-    assert out["aware"] == "2026-01-01T13:00:00+01:00"  # the same instant; the store is asked for UTC
+    assert out["aware"] == "2026-01-01T12:00:00Z"  # another zone leaves as the same instant in UTC
     assert out["value"] == [1.5, None]
+
+
+def test_json_is_written_by_the_standard_library_and_knows_what_the_store_gives():
+    import datetime as dt
+    import decimal
+
+    import numpy as np
+    import pandas as pd
+
+    rows = {
+        "naive": dt.datetime(2026, 1, 1, 12, 0, 0, 250000),
+        "day": dt.date(2026, 1, 2),
+        "frame": pd.Timestamp("2026-01-01T12:00:00+01:00"),
+        "missing": pd.NaT,
+        "micro": np.array(["2026-01-01T12:00:00.5", "NaT"], dtype="datetime64[us]"),
+        "rows": [{"value": float("nan")}, {"value": float("inf")}, {"value": 2.5}, ("a", np.float64("nan"))],
+        "numbers": [np.int64(7), np.float64(0.5), decimal.Decimal("1.25"), dt.timedelta(minutes=1)],
+        "ints": np.array([1, 2]),
+        "infinite": np.array([np.inf, -np.inf, 1.0]),
+        "empty": np.array([], dtype="datetime64[us]"),
+        "name": "Občina Šoštanj",
+        3: {"set": {"b", "a"}},
+    }
+    raw = cache.dumps(rows)
+    assert "Občina Šoštanj".encode() in raw and b", " not in raw and b"NaN" not in raw and b"Infinity" not in raw
+    assert json.loads(raw) == {
+        "naive": "2026-01-01T12:00:00.250000Z",
+        "day": "2026-01-02",
+        "frame": "2026-01-01T11:00:00Z",
+        "missing": None,
+        "micro": ["2026-01-01T12:00:00.500000Z", None],
+        "rows": [{"value": None}, {"value": None}, {"value": 2.5}, ["a", None]],
+        "numbers": [7, 0.5, 1.25, 60.0],
+        "ints": [1, 2],
+        "infinite": [None, None, 1.0],
+        "empty": [],
+        "name": "Občina Šoštanj",
+        "3": {"set": ["a", "b"]},
+    }
+    with pytest.raises(TypeError):
+        cache.dumps({"what": object()})
+    # orjson has open memory-safety advisories with no fixed release (D-037): it stays out of the package
+    source = Path(__file__).resolve().parents[1] / "src" / "soca_fm"
+    imports = re.compile(r"^\s*(import|from)\s+orjson\b", re.M)
+    assert not [p.name for p in source.rglob("*.py") if imports.search(p.read_text(encoding="utf-8"))]
+    assert "orjson" not in (source.parents[1] / "pyproject.toml").read_text(encoding="utf-8")
 
 
 def test_language_from_the_argument_then_the_header():

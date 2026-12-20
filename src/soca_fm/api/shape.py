@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
-
-import orjson
 
 Row = dict[str, Any]
 
@@ -35,7 +34,7 @@ def meta(row: Row) -> Row:
 
 
 def geometry(text: str | None) -> Any:
-    return orjson.loads(text) if text else None
+    return json.loads(text) if text else None
 
 
 def feature(row: Row) -> Row:

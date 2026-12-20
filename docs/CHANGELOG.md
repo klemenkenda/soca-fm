@@ -27,6 +27,11 @@ Nothing was read or changed on sentinel or atena.
 - `pip-audit` reports four advisories against `orjson` 3.13.0, the newest release, none fixed. Told to the session of plan 08, which replaces it (D-037). The API runs nowhere yet.
 - The CI step `pip-audit` is not added yet: it would fail until `orjson` is gone.
 
+## 2026-12-20: The API without orjson (code only)
+
+- `orjson` has four open advisories with no fixed release, two of them in the function that wrote every answer (D-037). The API now writes JSON with the standard library; `orjson` is removed from the extra `api`.
+- Nothing ran with it: the API is not started on any machine and the extra is not installed on sentinel. **When the extra is installed there, do not install orjson.**
+
 ## 2026-12-20: Plan 10, events (code only; nothing is deployed)
 
 On sentinel only reading: the raw files of events were counted and looked at (lightning: 298, 379 and 430 thousand flashes in 2024, 2025 and 2026). Nothing was written or restarted there or on atena.
