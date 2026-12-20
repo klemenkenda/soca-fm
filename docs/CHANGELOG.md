@@ -74,13 +74,21 @@ In order (times in UTC):
 - Seen through this: `copernicus_cds --product efas_historical` fails at once for every year ("cost limits exceeded, request too large"). The old chain had reported exit 0 for it. Not fixed.
 - The reboot test of sentinel was moved from the phase 0 gate to the phase 1 gate (owner's decision). Phase 0 is closed with that exception.
 
+### 2026-12-20, 04:50 to 05:15
+
+- Docker Desktop started on sentinel (for the database of plan 04), in the logged-in session through a one-off scheduled task, which was removed again. Eleven containers of other projects started with it and opened ports to the network (MySQL, two PostgreSQL, pgAdmin, four web services); all eleven were stopped with the owner's yes, their ports are closed. Six of them have the restart setting "always" and will start again with Docker: `sensearth-frontend`, `middleware-api`, `pgadmin`, `watchdog-api`, `sensearth-db`, `watchdog-db`.
+- CI shown to fail: a throw-away branch with a test broken on purpose failed on Linux and Windows; branch deleted.
+- `bcd1824`: connections dropped by visitors leave no traceback in the site's log (in effect after the next restart of `dashboard`); `requires-python = ">=3.12"`; `.pre-commit-config.yaml`.
+- **`main` is the trunk.** Fast-forwarded to the deployed commit; atena, then sentinel switched to it (`git switch main`, no file changed, no job restarted). The old branches stay on GitHub for a week.
+- sentinel's pollers restarted one at a time through the scheduler, each right after its poll: `nap` 05:06, `traffic_nap` 05:08, `arso_live` 05:09. All three polled successfully afterwards. They now run the new `series.jsonl` writer.
+- Operators' parts of the site closed: `SOCA_FM_OPS_TOKEN` (generated on sentinel, never shown or sent anywhere) and `SOCA_FM_OPS_NETWORKS` (the machine itself) added to `configs\secrets.env` on sentinel. Checked from outside: job log and rescan answer 403, the status comes without processes, logs, credentials and paths; the public pages work.
+
 ### Left open
 
 - **The repository cannot be made private until the machines can log in to GitHub.** sentinel's credential store does not work inside an ssh session and its GitHub CLI token is invalid; atena has no credentials at all. Each needs a read-only deploy key or a token first.
-- Reboot test of sentinel; Windows Update and antivirus settings (plan 01 C).
-- sentinel's pollers run the old `series.jsonl` writer until they are next restarted.
-- Nothing is restricted on the site until `SOCA_FM_OPS_TOKEN` or `SOCA_FM_OPS_NETWORKS` is set.
-- `main` is not yet the trunk; the servers run `worktree-slovenia-ts-downloaders`.
+- Reboot test of sentinel; Windows Update and antivirus settings (moved to the phase 1 gate).
+- The owner's VPN range is not yet in `SOCA_FM_OPS_NETWORKS`; logins (Keycloak, GitHub, user and password) are for plan 17.
+- `main` is not protected on GitHub; the old branches are to be deleted after 2026-12-27.
 - No daily check that both machines run the same commit.
 - `scripts/sentinel/*.ps1` still hold that machine's paths and a login.
 - The disabled scheduled task `SOCA-FM arso_potresi` is still there.

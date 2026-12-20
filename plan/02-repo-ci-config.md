@@ -76,10 +76,10 @@ One trunk, automatic tests on every push, one way to read settings, no personal 
 
 | Step | State | Note |
 |---|---|---|
-| 1 Merge `main` into the branch, fast-forward `main` | 🟠 | Merged into the branch. `main` itself not pushed: needs the owner's yes |
-| 2 Switch both servers to `main` | ⚪ | After step 1 |
-| 3 Scripts and documents name `main` | ⚪ | After step 2 |
-| 4 Protect `main` on GitHub | ⚪ | After step 2 |
+| 1 Merge `main` into the branch, fast-forward `main` | 🟢 | 2026-12-20 |
+| 2 Switch both servers to `main` | 🟢 | atena first, then sentinel; no file changed, no job restarted |
+| 3 Scripts and documents name `main` | 🟢 | `scripts/atena/setup.sh`, DEPLOYMENT.md, plan 00 |
+| 4 Protect `main` on GitHub | ⚪ | Not set: with "pull requests only" every deployment needs a pull request first. Owner's decision |
 | 5 `pyproject.toml`: extras, ruff, mypy | 🟢 | `dev` extra, ruff and mypy configured, `requires-python = ">=3.12"`. Deliberately narrow for now: ruff checks real mistakes only (no style rules yet), mypy checks `soca_fm.config` |
 | 6 CI workflow | 🟢 | Linux and Windows, Python 3.12: ruff, mypy, tests with coverage; about 1.5 minutes |
 | 7 pre-commit and secret scan | 🟢 | gitleaks runs in CI; `.pre-commit-config.yaml` (ruff, gitleaks) is optional for people |
@@ -92,7 +92,7 @@ One trunk, automatic tests on every push, one way to read settings, no personal 
 
 ## Acceptance checks
 
-- [ ] `git rev-parse main` equals the deployed commit on both servers; old branch deleted or scheduled for deletion. *(Open: `main` is untouched; both servers run `worktree-slovenia-ts-downloaders`. Needs the owner's yes.)*
+- [x] `git rev-parse main` equals the deployed commit on both servers; old branch deleted or scheduled for deletion. *(2026-12-20: `main` fast-forwarded with the owner's yes; atena, then sentinel switched to it with no file changed and all jobs `ok`. The old branch `worktree-slovenia-ts-downloaders` and `phase-0` stay on GitHub until 2026-12-27, then delete them.)*
 - [x] CI runs on a pull request and fails when a test is broken on purpose (try it once on a throw-away branch). *(2026-12-20: a throw-away branch with a test broken on purpose failed on Linux and on Windows; the branch is deleted. CI is green on the real branches.)*
 - [x] `grep -rn "klemenk@\|Dropbox" src/` returns nothing. *(2026-12-19; `tests/test_repo_rules.py` keeps it so.)*
 - [x] After deployment: `jobs status` ok on both machines; ARSO fallback still works (`tests/test_arso_net.py` green and `SOCA_FM_ATENA_HOST` set in `scripts/atena/start.sh` = empty, in sentinel's task environment = the host). *(2026-12-19: both machines `ok`; ARSO requests went through atena all night. The host is set in sentinel's `configs\secrets.env`, not in the task's environment.)*

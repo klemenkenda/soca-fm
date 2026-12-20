@@ -89,7 +89,7 @@ In `dashboard/server.py`:
 | 3 Series store | 🟢 | Rebuilt when a fifth of a source changed or daily; nanosecond times no longer fail the build; reads skip row groups outside the period |
 | 4 Inventory scan | 🟢 | Rows and time span from Parquet footers |
 | 5 HTTP basics | 🟢 | HTTP/1.1, compression, "not modified", Leaflet and uPlot served locally, no error text in answers |
-| 6 Close the open doors | 🟠 | Code deployed; switched on only when the owner sets a token or networks. Tile cache has a size limit |
+| 6 Close the open doors | 🟢 | A token since 2026-12-20; sentinel itself needs none. The owner's VPN range is still to be added. Logins with roles come with plan 17. Tile cache has a size limit |
 | 7 `/api/status` under a second | 🟢 | 0.06 to 0.1 s normally; one 3 s answer seen during an index rebuild |
 
 Fixed 2026-12-20 (in effect after the next restart of the `dashboard` job): connections dropped by visitors, mostly internet scanners during the TLS handshake, no longer leave tracebacks in the site's log.
@@ -97,9 +97,9 @@ Fixed 2026-12-20 (in effect after the next restart of the `dashboard` job): conn
 ## Acceptance checks
 
 - [ ] `/api/sensors/sites` and `/warnings` answer in under 2 s at any time during an hour of normal polling (script: request both every 20 s for an hour, report the maximum). *(Partly, 2026-12-20: measured 0.1 to 1.3 s and 0.05 to 0.14 s on the live site, but not yet with the hour-long script.)*
-- [ ] `series.jsonl` mtimes of `nap` and `arso_live` do not change across three polls with unchanged metadata. *(Open on sentinel until its pollers are restarted; atena's pollers run the new writer since 2026-12-19.)*
+- [ ] `series.jsonl` mtimes of `nap` and `arso_live` do not change across three polls with unchanged metadata. *(sentinel's `nap`, `traffic_nap` and `arso_live` were restarted one at a time on 2026-12-20 05:06 to 05:09 and run the new writer. To tick: compare the files' times across three polls.)*
 - [ ] `series_store.log` over 24 h shows no rebuild of `arso_meteo` unless more than 20 % changed; no traceback. *(Running: no failed build since the deployment of 2026-12-19 21:47 (122 before it); only the small `plants_live` store is rebuilt. Tick after 24 hours.)*
-- [ ] From an outside network (ask the owner to try from a phone): `/api/status` and `/api/jobs/log` return 403; the sensor page works. *(Open: the code is deployed, but neither `SOCA_FM_OPS_TOKEN` nor `SOCA_FM_OPS_NETWORKS` is set, so nothing is restricted yet.)*
+- [x] From an outside network (ask the owner to try from a phone): `/api/status` and `/api/jobs/log` return 403; the sensor page works. *(2026-12-20: set on sentinel. From outside without the token `/api/jobs/log` and `/api/rescan` answer 403, and `/api/status` comes without processes, log lines, credentials and paths (it is not refused, because the public overview page reads it); the sensor page works. sentinel itself sees everything.)*
 - [ ] Browser network panel: second page view loads static assets from cache; responses are HTTP/1.1 with keep-alive. *(Partly: kept connections, compression and "not modified" answers are tested (`test_dashboard_server_basics`) and seen with curl; not yet looked at in a browser.)*
 - [x] `pytest -q` green, including the new tests for `write_series_meta`. *(2026-12-19: 214 passed.)*
 

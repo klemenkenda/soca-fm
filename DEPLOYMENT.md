@@ -21,7 +21,7 @@ laptop ── git push ──> GitHub ── git pull ──> sentinel ── ht
                           └────── git pull ──> atena ── missed polls ──> sentinel
 ```
 
-- Repository: `github.com/klemenkenda/soca-fm`. Both servers run the branch **`worktree-slovenia-ts-downloaders`**, not `main`.
+- Repository: `github.com/klemenkenda/soca-fm`. Both servers run **`main`** (since 2026-12-20).
 - Data never goes through git. All data processing happens on sentinel.
 
 ## 2. Deploy a change
@@ -143,7 +143,7 @@ Not tested as a whole; put together from how the machine is set up now.
 
 ```powershell
 cd D:\Users\Klemen
-git clone --branch worktree-slovenia-ts-downloaders https://github.com/klemenkenda/soca-fm.git
+git clone https://github.com/klemenkenda/soca-fm.git
 cd soca-fm
 uv venv --python 3.12 .venv
 uv pip install --python .venv\Scripts\python.exe -e ".[all,dashboard,test]"
@@ -222,7 +222,7 @@ EuroHPC Vega has ssh aliases on the laptop: `vega`, `vega-cpu`, `vega-gpu`. This
 The laptop runs Windows 11 and Python 3.13.
 
 ```powershell
-git clone --branch worktree-slovenia-ts-downloaders https://github.com/klemenkenda/soca-fm.git
+git clone https://github.com/klemenkenda/soca-fm.git
 cd soca-fm
 uv venv --python 3.13 .venv
 uv pip install --python .venv\Scripts\python.exe -e ".[all,dashboard,test]"
@@ -239,7 +239,7 @@ uv pip install --python .venv\Scripts\python.exe -e ".[all,dashboard,test]"
 
 **Git rules**
 
-- Work on `worktree-slovenia-ts-downloaders` or a branch from it. Do not push to `main`.
+- `main` is the trunk and what the servers run. Work on a branch from it (`plan-NN-…`, `fix-…`); it reaches `main` only with the tests green in CI.
 - Several Claude sessions use the same worktree (`.claude\worktrees\slovenia-ts-downloaders`). Add files **by name**, never `git add -A`, and pull with `--rebase` before pushing.
 
 **Adding a source**
@@ -262,7 +262,7 @@ Credentials are only in `configs/secrets.env` on sentinel, with the small subset
 | `SOCA_FM_ATENA_HOST` | `user@host` of the second machine, for the ARSO tunnel, the pull of missed polls and the off-site backup. No default: empty or unset turns all three off |
 | `SOCA_FM_SITE_URL` | Address of the public site. No default: without it atena does not watch sentinel and mails carry no link |
 | `SOCA_FM_BACKUP_DIR` | Target of the daily backup (3.3.1) |
-| `SOCA_FM_OPS_TOKEN`, `SOCA_FM_OPS_NETWORKS` | Who may see the operators' parts of the site: running processes, log lines, which credentials are set, job logs, `/api/rescan`. A token (header `X-Ops-Token`, or once as `?token=`) and/or a list of networks. Both empty: everybody, as before |
+| `SOCA_FM_OPS_TOKEN`, `SOCA_FM_OPS_NETWORKS` | Who may see the operators' parts of the site: running processes, log lines, which credentials are set, job logs, `/api/rescan`. A token (header `X-Ops-Token`, or once as `?token=`) and/or a list of networks. Both empty: everybody. On sentinel since 2026-12-20: a token, and the machine itself (`127.0.0.0/8`, `::1`, its own address) without one. To see those parts from elsewhere open the site once with `?token=<the token>`; it leaves a cookie for 30 days. The token is in `configs\secrets.env` on sentinel |
 | `SOCA_FM_TILE_CACHE_MB` | Size limit of the map tile cache, default 4000 |
 | `SOCA_FM_SSH` | ssh program to use |
 | `SOCA_FM_NO_COMPACT` | Set on atena: keeps single polls |

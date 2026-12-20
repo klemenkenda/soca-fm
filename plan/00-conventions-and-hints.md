@@ -18,7 +18,7 @@ Every plan names a **suggested model** under its title. The rule behind the sugg
 ## 2. How to work on a plan
 
 1. Read the plan, the files it lists under "Read first", and the decisions it cites in `docs/DECISIONS.md`.
-2. Branch from `worktree-slovenia-ts-downloaders` (until plan 02 makes `main` the trunk): `git switch -c plan-NN-short-name`.
+2. Branch from `main` (the trunk since 2026-12-20; both servers run it): `git switch -c plan-NN-short-name`.
 3. Do the steps in order. Write the tests the plan names before or with the code.
 4. Run `pytest -q` (about a minute, no credentials needed). All green before every commit.
 5. Verify on sentinel through a separate worktree. Paste the output of the plan's acceptance checks into the pull request.

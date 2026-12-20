@@ -8,7 +8,7 @@
 # (its jobs go on) and cron starts it with the new one within five minutes; then restart the jobs
 # one at a time with "python -m soca_fm.jobs restart <job>", while sentinel is collecting.
 set -e
-branch=${1:-worktree-slovenia-ts-downloaders}
+branch=${1:-main}
 cd ~
 [ -d soca-fm ] || git clone -q --branch "$branch" https://github.com/klemenkenda/soca-fm.git
 cd soca-fm

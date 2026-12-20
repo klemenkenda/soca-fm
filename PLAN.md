@@ -164,7 +164,7 @@ Before any of this is redistributed or shown to third parties, the licence list 
 
 Durations are rough and assume one maintainer with coding agents; phases 2 and 3 overlap.
 
-**State, 2026-12-20:** 🟢 done · 🟠 being worked on · ⚪ not started. Phase 0 is closed except for the reboot test, which moved to the phase 1 gate; plans 02 and 03 each have items waiting for the owner (the status tables in those files list them). Phase 1 has begun with plan 04: the database runs on sentinel in Docker for now, with its data on E:. What was done on which day is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
+**State, 2026-12-20:** 🟢 done · 🟠 being worked on · ⚪ not started. Phase 0 is closed except for the reboot test, which moved to the phase 1 gate; plan 02 is done except branch protection; plan 03 waits only for measurements over time (the status tables in those files say which). Phase 1 has begun with plan 04: the database runs on sentinel in Docker for now, with its data on E:. What was done on which day is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 | Phase | Outcome | Plans | Rough size | Gate to pass |
 |---|---|---|---|---|
@@ -180,7 +180,7 @@ Order inside phase 0 matters: **backup first**, then the rest.
 ## 6. Order of work
 
 ```
-🟢01 backup ─┬─ 🟠02 repo+CI ─┬─ 🟠03 quick wins
+🟢01 backup ─┬─ 🟢02 repo+CI ─┬─ 🟠03 quick wins
            │              └─ 🟠04 database ── 05 registry ── 06 loader ─┬─ 08 API ──┬─ 15 web app ── 16 dashboards
            │                                   │                      │           └─ 17 security
            │                                   └─ 07 lake ────────────┤
@@ -205,7 +205,7 @@ The reasoning is in [plan/00 §6](plan/00-conventions-and-hints.md): Fable for d
 | Plan | State | Build with | Design or review with | Why |
 |---|---|---|---|---|
 | 01 Stabilise operations | 🟢 | Opus | owner present for the reboot | Live machines; a wrong backup target or restart loses data for good |
-| 02 Repository, CI, configuration | 🟠 | Sonnet | Opus for the branch merge and the settings switch under running pollers | Mechanical, test-guarded |
+| 02 Repository, CI, configuration | 🟢 | Sonnet | Opus for the branch merge and the settings switch under running pollers | Mechanical, test-guarded |
 | 03 Quick wins | 🟠 | Opus | – | Concurrent code in a live public server |
 | 04 Database | 🟠 | Sonnet (migrations, access layer); Opus (installation, backup rehearsal) | Fable or Opus: one schema review before first use | DDL is given; the schema is costly to change later |
 | 05 Registry | ⚪ | Opus | Fable: entity-matching rules before the first full run | Judgement on messy metadata |
