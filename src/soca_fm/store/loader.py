@@ -146,21 +146,24 @@ def is_lake(source: str) -> bool:
 
 
 def bronze_files(source: str) -> list[BronzeFile]:
-    """The tables of a source, oldest first. Staged polls only where their day table is not there yet."""
+    """The tables of a source, oldest first. Staged polls only where their day table does not hold them
+    yet: no table of that day, or a poll younger than it (a day may be merged before it is over)."""
     root = data_dir() / "raw" / source
     out: list[BronzeFile] = []
-    tables = set()
+    tables: dict[str, float] = {}
     for p in root.glob("*.parquet"):
-        tables.add(p.stem)
         st = p.stat()
+        tables[p.stem] = st.st_mtime
         out.append(BronzeFile(f"raw/{source}/{p.name}", st.st_size, _mtime(st.st_mtime)))
     for p in root.glob("_polls/*/*.parquet"):
         day, feed = p.parent.name, p.stem.rsplit("_", 1)[0]
-        if not re.fullmatch(r"\d{8}", day) or f"{feed}_{day}" in tables:
+        if not re.fullmatch(r"\d{8}", day):
             continue
         try:
             st = p.stat()
         except FileNotFoundError:  # merged into its day table while we were listing
+            continue
+        if st.st_mtime <= tables.get(f"{feed}_{day}", float("-inf")):
             continue
         out.append(BronzeFile(f"raw/{source}/_polls/{day}/{p.name}", st.st_size, _mtime(st.st_mtime)))
     return sorted(out, key=lambda f: (f.mtime, f.path))
@@ -439,8 +442,9 @@ def _ledger(conn: Conn, source_id: int, path: str, sha256: str | None, **fields:
     conn.execute(_LEDGER, {**row, "path": path, "source_id": source_id, "sha256": sha256, "host": socket.gethostname()})
 
 
-def _supersede(conn: Conn, source: str, source_id: int, path: str, sha256: str) -> None:
-    """An older content of this file, and the staged polls a day table replaces, are history."""
+def _supersede(conn: Conn, source: str, source_id: int, path: str, sha256: str, mtime: dt.datetime | None) -> None:
+    """An older content of this file, and the staged polls a day table replaces, are history. A poll
+    written after the table is not in it and stays as it is."""
     conn.execute(
         "UPDATE ingest_file SET status = 'superseded' WHERE path = %s AND sha256 IS DISTINCT FROM %s AND status = 'loaded'",
         [path, sha256],
@@ -451,8 +455,8 @@ def _supersede(conn: Conn, source: str, source_id: int, path: str, sha256: str) 
         polls = f"^raw/{re.escape(source)}/_polls/{day['day']}/{re.escape(day['feed'])}_[0-9T]+\\.parquet$"
         conn.execute(
             "UPDATE ingest_file SET status = 'superseded' WHERE source_id = %s AND status = 'loaded' "
-            "AND path LIKE %s AND path ~ %s",
-            [source_id, f"raw/{source}/\\_polls/{day['day']}/%", polls],
+            "AND path LIKE %s AND path ~ %s AND (%s::timestamptz IS NULL OR mtime IS NULL OR mtime <= %s)",
+            [source_id, f"raw/{source}/\\_polls/{day['day']}/%", polls, mtime, mtime],
         )
 
 
@@ -547,7 +551,7 @@ def load_file(
             res.status = "loaded"
         else:
             res.reason = "no rows for this store" if parsed.rows_read else "empty"
-        _supersede(c, source, source_id, rel, res.sha256)
+        _supersede(c, source, source_id, rel, res.sha256, mtime)
         _ledger(
             c,
             source_id,

@@ -313,6 +313,27 @@ def test_the_day_table_replaces_its_polls(store, data):
     assert len(obs(store)) == 4 and loader.missing("plants_live") == ([], set())
 
 
+def test_a_poll_younger_than_its_day_table_still_counts(store, data):
+    """A day may be merged before it is over: the polls that follow are in no table yet."""
+    from soca_fm.store import loader
+
+    day = write("plants_live", "nek_20261220", frame([("plants:nek:power", 0, 700.0), ("plants:nek:power", 15, 701.0)]))
+    old = write("plants_live", "_polls/20261220/nek_101500", frame([("plants:nek:power", 15, 701.0)]))
+    new = write("plants_live", "_polls/20261220/nek_103000", frame([("plants:nek:power", 30, 702.0)]))
+    t = day.stat().st_mtime
+    os.utime(old, (t - 60, t - 60))
+    os.utime(new, (t + 60, t + 60))
+    assert [f.path for f in loader.bronze_files("plants_live")] == [
+        "raw/plants_live/nek_20261220.parquet", "raw/plants_live/_polls/20261220/nek_103000.parquet"]
+    loader.load_file("raw/plants_live/_polls/20261220/nek_101500.parquet", "plants_live")
+    loader.load_file("raw/plants_live/_polls/20261220/nek_103000.parquet", "plants_live")
+    assert loader.backfill("plants_live")["loaded"] == 1          # the table; the younger poll is in already
+    assert q(store, "SELECT regexp_replace(path, '.*/', ''), status FROM ingest_file ORDER BY path") == [
+        ("nek_101500.parquet", "superseded"), ("nek_103000.parquet", "loaded"), ("nek_20261220.parquet", "loaded")]
+    assert len(obs(store)) == 3 and loader.missing("plants_live") == ([], set())
+    assert loader.verify(only=["plants_live"])["differences"] == []
+
+
 def test_without_the_database_the_notices_wait(store, data, monkeypatch, caplog):
     from soca_fm import config
     from soca_fm.store import db as store_db
