@@ -99,6 +99,11 @@ For each: connector → importer → `entity` (+ `entity_xref` with the register
 
 14. **Official warnings** (new connector, `ingest/arso_warnings.py`): ARSO publishes weather and hydrological warnings per region; *verify the current feed address and format (CAP XML is expected) before writing the parser*. Store the raw CAP file per poll (bronze), one event per (region, hazard, validity), type `official_warning` and its sub-types (they are in `events/event_types.csv` already). Poll every 10–15 minutes through the ARSO gate. The importer is one more kind in `events/files.py` (`KINDS`), with its file pattern in `ingest/common.EVENT_FILES`; link each event to the region or municipality entities of part B. These are shown first wherever our own alerts are shown (PLAN.md O-5); plan 11, step 18 reads them.
 
+## G. Events and entities (moved here from plan 10, D-045)
+
+15. **Link the events to entities**, once parts B and C have brought them: 112 interventions to their municipality (`attrs.municipality_mid` holds the code, `attrs.municipality` the name), police accidents to the municipality by place and to the nearest road segment within 50 m, NAP road events to their road segment, grid outages to `power_plant` and `power_line` (this also needs `unit_name` in the `meta` of the ENTSO-E series, which is empty today). Write `event.entity_id` with one `UPDATE` per kind and let the importers (`src/soca_fm/events/`) set it for new events.
+16. **Derived counts**: a nightly job writes counts per event type, municipality and day into `obs` as `derived` series, replacing the per-connector aggregation over time. Do not remove the existing count series; mark the new ones as the preferred source in the registry once they agree (the yearly counts of police accidents in `event` already equal `police:si:accidents:total`). An event that spans days counts by its type's rule (roadworks: active days; accidents: the day it began). Record the known gaps of the police files (November and December 2025) in `source.meta.gaps`.
+
 ## Acceptance checks
 
 - [ ] Every municipality has a polygon and code; the polygons' union differs from the national border by under 0.1 % of area.

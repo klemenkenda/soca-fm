@@ -685,3 +685,10 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 - **Written now** is what needs no data: the kinds of claim (`count`, `computed`, `could`, `statistical`) and the words each allows, the keys every result carries in `scenario_run.summary`, the indicator list, the limits in both languages. Types 1 and 2 are specified provisionally, types 3 and 4 not yet.
 - **Indicators say what was counted.** `people_affected` and its kin become `people_in_area`, `settlements_isolated` becomes `settlements_no_access`, `assets_failed_cascade` becomes `assets_affected`; `load_unserved_mw` is dropped. Each indicator says whether its rows may be added up.
 - **Validation is written before the run**: the flood of August 2023 for type 1 (footprint from Copernicus EMS, reference from 112 interventions and the damage assessment), a signed detour and the cut-off upper Meža valley of the same flood for type 2. Marks trigger a search for the cause; a type stays *experimental* until its file in `docs/validation/` is merged.
+
+## D-045: Plan 10 is closed; counts and entity links go to plan 12 (2026-12-20)
+
+**Context.** After D-038 two things of plan 10 were not built: the nightly counts per type, municipality and day, and the links from events to entities. Both need the municipalities, road segments, plants and lines that plan 12 brings. All six acceptance checks of plan 10 had passed on the live system.
+
+**Decision** (the owner's). The derived counts and the entity links move to plan 12 (part G, steps 15 and 16), and plan 10 is done. Until then an event names its municipality or unit only in `attrs`, and the count series of the connectors stay the source for counts.
+

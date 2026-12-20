@@ -2,7 +2,7 @@
 
 **Phase 2.** Depends on 04, 05; uses the loader's file-notice path from 06.
 
-**State, 2026-12-20:** deployed on sentinel (code at 16:30, migration 0010) and the history read into the live database between 16:55 and 17:02: steps 1 to 8 (types, the importers for earthquakes, lightning, police accidents, NAP road events and roadworks, 112 interventions, grid outages), 10 (the loader's dispatch and the notices for raw files), 11 (`python -m soca_fm.events backfill`) and the list part of 12 (`GET /events`, `/events/types`, `/events/{id}`, GeoJSON). Open here: step 14 (derived counts), and linking events to municipalities, road segments, plants and lines once plan 12 has brought those entities. Moved or dropped by the owner on 2026-12-20 (D-038): official warnings (step 9) and the tiles of events (step 12) are now in plan 12; the heatmaps stay as they are (step 13 is dropped). Where the build differs from this text is in D-036.
+**State, 2026-12-20:** deployed on sentinel (code at 16:30, migration 0010) and the history read into the live database between 16:55 and 17:02: steps 1 to 8 (types, the importers for earthquakes, lightning, police accidents, NAP road events and roadworks, 112 interventions, grid outages), 10 (the loader's dispatch and the notices for raw files), 11 (`python -m soca_fm.events backfill`) and the list part of 12 (`GET /events`, `/events/types`, `/events/{id}`, GeoJSON). **Done** (2026-12-20): all six acceptance checks passed on the live system. By the owner's decisions of that day, official warnings (step 9), the tiles of events (step 12), the derived counts (step 14) and the links from events to entities are now in plan 12 (D-038, D-045); the heatmaps stay as they are (step 13 is dropped). Where the build differs from this text is in D-036.
 
 **In the live database after the backfill** (no file failed): 1,843,550 events, 1.1 GB with indexes.
 
@@ -66,7 +66,7 @@ Common shape: `import_<kind>(paths) -> int` reads bronze files, builds a frame w
 11. Backfill command: `python -m soca_fm.events backfill --kind accidents|…`.
 12. API (plan 08): `GET /events` with filters; GeoJSON. *The vector tiles layer `events` with `type`, `severity`, `t_start` moved to plan 12, step 7 (D-038).*
 13. *Dropped (D-038): the event heatmaps keep reading the raw files, and `heatmap_sources._reported` stays where it is.* ~~Port the event heatmaps (`earthquakes`, `lightning`, `interventions`, `accidents`) to SQL over `event` (grid with `ST_SnapToGrid` or road-segment aggregation), behind the same `/layers` endpoints. Check each against the old output on the same period.~~
-14. Derived series: a nightly job writes counts per type, municipality and day into `obs` as `derived` series, replacing the per-connector aggregation over time. Do not remove the existing count series; mark the new ones as the preferred source in the registry once they agree.
+14. *Moved to plan 12, step 15 (D-045).* ~~Derived series: a nightly job writes counts per type, municipality and day into `obs` as `derived` series, replacing the per-connector aggregation over time. Do not remove the existing count series; mark the new ones as the preferred source in the registry once they agree.~~
 
 ## Acceptance checks
 
