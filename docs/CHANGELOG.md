@@ -17,6 +17,13 @@ Times are local (CET) unless marked UTC.
 - `orjson` has four open advisories with no fixed release, two of them in the function that wrote every answer (D-037). The API now writes JSON with the standard library; `orjson` is removed from the extra `api`.
 - Nothing ran with it: the API is not started on any machine and the extra is not installed on sentinel. **When the extra is installed there, do not install orjson.**
 
+## 2026-12-20: Plan 10, the history of events read on sentinel (16:55 to 17:02)
+
+- `python -m soca_fm.events backfill --kind …` for earthquakes, accidents, interventions, lightning, outages and road, one after another, on the code of d9946b8. 743 files, none failed, `outbox\failed` empty. 1,843,550 events in `event` (1.1 GB with indexes); the numbers per kind and the acceptance checks are in `plan/10-events.md`.
+- Before it the loader had read the live 112 list by itself (94 events): a job that saves a raw file of events leaves a notice.
+- Nothing else was changed on sentinel: no pull, no migration, no job restarted. The checks afterwards only read. One check script of mine ran for ten minutes on one processor core before I stopped it and corrected it.
+- Open there: grid outages have no unit names (`series.meta.unit_name` is empty for ENTSO-E); `nap` writes notices for its polls only after its restart.
+
 ## 2026-12-20: Plan 10, events (code only; nothing is deployed)
 
 On sentinel only reading: the raw files of events were counted and looked at (lightning: 298, 379 and 430 thousand flashes in 2024, 2025 and 2026). Nothing was written or restarted there or on atena.
