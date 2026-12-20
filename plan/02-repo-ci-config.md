@@ -70,13 +70,33 @@ One trunk, automatic tests on every push, one way to read settings, no personal 
 13. Root `README.md` (there is none): what this is, links to PLAN.md, CURRENT_ARCHITECTURE.md, DEPLOYMENT.md, DATA-CATALOGUE.md, how to run tests. Ten minutes to read.
 14. Add `CONTRIBUTING.md` = plan 00 §1–§3 and §5, so the rules live outside the plan folder too.
 
+## Status of the steps (2026-12-20)
+
+🟢 done · 🟠 partly done or being worked on · ⚪ open. Details in `docs/CHANGELOG.md`.
+
+| Step | State | Note |
+|---|---|---|
+| 1 Merge `main` into the branch, fast-forward `main` | 🟠 | Merged into the branch. `main` itself not pushed: needs the owner's yes |
+| 2 Switch both servers to `main` | ⚪ | After step 1 |
+| 3 Scripts and documents name `main` | ⚪ | After step 2 |
+| 4 Protect `main` on GitHub | ⚪ | After step 2 |
+| 5 `pyproject.toml`: extras, ruff, mypy | 🟠 | `dev` extra, ruff and mypy configured. `requires-python` is still `>=3.10`; ruff checks real mistakes only (no style rules yet), mypy checks `soca_fm.config` |
+| 6 CI workflow | 🟢 | Linux and Windows, Python 3.12: ruff, mypy, tests with coverage; about 1.5 minutes |
+| 7 pre-commit and secret scan | 🟠 | gitleaks runs in CI. No `pre-commit` config yet |
+| 8 `tests/test_repo_rules.py` | 🟢 | Nothing personal in `src/`, `tests/`, `configs/`, `scripts/atena`; sources complete and importable. `scripts/sentinel` is excluded: it still holds that machine's paths |
+| 9, 10 `soca_fm/config.py` | 🟢 | Standard library only |
+| 11 Replace the readers, remove personal defaults | 🟢 | `ingest.common`, `_arso_net`, `atena`, `sunseed`, the supervisor's site address. `jobs.common.setting` kept its own reading order |
+| 12 `configs/secrets.env.example` | 🟢 | A test checks that it names every setting the code reads |
+| 13 `README.md` | 🟢 | |
+| 14 `CONTRIBUTING.md` | 🟢 | |
+
 ## Acceptance checks
 
-- [ ] `git rev-parse main` equals the deployed commit on both servers; old branch deleted or scheduled for deletion.
-- [ ] CI runs on a pull request and fails when a test is broken on purpose (try it once on a throw-away branch).
-- [ ] `grep -rn "klemenk@\|Dropbox" src/` returns nothing.
-- [ ] After deployment: `jobs status` ok on both machines; ARSO fallback still works (`tests/test_arso_net.py` green and `SOCA_FM_ATENA_HOST` set in `scripts/atena/start.sh` = empty, in sentinel's task environment = the host).
-- [ ] `python -c "from soca_fm.config import get_settings; print(get_settings())"` prints no secret values (`__repr__` masks them).
+- [ ] `git rev-parse main` equals the deployed commit on both servers; old branch deleted or scheduled for deletion. *(Open: `main` is untouched; both servers run `worktree-slovenia-ts-downloaders`. Needs the owner's yes.)*
+- [ ] CI runs on a pull request and fails when a test is broken on purpose (try it once on a throw-away branch). *(Partly, 2026-12-20: CI runs on every push and pull request and is green; a test has not yet been broken on purpose.)*
+- [x] `grep -rn "klemenk@\|Dropbox" src/` returns nothing. *(2026-12-19; `tests/test_repo_rules.py` keeps it so.)*
+- [x] After deployment: `jobs status` ok on both machines; ARSO fallback still works (`tests/test_arso_net.py` green and `SOCA_FM_ATENA_HOST` set in `scripts/atena/start.sh` = empty, in sentinel's task environment = the host). *(2026-12-19: both machines `ok`; ARSO requests went through atena all night. The host is set in sentinel's `configs\secrets.env`, not in the task's environment.)*
+- [x] `python -c "from soca_fm.config import get_settings; print(get_settings())"` prints no secret values (`__repr__` masks them). *(2026-12-19; tested in `tests/test_repo_rules.py`.)*
 
 ## Pitfalls
 

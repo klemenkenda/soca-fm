@@ -78,14 +78,30 @@ In `dashboard/server.py`:
 
 `State.lock` is held while PowerShell runs. Compute `live_status()` in a background thread every 30 s and serve the last result; never run a subprocess while holding a lock a request waits on.
 
+## Status of the steps (2026-12-20)
+
+🟢 done · 🟠 partly done or being worked on · ⚪ open. Details in `docs/CHANGELOG.md`.
+
+| Step | State | Note |
+|---|---|---|
+| 1 `write_series_meta` | 🟢 | Written only when changed, through a temporary file, under a lock; NaN as null. In effect on atena; on sentinel after its pollers restart |
+| 2 Sensor index off the request path | 🟢 | Built in the background, kept warm, rebuilt every five minutes at most; merges are linear. A rebuild still slows requests for about ten seconds |
+| 3 Series store | 🟢 | Rebuilt when a fifth of a source changed or daily; nanosecond times no longer fail the build; reads skip row groups outside the period |
+| 4 Inventory scan | 🟢 | Rows and time span from Parquet footers |
+| 5 HTTP basics | 🟢 | HTTP/1.1, compression, "not modified", Leaflet and uPlot served locally, no error text in answers |
+| 6 Close the open doors | 🟠 | Code deployed; switched on only when the owner sets a token or networks. Tile cache has a size limit |
+| 7 `/api/status` under a second | 🟢 | 0.06 to 0.1 s normally; one 3 s answer seen during an index rebuild |
+
+Seen and not yet fixed: the site's log collects tracebacks from internet scanners that drop the connection during the TLS handshake (harmless noise).
+
 ## Acceptance checks
 
-- [ ] `/api/sensors/sites` and `/warnings` answer in under 2 s at any time during an hour of normal polling (script: request both every 20 s for an hour, report the maximum).
-- [ ] `series.jsonl` mtimes of `nap` and `arso_live` do not change across three polls with unchanged metadata.
-- [ ] `series_store.log` over 24 h shows no rebuild of `arso_meteo` unless more than 20 % changed; no traceback.
-- [ ] From an outside network (ask the owner to try from a phone): `/api/status` and `/api/jobs/log` return 403; the sensor page works.
-- [ ] Browser network panel: second page view loads static assets from cache; responses are HTTP/1.1 with keep-alive.
-- [ ] `pytest -q` green, including the new tests for `write_series_meta`.
+- [ ] `/api/sensors/sites` and `/warnings` answer in under 2 s at any time during an hour of normal polling (script: request both every 20 s for an hour, report the maximum). *(Partly, 2026-12-20: measured 0.1 to 1.3 s and 0.05 to 0.14 s on the live site, but not yet with the hour-long script.)*
+- [ ] `series.jsonl` mtimes of `nap` and `arso_live` do not change across three polls with unchanged metadata. *(Open on sentinel until its pollers are restarted; atena's pollers run the new writer since 2026-12-19.)*
+- [ ] `series_store.log` over 24 h shows no rebuild of `arso_meteo` unless more than 20 % changed; no traceback. *(Running: no failed build since the deployment of 2026-12-19 21:47 (122 before it); only the small `plants_live` store is rebuilt. Tick after 24 hours.)*
+- [ ] From an outside network (ask the owner to try from a phone): `/api/status` and `/api/jobs/log` return 403; the sensor page works. *(Open: the code is deployed, but neither `SOCA_FM_OPS_TOKEN` nor `SOCA_FM_OPS_NETWORKS` is set, so nothing is restricted yet.)*
+- [ ] Browser network panel: second page view loads static assets from cache; responses are HTTP/1.1 with keep-alive. *(Partly: kept connections, compression and "not modified" answers are tested (`test_dashboard_server_basics`) and seen with curl; not yet looked at in a browser.)*
+- [x] `pytest -q` green, including the new tests for `write_series_meta`. *(2026-12-19: 214 passed.)*
 
 ## Pitfalls
 

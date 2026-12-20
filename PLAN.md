@@ -164,22 +164,24 @@ Before any of this is redistributed or shown to third parties, the licence list 
 
 Durations are rough and assume one maintainer with coding agents; phases 2 and 3 overlap.
 
+**State, 2026-12-20:** 🟢 done · 🟠 being worked on · ⚪ not started. Phase 0 is closed except for the reboot test, which moved to the phase 1 gate; plans 02 and 03 each have items waiting for the owner (the status tables in those files list them). Phase 1 has begun with plan 04: the database runs on sentinel in Docker for now, with its data on E:. What was done on which day is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
+
 | Phase | Outcome | Plans | Rough size | Gate to pass |
 |---|---|---|---|---|
-| **0 Stabilise** | Nothing can be lost; the worst waits are gone; the code has one branch and CI | 00, 01, 02, 03 | 1–2 weeks | Restore from backup rehearsed; cold sensor page under 2 s; CI green. *(Passed 2026-12-20. The reboot test was moved to the phase 1 gate by the owner's decision.)* |
-| **1 Backbone** | Database, registry and loader run beside the old site; an API serves from them; the old pages read the API | 04, 05, 06, 07, 08 | 4–6 weeks | sentinel rebooted on purpose and everything came back, the database included if it runs there (moved from phase 0; do it on a working day, early in the phase); for 200 sampled series the API returns the same values as the raw files; latest value within 1 min of the file being written; series store, inventory scan and pickles deleted |
-| **2 Twin core** | Events, alerts with a life cycle and delivery, data-quality checks, entities; connectors under one contract | 09, 10, 11, 12 (register part) | 5–7 weeks | A replayed flood day (2023-08-04) and a replayed sensor fault raise the expected alerts once each; every station is one entity |
-| **3 Forecasts** | Forecasts for rivers, air quality, load and traffic, stored with quantiles, scored every day; forecast-based warnings | 13, 19 | 5–8 weeks, overlapping phase 2 | Baselines and Chronos-2 scored on a rolling window; forecast warnings back-tested on past exceedances with stated hit and false-alarm rates |
-| **4 Infrastructure and what-if** | Hazard and population layers, dependency graph, four scenario types | 12 (layers and graph), 14 | 6–10 weeks | Each scenario type reproduced on a known past event and reviewed by a domain expert |
-| **5 Product** | New web app with audience dashboards in Slovenian and English, logins and roles, production host, written operating procedures | 15, 16, 17, 18 | 6–10 weeks, started in phase 2 | External security review passed; availability target met for 30 days; two real users from two institutions have used it for a week |
+| 🟢 **0 Stabilise** | Nothing can be lost; the worst waits are gone; the code has one branch and CI | 00, 01, 02, 03 | 1–2 weeks | Restore from backup rehearsed; cold sensor page under 2 s; CI green. *(Passed 2026-12-20. The reboot test was moved to the phase 1 gate by the owner's decision.)* |
+| 🟠 **1 Backbone** | Database, registry and loader run beside the old site; an API serves from them; the old pages read the API | 04, 05, 06, 07, 08 | 4–6 weeks | sentinel rebooted on purpose and everything came back, the database included if it runs there (moved from phase 0; do it on a working day, early in the phase); for 200 sampled series the API returns the same values as the raw files; latest value within 1 min of the file being written; series store, inventory scan and pickles deleted |
+| ⚪ **2 Twin core** | Events, alerts with a life cycle and delivery, data-quality checks, entities; connectors under one contract | 09, 10, 11, 12 (register part) | 5–7 weeks | A replayed flood day (2023-08-04) and a replayed sensor fault raise the expected alerts once each; every station is one entity |
+| ⚪ **3 Forecasts** | Forecasts for rivers, air quality, load and traffic, stored with quantiles, scored every day; forecast-based warnings | 13, 19 | 5–8 weeks, overlapping phase 2 | Baselines and Chronos-2 scored on a rolling window; forecast warnings back-tested on past exceedances with stated hit and false-alarm rates |
+| ⚪ **4 Infrastructure and what-if** | Hazard and population layers, dependency graph, four scenario types | 12 (layers and graph), 14 | 6–10 weeks | Each scenario type reproduced on a known past event and reviewed by a domain expert |
+| ⚪ **5 Product** | New web app with audience dashboards in Slovenian and English, logins and roles, production host, written operating procedures | 15, 16, 17, 18 | 6–10 weeks, started in phase 2 | External security review passed; availability target met for 30 days; two real users from two institutions have used it for a week |
 
 Order inside phase 0 matters: **backup first**, then the rest.
 
 ## 6. Order of work
 
 ```
-01 backup ─┬─ 02 repo+CI ─┬─ 03 quick wins
-           │              └─ 04 database ── 05 registry ── 06 loader ─┬─ 08 API ──┬─ 15 web app ── 16 dashboards
+🟢01 backup ─┬─ 🟠02 repo+CI ─┬─ 🟠03 quick wins
+           │              └─ 🟠04 database ── 05 registry ── 06 loader ─┬─ 08 API ──┬─ 15 web app ── 16 dashboards
            │                                   │                      │           └─ 17 security
            │                                   └─ 07 lake ────────────┤
            │                                                          ├─ 10 events ─┐
@@ -200,27 +202,27 @@ Order inside phase 0 matters: **backup first**, then the rest.
 
 The reasoning is in [plan/00 §6](plan/00-conventions-and-hints.md): Fable for decisions that are expensive to reverse and for reviews, Opus for work on live machines and stateful code, Sonnet for well-specified building, Haiku for mechanical edits.
 
-| Plan | Build with | Design or review with | Why |
-|---|---|---|---|
-| 01 Stabilise operations | Opus | owner present for the reboot | Live machines; a wrong backup target or restart loses data for good |
-| 02 Repository, CI, configuration | Sonnet | Opus for the branch merge and the settings switch under running pollers | Mechanical, test-guarded |
-| 03 Quick wins | Opus | – | Concurrent code in a live public server |
-| 04 Database | Sonnet (migrations, access layer); Opus (installation, backup rehearsal) | Fable or Opus: one schema review before first use | DDL is given; the schema is costly to change later |
-| 05 Registry | Opus | Fable: entity-matching rules before the first full run | Judgement on messy metadata |
-| 06 Loader and backfill | Opus | – | Exactly-once loading of 400 M rows beside live collection |
-| 07 Lake | Sonnet | Opus if the read function leaks backend details | Well specified |
-| 08 API | Sonnet | Opus for caching and for moving the old pages over | Regular endpoints; the switch is the risky part |
-| 09 Connector contract | Opus (framework, live pollers); Sonnet (other connectors, one by one); Haiku (argument aliases) | – | A naming mistake re-downloads an archive; a poller mistake loses data |
-| 10 Events | Sonnet | Opus for the 112 privacy review and the official-warnings feed | Contained parsers |
-| 11 Rules and alerts | Opus | Fable: evaluation semantics before alerts go to outside recipients | State machines; a wrong alert costs trust |
-| 12 Entities and infrastructure | Opus; Sonnet for simple registers and tiles | **Fable: the dependency model** | What may honestly be inferred from public data |
-| 13 Forecasting | Opus; Sonnet for baselines, endpoints, panels | **Fable: evaluation design and leakage review** | Silent errors invalidate every number after |
-| 14 Scenarios | Opus; Sonnet for endpoints and exports | **Fable: specification of each type and its validation** | A plausible but wrong design does real harm |
-| 15 Web application | Sonnet | Opus for the skeleton, map architecture and dashboard engine | Bulk of components is routine |
-| 16 Dashboards | Sonnet | Opus for indicator definitions | Definitions and SQL |
-| 17 Security and governance | Opus; Sonnet for registers and plumbing | **Fable: threat model and access-control review; an external human review before the phase 5 gate** | |
-| 18 Deployment target | Opus; Sonnet for compose and runbook text | owner present for the cut-over | Live migration |
-| 19 Foundation-model track | Opus (code); Sonnet (cards, exports, plots) | **Fable: experiment design and reading results** | Research judgement |
+| Plan | State | Build with | Design or review with | Why |
+|---|---|---|---|---|
+| 01 Stabilise operations | 🟢 | Opus | owner present for the reboot | Live machines; a wrong backup target or restart loses data for good |
+| 02 Repository, CI, configuration | 🟠 | Sonnet | Opus for the branch merge and the settings switch under running pollers | Mechanical, test-guarded |
+| 03 Quick wins | 🟠 | Opus | – | Concurrent code in a live public server |
+| 04 Database | 🟠 | Sonnet (migrations, access layer); Opus (installation, backup rehearsal) | Fable or Opus: one schema review before first use | DDL is given; the schema is costly to change later |
+| 05 Registry | ⚪ | Opus | Fable: entity-matching rules before the first full run | Judgement on messy metadata |
+| 06 Loader and backfill | ⚪ | Opus | – | Exactly-once loading of 400 M rows beside live collection |
+| 07 Lake | ⚪ | Sonnet | Opus if the read function leaks backend details | Well specified |
+| 08 API | ⚪ | Sonnet | Opus for caching and for moving the old pages over | Regular endpoints; the switch is the risky part |
+| 09 Connector contract | ⚪ | Opus (framework, live pollers); Sonnet (other connectors, one by one); Haiku (argument aliases) | – | A naming mistake re-downloads an archive; a poller mistake loses data |
+| 10 Events | ⚪ | Sonnet | Opus for the 112 privacy review and the official-warnings feed | Contained parsers |
+| 11 Rules and alerts | ⚪ | Opus | Fable: evaluation semantics before alerts go to outside recipients | State machines; a wrong alert costs trust |
+| 12 Entities and infrastructure | ⚪ | Opus; Sonnet for simple registers and tiles | **Fable: the dependency model** | What may honestly be inferred from public data |
+| 13 Forecasting | ⚪ | Opus; Sonnet for baselines, endpoints, panels | **Fable: evaluation design and leakage review** | Silent errors invalidate every number after |
+| 14 Scenarios | ⚪ | Opus; Sonnet for endpoints and exports | **Fable: specification of each type and its validation** | A plausible but wrong design does real harm |
+| 15 Web application | ⚪ | Sonnet | Opus for the skeleton, map architecture and dashboard engine | Bulk of components is routine |
+| 16 Dashboards | ⚪ | Sonnet | Opus for indicator definitions | Definitions and SQL |
+| 17 Security and governance | ⚪ | Opus; Sonnet for registers and plumbing | **Fable: threat model and access-control review; an external human review before the phase 5 gate** | |
+| 18 Deployment target | ⚪ | Opus; Sonnet for compose and runbook text | owner present for the cut-over | Live migration |
+| 19 Foundation-model track | ⚪ | Opus (code); Sonnet (cards, exports, plots) | **Fable: experiment design and reading results** | Research judgement |
 
 ## 8. Decisions that are yours
 
@@ -229,7 +231,7 @@ None of these blocks phase 0 or the start of phase 1.
 | # | Decision | My recommendation |
 |---|---|---|
 | O-1 | Product name, and whether the package is renamed | Name the twin separately from SOČA-FM (the model). Rename the package once, after phase 1 |
-| O-2 | Production host: IJS server or VM, a state cloud, or stay on sentinel | Ask for a Linux VM at IJS now (8 cores, 64 GB, 1 TB SSD is enough for years); sentinel remains collector and GPU machine |
+| O-2 | Production host: IJS server or VM, a state cloud, or stay on sentinel. **Decided 2026-12-20 for now:** the database runs on sentinel in Docker, data on E:; the production host is still to be chosen | Ask for a Linux VM at IJS now (8 cores, 64 GB, 1 TB SSD is enough for years); sentinel remains collector and GPU machine |
 | O-3 | Who are the first two real users, and what do they need first | Pick one from civil protection and one analyst; let their first three questions order phase 5 |
 | O-4 | What is public, what needs a login | Public: open-licence measurements and official warnings. Login: operations pages, smart meters, 112 detail, scenarios, anything with an unsettled licence |
 | O-5 | Who receives hazard alerts, and may the system send them outside the team at all | Team only until phase 3 back-tests exist; the state's official warnings always shown first |
