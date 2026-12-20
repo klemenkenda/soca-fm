@@ -32,8 +32,10 @@ import logging
 
 import pandas as pd
 
-from .common import (HAS_PARQUET, RateLimiter, already_done, get_session, record_retrieval, save_frame,
-                     source_dir, write_series_meta)
+from .chunks import SAVED, Chunk, run_chunks
+from .common import HAS_PARQUET, RateLimiter, get_session, save_raw, source_dir, write_series_meta
+from .contract import Alias, Connector, Opt, Options, Product
+from .meta import SeriesMeta, period
 
 NAME = "eea_aq"
 DOMAIN = "aq"
@@ -62,10 +64,28 @@ META_URL = "https://discomap.eea.europa.eu/map/fme/metadata/PanEuropean_metadata
 TOAR_URL = "https://toar-data.fz-juelich.de/api/v2/stationmeta/"
 log = logging.getLogger(__name__)
 
+PRODUCT_DATASET = {"airbase": 3, "e1a": 2, "e2a": 1}
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[
+        Product("airbase", mode="backfill", plan_needs_network=True),       # dataset 3, 2002-2012: static
+        Product("e1a", mode="backfill", plan_needs_network=True),           # dataset 2, 2013 -> last reported year: static
+        Product("e2a", mode="periodic", every=dt.timedelta(days=1),         # dataset 1, current year: grows daily
+                plan_needs_network=True),
+        Product("stations", mode="import", chunked=False),                  # refresh station coordinates only
+    ],
+    default=("airbase", "e1a", "e2a"),
+    options=[Opt("--pollutants", default=",".join(POLLUTANTS)),
+             Opt("--agg", choices=("hour", "day"), help="restrict to hourly or daily series (default: all)")],
+    aliases=[Alias("--datasets", to="product", map={"1": "e2a", "2": "e1a", "3": "airbase"}),   # 1=E2a, 2=E1a, 3=Airbase
+             Alias("--stations-only", to="product", value="stations", takes_value=False)],
+)
+REFRESH_OPEN = dt.timedelta(0)     # E2a files grow daily: asked again at every run
 
-# years to scan per dataset (the service returns nothing for long windows)
-YEARS = {3: range(1990, 2013), 2: range(2013, dt.date.today().year + 1),
-         1: range(dt.date.today().year - 1, dt.date.today().year + 1)}
+
+def years(dataset: int, today: dt.date) -> range:
+    """Years to scan per dataset (the service returns nothing for long windows)."""
+    return {3: range(1990, 2013), 2: range(2013, today.year + 1), 1: range(today.year - 1, today.year + 1)}[dataset]
 
 
 def parquet_urls(sess, dataset: int, pollutants: list[str], agg: str, year: int) -> list[str]:
@@ -160,23 +180,35 @@ def update_series_coords(st: pd.DataFrame) -> tuple[int, list[str]]:
     return len(recs), sorted(x for x in missing if x)
 
 
-def add_arguments(p):
-    p.add_argument("--datasets", default="3,2,1", help="1=E2a (recent), 2=E1a (verified), 3=Airbase")
-    p.add_argument("--pollutants", default=",".join(POLLUTANTS))
-    p.add_argument("--agg", default=None, choices=["hour", "day"],
-                   help="restrict to hourly or daily series (default: all)")
-    p.add_argument("--force", action="store_true")
-    p.add_argument("--stations-only", action="store_true",
-                   help="only refresh station coordinates in the series metadata")
+def plan(product: str, opts: Options, sess=None) -> list[Chunk]:
+    """One chunk per parquet file the service lists (``<dataset>_<file name>``), so the plan asks the
+    service for the list; E2a files are open. The service returns nothing for aggregationType=null or
+    multi-year windows: query per aggregation type and per year, then de-duplicate."""
+    ds = PRODUCT_DATASET[product]
+    sess = sess or get_session()
+    pols = opts.get("pollutants", ",".join(POLLUTANTS)).split(",")
+    aggs = [opts.agg] if opts.get("agg") else ["hour", "day"]
+    urls = sorted({u for agg in aggs for y in years(ds, opts.today) for u in parquet_urls(sess, ds, pols, agg, y)})
+    log.info("%s: %d parquet files", DATASETS[ds], len(urls))
+    return [Chunk(f"{DATASETS[ds]}_{url.rsplit('/', 1)[-1].replace('.parquet', '')}", open=ds == 1, item=url)
+            for url in urls]
 
 
-def run(args):
+def meta_of(sid: str, label: str) -> SeriesMeta:
+    _, _, sp, pollutant, agg = sid.split(":")
+    freq = {"hour": "1h", "day": "1D"}.get(agg, agg)
+    return SeriesMeta(sid, domain=DOMAIN, station_id=sp.split("_")[0].replace("SPO-", ""), variable=pollutant,
+                      unit="mg/m3" if pollutant == "CO" else "µg/m3", period=period(freq), time_source="feed",
+                      aliases={"station_code": "station_id", "pollutant": "variable"},
+                      extra={"dataset": label, "sampling_point": sp, "freq": freq})
+
+
+def run(product: str, opts: Options) -> list[str] | None:
     sess, lim = get_session(), RateLimiter(0.2)
-    pols = args.pollutants.split(",")
-    meta = station_metadata(sess)
-    if meta is not None:
-        meta.to_csv(source_dir(NAME) / "stations_eea.csv", index=False)
-    if args.stations_only:
+    if product == "stations":
+        meta = station_metadata(sess)
+        if meta is not None:
+            meta.to_csv(source_dir(NAME) / "stations_eea.csv", index=False)
         st = station_coords(sess, meta)
         if not st.empty:
             st.to_csv(source_dir(NAME) / "station_coords.csv", index=False)
@@ -184,39 +216,38 @@ def run(args):
         log.info("station coordinates: %d codes known (%s); %d series updated; still missing: %s",
                  len(st), st["coord_source"].value_counts().to_dict() if not st.empty else {}, n,
                  " ".join(missing) or "none")
-        return
-    for ds in [int(x) for x in args.datasets.split(",")]:
-        # the service returns nothing for aggregationType=null or multi-year
-        # windows → query per aggregation type and per year, then de-duplicate
-        urls = sorted({u for agg in ([args.agg] if args.agg else ["hour", "day"])
-                       for y in YEARS[ds] for u in parquet_urls(sess, ds, pols, agg, y)})
-        log.info("%s: %d parquet files", DATASETS[ds], len(urls))
-        fdir = source_dir(NAME) / "files" / DATASETS[ds]
-        fdir.mkdir(parents=True, exist_ok=True)
-        for url in urls:
-            fname = url.rsplit("/", 1)[-1]
-            local = fdir / fname
-            refresh = ds == 1  # E2a files grow daily; verified/historical are static
-            if not local.exists() or args.force or refresh:
-                with lim:
-                    r = sess.get(url, timeout=300)
-                if r.status_code != 200:
-                    log.error("%s: HTTP %s", url, r.status_code)
-                    continue
-                local.write_bytes(r.content)
-                record_retrieval(NAME, local, chunk=f"files/{DATASETS[ds]}/{fname}", content=r.content)
-            name = f"{DATASETS[ds]}_{fname.replace('.parquet', '')}"
-            if not HAS_PARQUET or (already_done(NAME, name) and not (args.force or refresh)):
-                continue
-            df = to_tidy(local)
-            save_frame(df, NAME, name)
-            write_series_meta(NAME, [
-                {"series_id": sid, "domain": DOMAIN, "dataset": DATASETS[ds],
-                 "sampling_point": sid.split(":")[2], "station_code": sid.split(":")[2].split("_")[0].replace("SPO-", ""),
-                 "pollutant": sid.split(":")[3],
-                 "freq": {"hour": "1h", "day": "1D"}.get(sid.split(":")[4], sid.split(":")[4]),
-                 "unit": "mg/m3" if sid.split(":")[3] == "CO" else "µg/m3"}
-                for sid in df["series_id"].unique()])
-    if not HAS_PARQUET:
-        log.warning("pyarrow missing: parquet files downloaded but not converted "
-                    "(pip install pyarrow, then re-run)")
+        return None
+    chunks = plan(product, opts, sess)
+    if opts.dry_run:
+        return run_chunks(NAME, chunks, None, opts, refresh_open_after=REFRESH_OPEN)
+    if not opts.extra.get("_stations_listed"):       # once per command, whatever the number of datasets
+        opts.extra["_stations_listed"] = True
+        meta = station_metadata(sess)
+        if meta is not None:
+            meta.to_csv(source_dir(NAME) / "stations_eea.csv", index=False)
+    force = opts.force
+
+    def fetch_one(c: Chunk):
+        fname = c.item.rsplit("/", 1)[-1]
+        label = c.name.split("_", 1)[0]
+        local = source_dir(NAME) / "files" / label / fname
+        if not local.exists() or force or c.open:        # E2a files grow daily; verified/historical are static
+            with lim:
+                r = sess.get(c.item, timeout=300)
+            if r.status_code != 200:
+                raise RuntimeError(f"HTTP {r.status_code} {c.item}")
+            save_raw(r.content, NAME, f"{label}/{fname}")
+        if not HAS_PARQUET:
+            return SAVED
+        return to_tidy(local)
+
+    def after(c: Chunk, df):
+        if df is not None:
+            write_series_meta(NAME, [meta_of(sid, c.name.split("_", 1)[0]) for sid in df["series_id"].unique()])
+
+    try:
+        return run_chunks(NAME, chunks, fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)
+    finally:
+        if not HAS_PARQUET:
+            log.warning("pyarrow missing: parquet files downloaded but not converted "
+                        "(pip install pyarrow, then re-run)")
