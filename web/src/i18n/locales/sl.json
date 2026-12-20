@@ -61,6 +61,7 @@
     "lag": "Zaostanek nalaganja",
     "sources": "Viri",
     "series": "Časovne vrste",
+    "values": "Meritve",
     "partPublic": "Vidite podatke, ki so odprti za vse. Za ostale se prijavite.",
     "partRole": "Vidite del podatkov, ki ga vaš račun sme videti.",
     "notReady": "Baza ne odgovarja."

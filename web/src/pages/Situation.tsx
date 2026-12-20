@@ -37,7 +37,12 @@ export function Situation() {
           <Answer query={sources} isEmpty={(data) => data.items.length === 0}>
             {(data) => {
               const series = data.items.reduce((sum, source) => sum + source.n_series, 0);
-              const partial = data.total != null && (data.total.sources > data.items.length || data.total.series > series);
+              const values = data.items.reduce((sum, source) => sum + source.n_obs, 0);
+              const partial =
+                data.total != null &&
+                (data.total.sources > data.items.length ||
+                  data.total.series > series ||
+                  data.total.observations > values);
               return (
                 <>
                   <Value
@@ -47,6 +52,12 @@ export function Situation() {
                     time={sources.dataUpdatedAt}
                   />
                   <Value label={t('situation.series')} value={series} of={data.total?.series} time={sources.dataUpdatedAt} />
+                  <Value
+                    label={t('situation.values')}
+                    value={values}
+                    of={data.total?.observations}
+                    time={sources.dataUpdatedAt}
+                  />
                   {partial && (
                     <p className={css.note}>
                       {me.data && !me.data.anonymous ? t('situation.partRole') : t('situation.partPublic')}

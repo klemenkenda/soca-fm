@@ -24,6 +24,7 @@ class Source(Model):
     attribution: str | None = None
     access_class: AccessClass
     n_series: int = Field(description="Series of this source that the caller may see.")
+    n_obs: int = Field(0, description="Values in those series.")
     first_ts: dt.datetime | None = Field(None, description="The earliest value of those series.")
     last_ts: dt.datetime | None = Field(None, description="The latest value of those series.")
 
@@ -31,6 +32,7 @@ class Source(Model):
 class Totals(Model):
     sources: int = Field(description="Sources in the registry, of every class.", examples=[43])
     series: int = Field(description="Series in the registry, of every class.", examples=[182775])
+    observations: int = Field(description="Values in all those series.", examples=[1250000000])
 
 
 class SourcePage(Model):

@@ -22,7 +22,7 @@ const DATA = {
   ts: ['2024-12-29T00:00:00Z', '2024-12-30T00:00:00Z', '2024-12-31T00:00:00Z'], value: [4.5, null, 3.25], attribution: [CREDIT],
 };
 const SOURCE = {
-  name: 'arso_hydro', title: 'ARSO rivers', domain: 'hydro', publisher: 'ARSO', access_class: 'public', n_series: 3250,
+  name: 'arso_hydro', title: 'ARSO rivers', domain: 'hydro', publisher: 'ARSO', access_class: 'public', n_series: 3250, n_obs: 5000000,
   licence: 'CC BY 4.0', licence_url: 'https://example.org/cc', attribution: 'Vir: ARSO', landing_url: 'javascript:alert(1)',
   first_ts: '1940-01-01T00:00:00Z', last_ts: '2024-12-31T00:00:00Z',
 };

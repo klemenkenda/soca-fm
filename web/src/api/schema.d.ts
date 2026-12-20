@@ -2420,6 +2420,12 @@ export interface components {
             /** Licence Url */
             licence_url?: string | null;
             /**
+             * N Obs
+             * @description Values in those series.
+             * @default 0
+             */
+            n_obs: number;
+            /**
              * N Series
              * @description Series of this source that the caller may see.
              */
@@ -2471,6 +2477,12 @@ export interface components {
             licence?: string | null;
             /** Licence Url */
             licence_url?: string | null;
+            /**
+             * N Obs
+             * @description Values in those series.
+             * @default 0
+             */
+            n_obs: number;
             /**
              * N Series
              * @description Series of this source that the caller may see.
@@ -2548,6 +2560,12 @@ export interface components {
         };
         /** Totals */
         Totals: {
+            /**
+             * Observations
+             * @description Values in all those series.
+             * @example 1250000000
+             */
+            observations: number;
             /**
              * Series
              * @description Series in the registry, of every class.
