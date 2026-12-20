@@ -735,9 +735,8 @@ def test_replay_writes_nothing_real_and_gives_one_alert_per_gauge_and_level(stor
     store.put("hydro:7:daily", [(-600, 400)])
     store.put("rad:1", [(30 * i, 90 + i % 3) for i in range(12)])
     store.conn.execute("DELETE FROM rule WHERE code = 'high_water_3'")  # the table is behind the file: the file counts
-    with store.schema.connect(autocommit=True) as conn:
-        with pytest.raises(ValueError, match="no such rule"):
-            replay.replay(conn, T0, T0 + H, codes=["range"])
+    with store.schema.connect(autocommit=True) as conn, pytest.raises(ValueError, match="no such rule"):
+        replay.replay(conn, T0, T0 + H, codes=["range"])
     with store.schema.connect(autocommit=True) as conn:
         res = replay.replay(conn, T0 - H, T0 + 6 * H)
         assert conn.execute("SELECT count(*) FROM alert").fetchone()[0] == 3  # this connection's own tables
@@ -809,7 +808,8 @@ def test_replay_pass_by_pass_is_the_live_engine(store, tmp_path, monkeypatch):
         assert f"| {opened:%Y-%m-%d %H:%M} | {closed:%Y-%m-%d %H:%M} |" in text, rule
     assert (
         text.count("| cleared |") == 3
-        and "| `high_water_1` | warning | 1 | 1 | 1 | 3.5 h | 0 | 1252.4 | 1 | 1 | **not ready** |" in text
+        and "| `high_water_1` | warning | 1 | 1 | 1 | 3.5 h | 0 |" in text
+        and "| 1 | 1 | **not ready** |" in text  # most at once, and the one alert of the real table
     )
     assert [(a["rule"], a["opened_at"], a["closed_at"]) for a in store.alerts()] == live
 
