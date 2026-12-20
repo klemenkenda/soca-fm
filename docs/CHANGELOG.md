@@ -14,7 +14,7 @@ Nothing was read or changed on sentinel or atena.
 - **Tests that keep access in one place**: `tests/test_access_rules.py` (in the CI job `database`).
 - **Audit log readable**: `GET /auth/audit` (JSON, CSV), `python -m soca_fm.auth audit`; `python -m soca_fm.auth review` lists unused accounts.
 - **XML from providers** goes through `ingest/xmlsafe.py` (`defusedxml`): `arso_live`, `arso_hydro`, `entsoe`, `nap`, the road events, the old dashboard's heat map. **New package `defusedxml` in `pyproject.toml`.**
-- `docs/LICENCES.md`, written by `python -m soca_fm.registry licences`; `docs/DATA-PROTECTION.md` (draft, not yet read by anybody); `docs/INCIDENT.md`. D-038.
+- `docs/LICENCES.md`, written by `python -m soca_fm.registry licences`; `docs/DATA-PROTECTION.md` (draft, not yet read by anybody); `docs/INCIDENT.md`. D-039.
 
 ### To deploy, in this order
 
@@ -28,10 +28,25 @@ Nothing was read or changed on sentinel or atena.
 - `python -m soca_fm.auth digest`: refusals, tokens from new addresses and changes of the last week.
 - What concerns production (readings by people, outside review, edge, host, backups) moved from plan 17 to plan 18 part G.
 
+## 2026-12-20: Plan 09, the pollers on the new code (sentinel, 16:55 to 17:01)
+
+- Restarted through the scheduler, one after another, each between two of its polls: `traffic_nap` 16:55:49, `nap` 16:57:36, `arso_live` 17:00:02. No poll was missed; each made a good poll within a minute of its start. `arso_live` was restarted two minutes before a due poll, so ARSO got no extra round of requests.
+- No pull and no migration in this step (sentinel was on `d9946b8`). Nothing on atena: it stays on `98c8cb5` for the comparisons, which end on 2026-12-22.
+- New on disk: `raw/traffic/_polls/` (staged polls and `state.json`; one day table per day from now on, the per-poll files stay), `raw/nap/_polls/state.json`, `raw/arso_live/_polls/state.json`.
+- Two warnings at the first start (`metadata: names outside the fixed set`: `datex_type` in `nap`, `day` in `arso_live`) were wrong reports, not faults in the data; fixed in the code.
+- Details and the evidence for `arso_live`: `plan/09-connector-contract.md`, "On the machines".
+
 ## 2026-12-20: The API without orjson (code only)
 
 - `orjson` has four open advisories with no fixed release, two of them in the function that wrote every answer (D-037). The API now writes JSON with the standard library; `orjson` is removed from the extra `api`.
 - Nothing ran with it: the API is not started on any machine and the extra is not installed on sentinel. **When the extra is installed there, do not install orjson.**
+
+## 2026-12-20: Plan 10, the history of events read on sentinel (16:55 to 17:02)
+
+- `python -m soca_fm.events backfill --kind …` for earthquakes, accidents, interventions, lightning, outages and road, one after another, on the code of d9946b8. 743 files, none failed, `outbox\failed` empty. 1,843,550 events in `event` (1.1 GB with indexes); the numbers per kind and the acceptance checks are in `plan/10-events.md`.
+- Before it the loader had read the live 112 list by itself (94 events): a job that saves a raw file of events leaves a notice.
+- Nothing else was changed on sentinel: no pull, no migration, no job restarted. The checks afterwards only read. One check script of mine ran for ten minutes on one processor core before I stopped it and corrected it.
+- Open there: grid outages have no unit names (`series.meta.unit_name` is empty for ENTSO-E); `nap` writes notices for its polls only after its restart.
 
 ## 2026-12-20: Plan 10, events (code only; nothing is deployed)
 

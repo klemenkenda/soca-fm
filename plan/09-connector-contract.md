@@ -20,13 +20,21 @@
 
 **Pull requests, in the order they must be merged** (each is based on the one before): #6 framework and connectors (merged) · #12 `plants_live` (merged) · #9 `traffic` · #10 `goriva` snapshot · #13 `arso_live` · #15 `nap` · #16 the scheduler.
 
-**Deployment, one poller at a time** (owner; nothing below was done):
+**On the machines** (2026-12-20, times CET). The owner chose to restart the pollers on sentinel one after another on one evening instead of 48 hours apart; atena stays on the old code (commit `98c8cb5`) as the cover and the reference.
 
-1. Not before the check of the series store log in plan 03 is ticked (18 hours; ticked 2026-12-20).
-2. Merge one pull request, pull on sentinel, `jobs restart <name>` right after a poll of that job. Never two pollers in one step. Do not pull on atena.
-3. After 48 hours compare the day tables of both machines (same series, same instants, values equal within the duplicate rule); put the result in the pull request. Then pull on atena and go on to the next.
-4. `plants_live` and `traffic_nap` change what `pull_backup` reads from atena (staged polls instead of whole tables). The new `pull_backup` reads both forms, so sentinel first is safe.
-5. The scheduler last: after the pull the supervisor starts again by itself (jobs keep running). `jobs status` must list the same 25 names.
+| Poller | On the new code since | First poll on it |
+|---|---|---|
+| `plants_live` | first run after 15:53 | (periodic job, no restart) |
+| `goriva` snapshot | 16:10 | (periodic job, no restart) |
+| `traffic_nap` | 16:55:49 | 6,212 rows, staged as `_polls/20261220/nap_155549.parquet` |
+| `nap` | 16:57:36 | all 15 feeds, the counts of the poll before |
+| `arso_live` | 17:00:02 | aq 13,275 values, aq_daily 81, meteo 680, hydro 489 |
+
+Each was restarted with `jobs restart <name>` between two of its polls; after each, `jobs status` was ok and the loader had taken the new poll (nothing waiting, nothing failed). The 48-hour comparisons with atena end on 2026-12-22 at these times.
+
+- `arso_live` has no copy on atena, so its comparison cannot be made as the acceptance check says. Done instead on the day: the last poll of the old code against the first of the new one. Same columns and types, the same series; for the instants both hold, all values equal (aq 12,799 of 12,799, aq_daily 81 of 81). Hydro had 5 series fewer; the raw answer of 17:00 holds no values for them (station 3060 none, 3300 only the water temperature). Whether this replaces the check is the owner's decision.
+- Still to do: the comparisons after 48 hours; pull on atena after them; the first day table of `traffic` (after 01:00 on 2026-12-21).
+- `pull_backup` on sentinel reads both forms from atena (staged polls and whole tables), so the two machines may differ in code for these days.
 
 **What a run does differently now** (all connectors on the contract):
 
@@ -151,13 +159,13 @@ Every connector declares what it is and how it runs in one form, uses the same h
 
 ## Acceptance checks
 
-- [ ] Contract test green for all connectors; CI enforces it for new ones.
-- [ ] `grep -rn "tz_localize\|Europe/Ljubljana" src/soca_fm/ingest` matches only `timeutil.py`.
+- [x] Contract test green for all connectors; CI enforces it for new ones.
+- [x] `grep -rn "tz_localize\|Europe/Ljubljana" src/soca_fm/ingest` matches only `timeutil.py`.
 - [ ] For each migrated poller: 48 h on sentinel with atena on old code; day files of both machines compared (same series, same instants; values equal within the duplicate rule). Evidence in the pull request.
 - [ ] A restart of a poller does not rewrite `series.jsonl` and does not re-poll feeds that are not due.
 - [ ] `raw/traffic` gains one day file per day instead of one file per poll; old per-poll files untouched.
-- [ ] `jobs status` shows the same set of services before and after step 14.
-- [ ] `bulk.py` and `dashboard/progress.py`'s per-module knowledge are gone.
+- [x] `jobs status` shows the same set of services before and after step 14. (Sentinel, 2026-12-20 16:43: the 25 of before, plus the four that plans 05 to 07 added.)
+- [x] `bulk.py` and `dashboard/progress.py`'s per-module knowledge are gone.
 
 ## Pitfalls
 

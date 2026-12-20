@@ -13,7 +13,7 @@ Part 1 is written and tested against a local database (pull request "Plan 17 par
 | **1 Core** | A (threat model); B 5–8, 10–12 (schema, providers, invitations, the first admin, sessions, tokens, as a library `soca_fm/auth/` with a command line); C 14–16 (`Access` and the classed query argument); the write function of E 28 | 04 | 🟢 done; migration 0009 is on sentinel. The login clients and `bootstrap-admin` wait for the first start of the API (plan 18 G) |
 | **2 After the API** | B 9 and 13 (second factor, review report); the `/auth/*` endpoints (plan 08); C 17–19; the walk test and the viewer test; D; the rest of E; F; G; H | 08 | 🟢 done in the repository, see below |
 
-**Part 2, what is done in the repository** (pull request "Plan 17 part 2"; D-038):
+**Part 2, what is done in the repository** (pull request "Plan 17 part 2"; D-039):
 
 | Step | State |
 |---|---|

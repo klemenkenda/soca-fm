@@ -334,7 +334,7 @@ The HTTP interface `/api/v1` (plan 08, D-034; `docs/API.md` for callers). **Not 
 
 ### 3.12 Events
 
-Accidents, interventions, earthquakes, lightning, road events and grid outages as rows of `event` (plan 10, D-036). **Not deployed yet**: it needs migration 0010 and the loader of plan 06 running.
+Accidents, interventions, earthquakes, lightning, road events and grid outages as rows of `event` (plan 10, D-036). Deployed on 2026-12-20; the history of all six kinds was read the same day (1.84 million events).
 
 | To | Run |
 |---|---|

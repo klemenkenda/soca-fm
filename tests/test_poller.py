@@ -172,3 +172,34 @@ def test_pause_until_the_next_feed_is_due(raw, monkeypatch):
     assert p._pause(["a"], {"feeds": {}}) == 1.0
     with pytest.raises(SystemExit):
         p.run(["nosuch"], once=True)
+
+
+def test_extra_names_of_a_series_meta_are_not_reported_as_unknown(tmp_path, monkeypatch, caplog):
+    """Seen on sentinel after the first start of arso_live on the base: a warning about ``day``, a
+    name the connector had put in ``extra`` as asked."""
+    import json
+    import logging
+
+    import pandas as pd
+
+    from soca_fm.ingest import common, meta, poller
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    monkeypatch.setattr(common, "PROVENANCE_DIR", tmp_path / "_prov")
+    monkeypatch.setattr(meta, "_warned", set())
+
+    class One(poller.Poller):
+        source = "one"
+        feeds = {"a": poller.FeedSpec(every=pd.Timedelta(minutes=15))}
+
+        def fetch(self, feed):
+            return b"x"
+
+        def parse(self, feed, payload, fetched):
+            df = pd.DataFrame({"series_id": ["one:a"], "timestamp": [fetched.floor("h")], "value": [1.0]})
+            return df, [meta.SeriesMeta("one:a", domain="test", variable="v", extra={"day": "calendar day (CET)"})]
+
+    with caplog.at_level(logging.WARNING):
+        One().run(once=True)
+    assert "outside the fixed set" not in caplog.text
+    rec = json.loads((tmp_path / "one" / "series.jsonl").read_text(encoding="utf-8").splitlines()[0])
+    assert rec["day"] == "calendar day (CET)" and rec["time_source"] == "feed"

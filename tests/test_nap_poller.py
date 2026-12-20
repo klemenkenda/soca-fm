@@ -121,3 +121,13 @@ def test_local_time_in_the_repeated_hour_is_the_pass_we_are_in():
     assert nap._ts("2026-10-25T02:15:00", f - pd.Timedelta(hours=1)) == pd.Timestamp("2026-10-25 00:15", tz="UTC")
     assert nap._ts("2026-12-18T12:17:21", f) == pd.Timestamp("2026-12-18 11:17:21", tz="UTC")
     assert nap._ts("2026-12-18T11:11:00Z", f) == pd.Timestamp("2026-12-18 11:11", tz="UTC") and nap._ts(None, f) == f
+
+
+def test_nap_records_raise_no_warning_about_their_names(raw, monkeypatch, caplog):
+    import logging
+
+    from soca_fm.ingest import meta
+    monkeypatch.setattr(meta, "_warned", set())
+    with caplog.at_level(logging.WARNING):
+        poller("2026-12-19 10:15:03", weather(-2.5)).run(["weather_dars"], once=True)
+    assert "outside the fixed set" not in caplog.text

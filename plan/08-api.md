@@ -52,7 +52,7 @@ Everything a page, a dashboard, a model or another institution's system needs is
 | `GET /alerts?state=open&class&level&bbox`, `GET /alerts/{id}`, `POST /alerts/{id}/ack` | alerts | plan 11; ack needs role operator |
 | `GET /forecasts?series=&issue=latest`, `GET /forecast-runs` | quantile arrays per valid time | plan 13 |
 | `GET/POST /scenarios`, `POST /scenarios/{id}/runs`, `GET /scenario-runs/{id}`, `…/results` | scenarios | plan 14 |
-| `GET /layers`, `GET /layers/{id}/grid?period=` | heatmap layers | port of `heatmaps.py`, reading the store |
+| `GET /layers`, `GET /layers/{id}/grid?period=` | heatmap layers | port of `heatmaps.py`; the event heatmaps keep reading the raw files (D-038) |
 | `GET /tiles/{layer}/{z}/{x}/{y}.mvt` | vector tiles of entities and events | `ST_AsMVT`; plan 12, 15 |
 | `GET /dashboards`, `GET/PUT /dashboards/{slug}` | dashboard definitions | plan 15 |
 | `GET /ops/jobs`, `/ops/jobs/{name}/log`, `/ops/ingest` | scheduler state, log tail, loader lag and recent files | role operator; replaces `/api/status`, `/api/jobs*` |
