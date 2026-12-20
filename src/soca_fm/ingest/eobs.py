@@ -15,8 +15,11 @@ import logging
 
 import pandas as pd
 
-from .common import already_done, get_session, record_retrieval, save_frame, source_dir, write_series_meta
+from .chunks import Chunk, run_chunks
+from .common import get_session, record_retrieval, source_dir, write_series_meta
+from .contract import Alias, Connector, Opt, Options, Product
 from .geo import resolve_points
+from .meta import SeriesMeta
 
 NAME = "eobs"
 DOMAIN = "meteo"
@@ -45,6 +48,13 @@ BASE = "https://knmi-ecad-assets-prd.s3.amazonaws.com/ensembles/data/Grid_0.1deg
 VERSION = "v34.0e"
 VARS = {"tg": "°C", "tn": "°C", "tx": "°C", "rr": "mm", "pp": "hPa", "hu": "%", "fg": "m/s", "qq": "W/m2"}
 log = logging.getLogger(__name__)
+
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[Product("grids", mode="backfill")],
+    options=[Opt("--points", default="towns,regions,grid:0.25", help="towns | regions | grid:0.25 | all (comma-combinable)")],
+    aliases=[Alias("--vars", to="only")],       # tg,tn,tx,rr,pp,hu,fg,qq: the items of the run
+)
 
 
 def download(sess, var: str):
@@ -79,23 +89,30 @@ def extract(path, var: str, points) -> pd.DataFrame:
     return pd.concat(frames)
 
 
-def add_arguments(p):
-    p.add_argument("--vars", default=",".join(VARS))
-    p.add_argument("--points", default="towns,regions,grid:0.25")
-    p.add_argument("--force", action="store_true")
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """One file per variable of the version: ``<var>_<version>``."""
+    variables = opts.items(VARS)
+    unknown = [v for v in variables if v not in VARS]
+    if unknown:
+        raise SystemExit(f"eobs: unknown variable {unknown[0]!r} (known: {', '.join(VARS)})")
+    return [Chunk(f"{var}_{VERSION}", item=var) for var in variables]
 
 
-def run(args):
+def run(product: str, opts: Options) -> list[str]:
     sess = get_session()
-    pts = resolve_points(args.points)
-    for var in args.vars.split(","):
-        name = f"{var}_{VERSION}"
-        if already_done(NAME, name) and not args.force:
-            continue
-        path = download(sess, var)
-        df = extract(path, var, pts)
-        save_frame(df.dropna(subset=["value"]), NAME, name)
+    pts = resolve_points(opts.get("points", "towns,regions,grid:0.25"))
+
+    def fetch_one(c: Chunk):
+        path = download(sess, c.item)
+        return extract(path, c.item, pts).dropna(subset=["value"])
+
+    def after(c: Chunk, df):
+        var = c.item
         write_series_meta(NAME, [
-            {"series_id": f"eobs:{p.id}:{var}", "domain": DOMAIN, "point_id": p.id, "point_name": p.name,
-             "lat": p.lat, "lon": p.lon, "variable": var, "unit": VARS[var], "freq": "1D",
-             "version": VERSION, "licence": "E-OBS (ECA&D) — research/non-commercial"} for p in pts])
+            SeriesMeta(f"eobs:{p.id}:{var}", domain=DOMAIN, station_id=p.id, station_name=p.name, lat=p.lat, lon=p.lon,
+                       variable=var, unit=VARS[var], period="1 day", time_source="feed",
+                       aliases={"point_id": "station_id", "point_name": "station_name"},
+                       extra={"freq": "1D", "version": VERSION, "licence": "E-OBS (ECA&D) — research/non-commercial"})
+            for p in pts])
+
+    return run_chunks(NAME, plan(product, opts), fetch_one, opts, after=after)
