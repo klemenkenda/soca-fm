@@ -68,11 +68,16 @@ In order (times in UTC):
 7. `git pull` at `e91bb21`; removed the trial worktree.
 8. `~/soca-fm-backup/` now holds sentinel's off-site copy.
 
+### 2026-12-20, early morning
+
+- 04:28: the three downloads still running outside the scheduler on sentinel (the ARSO weather chain, the Copernicus flood chain, the ARSO station-positions job) were stopped with their children, with the owner's yes. At 04:29 the scheduler started the same commands itself. `jobs status` shows no `by hand` line.
+- Seen through this: `copernicus_cds --product efas_historical` fails at once for every year ("cost limits exceeded, request too large"). The old chain had reported exit 0 for it. Not fixed.
+- The reboot test of sentinel was moved from the phase 0 gate to the phase 1 gate (owner's decision). Phase 0 is closed with that exception.
+
 ### Left open
 
 - **The repository cannot be made private until the machines can log in to GitHub.** sentinel's credential store does not work inside an ssh session and its GitHub CLI token is invalid; atena has no credentials at all. Each needs a read-only deploy key or a token first.
 - Reboot test of sentinel; Windows Update and antivirus settings (plan 01 C).
-- Four downloads still show as `by hand` on sentinel; they were left to finish.
 - sentinel's pollers run the old `series.jsonl` writer until they are next restarted.
 - Nothing is restricted on the site until `SOCA_FM_OPS_TOKEN` or `SOCA_FM_OPS_NETWORKS` is set.
 - `main` is not yet the trunk; the servers run `worktree-slovenia-ts-downloaders`.
