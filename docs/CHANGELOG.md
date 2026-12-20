@@ -10,9 +10,14 @@ On sentinel only reading (the river gauges, their positions and how well these a
 
 - `ingest/drsv_hidro.py`: the hydrography of DRSV (CC BY 4.0), five zip files of shapefiles; a file is kept under the date the server gives for it.
 - Migration **0012**: `river_edge` (one row per segment of a watercourse, with its two nodes) and `register_import` (which file of a register the tables hold).
-- `infra/rivers.py`, `python -m soca_fm.infra rivers`: 406,871 segments (40,834 km), 4,875 named watercourses as entities of the new type `watercourse`, and the relations gauge `measures` watercourse, gauge `upstream_of` the next gauge, watercourse `upstream_of` the one it ends in (D-054). `infra/shapefile.py` reads the shapefiles without GDAL.
+- `infra/rivers.py`, `python -m soca_fm.infra rivers`: 406,871 segments (40,834 km), 4,875 named watercourses as entities of the new type `watercourse`, and the relations gauge `measures` watercourse, gauge `upstream_of` the next gauge, watercourse `upstream_of` the one it ends in (D-055). `infra/shapefile.py` reads the shapefiles without GDAL.
 - Trial on the register of 2026-12-14: 66 s for the import, 8 s to place the gauges; 398 of 478 gauges with a position placed. From Radovljica the Sava's gauges come out as Podnart, Okroglo, Kranj, Medno, Šentjakob, Litija, Hrastnik, Radeče, Čatež, 164 km.
 - To deploy: DEPLOYMENT.md §3.14, "River network".
+## 2026-12-20, late evening: operations pages for both machines (code, D-054)
+
+- `jobs/machine.py`, `jobs/peer_status.py` (a new job on sentinel, every 5 minutes), `GET /api/v1/ops/machines`, and the operations pages Machines, Live services, Processes, Jobs and logs, Loader.
+- `psutil` added to the dependencies and to `scripts/atena/setup.sh`. sentinel's environment already has it; atena's does not.
+- To deploy: pull on sentinel (the supervisor reloads itself and starts `peer_status`), `jobs restart api`, build `web/`. On atena: pull, `bash scripts/atena/setup.sh`, then let cron start a new supervisor.
 
 ## 2026-12-20: Plan 08 closed; the supervisor's sign of life in `/ready` (code and documentation)
 

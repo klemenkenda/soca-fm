@@ -134,6 +134,8 @@ One supervisor runs every live source, the unfinished one-off downloads and the 
 - **Start:** the Windows task `SOCA-FM supervisor` starts at boot without a login, and checks every 5 minutes. Install or repair it with `scripts\sentinel\install_supervisor.ps1`. The older task `SOCA-FM arso_potresi` is disabled and no longer needed.
 - **Tested:** after killing all processes, everything was back in 133 s. A real reboot has not been tested.
 - **Alerts** go by e-mail (`mail.ijs.si`, STARTTLS) to `SOCA_FM_ALERT_TO`, and are listed on the application's page Operations.
+- **The machine record** (`data\jobs\machine.json`, D-054): every 30 s the supervisor writes, from a thread of its own, the hardware, the use of processor, memory and every fixed disk (C:, D:, E: on sentinel), the processes of its jobs, Python processes of the project it did not start, and the eight processes holding the most memory (that ranking every 5 minutes: on Windows asking every process takes seconds). A point every 5 minutes is kept for a day. It needs `psutil`; without it only the disks are recorded.
+- **atena on the same page:** the job `peer_status` asks atena over ssh every 5 minutes (`python -m soca_fm.jobs.machine` there) and keeps the answer in `data\jobs\peer_machine.json`, with the reason when atena does not answer.
 
 ### 3.5 Website
 
@@ -395,7 +397,7 @@ Outlines and official codes of municipalities, administrative units and settleme
 - Order at the first deployment: `registry sync` (it writes the new entity types and the source `gurs_rpe`), the download, `infra units`, then the interventions again. No migration is needed.
 - Run `infra units` after a `--force` download. An entity that the new download no longer has is left as it is and counted as `missing` in the output.
 
-**River network** (D-054; **not deployed yet**): the watercourses of the DRSV hydrography as a graph, and the river gauges on it.
+**River network** (D-055; **not deployed yet**): the watercourses of the DRSV hydrography as a graph, and the river gauges on it.
 
 | To | Run |
 |---|---|
@@ -423,6 +425,7 @@ What it does:
 | Task | Command on atena, in `~/soca-fm` |
 |---|---|
 | Update the code | `git pull` (the supervisor reloads itself) |
+| Packages after a change of `pyproject.toml` or `setup.sh` | `bash scripts/atena/setup.sh`; `psutil` (D-054) only takes effect in a newly started supervisor, see below |
 | Install or repair, including packages and cron | `bash scripts/atena/setup.sh` |
 | Status | `SOCA_FM_ROLE=atena .venv312/bin/python -m soca_fm.jobs status` |
 | Tests | `.venv312/bin/python -m pytest -q` |

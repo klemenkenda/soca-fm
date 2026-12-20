@@ -1,4 +1,4 @@
-"""For operators: what the scheduler runs, what a job logged, what the loader did.
+"""For operators: the machines, what the scheduler runs, what a job logged, what the loader did.
 
 Every endpoint here needs the scope ``ops`` (the role operator, or a token of an operator made with
 that scope). Nothing is cached, and nothing may be kept by a browser or a proxy.
@@ -6,6 +6,7 @@ that scope). Nothing is cached, and nothing may be kept by a browser or a proxy.
 
 from __future__ import annotations
 
+import time
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query
@@ -82,3 +83,20 @@ def ingest(
             "files": ingest_queries.recent_files(db.conn, access, source=source, limit=limit),
         }
     )
+
+
+@router.get("/machines", response_model=models.OpsMachines, summary="The machines and what runs on them")
+def machines(db: Database, access: Operator) -> Response:
+    """sentinel and atena: hardware, its use now and over the last day, the processes of the jobs and
+    those started by hand, the supervisor's record, and the database server. atena is asked over ssh
+    every 5 minutes; `answered` and `error` say how fresh that is."""
+    try:
+        state = system.loader_state(db.conn)
+        database = {
+            **system.database_facts(db.conn),
+            "last_loaded": state["last_loaded"],
+            "loader_lag_s": state["lag_s"],
+        }
+    except Exception:  # the page is most needed when something is down
+        database = None
+    return _private({"now": time.time(), "machines": report.machines(), "database": database})
