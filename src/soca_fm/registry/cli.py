@@ -153,6 +153,14 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     try:
         if a.command == "sync":
+            with db.connect() as conn:
+                may = conn.execute("SELECT has_database_privilege(current_database(), 'TEMPORARY')").fetchone()
+            if not (may and may[0]):
+                log.error(
+                    "this role may not create temporary tables in the database: run "
+                    "`python -m soca_fm.store.admin bootstrap` once (DEPLOYMENT.md, Database)"
+                )
+                return 1
             res = sync(get_settings().data_dir / "raw", only=a.source, dry_run=a.dry_run, force=a.force)
             if res.get("unchanged"):
                 log.info("no metadata file and no rule changed: nothing to do (%s s)", res["seconds"])

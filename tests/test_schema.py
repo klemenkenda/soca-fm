@@ -195,6 +195,8 @@ def test_rights_of_the_application_and_the_read_only_role(db):
     assert all(app for _, app, _, _ in rows), "the application reads and writes every table"
     assert {name for name, _, ro, _ in rows if not ro} == set(grants.PRIVATE)
     assert not any(ro_writes for _, _, _, ro_writes in rows)
+    temp = [db.execute("SELECT has_database_privilege(%s, current_database(), 'TEMPORARY')", [r]).fetchone()[0] for r in (grants.APP_ROLE, grants.RO_ROLE)]
+    assert temp == [True, False], "the application stages rows in temporary tables (admin bootstrap grants it)"
     for role in (grants.APP_ROLE, grants.RO_ROLE):  # no DDL, and the migration ledger is the owner's
         assert not db.execute("SELECT has_schema_privilege(%s, current_schema(), 'CREATE')", [role]).fetchone()[0]
         assert not db.execute("SELECT has_table_privilege(%s, 'alembic_version', 'INSERT')", [role]).fetchone()[0]

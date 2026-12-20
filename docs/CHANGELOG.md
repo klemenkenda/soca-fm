@@ -4,6 +4,30 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 05, the registry (code only; the live database is not filled yet)
+
+Nothing was deployed: the live checkout on sentinel was fetched into, not switched or pulled, and the database `twin` was not written to.
+
+### On sentinel (test database only)
+
+- A separate worktree `D:\Users\Klemen\soca-fm-plan05` (detached, the branch of this plan). It can be removed after the deployment (`git worktree remove`).
+- In `twin_test`: a schema `plan05` was built with the migrations, filled from the real `data\raw\*\series.jsonl` (read only) as the application role, checked, and dropped again. Results in `plan/05-registry.md`.
+- `GRANT TEMPORARY ON DATABASE twin_test TO twin_app`: the first run was refused because the application role could not create temporary tables. `store.admin bootstrap` now grants this; **`twin` gets it at deployment** (below).
+
+### To deploy (after the pull)
+
+1. `python -m soca_fm.store.admin bootstrap` (safe to repeat; grants the temporary tables). Until then the new job `registry` fails with a message that says so.
+2. Nothing else: the supervisor reloads itself and runs `registry` every 30 minutes. The first run fills the tables in about half a minute; `python -m soca_fm.registry review` shows the result.
+
+### In the repository
+
+- `src/soca_fm/registry/`: `python -m soca_fm.registry sync | review | lock | quantities`; flat files `quantities.csv`, `entity_types.csv`, `overrides.csv`.
+- `semantics.csv`: new column `quantity_code`; three rows for Open-Meteo variables that had none.
+- `jobs/services.py`: the service `registry`, every 30 minutes, on sentinel.
+- `store/admin.py`: the application role may create temporary tables.
+- CI: the registry tests run in the database job; the package is under the full lint rules and strict types.
+- Decisions: D-030.
+
 ## 2026-12-20: Plan 09, the connector contract (code only)
 
 Nothing of this plan was deployed by this work and nothing on the machines changed: no pull, no restart, no request to a provider. Only the names of the files under `raw/` on sentinel were listed and `jobs status` read. The framework, the connectors and `plants_live` were merged to `main` on 2026-12-20; at 07:10 sentinel was still on the commit of plan 04, with all 25 services in order.

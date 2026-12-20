@@ -164,7 +164,7 @@ Before any of this is redistributed or shown to third parties, the licence list 
 
 Durations are rough and assume one maintainer with coding agents; phases 2 and 3 overlap.
 
-**State, 2026-12-20:** 🟢 done · 🟠 being worked on · ⚪ not started. Phase 0 is closed except for the reboot test, which moved to the phase 1 gate; plan 02 is done; plan 03 waits only for measurements over time (the status tables in those files say which). Phase 1 has begun: plan 04 is done (the database runs on sentinel in Docker, its data in a Docker volume, its dumps on E:; it does not come back by itself after a reboot, which the phase 1 gate will show). What was done on which day is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
+**State, 2026-12-20:** 🟢 done · 🟠 being worked on · ⚪ not started. Phase 0 is closed except for the reboot test, which moved to the phase 1 gate; plan 02 is done; plan 03 waits only for measurements over time (the status tables in those files say which). Phase 1 has begun: plan 04 is done (the database runs on sentinel in Docker, its data in a Docker volume, its dumps on E:; it does not come back by itself after a reboot, which the phase 1 gate will show). Plan 05 is written and its checks passed on sentinel in a test schema; it turns green when it is deployed and the job `registry` has filled the live database. What was done on which day is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 | Phase | Outcome | Plans | Rough size | Gate to pass |
 |---|---|---|---|---|
@@ -181,7 +181,7 @@ Order inside phase 0 matters: **backup first**, then the rest.
 
 ```
 🟢01 backup ─┬─ 🟢02 repo+CI ─┬─ 🟠03 quick wins
-           │              └─ 🟢04 database ── 05 registry ── 06 loader ─┬─ 08 API ──┬─ 15 web app ── 16 dashboards
+           │              └─ 🟢04 database ─ 🟠05 registry ─ 06 loader ─┬─ 08 API ──┬─ 15 web app ── 16 dashboards
            │                                   │                      │           └─ 17 security
            │                                   └─ 07 lake ────────────┤
            │                                                          ├─ 10 events ─┐
@@ -208,7 +208,7 @@ The reasoning is in [plan/00 §6](plan/00-conventions-and-hints.md): Fable for d
 | 02 Repository, CI, configuration | 🟢 | Sonnet | Opus for the branch merge and the settings switch under running pollers | Mechanical, test-guarded |
 | 03 Quick wins | 🟠 | Opus | – | Concurrent code in a live public server |
 | 04 Database | 🟢 | Sonnet (migrations, access layer); Opus (installation, backup rehearsal) | Fable or Opus: one schema review before first use | DDL is given; the schema is costly to change later |
-| 05 Registry | ⚪ | Opus | Fable: entity-matching rules before the first full run | Judgement on messy metadata |
+| 05 Registry | 🟠 | Opus | Fable: entity-matching rules before the first full run | Judgement on messy metadata |
 | 06 Loader and backfill | ⚪ | Opus | – | Exactly-once loading of 400 M rows beside live collection |
 | 07 Lake | ⚪ | Sonnet | Opus if the read function leaks backend details | Well specified |
 | 08 API | ⚪ | Sonnet | Opus for caching and for moving the old pages over | Regular endpoints; the switch is the risky part |
