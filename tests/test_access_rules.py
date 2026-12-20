@@ -141,6 +141,7 @@ PATH_VALUES = {
     "series_id": ["hidden_series", "public_series"],
     "entity_id": ["hidden_entity", "public_entity"],
     "event_id": ["hidden_event", "public_event"],
+    "alert_id": ["hidden_alert", "public_alert"],
     "name": ["sunseed", "arso_live", "loader"],  # a source; a job of the scheduler
     "provider": ["github"],
     "token": ["a" * 43],
@@ -180,6 +181,19 @@ def hidden(twin):  # noqa: F811
             "('test_secret', 1, 'open-event', '2026-01-01T12:00Z', ST_SetSRID(ST_MakePoint(14.2, 46.1), 4326), 1, 'public', '{}')",
             [json.dumps({"note": "SECRET-note-a"}), json.dumps({"note": "SECRET-note-b"})],
         )
+        # alerts: a hazard on a hidden series, and a data and a system alert (for operators only)
+        conn.execute(
+            "INSERT INTO rule (code, class, kind, level, selector, params) VALUES ('test_data', 'data', 'range', 'warning', '{}', '{}')"
+        )
+        conn.execute(
+            "INSERT INTO alert (rule_id, class, level, series_id, entity_id, subject, opened_at, title) "
+            "SELECT r.rule_id, v.cls, 'warning', v.series_id, v.entity_id, v.subject, '2026-01-01T10:00Z', v.title "
+            "FROM (VALUES ('t_high', 'hazard', (SELECT series_id FROM series WHERE access_class = 'internal' ORDER BY 1 LIMIT 1), "
+            "              NULL::bigint, 'series:hidden', 'SECRET-alert-hazard'), "
+            "             ('test_data', 'data', 1, 1, 'series:1', 'SECRET-alert-data'), "
+            "             ('test_data', 'system', NULL, NULL, 'scheduler:disk', 'SECRET-alert-system')) "
+            "     AS v(code, cls, series_id, entity_id, subject, title) JOIN rule r ON r.code = v.code"
+        )
 
         def ids(query):
             return [r[0] for r in conn.execute(query).fetchall()]
@@ -190,6 +204,8 @@ def hidden(twin):  # noqa: F811
             "hidden_entity": ids("SELECT entity_id FROM entity WHERE access_class <> 'public' ORDER BY 1"),
             "public_entity": ids("SELECT entity_id FROM entity WHERE access_class = 'public' ORDER BY 1 LIMIT 1"),
             "hidden_event": ids("SELECT event_id FROM event WHERE access_class <> 'public' ORDER BY 1"),
+            "hidden_alert": ids("SELECT alert_id FROM alert WHERE title LIKE 'SECRET-alert-%' ORDER BY 1"),
+            "public_alert": ids("SELECT alert_id FROM alert WHERE title NOT LIKE 'SECRET%' ORDER BY 1 LIMIT 1"),
             "public_event": ids("SELECT event_id FROM event WHERE access_class = 'public' ORDER BY 1"),
             "hidden_key": ids("SELECT key FROM series WHERE access_class <> 'public' ORDER BY 1 LIMIT 1"),
         }
@@ -198,7 +214,7 @@ def hidden(twin):  # noqa: F811
             + ids("SELECT name FROM entity WHERE access_class <> 'public'")
             + ids("SELECT key FROM series WHERE access_class <> 'public' ORDER BY 1 LIMIT 3")
             + ids("SELECT ext_id FROM event WHERE access_class <> 'public'")
-            + ["SECRET-note-a", "SECRET-note-b"]
+            + ["SECRET-note-a", "SECRET-note-b", "SECRET-alert-hazard", "SECRET-alert-data", "SECRET-alert-system"]
         )
         nobody = auth.users.create(conn, auth.Access.system(), "nobody", "No Grants", "Elsewhere")
         root = auth.users.create(conn, auth.Access.system(), "root", "Root", "Here", role="admin")

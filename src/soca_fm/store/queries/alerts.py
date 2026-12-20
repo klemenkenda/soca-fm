@@ -1,0 +1,129 @@
+"""Alerts (plan 11): what the rules opened, newest first.
+
+Every function takes the caller's ``Access``. A caller sees an alert when
+
+- it may see the series and the entity the alert is about (an alert on a restricted series is as
+  restricted as its values), and
+- the alert is a hazard, or the caller holds the scope ``ops``: system and data alerts are matters
+  of operation (a feed that went silent, a sensor out of range) and stay with the operators.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Any
+
+import psycopg
+from psycopg.rows import dict_row
+
+from .access import Access
+
+Conn = psycopg.Connection[Any]
+Row = dict[str, Any]
+
+LEVELS = ("info", "warning", "alarm")
+
+_COLUMNS = """
+a.alert_id, a.class, a.level, a.state, r.code AS rule, r.label_en, r.label_sl, r.basis, r.basis_url,
+a.series_id, a.entity_id, a.subject, a.title, a.text, a.opened_at, a.closed_at, a.peak_value, a.peak_ts,
+a.last_value, a.last_ts, a.evidence, a.ack_at,
+q.code AS quantity, q.name_en AS quantity_en, q.name_sl AS quantity_sl, coalesce(q.unit, s.unit) AS unit,
+s.source_id, e.name AS place, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat
+"""
+_FROM = """
+FROM alert a JOIN rule r ON r.rule_id = a.rule_id
+LEFT JOIN series s ON s.series_id = a.series_id
+LEFT JOIN quantity q ON q.quantity_id = s.quantity_id
+LEFT JOIN entity e ON e.entity_id = a.entity_id
+LEFT JOIN LATERAL (SELECT CASE WHEN GeometryType(e.geom) = 'POINT' THEN e.geom ELSE ST_PointOnSurface(e.geom) END AS pt) p
+       ON true
+"""
+_SEEN = "(a.series_id IS NULL OR {series}) AND (a.entity_id IS NULL OR {entity}){hazard}"
+
+
+def _rows(conn: Conn, query: str, params: dict[str, Any]) -> list[Row]:
+    with conn.cursor(row_factory=dict_row) as cur:
+        return cur.execute(query, params).fetchall()
+
+
+def alerts(
+    conn: Conn,
+    access: Access,
+    *,
+    state: str = "open",
+    classes: list[str] | None = None,
+    min_level: str | None = None,
+    rule: str | None = None,
+    series: int | None = None,
+    entity: int | None = None,
+    start: dt.datetime | None = None,
+    end: dt.datetime | None = None,
+    before: tuple[dt.datetime, int] | None = None,
+    limit: int = 100,
+) -> list[Row]:
+    """Alerts that opened in ``[start, end)``, newest first. ``state``: ``open`` (open or
+    acknowledged), ``closed`` or ``all``. ``before``: (opened_at, id) of the last one of the page
+    before. What the caller may not see is left out."""
+    where = [
+        _SEEN.format(
+            series=access.clause("s.access_class", "s.source_id"),
+            entity=access.clause("e.access_class"),
+            hazard="" if access.has_scope("ops") else " AND a.class = 'hazard'",
+        )
+    ]
+    params: dict[str, Any] = {"limit": limit}
+    if state == "open":
+        where.append("a.state <> 'closed'")
+    elif state == "closed":
+        where.append("a.state = 'closed'")
+    if classes:
+        where.append("a.class = ANY(%(classes)s)")
+        params["classes"] = classes
+    if min_level is not None:
+        where.append("a.level = ANY(%(levels)s)")
+        params["levels"] = list(LEVELS[LEVELS.index(min_level) :])
+    for name, value, column in (
+        ("rule", rule, "r.code"),
+        ("series", series, "a.series_id"),
+        ("entity", entity, "a.entity_id"),
+    ):
+        if value is not None:
+            where.append(f"{column} = %({name})s")
+            params[name] = value
+    if start is not None:
+        where.append("a.opened_at >= %(start)s")
+        params["start"] = start
+    if end is not None:
+        where.append("a.opened_at < %(end)s")
+        params["end"] = end
+    if before is not None:
+        where.append("(a.opened_at, a.alert_id) < (%(b_t)s, %(b_id)s)")
+        params["b_t"], params["b_id"] = before
+    query = f"SELECT {_COLUMNS} {_FROM} WHERE {' AND '.join(where)} ORDER BY a.opened_at DESC, a.alert_id DESC LIMIT %(limit)s"
+    return _rows(conn, query, params)
+
+
+def alert(conn: Conn, access: Access, alert_id: int) -> Row | None:
+    """One alert, if the caller may see it; with ``escalated_from_at``, the opening time of the
+    alert it rose from (for CAP's ``references``), when the caller may see that one too."""
+    seen = _SEEN.format(
+        series=access.clause("s.access_class", "s.source_id"),
+        entity=access.clause("e.access_class"),
+        hazard="" if access.has_scope("ops") else " AND a.class = 'hazard'",
+    )
+    rows = _rows(conn, f"SELECT {_COLUMNS} {_FROM} WHERE a.alert_id = %(id)s AND {seen}", {"id": alert_id})
+    if not rows:
+        return None
+    found = rows[0]
+    lower = (found["evidence"] or {}).get("escalated_from")
+    found["escalated_from_at"] = None
+    if lower is not None:
+        prior = _rows(conn, f"SELECT a.opened_at {_FROM} WHERE a.alert_id = %(id)s AND {seen}", {"id": int(lower)})
+        found["escalated_from_at"] = prior[0]["opened_at"] if prior else None
+    return found
+
+
+def series_seen(conn: Conn, access: Access, series_id: int) -> bool:
+    """Whether the caller may see the series."""
+    clause = access.clause("s.access_class", "s.source_id")
+    return bool(_rows(conn, f"SELECT 1 FROM series s WHERE s.series_id = %(id)s AND {clause}", {"id": series_id}))

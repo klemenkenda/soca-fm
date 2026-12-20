@@ -5,6 +5,7 @@ models again: that would double the time of a large answer. A field that is in a
 its model, or the other way round, fails the tests.
 """
 
+from .alerts import Acknowledgement, Alert, AlertDetail, AlertPage, SeriesRule, SeriesRules
 from .auth import (
     AuditEvent,
     AuditPage,
@@ -50,6 +51,10 @@ from .registry import (
 )
 
 __all__ = [
+    "Acknowledgement",
+    "Alert",
+    "AlertDetail",
+    "AlertPage",
     "AuditEvent",
     "AuditPage",
     "Catalogue",
@@ -97,6 +102,8 @@ __all__ = [
     "SeriesData",
     "SeriesDetail",
     "SeriesPage",
+    "SeriesRule",
+    "SeriesRules",
     "Source",
     "SourceDetail",
     "SourcePage",

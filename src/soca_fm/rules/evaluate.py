@@ -301,6 +301,31 @@ def _streak(times: pd.DatetimeIndex, above: np.ndarray, step_: pd.Timedelta | No
     return out
 
 
+_WHAT = {
+    "en": {"": "a reading", "1h": "the mean of an hour", "8h": "the mean of the last 8 hours",
+           "1d": "the mean of a day", "persist": "{n} periods on end", "hold": "above for {t}",
+           "together": "at {n} stations at once"},
+    "sl": {"": "posamezna meritev", "1h": "urno povprečje", "8h": "povprečje zadnjih 8 ur",
+           "1d": "dnevno povprečje", "persist": "{n} obdobij zapored", "hold": "nad mejo {t}",
+           "together": "na {n} postajah hkrati"},
+}  # fmt: skip
+
+
+def describe(rule: Rule, lang: str = "en") -> str:
+    """What a threshold is compared with, in words: 'the mean of a day', 'a reading, above for 1 h'."""
+    w = _WHAT["sl" if lang == "sl" else "en"]
+    parts = [w.get(rule.period, rule.period)]
+    if rule.persist > 1:
+        parts.append(w["persist"].format(n=rule.persist))
+    if rule.hold is not None:
+        minutes = rule.hold.total_seconds() / 60
+        t = f"{minutes / 60:g} h" if minutes % 60 == 0 else f"{minutes:g} min"
+        parts.append(w["hold"].format(t=t))
+    if rule.together > 1:
+        parts.append(w["together"].format(n=rule.together))
+    return ", ".join(parts)
+
+
 def _held(times: pd.DatetimeIndex, above: np.ndarray, hold: pd.Timedelta) -> np.ndarray:
     """Where the values have stayed above for ``hold``: from the first of the run to this one, no value
     below and no silence longer than ``hold`` between two of them (a silent meter proves nothing)."""

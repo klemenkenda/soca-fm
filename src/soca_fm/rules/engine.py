@@ -83,18 +83,20 @@ SELECT s.series_id, s.key, so.name AS source, q.code AS quantity, q.name_en AS q
   FROM series s JOIN quantity q USING (quantity_id) JOIN source so USING (source_id)
   LEFT JOIN entity e USING (entity_id)
  WHERE q.code = ANY(%(quantities)s) AND s.backend = 'db'
+   AND (%(ids)s::int[] IS NULL OR s.entity_id IN (SELECT entity_id FROM series WHERE series_id = ANY(%(ids)s)))
 """
 
 
-def catalogue(conn: Conn, rules: list[Rule]) -> dict[int, Series]:
-    """The series of the quantities that threshold and flatline rules name."""
+def catalogue(conn: Conn, rules: list[Rule], ids: list[int] | None = None) -> dict[int, Series]:
+    """The series of the quantities that threshold and flatline rules name. ``ids``: only these
+    (their stations' other series are read too, for what a station says once for all of them)."""
     named = [r for r in rules if r.kind in ("threshold", "flatline") and r.alerts]
     quantities = sorted({q for r in named for q in r.quantities if q != "*"})
     want = {kind: sorted({q for r in named if r.value_from.startswith(kind) for q in r.quantities})
             for kind in ("series_meta", "entity_attr")}  # fmt: skip
     out = {}
     with conn.cursor(row_factory=dict_row) as cur:
-        args = {"quantities": quantities, "meta": want["series_meta"], "attrs": want["entity_attr"]}
+        args = {"quantities": quantities, "meta": want["series_meta"], "attrs": want["entity_attr"], "ids": ids}
         for r in cur.execute(_CATALOGUE, args):
             r["meta"], r["attrs"] = r["meta"] or {}, r["attrs"] or {}
             out[r["series_id"]] = Series(**r)
@@ -108,6 +110,37 @@ def catalogue(conn: Conn, rules: list[Rule]) -> dict[int, Series]:
         for sid, s in out.items():
             if name not in s.meta and (s.entity_id, s.quantity) in said:
                 out[sid] = dataclasses.replace(s, meta={**s.meta, name: said[s.entity_id, s.quantity]})
+    return out if ids is None else {i: s for i, s in out.items() if i in ids}
+
+
+def series_rules(conn: Conn, series_id: int, lang: str = "en") -> list[dict[str, Any]]:
+    """The thresholds that hold for one series, each with its number and what it is compared with,
+    in words of ``lang``: what a chart draws as its lines (plan 11, step 17). ``alerts`` is False for a
+    line that opens no alert here: a limit of level ``info``, or a rule for official measurements on a
+    series that is not one (a citizen's sensor is compared with the same limits, and alarms nobody)."""
+    rules = [r for r in table.load(conn) if r.kind == "threshold"]
+    series = catalogue(conn, rules, [series_id]).get(series_id)
+    if series is None:
+        return []
+    out = []
+    for rule in sorted(rules, key=lambda r: r.rank):
+        value = evaluate.threshold_of(rule, series)
+        if value is None or not evaluate.applies(rule, series) or evaluate.how(rule, series) is None:
+            continue
+        out.append(
+            {
+                "rule": rule.code,
+                "class": rule.cls,
+                "level": rule.level,
+                "alerts": rule.alerts and evaluate.may_alert(rule, series),
+                "value": value,
+                "unit": series.quantity_unit or series.unit,
+                "label": rule.label_sl if lang == "sl" else rule.label_en,
+                "compared": evaluate.describe(rule, lang),
+                "basis": rule.basis,
+                "basis_url": rule.basis_url or None,
+            }
+        )
     return out
 
 
