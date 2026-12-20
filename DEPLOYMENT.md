@@ -282,7 +282,32 @@ The large research sources (`copernicus_cds`, `open_meteo`, `cmems`, `published`
 - **Settings** (`configs\secrets.env`, all optional): `SOCA_FM_LAKE_DIR`, `SOCA_FM_LAKE_TEMP`, `SOCA_FM_LAKE_MEMORY`, `SOCA_FM_LAKE_READ_MEMORY`, `SOCA_FM_LAKE_THREADS`.
 - The lake is not in the backup: it is built from `data\raw`, which is.
 
-### 3.10 API
+### 3.10 Accounts and login
+
+People log in with Google or GitHub, by invitation only (D-033, plan 17). There are no passwords of our own. Until plan 08 is deployed there is no login page: accounts can be prepared, nobody can log in yet.
+
+Once per installation:
+
+1. `alembic upgrade head` (revision 0009: identities, invitations, sessions, grants).
+2. Register an OAuth client at each provider. The address to return to is `<SOCA_FM_SITE_URL>/api/v1/auth/callback/google` and `.../github`, exactly. Put the four values into `configs\secrets.env` (§7). A provider without both values is off and its button is not shown.
+3. `python -m soca_fm.auth bootstrap-admin --github <user name>`: writes the first admin by GitHub's permanent number for that name. It refuses when an admin exists.
+
+| To | Run |
+|---|---|
+| Make an account for a named person | `python -m soca_fm.auth user add <login> --name "..." --org "..." [--role viewer]` |
+| Give that person the one-time link (7 days, shown once) | `python -m soca_fm.auth invite <login>`; send the link to the person directly |
+| See all accounts, how they log in, when they last did | `python -m soca_fm.auth user list` |
+| Change a role, the ceiling for things without a source, or switch an account off | `python -m soca_fm.auth user set <login> [--role R] [--data-class C] [--disable]` |
+| Let a person or an institution see a source that is not public | `python -m soca_fm.auth grant <source> (--user <login> \| --org "...") [--internal]` |
+| Take that back | `python -m soca_fm.auth revoke <source> (--user <login> \| --org "...")` |
+| **Incident: cut all access now** | `python -m soca_fm.auth logout-all` (ends every session, revokes every API token) |
+
+- A role says what one may do; a grant says what one may see. A new account sees what the public sees.
+- Switching an account off ends its sessions and stops its tokens at once. The last admin cannot be switched off.
+- If the admin's provider account is lost: switch the account off in the database as the owner role (`UPDATE app_user SET enabled = false WHERE role = 'admin'`), then run `bootstrap-admin` again.
+- Everything above is written to `audit_log`. The read-only role cannot read accounts, identities, sessions, invitations, tokens or grants.
+
+### 3.11 API
 
 The HTTP interface `/api/v1` (plan 08, D-034; `docs/API.md` for callers). **Not running anywhere yet**: it needs the registry and the observations in the database (plans 05 and 06 deployed) and Caddy in front, and it has no service entry until then.
 
@@ -391,6 +416,7 @@ Credentials are only in `configs/secrets.env` on sentinel, with the small subset
 | `SOCA_FM_SITE_URL` | Address of the public site. No default: without it atena does not watch sentinel and mails carry no link |
 | `SOCA_FM_BACKUP_DIR` | Target of the daily backup (3.3.1) |
 | `SOCA_FM_DATABASE_URL`, `SOCA_FM_DATABASE_OWNER_URL`, `SOCA_FM_DATABASE_RO_URL` | Addresses of the store for the application, the owner of the tables (migrations, dump) and the read-only role (§3.8). All empty: no database, files only. With the first one set, the scheduler watches the database |
+| `SOCA_FM_GOOGLE_CLIENT_ID`, `SOCA_FM_GOOGLE_CLIENT_SECRET`, `SOCA_FM_GITHUB_CLIENT_ID`, `SOCA_FM_GITHUB_CLIENT_SECRET` | The OAuth clients for login (§3.10). A provider without both of its values is off |
 | `SOCA_FM_TEST_DATABASE_URL` | A database in which the tests may make and drop schemas; empty: those tests are skipped |
 | `SOCA_FM_DB_ADMIN_PASSWORD`, `SOCA_FM_DB_PORT`, `SOCA_FM_DB_PROFILE`, `SOCA_FM_DB_DATA` | For the container: the superuser's password, the port (default 5432), the machine's file of settings (`sentinel`), a data folder instead of the Docker volume (not on Windows, D-027) |
 | `SOCA_FM_DATABASE_ADMIN_URL` | The superuser's address where it is not `postgres` on this machine (CI) |

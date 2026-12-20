@@ -487,6 +487,30 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 - Model code reads an export, not `data/raw`.
 - A new lake source needs only its name in `registry.normalise.LAKE`; moving a source between `db` and `lake` needs a decision, because the loader and the lake both skip what is not theirs.
 
+## D-033: Login with Google or GitHub, by invitation only (2026-12-20)
+
+**Context.** Plan 17 had passwords of our own first and "single sign-on later" through one column `app_user.oidc_sub`. The owner wants people to log in with accounts they already have. Plans 08 and 17 also named each other as a dependency.
+
+**Decision** (the owner's, 2026-12-20).
+
+- **Two ways to log in: Google and GitHub.** No Facebook. No passwords of our own for now; `app_user.password_hash` stays in the schema, unused.
+- **By invitation only.** An admin creates the account for a named person and institution and sends a one-time link; the first Google or GitHub login through that link binds that identity to the account. A login that is not bound to an account is refused and creates nothing. There is no self-registration, also not for public data: what is public needs no login.
+- **The first admin is the GitHub account `klemenkenda`**, written by a command run once at deployment. There is no role above `admin`.
+- **One user, several identities**: a table `user_identity (provider, subject)` replaces `oidc_sub`. The subject is the provider's permanent id, never an e-mail address or a user name. Identities are never linked by e-mail.
+- **A role says what one may do, a grant what one may see.** `viewer`, `analyst`, `operator` and `admin` unlock functions. Data that is not public is unlocked per source by `source_grant`, to a person or to an institution, up to `restricted` or up to `internal`. Entities, relations, scenarios and dashboards belong to no source; for them each account has a ceiling, `app_user.data_class`. A new account has no grants and the ceiling `public`, so an invited person sees exactly what the public sees until an admin decides otherwise. An admin sees everything. An API token without the scope `read:restricted` sees public data, whoever owns it.
+- **No new dependency for login.** The two flows are written on `requests`. Google's ID token is not checked by signature: it reaches us directly from Google's token endpoint over TLS in exchange for a code and our client secret, and OpenID Connect Core 3.1.3.7 allows the TLS check to stand in for the signature in that case. Issuer, audience, expiry and nonce are checked. Both flows carry `state` (bound to the browser by a cookie, single use, ten minutes, kept in the table `login_state`) and PKCE.
+- **What is kept of a refused login**: the provider and the provider's id of the account, no name and no address. From GitHub only the id and the user name are read (scope `read:user`); the profile's address is not verified and is not kept.
+- **The return address** is built from the existing setting `SOCA_FM_SITE_URL`: `<site>/api/v1/auth/callback/<provider>`.
+- **Plan 17 is done in two parts.** Part 1 (threat model, schema, the library `soca_fm/auth/` with `Access`) needs only the database and is merged before plan 08 starts. Part 2 (endpoint tests, second factor, hardening, audit page, licences, personal data) follows plan 08.
+
+**Rules that follow for later plans.**
+- Plan 08 builds every query function that returns classed data with `Access` as a required argument, from the first endpoint; its `/auth/*` handlers only call `soca_fm/auth/`.
+- A second factor of our own (TOTP) is still required for `operator` and `admin` before any outside user gets such a role (plan 17 step 9).
+- Adding a provider is one implementation of the provider interface and one value in the `CHECK` on `user_identity.provider`.
+- Jobs, models and the command line pass `Access.system()`, explicitly; no query function has a default for `access`.
+- `store.read.read_series` and `resolution_for` take `access` (changing D-032, which left the check to the caller): a series the caller may not see gives no rows, as an unknown id does. The check is on the series' row in the registry, so it holds for the lake too. `store` types it against a protocol of its own and imports nothing from `auth`.
+- Whoever adds a table that holds accounts, secrets or grants adds it to `store/grants.py` `PRIVATE`.
+
 
 ## D-034: The API: what the first version of `/api/v1` is and where it differs from plan 08 (2026-12-20)
 
@@ -495,8 +519,8 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 **Decision.**
 
 - **Built now:** `health`, `ready`, `sources`, `quantities`, `entities` (list, one, `related`), `series` (list, one, `by-key`, `data`), `data/query`, `latest`. **Not yet:** events, alerts, forecasts, scenarios, layers, tiles, dashboards (their plans add them), `/ops/*` and `/auth/*` (need plan 17), step D (the old pages; needs Caddy on sentinel and a filled database) and step F.
-- **Who asks.** Every query function of `store/queries` that returns classed rows takes the caller's `Access` and puts `access.clause(...)` into its WHERE; the store names only that one method (`store/queries/access.py`, a protocol), so it still imports nothing from above. The real `Access` is `soca_fm.auth.Access` (plan 17). Until that package is on main, `api/access.py` holds a stand-in with the same names in which everybody is anonymous; it uses the real one as soon as it can be imported and is then to be deleted.
-- **Values are read only for ids the caller may see.** `read_series` (D-032) checks nothing; the handlers first ask `queries.registry.visible_series(conn, access, ids)` and answer 404 when it gives fewer series than were asked for, for one id and for a `data/query` of many alike.
+- **Who asks.** Every query function of `store/queries` that returns classed rows takes the caller's `Access` and puts `access.clause(...)` into its WHERE; the store names only that one method (`store/queries/access.py`, a protocol), so it still imports nothing from above. `Access` is `soca_fm.auth.Access` (plan 17, D-033); `api/access.py` is the one place where the API imports it. The `/auth` endpoints are not in yet, so a caller is anonymous or shows an API token.
+- **Values are read only for ids the caller may see.** `read_series` takes the caller's `Access` and gives no rows for a series the caller may not see (D-033), which looks like an empty range. So the handlers first ask `queries.registry.visible_series(conn, access, ids)` and answer 404 when it gives fewer series than were asked for, for one id and for a `data/query` of many alike.
 - **A source is listed** when the caller may see the source itself or at least one of its series. Attribution is taken from the sources of the rows an answer was made from (`queries.system.source_credits`), without a second access check: it credits only what the caller was already given.
 - **Answers are not passed through their Pydantic models.** The models make the OpenAPI document; handlers serialise the store's rows directly with `orjson` and the tests hold every answer against its model with unknown fields forbidden. Validating a large answer a second time would cost more than making it.
 - **The cache** keeps the serialised body, gzip-compressed from 1 kB, with a weak ETag; the key is path, sorted query, `access.cache_key` and what the handler adds (language, a hash of a POST body). Times to live as in the plan; additionally one entity and one series (they carry latest values) 15 s. `Cache-Control` is `public` for anonymous callers and `private` for everybody else, with the time the entry has left. Limits: 5000 entries and 256 MB per worker; one answer above an eighth of that is not kept.

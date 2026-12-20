@@ -20,7 +20,26 @@ Nothing was deployed and nothing on sentinel or atena was touched.
 - `docs/API.md` (conventions and examples), `docs/openapi.json` (generated; a test keeps it current).
 - `tests/test_api.py` and `tests/fixtures/twin_small.sql`: 3 sources, 10 entities, 30 series, 2 days of invented data.
 - `pyproject.toml`: the extra `api` (`fastapi`, `uvicorn`, `orjson`, `python-multipart`, `httpx` for the tests). CI installs it and runs the API tests in the `database` job.
+- Who asks is `soca_fm.auth.Access` (plan 17 part 1, merged before this): `read_series` is called with it.
 - Decisions: `docs/DECISIONS.md` D-034.
+## 2026-12-20: Plan 17 part 1, login and access (code only; nothing is deployed)
+
+Nothing was done on sentinel or atena. Tested against a throw-away database container on the development machine.
+
+### To deploy (after the pull; before or with plan 08)
+
+1. `alembic upgrade head` (revision 0009). It drops the unused column `app_user.oidc_sub` and adds five tables.
+2. The steps of DEPLOYMENT.md §3.10: the two OAuth clients, then `python -m soca_fm.auth bootstrap-admin --github <user name>`.
+
+### In the repository
+
+- `src/soca_fm/auth/`: `Access` (who may see what, as an SQL condition), login with Google or GitHub by invitation, sessions, API tokens, accounts and grants, the audit write, `python -m soca_fm.auth`.
+- `migrations/versions/0009_login.py`; the new tables are private to the read-only role (`store/grants.py`).
+- `docs/THREAT-MODEL.md` (plan 17 A). D-033. Plan 17 is in two parts; plan 08 depends on part 1.
+- Settings `SOCA_FM_GOOGLE_CLIENT_ID/SECRET`, `SOCA_FM_GITHUB_CLIENT_ID/SECRET` in `configs/secrets.env.example`.
+- `store/read.py`: `read_series` and `resolution_for` take a required `access`; a series the caller may not see gives no rows.
+- No new dependency.
+
 ## 2026-12-20: Plan 07, the lake (code only; nothing is built on the live machine yet)
 
 Nothing was deployed: the live checkout on sentinel was fetched into, not switched or pulled; the database `twin` and `data\` were not written to.

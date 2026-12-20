@@ -22,8 +22,8 @@ latter is committed as `docs/openapi.json`, so a change of the interface shows i
 
 ## Who may see what
 
-Without logging in a caller sees public data. Logging in and API tokens come with plan 17; until then every caller
-is anonymous. Something the caller may not see answers exactly like something that does not exist: `404`. Lists
+Without logging in a caller sees public data. A script shows an API token (`Authorization: Bearer <token>`) and
+sees what its owner has been granted. The endpoints for logging in from a browser (`/auth/*`) are not in yet. Something the caller may not see answers exactly like something that does not exist: `404`. Lists
 simply leave it out.
 
 ## Endpoints

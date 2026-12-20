@@ -59,11 +59,15 @@ def _read(
     if len(visible) != len(set(ids)):
         raise not_found("series")
     last = hi - _US  # the store reads start <= ts <= end; here the end is exclusive
-    used = read.resolution_for(ids, lo, last, max_points, conn=db.conn) if resolution == "auto" else resolution
+    used = (
+        read.resolution_for(ids, lo, last, max_points, access=access, conn=db.conn)
+        if resolution == "auto"
+        else resolution
+    )
     used = None if used == "raw" else used
     if used is None and sum(_expected_rows(r, lo, hi) for r in visible) > MAX_ROWS:
         raise Problem(422, f"More than {MAX_ROWS} values: ask for a shorter range or for resolution 1h or 1d.")
-    frame = read.read_series(ids, lo, last, resolution=used, conn=db.conn)
+    frame = read.read_series(ids, lo, last, access=access, resolution=used, conn=db.conn)
     return visible, frame, used or "raw"
 
 

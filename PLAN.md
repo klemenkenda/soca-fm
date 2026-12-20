@@ -124,7 +124,7 @@ Each row names the plan that closes it.
 | 20 s page loads, hourly 15 GB rebuilds, public operational detail | [03](plan/03-quick-wins.md) |
 | No database, no registry, no common series identity, no entity identity | [04](plan/04-database.md), [05](plan/05-registry.md), [06](plan/06-loader-and-backfill.md) |
 | Fifty connector dialects; machine-time stamps; opposite duplicate rules | [09](plan/09-connector-contract.md) |
-| No documented API, no versions, no authentication | [08](plan/08-api.md), [17](plan/17-security-governance.md) |
+| No documented API, no versions, no authentication | [17](plan/17-security-governance.md) part 1, [08](plan/08-api.md), then 17 part 2 |
 
 ### 4.2 Twin functions
 
@@ -208,7 +208,8 @@ flowchart LR
   p14["⚪ <b>14</b> Scenarios<br/><i>phase 4</i>"]:::todo
   p15["⚪ <b>15</b> Web application<br/><i>phase 5</i>"]:::todo
   p16["⚪ <b>16</b> Dashboards<br/><i>phase 5</i>"]:::todo
-  p17["⚪ <b>17</b> Security and governance<br/><i>phase 5</i>"]:::todo
+  p17a["🟠 <b>17</b> part 1: login, sessions,<br/>tokens, access classes<br/><i>before 08</i>"]:::doing
+  p17["⚪ <b>17</b> part 2: security<br/>and governance<br/><i>phase 5</i>"]:::todo
   p18["⚪ <b>18</b> Deployment target<br/><i>host decided in phase 0, move in phase 5</i>"]:::todo
 
   p01 --> p02
@@ -218,6 +219,7 @@ flowchart LR
   p05 --> p07 --> ready
   p02 --> p09 --> ready
   ready --> p08
+  p04 --> p17a --> p08
   ready --> p10 --> p11
   ready --> p12 --> p11
   ready --> p13
@@ -231,6 +233,7 @@ flowchart LR
 
 - A solid arrow is a dependency; a dotted line joins plans that run side by side.
 - **09** can be done at any time after 02; the plans after it need its contract only for the connectors they touch.
+- **17** is done in two parts (D-033): part 1 is a library that needs only the database and is merged before 08 starts; part 2 follows 08.
 - **18**: the host is decided in phase 0 and moved to in phase 5, with 17. **19** runs beside 13 and shares its data sets and scoring.
 
 ## 7. How to use the component plans

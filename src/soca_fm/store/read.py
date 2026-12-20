@@ -1,9 +1,9 @@
 """One function reads any series, whichever backend holds it (plan 07 step 6).
 
     from soca_fm.store.read import read_series, resolution_for
-    df = read_series([412, 90311], "2026-01-01", "2026-12-31")                    # series_id, ts, value
-    df = read_series([412], start, end, resolution=resolution_for([412], start, end, 2000))
-                                                                                  # ... and min, max, n
+    df = read_series([412, 90311], "2026-01-01", "2026-12-31", access=access)     # series_id, ts, value
+    how = resolution_for([412], start, end, 2000, access=access)
+    df = read_series([412], start, end, resolution=how, access=access)            # ... and min, max, n
 
 A series lives in exactly one backend, named by ``series.backend``:
 
@@ -20,7 +20,10 @@ Flags that mask (``flag.masks``) hide the value: the row stays with an empty val
 made without it. Buckets are whole: every bucket that ``start`` or ``end`` falls into is computed
 from all its rows. An id that the registry does not know gives no rows.
 
-Who may see a series is not decided here: the caller passes only ids it may show (plans 08, 17).
+``access`` says who is asking (``soca_fm.auth.Access``, plan 17) and has no default: a request
+passes its own, a job or a model passes ``Access.system()``. A series the caller may not see gives
+no rows, exactly as an id that does not exist. The check is made on the series' row in the
+registry before any backend is read, so it holds for the lake as for the database.
 """
 
 from __future__ import annotations
@@ -33,6 +36,7 @@ import pandas as pd
 import psycopg
 
 from . import db
+from .queries.access import Access
 
 # name -> (interval for SQL, width, the continuous aggregate of plan 06)
 RESOLUTIONS: dict[str, tuple[str, dt.timedelta, str]] = {
@@ -181,6 +185,7 @@ def read_series(
     start: When = None,
     end: When = None,
     *,
+    access: Access,
     resolution: str | None = None,
     mask_flags: bool = True,
     run_id: int | None = None,
@@ -188,6 +193,7 @@ def read_series(
 ) -> pd.DataFrame:
     """The values of some series, ``start <= ts <= end``. Columns: series_id, ts, value[, min, max, n].
 
+    ``access``: who is asking; series the caller may not see give no rows.
     ``resolution``: None for the rows as stored, ``"1h"`` or ``"1d"`` for buckets (UTC).
     ``mask_flags``: hide values whose flag masks. ``run_id``: for forecast series, this run instead
     of the latest. ``conn``: the caller's connection, else one from the pool."""
@@ -206,7 +212,7 @@ def read_series(
     with db.use(conn) as c:
         found = c.execute(
             "SELECT r.series_id, r.key, r.backend, s.name FROM series r JOIN source s USING (source_id) "
-            "WHERE r.series_id = ANY(%s)",
+            "WHERE r.series_id = ANY(%s) AND " + access.clause("r.access_class", "r.source_id"),
             [ids],
         ).fetchall()
         masked: list[int] | None = None
@@ -254,13 +260,15 @@ def resolution_for(
     end: When,
     max_points: int,
     *,
+    access: Access,
     conn: psycopg.Connection[Any] | None = None,
 ) -> str | None:
     """``choose_resolution`` for series of the registry: the spacing is the shortest of their
     periods; a series without a period counts with the mean distance of its values."""
     with db.use(conn) as c:
         rows = c.execute(
-            "SELECT period, first_ts, last_ts, n_obs FROM series WHERE series_id = ANY(%s)",
+            "SELECT period, first_ts, last_ts, n_obs FROM series r WHERE series_id = ANY(%s) AND "
+            + access.clause("r.access_class", "r.source_id"),
             [sorted({int(i) for i in series_ids})],
         ).fetchall()
     spacings = []
