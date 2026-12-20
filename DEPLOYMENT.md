@@ -41,6 +41,7 @@ laptop ── git push ──> GitHub ── git pull ──> sentinel ── ht
    | A source that stays running (a product with `mode="poll"`: `nap`, `traffic_nap`, `arso_live`) | `jobs restart <name>`, right after one of its polls, one job at a time |
    | `pyproject.toml` | Install the packages, see §3.6 |
 | `migrations/` | `alembic upgrade head` on sentinel, see §3.8. Never part of a start |
+| `src/soca_fm/store/loader.py`, `flags.py` | `jobs restart loader` (a file it was loading is rolled back and loaded again; the notices wait meanwhile) |
 | `src/soca_fm/registry/`, `semantics.csv` | Nothing: the job `registry` sees that the rules changed and writes what differs, within 30 minutes (§3.8) |
 | `deploy/compose*.yml` | `python -m soca_fm.store.admin compose up -d` (recreates the container; the data stays in its volume) |
 
@@ -85,6 +86,7 @@ ssh klemen@sentinel.ijs.si
 | `configs\secrets.env` | All credentials; not in git |
 | `data\raw\<source>\` | Downloaded series and `series.jsonl` with their metadata |
 | `data\provenance\` | When and how each file was fetched |
+| `data\outbox\` | Notices for the loader: one small file per table written, until it is loaded (§3.8). `done\<day>\` keeps a week of loaded ones, `failed\` those of files that could not be loaded |
 | `data\jobs\` | Supervisor state, history and alerts |
 | `data\logs\` | One log per job, plus `supervisor.log` |
 | `data\dashboard\` | Website caches, TLS certificate (`tls\`), Let's Encrypt account (`acme\`) |
@@ -198,11 +200,40 @@ In `D:\Users\Klemen\soca-fm`, with `python` short for `.venv\Scripts\python.exe 
 | Start, stop, recreate the container | `python -m soca_fm.store.admin compose up -d` (also `… compose ps`, `… compose stop`, `… compose logs --tail 50`) |
 | Bring the schema up to date | `python -m alembic upgrade head` |
 | Open a prompt | `docker exec -it soca-fm-twin-db-1 psql -U postgres -d twin` |
-| Run the database tests | set `SOCA_FM_TEST_DATABASE_URL` from `configs\secrets.env`, then `python -m pytest tests/test_schema.py tests/test_store.py tests/test_registry.py` |
+| Run the database tests | set `SOCA_FM_TEST_DATABASE_URL` from `configs\secrets.env`, then `python -m pytest tests/test_schema.py tests/test_store.py tests/test_registry.py tests/test_loader.py` |
 | Bring the registry in line with the files | `python -m soca_fm.registry sync` (the job `registry` does this every 30 minutes; `--dry-run` rolls back, `--source X` limits the series, `--force` also writes sources whose file did not change) |
 | See what in the registry needs a person | `python -m soca_fm.registry review` |
+| See what the loader has done, what waits and what failed | `python -m soca_fm.store.loader status` |
+| Load the files of a source that are not in the database | `python -m soca_fm.store.loader backfill --source X` (may be stopped and started again) |
+| Compare the database with the files | `python -m soca_fm.store.loader verify --sample 200` (`--source X` for one source) |
+| Compare files and ledger now, make the counts exact | `python -m soca_fm.store.loader reconcile` (the job `loader_reconcile` does this every night) |
 
 **The registry** (plan 05, D-030) is the tables `source`, `quantity`, `entity_type`, `entity`, `entity_xref`, `series`. It is filled from the connectors' descriptions, `semantics.csv` and `data\raw\<source>\series.jsonl`, and from nothing else: to change what a series is, change the semantic table or the flat files in `src/soca_fm/registry/` (`overrides.csv` merges or splits stations), not the rows. A row edited by hand is overwritten by the next run unless it is locked (`python -m soca_fm.registry lock KEY`). A run never deletes. The job needs the right to create temporary tables, which `store.admin bootstrap` gives the application role; without it the job fails and says so.
+
+**The loader** (plan 06, D-031) brings the tables under `data\raw` into `obs`. Every table a connector saves leaves a notice in `data\outbox`; the job `loader` takes the notices oldest first, loads each file in one transaction together with its line in the ledger `ingest_file`, and then moves the notice to `outbox\done`. The connectors never touch the database: when it is down, or the loader is, the notices wait and everything is loaded afterwards. A file is known by its path and the SHA-256 of its content, so loading it again changes nothing. The job reports a `heartbeat` while the database answers; ten minutes without one is the critical problem "loader: no new data". Sources of the lake (plan 07) are not loaded.
+
+- **A file that cannot be loaded** (not a table, damaged) is logged as an error, gets a ledger line with `status = 'failed'` and the reason, and its notice goes to `outbox\failed`; the others go on. `loader status` lists the last twenty. The nightly `loader_reconcile` tries such a file again.
+- **`loader_reconcile`** (every night) compares the files of every source that is being loaded with the ledger, loads what is missing or has changed, and makes `series.first_ts`, `last_ts` and `n_obs` exact (during the day they may lag by an hour; `series_latest` is always exact). More than ten files that no notice announced make it end with an error: then the notices are being lost, look at `data\logs\loader.log` and at who writes into `data\outbox`.
+- **A source is loaded from its first `backfill` on.** Before that, `loader_reconcile` leaves it alone, so the night never starts a load of 200 million rows by itself.
+- **Values of quality flags** are in `src/soca_fm/store/flags.py`. A remark without a rule is stored as `other` and named in the loader's log line ("flags without a rule").
+
+**Moving the history into the database** (plan 06 D, not yet done). Order matters: compression before the backfill would make it many times slower.
+
+```powershell
+python -m soca_fm.store.maintenance size
+# small live sources first; one command may name several sources
+python -m soca_fm.store.loader backfill --source arso_live --source nap --source traffic --source plants_live --source radioaktivnost --source sos112 --source goriva
+python -m soca_fm.store.loader verify --sample 200            # must report 0 differences
+# then the larger ones, outside working hours; read the rows/s of the log before starting arso_meteo
+python -m soca_fm.store.loader backfill --source arso_hydro
+python -m soca_fm.store.loader backfill --source arso_meteo --workers 4
+# when everything is in and verified, as the owner of the tables:
+python -m soca_fm.store.maintenance compress                  # the policy (45 days), then the old chunks one by one
+python -m soca_fm.store.maintenance aggregates                # history of obs_1h and obs_1d, a year at a time
+python -m soca_fm.store.maintenance size
+```
+
+A backfill takes more than an ssh session lives: start it as a one-off job of the scheduler or from the owner's own session, never as a loop by hand. It stops by itself when the data disk has less than 100 GB free (`--min-free-gb`). `--workers` writes one large table through several connections, split by series; with it a crash can leave part of a file loaded without a ledger line, and the next run loads that file again (nothing is counted twice).
 
 **Setting it up from nothing** (done on 2026-12-20):
 
@@ -334,6 +365,7 @@ Credentials are only in `configs/secrets.env` on sentinel, with the small subset
 | `SOCA_FM_TILE_CACHE_MB` | Size limit of the map tile cache, default 4000 |
 | `SOCA_FM_SSH` | ssh program to use |
 | `SOCA_FM_NO_COMPACT` | Set on atena: keeps single polls |
+| `SOCA_FM_NO_OUTBOX` | Set on atena, and on any machine without a loader (a laptop): no notices are written to `data/outbox`, where nothing would take them away |
 
 All of them are read by `soca_fm.config`: the environment first, then `configs/secrets.env`. Every name is listed in `configs/secrets.env.example`. `SOCA_FM_DATA_DIR` works only as an environment variable. The code holds no address, login or path of its own; a test (`tests/test_repo_rules.py`) keeps it so.
 
@@ -351,6 +383,8 @@ $f='D:\Users\Klemen\soca-fm\configs\secrets.env'; $v=Read-Host 'NAME'
 | Website does not answer | `jobs status`; `jobs restart dashboard`; then read `data\logs\dashboard.log` |
 | `supervisor SILENT` | It should return within 5 minutes. Otherwise run `Start-ScheduledTask 'SOCA-FM supervisor'` and read `data\logs\supervisor.log` |
 | Alert "The database does not answer" | `python -m soca_fm.store.admin compose ps`. No answer from Docker: start Docker Desktop in the owner's session (§3.8). Container stopped: `… compose up -d`, then `… compose logs --tail 50`. Collection is not affected |
+| Alert "loader: no new data in 1 of 1 feeds" | The loader has not reached the database for ten minutes. With the database alert open too: see above, the notices wait in `data\outbox` and are loaded afterwards. Alone: `jobs status`, `data\logs\loader.log`, `jobs restart loader` |
+| The loader logs "… not loaded" | One file could not be read: `python -m soca_fm.store.loader status` shows it with the reason. Fix or replace the file; the night's `loader_reconcile` tries again |
 | One source fails | Read `data\logs\<job>.log`. Failed runs repeat after 5, 15 and then 60 minutes |
 | ARSO does not answer | Usually nothing: requests go through atena. ARSO blocks frequent callers, so do not raise the rates in `ingest/_arso_net.py`. After an outage, `scripts\sentinel\resume_arso.ps1` skips the wait |
 | A download stops on a quota (Copernicus, Open-Meteo) | Nothing: it retries after 1 to 72 hours |

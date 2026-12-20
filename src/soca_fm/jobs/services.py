@@ -41,6 +41,11 @@ SYSTEM = [
             timeout=60, late=240),
     Service("registry", "soca_fm.registry sync", 30, title="Registry of series and stations", group="system",
             timeout=30, late=240),
+    # the loader (plan 06): raw tables into the database. It reports a "heartbeat" while the database answers
+    Service("loader", "soca_fm.store.loader run", 1, kind="loop", title="Loader: new files into the database",
+            critical=True, group="system", feeds={"heartbeat": 10}),
+    Service("loader_reconcile", "soca_fm.store.loader reconcile", 1440, title="Loader: files against the ledger, exact counts",
+            group="system", timeout=600, late=2880),
     Service("backup", "soca_fm.jobs.backup", 1440, title="Backup of data and settings", group="system",
             timeout=600, late=2880),
 ]
