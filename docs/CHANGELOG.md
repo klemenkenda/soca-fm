@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 09, the cases left by the second pass (code only; nothing restarted)
+
+- The owner decided the eight cases (`plan/09-connector-contract.md`, part D): five accepted as exceptions, two done here, one (`arso_meteo` retries) waits for its archive download.
+- `traffic`: the counters' poller describes its series from the feed at each poll (station, road, lane, direction, speed limit, position converted from the old national grid). If the description fails, the values are stored all the same. Takes effect at the next restart of `traffic_nap` on each machine.
+- `ecmwf_opendata`: a run that is still not in the bucket 7 days after its day is marked empty and not asked again; until then it is asked at every run, as before. The first scheduled run after this is deployed asks once more for every old missing run and marks them.
+- `geo.grid_to_wgs84` moved from the dashboard to the connectors' geography helpers; the dashboard uses it from there.
+
 ## 2026-12-20: Plan 21 written: anomaly detection (documentation only)
 
 Nothing was changed on the machines and no code was written.

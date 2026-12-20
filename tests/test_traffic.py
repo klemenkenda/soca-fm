@@ -108,3 +108,32 @@ def test_backup_in_either_layout_is_one_feed():
     assert B.choose(old + new, ours, t + 45 * 60) == [new[1], new[2]]              # both there: the poll, once
     ours_old = [f"traffic/nap_20261219T{x}.parquet" for x in ("0800", "0815", "0830", "1100", "1115")]
     assert B.choose(new, ours_old, t + 45 * 60) == [new[1], new[2]]
+
+
+def test_the_counters_are_described_from_the_feed(raw):
+    """Each poll's answer says where a counter is; the position comes in the old national grid."""
+    full = {"features": [{"geometry": {"type": "Point", "coordinates": [467134.0, 102722.0]}, "properties": {
+        "id": "1001-11", "stevci_lokacija": "1001", "stevci_lokacijaOpis": "R Zadobrova(MB-LJsev)",
+        "stevci_cestaOpis": "AC-A1", "stevci_odsek": "0146", "stevci_stacionaza": "678", "stevci_smerOpis": "MB-LJsev",
+        "stevci_pasOpis": "(v)", "stevci_regija": "ACB Ljubljana", "stevci_geoX": "467134", "stevci_geoY": "102722",
+        "stevci_vmax": "100", "stevci_datum": "19/12/2026", "stevci_ura": "11:20:00", "stevci_stev": "168",
+        "stevci_hit": "91", "stevci_gap": "22,2", "stevci_occ": "14", "stevci_stat": "1"}}]}
+    assert poller("2026-12-19 10:22:07", full).run(once=True) == {"nap": 4}
+    recs = {r["series_id"]: r for r in map(json.loads, (raw / "series.jsonl").read_text(encoding="utf-8").splitlines())}
+    assert sorted(recs) == [f"nap:counter:1001-11:{v}" for v in ("gap_s", "occupancy_x10", "speed_kmh", "veh_per_h")]
+    r = recs["nap:counter:1001-11:speed_kmh"]
+    assert (r["station_id"], r["station_name"], r["variable"], r["unit"], r["period"]) == (
+        "counter-1001", "R Zadobrova(MB-LJsev)", "speed_kmh", "km/h", "5 minutes")
+    assert abs(r["lat"] - 46.071) < 0.01 and abs(r["lon"] - 14.575) < 0.01 and "3912" in r["coord_source"]
+    assert (r["road"], r["direction"], r["lane"], r["lane_id"], r["vmax_kmh"]) == ("AC-A1", "MB-LJsev", "(v)", "1001-11", 100)
+
+
+def test_an_answer_that_cannot_be_described_is_still_stored(raw, monkeypatch):
+    monkeypatch.setattr(T, "counters_meta", lambda gj: 1 / 0)
+    assert poller("2026-12-19 10:22:07", answer()).run(once=True) == {"nap": 2}
+    assert list((raw / "_polls" / "20261219").glob("nap_*.parquet"))
+
+
+def test_a_counter_without_a_position_is_described_without_one(raw):
+    assert [(m.series_id, m.lat, m.station_id) for m in T.counters_meta(answer())] == [
+        ("nap:counter:7:veh_per_h", None, "counter-7"), ("nap:counter:7:speed_kmh", None, "counter-7")]
