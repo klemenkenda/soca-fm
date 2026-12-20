@@ -2,7 +2,7 @@
 
 **Phase 1.** Depends on 05. Independent of 06 and can run beside it.
 
-**State, 2026-12-20:** written; the acceptance checks passed on sentinel against the real files, with the registry in a test schema and the lake in a scratch folder (both removed afterwards). Not deployed: the live database has no registry yet. Where the code differs from the steps below is said in *italics* and in `docs/DECISIONS.md` D-032.
+**State, 2026-12-20:** done. The acceptance checks passed on sentinel against the real files, first with the registry in a test schema and the lake in a scratch folder (both removed afterwards), then after the deployment against the live registry and `data\lake`. Where the code differs from the steps below is said in *italics* and in `docs/DECISIONS.md` D-032.
 
 **Suggested model:** Sonnet. The work is well specified and mostly mechanical; give the one-read-function design (step 6) to Opus if Sonnet's first version leaks backend details into callers.
 
@@ -68,7 +68,7 @@ Measured on sentinel on 2026-12-20 from a separate worktree: the real `data\raw`
 - [x] Row counts per source equal the deduplicated bronze counts (DuckDB `count(*)` over bronze with the same `QUALIFY`). *(`lake verify` stages the files again and counts the distinct (series, time) pairs on its own; equal for all twelve, table below. `copernicus_cds` holds 280.6 M duplicate rows in overlapping files; `nasa_power` is stored twice; of `open_meteo` 15.9 M rows are the "previous runs" series of the backend `forecast` or have no value.)*
 - [x] `read_series` returns identical frames for a `db` series and for the same data loaded as a lake fixture (backend-independence test). *(`tests/test_lake.py::test_read_series_is_the_same_from_the_database_and_from_the_lake`: 20 combinations of range, resolution and masking, compared exactly; runs in CI's database job.)*
 - [x] `data/lake` total size recorded; expected well under the 19.5 GB of the old store for the same sources (integer ids instead of strings). *(4.83 GB for 729.4 M rows of 37,350 series.)*
-- [ ] Definition of done (plan 00 §5), the part that needs the deployment: the job `lake` has built the sources against the live registry, `jobs status` ok on both machines. *(After the trial `jobs status` on sentinel showed every service ok; the checkout there was not touched.)*
+- [x] Definition of done (plan 00 §5), the part that needs the deployment: the job `lake` has built the sources against the live registry, `jobs status` ok on both machines. *(Checked 2026-12-20 after the deployment. The job built all twelve sources in its first run, 15:55–16:03, about 7 minutes: 729,389,766 rows of 37,350 series, the same count per source as in the trial; the registry holds 37,392 series of backend `lake`, the 42 without rows have no statistics. `lake verify` on the live lake: equal for all twelve. The ERA5-Land series read through the live registry: one year 0.021 s warm, all 77 years 0.14 s. `jobs status`: every service ok on sentinel (the job `lake` among them; the one warning is the Open-Meteo previous-runs download, which is older than this plan) and on atena, which has no part in the lake and whose checkout is still at the merge of plan 04.)*
 
 | Source | Files | Rows in the files | Rows in the lake | Series | Parts | MB | Build, s |
 |---|---:|---:|---:|---:|---:|---:|---:|
