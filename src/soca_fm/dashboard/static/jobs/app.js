@@ -199,6 +199,13 @@ function solved(d) {
 
 function render() {
   if (!data) return;
+  if (data.restricted) {
+    document.querySelectorAll("main.jobs > section").forEach((s, i) => { s.hidden = i > 0; });
+    $("#problems").replaceChildren(el("div", "problem warning", el("b", "", "This page is for operators"),
+      "Open /ops-login?token=… once with the operators' token; this browser then stays signed in for 30 days."));
+    $("#updated").textContent = data.age_s != null && data.age_s < 180 ? "scheduler running" : "scheduler stopped";
+    return;
+  }
   if (!data.services) { $("#problems").replaceChildren(el("div", "problem critical", el("b", "", "The scheduler has not run yet"))); return; }
   for (const f of [problems, tiles, feeds, live, downloads, backup, solved]) f(data);
   $("#updated").textContent = data.age_s < 180 ? "live" : "scheduler stopped";

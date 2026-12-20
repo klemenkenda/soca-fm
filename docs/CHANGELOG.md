@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 03 step 6 finished (in effect after the next deployment)
+
+- Until then visitors without the operators' token could read log lines, process numbers and error texts in the download plan of `/api/status` and `/api/progress`, and everything in `/api/jobs` and `/api/alerts`. Now: the plan without those, the number and worst level of alerts, and only whether the scheduler is alive (atena's watchdog needs that).
+- HTTP redirects to HTTPS, except for certificate challenges and the machine itself; `Strict-Transport-Security`, `Referrer-Policy`.
+- `/api/rescan` only by POST; `/ops-login?token=` leaves the operators' cookie (opening the first page with `?token=` never did); the CSV export stops at 200,000 rows.
+- On sentinel, in effect at once: the owner's VPN range added to `SOCA_FM_OPS_NETWORKS`. Checked: the job log answers 200 from the VPN and 403 from atena.
+
 ## 2026-12-19 and 20: Phase 0 (plans 01, 02, 03)
 
 Live collection ran throughout. No machine was rebooted.
