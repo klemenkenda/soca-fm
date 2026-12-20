@@ -4,6 +4,16 @@
 
 **Suggested model:** **Fable** for the design work in this plan: the specification of each scenario type, what it may claim, and the validation against past events. These are the places where a plausible-looking but wrong design does real harm. Opus for implementing the worker and the four types once specified. Sonnet for the API endpoints, result tables and export.
 
+## State (2026-12-20)
+
+No code. The design work is begun in `docs/SCENARIOS.md` (D-044), a draft that waits for the owner's review:
+
+- Fixed there: the four kinds of claim, what every result carries, the indicator list, the limits and their wording, how a type is validated.
+- Provisional there: the specifications of types 1 and 2 (they suppose things about layers plan 12 has not imported). Their validation protocols are fixed, with measures stated before any run.
+- Not written: type 3 (its rules are `docs/DEPENDENCY-MODEL.md`, also under review) and type 4 (needs plan 13).
+
+Where `docs/SCENARIOS.md` differs from the steps below, the document holds. The differences: indicators are renamed away from "affected" and "isolated", `load_unserved_mw` is dropped, each indicator says whether its rows may be added up, and both cascade answers (with and without assumed links) are always computed.
+
 ## Goal
 
 A user states assumptions ("the Sava reaches its 100-year flood extent", "this bridge is closed", "this substation is out for 12 hours", "it rains twice the forecast amount"), the system computes consequences with the models it has, and stores assumptions, method, results and limits together, so that two scenarios can be compared and any result can be explained.

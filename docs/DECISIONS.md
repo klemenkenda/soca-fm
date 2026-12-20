@@ -662,3 +662,26 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 **Found on the way.** `docs/openapi.json` had references that pointed at nothing (the GeoJSON answers of `/entities` and `/events`), which stopped the generator. They are written out in place now, and a test refuses such a reference.
 
 **Not decided here.** Where and how the built application is served before plan 18 (the old site could hand out `web/dist` under a path of its own).
+
+## D-043: The dependency model: effects, not failures; assumed supply areas as ranges (2026-12-20, draft, not yet reviewed by the owner)
+
+**Context.** Plan 12 part D asks for `docs/DEPENDENCY-MODEL.md` before any code. Public data say where substations are, not whom they feed.
+
+**Decision** (the document has the reasons).
+
+- **Three labels, as planned** (`declared`, `derived`, `assumed`); a conclusion has the label of its weakest link.
+- **The model says what is lost, not that something fails.** Effects are `cut_off`, `supply_lost`, `out_of_service` and `no_road_access`. `out_of_service` needs a known backup time that runs out; with unknown backup the chain stops at `supply_lost`. `cascade` returns these in place of one `fails_at`.
+- **A failed line or power plant has no effect of its own.** Effects start at a substation that is failed or has no line left.
+- **Assumed supply areas** are the nearest 110 kV substation inside the distribution company's territory, stored as entities of a new type `supply_area`. Figures on them are ranges: the part where the second nearest substation is almost as near counts as contested.
+- **No assumed links for water, gas, heat or telecommunications**, no megawatts, no probabilities, no default backup hours without a citation.
+- **Two answers always**: over declared and derived links only, and over all.
+
+## D-044: Scenarios: four kinds of claim, renamed indicators, validation stated in advance (2026-12-20, draft, not yet reviewed by the owner)
+
+**Context.** Plan 14 asks for the specification of each scenario type, what it may claim and its validation, before the worker is built. Plans 12 and 13, on which the types stand, are not started.
+
+**Decision** (`docs/SCENARIOS.md`).
+
+- **Written now** is what needs no data: the kinds of claim (`count`, `computed`, `could`, `statistical`) and the words each allows, the keys every result carries in `scenario_run.summary`, the indicator list, the limits in both languages. Types 1 and 2 are specified provisionally, types 3 and 4 not yet.
+- **Indicators say what was counted.** `people_affected` and its kin become `people_in_area`, `settlements_isolated` becomes `settlements_no_access`, `assets_failed_cascade` becomes `assets_affected`; `load_unserved_mw` is dropped. Each indicator says whether its rows may be added up.
+- **Validation is written before the run**: the flood of August 2023 for type 1 (footprint from Copernicus EMS, reference from 112 interventions and the damage assessment), a signed detour and the cut-off upper Meža valley of the same flood for type 2. Marks trigger a search for the cause; a type stays *experimental* until its file in `docs/validation/` is merged.
