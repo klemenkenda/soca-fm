@@ -427,6 +427,20 @@ def test_backfill_reconcile_and_verify(store, data, monkeypatch):
     assert st["waiting"] == 0 and {(x["status"], x["files"]) for x in st["ledger"]} == {("loaded", 4), ("superseded", 1)}
 
 
+def test_a_file_written_again_with_the_same_content_is_not_missing(store, data):
+    from soca_fm.store import loader
+
+    path = write("goriva", "prices", frame([("goriva:a:nmb95", 0, 1.5)]))
+    assert loader.backfill("goriva")["loaded"] == 1
+    t = path.stat().st_mtime + 3600
+    os.utime(path, (t, t))
+    assert len(loader.missing("goriva")[0]) == 1
+    res = loader.reconcile(min_free_gb=0)["sources"]["goriva"]
+    assert (res["missing"], res["loaded"], res["failed"]) == (1, 0, 0)
+    assert loader.missing("goriva") == ([], set())                # the ledger knows the new time
+    assert q(store, "SELECT status, rows_loaded FROM ingest_file") == [("loaded", 1)] and len(obs(store)) == 1
+
+
 def test_the_night_leaves_a_source_alone_until_its_history_is_loaded(store, data, monkeypatch):
     """The service loads new files of every source from the first day. That must not make the
     nightly reconcile load the history (arso_meteo: two hundred million rows) by itself."""

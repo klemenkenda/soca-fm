@@ -530,6 +530,11 @@ def load_file(
     with db.use(conn) as c, c.transaction():
         if c.execute(seen, [rel, res.sha256, list(_OK)]).fetchone():
             res.reason = "loaded before"
+            # written again with the same content: note its new time, or the night finds it "missing" for ever
+            c.execute(
+                "UPDATE ingest_file SET bytes = %s, mtime = %s WHERE path = %s AND sha256 = %s AND mtime IS DISTINCT FROM %s",
+                [st.st_size, mtime, rel, res.sha256, mtime],
+            )
             return res
         source_id = registry_sources.ensure(c, source)
         ids, new = series_ids(c, source, parsed.keys) if parsed.keys else ({}, 0)
