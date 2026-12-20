@@ -1,0 +1,666 @@
+"""The registry (plan 05): normalising metadata, which codes are one station, and the tables.
+
+``tests/fixtures/registry/raw`` holds some 200 records of ``series.jsonl`` as they were on sentinel
+on 2026-12-20, a few per source family (public providers only). The tests with ``db`` need a
+database (see conftest); the others need nothing.
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from soca_fm import registry, semantics
+from soca_fm.registry import entities, normalise, quantities, series, sources
+from soca_fm.registry.normalise import Place
+
+RAW = Path(__file__).parent / "fixtures" / "registry" / "raw"
+
+
+@pytest.fixture(scope="module")
+def normals():
+    return registry.read(RAW, registry.folders(RAW))
+
+
+@pytest.fixture(scope="module")
+def by_key(normals):
+    return {n.key: n for recs in normals.values() for n in recs}
+
+
+@pytest.fixture(scope="module")
+def groups(normals):
+    places = entities.administrative() + [n.place for recs in normals.values() for n in recs if n.place]
+    return entities.clusters(places, entities.overrides())
+
+
+def cluster_of(groups, scheme, code):
+    return next(c for c in groups if (scheme, code) in {p.xref for p in c.members})
+
+
+# ------------------------------------------------------------------ normalise: small things
+def test_units_get_one_spelling_and_unknown_ones_are_kept():
+    assert normalise.unit("µg/m3") == ("ug/m3", True)
+    assert normalise.unit("°C") == normalise.unit("degrees_C") == normalise.unit("C") == ("Cel", True)
+    assert normalise.unit("°") == normalise.unit("deg") == normalise.unit("deg (from)") == ("deg", True)
+    assert normalise.unit("count") == ("{count}", True)
+    assert normalise.unit("1") == ("1", True)
+    assert normalise.unit("") == normalise.unit(None) == (None, True)
+    assert normalise.unit("furlongs") == ("furlongs", False)
+
+
+def test_names_fold_case_diacritics_and_endings():
+    assert normalise.norm_name("LJ Bežigrad") == "lj bezigrad"
+    assert normalise.norm_name("CERKLJE - LETALIŠČE") == normalise.norm_name("Cerklje - letališče")
+    assert normalise.norm_name("Sava - reka") == "sava"
+    assert normalise.norm_name("Koper Kapitanija") != normalise.norm_name("Koper")
+
+
+def test_positions_are_numbers_inside_slovenia_or_refused():
+    assert normalise.position("arso_live", {"lat": "46.0655449", "lon": "14.5127203"})[:3] == (
+        46.0655449,
+        14.5127203,
+        "exact",
+    )
+    assert normalise.position("arso_hydro", {"lat": float("nan"), "lon": float("nan")}) == (None, None, "unknown", None)
+    lat, lon, quality, problem = normalise.position("goriva", {"lat": 1e-15, "lon": -1e-15})
+    assert (lat, lon, quality) == (None, None, "unknown") and "outside Slovenia" in problem
+    assert normalise.position("gie", {"lat": 52.1, "lon": 5.3})[3] is None  # sources with foreign points
+    q = lambda how: normalise.position("x", {"lat": 46, "lon": 14.5, "coord_source": how})[2]  # noqa: E731
+    assert (q("approximate (settlement)"), q("approximate (centre of the area)"), q("inspire"), q(None)) == (
+        "settlement",
+        "approximate",
+        "exact",
+        "exact",
+    )
+
+
+def test_a_record_with_nan_can_be_stored_as_json():
+    raw = normalise.normalise("arso_hydro", {"series_id": "a:b", "lat": float("nan"), "variable": "x"}).meta["raw"]
+    assert raw["lat"] is None and json.loads(json.dumps(raw, allow_nan=False)) == raw
+
+
+# ------------------------------------------------------------------ normalise: one record per source family
+FIELDS = ("quantity_code", "unit", "statistic", "period", "time_label", "time_source", "kind", "official", "backend")
+EXPECTED = {
+    # the sea gauge: sea level and sea temperature under the old column names and the new ones
+    "arso:hydro:surface:9350:gladina_morja_[cm]:hourly": (
+        "sea_level",
+        "cm",
+        "instant",
+        "1 hour",
+        "instant",
+        "feed",
+        "measured",
+        True,
+        "db",
+    ),
+    "arso:hydro:surface:9350:water_level_cm:daily": (
+        "sea_level",
+        "cm",
+        "mean",
+        "1 day",
+        "local_day",
+        "feed",
+        "measured",
+        True,
+        "db",
+    ),
+    "arso:hydro:surface:3850:discharge_m3s:daily": (
+        "discharge",
+        "m3/s",
+        "mean",
+        "1 day",
+        "local_day",
+        "feed",
+        "measured",
+        True,
+        "db",
+    ),
+    "arso:hydro:surface:3850:discharge_m3s:live": (
+        "discharge",
+        "m3/s",
+        "instant",
+        None,
+        "instant",
+        "feed",
+        "measured",
+        True,
+        "db",
+    ),
+    "arso:aq:E403:pm10:1h": ("pm10", "ug/m3", "mean", "1 hour", "period_end", "feed", "measured", True, "db"),
+    "arso:aq:E403:pm10:1d_mean": ("pm10", "ug/m3", "mean", "1 day", "local_day", "feed", "measured", True, "db"),
+    "arso:meteo:daily:1895:tmax": (
+        "air_temperature",
+        "Cel",
+        "max",
+        "1 day",
+        "local_day",
+        "feed",
+        "measured",
+        True,
+        "db",
+    ),
+    "arso:meteo:halfhourly:1828:padavine": (
+        "precipitation",
+        "mm",
+        "sum",
+        None,
+        "instant",
+        "feed",
+        "measured",
+        True,
+        "db",
+    ),
+    "nap:weather_dars:101:relativeHumidity": (
+        "relative_humidity",
+        "%",
+        "instant",
+        None,
+        "instant",
+        "feed",
+        "measured",
+        True,
+        "db",
+    ),
+    "nap:fcd:71:travelTime": ("travel_time", "s", "instant", None, "instant", "feed", "measured", False, "db"),
+    "nap:ev:SI*EVT*P256P:total": (
+        "charging_points",
+        "{count}",
+        "instant",
+        None,
+        "instant",
+        "fetch",
+        "measured",
+        False,
+        "db",
+    ),
+    "dem:he_dravograd:discharge": ("discharge", "m3/s", "instant", None, "instant", "fetch", "measured", False, "db"),
+    "goriva:766:100": ("fuel_price", "EUR/L", "instant", "1 day", "local_day", "feed", "measured", False, "db"),
+    "eles:si:production_forecast": (
+        "electric_power",
+        "MW",
+        "mean",
+        "1 hour",
+        "period_start",
+        "feed",
+        "forecast",
+        False,
+        "db",
+    ),
+    "cds:era5land_ts:ljubljana:t2m": (
+        "air_temperature",
+        "K",
+        "instant",
+        "1 hour",
+        "instant",
+        "feed",
+        "model",
+        False,
+        "lake",
+    ),
+    "om:prevruns:ljubljana:temperature_2m_previous_day1": (
+        "air_temperature",
+        "Cel",
+        "instant",
+        "1 hour",
+        "instant",
+        "feed",
+        "forecast",
+        False,
+        "forecast",
+    ),
+    "cdse:s2_ndvi:SI031:ndvi:mean": (
+        "ndvi",
+        "1",
+        "mean",
+        "10 days",
+        "period_start",
+        "feed",
+        "satellite",
+        False,
+        "lake",
+    ),
+    "spin:obcina:ajdovscina:incidents": (
+        "emergency_incidents",
+        "{incidents}/d",
+        "count",
+        "1 day",
+        "local_day",
+        "feed",
+        "statistic",
+        False,
+        "db",
+    ),
+    "arso:potresi:event_count": (
+        "earthquakes",
+        "{events}",
+        "count",
+        "1 day",
+        "period_start",
+        "feed",
+        "measured",
+        True,
+        "db",
+    ),
+    "entsog:si:ITP-00042:entry": ("gas_flow", "kWh/d", "sum", "1 day", "period_start", "feed", "measured", False, "db"),
+    "radioaktivnost:50:DoseRate": ("dose_rate", "nSv/h", "instant", None, "instant", "feed", "measured", True, "db"),
+}
+
+
+@pytest.mark.parametrize("key", sorted(EXPECTED))
+def test_fixed_fields(by_key, key):
+    n = by_key[key]
+    assert tuple(getattr(n, f) for f in FIELDS) == EXPECTED[key]
+    assert not n.needs_review, n.review
+
+
+def test_hourly_groundwater_is_the_level_relative_to_the_surface(by_key):
+    """CURRENT_ARCHITECTURE 8.6: files written before the connector was corrected name it m a.s.l."""
+    hourly = [n for k, n in by_key.items() if k.endswith(":gw_level_m_asl:hourly")]
+    daily = [n for k, n in by_key.items() if k.endswith(":gw_level_m_asl:daily")]
+    assert hourly and daily
+    assert {(n.quantity_code, n.unit) for n in hourly} == {("groundwater_level_rel_surface", "cm")}
+    assert {(n.quantity_code, n.unit) for n in daily} == {("groundwater_level", "m")}
+    assert all(n.meta["valid_min"] < 0 for n in hourly)  # the range of the quantity it really is
+
+
+def test_what_is_flagged_for_review(by_key):
+    assert by_key["goriva:2320:KOEL"].review == ["position 1e-15, -1e-15 is outside Slovenia"]
+    assert by_key["goriva:2320:KOEL"].place.lat is None  # refused, not repaired
+    n = normalise.normalise(
+        "arso_live", {"series_id": "arso:obs:X:new_thing", "station_id": "X", "variable": "new_thing"}
+    )
+    assert n.needs_review and "no row in the semantic table" in n.review
+    n = normalise.normalise("eobs", {"series_id": "eobs:p:tg", "point_id": "p", "variable": "tg", "unit": "furlongs"})
+    assert not n.needs_review and n.unit == "Cel"  # the semantic table says what the stored unit is
+    dataset = by_key["published:gw_ljubljana"]  # describes a dataset: no values, nothing to review
+    assert (dataset.kind, dataset.needs_review, dataset.place) == ("metadata", False, None)
+    assert not any(n.needs_review for k, n in by_key.items() if k.startswith(("sistat:", "eurostat:")))
+
+
+def test_every_unit_is_in_the_vocabulary_or_flagged(by_key):
+    for n in by_key.values():
+        assert n.unit is None or n.unit in normalise.UNITS or n.needs_review, (n.key, n.unit)
+
+
+def test_places_use_the_providers_scheme_not_the_source(by_key):
+    live, archive = (
+        by_key["arso:hydro:surface:3850:discharge_m3s:live"],
+        by_key["arso:hydro:surface:3850:discharge_m3s:daily"],
+    )
+    assert live.source == "arso_live" and archive.source == "arso_hydro"
+    assert live.place.xref == archive.place.xref == ("arso_hydro", "3850")
+    assert by_key["arso:hydro:surface:9350:water_level_cm:daily"].place.kind == "sea"
+    assert by_key["nap:fcd:71:travelTime"].place.xref == ("nap_fcd", "71")
+    assert by_key["nap:events:SI:VehicleObstruction"].place.xref == ("iso3166", "SI")
+    assert by_key["cdse:s2_ndvi:SI031:ndvi:mean"].place.xref == ("nuts", "SI031")
+    assert by_key["spin:reco:celje:total:incidents"].place.type == "admin_unit"
+    assert (
+        by_key["cds:era5land_ts:ljubljana:t2m"].place.xref
+        == by_key["eobs:ljubljana:tg"].place.xref
+        == ("point", "ljubljana")
+    )
+    assert by_key["published:gw_ljubljana:ljbarje:g_12:gw_level_m_asl"].place.kind == "groundwater"
+
+
+def test_series_met_in_data_without_metadata():
+    n = normalise.from_key("ecmwf_opendata", "ecmwf:46.0_14.5:2t")
+    assert (n.quantity_code, n.unit, n.kind, n.backend) == ("air_temperature", "K", "forecast", "forecast")
+    assert n.place.xref == ("ecmwf_point", "46.0_14.5") and (n.place.lat, n.place.lon) == (46.0, 14.5)
+    assert n.needs_review and n.review[-1].startswith("registered from data")
+    n = normalise.from_key("traffic", "nap:counter:0209-11:veh_per_h")
+    assert n.place.xref == ("nap_counter", "0209") and n.quantity_code == "traffic_flow"
+    n = normalise.from_key("nap", "nap:something:never:seen")
+    assert n.needs_review and n.quantity_code is None
+
+
+# ------------------------------------------------------------------ entities: which codes are one thing
+def test_koper_tide_gauge_is_one_entity(groups):
+    c = cluster_of(groups, "arso_hydro", "9350")
+    assert [p.xref for p in c.members] == [("arso_hydro", "9350")] and c.head.kind == "sea"
+    # the weather station on the same pier is another kind of station, and another entity
+    assert cluster_of(groups, "arso_meteo", "2293") is not c
+
+
+def test_vida_buoy_is_arso_station_9400(groups):
+    c = cluster_of(groups, "nib_buoy", "vida")
+    assert {p.xref for p in c.members} == {("arso_hydro", "9400"), ("nib_buoy", "vida")}
+    assert c.origin == "arso_hydro:9400" and c.merged_from[0]["rule"] == "overrides.csv"
+
+
+def test_a_sava_gauge_is_one_entity_for_archive_and_live(groups, by_key):
+    c = cluster_of(groups, "arso_hydro", "3850")
+    assert len(c.members) == 1 and c.head.name == "Čatež I"
+    assert {n.source for n in by_key.values() if n.place and n.place.xref == ("arso_hydro", "3850")} == {
+        "arso_hydro",
+        "arso_live",
+    }
+
+
+def test_ljubljana_bezigrad_weather_station_is_one_entity(groups):
+    c = cluster_of(groups, "arso_meteo", "1895")
+    assert {p.xref for p in c.members} == {
+        ("arso_meteo", "1895"),  # the main station (daily values)
+        ("arso_meteo", "1828"),  # the automatic station at the same place
+        ("arso_live_meteo", "LJUBL-ANA_BEZIGRAD"),  # the live feed calls it "Ljubljana"
+    }
+    assert c.head.kind == "meteo" and c.head.scheme == "arso_meteo"
+
+
+def test_ljubljana_bezigrad_air_quality_station_is_one_entity(groups):
+    c = cluster_of(groups, "arso_aq", "E403")
+    assert {p.xref for p in c.members} == {("arso_aq", "E403"), ("eea_station", "SI0003A")}
+    assert c.origin == "arso_aq:E403" and c.head.kind == "air_quality"
+    assert c is not cluster_of(groups, "arso_meteo", "1895")  # same place, another kind of station
+
+
+def test_eea_stations_merge_by_distance_and_beyond_300_m_only_with_the_same_name(groups):
+    near = cluster_of(groups, "eea_station", "SI0071A")  # MS Cankarjeva, 381 m from ARSO's MS Cankarjeva
+    assert ("arso_aq", "E410") in {p.xref for p in near.members}
+    assert near.merged_from[0]["rule"].endswith("of the same name") and 300 < near.merged_from[0]["distance_m"] < 500
+    apart = cluster_of(groups, "eea_station", "SI0033A")  # Murska Sobota-Rakican, 418 m from "MS Rakičan"
+    assert [p.xref for p in apart.members] == [("eea_station", "SI0033A")]
+    assert len(cluster_of(groups, "eea_station", "SI0060A").members) == 1  # the old Kranj station, 668 m away
+    assert cluster_of(groups, "eea_station", "SI0035A").head.lat is None  # no position: nothing to match by
+
+
+def test_successive_stations_of_one_name_are_one_entity(groups):
+    c = cluster_of(groups, "arso_meteo", "1133")  # Postojna: three stations within 410 m over the years
+    assert {p.code for p in c.members} == {"1133", "1134", "2664"}
+
+
+def test_road_weather_stations_of_two_networks_are_never_merged(groups):
+    a, b = cluster_of(groups, "nap_weather_dars", "101"), cluster_of(groups, "nap_weather_drsi2", "101")
+    assert a is not b and len(a.members) == len(b.members) == 1
+    same_place = [
+        Place("monitoring_station", f"nap_weather_{n}", "7", "Kozina", "road_weather", 45.6, 13.9, "exact")
+        for n in ("dars", "drsi1")
+    ]
+    assert len(entities.clusters(same_place)) == 2
+
+
+def test_approximate_positions_do_not_merge_stations():
+    def at(code, quality):
+        return Place("monitoring_station", "arso_hydro", code, "Apače", "groundwater", 46.69, 15.89, quality)
+
+    assert len(entities.clusters([at("1", "settlement"), at("2", "settlement")])) == 2
+    assert len(entities.clusters([at("1", "exact"), at("2", "exact")])) == 1
+
+
+def test_overrides_split_and_merge():
+    live = Place("monitoring_station", "arso_live_meteo", "LJ", "Ljubljana", "meteo", 46.0655, 14.5124, "exact")
+    main = Place("monitoring_station", "arso_meteo", "1895", "Ljubljana Bežigrad", "meteo", 46.0655, 14.5124, "exact")
+    far = Place("monitoring_station", "arso_meteo", "9", "Somewhere else", "meteo", 46.5, 15.5, "exact")
+    assert len(entities.clusters([live, main, far])) == 2
+    split = entities.Override("arso_live_meteo", "LJ", "split", None)
+    assert len(entities.clusters([live, main, far], [split])) == 3
+    merge = entities.Override("arso_meteo", "9", "merge", ("arso_meteo", "1895"))
+    assert len(entities.clusters([live, main, far], [merge])) == 1
+
+
+def test_the_overrides_file_is_readable():
+    rows = entities.overrides()
+    assert entities.Override("nib_buoy", "vida", "merge", ("arso_hydro", "9400"), rows[0].note) in rows
+
+
+# ------------------------------------------------------------------ flat files
+def test_every_quantity_code_of_the_semantic_table_has_a_row():
+    listed = {r["code"]: r for r in quantities.read()}
+    assert set(quantities.codes()) <= set(listed)
+    assert len(listed) == len(quantities.read())  # no code twice
+    for r in listed.values():
+        assert r["name_en"] and r["unit"] in normalise.UNITS, r
+
+
+def test_every_semantic_row_with_a_quantity_has_a_code():
+    with semantics.TABLE.open(encoding="utf-8", newline="") as f:
+        missing = [(r["source"], r["variable"]) for r in csv.DictReader(f) if r["quantity"] and not r["quantity_code"]]
+    assert not missing
+
+
+def test_one_quantity_for_what_several_sources_measure():
+    table = semantics.rows()
+
+    def code(source, variable):
+        return semantics.lookup(source, {"series_id": "x", "variable": variable}, table)["quantity_code"]
+
+    assert code("arso_hydro", "water_temp_c") == code("arso_live", "water_temp_c") == code("atena", "water_temp_c")
+    assert code("arso_live", "t") == code("copernicus_cds", "t2m") == code("ecmwf_opendata", "2t") == "air_temperature"
+    assert code("arso_live", "pm2.5") == code("eea_aq", "PM2.5") == code("sensor_community", "pm25") == "pm2_5"
+
+
+def test_every_source_has_an_access_class_with_a_reason():
+    mods = sources.modules()
+    assert set(mods) <= set(sources.ACCESS), sorted(set(mods) - set(sources.ACCESS))
+    assert all(cls in ("public", "restricted", "internal") and why for cls, why in sources.ACCESS.values())
+    assert sources.access_class("sunseed") == sources.access_class("atena") == "internal"
+    for name, module in mods.items():  # public only with an open licence and nothing left to settle
+        if sources.access_class(name) == "public":
+            assert not (getattr(module, "PROVENANCE", {}) or {}).get("watch"), name
+        row = sources.describe(name, module)
+        assert row["title"] and row["domain"]
+
+
+def test_the_registry_runs_as_a_service_on_sentinel_only():
+    from soca_fm.jobs import services
+
+    s = next(s for s in services.SERVICES if s.name == "registry")
+    assert (s.args, s.every, s.group, s.kind) == ("soca_fm.registry sync", 30, "system", "every")
+    assert s in services.services("sentinel") and s not in services.services("atena")
+
+
+# ------------------------------------------------------------------ the tables
+def rows(conn, query, params=None):
+    return conn.execute(query, params).fetchall()
+
+
+def snapshot(conn):
+    """Every row of the registry with the transaction that wrote it."""
+    out = {}
+    for table, key in (
+        ("source", "name"),
+        ("quantity", "code"),
+        ("entity_type", "code"),
+        ("entity", "entity_id"),
+        ("series", "key"),
+    ):
+        out[table] = dict(rows(conn, f"SELECT {key}::text, xmin::text FROM {table}"))
+    out["entity_xref"] = dict(
+        rows(conn, "SELECT scheme || ':' || code, xmin::text || ':' || entity_id FROM entity_xref")
+    )
+    return out
+
+
+@pytest.fixture
+def synced(db):
+    res = registry.sync(RAW, conn=db)
+    db.commit()
+    return res
+
+
+def entity_of(conn, scheme, code):
+    return rows(conn, "SELECT entity_id FROM entity_xref WHERE scheme = %s AND code = %s", [scheme, code])[0][0]
+
+
+def test_sync_registers_every_key(db, synced, by_key):
+    assert sum(synced["series"].values()) == len(by_key)
+    assert {k for (k,) in rows(db, "SELECT key FROM series")} == set(by_key)
+    assert rows(db, "SELECT count(*) FROM series WHERE meta->'raw'->>'series_id' IS DISTINCT FROM key") == [(0,)]
+    unit_problem = rows(
+        db,
+        "SELECT key FROM series WHERE unit IS NOT NULL AND NOT unit = ANY(%s) AND NOT needs_review",
+        [sorted(normalise.UNITS)],
+    )
+    assert unit_problem == []
+    assert rows(
+        db,
+        "SELECT count(*) FROM series s JOIN source USING (source_id) WHERE name = 'arso_live' AND s.access_class <> 'public'",
+    ) == [(0,)]
+    assert rows(db, "SELECT count(*) FROM series WHERE first_ts IS NOT NULL OR n_obs IS NOT NULL") == [
+        (0,)
+    ]  # the loader's
+
+
+@pytest.mark.parametrize(
+    ("scheme", "code", "from_sources", "codes"),
+    [
+        ("arso_hydro", "9350", {"arso_hydro", "arso_live"}, {"arso_hydro:9350"}),
+        ("nib_buoy", "vida", {"arso_hydro", "arso_live", "nib_buoy"}, {"arso_hydro:9400", "nib_buoy:vida"}),
+        ("arso_hydro", "3850", {"arso_hydro", "arso_live"}, {"arso_hydro:3850"}),
+        (
+            "arso_meteo",
+            "1895",
+            {"arso_meteo", "arso_live"},
+            {"arso_meteo:1895", "arso_meteo:1828", "arso_live_meteo:LJUBL-ANA_BEZIGRAD"},
+        ),
+        ("arso_aq", "E403", {"arso_live", "eea_aq"}, {"arso_aq:E403", "eea_station:SI0003A"}),
+    ],
+)
+def test_a_station_is_one_entity_with_series_from_every_source(db, synced, scheme, code, from_sources, codes):
+    eid = entity_of(db, scheme, code)
+    assert {
+        f"{s}:{c}" for s, c in rows(db, "SELECT scheme, code FROM entity_xref WHERE entity_id = %s", [eid])
+    } == codes
+    got = rows(db, "SELECT DISTINCT name FROM series JOIN source USING (source_id) WHERE entity_id = %s", [eid])
+    assert {name for (name,) in got} == from_sources
+    (geom, quality, merged) = rows(
+        db, "SELECT ST_AsText(geom), geom_quality, attrs->'merged_from' FROM entity WHERE entity_id = %s", [eid]
+    )[0]
+    assert geom.startswith("POINT(") and quality == "exact" and (len(codes) == 1) == (merged is None)
+
+
+def test_sync_twice_changes_no_row(db, synced):
+    before = snapshot(db)
+    again = registry.sync(RAW, conn=db)
+    db.commit()
+    assert again.get("unchanged")  # nothing was even read
+    forced = registry.sync(RAW, conn=db, force=True)
+    db.commit()
+    assert not forced.get("unchanged") and sum(forced["series"].values()) == 0
+    assert forced["entities"]["created"] == forced["entities"]["updated"] == forced["entities"]["xrefs"] == 0
+    assert snapshot(db) == before
+
+
+def test_regions_and_the_country_exist_with_outlines(db, synced):
+    got = rows(
+        db,
+        "SELECT count(*), count(*) FILTER (WHERE GeometryType(geom) = 'MULTIPOLYGON'), count(parent_id) FROM entity WHERE type = 'statistical_region'",
+    )
+    assert got == [(12, 12, 12)]
+    assert rows(
+        db, "SELECT name FROM entity e JOIN entity_xref x USING (entity_id) WHERE scheme = 'iso3166' AND code = 'SI'"
+    ) == [("Slovenia",)]
+
+
+def test_a_locked_series_is_left_alone_and_unlocked_it_follows_the_files_again(db, synced):
+    from soca_fm.registry import cli
+
+    key = "arso:meteo:daily:1895:tmax"
+    db.execute("UPDATE series SET unit = 'K', needs_review = true WHERE key = %s", [key])
+    assert cli.lock(db, key) and not cli.lock(db, "no:such:key")
+    registry.sync(RAW, conn=db, force=True)
+    assert rows(db, "SELECT unit, needs_review FROM series WHERE key = %s", [key]) == [("K", True)]
+    assert cli.lock(db, key, locked=False)
+    registry.sync(RAW, conn=db, force=True)
+    assert rows(db, "SELECT unit, needs_review, meta ? 'locked' FROM series WHERE key = %s", [key]) == [
+        ("Cel", False, False)
+    ]
+
+
+def test_a_changed_file_updates_its_series_and_nothing_is_ever_deleted(db, synced, tmp_path):
+    raw = tmp_path / "raw"
+    shutil.copytree(RAW, raw)
+    registry.sync(raw, conn=db, force=True)
+    before = snapshot(db)
+    path = raw / "radioaktivnost" / "series.jsonl"
+    first, second = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    first["unit"], first["station_name"] = "furlongs", "Renamed"
+    path.write_text(json.dumps(first) + "\n", encoding="utf-8")  # one record changed, the other gone
+    res = registry.sync(raw, conn=db)
+    db.commit()
+    assert res["series"] == {"radioaktivnost": 1} and res["entities"]["updated"] == 1  # only the changed source
+    # the record is kept as written, but the semantic table says what the stored unit is
+    got = rows(db, "SELECT unit, needs_review, meta->'raw'->>'unit' FROM series WHERE key = %s", [first["series_id"]])
+    assert got == [("nSv/h", False, "furlongs")]
+    after = snapshot(db)
+    assert set(after["series"]) == set(before["series"]) and second["series_id"] in after["series"]
+    assert {t: sum(after[t][k] != v for k, v in before[t].items()) for t in after} == {
+        "source": 1,  # the new signature of radioaktivnost
+        "quantity": 0,
+        "entity_type": 0,
+        "entity": 1,
+        "series": 1,
+        "entity_xref": 0,
+    }
+    assert rows(db, "SELECT name FROM entity WHERE entity_id = %s", [entity_of(db, "radioaktivnost", "50")]) == [
+        ("Renamed",)
+    ]
+
+
+def test_a_split_in_overrides_undoes_a_merge_and_the_series_follow(db, synced, monkeypatch):
+    merged = entity_of(db, "arso_aq", "E403")
+    assert entity_of(db, "eea_station", "SI0003A") == merged
+    split = [*entities.overrides(), entities.Override("eea_station", "SI0003A", "split", None)]
+    monkeypatch.setattr(entities, "overrides", lambda path=None: split)
+    res = registry.sync(RAW, conn=db, force=True)
+    apart = entity_of(db, "eea_station", "SI0003A")
+    assert apart != merged == entity_of(db, "arso_aq", "E403") and res["entities"]["created"] == 1
+    by_source = dict(
+        rows(
+            db,
+            "SELECT name, min(entity_id) FROM series JOIN source USING (source_id) WHERE entity_id = ANY(%s) GROUP BY 1",
+            [[merged, apart]],
+        )
+    )
+    assert by_source == {"arso_live": merged, "eea_aq": apart}
+    assert rows(db, "SELECT attrs ? 'merged_from' FROM entity WHERE entity_id = %s", [merged]) == [(False,)]
+    # and back: the two become one again; the entity that is left empty stays and says where it went
+    monkeypatch.undo()
+    registry.sync(RAW, conn=db, force=True)
+    assert entity_of(db, "eea_station", "SI0003A") == merged
+    assert rows(db, "SELECT (attrs->>'merged_into')::bigint FROM entity WHERE entity_id = %s", [apart]) == [(merged,)]
+    assert rows(db, "SELECT count(*) FROM series WHERE entity_id = %s", [apart]) == [(0,)]
+
+
+def test_dry_run_keeps_nothing(db):
+    res = registry.sync(RAW, conn=db, dry_run=True)
+    assert res["dry_run"] and sum(res["series"].values()) > 150 and res["entities"]["created"] > 50
+    assert rows(
+        db, "SELECT (SELECT count(*) FROM series), (SELECT count(*) FROM entity), (SELECT count(*) FROM source)"
+    ) == [(0, 0, 0)]
+
+
+def test_ensure_registers_unknown_keys_once(db, synced):
+    keys = ["ecmwf:46.0_14.5:2t", "ecmwf:46.0_14.5:tp", "nap:counter:0209-11:veh_per_h", "arso:meteo:daily:1895:tmax"]
+    assert series.ensure(db, "ecmwf_opendata", keys[:2]) == 2
+    assert series.ensure(db, "traffic", keys[2:3]) == 1
+    assert series.ensure(db, "arso_meteo", keys[3:]) == 0 and series.ensure(db, "ecmwf_opendata", keys[:2]) == 0
+    got = rows(
+        db,
+        "SELECT key, needs_review, backend, entity_id IS NOT NULL, quantity_id IS NOT NULL FROM series WHERE key = ANY(%s) ORDER BY key",
+        [keys],
+    )
+    assert got == [
+        ("arso:meteo:daily:1895:tmax", False, "db", True, True),  # known: left as it was
+        ("ecmwf:46.0_14.5:2t", True, "forecast", True, True),
+        ("ecmwf:46.0_14.5:tp", True, "forecast", True, True),
+        ("nap:counter:0209-11:veh_per_h", True, "db", True, True),
+    ]
+    assert entity_of(db, "ecmwf_point", "46.0_14.5") and rows(
+        db, "SELECT count(*) FROM entity_xref WHERE scheme = 'ecmwf_point'"
+    ) == [(1,)]
+    registry.sync(RAW, conn=db, force=True)  # a sync does not take them away
+    assert rows(db, "SELECT count(*) FROM series WHERE key = ANY(%s)", [keys]) == [(4,)]
+
+
+def test_the_review_report_lists_what_needs_a_person(db, synced):
+    from soca_fm.registry import cli
+
+    text = cli.review(db)
+    assert "position 1e-15, -1e-15 is outside Slovenia" in text and "goriva:2320:KOEL" in text
+    assert "nib_buoy:vida" in text and "overrides.csv" in text  # the merges, with their reasons
+    assert "Units outside the vocabulary" in text

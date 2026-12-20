@@ -439,7 +439,7 @@ def test_catalogue_browse(tmp_path, monkeypatch):
     assert c.browse("no such thing")["rows"] == []
     # an edited range shows without a restart
     import os
-    table.write_text(table.read_text(encoding="utf-8").replace("air temperature,°C,air,yes,measured,-50,50", "air temperature,°C,air,yes,measured,-44,50"), encoding="utf-8")
+    table.write_text(table.read_text(encoding="utf-8").replace("air temperature,air_temperature,°C,air,yes,measured,-50,50", "air temperature,air_temperature,°C,air,yes,measured,-44,50"), encoding="utf-8")
     os.utime(table, (2e9, 2e9))
     assert c.series("arso_meteo", "t2m")["rows"][0]["valid_min"] == -44
 

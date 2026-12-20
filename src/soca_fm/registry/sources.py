@@ -1,0 +1,150 @@
+"""Sources: one row per connector, from what the connector says about itself.
+
+``NAME``, ``DOMAIN``, ``DESCRIPTION`` and the ``PROVENANCE`` dict of every ingest module become a
+row of ``source``; the whole dict is kept in ``meta``.
+
+Who may see a source's data (PLAN.md O-4) is decided here, in ``ACCESS``: one line of reason per
+source, for the owner to review. A source that is not listed is ``restricted``.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import psycopg
+
+# public: an open licence and nothing left to settle (PROVENANCE["watch"] is empty)
+# restricted: licence not stated, conditions to settle, or non-commercial use only: needs a login
+# internal: the team only
+ACCESS: dict[str, tuple[str, str]] = {
+    "arso_hydro": ("public", "CC BY 4.0, listed by ARSO on OPSI"),
+    "arso_live": ("public", "CC BY 4.0, listed by ARSO on OPSI"),
+    "arso_meteo": ("public", "CC BY 4.0, listed by ARSO on OPSI"),
+    "cdse_stats": ("public", "Copernicus Sentinel data terms: free, full and open"),
+    "cmems": ("public", "Copernicus Marine Service licence: free with attribution"),
+    "copernicus_cds": ("public", "CC BY 4.0 (ERA5, CAMS) and the CEMS-FLOODS licence"),
+    "ecmwf_opendata": ("public", "CC BY 4.0 and the ECMWF terms of use"),
+    "eea_aq": ("public", "CC BY 4.0 (EEA; coordinates from TOAR-II)"),
+    "energy_charts": ("public", "CC BY 4.0"),
+    "eurostat": ("public", "CC BY 4.0"),
+    "lightning": ("public", "CC BY 4.0 (EUMETSAT core data)"),
+    "modis_ornl": ("public", "NASA open data"),
+    "nasa_power": ("public", "NASA open data"),
+    "police_accidents": ("public", "CC BY 4.0 on OPSI; daily counts, no personal data"),
+    "published": ("public", "CC BY 4.0 for every core dataset, stated per repository record"),
+    "seismic": ("public", "CC BY 4.0 (EMSC)"),
+    "sistat": ("public", "CC BY 4.0 (SURS tables on OPSI)"),
+    "sunseed": ("internal", "smart meters of households; no licence text with the data"),
+    "atena": ("internal", "crawls of 2014 and 2020 with licences that were never settled"),
+    "sos112": ("restricted", "licence not stated; 112 detail needs a login (O-4)"),
+    "arso_potresi": ("restricted", "licence of the event feed not stated"),
+    "borzen": ("restricted", "licence not stated by the publisher"),
+    "calendar": ("restricted", "OpenHolidays is ODbL (share-alike): to settle"),
+    "elektro_ljubljana": ("restricted", "open data without a named licence"),
+    "eles": ("restricted", "licence not stated by the publisher"),
+    "eles_slovenija": ("restricted", "licence not stated by the publisher"),
+    "entsoe": ("restricted", "Transparency Platform terms: conditions to settle"),
+    "entsog": ("restricted", "Transparency Platform terms: conditions to settle"),
+    "eo_sites": ("restricted", "Sentinel and Landsat are open; the Earth Engine terms are to settle"),
+    "eobs": ("restricted", "ECA&D: non-commercial research only"),
+    "gee": ("restricted", "the data are open; the Earth Engine terms are to settle"),
+    "gie": ("restricted", "re-use allowed when GIE is named: wording to settle"),
+    "goriva": ("restricted", "licence not stated; the price repository has no licence file"),
+    "jao": ("restricted", "JAO general terms: conditions to settle"),
+    "nap": ("restricted", "terms accepted at registration; no public licence"),
+    "nib_buoy": ("restricted", "licence not stated by the publisher"),
+    "open_meteo": ("restricted", "data CC BY 4.0, but the free API is for non-commercial use (D-009)"),
+    "plants_live": ("restricted", "licence not stated by DEM and NEK"),
+    "radioaktivnost": ("restricted", "licence not stated by the publisher"),
+    "sensor_community": ("restricted", "DbCL 1.0: attribution wording to settle"),
+    "static": ("restricted", "per layer; the notice for administrative boundaries is to settle"),
+    "traffic": ("restricted", "counts are CC BY 4.0, the live counters come under the NAP terms"),
+}
+
+
+def access_class(name: str) -> str:
+    return ACCESS.get(name, ("restricted", ""))[0]
+
+
+def describe(name: str, module: Any) -> dict[str, Any]:
+    """The row of one ingest module."""
+    prov = getattr(module, "PROVENANCE", None)
+    prov = prov if isinstance(prov, dict) else {}
+    text = " ".join(str(getattr(module, "DESCRIPTION", "") or name).split())
+    watch = prov.get("watch") or []
+    watch = [watch] if isinstance(watch, str) else list(watch)
+
+    def one(key: str) -> str | None:
+        v = prov.get(key)
+        return None if v in (None, "", []) else str(v)
+
+    return {
+        "name": name,
+        "title": text,
+        "domain": str(getattr(module, "DOMAIN", "") or "other"),
+        "publisher": one("publisher"),
+        "landing_url": one("landing"),
+        "licence": one("licence"),
+        "licence_url": one("licence_url"),
+        "attribution": one("attribution"),
+        "access_class": access_class(name),
+        "watch": "; ".join(str(w) for w in watch) or None,
+        "meta": json.dumps(
+            {"provenance": prov, "access_reason": ACCESS.get(name, ("", "not listed in registry/sources.py"))[1]},
+            ensure_ascii=False,
+            sort_keys=True,
+            default=str,
+        ),
+    }
+
+
+def modules() -> dict[str, Any]:
+    """{source name: ingest module} of every data source."""
+    from soca_fm.ingest import provenance
+
+    return provenance.sources()
+
+
+def sync(conn: psycopg.Connection[Any], mods: dict[str, Any] | None = None) -> int:
+    """Every ingest module -> ``source``. Returns the number of rows written or changed.
+
+    What the registry itself keeps in ``meta`` (key ``registry``) is left as it is."""
+    n = 0
+    for name, module in sorted((mods if mods is not None else modules()).items()):
+        row = describe(name, module)
+        n += conn.execute(
+            """
+            INSERT INTO source AS s (name, title, domain, publisher, landing_url, licence, licence_url,
+                                     attribution, access_class, watch, meta)
+            VALUES (%(name)s, %(title)s, %(domain)s, %(publisher)s, %(landing_url)s, %(licence)s, %(licence_url)s,
+                    %(attribution)s, %(access_class)s, %(watch)s, %(meta)s::jsonb)
+            ON CONFLICT (name) DO UPDATE
+               SET title = EXCLUDED.title, domain = EXCLUDED.domain, publisher = EXCLUDED.publisher,
+                   landing_url = EXCLUDED.landing_url, licence = EXCLUDED.licence, licence_url = EXCLUDED.licence_url,
+                   attribution = EXCLUDED.attribution, access_class = EXCLUDED.access_class, watch = EXCLUDED.watch,
+                   meta = EXCLUDED.meta || jsonb_strip_nulls(jsonb_build_object('registry', s.meta->'registry'))
+             WHERE (s.title, s.domain, s.publisher, s.landing_url, s.licence, s.licence_url, s.attribution,
+                    s.access_class, s.watch, s.meta - 'registry')
+                   IS DISTINCT FROM (EXCLUDED.title, EXCLUDED.domain, EXCLUDED.publisher, EXCLUDED.landing_url,
+                                     EXCLUDED.licence, EXCLUDED.licence_url, EXCLUDED.attribution,
+                                     EXCLUDED.access_class, EXCLUDED.watch, EXCLUDED.meta)
+            """,
+            row,
+        ).rowcount
+    return n
+
+
+def ensure(conn: psycopg.Connection[Any], name: str) -> int:
+    """The id of a source, made with its name alone when no ingest module describes it
+    (a folder under data/raw that nothing in the code writes any more)."""
+    row = conn.execute("SELECT source_id FROM source WHERE name = %s", [name]).fetchone()
+    if row:
+        return int(row[0])
+    row = conn.execute(
+        "INSERT INTO source (name, title, domain, access_class, meta) VALUES (%s, %s, 'other', %s, %s::jsonb) "
+        "RETURNING source_id",
+        [name, name, access_class(name), json.dumps({"access_reason": "no ingest module of this name"})],
+    ).fetchone()
+    assert row is not None
+    return int(row[0])

@@ -1,0 +1,2 @@
+{"source": "calendar", "series_id": "cal:si:school_holiday", "domain": "calendar", "freq": "1D", "unit": "bool", "covariate_type": "known_future", "description": "any school holiday (OpenHolidays, 2019→)"}
+{"source": "calendar", "series_id": "cal:si:school_holiday_east", "domain": "calendar", "freq": "1D", "unit": "bool", "covariate_type": "known_future", "description": "school holiday incl. eastern-region winter break"}

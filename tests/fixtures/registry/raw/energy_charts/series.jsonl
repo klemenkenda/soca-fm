@@ -1,0 +1,2 @@
+{"source": "energy_charts", "series_id": "ec:si:public_power:cross_border_electricity_trading", "domain": "energy", "unit": "MW", "variable": "cross_border_electricity_trading", "region": "SI", "covariate_type": "target_or_past"}
+{"source": "energy_charts", "series_id": "ec:si:public_power:nuclear", "domain": "energy", "unit": "MW", "variable": "nuclear", "region": "SI", "covariate_type": "target_or_past"}

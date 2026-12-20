@@ -1,0 +1,1 @@
+{"source": "eobs", "series_id": "eobs:ljubljana:tg", "domain": "meteo", "point_id": "ljubljana", "point_name": "Ljubljana", "lat": 46.056, "lon": 14.508, "variable": "tg", "unit": "°C", "freq": "1D", "version": "v34.0e", "licence": "E-OBS (ECA&D) — research/non-commercial"}

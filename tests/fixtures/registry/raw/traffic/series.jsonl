@@ -1,0 +1,4 @@
+{"source": "traffic", "series_id": "drsi:pldp:674:vsa_vozila_pldp", "domain": "mobility", "freq": "1Y", "unit": "vehicles/day", "site": "674", "site_name": "MT Šentilj AC", "road": "A1", "section": "MP ŠENTILJ - POČIVALIŠČE ŠENTILJ"}
+{"source": "traffic", "series_id": "drsi:pldp:674:motorji", "domain": "mobility", "freq": "1Y", "unit": "vehicles/day", "site": "674", "site_name": "MT Šentilj AC", "road": "A1", "section": "MP ŠENTILJ - POČIVALIŠČE ŠENTILJ"}
+{"source": "traffic", "series_id": "drsi:pldp:674:osebna_vozila", "domain": "mobility", "freq": "1Y", "unit": "vehicles/day", "site": "674", "site_name": "MT Šentilj AC", "road": "A1", "section": "MP ŠENTILJ - POČIVALIŠČE ŠENTILJ"}
+{"source": "traffic", "series_id": "drsi:bikes:3001:daily", "domain": "mobility", "freq": "1D", "unit": "bicycles/day", "site": "3001", "site_name": "Rateče"}

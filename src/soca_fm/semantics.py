@@ -1,6 +1,6 @@
 """Semantic layer: one flat table (semantics.csv) describing what each variable is.
 
-Columns:  source, variable, long_name, quantity, unit, setting, outdoor, kind,
+Columns:  source, variable, long_name, quantity, quantity_code, unit, setting, outdoor, kind,
           valid_min, valid_max, note
   * a row matches series of ``source`` whose variable equals ``variable``; ``*`` in either
     is a wildcard pattern (exact rows win, then patterns in file order; ``*,*`` catches all);
@@ -8,6 +8,8 @@ Columns:  source, variable, long_name, quantity, unit, setting, outdoor, kind,
   * series of one place that still share a name get what tells them apart appended, see distinguish();
   * ``long_name`` and ``setting`` may use {placeholders} filled from the series metadata
     ({variable}, {description}, {kind}, {table_title}, {dataset_title}, {dims}, …);
+  * ``quantity_code`` names the row of registry/quantities.csv this variable is (plan 05):
+    rows of several sources that measure the same thing share one code;
   * ``unit`` is the unit the values are STORED in (it overrides a missing or wrong unit in the
     metadata); ``valid_min``/``valid_max`` are the physically plausible range for Slovenia in
     that unit — values outside are treated as errors (missing-value codes, typos, glitches);
@@ -32,7 +34,7 @@ from pathlib import Path
 
 TABLE = Path(__file__).with_name("semantics.csv")
 VAR_KEYS = ("variable", "pollutant", "param", "band", "statistic")
-FIELDS = ("long_name", "quantity", "unit", "setting", "outdoor", "kind", "valid_min", "valid_max", "note")
+FIELDS = ("long_name", "quantity", "quantity_code", "unit", "setting", "outdoor", "kind", "valid_min", "valid_max", "note")
 
 
 def variable_of(meta: dict) -> str:

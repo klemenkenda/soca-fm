@@ -1,0 +1,3 @@
+{"source": "arso_potresi", "series_id": "arso:potresi:event_count", "domain": "geo", "freq": "1D", "unit": "events", "description": "earthquakes located by ARSO per UTC day; 0 = covered day without events, missing = day not covered by the archive", "covariate_type": "past"}
+{"source": "arso_potresi", "series_id": "arso:potresi:felt_count", "domain": "geo", "freq": "1D", "unit": "events", "description": "ARSO earthquakes marked as felt per UTC day", "covariate_type": "past"}
+{"source": "arso_potresi", "series_id": "arso:potresi:max_magnitude", "domain": "geo", "freq": "1D", "unit": "ML", "description": "largest ARSO local magnitude per UTC day (days with events only)", "covariate_type": "past"}
