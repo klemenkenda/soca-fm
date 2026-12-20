@@ -4,6 +4,16 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 07, the lake is built on sentinel
+
+Nothing was changed on the machines for this entry; it records what was found after the deployment.
+
+- The job `lake` ran for the first time 15:55–16:03 and built all twelve sources into `data\lake` against the live registry: 729,389,766 rows of 37,350 series, 4.8 GB, the same count per source as in the trial.
+- `python -m soca_fm.store.lake verify` (reads the raw files, writes only to the temporary folder): equal for all twelve.
+- `jobs status` ok on sentinel and on atena. atena's checkout is still at the merge of plan 04; nothing of the lake runs there.
+- The trial worktree `D:\Users\Klemen\soca-fm-plan07` on sentinel is no longer needed and can be removed.
+- Plan 07's last acceptance check is ticked; `PLAN.md` shows the plan as done.
+
 ## 2026-12-20: Deployment of `e3f0980` on sentinel (15:53 to 15:56); plan 03 finished
 
 From `98c8cb5`. It brings the code of plans 05, 06, 07, 08, 09 and 17 part 1 to sentinel. atena stays on `98c8cb5`.
