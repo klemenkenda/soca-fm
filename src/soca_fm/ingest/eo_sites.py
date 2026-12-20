@@ -40,16 +40,18 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
-import time
 from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from .common import (already_done, chunk_dates, mark_empty, note_request, out_path, parse_date, save_frame,
-                     write_series_meta, yesterday)
+from .chunks import Chunk, run_chunks
+from .common import chunk_dates, note_request, write_series_meta
+from .contract import Alias, Connector, Options, Product
+from .gee import GaveUp, finish, init_ee_lazily, with_retries
 from .geo import SI_BBOX
+from .meta import SeriesMeta
 
 NAME = "eo_sites"
 DOMAIN = "earth_observation"
@@ -224,78 +226,83 @@ def tidy(df: pd.DataFrame, key: str) -> pd.DataFrame:
     return g.rename(columns={"tag": "sensor"})[["series_id", "timestamp", "value", "n_pixels", "valid_frac", "sensor"]]
 
 
-def meta_for(key: str, series_ids) -> list[dict]:
+def series_meta(key: str, series_ids) -> list[SeriesMeta]:
     _, scale, _, variables, _ = PRODUCTS[key]
     sites = {s["site_id"]: s for s in load_sites()}
     out = []
     for sid in series_ids:
         p = sid.split(":")
         s = sites[p[-1]]
-        rec = {"series_id": sid, "domain": DOMAIN, "product": key, "variable": p[2], "unit": variables[p[2]],
-               "station_id": s["site_id"], "station_name": s["name"], "lat": s["lat"], "lon": s["lon"],
-               "elevation": s["elevation"], "slope_deg": s["slope"], "land_cover": s["cover"],
-               "landscape": s["landscape"], "area": s["area"], "karst": s["karst"], "terrain": s["terrain"],
-               "area_ha": s["area_ha"], "aspect_deg": s["aspect"], "raba_code": s["raba_code"],
-               "scale_m": scale, "region": "SI", "covariate_type": "past",
-               "provenance": "Google Earth Engine mean over the land-use patch"}
+        extra = {"product": key, "elevation": s["elevation"], "slope_deg": s["slope"], "land_cover": s["cover"],
+                 "landscape": s["landscape"], "area": s["area"], "karst": s["karst"], "terrain": s["terrain"],
+                 "area_ha": s["area_ha"], "aspect_deg": s["aspect"], "raba_code": s["raba_code"],
+                 "scale_m": scale, "region": "SI", "covariate_type": "past",
+                 "provenance": "Google Earth Engine mean over the land-use patch"}
         if key == "s1":
-            rec["relative_orbit"] = p[3]
-        out.append(rec)
+            extra["relative_orbit"] = p[3]
+        out.append(SeriesMeta(sid, domain=DOMAIN, station_id=s["site_id"], station_name=s["name"], variable=p[2],
+                              unit=variables[p[2]], lat=s["lat"], lon=s["lon"], time_source="feed",
+                              extra=extra))
     return out
 
 
-def _plan(args):
-    """(product, chunk name, first day, last day, still open) for every planned chunk."""
-    end = parse_date(args.end, yesterday())
-    for key in [k.strip() for k in args.products.split(",") if k.strip()]:
+def meta_for(key: str, series_ids) -> list[dict]:
+    return [m.record() for m in series_meta(key, series_ids)]
+
+
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[Product("sites", mode="backfill")],
+    aliases=[Alias("--products", to="only")],      # s2, s1, landsat
+)
+
+
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """Windows per product, named by their first day: ``<key>_<first>``. A window is open while it is
+    not over or late scenes may still arrive (``lag`` days, per product): ``<key>_<first>_open`` until
+    it closes, and then ``<key>_<first>``."""
+    end = opts.end_or_yesterday()
+    out = []
+    for key in opts.items(PRODUCTS):
+        if key not in PRODUCTS:
+            raise SystemExit(f"eo_sites: unknown product {key!r} (known: {', '.join(PRODUCTS)})")
         p_start, _, days, _, lag = PRODUCTS[key]
-        start = max(parse_date(args.start or p_start), parse_date(p_start))
-        for a, b in chunk_dates(start, end, days):
-            full = a + dt.timedelta(days=days - 1)
-            is_open = full > end - dt.timedelta(days=lag)   # not over yet, or late scenes may still arrive
-            yield key, f"{key}_{a:%Y%m%d}" + ("_open" if is_open else ""), a, b, is_open
+        p_start = dt.date.fromisoformat(p_start)
+        for a, b in chunk_dates(max(opts.start or p_start, p_start), end, days):
+            is_open = a + dt.timedelta(days=days - 1) > end - dt.timedelta(days=lag)
+            name = f"{key}_{a:%Y%m%d}"
+            out.append(Chunk(name + "_open" if is_open else name, a, b, is_open, key,
+                             supersedes=() if is_open else (name + "_open",)))
+    return out
 
 
-def add_arguments(p):
-    p.add_argument("--products", default=",".join(PRODUCTS), help=f"comma list of {', '.join(PRODUCTS)}")
-    p.add_argument("--start", default=None, help="default: start of each product")
-    p.add_argument("--end", default=None)
-    p.add_argument("--force", action="store_true")
+REFRESH_OPEN = dt.timedelta(hours=20)      # an open chunk is asked again once a day at most
 
 
-def run(args):
-    from .gee import init_ee
-    ee = init_ee()
-    fc = _fc(ee)
+def run(product: str, opts: Options) -> list[str]:
+    state: dict = {}
     known: set[str] = set()
-    for key, name, a, b, is_open in _plan(args):
-        if already_done(NAME, name) and not args.force and not is_open:
-            continue
+    gave_up: list[str] = []
+
+    def fetch_one(c: Chunk):
+        ee = init_ee_lazily(state)
+        if "fc" not in state:
+            state["fc"] = _fc(ee)
         note_request({"api": "earthengine", "url": "https://earthengine-highvolume.googleapis.com",
-                      "collections": COLLECTIONS[key], "start": str(a), "end": str(b), "zones": "eo_sites patches"})
-        for attempt in range(1, 6):
-            try:
-                df = chunk_frame(ee, key, a, b, fc)
-                break
-            except Exception as e:   # throttling or a busy server: back off
-                log.warning("%s attempt %d: %s", name, attempt, str(e)[:200])
-                if attempt == 5:
-                    raise
-                time.sleep(30 * attempt)
-        if df.empty:
-            if not is_open:
-                mark_empty(NAME, name)
-            continue
-        save_frame(df, NAME, name)
-        if not is_open:   # the final chunk replaces the partial one
-            out_path(NAME, name + "_open").unlink(missing_ok=True)
+                      "collections": COLLECTIONS[c.item], "start": str(c.start), "end": str(c.end),
+                      "zones": "eo_sites patches"})
+        try:
+            return with_retries(c.name, lambda: chunk_frame(ee, c.item, c.start, c.end, state["fc"]))
+        except GaveUp as e:
+            gave_up.append(str(e))
+            log.error("[%s] %s", NAME, e)
+            raise
+
+    def after(c: Chunk, df):
         new = set(df["series_id"].unique()) - known
         if new:
-            write_series_meta(NAME, meta_for(key, sorted(new)))
-            known |= new
+            write_series_meta(NAME, series_meta(c.item, sorted(new)))
+            known.update(new)
 
-
-def progress(args) -> tuple[int, int, int]:
-    """(chunks done, chunks planned, open chunks not saved yet) — read by the dashboard."""
-    plan = [(already_done(NAME, name), is_open) for _, name, _, _, is_open in _plan(args)]
-    return sum(d for d, _ in plan), len(plan), sum(1 for d, o in plan if o and not d)
+    written = run_chunks(NAME, plan(product, opts), fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)
+    return finish(written, gave_up)
