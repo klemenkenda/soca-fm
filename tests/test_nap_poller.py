@@ -1,0 +1,123 @@
+"""nap on the poller base: names on disk, first poll wins, raw copies, metadata, the repeated hour
+(offline)."""
+import gzip
+import json
+import re
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from soca_fm.ingest import cli, common, nap
+from soca_fm.jobs.services import SERVICES
+
+LISTED = (Path(__file__).parent / "fixtures" / "raw_listing" / "nap.txt").read_text(encoding="utf-8").split()
+
+
+def weather(temp, when="2026-12-19T10:11:00Z"):
+    return f"""<?xml version="1.0" encoding="utf-8"?>
+<ElaboratedDataPublication xmlns="http://datex2.eu/schema/3/d2Payload" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+ <physicalQuantity xsi:type="SinglePhysicalQuantity">
+  <pertinentLocation><coordinatesForDisplay><latitude>46.5</latitude><longitude>14.5</longitude></coordinatesForDisplay></pertinentLocation>
+  <source><sourceIdentification>101</sourceIdentification></source>
+  <basicData xsi:type="TemperatureInformation">
+   <measurementOrCalculationTime><timeValue>{when}</timeValue></measurementOrCalculationTime>
+   <temperature><airTemperature><temperature>{temp}</temperature></airTemperature></temperature>
+  </basicData>
+ </physicalQuantity>
+</ElaboratedDataPublication>""".encode()
+
+
+class Site:
+    def __init__(self, page):
+        self.page, self.asked = page, []
+
+    def post(self, url, **kw):
+        return type("R", (), {"status_code": 200, "raise_for_status": lambda s: None,
+                              "json": lambda s: {"access_token": "t", "expires_in": 3600}})()
+
+    def get(self, url, **kw):
+        self.asked.append(url.rsplit("/", 1)[-1])
+        return type("R", (), {"status_code": 200, "content": self.page, "raise_for_status": lambda s: None})()
+
+
+@pytest.fixture
+def raw(tmp_path, monkeypatch):
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    monkeypatch.setattr(common, "PROVENANCE_DIR", tmp_path / "_prov")
+    monkeypatch.delenv("SOCA_FM_NO_COMPACT", raising=False)
+    monkeypatch.setenv("NAP_USERNAME", "u")
+    monkeypatch.setenv("NAP_PASSWORD", "p")
+    return tmp_path / "nap"
+
+
+def poller(when, page):
+    p = nap.Nap(Site(page))
+    p.now = lambda: pd.Timestamp(when, tz="UTC")
+    return p
+
+
+def test_spec_is_the_service_of_today():
+    products, opts = cli.parse_command(nap, ["--loop-minutes", "15"])
+    assert products == ["feeds"] and opts.every == pd.Timedelta(minutes=15) and not opts.once
+    assert cli.parse_command(nap, ["--datasets", "wind,fcd", "--once"])[1].only == ("wind", "fcd")
+    prod, service = nap.SPEC.product("feeds"), next(s for s in SERVICES if s.name == "nap")
+    assert prod.job == "nap" and prod.critical and prod.hosts == ("sentinel", "atena")
+    assert {k: v.total_seconds() / 60 for k, v in prod.feeds.items()} == service.feeds
+    p = nap.Nap()
+    assert set(p.feeds) == set(nap.DATASETS) and all(f.keep == "first" for f in p.feeds.values())
+    assert not p.feeds["vms"].parsed and p.feeds["vms"].raw_every == 4 and p.feeds["fcd"].raw_every == 0
+    assert p.feeds["ev"].time == "fetch" and p.feeds["wind"].time == "feed"
+
+
+def test_names_on_disk_stay_and_the_first_poll_of_a_measurement_wins(raw):
+    days = {n.split(".")[0] for n in LISTED if n.endswith(".parquet")}
+    assert days and all(re.fullmatch(r"[a-z_0-9]+_\d{8}", n) for n in days)
+    assert {n.rsplit("_", 1)[0] for n in days} <= set(nap.DATASETS)
+
+    p = poller("2026-12-19 10:15:03", weather(-2.5))
+    assert p.run(["weather_dars"], once=True) == {"weather_dars": 1} and p.session.asked == ["b2b.weather.dars.datexii33"]
+    assert [f.name for f in (raw / "_polls" / "20261219").glob("*")] == ["weather_dars_101503.parquet"]
+    kept = raw / "files" / "20261219" / "weather_dars_20261219T101503.gz"                 # the name as before
+    assert gzip.decompress(kept.read_bytes()) == weather(-2.5)
+    prov = (common.PROVENANCE_DIR / "nap.jsonl").read_text(encoding="utf-8") if (common.PROVENANCE_DIR / "nap.jsonl").exists() else ""
+    assert not prov or "b2b.weather.dars.datexii33" in prov
+
+    poller("2026-12-19 10:30:04", weather(-9.9)).run(["weather_dars"], once=True)         # the same measurement again
+    poller("2026-12-20 00:00:10", weather(-3.0, "2026-12-20T00:00:00Z")).run(["weather_dars"], once=True)
+    day = pd.read_parquet(common.out_path("nap", "weather_dars_20261219"))
+    assert "weather_dars_20261219" in days and not (raw / "_polls" / "20261219").exists()
+    assert list(day["value"]) == [-2.5] and day["fetched"].iloc[0] == pd.Timestamp("2026-12-19 10:15:03", tz="UTC")
+
+
+def test_raw_only_feed_keeps_every_fourth_answer(raw):
+    stamps = ["10:00:00", "10:15:00", "10:30:00", "10:45:00", "11:00:00"]
+    state = {"feeds": {}}
+    for hms in stamps:
+        poller(f"2026-12-19 {hms}", b"<vms/>").poll(["vms"], state, due_only=False)
+    kept = sorted(f.name for f in (raw / "files" / "20261219").glob("vms_*"))
+    assert kept == ["vms_20261219T100000.gz", "vms_20261219T110000.gz"] and not (raw / "_polls" / "20261219").exists()
+
+
+def test_metadata_is_written_for_new_series_only(raw, monkeypatch):
+    calls = []
+    real = nap.write_series_meta
+    monkeypatch.setattr(nap, "write_series_meta", lambda name, recs: (calls.append(len(recs)), real(name, recs))[1])
+    p = poller("2026-12-19 10:15:03", weather(-2.5))
+    p.run(["weather_dars"], once=True)
+    p.now = lambda: pd.Timestamp("2026-12-19 10:30:03", tz="UTC")
+    p.run(["weather_dars"], once=True)
+    assert calls == [1]
+    m = json.loads((raw / "series.jsonl").read_text(encoding="utf-8").splitlines()[0])
+    assert m["series_id"] == "nap:weather_dars:101:airTemperature" and m["unit"] == "°C" and m["time_source"] == "feed"
+    before = (raw / "series.jsonl").stat().st_mtime_ns
+    poller("2026-12-19 10:45:03", weather(-2.5)).run(["weather_dars"], once=True)        # a new process
+    assert (raw / "series.jsonl").stat().st_mtime_ns == before                            # nothing new: not rewritten
+
+
+def test_local_time_in_the_repeated_hour_is_the_pass_we_are_in():
+    f = pd.Timestamp("2026-10-25 01:20", tz="UTC")
+    assert nap._ts("2026-10-25T02:15:00", f) == pd.Timestamp("2026-10-25 01:15", tz="UTC")
+    assert nap._ts("2026-10-25T02:15:00", f - pd.Timedelta(hours=1)) == pd.Timestamp("2026-10-25 00:15", tz="UTC")
+    assert nap._ts("2026-12-18T12:17:21", f) == pd.Timestamp("2026-12-18 11:17:21", tz="UTC")
+    assert nap._ts("2026-12-18T11:11:00Z", f) == pd.Timestamp("2026-12-18 11:11", tz="UTC") and nap._ts(None, f) == f

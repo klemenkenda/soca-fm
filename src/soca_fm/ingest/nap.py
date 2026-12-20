@@ -1,11 +1,15 @@
 """NAP (nap.si) B2B poller: builds our own archive of Slovenian live road data.
 
 The National Access Point publishes only the *current* state of each feed, so the
-history exists only if we poll it. Each poll fetches every selected dataset, parses
-it to the tidy schema and writes a small staging table under
-``raw/nap/_polls/<YYYYMMDD>/``. At the first poll of a new day the previous days
+history exists only if we poll it. A poller (``ingest/poller.py``): each poll fetches
+every selected dataset, parses it to the tidy schema and writes a small staging table
+under ``raw/nap/_polls/<YYYYMMDD>/``. At the first poll of a new day the previous days
 are merged into one table per dataset and day (``<dataset>_<YYYYMMDD>.parquet``),
-with duplicates (the same measurement seen in two polls) removed.
+with duplicates (the same measurement seen in two polls) removed: the first poll that
+saw a measurement wins (PLAN.md O-7).
+
+  python -m soca_fm.ingest nap              keep polling every 15 minutes
+  python -m soca_fm.ingest nap --once       one poll of every dataset
 
 Parsers (DATEX II v3 unless noted):
 
@@ -34,16 +38,16 @@ import datetime as dt
 import gzip
 import json
 import logging
-import os
 import re
-import shutil
-import time
 from collections import Counter
 from xml.etree import ElementTree as ET
 
 import pandas as pd
 
-from .common import get_session, out_path, record_retrieval, save_frame, save_raw, source_dir, write_series_meta
+from . import timeutil
+from .common import get_session, write_series_meta
+from .contract import Alias, Connector, Options, Product
+from .poller import FeedSpec, Poller
 from .traffic_si import NapAuth
 
 NAME = "nap"
@@ -66,7 +70,6 @@ PROVENANCE = dict(
 )
 
 DATA_URL = "https://b2b.nap.si/data/"
-LOCAL_TZ = "Europe/Ljubljana"
 log = logging.getLogger(__name__)
 
 # key → (B2B code, parser, keep raw every N polls (0 = never), domain note)
@@ -112,9 +115,11 @@ def _ts(s: str | None, fallback: pd.Timestamp) -> pd.Timestamp:
     if not s:
         return fallback
     t = pd.Timestamp(s)
-    if t.tzinfo is None:                     # FCD and some feeds send local time without offset
-        t = t.tz_localize(LOCAL_TZ, ambiguous="NaT", nonexistent="NaT")
-    return t.tz_convert("UTC") if not pd.isna(t) else fallback
+    if pd.isna(t):
+        return fallback
+    if t.tzinfo is None:                     # FCD and some feeds send local time without offset;
+        return timeutil.local_to_utc_near(t, fallback)       # the repeated autumn hour: the pass we are in
+    return t.tz_convert("UTC")
 
 
 def _child(e, *names):
@@ -290,93 +295,68 @@ def parse(key: str, payload: bytes, fetched: pd.Timestamp, meta: dict) -> pd.Dat
     return df
 
 
-# --------------------------------------------------------------------------- storage
-def _poll_dir(day: dt.date):
-    return source_dir(NAME) / "_polls" / f"{day:%Y%m%d}"
+# --------------------------------------------------------------------------- the poller
+EVERY = dt.timedelta(minutes=15)
+# datasets whose values carry the time of our request (counts at poll time), not a time of their own
+AT_POLL = {"ev", "situations", "geojson"}
+_LIMITS = {k: dt.timedelta(minutes=130 if k == "vms" else 50) for k in DATASETS}      # vms: raw kept hourly
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[Product("feeds", mode="poll", every=EVERY, critical=True, job="nap", hosts=("sentinel", "atena"),
+                      title="NAP road feeds: weather, wind, travel times, parking, charging, events", feeds=_LIMITS)],
+    aliases=[Alias("--datasets", to="only"), Alias("--loop-minutes", to="every")],
+)
 
 
-def compact(before: dt.date) -> None:
-    """Merge staging tables of each finished day into one table per dataset and day."""
-    root = source_dir(NAME) / "_polls"
-    if not root.exists() or os.environ.get("SOCA_FM_NO_COMPACT"):   # the backup on atena keeps single polls
-        return
-    for d in sorted(p for p in root.iterdir() if p.is_dir()):
-        day = dt.datetime.strptime(d.name, "%Y%m%d").date()
-        if day >= before:
-            continue
-        for key in sorted({f.name.rsplit("_", 1)[0] for f in d.glob("*.parquet")}):
-            parts = [pd.read_parquet(f) for f in sorted(d.glob(f"{key}_*.parquet"))]
-            if out_path(NAME, f"{key}_{day:%Y%m%d}").exists():   # polls that arrived late (from the backup)
-                parts.append(pd.read_parquet(out_path(NAME, f"{key}_{day:%Y%m%d}")))
-            df = pd.concat(parts, ignore_index=True)
-            df = df.sort_values("fetched").drop_duplicates(["series_id", "timestamp"], keep="first")
-            save_frame(df, NAME, f"{key}_{day:%Y%m%d}")
-        shutil.rmtree(d)
-        log.info("[nap] compacted polls of %s", day)
+class Nap(Poller):
+    source = NAME
 
+    def __init__(self, session=None, every: dt.timedelta = EVERY):
+        # keep="first": the first poll that saw a measurement wins, as it always did here (PLAN.md O-7)
+        self.feeds = {key: FeedSpec(every=every, keep="first", time="fetch" if kind in AT_POLL else "feed",
+                                    raw_every=raw_every, parsed=kind != "raw")
+                      for key, (_code, kind, raw_every) in DATASETS.items()}
+        self.session, self.auth = session, None
+        self.written: set[str] = set()       # series described by this process
 
-def poll_once(sess, auth, keys, n_poll, meta) -> dict:
-    fetched = pd.Timestamp.now(tz="UTC").floor("s")
-    stamp = f"{fetched:%H%M%S}"
-    day = fetched.date()
-    stats = {}
-    for key in keys:
-        code, kind, raw_every = DATASETS[key]
-        try:
-            r = sess.get(DATA_URL + code, headers=auth.header(), timeout=180)
-            if r.status_code == 401:
-                r = sess.get(DATA_URL + code, headers=auth.header(force=True), timeout=180)
-            if r.status_code in (401, 403):
-                raise RuntimeError(f"{r.status_code}: permission for {code} not granted?")
-            r.raise_for_status()
-            payload = r.content
-            if raw_every and n_poll % raw_every == 0:
-                body = payload if payload[:2] == b"\x1f\x8b" else gzip.compress(payload)
-                save_raw(body, NAME, f"{day:%Y%m%d}/{key}_{fetched:%Y%m%dT%H%M%S}.gz")
-            df = parse(key, payload, fetched, meta)
-            if not df.empty:
-                out = _poll_dir(day)
-                out.mkdir(parents=True, exist_ok=True)
-                tmp = out / f"{key}_{stamp}.parquet.part"
-                df.to_parquet(tmp, index=False)
-                tmp.replace(out / f"{key}_{stamp}.parquet")
-                record_retrieval(NAME, out / f"{key}_{stamp}.parquet", chunk=f"_polls/{key}_{stamp}", df=df,
-                                 nap_code=code)
-            stats[key] = len(df)
-        except Exception as e:  # one broken feed must not stop the others
-            log.error("[nap] %s failed: %s", key, e)
-            stats[key] = -1
-    return stats
+    def fetch(self, feed: str) -> bytes:
+        self.session = self.session or get_session(retries=3)
+        self.auth = self.auth or NapAuth(self.session)
+        code = DATASETS[feed][0]
+        r = self.session.get(DATA_URL + code, headers=self.auth.header(), timeout=180)
+        if r.status_code == 401:
+            r = self.session.get(DATA_URL + code, headers=self.auth.header(force=True), timeout=180)
+        if r.status_code in (401, 403):
+            raise RuntimeError(f"{r.status_code}: permission for {code} not granted?")
+        r.raise_for_status()
+        return r.content
 
+    def parse(self, feed: str, payload: bytes, fetched_at: pd.Timestamp):
+        meta: dict[str, dict] = {}
+        return parse(feed, payload, fetched_at, meta), list(meta.values())
 
-# --------------------------------------------------------------------------- CLI
-def add_arguments(p):
-    p.add_argument("--datasets", default=",".join(DATASETS),
-                   help=f"comma list of {', '.join(DATASETS)}")
-    p.add_argument("--loop-minutes", type=float, default=None,
-                   help="keep polling every N minutes (otherwise one poll)")
+    def extra_provenance(self, feed: str) -> dict:
+        return {"nap_code": DATASETS[feed][0]}
 
-
-def run(args):
-    keys = [k.strip() for k in args.datasets.split(",") if k.strip()]
-    bad = set(keys) - set(DATASETS)
-    if bad:
-        raise SystemExit(f"unknown datasets: {sorted(bad)}")
-    sess, n = get_session(retries=3), 0
-    auth = NapAuth(sess)
-    meta: dict[str, dict] = {}
-    written: set[str] = set()
-    while True:
-        t0 = time.time()
-        compact(before=pd.Timestamp.now(tz="UTC").date())
-        stats = poll_once(sess, auth, keys, n, meta)
-        new = [m for sid, m in meta.items() if sid not in written]
+    def _meta(self, feed, spec, metas, fstate) -> None:
+        """Only series this process has not described yet (a feed has thousands, the same at every poll)."""
+        new = [{**m, "time_source": spec.time} for m in metas or () if m["series_id"] not in self.written]
         if new:
-            write_series_meta(NAME, new)
-            written.update(m["series_id"] for m in new)
-        log.info("[nap] poll %d: %s (%.0f s)", n, " ".join(f"{k}={v}" for k, v in stats.items()),
-                 time.time() - t0)
-        n += 1
-        if not args.loop_minutes:
-            break
-        time.sleep(max(0.0, args.loop_minutes * 60 - (time.time() - t0)))
+            write_series_meta(NAME, new)      # a file that would not change is not written again
+            self.written.update(m["series_id"] for m in new)
+
+
+def run(product: str, opts: Options) -> list[str] | None:
+    keys = opts.items(list(DATASETS))
+    bad = sorted(set(keys) - set(DATASETS))
+    if bad:
+        raise SystemExit(f"unknown datasets: {bad}")
+    if opts.dry_run:
+        return []
+    poller = Nap(every=opts.every or EVERY)
+    if not opts.once:
+        poller.run(keys)                   # for ever
+    stats = poller.run(keys, once=True)
+    if stats and all(n < 0 for n in stats.values()):
+        raise RuntimeError("no NAP dataset could be read")
+    return None

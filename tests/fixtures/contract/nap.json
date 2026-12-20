@@ -1,0 +1,6 @@
+{
+  "commands": [
+    "nap --loop-minutes 15"
+  ],
+  "skip": "a poller: nothing is planned; the names of its files are checked in tests/test_nap_poller.py"
+}

@@ -145,17 +145,18 @@ def test_late_polls_merge_into_the_day_table(tmp_path, monkeypatch):
     import pandas as pd
     from soca_fm.ingest import common, nap
     monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    monkeypatch.delenv("SOCA_FM_NO_COMPACT", raising=False)
     t = pd.Timestamp("2026-12-18T10:00Z")
 
     def poll(k, stamp):
-        d = nap._poll_dir(dt.date(2026, 12, 18))
+        d = nap.Nap().root / "20261218"
         d.mkdir(parents=True, exist_ok=True)
         pd.DataFrame({"series_id": ["a"], "timestamp": [t + pd.Timedelta(hours=k)], "value": [float(k)],
                       "fetched": [t + pd.Timedelta(hours=k)]}).to_parquet(d / f"wind_{stamp}.parquet")
     poll(0, "100000")
-    nap.compact(dt.date(2026, 12, 19))
+    nap.Nap().compact(dt.date(2026, 12, 19))
     poll(1, "110000")                                            # arrives after the day was merged
-    nap.compact(dt.date(2026, 12, 19))
+    nap.Nap().compact(dt.date(2026, 12, 19))
     assert len(pd.read_parquet(common.out_path("nap", "wind_20261218"))) == 2
 
 

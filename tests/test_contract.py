@@ -39,7 +39,6 @@ NOT_MIGRATED = [n for n in CONNECTORS if n not in MIGRATED]         # on the old
 CASES = {f.stem: json.loads(f.read_text(encoding="utf-8")) for f in sorted((ROOT / "tests" / "fixtures" / "contract").glob("*.json"))}
 
 
-@pytest.mark.xfail(bool(NOT_MIGRATED), reason=f"plan 09 D is under way; left: {', '.join(NOT_MIGRATED)}", strict=True)
 def test_every_connector_is_on_the_contract():
     assert not NOT_MIGRATED
 
@@ -185,22 +184,17 @@ ALLOWED_WRITES = {
     ("_eumetsat_auth", "_save", "write_text"),
     ("arso_hydro", "_station_table", "to_csv"),
     ("arso_meteo", "stations", "write_text"),
-    ("arso_potresi", "run", "to_csv"),
-    ("atena", "fetch", "open:a"), ("atena", "fetch", "open:wb"), ("atena", "run_bundle2014", "to_csv"),
-    ("atena", "run_goriva", "to_csv"),
+    ("atena", "fetch", "open:a"), ("atena", "fetch", "open:wb"),
     ("bulk", "run", "open:w"),
     ("ecmwf_opendata", "process_run", "write_bytes"),
     ("eea_aq", "run", "to_csv"),
     ("eobs", "download", "open:wb"),
     ("inventory", "run", "to_parquet"), ("inventory", "run", "write_text"),
-    ("lightning", "save_month", "to_csv"),
-    ("nap", "poll_once", "to_parquet"),
     ("nib_buoy", "_ca_bundle", "write_text"),
     ("provenance", "backfill", "write_text"), ("provenance", "check_links", "write_text"),
     ("provenance", "run", "write_text"),
     ("published", "download", "open:wb"), ("published", "write_dataset_record", "write_text"),
     ("radioaktivnost", "poll_latest", "to_parquet"),
-    ("seismic_emsc", "run", "to_csv"),
     ("sensor_community", "sensors", "write_text"),
     ("sos112", "run_live", "to_parquet"),
     ("static_layers", "run", "open:wb"),
