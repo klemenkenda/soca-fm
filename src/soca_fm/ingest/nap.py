@@ -45,6 +45,8 @@ from xml.etree import ElementTree as ET
 
 import pandas as pd
 
+from .xmlsafe import fromstring as xml_fromstring
+
 from . import timeutil
 from .common import get_session, write_series_meta
 from .contract import Alias, Connector, Options, Product
@@ -109,7 +111,7 @@ def _xml(payload: bytes) -> ET.Element:
         payload = gzip.decompress(payload)
     # sipark declares utf-16 but sends utf-8: drop the declaration
     payload = re.sub(rb"^\s*<\?xml[^>]*\?>", b"", payload, count=1)
-    return ET.fromstring(payload)
+    return xml_fromstring(payload)
 
 
 def _ts(s: str | None, fallback: pd.Timestamp) -> pd.Timestamp:

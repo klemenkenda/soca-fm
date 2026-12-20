@@ -4,6 +4,29 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 17 part 2 (code only; nothing is deployed)
+
+Nothing was read or changed on sentinel or atena.
+
+### In the repository
+
+- **Second factor** for `operator` and `admin`: `auth/totp.py`, migration 0011 (`app_user.totp_confirmed`, `totp_step`; `user_session.second_factor`), the plain page `GET`/`POST /api/v1/auth/second-factor`, `DELETE /auth/users/{id}/second-factor`, `user set --reset-second-factor`. `/auth/me` has `pending_role`.
+- **Tests that keep access in one place**: `tests/test_access_rules.py` (in the CI job `database`).
+- **Audit log readable**: `GET /auth/audit` (JSON, CSV), `python -m soca_fm.auth audit`; `python -m soca_fm.auth review` lists unused accounts.
+- **XML from providers** goes through `ingest/xmlsafe.py` (`defusedxml`): `arso_live`, `arso_hydro`, `entsoe`, `nap`, the road events, the old dashboard's heat map. **New package `defusedxml` in `pyproject.toml`.**
+- `docs/LICENCES.md`, written by `python -m soca_fm.registry licences`; `docs/DATA-PROTECTION.md` (draft, not yet read by anybody); `docs/INCIDENT.md`. D-038.
+
+### To deploy, in this order
+
+1. On sentinel **and atena**: install the packages (DEPLOYMENT.md §3.6) before pulling. If this is forgotten the XML connectors keep working and warn in their logs.
+2. `alembic upgrade head` on sentinel (0011 adds three empty columns; nothing is rewritten).
+3. Nothing to restart for the login parts: the API is not started anywhere yet.
+
+### Found on the way
+
+- `pip-audit` reports four advisories against `orjson` 3.13.0, the newest release, none fixed. Told to the session of plan 08, which replaces it (D-037). The API runs nowhere yet.
+- The CI step `pip-audit` is not added yet: it would fail until `orjson` is gone.
+
 ## 2026-12-20: Plan 10, events (code only; nothing is deployed)
 
 On sentinel only reading: the raw files of events were counted and looked at (lightning: 298, 379 and 430 thousand flashes in 2024, 2025 and 2026). Nothing was written or restarted there or on atena.

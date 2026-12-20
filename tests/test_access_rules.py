@@ -1,0 +1,318 @@
+"""Nobody is given what they may not see (plan 17 C, steps 16, 17 and the second acceptance check).
+
+Three rules checked from the code, and one walk through the running API:
+
+- every endpoint asks who is calling, or is on a short list with the reason why not;
+- every query function that reads classed tables takes ``access`` with no default and uses it;
+- the endpoint modules run no SQL of their own;
+- somebody without grants, and nobody at all, call every GET endpoint with the ids and names of
+  hidden things: no answer carries any of them, while an admin's answers carry all of them.
+
+A new endpoint or query function that breaks a rule fails here. When the walk does not know how to
+call a new endpoint, it says what to add.
+"""
+
+import importlib
+import inspect
+import json
+import pkgutil
+import re
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("fastapi")
+pytest.importorskip("psycopg")
+
+from fastapi.routing import APIRoute  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from test_api import DAY1, DAY3, app, twin  # noqa: E402, F401  (fixtures)
+
+from soca_fm import auth  # noqa: E402
+from soca_fm.api import PREFIX, deps, routers  # noqa: E402
+from soca_fm.store import queries, read  # noqa: E402
+
+SRC = Path(__file__).resolve().parents[1] / "src" / "soca_fm"
+
+# ------------------------------------------------------------------ rule 1: every endpoint asks who is calling
+# path -> why it needs no caller. Nothing here may return rows of a classed table.
+NO_CALLER = {
+    "/health": "liveness of the process; reads nothing",
+    "/ready": "the schema's revision and the loader's lag; no rows of data",
+    "/auth/providers": "which login providers are switched on, for the login page",
+    "/auth/login": "the plain login page",
+    "/auth/invite/{token}": "keeps an invitation in a cookie; who it is for is decided at login",
+    "/auth/login/{provider}": "start of a login: the caller is not yet anybody",
+    "/auth/callback/{provider}": "end of a login: the caller is not yet anybody",
+}
+
+
+def _dependencies(dependant):
+    for d in dependant.dependencies:
+        yield d.call
+        yield from _dependencies(d)
+
+
+def _routes():
+    """Every endpoint, with its path below ``/api/v1``. Taken from the routers, not from the
+    application: how an application keeps included routers differs between FastAPI versions."""
+    found = [r for router in routers.ALL for r in router.routes]
+    assert all(isinstance(r, APIRoute) for r in found)
+    return found
+
+
+def test_every_endpoint_asks_who_is_calling():
+    routes = _routes()
+    assert len(routes) > 30
+    without = {r.path for r in routes if deps.get_access not in set(_dependencies(r.dependant))}
+    assert without - set(NO_CALLER) == set(), (
+        "these endpoints do not take the caller (deps.Caller); every endpoint that returns data must, "
+        f"and must pass it to its queries: {sorted(without - set(NO_CALLER))}"
+    )
+    assert set(NO_CALLER) - without == set(), f"no longer needed in NO_CALLER: {sorted(set(NO_CALLER) - without)}"
+
+
+# ------------------------------------------------------------------ rule 2: queries for classed tables take access
+# tables whose rows have a class, or hang on rows that have one
+CLASSED = (
+    "source|series|series_latest|entity|entity_xref|relation|event|obs|obs_1h|obs_1d|forecast_run|forecast_value|"
+    "alert|scenario|scenario_run|scenario_result|dashboard|ingest_file"
+)
+READS = re.compile(rf"\b(?:FROM|JOIN)\s+(?:{CLASSED})\b")
+# function -> why it reads a classed table without asking who calls
+NO_ACCESS = {
+    "soca_fm.store.queries.system.source_credits": (
+        "names and licences of all sources, used only to credit the sources of rows the caller was already given"
+    ),
+    "soca_fm.store.queries.system.loader_state": "when the loader last finished a file: one time stamp, no rows",
+}
+
+
+def _query_functions():
+    modules = [read] + [
+        importlib.import_module(f"{queries.__name__}.{m.name}") for m in pkgutil.iter_modules(queries.__path__)
+    ]
+    for module in modules:
+        for name, fn in vars(module).items():
+            if inspect.isfunction(fn) and fn.__module__ == module.__name__ and not name.startswith("_"):
+                yield f"{module.__name__}.{name}", fn, module
+
+
+def test_queries_for_classed_tables_take_access_and_use_it():
+    wrong, seen = [], set()
+    for name, fn, module in _query_functions():
+        text = inspect.getsource(fn)
+        # a function may build its statement from the module's own pieces (_FROM, _COLUMNS ...)
+        pieces = "".join(str(v) for k, v in vars(module).items() if k.startswith("_") and k.isupper() and k in text)
+        if not READS.search(text + pieces):
+            continue
+        seen.add(name)
+        if name in NO_ACCESS:
+            continue
+        parameter = inspect.signature(fn).parameters.get("access")
+        if parameter is None or parameter.default is not inspect.Parameter.empty:
+            wrong.append(f"{name}: takes no required `access`")
+        elif "access.clause(" not in text and not re.search(r"\(\s*\w+,\s*access\b|access=access", text):
+            wrong.append(f"{name}: takes `access` and does not use it")
+    assert not wrong, "queries that read classed tables must filter by the caller:\n" + "\n".join(wrong)
+    assert len(seen) >= 12, "the walk found too few query functions: has the layout of store/queries changed?"
+    assert set(NO_ACCESS) <= seen, f"no longer needed in NO_ACCESS: {sorted(set(NO_ACCESS) - seen)}"
+
+
+# ------------------------------------------------------------------ rule 3: endpoints run no SQL of their own
+def test_the_endpoint_modules_run_no_sql():
+    found = []
+    for path in sorted((SRC / "api").rglob("*.py")):
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if re.search(r"\.execute\(|fetch_df\(|\bcursor\(", line) and "set_config(" not in line:
+                found.append(f"{path.relative_to(SRC)}:{n}: {line.strip()[:80]}")
+    allowed = {"api/deps.py", "api/cache.py"}  # the request's settings; the listener for the loader's messages
+    found = [f for f in found if f.split(":")[0].replace("\\", "/") not in allowed]
+    assert not found, "SQL belongs in store/queries, behind `access`:\n" + "\n".join(found)
+
+
+# ------------------------------------------------------------------ the walk
+# What to put into a path. Hidden things first: the ids are filled in from the database.
+PATH_VALUES = {
+    "series_id": ["hidden_series", "public_series"],
+    "entity_id": ["hidden_entity", "public_entity"],
+    "event_id": ["hidden_event", "public_event"],
+    "name": ["sunseed", "arso_live", "loader"],  # a source; a job of the scheduler
+    "provider": ["github"],
+    "token": ["a" * 43],
+    "user_id": [1],
+    "token_id": [1],
+}
+# Arguments an endpoint cannot be called without.
+REQUIRED = {"quantity": "active_power", "key": "hidden_key"}
+# Arguments that point an endpoint at hidden things; each is tried on its own.
+PROBES = {
+    "source": ["sunseed"],
+    "entity": ["hidden_entity"],
+    "within": ["hidden_entity", "public_entity"],
+    "q": ["sunseed", "Meter", "SECRET"],
+    "quantity": ["active_power"],
+    "has_quantity": ["active_power"],
+    "type": ["meter", "test_secret"],
+    "format": ["geojson", "csv"],
+    "direction": ["in"],
+    "depth": [5],
+    "start": [DAY1],
+    "end": [DAY3],
+    "resolution": ["raw"],
+    "limit": [1000],
+}
+
+
+@pytest.fixture
+def hidden(twin):  # noqa: F811
+    """The small twin with events added; the ids and the words that only some may see."""
+    with twin.connect() as conn:
+        conn.execute("INSERT INTO event_type (code, name_en) VALUES ('test_secret', 'Test') ON CONFLICT DO NOTHING")
+        conn.execute(
+            "INSERT INTO event (type, source_id, ext_id, t_start, geom, entity_id, access_class, attrs) VALUES "
+            "('test_secret', 3, 'SECRET-internal', '2026-01-01T10:00Z', ST_SetSRID(ST_MakePoint(14.5, 46.05), 4326), 9, 'internal', %s), "
+            "('test_secret', 1, 'SECRET-restricted', '2026-01-01T11:00Z', ST_SetSRID(ST_MakePoint(14.2, 46.1), 4326), 1, 'restricted', %s), "
+            "('test_secret', 1, 'open-event', '2026-01-01T12:00Z', ST_SetSRID(ST_MakePoint(14.2, 46.1), 4326), 1, 'public', '{}')",
+            [json.dumps({"note": "SECRET-note-a"}), json.dumps({"note": "SECRET-note-b"})],
+        )
+
+        def ids(query):
+            return [r[0] for r in conn.execute(query).fetchall()]
+
+        values = {
+            "hidden_series": ids("SELECT series_id FROM series WHERE access_class <> 'public' ORDER BY 1 LIMIT 2"),
+            "public_series": ids("SELECT series_id FROM series WHERE access_class = 'public' ORDER BY 1 LIMIT 1"),
+            "hidden_entity": ids("SELECT entity_id FROM entity WHERE access_class <> 'public' ORDER BY 1"),
+            "public_entity": ids("SELECT entity_id FROM entity WHERE access_class = 'public' ORDER BY 1 LIMIT 1"),
+            "hidden_event": ids("SELECT event_id FROM event WHERE access_class <> 'public' ORDER BY 1"),
+            "public_event": ids("SELECT event_id FROM event WHERE access_class = 'public' ORDER BY 1"),
+            "hidden_key": ids("SELECT key FROM series WHERE access_class <> 'public' ORDER BY 1 LIMIT 1"),
+        }
+        words = (
+            ids("SELECT name FROM source WHERE access_class <> 'public'")
+            + ids("SELECT name FROM entity WHERE access_class <> 'public'")
+            + ids("SELECT key FROM series WHERE access_class <> 'public' ORDER BY 1 LIMIT 3")
+            + ids("SELECT ext_id FROM event WHERE access_class <> 'public'")
+            + ["SECRET-note-a", "SECRET-note-b"]
+        )
+        nobody = auth.users.create(conn, auth.Access.system(), "nobody", "No Grants", "Elsewhere")
+        root = auth.users.create(conn, auth.Access.system(), "root", "Root", "Here", role="admin")
+    assert all(values.values()) and len(words) >= 9
+    return values, words, nobody, root
+
+
+def _fill(names, table, values):
+    """(values for the names, whether a hidden thing is among them). Every combination is too many:
+    one call per value of each name, the others at their first value."""
+    unknown = [n for n in names if n not in table]
+    assert not unknown, f"the walk does not know what to put for {unknown}: add it to PATH_VALUES or REQUIRED"
+
+    def real(v):
+        return values[v] if isinstance(v, str) and v in values else [v]
+
+    def is_hidden(option):
+        return isinstance(option, str) and (option.startswith("hidden") or option == "sunseed")
+
+    first = {n: real(table[n][0])[0] for n in names}
+    yield dict(first), any(is_hidden(table[n][0]) for n in names)
+    for n in names:
+        for option in table[n]:
+            for v in real(option):
+                if v != first[n]:
+                    others = any(is_hidden(table[m][0]) for m in names if m != n)
+                    yield {**first, n: v}, others or is_hidden(option)
+
+
+def _calls(route, values):
+    """(address, arguments, whether a hidden thing is named in the path) for one GET endpoint."""
+    path_names = [p.name for p in route.dependant.path_params]
+    query = {p.name: p for p in _query_params(route.dependant)}
+    required = {n: None for n, p in query.items() if p.field_info.is_required()}
+    missing = [n for n in required if n not in REQUIRED]
+    assert not missing, f"{route.path}: the walk does not know a value for the required {missing}: add it to REQUIRED"
+    base = {n: (values[REQUIRED[n]][0] if REQUIRED[n] in values else REQUIRED[n]) for n in required}
+    for path_values, names_hidden in _fill(path_names, PATH_VALUES, values):
+        url = PREFIX + route.path.format(**path_values)
+        yield url, dict(base), names_hidden
+        for name, options in PROBES.items():
+            if name not in query:
+                continue
+            for option in options:
+                for v in values[option] if isinstance(option, str) and option in values else [option]:
+                    yield url, {**base, name: v}, names_hidden
+
+
+def _query_params(dependant):
+    yield from dependant.query_params
+    for d in dependant.dependencies:
+        yield from _query_params(d)
+
+
+def _walk(application, client, values):
+    """Call every GET endpoint; give back (address, arguments, hidden named in the path, answer, its text)."""
+    out = []
+    for route in _routes():
+        if "GET" not in route.methods:
+            continue
+        for url, params, names_hidden in _calls(route, values):
+            r = client.get(url, params=params)
+            # a failure names the address that was asked for (`instance`): the caller's own words, not ours
+            out.append((url, params, names_hidden, r, r.text.replace(url, "")))
+    return out
+
+
+def test_without_grants_no_get_endpoint_gives_anything_hidden(app, hidden, monkeypatch):  # noqa: F811
+    values, words, nobody, root = hidden
+    app.state.anonymous_per_minute = app.state.authenticated_per_minute = 100_000
+    monkeypatch.setattr(auth, "login_limiter", auth.Limiter(limit=100_000))
+
+    def resolve(conn, session_cookie=None, bearer=None, ip=None):
+        return auth.for_user(conn, int(bearer), via="session")
+
+    monkeypatch.setattr(deps, "resolve", resolve)
+
+    def client(user_id=None):
+        headers = {"Authorization": f"Bearer {user_id}"} if user_id else {}
+        return TestClient(app, headers=headers, follow_redirects=False)
+
+    # the anonymous caller and the one without grants go first, twice: an answer cached for the
+    # admin in between must not come back to them
+    order = [("anonymous", None), ("no grants", nobody), ("admin", root), ("anonymous", None), ("no grants", nobody)]
+    seen_by_admin, n_calls = set(), 0
+    for who, user_id in order:
+        for url, params, names_hidden, r, text in _walk(app, client(user_id), values):
+            n_calls += 1
+            what = f"{who}: GET {url} {params} -> {r.status_code}"
+            assert r.status_code in (200, 303, 401, 403, 404, 422), what
+            if who == "admin":
+                seen_by_admin |= {w for w in words if w in text}
+                continue
+            leaked = [w for w in words if w in text]
+            assert not leaked, f"{what} shows {leaked}"
+            if names_hidden and "/auth/" not in url and "/ops/" not in url:
+                # 422: an argument was refused before anything was looked up, the same for any id
+                assert r.status_code in (404, 422), f"{what}: a hidden thing must answer as one that does not exist"
+            if "/ops/" in url:
+                assert r.status_code in (401, 403), what
+    assert n_calls > 400
+    # the walk is only worth something if it reaches the hidden things: the admin saw every one of them
+    assert seen_by_admin == set(words), f"the walk never showed the admin {sorted(set(words) - seen_by_admin)}"
+
+
+def test_a_grant_opens_exactly_its_source(app, hidden, monkeypatch):  # noqa: F811
+    values, words, nobody, _ = hidden
+    app.state.authenticated_per_minute = 100_000
+    monkeypatch.setattr(deps, "resolve", lambda conn, **kw: auth.for_user(conn, nobody, via="session"))
+    client = TestClient(app, headers={"Authorization": "Bearer x"})
+    with twin_connection(app, hidden) as conn:
+        auth.users.grant(conn, auth.Access.system(), "arso_live", user_id=nobody)  # restricted of a public source
+    text = "".join(t for *_, t in _walk(app, client, values))
+    assert "SECRET-restricted" in text and "SECRET-note-b" in text
+    assert not [w for w in words if w in text and w not in ("SECRET-restricted", "SECRET-note-b")]
+
+
+def twin_connection(application, hidden_fixture):
+    from soca_fm.store import db as store_db
+
+    return store_db.connect()

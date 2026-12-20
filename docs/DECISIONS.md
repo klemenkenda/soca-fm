@@ -576,3 +576,23 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 **Tried on real files** (a sample copied from sentinel to the development machine, into a throw-away schema): police accidents of 2014 and 2025 give 18,316 and 17,186 events, the yearly sums of `police:si:accidents:total`; no accident lies outside Slovenia and 6 % have no usable place; 2023-08-04 has 4,561 natural-disaster incidents against 124 incidents of all types on an average day of 2023; 474 polls of NAP give 272 road events; 23 outage tables give 1,960 outages; the 100 newest earthquakes of half a year come back in 5 ms. Reading everything a second time changed no row.
 
 **Open.** Official warnings (the feed is to verify). Tiles, the heatmaps on SQL and the nightly counts. Entity links: municipalities, road segments (the 50 m snap), plants and lines do not exist as entities until plan 12. Nothing is deployed, and no acceptance check that needs sentinel's data in the database has been run.
+
+## D-038: Plan 17 part 2: the second factor, XML from providers, what is checked by tests (2026-12-20)
+
+**Context.** Part 2 of plan 17 is what can be built once the API exists. This records the choices made while building it; the owner has not yet confirmed them.
+
+**Decision.**
+
+- **Second factor: a code from an authenticator app (TOTP, RFC 6238), written on the standard library.** Required for `operator` and `admin` at every login, whichever provider was used. Until the code is given the session acts as an `analyst`: it sees what the person's grants allow, reaches no operators' or admin endpoint and can make no token. So nothing has to be remembered per endpoint: the role itself is lower.
+- **The key is shown as text and as an `otpauth:` link, not as a QR code.** A QR code needs either a new package or a script in the page; the page allows neither. The web application (plan 15) may draw one.
+- **The key is stored as it is**, in `app_user`, which the read-only role cannot read. Encrypting it with a key from the secrets file would protect against a stolen database dump only; noted in the threat model.
+- **A code works once** (the last accepted time step is kept), one step of clock drift is accepted, five tries a minute per account.
+- **A lost phone**: an admin, or the command line, forgets the key; the person's sessions end and the next login shows a new key. No recovery codes.
+- **XML from providers is parsed in one module, `ingest/xmlsafe.py`, with `defusedxml`** (a new package for every machine that collects). **If the package is missing, the standard parser is used and a warning is logged at every start.** A machine that was updated without installing packages must go on collecting: a missed poll of a live feed cannot be fetched again, and the feeds come from a few known publishers over TLS. The tests fail without the package, so CI cannot pass this way.
+- **Three rules about access are tests, not conventions** (`tests/test_access_rules.py`): every endpoint takes the caller or is on a list with a reason; every query function that reads a classed table has a required `access` and uses it; endpoint modules run no SQL. A fourth test calls every GET endpoint as nobody and as a person without grants, with the ids and names of hidden things, and looks for them in the answers; the same walk as an admin must find all of them, or the test is not looking at anything.
+- **The audit log is read through `GET /auth/audit` and `python -m soca_fm.auth audit`**; there is no page. CSV cells that a spreadsheet would run as a formula are made plain text.
+- **The licence register is a generated file, `docs/LICENCES.md`**, not a table kept by hand: it cannot drift from what the connectors say.
+
+**Moved out of plan 17 (owner, 2026-12-20).** What concerns production waits until there is one: the readings by the owner and the data-protection officer, the review from outside, the edge, the host and the backups are now plan 18 part G.
+
+**Not decided here.** Retention of the audit log (two years proposed); whether `orjson` goes (D-037, plan 08).

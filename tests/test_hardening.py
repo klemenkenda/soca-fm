@@ -1,0 +1,62 @@
+"""Hardening rules that are checked from the code (plan 17 D, step 23)."""
+
+import re
+from pathlib import Path
+
+import pytest
+
+SRC = Path(__file__).resolve().parents[1] / "src" / "soca_fm"
+
+BOMB = b"""<?xml version="1.0"?>
+<!DOCTYPE d [<!ENTITY a "aaaaaaaaaa"><!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;">]>
+<d>&b;</d>"""
+OUTSIDE = b"""<?xml version="1.0"?>
+<!DOCTYPE d [<!ENTITY x SYSTEM "file:///etc/hostname">]>
+<d>&x;</d>"""
+
+
+def test_no_module_parses_xml_with_the_standard_parser():
+    """A feed is somebody else's text. ``defusedxml`` refuses entity declarations, which the
+    standard parser expands; the standard module may still be imported for the type ``Element``."""
+    found = []
+    for path in sorted(SRC.rglob("*.py")):
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if re.search(
+                r"\b(ET|ElementTree|etree|minidom|pulldom|sax)\.(fromstring|parse|iterparse|XML|parseString)\(", line
+            ):
+                found.append(f"{path.relative_to(SRC)}:{n}: {line.strip()[:90]}")
+    assert not found, "parse with soca_fm.ingest.xmlsafe.fromstring instead:\n" + "\n".join(found)
+    users = [p.name for p in SRC.rglob("*.py") if "xmlsafe import fromstring" in p.read_text(encoding="utf-8")]
+    assert len(users) >= 6 and not [
+        p for p in SRC.rglob("*.py") if p.name != "xmlsafe.py" and "import defusedxml" in p.read_text(encoding="utf-8")
+    ]
+
+
+@pytest.mark.parametrize("payload", [BOMB, OUTSIDE])
+def test_a_feed_that_declares_entities_is_refused(payload):
+    from defusedxml import EntitiesForbidden
+
+    from soca_fm.ingest import arso_live, nap, xmlsafe
+
+    assert xmlsafe.DEFUSED, "the tests must run with defusedxml installed"
+
+    with pytest.raises(EntitiesForbidden):
+        nap._xml(payload)
+    with pytest.raises(EntitiesForbidden):
+        arso_live.xml_fromstring(payload)
+
+
+def test_the_licence_register_lists_every_source_and_is_current():
+    """Plan 17 F: no source with something to settle is public or given in bulk."""
+    from soca_fm.registry import licences, sources
+
+    rows = licences.register()
+    assert {r["name"] for r in rows} == set(sources.modules()) and len(rows) > 40
+    for r in rows:
+        assert r["access_class"] in ("public", "restricted", "internal") and r["reason"], r["name"]
+        if r["watch"]:
+            assert r["access_class"] != "public" and not r["bulk"], r["name"]
+        assert r["bulk"] == (r["access_class"] == "public"), r["name"]
+    assert licences.current(), "run `python -m soca_fm.registry licences` and commit docs/LICENCES.md"
+    text = licences.PATH.read_text(encoding="utf-8")
+    assert all(f"| `{r['name']}` |" in text for r in rows)

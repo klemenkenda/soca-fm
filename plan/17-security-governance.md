@@ -11,9 +11,34 @@ Part 1 is written and tested against a local database (pull request "Plan 17 par
 | Part | Steps | Needs | State |
 |---|---|---|---|
 | **1 Core** | A (threat model); B 5–8, 10–12 (schema, providers, invitations, the first admin, sessions, tokens, as a library `soca_fm/auth/` with a command line); C 14–16 (`Access` and the classed query argument); the write function of E 28 | 04 | 🟠 code done; to deploy: migration 0009, then `bootstrap-admin` |
-| **2 After the API** | B 9 and 13 (second factor, review report); the `/auth/*` endpoints (plan 08); C 17–19; the walk test and the viewer test; D; the rest of E; F; G; H | 08 | ⚪ |
+| **2 After the API** | B 9 and 13 (second factor, review report); the `/auth/*` endpoints (plan 08); C 17–19; the walk test and the viewer test; D; the rest of E; F; G; H | 08 | 🟠 see below |
 
-Parts of D, F and G do not touch the API (step 23 on ingest, 24 on secrets, 26 on backups, the licence register, the data-protection document) and may be done at any time on their own branches.
+**Part 2, what is done in the repository** (pull request "Plan 17 part 2"; D-038):
+
+| Step | State |
+|---|---|
+| 9 second factor | Done: `auth/totp.py`, migration 0011, the plain page `/auth/second-factor`. Never tried with a real authenticator app |
+| 13 account review | Done: `python -m soca_fm.auth review` |
+| 17, 19 and the viewer test | Done: `tests/test_access_rules.py`, in the CI job `database` |
+| 18 derived data | A rule in `docs/DATA-PROTECTION.md`; nothing derived exists yet. Binds plans 13, 14, 16 |
+| 20 row-level security | Not done (optional; analysts have no direct database access) |
+| 21 edge | **Moved to plan 18 G** (before outside users are admitted): there is no Caddy yet |
+| 22 API | Validation, time limits, size caps and plain errors are plan 08's and exist. **`pip-audit` is not in CI yet**: it found four advisories in `orjson` with no fixed release; plan 08 removes `orjson` (D-037), the step follows. No lock file with hashes, no Dependabot |
+| 23 ingest | XML: done (`ingest/xmlsafe.py`, a test forbids the standard parser). **Size caps: not done.** Pickles: two caches of the old dashboard remain (`dashboard/collect.py`, `series_store.py`); they read only files the dashboard wrote itself; plan 06 or 15 removes them |
+| 24–27 secrets, host, backups, people | **Moved to plan 18 G** (before outside users are admitted): they are about the production host |
+| 28 audit rows | Logins, refusals, invitations, tokens, accounts, grants, second factor: done. Token use from a new address, access to `internal` data, exports, scenario runs, alerts: not done (most of those features do not exist yet) |
+| 29 audit page | Done as an endpoint and a command: `GET /auth/audit` (JSON or CSV), `python -m soca_fm.auth audit`. The weekly digest is not done (it needs the alert channel of plan 11) |
+| 30 licence register | Done: `docs/LICENCES.md`, written by `python -m soca_fm.registry licences`, checked by a test. The page `/about/data` is for the web application (plan 15) |
+| 31 `watch` sources | Done by tests: none is public, none is given in bulk |
+| 32 letter to publishers | **Moved to plan 18 G** (before outside users are admitted) |
+| 33 attribution | With every API answer (plan 08). Exports, reports and the map: with their plans |
+| 34, 35, 37 data protection | `docs/DATA-PROTECTION.md` written as a **draft**; the deletion procedure is written, not rehearsed; the rule of five is not enforced by code (nothing to enforce it on yet) |
+| 36 data-protection officer | **Moved to plan 18 G** (before outside users are admitted) |
+| 38 availability | **Moved to plan 18 G** (before outside users are admitted) |
+| 39 incident procedure | Done: `docs/INCIDENT.md` |
+
+**Not part of this plan any more** (owner, 2026-12-20): what concerns production, which does not exist yet. The reading of the two documents by the owner and by the data-protection officer, the review from outside, the edge, the host, the backups and the availability target are in plan 18 part G and are done before outside users are admitted. This plan is finished when the code and its tests are.
+
 
 ## Goal
 
@@ -103,13 +128,13 @@ Not now: passwords of our own (they would bring `argon2id` hashes, lockout and a
 ## Acceptance checks
 
 - [ ] A Google or GitHub login that is not bound to an account is refused, creates no row in `app_user` and leaves a row in `audit_log`; an invitation works once and not after it expires; `bootstrap-admin` refuses when an admin exists (part 1).
-- [ ] Threat model and data-protection documents exist and were read by the owner (and the DPO for the latter).
-- [ ] The authorisation walk test (step 17) is in CI and fails when a handler forgets `Access`.
-- [ ] An account with role `viewer` and no grants sees no restricted series, event, tile or export; verified by an automated test that calls every GET endpoint with fixture ids of each class.
+- [x] Threat model and data-protection documents exist. (That they are read by the owner and the data-protection officer: plan 18 G.)
+- [x] The authorisation walk test (step 17) is in CI and fails when a handler forgets `Access` (tried: with the filter taken out of the events query, three tests fail).
+- [x] An account with role `viewer` and no grants sees no restricted series, event, tile or export; verified by an automated test that calls every GET endpoint with fixture ids of each class. (Tiles and exports do not exist yet; a new GET endpoint is walked without being named.)
 - [ ] `pip-audit` and `npm audit` clean or with documented exceptions; lock files with hashes.
-- [ ] No pickle is loaded anywhere (`grep`), XML parsed with `defusedxml` everywhere (`grep` for `xml.etree` in `ingest/`).
-- [ ] The licence page lists every source; no `watch` source is `public`.
-- [ ] External review done; findings fixed or accepted in writing.
+- [ ] No pickle is loaded anywhere (`grep`), XML parsed with `defusedxml` everywhere (`grep` for `xml.etree` in `ingest/`). (XML: done, through `ingest/xmlsafe.py`. Pickles: two caches of the old dashboard remain.)
+- [x] The licence page lists every source; no `watch` source is `public`. (The register is `docs/LICENCES.md`; the page comes with plan 15.)
+- External review: moved to plan 18 G.
 
 ## Pitfalls
 

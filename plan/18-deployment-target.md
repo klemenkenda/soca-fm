@@ -76,7 +76,22 @@ The twin's serving side (database, API, rules, web app) runs on a server meant f
 21. Deploy = `git pull` in the deploy folder (compose and Caddy files), `docker compose pull`, migration if any, `docker compose up -d`. A script `deploy/deploy.sh` does this and records the deployed commit in a `deployment` table. Staging = the same compose on sentinel's WSL or a second VM with a copy of the data; changes to rules, alerts and migrations go there first.
 22. Connectors on sentinel keep deploying by `git pull` under the scheduler as now.
 
+## G. Before outside users are admitted
+
+Moved here from plan 17 (owner, 2026-12-20): these concern production, not the code, and wait until there is a production to speak of. Plan 17's step numbers are in brackets.
+
+23. The owner reads `docs/THREAT-MODEL.md` and `docs/DATA-PROTECTION.md` and settles the open points of the latter (§6: retention, the agreement for the smart-meter data, the contact for the site).
+24. The institute's data-protection officer reads `docs/DATA-PROTECTION.md`; the outcome is recorded in its §7 (17: 36). The deletion procedure is tried once on a small source in a scratch copy (17: 37).
+25. A review of security by somebody outside the team; findings fixed or accepted in writing (the phase 5 gate).
+26. Edge: TLS, HSTS, security headers, a strict Content-Security-Policy, request size limits, limits per address, access log (17: 21). The site keeps answering from the edge's cache when the API is slow (17: 38).
+27. Secrets readable by the service account only; provider credentials that were ever copied between projects are changed; the service account is no administrator; database and Grafana on localhost; the firewall lets 80 and 443 through and nothing else (17: 24, 25).
+28. Backups hold restricted data and keys: the folders are restricted and the copy that leaves the machine is encrypted (17: 26). It then also holds the keys of the second factor.
+29. Letters to the publishers whose terms are open (`docs/LICENCES.md`, column "To settle"); answers recorded as decisions (17: 32).
+30. One login with a real Google account and one with a real GitHub account, and the second factor with a real authenticator app: plan 17's tests play all three.
+
 ## Acceptance checks
+
+- [ ] Part G: each point done or accepted in writing by the owner, with a date.
 
 - [ ] A written decision on the host (D-0xx) with the owner's name and date.
 - [ ] Rehearsal log: from empty machine to working app, with timings.

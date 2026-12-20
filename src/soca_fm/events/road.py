@@ -22,6 +22,8 @@ from xml.etree import ElementTree
 import pandas as pd
 import psycopg
 
+from soca_fm.ingest.xmlsafe import fromstring as xml_fromstring
+
 from .store import Parsed
 
 SOURCE = "nap"
@@ -85,7 +87,7 @@ def _time(text: str | None) -> pd.Timestamp | None:
 def records(body: bytes, feed: str, fetched: dt.datetime) -> list[dict[str, Any]]:
     """Every situation record of one payload as an event row."""
     out = []
-    for r in ElementTree.fromstring(body).iterfind(".//{*}situationRecord"):
+    for r in xml_fromstring(body).iterfind(".//{*}situationRecord"):
         kind = (r.get(XSI) or "unknown").split(":")[-1]
         start = _time(_first(r, ".//{*}overallStartTime")) or _time(_first(r, "{*}situationRecordCreationTime"))
         planned = _time(_first(r, ".//{*}overallEndTime"))

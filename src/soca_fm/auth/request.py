@@ -47,7 +47,7 @@ def resolve(conn: Conn, session_cookie: str | None = None, bearer: str | None = 
         if found is None:
             return Access.anonymous(clear_cookie=True)
         try:
-            return access_.for_user(conn, found[0], session=found[1])
+            return access_.for_user(conn, found[0], session=found[1], second_factor=found[2])
         except AuthError:
             return Access.anonymous(clear_cookie=True)
     return Access.anonymous()

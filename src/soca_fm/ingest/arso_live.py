@@ -27,9 +27,10 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
-import xml.etree.ElementTree as ET
 
 import pandas as pd
+
+from .xmlsafe import fromstring as xml_fromstring
 
 from . import timeutil
 from ._arso_net import arso_session, turn
@@ -212,7 +213,7 @@ class Live(Poller):
         return r.content
 
     def parse(self, feed: str, payload: bytes, fetched_at: pd.Timestamp):
-        return PARSERS[feed](ET.fromstring(payload))
+        return PARSERS[feed](xml_fromstring(payload))
 
     def raw_name(self, feed: str, fetched_at: pd.Timestamp) -> str:
         return f"{feed}/{fetched_at:%Y%m%d}/{feed}_{fetched_at.strftime(self.stamp)}.xml.gz"

@@ -11,12 +11,12 @@ thin layer over these functions.
     auth.login.begin / finish / link         auth.sessions.end / end_all
     auth.tokens.create / list_own / revoke   auth.users.create / update / grant / revoke
     auth.invitations.create                  auth.audit.write
-    auth.providers.enabled
+    auth.providers.enabled                   auth.totp.state / enrol / give / reset
 
 Command line: ``python -m soca_fm.auth --help``.
 """
 
-from . import audit, invitations, login, providers, sessions, tokens, users
+from . import audit, invitations, login, providers, sessions, tokens, totp, users
 from .access import CLASSES, ROLES, SCOPES, Access, for_user
 from .errors import AuthError, Forbidden, LoginRefused
 from .request import (
@@ -59,5 +59,6 @@ __all__ = [
     "resolve",
     "sessions",
     "tokens",
+    "totp",
     "users",
 ]
