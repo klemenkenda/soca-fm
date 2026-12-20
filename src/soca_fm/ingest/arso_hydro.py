@@ -89,7 +89,12 @@ VARS = {"vodostaj": "water_level_cm", "pretok": "discharge_m3s", "temp. vode": "
         "gladina morja": "water_level_cm", "temperatura morja": "water_temp_c",
         "višina valov": "wave_height_m", "perioda valovanja": "wave_period_s",
         "hitrost morskega toka 2m": "current_speed_2m_cms", "hitrost morskega toka 10m": "current_speed_10m_cms"}
+# The recent pages of the wells give "nivo" as the water table relative to the ground surface in cm
+# (negative: below it); only the validated archive gives metres above sea level. Same name as in the
+# 2020 crawl of these pages (atena).
+RECENT_GROUND = {"gw_level_m_asl": "gw_level_rel_surface_cm"}
 UNITS = {"water_level_cm": "cm", "discharge_m3s": "m3/s", "water_temp_c": "°C", "gw_level_m_asl": "m a.s.l.",
+         "gw_level_rel_surface_cm": "cm",
          "wave_height_m": "m", "wave_period_s": "s", "current_speed_2m_cms": "cm/s",
          "current_speed_10m_cms": "cm/s"}
 # Sea buoys absent from the hidarhiv menus (no validated archive): recent pages only.
@@ -158,10 +163,17 @@ def fetch_recent(sess, kind: str, sifra: str) -> pd.DataFrame:
     tables = [t for t in pd.read_html(io.StringIO(r.text)) if "Datum" in t.columns]
     if not tables:
         return pd.DataFrame()
-    t = tables[-1]   # the first match is the page layout table wrapping the data table
+    return recent_frame(tables[-1], kind, sifra)   # the first match is the page layout table wrapping the data table
+
+
+def recent_frame(t: pd.DataFrame, kind: str, sifra: str) -> pd.DataFrame:
+    """The data table of a recent page -> tidy rows."""
     t["timestamp"] = cet_to_utc(pd.to_datetime(t["Datum"], format="%d.%m.%Y %H:%M", errors="coerce"))   # D-004
     long = t.melt(id_vars="timestamp", value_vars=[c for c in t.columns if c not in ("Datum", "timestamp")])
-    long["series_id"] = f"arso:hydro:{kind}:{sifra}:" + long["variable"].map(_var) + ":hourly"
+    var = long["variable"].map(_var)
+    if kind == "ground":
+        var = var.replace(RECENT_GROUND)
+    long["series_id"] = f"arso:hydro:{kind}:{sifra}:" + var + ":hourly"
     long["value"] = pd.to_numeric(long["value"].astype("string").str.replace(",", "."), errors="coerce")  # "-" = no data
     return long.dropna(subset=["value", "timestamp"])[["series_id", "timestamp", "value"]]
 

@@ -645,3 +645,15 @@ def test_tile_cache_trim(tmp_path, monkeypatch):
     assert tiles.trim(max_mb=0.0025) == 2                    # 4 kB -> under 2.5 kB: the two oldest detailed tiles go
     assert sorted(int(p.parent.parent.name) for p in tmp_path.rglob("*.jpg")) == [10, 16]
     assert tiles.trim(max_mb=0) == 1 and (tmp_path / "gurs-topo" / "10" / "1" / "1.jpg").exists()   # the country stays
+
+
+def test_arso_hydro_hourly_groundwater_is_relative_to_the_surface():
+    """The recent page of a well gives cm relative to the surface, not metres above sea level."""
+    from soca_fm.ingest import arso_hydro as ah
+    t = pd.DataFrame({"Datum": ["20.12.2026 10:00"], "Nivo [cm]": ["-512"], "Temperatura vode [°C]": ["11,4"]})
+    df = ah.recent_frame(t, "ground", "0270")
+    assert set(df["series_id"]) == {"arso:hydro:ground:0270:gw_level_rel_surface_cm:hourly",
+                                    "arso:hydro:ground:0270:water_temp_c:hourly"}
+    assert ah.UNITS["gw_level_rel_surface_cm"] == "cm"
+    assert df["timestamp"].iloc[0] == pd.Timestamp("2026-12-20 09:00", tz="UTC")
+    assert ah._var("Nivo [m n.v.]") == "gw_level_m_asl"          # the archive keeps its name
