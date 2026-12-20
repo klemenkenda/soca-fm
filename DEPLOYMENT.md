@@ -134,6 +134,8 @@ One supervisor runs every live source, the unfinished one-off downloads and the 
 - **Start:** the Windows task `SOCA-FM supervisor` starts at boot without a login, and checks every 5 minutes. Install or repair it with `scripts\sentinel\install_supervisor.ps1`. The older task `SOCA-FM arso_potresi` is disabled and no longer needed.
 - **Tested:** after killing all processes, everything was back in 133 s. A real reboot has not been tested.
 - **Alerts** go by e-mail (`mail.ijs.si`, STARTTLS) to `SOCA_FM_ALERT_TO`, and are listed on the application's page Operations.
+- **The machine record** (`data\jobs\machine.json`, D-054): every 30 s the supervisor writes, from a thread of its own, the hardware, the use of processor, memory and every fixed disk (C:, D:, E: on sentinel), the processes of its jobs, Python processes of the project it did not start, and the eight processes holding the most memory (that ranking every 5 minutes: on Windows asking every process takes seconds). A point every 5 minutes is kept for a day. It needs `psutil`; without it only the disks are recorded.
+- **atena on the same page:** the job `peer_status` asks atena over ssh every 5 minutes (`python -m soca_fm.jobs.machine` there) and keeps the answer in `data\jobs\peer_machine.json`, with the reason when atena does not answer.
 
 ### 3.5 Website
 
@@ -395,6 +397,19 @@ Outlines and official codes of municipalities, administrative units and settleme
 - Order at the first deployment: `registry sync` (it writes the new entity types and the source `gurs_rpe`), the download, `infra units`, then the interventions again. No migration is needed.
 - Run `infra units` after a `--force` download. An entity that the new download no longer has is left as it is and counted as `missing` in the output.
 
+**River network** (D-055; **not deployed yet**): the watercourses of the DRSV hydrography as a graph, and the river gauges on it.
+
+| To | Run |
+|---|---|
+| Download the lines of the register (170 MB, a few minutes) | `python -m soca_fm.ingest drsv_hidro --layers lines` (by hand; a file is kept under the date the server gives, a version on disk is not fetched again) |
+| Write the network, the watercourses and the gauges' relations | `python -m soca_fm.infra rivers` (about two minutes the first time; the file the table holds is skipped, the gauges are placed anew every time) |
+| List the gauges that could not be placed | `python -m soca_fm.infra rivers --open` |
+| See the gauges below a gauge, in order, with river kilometres | `python -m soca_fm.infra downstream "Radovljica I"` |
+
+- Order at the first deployment: `alembic upgrade head` (revision 0012: the tables `river_edge` and `register_import`), the download, `infra rivers`. The command writes the entity type `watercourse` itself.
+- Run `infra rivers` again when the gauges' positions change in the registry (277 gauges carry only their settlement's position until ARSO's map service answers), and after a newer download.
+- `river_edge` takes about 290 MB in the database.
+
 ## 4. atena
 
 Ubuntu 20.04, 16 cores, 125 GB RAM, no NVIDIA driver, clock in UTC. We have no root there, and the system's Python is 3.8. The collector therefore runs on its own **Python 3.12** in `~/soca-fm/.venv312`, installed by `uv` in the user's home (`~/.local/bin/uv`); the same version as on sentinel. `.venv` (Python 3.8) is the old environment, used only if `.venv312` is missing.
@@ -410,6 +425,7 @@ What it does:
 | Task | Command on atena, in `~/soca-fm` |
 |---|---|
 | Update the code | `git pull` (the supervisor reloads itself) |
+| Packages after a change of `pyproject.toml` or `setup.sh` | `bash scripts/atena/setup.sh`; `psutil` (D-054) only takes effect in a newly started supervisor, see below |
 | Install or repair, including packages and cron | `bash scripts/atena/setup.sh` |
 | Status | `SOCA_FM_ROLE=atena .venv312/bin/python -m soca_fm.jobs status` |
 | Tests | `.venv312/bin/python -m pytest -q` |

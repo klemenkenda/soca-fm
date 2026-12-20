@@ -4,6 +4,21 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 12, the river network (code only; nothing is deployed)
+
+On sentinel only reading (the river gauges, their positions and how well these are known). The register was downloaded to a laptop and imported into a local database for the trial.
+
+- `ingest/drsv_hidro.py`: the hydrography of DRSV (CC BY 4.0), five zip files of shapefiles; a file is kept under the date the server gives for it.
+- Migration **0012**: `river_edge` (one row per segment of a watercourse, with its two nodes) and `register_import` (which file of a register the tables hold).
+- `infra/rivers.py`, `python -m soca_fm.infra rivers`: 406,871 segments (40,834 km), 4,875 named watercourses as entities of the new type `watercourse`, and the relations gauge `measures` watercourse, gauge `upstream_of` the next gauge, watercourse `upstream_of` the one it ends in (D-055). `infra/shapefile.py` reads the shapefiles without GDAL.
+- Trial on the register of 2026-12-14: 66 s for the import, 8 s to place the gauges; 398 of 478 gauges with a position placed. From Radovljica the Sava's gauges come out as Podnart, Okroglo, Kranj, Medno, Šentjakob, Litija, Hrastnik, Radeče, Čatež, 164 km.
+- To deploy: DEPLOYMENT.md §3.14, "River network".
+## 2026-12-20, late evening: operations pages for both machines (code, D-054)
+
+- `jobs/machine.py`, `jobs/peer_status.py` (a new job on sentinel, every 5 minutes), `GET /api/v1/ops/machines`, and the operations pages Machines, Live services, Processes, Jobs and logs, Loader.
+- `psutil` added to the dependencies and to `scripts/atena/setup.sh`. sentinel's environment already has it; atena's does not.
+- To deploy: pull on sentinel (the supervisor reloads itself and starts `peer_status`), `jobs restart api`, build `web/`. On atena: pull, `bash scripts/atena/setup.sh`, then let cron start a new supervisor.
+
 ## 2026-12-20: Plan 09, second pass and its cases on both machines (21:47 to 22:52)
 
 - sentinel: `git pull` to `ec29efb` at 21:47 (the supervisor started again by itself), `jobs restart traffic_nap` at 21:56:32, `jobs restart nap` at 21:59:21.

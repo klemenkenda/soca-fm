@@ -5,7 +5,11 @@ import type { ReactNode } from 'react';
 import type { Role } from './api/queries';
 import { Catalogue } from './pages/Catalogue';
 import { EntityPage } from './pages/EntityPage';
-import { Ops } from './pages/Ops';
+import { OpsJobs } from './pages/ops/Jobs';
+import { OpsLive } from './pages/ops/Live';
+import { OpsLoader } from './pages/ops/Loader';
+import { OpsOverview } from './pages/ops/Overview';
+import { OpsProcesses } from './pages/ops/Processes';
 import { SeriesPage } from './pages/SeriesPage';
 import { Situation } from './pages/Situation';
 import { Source } from './pages/Source';
@@ -26,5 +30,9 @@ export const PAGES: Page[] = [
   { path: 'catalogue/sources/:name', element: <Source /> },
   { path: 'series/:id', element: <SeriesPage /> },
   { path: 'entities/:id', element: <EntityPage /> },
-  { path: 'ops', label: 'nav.ops', least: 'operator', element: <Ops /> },
+  { path: 'ops', label: 'nav.ops', least: 'operator', element: <OpsOverview /> },
+  { path: 'ops/live', least: 'operator', element: <OpsLive /> },
+  { path: 'ops/processes', least: 'operator', element: <OpsProcesses /> },
+  { path: 'ops/jobs', least: 'operator', element: <OpsJobs /> },
+  { path: 'ops/loader', least: 'operator', element: <OpsLoader /> },
 ];
