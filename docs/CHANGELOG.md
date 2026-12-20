@@ -12,7 +12,6 @@ Times are local (CET) unless marked UTC.
 - `jobs restart traffic_nap` at 20:06:57 and `jobs restart nap` at 20:18:57, each right after its own poll; `plants_live` ran on the new code at 20:11. All three made complete polls. `arso_live` is on standby there and was not started.
 - New on disk on atena: `raw/traffic/_polls/`, `raw/plants_live/_polls/` (single polls; atena does not merge days) and the pollers' `state.json`. The older per-poll tables stay.
 - A worktree `~/soca-fm-check` and an empty folder `~/soca-fm-check-data`, made for the check before the pull, were removed again.
-- Seen and left alone: a process `soca_fm.jobs run-once` on atena, started at 06:17 that day by someone else's step; the supervisor that cron keeps is the other one.
 
 ## 2026-12-20: Plan 15 step A, the skeleton of the web application (code only; nothing is deployed)
 
