@@ -340,6 +340,13 @@ None of these blocks research use, but each must be settled before the corpus, o
 
 | Connector | Rule kept | Why |
 |---|---|---|
-| *(filled in as connectors are migrated)* | | |
+| `eles` | repeated hour: the first of the two; skipped hour: no time | the export lists the repeated hour once, as summer time; the rule the files on disk were written with |
+| `sos112` | repeated hour: the first of the two | an incident needs a time; the count of the day is the same either way |
+| `borzen` (balancing market) | skipped hour: no time (repeated hour: the default) | the rows of both hours were dropped before; kept so that the files do not change |
+| `nib_buoy` | skipped hour: no time (repeated hour: the default) | as above |
+| `published` (converters with local time) | skipped hour: no time (repeated hour: the default) | as above |
+| `arso_potresi` | skipped hour: no time (repeated hour: the default); the zone depends on the field (UTC or local) | as above |
+
+The default is: repeated hour → no time, skipped hour → moved forward. `gie` (06:00), `borzen` forecasts and `calendar` (00:00, 12:00) convert times that are never repeated or skipped. `arso_meteo`, `arso_hydro` and the ARSO pages of 2020 in `atena` are winter time all year (`cet_to_utc`, D-004), so no rule applies. The live pollers are added when they are migrated.
 
 **Names on disk.** `tests/fixtures/raw_listing/` holds the file names of `data/raw` on sentinel on 2026-12-20. The contract test plans every migrated connector as of that day and fails if a file on disk is not named by the plan.
