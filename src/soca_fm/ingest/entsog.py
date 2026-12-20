@@ -93,8 +93,13 @@ REFRESH_OPEN = dt.timedelta(hours=1)      # the open years are asked again on ev
 
 def _start(opts: Options) -> dt.date:
     today = opts.today
-    # the live API window; NB: raises on 29 February (known defect, kept as it was: its own commit)
-    return opts.start or today.replace(year=today.year - WINDOW_YEARS) + dt.timedelta(days=2)
+    # the live API window: the same day WINDOW_YEARS years ago (from 29 February: 1 March), plus two days
+    y = today.year - WINDOW_YEARS
+    try:
+        back = today.replace(year=y)
+    except ValueError:
+        back = dt.date(y, 3, 1)
+    return opts.start or back + dt.timedelta(days=2)
 
 
 def plan(product: str, opts: Options) -> list[Chunk]:

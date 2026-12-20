@@ -94,3 +94,11 @@ def test_entsog_busy_is_an_error_after_eight_tries(monkeypatch, tmp_path):
     with pytest.raises(RuntimeError, match="still busy"):
         entsog.fetch(fake, "Physical Flow", dt.date(2026, 1, 1), dt.date(2026, 1, 2))
     assert len(fake.calls) == 8 and waits == [15 * n for n in range(1, 8)]
+
+
+def test_entsog_plans_on_29_february():
+    from soca_fm.ingest.contract import default_options
+    plan = entsog.plan("flows", default_options(entsog.SPEC, today=dt.date(2028, 2, 29)))
+    assert plan[0].start == dt.date(2023, 3, 3) and plan[-1].end == dt.date(2028, 2, 29)
+    plan = entsog.plan("flows", default_options(entsog.SPEC, today=dt.date(2026, 12, 20)))
+    assert plan[0].start == dt.date(2021, 12, 22)                 # any other day: as before
