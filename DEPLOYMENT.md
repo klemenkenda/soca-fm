@@ -284,7 +284,7 @@ The large research sources (`copernicus_cds`, `open_meteo`, `cmems`, `published`
 
 ### 3.10 Accounts and login
 
-People log in with Google or GitHub, by invitation only (D-033, plan 17). There are no passwords of our own. Until plan 08 is deployed there is no login page: accounts can be prepared, nobody can log in yet.
+People log in with Google or GitHub, by invitation only (D-033, plan 17). There are no passwords of our own. Logging in works once the API runs behind the public address (§3.11): accounts can be prepared before, nobody can log in until then. The API has a plain login page of its own at `/api/v1/auth/login`, which stands in until the web application has one (plan 15). An admin who is logged in can do everything in the table below through `/api/v1/auth/*` too (docs/API.md).
 
 Once per installation:
 
@@ -318,10 +318,14 @@ The HTTP interface `/api/v1` (plan 08, D-034; `docs/API.md` for callers). **Not 
 | See that it is up, and how far behind the loader is | `curl http://127.0.0.1:8001/api/v1/health`, `.../api/v1/ready` |
 | Read the reference | `http://127.0.0.1:8001/api/v1/docs` |
 | Regenerate the committed OpenAPI document after a change | `python -m soca_fm.api openapi --write` |
+| Measure it against the budgets of plan 08 | `python scripts\api_latency.py http://127.0.0.1:8001` (asks each question cold and warm; exit code 1 when a budget is missed). Run it once more while a NAP poll is being loaded. |
+| Try it without real data | `python scripts\api_bench_twin.py make`, then serve with the address `... url` prints as `SOCA_FM_DATABASE_URL`; `... drop` afterwards. It writes only to the test database. |
 
 - It reads `SOCA_FM_DATABASE_URL` (the application role) and nothing else. It listens on `127.0.0.1`; it is not meant to face the network without Caddy, which adds TLS and says whose request it is (`X-Forwarded-For` is believed from `127.0.0.1` only).
 - Each worker keeps its own cache of answers (at most 256 MB) and its own count of requests per caller, and holds one extra database connection that listens for the loader's `obs_loaded`.
 - One log line per request: method, path template, status, milliseconds, user, bytes. A request of more than a second is a warning.
+- Requests per minute per caller are 60 without logging in and 600 with; `SOCA_FM_API_RATE_ANONYMOUS` and `SOCA_FM_API_RATE_AUTHENTICATED` change that (for a measurement, or when somebody floods the site).
+- Operators read the scheduler and the loader at `/api/v1/ops/jobs`, `/ops/jobs/<name>/log` and `/ops/ingest`: the role operator when logged in, or a token made with the scope `ops`.
 ## 4. atena
 
 Ubuntu 20.04, 16 cores, 125 GB RAM, no NVIDIA driver, clock in UTC. We have no root there, and the system's Python is 3.8. The collector therefore runs on its own **Python 3.12** in `~/soca-fm/.venv312`, installed by `uv` in the user's home (`~/.local/bin/uv`); the same version as on sentinel. `.venv` (Python 3.8) is the old environment, used only if `.venv312` is missing.

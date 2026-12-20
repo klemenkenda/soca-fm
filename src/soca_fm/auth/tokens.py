@@ -83,6 +83,7 @@ def owner_of(conn: Conn, token: str, ip: str | None = None) -> tuple[int, frozen
     if not token.startswith(secret.TOKEN_PREFIX):
         raise AuthError("Not a valid token.")
     token_hash = secret.digest(token)
+    ip = secret.address(ip)
     row = conn.execute(
         "SELECT t.user_id, t.scopes, t.token_id, t.last_ip::text, t.last_used IS NULL OR t.last_used < now() - %s "
         "FROM api_token t JOIN app_user u USING (user_id) "

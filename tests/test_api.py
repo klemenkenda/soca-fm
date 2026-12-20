@@ -533,7 +533,7 @@ def test_the_listener_hears_the_loader(twin):
         assert c.get("arso") is None and c.get("eea") is not None
     finally:
         listener.stop()
-        listener.join(5)
+        listener.join(30)  # it looks up from its wait once a second; a busy machine may take longer
     assert not listener.is_alive()
 
 

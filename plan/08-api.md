@@ -4,7 +4,7 @@
 
 **Suggested model:** Sonnet for the endpoints, models and tests (regular, well-specified work). Opus for step D (moving the old pages onto the API without breaking them) and for the caching layer. Authentication is specified in plan 17 and should be implemented or at least reviewed by Opus.
 
-**State, 2026-12-20:** steps A, B, C and E are written for the registry and the values (`health`, `ready`, `sources`, `quantities`, `entities`, `series`, `series/data`, `data/query`, `latest`), with tests against a small twin. Not deployed and not measured on sentinel: the live database has no registry and no observations yet, and nothing listens in front of the API. Open: the service entry of step 2 (goes in with the deployment), step D, step F, and the endpoints of plans 10 to 15 and 17. Where the code differs from the steps below is said in `docs/DECISIONS.md` D-034.
+**State, 2026-12-20:** steps A, B, C and E are written for the registry and the values (`health`, `ready`, `sources`, `quantities`, `entities`, `series`, `series/data`, `data/query`, `latest`), with tests against a small twin. Not deployed and not measured on sentinel: the live database has no registry and no observations yet, and nothing listens in front of the API. Added since: `/auth/*` (plan 17), `/ops/jobs`, `/ops/jobs/{name}/log` and `/ops/ingest`, a fuzz test, and `scripts/api_latency.py` for the latency checks (within every budget on an invented twin of 5000 stations on a laptop, which says the queries are sound and nothing about sentinel). Open: the service entry of step 2 (goes in with the deployment), step D, step F, and the endpoints of plans 10 to 15. Where the code differs from the steps below is said in `docs/DECISIONS.md` D-034.
 
 ## Goal
 
@@ -56,7 +56,7 @@ Everything a page, a dashboard, a model or another institution's system needs is
 | `GET /tiles/{layer}/{z}/{x}/{y}.mvt` | vector tiles of entities and events | `ST_AsMVT`; plan 12, 15 |
 | `GET /dashboards`, `GET/PUT /dashboards/{slug}` | dashboard definitions | plan 15 |
 | `GET /ops/jobs`, `/ops/jobs/{name}/log`, `/ops/ingest` | scheduler state, log tail, loader lag and recent files | role operator; replaces `/api/status`, `/api/jobs*` |
-| `GET /auth/login/{provider}`, `GET /auth/callback/{provider}`, `GET /auth/invite/{token}`, `POST /auth/logout`, `GET /auth/me`, `GET/POST/DELETE /auth/tokens`, `GET/POST /auth/users`, `POST /auth/users/{id}/invite` | login with Google or GitHub by invitation, sessions, API tokens, accounts (role admin) | thin handlers over `soca_fm/auth/`; plan 17 B |
+| `GET /auth/providers`, `GET /auth/login`, `GET /auth/login/{provider}`, `GET /auth/callback/{provider}`, `GET /auth/invite/{token}`, `POST /auth/link/{provider}`, `POST /auth/logout`, `GET /auth/me`, `GET/POST /auth/tokens`, `DELETE /auth/tokens/{id}`, `GET/POST /auth/users`, `PATCH /auth/users/{id}`, `POST /auth/users/{id}/invite`, `GET/PUT/DELETE /auth/grants` | login with Google or GitHub by invitation, sessions, API tokens, accounts (role admin) | thin handlers over `soca_fm/auth/`; plan 17 B |
 
 ## Steps
 
@@ -106,7 +106,7 @@ Everything a page, a dashboard, a model or another institution's system needs is
 - [ ] Latency on sentinel from localhost, warm and cold alike: `latest` (whole country, one quantity) < 100 ms; `entities/{id}` < 100 ms; `series/{id}/data` for 7 days < 100 ms and for 30 years (auto resolution) < 500 ms; `alerts?state=open` < 50 ms.
 - [ ] No endpoint's latency depends on whether a file was just written (run the latency script during a NAP poll).
 - [ ] A request with a role that may not see `internal` data gets no `sunseed` series in any list, and 404 (not 403) for its ids. *Holds in the tests on the small twin (anonymous against a caller with a grant); to be repeated on sentinel with real accounts once plan 17 is in.*
-- [ ] `schemathesis` or an equivalent fuzz run against the OpenAPI document finds no 500.
+- [x] `schemathesis` or an equivalent fuzz run against the OpenAPI document finds no 500. *`tests/test_api_fuzz.py`, in CI with 20 requests per endpoint; by hand with 200, as nobody and as an admin, on the small twin. It found one: a NUL character in a text argument, now 422. The login endpoints are left out of it.*
 - [ ] The four old pages work with `useV1` on; side-by-side screenshots in the pull request.
 - [x] `docs/openapi.json` check runs in CI (`tests/test_api.py`, in both jobs).
 

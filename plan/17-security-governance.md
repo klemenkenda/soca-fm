@@ -6,7 +6,7 @@
 
 ## State (2026-12-20)
 
-Part 1 is written and tested against a local database (pull request "Plan 17 part 1"); **nothing is deployed, and there is no login page yet**: the HTTP endpoints come with plan 08. The owner's choices about login and what came out differently from the first text are in `docs/DECISIONS.md` D-033. How to operate accounts is in DEPLOYMENT.md §3.10.
+Part 1 is written and tested against a local database (pull request "Plan 17 part 1"); the `/auth` endpoints are written on top of plan 08's skeleton (`api/routers/auth.py`, pull request "Plan 17: the /auth endpoints"). **Nothing is deployed, and no login was yet made against the real Google or GitHub**: the tests play both. The owner's choices about login and what came out differently from the first text are in `docs/DECISIONS.md` D-033. How to operate accounts is in DEPLOYMENT.md §3.10.
 
 | Part | Steps | Needs | State |
 |---|---|---|---|

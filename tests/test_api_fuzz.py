@@ -39,17 +39,23 @@ ADMIN = Access(
 )
 
 
+def _schema(app):  # noqa: F811
+    """Every endpoint but logging in: those change accounts and talk to Google and GitHub, and have tests
+    of their own (tests/test_api_auth.py)."""
+    return schemathesis.openapi.from_asgi(f"{V1}/openapi.json", app).exclude(path_regex=f"^{V1}/auth/")
+
+
 @pytest.fixture
 def anonymous_api(app):  # noqa: F811
     app.state.anonymous_per_minute = 10**9  # the limit is tested elsewhere; here every request must reach its handler
-    return schemathesis.openapi.from_asgi(f"{V1}/openapi.json", app)
+    return _schema(app)
 
 
 @pytest.fixture
 def admin_api(app, scheduler, monkeypatch):  # noqa: F811
     app.state.authenticated_per_minute = 10**9
     monkeypatch.setattr(deps, "resolve", lambda conn, session_cookie=None, bearer=None, ip=None: ADMIN)
-    return schemathesis.openapi.from_asgi(f"{V1}/openapi.json", app)
+    return _schema(app)
 
 
 anonymous = schemathesis.pytest.from_fixture("anonymous_api")
