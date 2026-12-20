@@ -1,0 +1,6 @@
+{
+  "commands": [
+    "arso_live --loop"
+  ],
+  "skip": "a poller: nothing is planned; the names of its files are checked in tests/test_arso_live.py"
+}

@@ -82,6 +82,7 @@ class Poller:
     feeds: ClassVar[dict[str, FeedSpec]] = {}
     stamp: str = "%H%M%S"  # of a staged poll's file name (the day is its folder)
     tick: float = 60.0  # longest sleep between two looks at the clock, seconds
+    log_feeds: bool = False  # one log line per feed and poll ("[source] feed: n values"), not one per round
 
     # ------------------------------------------------------------------ to be written by the connector
     def fetch(self, feed: str) -> bytes | None:
@@ -208,6 +209,8 @@ class Poller:
                 continue
             try:
                 stats[feed] = self.poll_feed(feed, state)
+                if self.log_feeds:
+                    log.info("[%s] %s: %d values", self.source, feed, stats[feed])
             except Exception as e:  # one broken feed must not stop the others
                 log.error("[%s] %s failed: %s: %s", self.source, feed, type(e).__name__, e)
                 stats[feed] = -1
@@ -258,7 +261,7 @@ class Poller:
             except Exception as e:  # a merge that fails must not cost a poll
                 log.error("[%s] merging the polls failed: %s: %s", self.source, type(e).__name__, e)
             stats = self.poll(feeds, state, due_only=not once)
-            if stats:
+            if stats and not self.log_feeds:
                 log.info(
                     "[%s] poll: %s (%.0f s)",
                     self.source,

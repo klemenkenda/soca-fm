@@ -88,7 +88,7 @@ def test_river_thresholds_come_from_the_feed():
     <datum_cet>2026-12-19 13:00</datum_cet><vodostaj>52</vodostaj><pretok>950</pretok><prvi_vv_pretok>600.0</prvi_vv_pretok>
     <drugi_vv_pretok>905.0</drugi_vv_pretok><tretji_vv_pretok>1180.0</tretji_vv_pretok></postaja></a>"""
     df, meta = parse_hydro(ET.fromstring(x))
-    by = {m["variable"]: m for m in meta}
+    by = {m.variable: m.record() for m in meta}          # what series.jsonl holds
     assert by["discharge_m3s"]["high_water"] == [600, 905, 1180] and "high_water" not in by["water_level_cm"]
     assert ev("arso_live", "discharge_m3s", by["discharge_m3s"], df[df.series_id.str.contains("discharge")]) == ("warning", 905)
     assert th.lookup("arso_live", "water_level_cm", by["water_level_cm"]) == []

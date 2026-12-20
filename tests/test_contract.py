@@ -184,7 +184,6 @@ ALLOWED_WRITES = {
     ("_arso_net", "_locked", "open:a+b"), ("_arso_net", "_save_state", "write_text"),
     ("_eumetsat_auth", "_save", "write_text"),
     ("arso_hydro", "_station_table", "to_csv"),
-    ("arso_live", "_snapshot", "to_parquet"),
     ("arso_meteo", "stations", "write_text"),
     ("arso_potresi", "run", "to_csv"),
     ("atena", "fetch", "open:a"), ("atena", "fetch", "open:wb"), ("atena", "run_bundle2014", "to_csv"),
