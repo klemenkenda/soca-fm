@@ -6,7 +6,7 @@
 
 ## State (2026-12-20)
 
-Begun. Written and tested, **not deployed**: part A (the entity types), register B1 (connector `gurs_rpe`, importer `soca_fm.infra.units`: municipalities, administrative units and settlements with outlines and official codes, D-047), and of step 15 the link from 112 interventions to their municipality. Tried on the real register in a throw-away schema: 212 municipalities, 58 administrative units and 6,035 settlements; the municipalities' outlines add up to 20,273.4 km² and overlap by 0.0004 km². Open: everything else.
+Begun. Written and tested, **not deployed**: part A (the entity types), register B1 (connector `gurs_rpe`, importer `soca_fm.infra.units`: municipalities, administrative units and settlements with outlines and official codes, D-048), and of step 15 the link from 112 interventions to their municipality. Tried on the real register in a throw-away schema: 212 municipalities, 58 administrative units and 6,035 settlements; the municipalities' outlines add up to 20,273.4 km² and overlap by 0.0004 km². Open: everything else.
 
 The design of part D: `docs/DEPENDENCY-MODEL.md` is written as a draft (D-043) and waits for the owner's review. Where it differs from steps 8 to 10 below, the document holds: it adds the entity type `supply_area`, gives assumed supply areas as a range, has no assumed links for water, and returns effects (`supply_lost`, `out_of_service`, …) in place of one `fails_at`.
 
@@ -55,7 +55,7 @@ Each dataset enters through a **connector** like any other source (`ingest/<name
 | B8 | Dams and reservoirs | hydropower companies' public lists; OSM | simple |
 | B9 | Bridges and tunnels | derived from road network attributes where present | simple |
 
-*B1 is built (D-047): the register is read through the open WFS of GURS, CC BY 4.0. Statistical regions keep the outline of the registry (GISCO, 1:1 M); the register gives them their official code and tells which region a municipality is in.*
+*B1 is built (D-048): the register is read through the open WFS of GURS, CC BY 4.0. Statistical regions keep the outline of the registry (GISCO, 1:1 M); the register gives them their official code and tells which region a municipality is in.*
 
 For each: connector → importer → `entity` (+ `entity_xref` with the register's own id, scheme named after the register) → tests on a clipped fixture (one municipality).
 

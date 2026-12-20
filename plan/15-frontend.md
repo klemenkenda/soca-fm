@@ -44,6 +44,8 @@ All third-party code is bundled (no CDN), so the site works in closed networks a
 
 ### B. Core pages (ports of what exists)
 
+*State, 2026-12-20 (D-047): the catalogue (8), the entity panel (7) and the operations page (10) are built on what the API serves today. Still open in them: threshold lines, alert state and forecast bands in the entity panel (the API has none yet: plans 11 and 13); the entity panel opens from the catalogue's search, not from a map; names of quantities come in English where the registry has no Slovenian name. The situation page (6) and the alerts page (9) wait for tiles and for plan 11. No old page is deleted yet (11).*
+
 6. **Situation** (`/`): the map, alert list, and a "now" strip (open alarms, warnings, official warnings, feeds in trouble). This replaces `/sensors/` as the landing page.
 7. **Entity panel**: opens from the map or a link; name, type, position quality, the entity's series grouped by quantity with latest value, age and alert state; charts with threshold lines (texts from the API), range selector, forecast band when available, gaps drawn as gaps; relations (upstream, downstream, supplies) as links; events nearby.
 8. **Catalogue** (`/catalogue`): sources with licence and coverage; search over series and entities; series page with metadata, provenance summary and download (CSV, with a row cap and the attribution text).
@@ -90,6 +92,7 @@ All third-party code is bundled (no CDN), so the site works in closed networks a
 ## Acceptance checks
 
 - [ ] The four old pages are gone and their functions are reachable in the app; a checklist of every old feature (taken from the old JS) is ticked or explicitly dropped with the owner's agreement.
+  - *With the old pages goes what only they use (owner, 2026-12-20: the old site is retired as a whole, its pages are not moved onto `/api/v1` first; the list is kept in plan 06, part F, steps 17 and 18): remove `dashboard/series_store.py`, `collect.Inventory`, the builds of `profile.py`, the threads `store_keeper`, `profile_keeper` and `scanner`, and `filecache.pkl`; delete `data\dashboard\series_store` (19.5 GB) and the pickles on sentinel, with the owner's yes at that moment; generate `docs/INVENTORY.md` from the database.*
 - [ ] All user-visible strings come from the locale files (lint rule: no string literals in JSX outside tests); switching language changes every label, number and date format.
 - [ ] A new dashboard with five widgets can be created in the editor and reloaded without code changes.
 - [ ] Playwright paths pass: open situation → click station → see chart with threshold; search catalogue → download CSV; acknowledge an alert; run a saved scenario and open its result; switch language.

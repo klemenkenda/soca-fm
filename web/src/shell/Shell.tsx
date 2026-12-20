@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
 import { useLogout, useMe } from '../api/queries';
-import { hasRole, secondFactorUrl } from '../auth';
+import { hasRole, returnPath, secondFactorUrl } from '../auth';
 import { useTheme } from '../hooks';
 import { LANGUAGE_NAMES, LANGUAGES } from '../i18n';
 import type { Page } from '../pages';
@@ -27,7 +27,7 @@ export function Shell({ pages }: { pages: Page[] }) {
   const location = useLocation();
   const here = location.pathname + location.search;
   const person = me.data && !me.data.anonymous ? me.data : undefined;
-  const visible = pages.filter((page) => hasRole(me.data, page.least));
+  const visible = pages.filter((page) => page.label && hasRole(me.data, page.least));
 
   return (
     <div className={css.shell}>
@@ -84,7 +84,7 @@ export function Shell({ pages }: { pages: Page[] }) {
       {person?.pending_role && (
         <p className={css.notice} role="status">
           {t('secondFactor.notice', { role: t(`user.role.${person.pending_role}`) })}{' '}
-          <a href={secondFactorUrl(import.meta.env.BASE_URL.replace(/\/$/, '') + here)}>{t('secondFactor.action')}</a>
+          <a href={secondFactorUrl(returnPath(here))}>{t('secondFactor.action')}</a>
         </p>
       )}
 
@@ -94,7 +94,7 @@ export function Shell({ pages }: { pages: Page[] }) {
             {visible.map((page) => (
               <li key={page.path}>
                 <NavLink to={`/${page.path}`} end={page.path === ''} onClick={() => setMenuOpen(false)}>
-                  {t(page.label)}
+                  {t(page.label!)}
                 </NavLink>
               </li>
             ))}
