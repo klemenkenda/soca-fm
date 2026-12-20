@@ -54,6 +54,12 @@ def sources(conn: Conn, access: Access, *, name: str | None = None) -> list[Row]
     return _rows(conn, query, {"name": name})
 
 
+def totals(conn: Conn) -> Row:
+    """How many sources and series the registry holds in all, whatever their class. Two numbers
+    and nothing that names a source: anybody may know how much there is beyond what they see."""
+    return _rows(conn, "SELECT (SELECT count(*) FROM source) AS sources, (SELECT count(*) FROM series) AS series")[0]
+
+
 def quantities(conn: Conn) -> list[Row]:
     """The vocabulary of what is measured. It has no class: everybody may read it."""
     return _rows(

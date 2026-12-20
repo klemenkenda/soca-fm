@@ -15,6 +15,7 @@ const SOURCES = {
     { name: 'arso_live', title: 'ARSO live', domain: 'weather', access_class: 'public', n_series: 12000 },
     { name: 'nap', title: 'NAP', domain: 'traffic', access_class: 'public', n_series: 340 },
   ],
+  total: { sources: 5, series: 98765 },
 };
 const PUBLIC = {
   'GET /api/v1/ready': { body: READY },
@@ -31,6 +32,8 @@ test('nobody sees the public page, with unit and time beside every number', asyn
   expect(within(lag).getByText('s')).toBeInTheDocument();
   expect(lag.querySelector('time')).toHaveAttribute('datetime', READY.last_loaded);
   expect(await screen.findByText('12,340')).toBeInTheDocument(); // series of the two sources
+  expect(screen.getByText('of 98,765')).toBeInTheDocument(); // and all there is
+  expect(screen.getByText(/open to everybody/)).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login?next=%2F');
 });
 

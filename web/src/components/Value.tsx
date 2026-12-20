@@ -13,6 +13,7 @@ export function Value({
   staleAfterS,
   maxDigits,
   timeLabel,
+  of,
 }: {
   label: string;
   value: number | null | undefined;
@@ -25,6 +26,8 @@ export function Value({
   maxDigits?: number;
   /** `local_day`: the value belongs to a day, which is shown without an hour and without an age in hours. */
   timeLabel?: string;
+  /** The whole this count is a part of; shown only when it is more than the value. */
+  of?: number | null;
 }) {
   const { t, i18n } = useTranslation();
   const now = useNow();
@@ -41,6 +44,9 @@ export function Value({
         <div className={css.number}>
           {formatNumber(value, lang, maxDigits)}
           {unit && <span className={css.unit}> {unit}</span>}
+          {of != null && of > value && (
+            <span className={css.unit}> {t('value.of', { total: formatNumber(of, lang, maxDigits) })}</span>
+          )}
         </div>
       )}
       {time != null && ageS != null && (

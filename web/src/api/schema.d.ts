@@ -766,7 +766,8 @@ export interface paths {
         /**
          * The sources
          * @description Every source the caller may see, with its licence, how to credit it, and the number and the
-         *     time span of its series. The list is short and comes whole: `next` is always null.
+         *     time span of its series. The list is short and comes whole: `next` is always null. `total`
+         *     counts every source and series there is, so that a caller knows how much lies beyond the list.
          */
         get: operations["sources_api_v1_sources_get"];
         put?: never;
@@ -2267,6 +2268,8 @@ export interface components {
             items: components["schemas"]["Source"][];
             /** Next */
             next?: string | null;
+            /** @description All there is, also what the caller may not see: the items are the caller's part of it. */
+            total?: components["schemas"]["Totals"] | null;
         };
         /** Token */
         Token: {
@@ -2305,6 +2308,21 @@ export interface components {
         TokenList: {
             /** Items */
             items: components["schemas"]["Token"][];
+        };
+        /** Totals */
+        Totals: {
+            /**
+             * Series
+             * @description Series in the registry, of every class.
+             * @example 182775
+             */
+            series: number;
+            /**
+             * Sources
+             * @description Sources in the registry, of every class.
+             * @example 43
+             */
+            sources: number;
         };
         /** User */
         User: {
