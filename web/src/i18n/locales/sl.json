@@ -1,0 +1,47 @@
+{
+  "app": { "name": "SOCA-DT", "tagline": "Digitalni dvojček Slovenije" },
+  "nav": { "label": "Glavni meni", "toggle": "Meni", "situation": "Stanje" },
+  "header": {
+    "language": "Jezik",
+    "toLight": "Svetla tema",
+    "toDark": "Temna tema"
+  },
+  "user": {
+    "login": "Prijava",
+    "logout": "Odjava",
+    "role": { "viewer": "bralec", "analyst": "analitik", "operator": "operater", "admin": "skrbnik" }
+  },
+  "secondFactor": {
+    "notice": "Vloga {{role}} zahteva drugi faktor. Dokler ne vpišete kode, delate kot analitik.",
+    "action": "Vpiši kodo"
+  },
+  "login": {
+    "title": "Prijava",
+    "intro": "Prijavite se lahko, če ste dobili vabilo. Javni podatki so vidni brez prijave.",
+    "with": "Prijava z računom {{name}}",
+    "none": "Noben način prijave ni vključen.",
+    "already": "Prijavljeni ste kot {{login}}.",
+    "back": "Nazaj na stanje"
+  },
+  "state": {
+    "loading": "Nalagam …",
+    "noData": "Ni podatkov",
+    "stale": "Podatki so starejši od pričakovanega: zadnji {{age}}.",
+    "forbidden": "Tega ne smete videti. Če bi morali, se obrnite na skrbnika.",
+    "loginNeeded": "Za to stran se prijavite.",
+    "failed": "Podatkov ni bilo mogoče naložiti.",
+    "retry": "Poskusi znova",
+    "notFound": "Te strani ni."
+  },
+  "value": { "asOf": "{{time}} ({{age}})" },
+  "attribution": { "label": "Viri podatkov", "licence": "licenca {{licence}}" },
+  "situation": {
+    "title": "Stanje",
+    "store": "Podatki v bazi",
+    "lag": "Zaostanek nalaganja",
+    "sources": "Viri",
+    "series": "Časovne vrste",
+    "notReady": "Baza ne odgovarja."
+  },
+  "unit": { "second": "s" }
+}

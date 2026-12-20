@@ -12,6 +12,28 @@ class Model(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+def inlined(model: type[BaseModel]) -> dict[str, Any]:
+    """The JSON Schema of a model with every `$ref` replaced by what it refers to.
+
+    For a schema written into the OpenAPI document by hand (a second media type of an answer): there
+    a `$ref` to `#/$defs/...` points at nothing, and generators of clients refuse the document."""
+    schema = model.model_json_schema()
+    defs = schema.pop("$defs", {})
+
+    def resolve(node: Any) -> Any:
+        if isinstance(node, dict):
+            ref = node.get("$ref")
+            if isinstance(ref, str) and ref.startswith("#/$defs/"):
+                return resolve(defs[ref.removeprefix("#/$defs/")])
+            return {key: resolve(value) for key, value in node.items()}
+        if isinstance(node, list):
+            return [resolve(item) for item in node]
+        return node
+
+    resolved: dict[str, Any] = resolve(schema)
+    return resolved
+
+
 class Problem(BaseModel):
     """A failure, as RFC 9457 problem JSON (`application/problem+json`)."""
 

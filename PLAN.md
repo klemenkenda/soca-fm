@@ -206,7 +206,7 @@ flowchart LR
   p13["⚪ <b>13</b> Forecasting<br/><i>phase 3</i>"]:::todo
   p19["⚪ <b>19</b> Foundation-model track<br/><i>phase 3, beside 13</i>"]:::todo
   p14["⚪ <b>14</b> Scenarios<br/><i>phase 4</i>"]:::todo
-  p15["⚪ <b>15</b> Web application<br/><i>phase 5</i>"]:::todo
+  p15["🟠 <b>15</b> Web application<br/><i>phase 5</i>"]:::doing
   p16["⚪ <b>16</b> Dashboards<br/><i>phase 5</i>"]:::todo
   p17a["🟢 <b>17</b> part 1: login, sessions,<br/>tokens, access classes<br/><i>before 08</i>"]:::done
   p17["🟢 <b>17</b> part 2: security<br/>and governance<br/><i>what concerns production: 18 G</i>"]:::done
@@ -263,7 +263,7 @@ The reasoning is in [plan/00 §6](plan/00-conventions-and-hints.md): Fable for d
 | 12 Entities and infrastructure | ⚪ | Opus; Sonnet for simple registers and tiles | **Fable: the dependency model** | What may honestly be inferred from public data |
 | 13 Forecasting | ⚪ | Opus; Sonnet for baselines, endpoints, panels | **Fable: evaluation design and leakage review** | Silent errors invalidate every number after |
 | 14 Scenarios | ⚪ | Opus; Sonnet for endpoints and exports | **Fable: specification of each type and its validation** | A plausible but wrong design does real harm |
-| 15 Web application | ⚪ | Sonnet | Opus for the skeleton, map architecture and dashboard engine | Bulk of components is routine |
+| 15 Web application | 🟠 | Sonnet | Opus for the skeleton, map architecture and dashboard engine | Bulk of components is routine |
 | 16 Dashboards | ⚪ | Sonnet | Opus for indicator definitions | Definitions and SQL |
 | 17 Security and governance | 🟢 | Opus; Sonnet for registers and plumbing | **Fable: threat model and access-control review; an external human review before the phase 5 gate** | |
 | 18 Deployment target | ⚪ | Opus; Sonnet for compose and runbook text | owner present for the cut-over | Live migration |

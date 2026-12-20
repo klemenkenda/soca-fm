@@ -91,6 +91,20 @@ def test_the_committed_openapi_document_is_the_generated_one():
             assert op.get("summary") and op.get("description"), f"{method} {path} is not described"
             assert "200" in op["responses"]
 
+    def refs(node):
+        if isinstance(node, dict):
+            if isinstance(node.get("$ref"), str):
+                yield node["$ref"]
+            for value in node.values():
+                yield from refs(value)
+        elif isinstance(node, list):
+            for item in node:
+                yield from refs(item)
+
+    # a reference that points at nothing stops the generator of the web application's client
+    known = {f"#/components/schemas/{name}" for name in doc["components"]["schemas"]}
+    assert set(refs(doc)) <= known
+
 
 def test_the_bucket_gives_a_minute_at_once_and_earns_it_back_evenly():
     b = limits.Buckets()

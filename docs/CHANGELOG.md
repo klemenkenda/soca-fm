@@ -4,6 +4,15 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 15 step A, the skeleton of the web application (code only; nothing is deployed)
+
+Nothing was changed on sentinel or atena. The page was looked at on a laptop, with its requests passed on to the public API on sentinel (reading only, as nobody).
+
+- `web/`: Vite, React and TypeScript; a client typed from `docs/openapi.json`; the frame with language switch (Slovenian first), theme switch and user menu; login through the API; navigation and routes hidden by role; a 401 from anywhere leads to the login page; the shared states (loading, no data, old data, refused, failed); `Value` (number with unit and time) and `Attribution`. The first page shows the loader's lag and the counts of sources and series. D-042.
+- `docs/openapi.json`: the GeoJSON answers of `/entities` and `/events` no longer refer to `#/$defs/…`, which is nowhere in the document.
+- CI: a job `web` (audit, generated types current, lint, tests, build). Dependabot watches `web/`.
+- To work on it: `cd web && npm ci && npm run dev`, with the API on this machine (`python -m soca_fm.api`) or `SOCA_DT_API` naming another.
+
 ## 2026-12-20: The API after its first start on sentinel: `/ready`, one worker (code only)
 
 - `/ready` no longer answers 503 because the API's role may not read the schema's revision; `schema_revision` is null there. A check that does fail is now logged with its reason (D-041).

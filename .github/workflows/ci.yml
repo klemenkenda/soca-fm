@@ -85,6 +85,32 @@ jobs:
       - name: Tests
         run: uv run --no-sync pytest -q -rs tests/test_schema.py tests/test_store.py tests/test_registry.py tests/test_loader.py tests/test_lake.py tests/test_api.py tests/test_auth.py tests/test_api_auth.py tests/test_access_rules.py tests/test_api_fuzz.py tests/test_events.py
 
+  web:                                          # the web application (plan 15)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Known vulnerabilities in the installed packages
+        run: npm audit --audit-level=moderate
+      - name: The client's types are those of docs/openapi.json
+        run: npm run check:api
+      - name: Lint (no text outside the locale files)
+        run: npm run lint
+      - name: Tests
+        run: npm test
+      - name: Types and build
+        run: npm run build
+
   secrets:
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -15,7 +15,7 @@ from soca_fm.store.queries import events as queries
 from .. import cache, models, shape
 from ..deps import Caller, Database, Lang, box, credits, named, utc
 from ..errors import Problem, not_found
-from ..models.common import ERRORS, NOT_FOUND
+from ..models.common import ERRORS, NOT_FOUND, inlined
 
 router = APIRouter(tags=["events"], responses=ERRORS)
 
@@ -58,7 +58,7 @@ def event_types(request: Request, db: Database, access: Caller, lang: Lang) -> R
     summary="Events by type, time and place",
     responses={
         **NOT_FOUND,
-        200: {"content": {"application/geo+json": {"schema": models.FeatureCollection.model_json_schema()}}},
+        200: {"content": {"application/geo+json": {"schema": inlined(models.FeatureCollection)}}},
     },
 )
 def events(
