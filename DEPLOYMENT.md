@@ -289,7 +289,7 @@ People log in with Google or GitHub, by invitation only (D-033, plan 17). There 
 Once per installation:
 
 1. `alembic upgrade head` (revision 0009: identities, invitations, sessions, grants; 0011: the second factor).
-2. Register an OAuth client at each provider. The address to return to is `<SOCA_FM_SITE_URL>/api/v1/auth/callback/google` and `.../github`, exactly. Put the four values into `configs\secrets.env` (§7). A provider without both values is off and its button is not shown.
+2. Register an OAuth client at each provider that is wanted (GitHub only for now; Google is off until it has a client). The address to return to is `<SOCA_FM_SITE_URL>/api/v1/auth/callback/google` and `.../github`, exactly. Put the four values into `configs\secrets.env` (§7). A provider without both values is off and its button is not shown.
 3. `python -m soca_fm.auth bootstrap-admin --github <user name>`: writes the first admin by GitHub's permanent number for that name. It refuses when an admin exists.
 
 | To | Run |
