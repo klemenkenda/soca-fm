@@ -20,6 +20,7 @@ from pathlib import Path
 
 from . import common as C
 from .alerts import Alerts
+from .machine import Machine
 from .services import BROKEN, Service, lanes, services
 
 TICK_S = 15
@@ -179,6 +180,7 @@ class Supervisor:
         self.db_at, self.db_fails, self.db_why = 0.0, 0, None
         self.clock_at, self.clock = 0.0, None
         self.boot = C.booted()
+        self.machine = Machine()
         if old.get("boot") and self.boot - old["boot"] > 300:
             gap = (self.started - (old.get("at") or self.started)) / 60
             self.alerts.note(f"{socket.gethostname()} was restarted at {dt.datetime.fromtimestamp(self.boot):%d %b %H:%M}; "
@@ -499,6 +501,10 @@ class Supervisor:
                             + (f" Last error: {d['last_error']}" if d.get("last_error") else "")}
         self.alerts.update(found)
         self.save(now)
+        try:                                     # for the operators' page; never a reason to stop
+            self.machine.update(now, self.jobs, background=True)
+        except Exception:
+            log.exception("machine record not written")
         self.alerts.mail(SITE + "/jobs/" if SITE else "")
 
     def save(self, now: float) -> None:

@@ -372,6 +372,41 @@
         "title": "DataSeries",
         "type": "object"
       },
+      "Disk": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "description": "The disk of the data directory.",
+            "title": "Data",
+            "type": "boolean"
+          },
+          "free": {
+            "title": "Free",
+            "type": "integer"
+          },
+          "mount": {
+            "title": "Mount",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mount",
+          "total",
+          "used",
+          "free",
+          "data"
+        ],
+        "title": "Disk",
+        "type": "object"
+      },
       "Done": {
         "additionalProperties": false,
         "properties": {
@@ -1513,6 +1548,53 @@
         "title": "Invitation",
         "type": "object"
       },
+      "JobProcess": {
+        "additionalProperties": false,
+        "properties": {
+          "children": {
+            "title": "Children",
+            "type": "integer"
+          },
+          "cpu_pct": {
+            "description": "Processor in percent of one core, with what the job started.",
+            "title": "Cpu Pct",
+            "type": "number"
+          },
+          "job": {
+            "description": "The job, or `supervisor`.",
+            "title": "Job",
+            "type": "string"
+          },
+          "pid": {
+            "title": "Pid",
+            "type": "integer"
+          },
+          "rss": {
+            "description": "Memory in bytes, with what the job started.",
+            "title": "Rss",
+            "type": "integer"
+          },
+          "started": {
+            "title": "Started",
+            "type": "number"
+          },
+          "threads": {
+            "title": "Threads",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "job",
+          "pid",
+          "rss",
+          "cpu_pct",
+          "threads",
+          "children",
+          "started"
+        ],
+        "title": "JobProcess",
+        "type": "object"
+      },
       "Latest": {
         "additionalProperties": false,
         "properties": {
@@ -1720,6 +1802,187 @@
           "link"
         ],
         "title": "LinkStart",
+        "type": "object"
+      },
+      "MachineFacts": {
+        "additionalProperties": false,
+        "properties": {
+          "boot": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Boot"
+          },
+          "cores": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cores"
+          },
+          "cores_physical": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cores Physical"
+          },
+          "host": {
+            "title": "Host",
+            "type": "string"
+          },
+          "memory_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Bytes"
+          },
+          "processor": {
+            "title": "Processor",
+            "type": "string"
+          },
+          "python": {
+            "title": "Python",
+            "type": "string"
+          },
+          "system": {
+            "title": "System",
+            "type": "string"
+          }
+        },
+        "required": [
+          "host",
+          "system",
+          "processor",
+          "python"
+        ],
+        "title": "MachineFacts",
+        "type": "object"
+      },
+      "MachineSample": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "number"
+          },
+          "cpu_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpu Pct"
+          },
+          "disks": {
+            "items": {
+              "$ref": "#/components/schemas/Disk"
+            },
+            "title": "Disks",
+            "type": "array"
+          },
+          "load": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Load over 1, 5 and 15 minutes; null on Windows.",
+            "title": "Load"
+          },
+          "memory_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Pct"
+          },
+          "memory_used": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Used"
+          },
+          "others": {
+            "description": "Python processes of this project the supervisor did not start.",
+            "items": {
+              "$ref": "#/components/schemas/OtherProcess"
+            },
+            "title": "Others",
+            "type": "array"
+          },
+          "processes": {
+            "description": "The supervisor and the processes of its jobs.",
+            "items": {
+              "$ref": "#/components/schemas/JobProcess"
+            },
+            "title": "Processes",
+            "type": "array"
+          },
+          "swap_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Swap Pct"
+          },
+          "top": {
+            "description": "The processes holding the most memory, by name.",
+            "items": {
+              "$ref": "#/components/schemas/TopProcess"
+            },
+            "title": "Top",
+            "type": "array"
+          }
+        },
+        "required": [
+          "at",
+          "disks",
+          "processes",
+          "others",
+          "top"
+        ],
+        "title": "MachineSample",
         "type": "object"
       },
       "Me": {
@@ -2051,6 +2314,70 @@
         "title": "OpsAlerts",
         "type": "object"
       },
+      "OpsDatabase": {
+        "additionalProperties": false,
+        "properties": {
+          "connections": {
+            "title": "Connections",
+            "type": "integer"
+          },
+          "last_loaded": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Loaded"
+          },
+          "loader_lag_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loader Lag S"
+          },
+          "max_connections": {
+            "title": "Max Connections",
+            "type": "integer"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "started": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "size_bytes",
+          "connections",
+          "max_connections"
+        ],
+        "title": "OpsDatabase",
+        "type": "object"
+      },
       "OpsIngest": {
         "additionalProperties": false,
         "properties": {
@@ -2131,6 +2458,18 @@
               }
             ],
             "title": "Boot"
+          },
+          "clock_offset_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seconds this machine's clock is ahead of the world's.",
+            "title": "Clock Offset S"
           },
           "downloads": {
             "anyOf": [
@@ -2275,6 +2614,272 @@
           "lines"
         ],
         "title": "OpsLog",
+        "type": "object"
+      },
+      "OpsMachine": {
+        "additionalProperties": false,
+        "properties": {
+          "age_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Age of the supervisor's record.",
+            "title": "Age S"
+          },
+          "alerts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "answered": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When this was last heard.",
+            "title": "Answered"
+          },
+          "clock_offset_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clock Offset S"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the last question went unanswered.",
+            "title": "Error"
+          },
+          "facts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MachineFacts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "here": {
+            "description": "The machine that answers; the other one is asked over ssh every 5 minutes.",
+            "title": "Here",
+            "type": "boolean"
+          },
+          "history": {
+            "description": "A point every 5 minutes for a day: time, cpu %, memory %, free GB of the data disk, load.",
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "jobs": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jobs"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "runs": {
+            "additionalProperties": {
+              "items": {
+                "items": {},
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "title": "Runs",
+            "type": "object"
+          },
+          "sample": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MachineSample"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "services": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Services"
+          },
+          "started": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the supervisor started.",
+            "title": "Started"
+          }
+        },
+        "required": [
+          "here",
+          "history",
+          "alerts",
+          "runs"
+        ],
+        "title": "OpsMachine",
+        "type": "object"
+      },
+      "OpsMachines": {
+        "additionalProperties": false,
+        "properties": {
+          "database": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpsDatabase"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the database does not answer."
+          },
+          "machines": {
+            "items": {
+              "$ref": "#/components/schemas/OpsMachine"
+            },
+            "title": "Machines",
+            "type": "array"
+          },
+          "now": {
+            "title": "Now",
+            "type": "number"
+          }
+        },
+        "required": [
+          "now",
+          "machines"
+        ],
+        "title": "OpsMachines",
+        "type": "object"
+      },
+      "OtherProcess": {
+        "additionalProperties": false,
+        "properties": {
+          "command": {
+            "description": "What follows `python -m`, cleaned like a log line.",
+            "title": "Command",
+            "type": "string"
+          },
+          "cpu_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpu Pct"
+          },
+          "pid": {
+            "title": "Pid",
+            "type": "integer"
+          },
+          "rss": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rss"
+          },
+          "started": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started"
+          }
+        },
+        "required": [
+          "pid",
+          "command"
+        ],
+        "title": "OtherProcess",
         "type": "object"
       },
       "Problem": {
@@ -3785,6 +4390,36 @@
           "items"
         ],
         "title": "TokenList",
+        "type": "object"
+      },
+      "TopProcess": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "pid": {
+            "title": "Pid",
+            "type": "integer"
+          },
+          "rss": {
+            "title": "Rss",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pid",
+          "rss"
+        ],
+        "title": "TopProcess",
         "type": "object"
       },
       "Totals": {
@@ -7375,6 +8010,78 @@
           }
         },
         "summary": "The end of a job's log",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/ops/machines": {
+      "get": {
+        "description": "sentinel and atena: hardware, its use now and over the last day, the processes of the jobs and\nthose started by hand, the supervisor's record, and the database server. atena is asked over ssh\nevery 5 minutes; `answered` and `error` say how fresh that is.",
+        "operationId": "machines_api_v1_ops_machines_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsMachines"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Logged in, but not as an operator."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The machines and what runs on them",
         "tags": [
           "ops"
         ]

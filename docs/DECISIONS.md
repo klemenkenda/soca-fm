@@ -820,3 +820,17 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 - **`/ready` carries `supervisor_age_s`**: seconds since the scheduler of the machine wrote its state, null when it never did. It is public, like the `age_s` of the old `/api/jobs`, and says nothing else about the jobs. It is given also with status 503, since the watchdog must tell "the database is down" from "the supervisor is down". It is read from the supervisor's state file, not from the database.
 - **atena's watchdog asks `/api/v1/ready` first** and the old `/api/jobs` when the API does not answer, answers 404 or 502, or does not carry the field. So the order of deploying the two machines does not matter, and the old address may go when nothing asks it any more.
 - Plan 08 is done. New endpoints belong to the plans that need them.
+
+## D-054: The operations pages show both machines; the supervisor measures its machine (2026-12-20)
+
+**Context.** The owner asked for hardware, the processes on each server and their state, and a board of the live services. The supervisor's record had one free-space number and no hardware; atena was known on sentinel only as four job states copied every 30 minutes.
+
+**Decision.**
+
+- **The supervisor measures its own machine** (`jobs/machine.py` → `data/jobs/machine.json`): facts (processor, cores, memory, system, boot), use now (processor, memory, every fixed disk with the data disk marked, load on Linux), the processes of its jobs with what they started, Python processes of the project it did not start (command lines cleaned like log lines), and the eight largest processes by memory, names only. A point every 5 minutes for a day. It runs in a thread of the supervisor, because on Windows asking every process for its memory takes seconds; the ranking by memory is made every 5 minutes for the same reason.
+- **`psutil` becomes a dependency.** Without it a machine records only its disks, so nothing breaks before it is installed.
+- **atena is asked by sentinel over ssh**, every 5 minutes (job `peer_status`), with the ssh that `pull_backup` already uses. atena serves nothing and accepts no connection it did not have. The last answer stays when atena is silent, with the reason, and the page says how old it is.
+- **One endpoint, `GET /api/v1/ops/machines`** (scope `ops`), gives both machines with their supervisor's records and the database server (version, size, connections, since when it runs, loader lag). `/ops/jobs` stays as it is.
+- **The pages:** Machines (meters, a day of processor, memory and free space, the database, all open problems of both machines), Live services (every live service on both machines side by side: health, age of the newest data against its period, the last runs, late feeds by name), Processes, Jobs and logs (with the downloads), Loader. Logs are sentinel's only.
+
+**Consequences.** Logs of atena and process control (restart, pause) are not on the page; they stay on the command line. The supervisor on sentinel spends a few seconds of a thread every 5 minutes on the ranking. A machine's clock is shown as the supervisor measured it (hourly).
