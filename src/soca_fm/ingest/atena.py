@@ -66,8 +66,14 @@ import numpy as np
 import pandas as pd
 
 from .. import config
-from .common import (get_session, record_retrieval, save_frame, save_raw, sha256_file, source_dir,
-                     write_series_meta)
+from .chunks import Chunk, todo
+from .common import (already_done, get_session, mark_empty, record_retrieval, save_frame, save_raw, sha256_file,
+                     source_dir, write_series_meta)
+from .contract import Alias, Connector, Opt, Options, Product
+from .meta import SeriesMeta, validate_record
+from .meta import period as meta_period
+from .textutil import slug
+from .timeutil import cet_to_utc, local_to_utc
 
 NAME = "atena"
 DOMAIN = "mixed"
@@ -115,11 +121,33 @@ SSH = config.get_settings().ssh_program
 ASSETS = Path(__file__).with_name("assets")
 REMOTE_SCRIPT = ASSETS / "atena_extract.py"
 AMP_STATIONS = ASSETS / "arso_amp2020_stations.csv"
-LOCAL_TZ = "Europe/Ljubljana"
 MONTHS_2014 = [f"2014-{m:02d}" for m in range(1, 11)]
 BUNDLE_TYPES = ["traffic", "burja", "bicikelj", "parkings", "events", "weather"]
 WHAT = ["goriva", "counters2020", "bundle2014", "arso2020", "miren"]
 log = logging.getLogger(__name__)
+
+# One-off imports of crawls kept on atena. Each run reads the zips under raw/atena/files/extract (fetched over
+# ssh when missing, or again with --refetch) and writes the frames that are not on disk yet (--force: all).
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[
+        Product("goriva", mode="import", chunked=False),     # writes into raw/goriva, not into raw/atena
+        Product("counters2020", mode="import", plan_needs_network=True),     # the days come from the extract list
+        Product("bundle2014", mode="import", plan_needs_network=True),       # the days of the counters are in the data
+        Product("arso2020", mode="import"),
+        Product("miren", mode="import"),
+    ],
+    options=[
+        Opt("--types", default=",".join(BUNDLE_TYPES), help="bundle2014: " + ", ".join(BUNDLE_TYPES)),
+        Opt("--months", help="bundle2014: comma list of YYYY-MM (default 2014-01..10)"),
+        Opt("--workers", type=int, default=3, help="parallel ssh extractions"),
+        Opt("--refetch", action="store_true", help="re-run the extraction on atena"),
+        Opt("--offline", action="store_true", help="build only from extracts already fetched"),
+        Opt("--no-rebuild", action="store_true", help="goriva: do not rebuild goriva history"),
+    ],
+    aliases=[Alias("--what", to="product")],
+    default=tuple(WHAT),
+)
 
 COUNTER_VARS = {"veh_per_h": "vehicles/h", "speed_kmh": "km/h", "gap_s": "s", "occupancy_x10": "0.1 %"}
 
@@ -169,14 +197,19 @@ def fetch(name: str, cmd: list[str], refetch: bool = False, offline: bool = Fals
     return dest
 
 
-def _fetch_many(jobs: list[tuple[str, list[str]]], args) -> dict[str, Path | None]:
+def _fetch_many(jobs: list[tuple[str, list[str]]], opts: Options, failed: list[str] | None = None
+                ) -> dict[str, Path | None]:
+    """The extracts of ``jobs`` (name, command). One that fails is logged as an error, appended to ``failed``
+    and comes back as None; the others go on."""
     def one(j):
         try:
-            return j[0], fetch(j[0], j[1], args.refetch, args.offline)
+            return j[0], fetch(j[0], j[1], opts.refetch, opts.offline)
         except Exception as e:   # one bad chunk must not stop the rest
             log.error("[atena] %s failed: %s", j[0], e)
+            if failed is not None:
+                failed.append(j[0])
             return j[0], None
-    with ThreadPoolExecutor(max(1, args.workers)) as ex:
+    with ThreadPoolExecutor(max(1, opts.workers)) as ex:
         return dict(ex.map(one, jobs))
 
 
@@ -209,14 +242,28 @@ def _f(x):
 
 
 def _slug(s: str) -> str:
-    s = re.sub(r"\s+", " ", str(s)).strip().lower()
-    return re.sub(r"[^0-9a-zčšžćđ]+", "_", s).strip("_")
+    return slug(s, letters="sl")
 
 
-def _local_to_utc(t: pd.Series) -> pd.Series:
-    """Naive Ljubljana wall-clock times -> UTC (DST fall-back hour ambiguous -> NaT)."""
-    return (t.dt.tz_localize(LOCAL_TZ, ambiguous="NaT", nonexistent="shift_forward")
-            .dt.tz_convert("UTC"))
+def _write_meta(records: list[dict]) -> None:
+    write_series_meta(NAME, [validate_record(r) for r in records])
+
+
+def _store(df: pd.DataFrame, name: str, opts: Options, written: list[str]) -> bool:
+    """Save a frame unless it is on disk already (``--force``: save it again). True if it was saved."""
+    if not opts.force and already_done(NAME, name):
+        return False
+    if df is None or df.empty:
+        mark_empty(NAME, name)
+        return False
+    save_frame(df, NAME, name)
+    written.append(name)
+    return True
+
+
+def _done(chunks: list[Chunk], opts: Options) -> bool:
+    """Nothing of these chunks is left to do."""
+    return not todo(NAME, chunks, force=opts.force)
 
 
 def _drop_seen(df: pd.DataFrame, key: str, seen: dict) -> pd.DataFrame:
@@ -365,11 +412,11 @@ def legacy_events(raw: pd.DataFrame, keys: pd.DataFrame) -> pd.DataFrame:
     return ev[["date", "station_pk", "fuel", "price", "last_id", "active_from_local"]]
 
 
-def run_goriva(args):
+def run_goriva(opts: Options) -> list[str]:
     from . import goriva_si
-    p = fetch("goriva_changes_2019_2020", ["goriva"], args.refetch, args.offline)
+    p = fetch("goriva_changes_2019_2020", ["goriva"], opts.refetch, opts.offline)
     if p is None:
-        return
+        return []
     st_ = _stats(p)
     raw = _csv(p, dtype={"fuel": str, "place_name": str, "place_address": str, "address": str})
     sess = get_session()
@@ -389,8 +436,9 @@ def run_goriva(args):
     save_raw(keys.to_csv(index=False).encode("utf-8"), "goriva", goriva_si.LEGACY_STATIONS)
     save_raw(json.dumps({"crawl_start": first, "crawl_end": crawl_end, "match_counts": counts, **st_},
                         ensure_ascii=False, indent=1, default=str), "goriva", goriva_si.LEGACY_STATS)
-    if not args.no_rebuild:
+    if not opts.no_rebuild:
         goriva_si.run_history(sess, goriva_si.LEGACY_START_YEAR)
+    return [goriva_si.LEGACY_EVENTS, goriva_si.LEGACY_STATIONS, goriva_si.LEGACY_STATS]
 
 
 # --------------------------------------------------------------------------- #
@@ -414,50 +462,84 @@ def _counter_meta(meta: dict[str, dict], vars_: list[str], period: str) -> list[
     for lane, m in meta.items():
         site = lane.split("-")[0]
         for v in vars_:
-            out.append({
-                "series_id": f"atena:counter:{lane}:{v}", "domain": "mobility", "dataset": "drsc_counters",
-                "station": f"counter-{site}", "station_name": m.get("location") or site,
-                "lat": _f(m.get("lat")), "lon": _f(m.get("lon")), "road": m.get("road"),
-                "direction": m.get("direction"), "lane": m.get("lane"), "lane_id": lane,
-                "region": m.get("region"), "vmax_kmh": m.get("vmax_kmh"), "variable": v,
-                "unit": COUNTER_VARS[v], "freq": "5min", "nap_series_id": f"nap:counter:{lane}:{v}",
-                "quality_flag_note": "feed status code stevci_stat, as in nap:counter (0-6, not documented)",
-                "value_note": {"gap_s": "2014 feed caps at 999.9 (then almost always 0 vehicles)",
-                               "veh_per_h": "vehicles in the 5-min interval x 12 (always a multiple of 12)"}.get(v),
-                f"in_{period}": True,
-                "covariate_type": "past"})
+            out.append(SeriesMeta(
+                f"atena:counter:{lane}:{v}", domain="mobility", station_id=f"counter-{site}",
+                station_name=m.get("location") or site, aliases={"station": "station_id"},
+                variable=v, unit=COUNTER_VARS[v], period=meta_period("5min"), time_source="feed",
+                lat=_f(m.get("lat")), lon=_f(m.get("lon")),
+                extra={"dataset": "drsc_counters", "road": m.get("road"), "direction": m.get("direction"),
+                       "lane": m.get("lane"), "lane_id": lane, "region": m.get("region"),
+                       "vmax_kmh": m.get("vmax_kmh"), "freq": "5min", "nap_series_id": f"nap:counter:{lane}:{v}",
+                       "quality_flag_note": "feed status code stevci_stat, as in nap:counter (0-6, not documented)",
+                       "value_note": {"gap_s": "2014 feed caps at 999.9 (then almost always 0 vehicles)",
+                                      "veh_per_h": "vehicles in the 5-min interval x 12 (always a multiple of 12)"
+                                      }.get(v),
+                       f"in_{period}": True, "covariate_type": "past"}).record())
     return out
 
 
-def run_counters2020(args):
-    lst = fetch("promet2020_files", ["promet2020-list"], args.refetch, args.offline)
+def _counter_day(stem: str) -> dt.date:
+    return dt.date(2020, 1, 1) + dt.timedelta(days=int(stem.rsplit("-d", 1)[1]) - 1)
+
+
+def _counter_chunks(stems: list[str]) -> list[Chunk]:
+    return [Chunk(f"promet2020_{_counter_day(s):%Y%m%d}", _counter_day(s), _counter_day(s), item=s) for s in stems]
+
+
+def _counter_stems(lst: Path) -> list[str]:
+    return [Path(f["path"]).name[:-len(".ldjson")] for f in _stats(lst)["source_files"]]
+
+
+def run_counters2020(opts: Options) -> list[str]:
+    lst = fetch("promet2020_files", ["promet2020-list"], opts.refetch, opts.offline)
     if lst is None:
-        return
-    stems = [Path(f["path"]).name[:-len(".ldjson")] for f in _stats(lst)["source_files"]]
-    res = _fetch_many([(f"promet2020/{s}", ["promet2020", s]) for s in stems], args)
-    seen, meta = {}, {}
-    for s in stems:
-        p = res.get(f"promet2020/{s}")
+        return []
+    stems = _counter_stems(lst)
+    chunks = _counter_chunks(stems)
+    if _done(chunks, opts):
+        return []
+    failed: list[str] = []
+    res = _fetch_many([(f"promet2020/{s}", ["promet2020", s]) for s in stems], opts, failed)
+    seen, meta, written = {}, {}, []
+    for c in chunks:
+        p = res.get(f"promet2020/{c.item}")
         if p is None:
             continue
         df = _csv(p, dtype={"lane_id": str})
         df["timestamp"] = pd.to_datetime(df["ts_utc"], utc=True)
         df = _drop_seen(df, "lane_id", seen)
-        day = dt.date(2020, 1, 1) + dt.timedelta(days=int(s.rsplit("-d", 1)[1]) - 1)
-        save_frame(_counter_tidy(df), NAME, f"promet2020_{day:%Y%m%d}")
+        _store(_counter_tidy(df), c.name, opts, written)
         for m in _meta(p):
             meta.setdefault(m["lane_id"], {}).update({k: v for k, v in m.items() if v not in (None, "")})
-    write_series_meta(NAME, _counter_meta(meta, ["veh_per_h", "speed_kmh", "gap_s"], "2020"))
+    _write_meta(_counter_meta(meta, ["veh_per_h", "speed_kmh", "gap_s"], "2020"))
+    if failed and not written:
+        raise RuntimeError(f"[atena] counters2020: {len(failed)} extract(s) failed and nothing was written")
+    return written
 
 
 def _bundle_jobs(types: list[str], months: list[str]):
     return [(f"bundle2014/{m}_{t}", ["bundle2014", m, t]) for m in months for t in types]
 
 
-def run_bundle2014(args):
-    types = [t for t in args.types.split(",") if t]
-    months = [m for m in args.months.split(",") if m] if args.months else MONTHS_2014
-    res = _fetch_many(_bundle_jobs(types, months), args)
+def _bundle_selection(opts: Options) -> tuple[list[str], list[str]]:
+    types = [t for t in opts.types.split(",") if t]
+    months = [m for m in opts.months.split(",") if m] if opts.months else MONTHS_2014
+    return types, months
+
+
+def _bundle_chunks(types: list[str], months: list[str]) -> list[Chunk]:
+    """The frames whose names are known beforehand. The counters' day files (``drsc2014_<month>_<day>``) are
+    named after the days in the data, so they are not listed."""
+    out = [Chunk("burja2014")] if "burja" in types else []
+    out += [Chunk(f"bicikelj2014_{m}", item=m) for m in months] if "bicikelj" in types else []
+    return out + ([Chunk("lpt_parking2014")] if "parkings" in types else [])
+
+
+def run_bundle2014(opts: Options) -> list[str]:
+    types, months = _bundle_selection(opts)
+    failed: list[str] = []
+    written: list[str] = []
+    res = _fetch_many(_bundle_jobs(types, months), opts, failed)
 
     def parts(t):
         return [(m, res.get(f"bundle2014/{m}_{t}")) for m in months if res.get(f"bundle2014/{m}_{t}")]
@@ -470,10 +552,10 @@ def run_bundle2014(args):
             df = _drop_seen(df[df["timestamp"] >= pd.Timestamp(m + "-01", tz="UTC") - pd.Timedelta(days=2)],
                             "lane_id", seen)
             for day, part in df.groupby(df["timestamp"].dt.floor("D")):
-                save_frame(_counter_tidy(part), NAME, f"drsc2014_{m}_{day:%Y%m%d}")
+                _store(_counter_tidy(part), f"drsc2014_{m}_{day:%Y%m%d}", opts, written)
             for r in _meta(p):
                 meta.setdefault(r["lane_id"], {}).update({k: v for k, v in r.items() if v not in (None, "")})
-        write_series_meta(NAME, _counter_meta(meta, list(COUNTER_VARS), "2014"))
+        _write_meta(_counter_meta(meta, list(COUNTER_VARS), "2014"))
         save_raw(json.dumps({k: str(v) for k, v in seen.items()}), NAME, "drsc2014_last_timestamp.json")
 
     if "burja" in types:
@@ -486,15 +568,16 @@ def run_bundle2014(args):
             meta.update({str(r["station_id"]): r for r in _meta(p)})
         if frames:
             df = pd.concat(frames).drop_duplicates(["station_id", "timestamp"])
-            save_frame(pd.DataFrame({"series_id": "atena:burja:" + df["station_id"] + ":wind_speed_kmh",
-                                     "timestamp": df["timestamp"], "value": df["veter"]}), NAME, "burja2014")
-            write_series_meta(NAME, [
-                {"series_id": f"atena:burja:{sid}:wind_speed_kmh", "domain": "meteo", "dataset": "dars_burja",
-                 "station": f"burja-{sid}", "station_name": m_.get("name"), "lat": _f(m_.get("lat")),
-                 "lon": _f(m_.get("lon")), "variable": "wind_speed_kmh", "unit": "km/h", "freq": "~5min",
-                 "value_note": "DARS bora station on the H4/A1 (Vipava valley), feed field 'veter'; km/h "
-                               "inferred from magnitudes (2-3 Feb 2014 bora peaks 97-112)",
-                 "covariate_type": "past"} for sid, m_ in meta.items() if sid in set(df["station_id"])])
+            _store(pd.DataFrame({"series_id": "atena:burja:" + df["station_id"] + ":wind_speed_kmh",
+                                 "timestamp": df["timestamp"], "value": df["veter"]}), "burja2014", opts, written)
+            _write_meta([SeriesMeta(
+                f"atena:burja:{sid}:wind_speed_kmh", domain="meteo", station_id=f"burja-{sid}",
+                station_name=m_.get("name"), aliases={"station": "station_id"}, lat=_f(m_.get("lat")),
+                lon=_f(m_.get("lon")), variable="wind_speed_kmh", unit="km/h", time_source="feed",
+                extra={"dataset": "dars_burja", "freq": "~5min",
+                       "value_note": "DARS bora station on the H4/A1 (Vipava valley), feed field 'veter'; km/h "
+                                     "inferred from magnitudes (2-3 Feb 2014 bora peaks 97-112)",
+                       "covariate_type": "past"}).record() for sid, m_ in meta.items() if sid in set(df["station_id"])])
 
     if "bicikelj" in types:
         seen, meta = {}, {}
@@ -507,13 +590,14 @@ def run_bundle2014(args):
             for v in ("bikes_available", "docks_free"):
                 out.append(pd.DataFrame({"series_id": "atena:bicikelj:" + df["station_id"] + ":" + v,
                                          "timestamp": df["timestamp"], "value": df[v], "quality_flag": flag}))
-            save_frame(pd.concat(out), NAME, f"bicikelj2014_{m}")
+            _store(pd.concat(out), f"bicikelj2014_{m}", opts, written)
             meta.update({str(r["station_id"]): r for r in _meta(p)})
-        write_series_meta(NAME, [
-            {"series_id": f"atena:bicikelj:{sid}:{v}", "domain": "mobility", "dataset": "bicikelj",
-             "station": f"bicikelj-{sid}", "station_name": m_.get("name"), "address": m_.get("address"),
-             "lat": _f(m_.get("lat")), "lon": _f(m_.get("lon")), "variable": v, "unit": "count",
-             "freq": "1-2min", "covariate_type": "past"}
+        _write_meta([SeriesMeta(
+            f"atena:bicikelj:{sid}:{v}", domain="mobility", station_id=f"bicikelj-{sid}",
+            station_name=m_.get("name"), aliases={"station": "station_id"}, lat=_f(m_.get("lat")),
+            lon=_f(m_.get("lon")), variable=v, unit="count", time_source="feed",
+            extra={"dataset": "bicikelj", "address": m_.get("address"), "freq": "1-2min",
+                   "covariate_type": "past"}).record()
             for sid, m_ in meta.items() for v in ("bikes_available", "docks_free")])
 
     if "parkings" in types:
@@ -525,18 +609,18 @@ def run_bundle2014(args):
             meta.update({str(r["lot_id"]): r for r in _meta(p)})
         if frames:
             df = pd.concat(frames).drop_duplicates(["lot_id", "timestamp"])
-            save_frame(pd.DataFrame({"series_id": "atena:lpt_parking:" + df["lot_id"] + ":free_spaces",
-                                     "timestamp": df["timestamp"], "value": df["p_kratkotrajniki"]}),
-                       NAME, "lpt_parking2014")
-            write_series_meta(NAME, [
-                {"series_id": f"atena:lpt_parking:{lid}:free_spaces", "domain": "mobility",
-                 "dataset": "lpt_parking", "station": f"lpt-{lid}", "station_name": m_.get("name"),
-                 "lat": _f(m_.get("lat")), "lon": _f(m_.get("lon")), "capacity": m_.get("capacity"),
-                 "operator": m_.get("operator"), "lot_type": m_.get("lot_type"), "variable": "free_spaces",
-                 "unit": "spaces", "freq": "~5min",
-                 "value_note": "feed field P_kratkotrajniki: free spaces for short-term parking (high at "
-                               "night, lowest at midday); the feed is silent 00:00-04:00 local",
-                 "covariate_type": "past"} for lid, m_ in meta.items() if lid in set(df["lot_id"])])
+            _store(pd.DataFrame({"series_id": "atena:lpt_parking:" + df["lot_id"] + ":free_spaces",
+                                 "timestamp": df["timestamp"], "value": df["p_kratkotrajniki"]}),
+                   "lpt_parking2014", opts, written)
+            _write_meta([SeriesMeta(
+                f"atena:lpt_parking:{lid}:free_spaces", domain="mobility", station_id=f"lpt-{lid}",
+                station_name=m_.get("name"), aliases={"station": "station_id"}, lat=_f(m_.get("lat")),
+                lon=_f(m_.get("lon")), variable="free_spaces", unit="spaces", time_source="feed",
+                extra={"dataset": "lpt_parking", "capacity": m_.get("capacity"), "operator": m_.get("operator"),
+                       "lot_type": m_.get("lot_type"), "freq": "~5min",
+                       "value_note": "feed field P_kratkotrajniki: free spaces for short-term parking (high at "
+                                     "night, lowest at midday); the feed is silent 00:00-04:00 local",
+                       "covariate_type": "past"}).record() for lid, m_ in meta.items() if lid in set(df["lot_id"])])
 
     if "events" in types:
         ev = {}
@@ -559,6 +643,9 @@ def run_bundle2014(args):
         if rows:
             save_raw(pd.DataFrame(rows).to_csv(index=False), NAME, "arso_radar_2014_index.csv")
             log.info("[atena] radar 2014: %d images", len(rows))
+    if failed and not written:
+        raise RuntimeError(f"[atena] bundle2014: {len(failed)} extract(s) failed and nothing was written")
+    return written
 
 
 # --------------------------------------------------------------------------- #
@@ -601,11 +688,20 @@ def _arso_hydro_coords() -> dict[str, tuple]:
     return out
 
 
-def run_arso2020(args):
-    res = _fetch_many([(f"arso2020_{k}", ["arso2020", k]) for k in ("surface", "ground")], args)
+def _arso_chunks() -> list[Chunk]:
+    return [Chunk(f"arso_amp2020_{k}", item=k) for k in ("surface", "ground")]
+
+
+def run_arso2020(opts: Options) -> list[str]:
+    kinds = [c.item for c in todo(NAME, _arso_chunks(), force=opts.force)]
+    if not kinds:
+        return []
+    failed: list[str] = []
+    written: list[str] = []
+    res = _fetch_many([(f"arso2020_{k}", ["arso2020", k]) for k in kinds], opts, failed)
     lut = amp_stations().set_index(["kind", "file_stem"])
     coords = _arso_hydro_coords()
-    for kind in ("surface", "ground"):
+    for kind in kinds:
         p = res.get(f"arso2020_{kind}")
         if p is None:
             continue
@@ -617,8 +713,7 @@ def run_arso2020(args):
             raise RuntimeError(f"arso2020 {kind}: stations not in {AMP_STATIONS.name}: {missing[:5]}")
         key = {s: lut.loc[(kind, s), "station_key"] for s in stems}
         # crawler: AMP wall clock (CET, D-004) parsed on a UTC host and labelled +00:00
-        ts = pd.to_datetime(df["ts_raw"].str[:19], errors="coerce") - pd.Timedelta(hours=1)
-        df["timestamp"] = ts.dt.tz_localize("UTC")
+        df["timestamp"] = cet_to_utc(pd.to_datetime(df["ts_raw"].str[:19], errors="coerce"))
         frames, meta = [], []
         for c in cols:
             k = next((k for k in AMP_VARS if c.lower().startswith(k)), None)
@@ -634,26 +729,31 @@ def run_arso2020(args):
                 code = None if pd.isna(r["sifra"]) else r["sifra"]
                 lat, lon, csrc = coords.get(code, (None, None, None))
                 step = df.loc[ok & (df["station_file"] == s), "timestamp"].sort_values().diff().median()
-                meta.append({
-                    "series_id": f"atena:arso_amp:{kind}:{key[s]}:{var}", "domain": "hydro",
-                    "dataset": f"arso_amp_2020_{kind}", "station": f"arso_amp-{kind}-{key[s]}",
-                    "station_name": r["arso_name"] if isinstance(r["arso_name"], str) else r["name"],
-                    "water_body": r["water_body"], "arso_sifra": code, "arso_kind": r["arso_kind"],
-                    "station_match": r["match"], "lat": lat, "lon": lon, "coord_source": csrc,
-                    "kind": f"{kind} water", "variable": var, "unit": unit, "source_column": c,
-                    "freq": f"{int(step.total_seconds() // 60)}min" if pd.notna(step) else None,
-                    "arso_hydro_station": f"arso:hydro:{r['arso_kind']}:{code}" if code else None,
-                    "value_note": ("AMP 'nivo': depth of the water table relative to the ground surface "
-                                   "(negative = below), not m a.s.l." if var == "gw_level_rel_surface_cm" else None),
-                    "timestamp_note": "AMP wall clock read as CET (UTC+1), shifted to UTC",
-                    "covariate_type": "past"})
+                freq = f"{int(step.total_seconds() // 60)}min" if pd.notna(step) else None
+                meta.append(SeriesMeta(
+                    f"atena:arso_amp:{kind}:{key[s]}:{var}", domain="hydro", station_id=f"arso_amp-{kind}-{key[s]}",
+                    station_name=r["arso_name"] if isinstance(r["arso_name"], str) else r["name"],
+                    aliases={"station": "station_id"}, lat=lat, lon=lon, coord_source=csrc, variable=var,
+                    unit=unit, period=meta_period(freq), time_source="feed",
+                    extra={"dataset": f"arso_amp_2020_{kind}", "water_body": r["water_body"], "arso_sifra": code,
+                           "arso_kind": r["arso_kind"], "station_match": r["match"], "kind": f"{kind} water",
+                           "source_column": c, "freq": freq,
+                           "arso_hydro_station": f"arso:hydro:{r['arso_kind']}:{code}" if code else None,
+                           "value_note": ("AMP 'nivo': depth of the water table relative to the ground surface "
+                                          "(negative = below), not m a.s.l."
+                                          if var == "gw_level_rel_surface_cm" else None),
+                           "timestamp_note": "AMP wall clock read as CET (UTC+1), shifted to UTC",
+                           "covariate_type": "past"}).record())
         out = pd.concat(frames)
         # two crawler file names for one station (Stari Trg I / Stari trg I): keep one value per time
         out = out.drop_duplicates(["series_id", "timestamp"], keep="last")
-        save_frame(out, NAME, f"arso_amp2020_{kind}")
-        write_series_meta(NAME, meta)
+        _store(out, f"arso_amp2020_{kind}", opts, written)
+        _write_meta(meta)
         log.info("[atena] arso2020 %s: %d files, %d series, columns %s", kind, len(stems),
                  out["series_id"].nunique(), cols)
+    if failed and not written:
+        raise RuntimeError(f"[atena] arso2020: {len(failed)} extract(s) failed and nothing was written")
+    return written
 
 
 # --------------------------------------------------------------------------- #
@@ -668,10 +768,18 @@ MIREN_LAT_LON = (45.8954, 13.6081)   # ARSO station Miren, used for the settleme
 KROMBERK_VARS = {"circulation": "veh_per_h", "speed": "speed_kmh", "gap": "gap_s"}
 
 
-def run_miren(args):
-    p = fetch("miren_2014", ["miren"], args.refetch, args.offline)
+def _miren_chunks() -> list[Chunk]:
+    return [Chunk("miren_lamps_2014"), Chunk("miren2014_kromberk_counters")]
+
+
+def run_miren(opts: Options) -> list[str]:
+    want = {c.name for c in todo(NAME, _miren_chunks(), force=opts.force)}
+    if not want:
+        return []
+    p = fetch("miren_2014", ["miren"], opts.refetch, opts.offline)
     if p is None:
-        return
+        return []
+    written: list[str] = []
     df = _csv(p, dtype=str)
     df = df[df["timestamp_raw"].str.match(r"^20[01]\d-\d\d-\d\dT")]   # a few stamps read '0032-…'
     meta = {m["sensor_id"]: m for m in _meta(p)}
@@ -680,34 +788,37 @@ def run_miren(args):
     tr = df["sensor_id"].str.extract(r"^miren-traffic-kromberk-(?P<lane>\d{4}-\d{2})-(?P<kind>\w+)$")
 
     is_l = lamp["kind"].isin(list(LAMP_VARS))
-    ts = _local_to_utc(naive[is_l])
+    # Ljubljana wall clock; the repeated autumn hour gets no time, the skipped spring hour is moved forward
+    ts = local_to_utc(naive[is_l], ambiguous="NaT", nonexistent="shift_forward")
     var = lamp.loc[is_l, "kind"].map(lambda k: LAMP_VARS[k][0])
     out = pd.DataFrame({"series_id": "atena:miren_lamp:" + lamp.loc[is_l, "lamp"] + ":" + var,
                         "timestamp": ts, "value": pd.to_numeric(df.loc[is_l, "value"], errors="coerce")})
-    save_frame(out.dropna(subset=["timestamp"]), NAME, "miren_lamps_2014")
-    mm = []
-    for lp, kind in lamp.loc[is_l].drop_duplicates().itertuples(index=False):
-        m_ = meta.get(f"miren-lamp-{lp}-{kind}", {})
-        var_, unit = LAMP_VARS[kind]
-        mm.append({"series_id": f"atena:miren_lamp:{lp}:{var_}", "domain": "energy", "dataset": "miren_lamps",
-                   "station": f"miren_lamp-{lp}", "station_name": f"Miren street lamp {lp}",
-                   "lat": MIREN_LAT_LON[0], "lon": MIREN_LAT_LON[1],
-                   "coord_source": "approximate (settlement)",
-                   "source_lat": _f(m_.get("lat")), "source_lon": _f(m_.get("lon")),
-                   "coord_note": ("source_lat/source_lon are the platform's values; they point to the Solkan area, "
-                                  "but the lamps were in Miren, so all lamps share an approximate position there"),
-                   "variable": var_, "unit": unit,
-                   "source_field": kind, "source_uom": m_.get("uom"), "freq": "6min",
-                   "value_note": ("source labels it kWh, but it behaves as instantaneous power (~46 W at 40 % "
-                                  "dimming, 217 mA)" if kind == "MeasuredConsumption" else
-                                  "nominal power for the dim level" if kind == "CalculatedConsumption" else None),
-                   "timestamp_note": "Ljubljana local time in the logs (lamps switch at local dusk/dawn)",
-                   "covariate_type": "past"})
-    write_series_meta(NAME, mm)
+    if "miren_lamps_2014" in want:
+        _store(out.dropna(subset=["timestamp"]), "miren_lamps_2014", opts, written)
+        mm = []
+        for lp, kind in lamp.loc[is_l].drop_duplicates().itertuples(index=False):
+            m_ = meta.get(f"miren-lamp-{lp}-{kind}", {})
+            var_, unit = LAMP_VARS[kind]
+            mm.append(SeriesMeta(
+                f"atena:miren_lamp:{lp}:{var_}", domain="energy", station_id=f"miren_lamp-{lp}",
+                station_name=f"Miren street lamp {lp}", aliases={"station": "station_id"},
+                lat=MIREN_LAT_LON[0], lon=MIREN_LAT_LON[1], coord_source="approximate (settlement)",
+                variable=var_, unit=unit, period=meta_period("6min"), time_source="feed",
+                extra={"dataset": "miren_lamps", "source_lat": _f(m_.get("lat")), "source_lon": _f(m_.get("lon")),
+                       "coord_note": ("source_lat/source_lon are the platform's values; they point to the Solkan "
+                                      "area, but the lamps were in Miren, so all lamps share an approximate "
+                                      "position there"),
+                       "source_field": kind, "source_uom": m_.get("uom"), "freq": "6min",
+                       "value_note": ("source labels it kWh, but it behaves as instantaneous power (~46 W at 40 % "
+                                      "dimming, 217 mA)" if kind == "MeasuredConsumption" else
+                                      "nominal power for the dim level" if kind == "CalculatedConsumption" else None),
+                       "timestamp_note": "Ljubljana local time in the logs (lamps switch at local dusk/dawn)",
+                       "covariate_type": "past"}).record())
+        _write_meta(mm)
 
     is_t = tr["kind"].isin(list(KROMBERK_VARS))
     if is_t.any():
-        ts = _local_to_utc(naive[is_t])
+        ts = local_to_utc(naive[is_t], ambiguous="NaT", nonexistent="shift_forward")
         k = pd.DataFrame({"lane_id": tr.loc[is_t, "lane"], "variable": tr.loc[is_t, "kind"].map(KROMBERK_VARS),
                           "timestamp": ts, "value": pd.to_numeric(df.loc[is_t, "value"], errors="coerce")})
         k = k.dropna(subset=["timestamp"])
@@ -720,27 +831,39 @@ def run_miren(args):
         end = pd.Timestamp("2014-10-16 09:20", tz="UTC")
         cut = pd.to_datetime(k["lane_id"].map(lambda x: last.get(x, end)), utc=True)
         k = k[k["timestamp"] > cut]
-        if len(k):
-            save_frame(pd.DataFrame({"series_id": "atena:counter:" + k["lane_id"] + ":" + k["variable"],
-                                     "timestamp": k["timestamp"], "value": k["value"]}),
-                       NAME, "miren2014_kromberk_counters")
+        if len(k) and "miren2014_kromberk_counters" in want:
+            _store(pd.DataFrame({"series_id": "atena:counter:" + k["lane_id"] + ":" + k["variable"],
+                                 "timestamp": k["timestamp"], "value": k["value"]}),
+                   "miren2014_kromberk_counters", opts, written)
         log.info("[atena] miren: Kromberk %d values after the DRSC archive", len(k))
+    return written
 
 
 # --------------------------------------------------------------------------- #
-def add_arguments(p):
-    p.add_argument("--what", default=",".join(WHAT), help="comma list of " + ", ".join(WHAT))
-    p.add_argument("--types", default=",".join(BUNDLE_TYPES), help="bundle2014: " + ", ".join(BUNDLE_TYPES))
-    p.add_argument("--months", default=None, help="bundle2014: comma list of YYYY-MM (default 2014-01..10)")
-    p.add_argument("--workers", type=int, default=3, help="parallel ssh extractions")
-    p.add_argument("--refetch", action="store_true", help="re-run the extraction on atena")
-    p.add_argument("--offline", action="store_true", help="build only from extracts already fetched")
-    p.add_argument("--no-rebuild", action="store_true", help="goriva: do not rebuild goriva history")
+STEPS = {"goriva": run_goriva, "counters2020": run_counters2020, "bundle2014": run_bundle2014,
+         "arso2020": run_arso2020, "miren": run_miren}
 
 
-def run(args):
-    steps = {"goriva": run_goriva, "counters2020": run_counters2020, "bundle2014": run_bundle2014,
-             "arso2020": run_arso2020, "miren": run_miren}
-    for what in [w.strip() for w in args.what.split(",") if w.strip()]:
-        log.info("[atena] === %s ===", what)
-        steps[what](args)
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """The frames a product writes into raw/atena. ``counters2020`` is planned from the list of source files
+    when its extract is on disk (else nothing is known); the counters' days of ``bundle2014`` are not listed."""
+    if product == "arso2020":
+        return _arso_chunks()
+    if product == "miren":
+        return _miren_chunks()
+    if product == "bundle2014":
+        return _bundle_chunks(*_bundle_selection(opts))
+    if product == "counters2020":
+        lst = source_dir(NAME) / "files" / "extract" / "promet2020_files.zip"
+        return _counter_chunks(_counter_stems(lst)) if lst.exists() else []
+    raise KeyError(product)
+
+
+def run(product: str, opts: Options) -> list[str]:
+    if opts.dry_run:
+        if product == "goriva":
+            from . import goriva_si
+            return [goriva_si.LEGACY_EVENTS, goriva_si.LEGACY_STATIONS, goriva_si.LEGACY_STATS]
+        return [c.name for c in todo(NAME, plan(product, opts), force=opts.force)]
+    log.info("[atena] === %s ===", product)
+    return STEPS[product](opts)
