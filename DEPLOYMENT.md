@@ -135,7 +135,9 @@ One supervisor runs every live source, the unfinished one-off downloads and the 
   ```powershell
   .venv\Scripts\python.exe -X utf8 -m soca_fm.dashboard.acme_cert --domain sentinel.ijs.si
   ```
-- New sources appear within 15 minutes, or at once after opening `/api/rescan`.
+- HTTP only redirects to HTTPS, except for certificate challenges and requests from sentinel itself (the supervisor asks `http://127.0.0.1`). Browsers that have visited the site insist on HTTPS for a year, so the certificate must stay valid.
+- What visitors without the operators' token do not see: processes, log lines, error texts, the text of alerts (only their number and worst level) and the Jobs page. `/api/jobs` tells them only whether the scheduler is alive; atena's watchdog reads that.
+- New sources appear within 15 minutes, or at once after "rescan now" on the first page (a POST to `/api/rescan`, operators only).
 
 ### 3.6 Install from scratch
 
@@ -239,7 +241,7 @@ uv pip install --python .venv\Scripts\python.exe -e ".[all,dashboard,test]"
 
 **Git rules**
 
-- `main` is the trunk and what the servers run. Work on a branch from it (`plan-NN-…`, `fix-…`); it reaches `main` only with the tests green in CI.
+- `main` is the trunk and what the servers run. It is protected: nobody pushes to it, administrators included. Work on a branch from it (`plan-NN-…`, `fix-…`), open a pull request (`gh pr create`), wait for the three CI jobs (about two minutes) and merge (`gh pr merge --merge --delete-branch`); no approval is needed. Then `git pull` on the servers. In an emergency the owner can lift the protection in the repository's settings.
 - Several Claude sessions use the same worktree (`.claude\worktrees\slovenia-ts-downloaders`). Add files **by name**, never `git add -A`, and pull with `--rebase` before pushing.
 
 **Adding a source**
@@ -262,7 +264,7 @@ Credentials are only in `configs/secrets.env` on sentinel, with the small subset
 | `SOCA_FM_ATENA_HOST` | `user@host` of the second machine, for the ARSO tunnel, the pull of missed polls and the off-site backup. No default: empty or unset turns all three off |
 | `SOCA_FM_SITE_URL` | Address of the public site. No default: without it atena does not watch sentinel and mails carry no link |
 | `SOCA_FM_BACKUP_DIR` | Target of the daily backup (3.3.1) |
-| `SOCA_FM_OPS_TOKEN`, `SOCA_FM_OPS_NETWORKS` | Who may see the operators' parts of the site: running processes, log lines, which credentials are set, job logs, `/api/rescan`. A token (header `X-Ops-Token`, or once as `?token=`) and/or a list of networks. Both empty: everybody. On sentinel since 2026-12-20: a token, and the machine itself (`127.0.0.0/8`, `::1`, its own address) without one. To see those parts from elsewhere open the site once with `?token=<the token>`; it leaves a cookie for 30 days. The token is in `configs\secrets.env` on sentinel |
+| `SOCA_FM_OPS_TOKEN`, `SOCA_FM_OPS_NETWORKS` | Who may see the operators' parts of the site: running processes, log lines, which credentials are set, jobs, alert texts, `/api/rescan`. A token (header `X-Ops-Token`, or once to `/ops-login?token=`) and/or a list of networks. Both empty: everybody. On sentinel since 2026-12-20: a token; the machine itself and the owner's VPN range need none (the ranges are only in the secrets file, and a change takes effect at once). To see those parts from elsewhere open `/ops-login?token=<the token>` once; it leaves a cookie for 30 days. The token is in `configs\secrets.env` on sentinel |
 | `SOCA_FM_TILE_CACHE_MB` | Size limit of the map tile cache, default 4000 |
 | `SOCA_FM_SSH` | ssh program to use |
 | `SOCA_FM_NO_COMPACT` | Set on atena: keeps single polls |

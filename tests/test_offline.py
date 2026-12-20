@@ -539,8 +539,8 @@ def test_dashboard_server_basics(tmp_path, monkeypatch):
         monkeypatch.setattr(server.State, "inventory", None)
         monkeypatch.setattr(server.State, "planner", None)
 
-        def get(path, **headers):
-            c.request("GET", path, headers=headers)
+        def get(path, method="GET", **headers):
+            c.request(method, path, headers=headers)
             r = c.getresponse()
             return r, r.read()
         r, body = get("/", **{"Accept-Encoding": "gzip"})
@@ -573,16 +573,61 @@ def test_dashboard_server_basics(tmp_path, monkeypatch):
         r, body = get("/api/status")
         live = json.loads(body)["live"]
         assert live["restricted"] and live["processes"] == [] and live["disk"] == {"free_bytes": 1} and live["version"] == "v"
-        assert get("/api/rescan")[0].status == 403 and get("/api/jobs/log?job=nap")[0].status == 403
-        assert get("/api/rescan", **{"X-Ops-Token": "wrong"})[0].status == 403
+        assert get("/api/rescan", "POST")[0].status == 403 and get("/api/jobs/log?job=nap")[0].status == 403
+        assert get("/api/rescan", "POST", **{"X-Ops-Token": "wrong"})[0].status == 403
+        assert get("/api/rescan")[0].status == 405 and get("/other", "POST")[0].status == 404
+        assert get("/ops-login?token=wrong")[0].status == 403
+        r, body = get("/ops-login?token=s3cret")
+        assert r.status == 302 and r.getheader("Location") == "/jobs/" and "ops=s3cret" in r.getheader("Set-Cookie")
         r, body = get("/api/status?token=s3cret")
         assert json.loads(body)["live"]["processes"] and "ops=s3cret" in r.getheader("Set-Cookie")
-        assert get("/api/rescan", Cookie="a=b; ops=s3cret")[0].status == 200
+        assert get("/api/rescan", "POST", Cookie="a=b; ops=s3cret")[0].status == 200
+
+        # outsiders: the plan without logs, processes and error texts; alerts as a number; jobs only as "alive"
+        class Plan:
+            def refresh_schedules(self):
+                lim = {"kind": "quota", "reason": "used up", "message": "SECRET", "at": 1, "resume_at": None, "log": "SECRET.log"}
+                return {"generated": "g", "done": 1, "total": 2, "seconds": 3, "limits": {"a": lim}, "items": [
+                    {"command": "a --x", "source": "a", "state": "limited", "done": 1, "total": 2, "pid": 4711, "limit": lim,
+                     "wait": {"state": "queued", "why": "SECRET", "until": 5}, "recent": ["SECRET"], "log": "SECRET.log",
+                     "error": "SECRET", "running_command": "SECRET"}]}
+        monkeypatch.setattr(server.State, "planner", Plan())
+        from soca_fm.dashboard import jobs as dj
+        monkeypatch.setattr(dj, "alerts", lambda: {"open": [{"level": "warning", "title": "SECRET"}, {"level": "critical"}],
+                                                   "mail_error": "SECRET"})
+        monkeypatch.setattr(dj, "snapshot", lambda: {"age_s": 3, "now": 9, "jobs": {"nap": "SECRET"}})
+        for p in ("/api/status", "/api/progress", "/api/alerts", "/api/jobs"):
+            r, body = get(p)
+            assert r.status == 200 and b"SECRET" not in body and b"4711" not in body, p
+            assert b"SECRET" in get(p, **{"X-Ops-Token": "s3cret"})[1], p
+        assert json.loads(get("/api/alerts")[1]) == {"restricted": True, "count": 2, "worst": "critical"}
+        assert json.loads(get("/api/jobs")[1])["age_s"] == 3                # atena's watchdog reads this
+        assert json.loads(get("/api/progress")[1])["items"][0]["pid"] is True
+
+        r, _ = get("/")
+        assert r.getheader("Referrer-Policy") == "same-origin" and r.getheader("X-Content-Type-Options") == "nosniff"
+        assert r.getheader("Strict-Transport-Security") is None              # not over plain HTTP
+
+        # with HTTPS on, HTTP redirects to it, but not for the machine itself or certificate challenges
+        monkeypatch.setattr(server.State, "https_port", 443)
+        assert get("/api/alerts")[0].status == 200
+        real = server.is_loopback
+        monkeypatch.setattr(server, "is_loopback", lambda ip: False)
+        r, _ = get("/sensors/?a=1", Host="example.org:80")
+        assert r.status == 301 and r.getheader("Location") == "https://example.org/sensors/?a=1"
+        assert get("/api/rescan", "POST", Host="example.org")[0].status == 308
+        assert get("/", Host="evil/x")[0].status == 400
+        assert get("/.well-known/acme-challenge/none")[0].status == 404
+        monkeypatch.setattr(server.State, "https_port", 0)
+        monkeypatch.setattr(server, "is_loopback", real)
+
         settings["SOCA_FM_OPS_NETWORKS"] = "127.0.0.0/8, nonsense"
-        assert get("/api/rescan")[0].status == 200
+        assert get("/api/rescan", "POST")[0].status == 200
     finally:
         srv.shutdown()
         srv.server_close()
+    assert server.is_loopback("127.0.0.1") and server.is_loopback("::1") and server.is_loopback("::ffff:127.0.0.1")
+    assert not server.is_loopback("10.1.2.3") and not server.is_loopback("junk")
     assert server.ops_allowed("10.1.2.3", "", "", "") and not server.ops_allowed("10.1.2.3", "", "t", "")
     assert server.ops_allowed("::ffff:10.1.2.3", "", "", "10.0.0.0/8") and not server.ops_allowed("11.1.2.3", "", "", "10.0.0.0/8")
     assert server.ops_allowed("2001:db8::1", "", "", "10.0.0.0/8; 2001:db8::/32") and not server.ops_allowed("junk", "x", "t", "10.0.0.0/8")

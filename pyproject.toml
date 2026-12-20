@@ -38,21 +38,33 @@ soca_fm = ["*.csv", "ingest/assets/*.geojson", "ingest/assets/*.csv", "ingest/as
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
-# Lint: everything is checked for real mistakes; style rules apply to new packages only, so that
-# the existing modules are not rewritten under the sessions that work on them (plan 02).
+# Lint. The whole code base is checked for real mistakes (syntax, undefined names, unused imports,
+# mutable defaults). The style rules (imports order, modern syntax, simplifications) and the format
+# apply to new packages only, so that existing modules are not rewritten under the sessions that
+# work on them (plan 02). A package moves from OLD to checked by deleting its line below.
 [tool.ruff]
 line-length = 120
 target-version = "py312"
 extend-exclude = ["src/soca_fm/dashboard/static", ".claude", "data"]
 
 [tool.ruff.lint]
-select = ["E9", "F63", "F7", "F82", "F401", "F811", "F841", "B006", "B008"]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]
+# OLD: everything but real mistakes is off (E9, F63, F7, F82, F811, B006, B008 stay on)
+"src/soca_fm/ingest/*" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "SIM", "RUF", "B0", "B9", "F401", "F841", "F541", "F601"]
+"src/soca_fm/dashboard/*" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "SIM", "RUF", "B0", "B9", "F401", "F841", "F541", "F601"]
+"src/soca_fm/jobs/*" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "SIM", "RUF", "B0", "B9", "F541"]
+"src/soca_fm/__init__.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "SIM", "RUF", "B0", "B9", "F541"]
+"src/soca_fm/semantics.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "SIM", "RUF", "B0", "B9", "F541"]
+"src/soca_fm/thresholds.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "SIM", "RUF", "B0", "B9", "F541"]
+"scripts/*" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "SIM", "RUF", "B0", "B9", "F401", "F841", "F541"]
+"tests/test_[!r]*.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "SIM", "RUF", "B0", "B9", "F401", "F811", "F841", "F541"]
+"tests/conftest.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "SIM", "RUF", "B0", "B9", "F401", "F811", "F841", "F541"]
+# NEW: the full rule set
 "src/soca_fm/config.py" = []
-"tests/*" = ["F401", "F811", "F841"]
-"src/soca_fm/ingest/*" = ["F401", "F841"]
-"src/soca_fm/dashboard/*" = ["F401", "F841"]
+"tests/test_repo_rules.py" = []
 
 [tool.mypy]
 python_version = "3.12"

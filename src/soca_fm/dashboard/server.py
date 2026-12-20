@@ -6,15 +6,18 @@ start. Replace both files with a CA-issued certificate and restart to drop the w
 Standard library only (http.server). Serves static/ and a small JSON API:
   /api/status     inventory snapshot + live status (processes, logs, disk, credentials)
   /api/history    inventory totals over time
-  /api/rescan     start an inventory rescan in the background
+  /api/rescan     (POST) start an inventory rescan in the background
   /api/jobs       every job the supervisor runs; /api/alerts open problems; /api/jobs/log?job= log tail
   /api/heatmaps   heatmaps of the sensor map; /api/heatmaps/grid?id=&period= one of them (see heatmaps.py)
   /api/catalogue/ data catalogue: sources, metadata, profiles, series (see catalogue.py)
 
-What tells about the machine (running processes, log lines, which credentials are set, job logs) and
-/api/rescan can be kept for operators: set SOCA_FM_OPS_TOKEN (sent as header X-Ops-Token, or once as
-?token=, which leaves a cookie) and/or SOCA_FM_OPS_NETWORKS (e.g. "192.0.2.0/24, 2001:db8::/32").
-With neither set, everybody gets everything, as before.
+What tells about the machine (running processes, log lines, which credentials are set, jobs, the text
+of alerts) and /api/rescan can be kept for operators: set SOCA_FM_OPS_TOKEN (sent as header X-Ops-Token,
+or once to /ops-login?token=, which leaves a cookie) and/or SOCA_FM_OPS_NETWORKS (e.g. "192.0.2.0/24,
+2001:db8::/32"). With neither set, everybody gets everything, as before.
+
+While HTTPS is on, HTTP only redirects to it, except for certificate challenges and requests from the
+machine itself (the supervisor asks http://127.0.0.1, for which no certificate is valid).
 """
 from __future__ import annotations
 
@@ -25,6 +28,7 @@ import ipaddress
 import json
 import logging
 import mimetypes
+import re
 import ssl
 import threading
 import time
@@ -41,6 +45,8 @@ class State:
     inventory = None            # collect.Inventory, created lazily (imports pandas)
     planner = None              # progress.Planner (what is still to download)
     sensors = None              # sensors.SensorIndex (sensor explorer)
+    https_port = 0              # set while HTTPS is served: HTTP then redirects to it
+    hsts = False                # the certificate is from a CA: browsers may insist on HTTPS
     live: dict = {}
     live_at = 0.0
     lock = threading.Lock()
@@ -98,6 +104,43 @@ def ops_allowed(ip: str, given: str, token: str, networks: str) -> bool:
     return False
 
 
+def is_loopback(ip: str) -> bool:
+    try:
+        addr = ipaddress.ip_address(ip.split("%")[0])
+    except ValueError:
+        return False
+    return (getattr(addr, "ipv4_mapped", None) or addr).is_loopback
+
+
+def public_progress(snap: dict | None) -> dict | None:
+    """The download plan for everybody: how far each download is, nothing from logs, processes or
+    error texts. A list of what may be shown, so that a field added later stays inside."""
+    if not snap:
+        return snap
+
+    def limit(x):
+        return {k: x.get(k) for k in ("kind", "reason", "at", "resume_at")}
+
+    items = []
+    for i in snap.get("items", []):
+        it = {k: i[k] for k in ("command", "source", "profile", "lane", "done", "total", "open", "rate_per_h",
+                                "eta_hours", "state", "schedule") if k in i}
+        it["pid"] = bool(i.get("pid"))             # runs or not
+        if i.get("limit"):
+            it["limit"] = limit(i["limit"])
+        if i.get("wait"):
+            it["wait"] = {k: i["wait"].get(k) for k in ("state", "until")}
+        items.append(it)
+    return {**{k: snap.get(k) for k in ("generated", "done", "total", "seconds")}, "restricted": True, "items": items,
+            "limits": {s: limit(x) for s, x in (snap.get("limits") or {}).items()}}
+
+
+def public_alerts(a: dict) -> dict:
+    levels = [p.get("level") for p in a["open"]]
+    return {"restricted": True, "count": len(levels),
+            "worst": "critical" if "critical" in levels else levels[0] if levels else None}
+
+
 PACKED = ("text/", "application/json", "application/javascript", "image/svg", "application/geo+json")
 _packed: dict = {}        # static file -> (mtime_ns, size, gzip bytes)
 
@@ -141,8 +184,43 @@ class Handler(BaseHTTPRequestHandler):
         given = self.headers.get("X-Ops-Token") or q.get("token") or jar.get("ops") or ""
         ok = ops_allowed(self.client_address[0], given, token, nets)
         if ok and q.get("token") and token and hmac.compare_digest(q["token"].encode(), token.encode()):
-            self.cookie = f"ops={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000"
+            self.cookie = f"ops={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000" + (
+                "; Secure" if self._tls() else "")
         return ok
+
+    def _tls(self) -> bool:
+        return isinstance(self.connection, ssl.SSLSocket)
+
+    def end_headers(self):              # on every answer, whichever branch wrote it
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "same-origin")
+        if self.close_connection:       # tell the visitor, who would else reuse it and fail
+            self.send_header("Connection", "close")
+        if State.hsts and self._tls():
+            self.send_header("Strict-Transport-Security", "max-age=31536000")
+        super().end_headers()
+
+    def _to_https(self, path: str) -> bool:
+        """Answer a plain HTTP request with a redirect; False if it is to be served as it is."""
+        if (not State.https_port or self._tls() or path.startswith("/.well-known/acme-challenge/")
+                or is_loopback(self.client_address[0])):
+            return False
+        host = re.sub(r":\d+$", "", self.headers.get("Host", ""))
+        if not re.fullmatch(r"[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\]", host):
+            self._send(400, b"bad host", "text/plain")
+            return True
+        port = "" if State.https_port == 443 else f":{State.https_port}"
+        self._moved(308 if self.command == "POST" else 301, f"https://{host}{port}{self.path}")
+        return True
+
+    def _moved(self, code: int, where: str):
+        self.send_response(code)
+        self.send_header("Location", where)
+        if self.cookie:
+            self.send_header("Set-Cookie", self.cookie)
+            self.cookie = None
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     def log_message(self, fmt, *args):  # quieter access log
         log.debug("%s %s", self.address_string(), fmt % args)
@@ -159,7 +237,6 @@ class Handler(BaseHTTPRequestHandler):
         if self.cookie:
             self.send_header("Set-Cookie", self.cookie)
             self.cookie = None
-        self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", cache)
         self.end_headers()
@@ -174,20 +251,40 @@ class Handler(BaseHTTPRequestHandler):
     def _refused(self):
         self._json({"error": "for operators: send the token, or ask from the operators' network"}, 403)
 
+    def do_POST(self):
+        path = self.path.split("?", 1)[0]
+        self.close_connection = True          # a body, if any, is not read: the connection cannot be kept
+        if self._to_https(path):
+            return
+        if path != "/api/rescan":
+            return self._json({"error": "unknown endpoint"}, 404)
+        if not self.ops():
+            return self._refused()
+        if State.inventory and not State.inventory.scanning:
+            threading.Thread(target=State.inventory.scan, daemon=True).start()
+        self._json({"started": True})
+
     def do_GET(self):
         path = self.path.split("?", 1)[0]
         try:
-            if path == "/api/status":
+            if self._to_https(path):
+                return
+            if path == "/ops-login":          # /ops-login?token=...: leaves the cookie, then shows the jobs
+                if not self.ops():
+                    return self._refused()
+                self._moved(302, "/jobs/")
+            elif path == "/api/status":
                 inv = State.inventory
-                live = live_status()
-                if not self.ops():      # the public part only: nothing about processes, logs, credentials
+                live, ops = live_status(), self.ops()
+                plan = State.planner.refresh_schedules() if State.planner else None
+                if not ops:      # the public part only: nothing about processes, logs, credentials
                     live = {"processes": [], "logs": [], "credentials": [], "restricted": True,
                             **{k: live.get(k) for k in ("disk", "version", "pollers")}}
                     live["disk"] = {k: v for k, v in (live["disk"] or {}).items() if k != "path"}
                 self._json({"inventory": inv.snapshot if inv else None,
                             "scanning": bool(inv and inv.scanning), "scan_progress": inv.progress if inv else "",
                             "live": live,
-                            "progress": State.planner.refresh_schedules() if State.planner else None, "server_time": time.strftime("%Y-%m-%dT%H:%M:%S")})
+                            "progress": plan if ops else public_progress(plan), "server_time": time.strftime("%Y-%m-%dT%H:%M:%S")})
             elif path.startswith("/tiles/"):   # /tiles/<map>/<z>/<x>/<y>.jpg — GURS background, cached
                 from . import tiles
                 parts = path[len("/tiles/"):].split("/")
@@ -277,10 +374,16 @@ class Handler(BaseHTTPRequestHandler):
                         return self._refused()
                     q = dict(urllib.parse.parse_qsl(self.path.partition("?")[2]))
                     self._json(jobs.log_tail(q.get("job", "")))
-                else:
-                    self._json(jobs.snapshot() if path == "/api/jobs" else jobs.alerts())
+                elif path == "/api/alerts":
+                    self._json(jobs.alerts() if self.ops() else public_alerts(jobs.alerts()))
+                elif self.ops():
+                    self._json(jobs.snapshot())
+                else:                         # atena watches the supervisor through age_s
+                    s = jobs.snapshot()
+                    self._json({"restricted": True, "age_s": s["age_s"], "now": s["now"]})
             elif path == "/api/progress":
-                self._json(State.planner.refresh_schedules() if State.planner else None)
+                plan = State.planner.refresh_schedules() if State.planner else None
+                self._json(plan if self.ops() else public_progress(plan))
             elif path == "/api/history":
                 from . import collect
                 self._json(collect.history())
@@ -292,21 +395,13 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(404, b"not found", "text/plain")
                 self._send(200, f.read_bytes(), "text/plain")
             elif path == "/api/rescan":
-                if not self.ops():
-                    return self._refused()
-                if State.inventory and not State.inventory.scanning:
-                    threading.Thread(target=State.inventory.scan, daemon=True).start()
-                self._json({"started": True})
+                self._json({"error": "use POST"}, 405)
             else:
                 rel = "index.html" if path in ("/", "") else path.lstrip("/")
                 if rel.endswith("/"):
                     rel += "index.html"
                 elif (STATIC / rel).is_dir():   # /sensors -> /sensors/ (relative asset paths)
-                    self.send_response(301)
-                    self.send_header("Location", path + "/")
-                    self.send_header("Content-Length", "0")
-                    self.end_headers()
-                    return
+                    return self._moved(301, path + "/")
                 f = (STATIC / rel).resolve()
                 if STATIC.resolve() not in f.parents or not f.is_file():
                     return self._send(404, b"not found", "text/plain")
@@ -488,6 +583,8 @@ def main(argv=None):
         s = Server((a.host, a.https_port), Handler)
         s.socket = ctx.wrap_socket(s.socket, server_side=True, do_handshake_on_connect=False)
         servers.append(s)
+        from .acme_cert import is_acme_cert
+        State.https_port, State.hsts = a.https_port, not a.cert and is_acme_cert()
         threading.Thread(target=cert_watcher, args=(ctx, cert, key), daemon=True).start()
         log.info("dashboard on https://%s:%d/", a.host, a.https_port)
     if a.port:

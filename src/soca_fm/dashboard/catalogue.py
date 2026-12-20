@@ -297,8 +297,11 @@ def series(source: str, q: str = "", variable: str = "", sort: str = "series_id"
     return {"total": total, "offset": offset, "limit": limit, "rows": _records(page)}
 
 
+CSV_MAX_ROWS = 200_000
+
+
 def series_csv(source: str, q: str = "", variable: str = "") -> bytes:
-    df = series(source, q, variable, limit=10**9)["rows"]
+    df = series(source, q, variable, limit=CSV_MAX_ROWS)["rows"]
     return pd.DataFrame(df, columns=SERIES_COLS).to_csv(index=False).encode("utf-8")
 
 

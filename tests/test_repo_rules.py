@@ -1,4 +1,5 @@
 """Rules of the repository that a machine can check (see CONTRIBUTING.md)."""
+
 import importlib
 import pkgutil
 import re
@@ -19,11 +20,14 @@ OPTIONAL = {"eccodes", "cdsapi", "copernicusmarine", "ee", "xarray", "netCDF4", 
 
 
 def _text_files():
-    # scripts/sentinel holds that machine's own paths; they move to its settings with the new host (plan 18)
-    for base in (SRC, ROOT / "scripts" / "atena", ROOT / "tests", ROOT / "configs"):
+    for base in (SRC, ROOT / "scripts", ROOT / "tests", ROOT / "configs"):
         for f in base.rglob("*"):
-            if f.is_file() and f.suffix in (".py", ".csv", ".sh", ".ps1", ".js", ".html", ".toml", ".example", ".md") \
-                    and "vendor" not in f.parts and f.name != "test_repo_rules.py":
+            if (
+                f.is_file()
+                and f.suffix in (".py", ".csv", ".sh", ".ps1", ".js", ".html", ".toml", ".example", ".md")
+                and "vendor" not in f.parts
+                and f.name != "test_repo_rules.py"
+            ):
                 yield f
 
 
@@ -41,6 +45,7 @@ def test_nothing_personal_in_the_code():
 
 def test_example_settings_name_everything_the_code_reads():
     from soca_fm import config
+
     example = config.parse_env((ROOT / "configs" / "secrets.env.example").read_text(encoding="utf-8"))
     assert all(v == "" for v in example.values()), "the example holds names only, no values"
     rx = re.compile(r"""(?:environ\.get|getenv|get_secret|setting|value|secret)\(\s*["']([A-Z][A-Z0-9_]{3,})["']""")
@@ -53,8 +58,12 @@ def test_example_settings_name_everything_the_code_reads():
 
 def _ingest_modules():
     import soca_fm.ingest as pkg
-    return sorted(m.name for m in pkgutil.iter_modules(pkg.__path__)
-                  if not m.name.startswith("_") and m.name not in ("cli", "common", "geo", "bulk"))
+
+    return sorted(
+        m.name
+        for m in pkgutil.iter_modules(pkg.__path__)
+        if not m.name.startswith("_") and m.name not in ("cli", "common", "geo", "bulk")
+    )
 
 
 @pytest.mark.parametrize("name", _ingest_modules())
@@ -66,11 +75,11 @@ def test_ingest_module_is_complete(name):
             pytest.skip(f"optional dependency {e.name} is not installed")
         raise
     if not hasattr(mod, "NAME"):
-        return                      # a helper, not a source
+        return  # a helper, not a source
     need = ["DOMAIN", "DESCRIPTION", "AUTH", "run"]
-    if not hasattr(mod, "SPEC"):                  # the old form, until its migration (plan 09)
+    if not hasattr(mod, "SPEC"):  # the old form, until its migration (plan 09)
         need.append("add_arguments")
-    if getattr(mod, "DOMAIN", "") != "meta":      # a report about our own files has no publisher
+    if getattr(mod, "DOMAIN", "") != "meta":  # a report about our own files has no publisher
         need.append("PROVENANCE")
     missing = [a for a in need if not hasattr(mod, a)]
     assert not missing, f"source {name} lacks {missing}"
@@ -78,12 +87,13 @@ def test_ingest_module_is_complete(name):
 
 def test_settings_do_not_print_secrets(monkeypatch):
     from soca_fm import config
+
     monkeypatch.setenv("SOCA_FM_OPS_TOKEN", "s3cret-token")
     monkeypatch.setenv("SOCA_FM_ALERT_TO", "someone@example.org")
     monkeypatch.setenv("SOCA_FM_ATENA_HOST", "")
     try:
         s = config.reload()
-        assert s.ops_token == "s3cret-token" and s.peer_host == ""       # set but empty counts as set
+        assert s.ops_token == "s3cret-token" and s.peer_host == ""  # set but empty counts as set
         assert "s3cret" not in repr(s) and "example.org" not in repr(s) and "ops_token" in repr(s)
     finally:
         monkeypatch.undo()
@@ -92,7 +102,9 @@ def test_settings_do_not_print_secrets(monkeypatch):
 
 def test_secrets_file_is_read_once_and_again_when_changed(tmp_path, monkeypatch):
     import os
+
     from soca_fm import config
+
     f = tmp_path / "secrets.env"
     f.write_text("# a comment\nA_KEY = 'one'\nEMPTY=\n", encoding="utf-8")
     monkeypatch.delenv("A_KEY", raising=False)
