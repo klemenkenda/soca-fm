@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: OpenStreetMap basemap shows tiles again (in effect after the next deployment)
+
+- Since plan 03 step 6 the pages send `Referrer-Policy: same-origin`, so tile requests to
+  OpenStreetMap carried no `Referer` and were answered with the "Access blocked" tile
+  (osm.wiki/Blocked). The OpenStreetMap tile layer now asks for
+  `strict-origin-when-cross-origin` itself: its tile server sees our origin, never a path.
+  The site-wide header and the other basemaps are unchanged.
+
 ## 2026-12-20: Plan 04, the database
 
 Live collection ran throughout. No poller was restarted and no machine rebooted.
