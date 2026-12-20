@@ -32,6 +32,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 from soca_fm.config import get_settings
+from soca_fm.ingest import common as ingest
 from soca_fm.store import flags
 
 from . import alerts, evaluate, table
@@ -416,8 +417,15 @@ def _stale(conn: Conn, rule: Rule, now: pd.Timestamp, stats: Stats, notify: bool
 
 
 # ------------------------------------------------------------------ the service
-def run(poll_s: float = POLL_S, passes: int | None = None) -> None:
+def _beat(changed: int) -> None:
+    """Tell the scheduler we are alive and the database answers (feed "heartbeat" of the job record)."""
+    for hook in ingest.ON_WRITE:
+        hook("rules", "heartbeat", "pass", changed)
+
+
+def run(poll_s: float = POLL_S, passes: int | None = None, notify: bool = True) -> None:
     """Pass after pass: after every notice of the loader, and at least every ``poll_s`` seconds.
+    ``notify=False``: alerts are written, nobody is told (until somebody reads the queue ``notify``).
 
     Two connections of its own, outside the pool: one waits for the notices. When the database is
     away it tries again; the first pass after that judges everything.
@@ -436,9 +444,10 @@ def run(poll_s: float = POLL_S, passes: int | None = None) -> None:
                 since = None
                 while passes is None or done < passes:
                     t0 = time.monotonic()
-                    stats = run_pass(conn, since=since)
+                    stats = run_pass(conn, since=since, notify=notify)
                     since = stats.started - OVERLAP
                     done += 1
+                    _beat(stats.n["opened"] + stats.n["closed"])
                     shown = {k: v for k, v in stats.n.items() if ":" not in k}
                     log.log(logging.INFO if stats.n["opened"] or stats.n["closed"] else logging.DEBUG,
                             "pass in %.1f s: %s", time.monotonic() - t0, shown)  # fmt: skip

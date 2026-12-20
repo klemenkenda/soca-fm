@@ -2,7 +2,8 @@
 
     python -m soca_fm.rules sync                 rules.csv -> table rule
     python -m soca_fm.rules check [--now T]      what one pass over everything would open: nothing is kept
-    python -m soca_fm.rules run                  the service: a pass after every load (started by the scheduler)
+    python -m soca_fm.rules run [--quiet]        the service: a pass after every load (started by the scheduler);
+                                                 --quiet writes alerts and tells nobody
     python -m soca_fm.rules status               open alerts per rule
     python -m soca_fm.rules replay --start A --end B [--step 30min] [--rules a,b] [--out report.md]
                                                  the rules over a stretch of the past; the real tables stay as they are
@@ -104,7 +105,8 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("check", help="what one pass would open; nothing is kept")
     p.add_argument("--now", help="judge as of this time (UTC), not the present")
     p.add_argument("--examples", type=int, default=5, help="alerts to print per rule and state")
-    sub.add_parser("run", help="the service")
+    p = sub.add_parser("run", help="the service")
+    p.add_argument("--quiet", action="store_true", help="write alerts, tell nobody (no jobs for the queue notify)")
     p = sub.add_parser("replay", help="the rules over a stretch of the past, into tables that vanish")
     p.add_argument("--start", required=True, help="UTC, e.g. 2023-08-03 or 2023-08-03T12:00")
     p.add_argument("--end", required=True)
@@ -123,7 +125,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "replay":
         return replayed(a.start, a.end, a.step, a.rules, a.out, a.daily_means)
     if a.cmd == "run":
-        engine.run()
+        engine.run(notify=not a.quiet)
         return 0
     try:
         with db.connect() as conn:

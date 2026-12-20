@@ -38,7 +38,7 @@ def test_the_connectors_declare_what_ran_before_plan_09():
     import json
     from pathlib import Path
     before = json.loads((Path(__file__).parent / "fixtures" / "scheduler_before_plan09.json").read_text(encoding="utf-8"))
-    now = {s.name: dataclasses.asdict(s) for s in SERVICES if s.name not in ("registry", "loader", "loader_reconcile", "lake", "api")}   # new with plans 05, 06, 07 and 08
+    now = {s.name: dataclasses.asdict(s) for s in SERVICES if s.name not in ("registry", "loader", "loader_reconcile", "lake", "api", "rules")}   # new with plans 05, 06, 07, 08 and 11
     assert now == {s["name"]: s for s in before["services"]}
     queues = lanes()
     assert {k: sorted(v) for k, v in queues.items()} == {k: sorted(v) for k, v in before["lanes"].items()}
