@@ -92,7 +92,7 @@ In `dashboard/server.py`:
 | 6 Close the open doors | 🟠 | Code deployed; switched on only when the owner sets a token or networks. Tile cache has a size limit |
 | 7 `/api/status` under a second | 🟢 | 0.06 to 0.1 s normally; one 3 s answer seen during an index rebuild |
 
-Seen and not yet fixed: the site's log collects tracebacks from internet scanners that drop the connection during the TLS handshake (harmless noise).
+Fixed 2026-12-20 (in effect after the next restart of the `dashboard` job): connections dropped by visitors, mostly internet scanners during the TLS handshake, no longer leave tracebacks in the site's log.
 
 ## Acceptance checks
 
