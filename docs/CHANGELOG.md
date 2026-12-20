@@ -4,6 +4,16 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 12, the road network (code only; nothing is deployed)
+
+On sentinel only reading (what road geometry the registry has: none). The cadastre's file was downloaded to a laptop and imported into a local database for the trial.
+
+- `ingest/gurs_kgi.py`: the roads of the GURS cadastre of public infrastructure (CC BY 4.0), through GURS's download application JGP; a file is kept under the date in its name.
+- Migration **0014**: `road_edge` (one row per road axis, with its two nodes, class, section and name).
+- `infra/roads.py`, `python -m soca_fm.infra roads` and `route`: 155,691 axes (62,590 km), of them 135,333 on public roads (39,997 km); 7,290 bridges and 129 tunnels as entities (D-058).
+- Trial on the file of 2026-12-19: 44 s for the import. The largest connected part holds 98.41 % of the public length; Ljubljana to Maribor is 124.7 km against 125.7 km on OpenStreetMap (OSRM), 0.8 % apart.
+- To deploy: DEPLOYMENT.md §3.14, "Road network".
+
 ## 2026-12-20: Plan 13 started: forecasting, first part (code; on sentinel only reading)
 
 - New: `src/soca_fm/forecast/` (target groups, the context a model may see, runs as issued, scores, back-test), `src/soca_fm/models/` (the interface, persistence, seasonal naive), migration 0013 (`forecast_score`), extra `forecast` in `pyproject.toml`. D-057.

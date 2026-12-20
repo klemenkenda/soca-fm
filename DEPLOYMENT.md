@@ -412,6 +412,18 @@ Outlines and official codes of municipalities, administrative units and settleme
 - Order at the first deployment: `alembic upgrade head` (revision 0012: the tables `river_edge` and `register_import`), the download, `infra rivers`. The command writes the entity type `watercourse` itself.
 - Run `infra rivers` again when the gauges' positions change in the registry (277 gauges carry only their settlement's position until ARSO's map service answers), and after a newer download.
 - `river_edge` takes about 290 MB in the database.
+
+**Road network** (D-058; **not deployed yet**): the public roads of the GURS cadastre of public infrastructure as a graph, and the bridges and tunnels on them.
+
+| To | Run |
+|---|---|
+| Download the cadastre's roads (100 MB, a minute) | `python -m soca_fm.ingest gurs_kgi` (by hand; GURS prepares the file about weekly, a version on disk is not fetched again) |
+| Write the network, the bridges and the tunnels | `python -m soca_fm.infra roads` (under a minute; the file the table holds is skipped) |
+| The shortest way between two points on the public roads | `python -m soca_fm.infra route 14.506 46.051 15.646 46.558` (longitude, latitude of each) |
+| See the numbers of the acceptance checks | `python -m soca_fm.infra check` |
+
+- Order at the first deployment: `alembic upgrade head` (revision 0014: the table `road_edge`), the download, `infra roads`.
+- Bridges and tunnels are entities; a later file that lacks one leaves its entity and counts it as `missing`.
 ### 3.15 Forecasts (plan 13)
 
 The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a file in `src/soca_fm/models/`. **Nothing of it is a service yet**, and migration 0013 (`forecast_score`) is applied with the pull request that makes it one (D-057).
