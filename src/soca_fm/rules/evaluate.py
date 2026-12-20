@@ -321,7 +321,8 @@ def _means(
 
 # ------------------------------------------------------------------ data rules
 def flatline(df: pd.DataFrame, rule: Rule, series: Series, now: pd.Timestamp, ahead: pd.Timedelta = HOUR) -> Samples:
-    """The same value ``persist`` times on end, over at least the rule's period.
+    """The same value ``persist`` times on end, over at least the rule's period, and above the
+    rule's ``value`` if it has one: near its detection limit a quantity rests on one value for hours.
 
     The alert carries where the run began (``evidence.run_start``): values from there on are suspect.
     """
@@ -340,7 +341,7 @@ def flatline(df: pd.DataFrame, rule: Rule, series: Series, now: pd.Timestamp, ah
         if i and v[i] != v[i - 1]:
             start = i
         n = i - start + 1
-        fire = n >= rule.persist and times[i] - times[start] >= least
+        fire = n >= rule.persist and times[i] - times[start] >= least and (rule.value is None or v[i] > rule.value)
         s.add(
             times[i],
             float(n),

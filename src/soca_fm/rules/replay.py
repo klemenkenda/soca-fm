@@ -16,6 +16,10 @@ beside the ones the real table holds for the same time.
 was passed that day, for sure; a short peak that the mean hides is missed, and beginning and end
 are whole days.
 
+A step may be long: every value is judged in its turn whatever the step, as long as the step is
+shorter than the time a rule looks back (6 hours for readings). Only what the clock alone decides,
+the end of an alert for want of values, is seen a step late.
+
 What a replay cannot know: when a value arrived. It takes the time of the value (for a mean, the
 end of its period) as the time it became known. ``range`` and ``stale`` are not replayed: they are
 judged from the newest value there is today.
@@ -150,6 +154,10 @@ def _most_at_once(a: pd.DataFrame, end: pd.Timestamp) -> int:
     return int(both["d"].cumsum().max())
 
 
+def _said(v: Any) -> str:
+    return "" if v is None or pd.isna(v) else str(v)
+
+
 def _hours(t: Any) -> str:
     if pd.isna(t):
         return ""
@@ -212,7 +220,7 @@ def report(res: Result) -> str:
             to = "" if pd.isna(r.closed_at) else f"{r.closed_at:{fmt}}"
             lasted = "" if pd.isna(r.closed_at) else _hours(r.closed_at - r.opened_at)
             peak = "" if r.peak is None or pd.isna(r.peak) else f"{r.peak:g}"
-            out.append(f"| {r.title} | {r.opened_at:{fmt}} | {to} | {lasted} | {peak} | {r.threshold or ''} | {r.reason or 'open'} |")  # fmt: skip
+            out.append(f"| {r.title} | {r.opened_at:{fmt}} | {to} | {lasted} | {peak} | {_said(r.threshold)} | {_said(r.reason) or 'open'} |")  # fmt: skip
         if len(a) > LISTED:
             out.append(f"| … and {len(a) - LISTED} more | | | | | | |")
     return "\n".join(out) + "\n"

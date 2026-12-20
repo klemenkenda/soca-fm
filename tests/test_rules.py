@@ -316,8 +316,11 @@ def test_flatline():
     assert got.notes[got.t[first]]["run_start"] == (NOW - 7 * H).isoformat()
     (e,) = step(None, None, got, NOW)
     assert e.closed_at == NOW and e.evidence["value"] == 600  # ends with the first other value
-    quick = evaluate.flatline(frame([5] * 30, NOW, 0.1), rule, s, NOW)  # 30 equal values in 3 h
+    quick = evaluate.flatline(frame([50] * 30, NOW, 0.1), rule, s, NOW)  # 30 equal values in 3 h
     assert not any(quick.fire)
+    # ozone on a winter night rests near nothing: equal values below the rule's floor are no fault
+    assert rule.value == 10 and not any(evaluate.flatline(frame([2] * 30, NOW, 1), rule, s, NOW).fire)
+    assert any(evaluate.flatline(frame([11] * 30, NOW, 1), rule, s, NOW).fire)
 
 
 def test_range_and_stale():
@@ -556,7 +559,7 @@ def test_a_flat_lined_sensor_above_a_threshold_is_a_data_alert_and_no_hazard(sto
     store.put("rad:1", [(0, 90), (30, 95)] + [(60 + 30 * i, 600) for i in range(14)])  # stuck for 6.5 h
     store.run(60 + 30 * 13 + 1)
     (a,) = store.alerts("a.state <> 'closed'")
-    assert (a["rule"], a["class"]) == ("flatline", "data") and a["evidence"]["suppresses"] == [
+    assert (a["rule"], a["class"]) == ("flatline_dose", "data") and a["evidence"]["suppresses"] == [
         "dose_rate_alarm",
         "dose_rate_warning",
     ]
@@ -575,7 +578,7 @@ def test_a_hazard_alert_raised_by_a_stuck_sensor_ends_when_the_sensor_is_found_o
         store.put("rad:1", [(30 * i, 600)])
         store.run(30 * i + 1)
     by = {a["rule"]: a for a in store.alerts()}
-    assert by["flatline"]["state"] == "open" and by["flatline"]["evidence"]["run_start"] == T0.isoformat()
+    assert by["flatline_dose"]["state"] == "open" and by["flatline_dose"]["evidence"]["run_start"] == T0.isoformat()
     # the alarm began with the stuck value: it ends. The warning is older: it waits for values it can trust
     assert (
         by["dose_rate_alarm"]["state"] == "closed"
@@ -585,7 +588,7 @@ def test_a_hazard_alert_raised_by_a_stuck_sensor_ends_when_the_sensor_is_found_o
     store.put("rad:1", [(30 * 14, 95)])  # it moves again
     store.run(30 * 14 + 1)
     by = {a["rule"]: a for a in store.alerts()}
-    assert by["flatline"]["state"] == "closed" and by["dose_rate_warning"]["state"] == "open"
+    assert by["flatline_dose"]["state"] == "closed" and by["dose_rate_warning"]["state"] == "open"
     store.put("rad:1", [(30 * 15, 96)])
     store.run(30 * 15 + 1)
     assert {a["rule"]: a["state"] for a in store.alerts()}["dose_rate_warning"] == "closed"
