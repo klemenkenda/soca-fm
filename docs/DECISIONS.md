@@ -693,3 +693,14 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 
 **Decision** (the owner's). The derived counts and the entity links move to plan 12 (part G, steps 15 and 16), and plan 10 is done. Until then an event names its municipality or unit only in `attrs`, and the count series of the connectors stay the source for counts.
 
+## D-046: The old pages are not moved onto the API; the old site is retired with plan 15 (2026-12-20)
+
+**Context.** Step D of plan 08 moved the four old pages (sensor map, catalogue, heat maps, jobs) onto `/api/v1` one call at a time behind a `useV1` switch, and one of the plan's six acceptance checks asked for them to work that way. When the step was about to start, the list of what those pages need and the API does not offer was: warnings (alerts come with plan 11), the catalogue's inventory of files, the heat maps' coverage, a jobs view readable without logging in, and the old string ids of sites. Each would be an endpoint built for a page that plan 15 replaces.
+
+**Decision** (the owner's, 2026-12-20).
+
+- The old pages stay on the old server's own endpoints until the web application of plan 15 replaces them; that application reads `/api/v1` from the start. Steps 11 to 13 of plan 08 and the check "the four old pages work with `useV1`" are removed. Plan 08 has five acceptance checks.
+- Step 10 stays: Caddy in front, one origin for the API and the pages, whichever pages those are.
+- No endpoint is added to `/api/v1` for the old pages. What the new pages need is decided in their plans (11 to 15).
+- **Still owed before the old site is switched off:** the age of the supervisor's last sign of life, which atena's watchdog reads from the old `/api/jobs` without logging in (D-035), needs a place in the API, likely `/ready`. Until then the old server must keep answering that address.
+- The old series store's retirement (plan 06 part F) follows the old site, not this plan.
