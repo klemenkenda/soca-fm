@@ -1,0 +1,8 @@
+fg_v34.0e.parquet
+hu_v34.0e.parquet
+pp_v34.0e.parquet
+qq_v34.0e.parquet
+rr_v34.0e.parquet
+tg_v34.0e.parquet
+tn_v34.0e.parquet
+tx_v34.0e.parquet

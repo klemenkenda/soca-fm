@@ -47,6 +47,9 @@ def plan(cmd: str) -> tuple[int, int] | None:
     mod = _modules().get(parts[0])
     if mod is None:
         return None
+    if hasattr(mod, "SPEC"):          # a connector on the contract (plan 09): its plan() says what is planned
+        from ..ingest.cli import progress_of
+        return progress_of(cmd)
     if not hasattr(mod, "progress"):
         return None
     p = argparse.ArgumentParser(add_help=False)

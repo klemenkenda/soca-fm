@@ -1,0 +1,13 @@
+history_2011_2015.parquet
+meters_001_040.parquet
+meters_041_080.parquet
+meters_081_120.parquet
+meters_121_160.parquet
+meters_161_200.parquet
+meters_201_240.parquet
+meters_241_280.parquet
+meters_281_320.parquet
+meters_321_360.parquet
+meters_361_400.parquet
+meters_401_419.parquet
+weather_nova_gorica.parquet

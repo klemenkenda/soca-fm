@@ -316,3 +316,30 @@ None of these blocks research use, but each must be settled before the corpus, o
 **Status.** Only `miren` is in the live corpus (2026-12-19); the other products wait in a scratch folder on sentinel.
 
 **Open.** The meaning of the counter status code. The ARSO code of four groundwater wells, which keep `amp-<name>` ids. Licences: goriva.si, the PIC/DRSC/DARS feeds, Bicikelj and LPT state none, so ask before redistributing.
+
+## D-027: The connector contract (2026-12-20)
+
+**Context.** Plan 09: fifty connectors, each with its own arguments, chunk rules, retry loop, time conversion and metadata names (CURRENT_ARCHITECTURE §8). The plan left some choices open; they are settled here.
+
+**Decision.** Every connector declares `SPEC = Connector(...)` (`ingest/contract.py`) and offers `run(product, opts)` and, for products made of chunks, `plan(product, opts)`. The command line, the dashboard's progress and (plan 09 F) the scheduler read `SPEC`. Shared helpers: `timeutil`, `textutil`, `http`, `chunks`, `meta`, `poller`.
+
+- **A product is one job, not one feed.** The plan's sketch shows one poll product per feed. A poller is one process that asks several feeds, and the scheduler watches each feed of that one job, so a product carries `feeds={feed: limit}` and `--only` picks feeds. Job names stay as they are (`Product(job=...)`).
+- **Jobs that the scheduler starts every few minutes stay that way** (`plants_live`, `radioaktivnost_live`, `sos112_live`): mode `periodic`, each run one round of the poller. The poller's state file makes this equal to a loop.
+- **Several products in one command** (`arso_hydro archive,recent`): a small extension of `<name> <product>`, needed for the old `--what a,b`.
+- **The repeated autumn hour.** `timeutil.local_to_utc` gives no time (`NaT`) unless the connector chooses `first` or `second`; `timeutil.is_ambiguous` lets a connector keep the row and flag it `suspect`. A migrated connector keeps the rule it had, by argument. The table below lists every connector whose rule is not the default; it grows with the migrations.
+- **Open chunks.** A chunk the provider may still change is named by its start alone and gets its full name when it closes (`price_20261119`, later `price_20261119_20261219`). Closed chunks keep the names they have. The file an open chunk replaces is removed only after the new one is written (`Chunk.supersedes`); this is the one place where code removes a file under `raw/`. Files that an older run left behind for a window that is closed and on disk are not touched: they are listed for the owner, who decides.
+- **One rule for what is left to do** (`chunks.todo`): closed and on disk or marked empty: skip; open: fetch again when older than the connector's `refresh_open_after`; an empty marker on an open chunk means nothing.
+- **A failed chunk** is logged as an error and the run goes on. A run in which a chunk failed and nothing was written ends with a non-zero exit code.
+- **Metadata.** `SeriesMeta` has the fixed fields of plan 05 §C and raises on a wrong type, period spelling or coordinate. Its `extra` is written at the top level of the record, and `aliases` repeats a fixed field under the name the old readers expect, so the current site keeps working until the registry (plan 05) reads the fixed names. Records already in `series.jsonl` are not rewritten. Plain dicts of connectors not yet migrated are still accepted: numeric text in `lat` / `lon` becomes a number, and names outside the known set draw one warning per source.
+- **Metadata in a dry run.** The plan asks that metadata written in a dry run validate as `SeriesMeta`. A dry run has no data, so it writes none. Instead `SeriesMeta` validates when it is built, in every run and in every parser test.
+- **Redaction** (`http.is_secret_name`): an exact list of parameter names plus anything containing `secret`, `passw` or `token`. `keyword`, `userType`, `station_key` are no longer removed from provenance records.
+- **Import errors.** `python -m soca_fm.ingest <name>` imports only that connector; if it cannot be imported the run fails. Listing all connectors logs each broken one as an error.
+- **Pull requests.** Plan 00 asks for one branch and one pull request per plan, plan 09 for one per connector. Taken: one commit per connector; one pull request for the framework and the connectors that are only downloaded on request or on a timetable; one pull request per live poller, because each needs 48 hours on sentinel before atena follows; one for the scheduler.
+
+**Connectors whose rule for the repeated hour is not the default**
+
+| Connector | Rule kept | Why |
+|---|---|---|
+| *(filled in as connectors are migrated)* | | |
+
+**Names on disk.** `tests/fixtures/raw_listing/` holds the file names of `data/raw` on sentinel on 2026-12-20. The contract test plans every migrated connector as of that day and fails if a file on disk is not named by the plan.

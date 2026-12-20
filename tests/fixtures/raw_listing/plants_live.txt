@@ -1,0 +1,4 @@
+dem_20261219.parquet
+dem_20261220.parquet
+nek_20261219.parquet
+nek_20261220.parquet

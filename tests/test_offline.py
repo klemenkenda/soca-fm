@@ -11,8 +11,9 @@ from soca_fm.ingest.common import chunk_dates, jsonstat_frame, parse_period, tid
 def test_all_sources_register():
     mods = cli.discover()
     for name, m in mods.items():
-        for attr in ("NAME", "DOMAIN", "DESCRIPTION", "AUTH", "add_arguments", "run"):
+        for attr in ("NAME", "DOMAIN", "DESCRIPTION", "AUTH", "run"):
             assert hasattr(m, attr), f"{name} lacks {attr}"
+        assert hasattr(m, "SPEC") or hasattr(m, "add_arguments"), f"{name}: neither SPEC nor add_arguments"
     assert {"arso_meteo", "arso_hydro", "eea_aq", "open_meteo", "calendar"} <= set(mods)
 
 
