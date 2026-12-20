@@ -37,6 +37,9 @@ def test_the_connectors_declare_what_ran_before_plan_09():
     from pathlib import Path
     before = json.loads((Path(__file__).parent / "fixtures" / "scheduler_before_plan09.json").read_text(encoding="utf-8"))
     now = {s.name: dataclasses.asdict(s) for s in SERVICES if s.name not in ("registry", "loader", "loader_reconcile", "lake", "api")}   # new with plans 05, 06, 07 and 08
+    # plan 15 (D-047): the web site also serves the application on a port of its own
+    assert now["dashboard"]["args"] == "soca_fm.dashboard --port 80 --app-port 8443"
+    now["dashboard"]["args"] = "soca_fm.dashboard --port 80"
     assert now == {s["name"]: s for s in before["services"]}
     queues = lanes()
     assert {k: sorted(v) for k, v in queues.items()} == {k: sorted(v) for k, v in before["lanes"].items()}

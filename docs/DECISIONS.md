@@ -693,3 +693,53 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 
 **Decision** (the owner's). The derived counts and the entity links move to plan 12 (part G, steps 15 and 16), and plan 10 is done. Until then an event names its municipality or unit only in `attrs`, and the count series of the connectors stay the source for counts.
 
+## D-046: The old pages are not moved onto the API; the old site is retired with plan 15 (2026-12-20)
+
+**Context.** Step D of plan 08 moved the four old pages (sensor map, catalogue, heat maps, jobs) onto `/api/v1` one call at a time behind a `useV1` switch, and one of the plan's six acceptance checks asked for them to work that way. When the step was about to start, the list of what those pages need and the API does not offer was: warnings (alerts come with plan 11), the catalogue's inventory of files, the heat maps' coverage, a jobs view readable without logging in, and the old string ids of sites. Each would be an endpoint built for a page that plan 15 replaces.
+
+**Decision** (the owner's, 2026-12-20).
+
+- The old pages stay on the old server's own endpoints until the web application of plan 15 replaces them; that application reads `/api/v1` from the start. Steps 11 to 13 of plan 08 and the check "the four old pages work with `useV1`" are removed. Plan 08 has five acceptance checks.
+- Step 10 stays: Caddy in front, one origin for the API and the pages, whichever pages those are.
+- No endpoint is added to `/api/v1` for the old pages. What the new pages need is decided in their plans (11 to 15).
+- **Still owed before the old site is switched off:** the age of the supervisor's last sign of life, which atena's watchdog reads from the old `/api/jobs` without logging in (D-035), needs a place in the API, likely `/ready`. Until then the old server must keep answering that address.
+- The old series store's retirement (plan 06 part F) follows the old site, not this plan.
+
+## D-047: The web application is served on port 8443 of sentinel until there is an edge (2026-12-20)
+
+**Context.** The application of plan 15 had no address: the old site holds `/` on ports 80 and 443 until its pages are replaced, and Caddy comes with plan 18. The owner asked for another port on sentinel and left the choice of it.
+
+**Decision.**
+
+- **Port 8443, HTTPS, served by the old site's process** (`soca_fm.dashboard --app-port 8443`, the job `dashboard`). It uses the same certificate, so a renewal reaches both ports, and it needs no job, no certificate and no forwarder of its own. On that port the process answers three things only: `/api/v1` is passed on to the API, a file of `web/dist` is sent, and every other address gets the application's page. Nothing of the old site is reachable there.
+- **The application is built on sentinel** (`npm ci && npm run build` in `web/`, Node is installed there), by hand at a deployment that changes `web/`. `web/dist` is not committed. Without a build the port answers 503 and says so.
+- **A login comes back through the old site.** The provider knows one address to return to, the one on port 443, and the session cookie holds for every port of the host. The application therefore names `/to-app/<page>` as the place to return to (build setting `SOCA_DT_LOGIN_RETURN=/to-app`), and the old site sends that on to port 8443.
+- **A content security policy on that port**: own files only, styles inline allowed (the charts set them), no framing.
+
+**Step B, what was chosen.**
+
+- **A chart's range ends at the series' last value, not at today**, so an archive that ends in 2024 shows 2024. The default range is a year for daily series and a week for finer ones.
+- **The file offered for download holds the values the chart shows** (same range, same resolution): that is the cap on its size. The whole history at full resolution is for the API.
+- **Missing measurements are drawn as holes**: where two neighbours are more than one and a half steps apart, no line joins them. This is drawing, not downsampling; the values are the API's.
+- **The first chart of an entity is the newest and finest series of its first quantity**; the others load when asked for.
+- **"Events nearby" is a box of about 8 km around the entity**, the ten newest.
+- **The operations page reads the supervisor's record as it is** (`/ops/jobs`), whose shape the API does not type; the page names the few fields it uses.
+
+**Consequences.** Port 8443 must be open in the firewall of sentinel and reachable from where people sit; from outside the institute it may not be. With plan 18 the edge serves the application under the main address and this port, `/to-app` and the handler go.
+
+## D-048: Spatial units from the GURS register; how an event names its entity (2026-12-20)
+
+**Context.** Plan 12 begins with the administrative units (B1). The registry already had the 212 municipalities and 58 administrative units as entities without an outline, made from the names in the 112 and police series. Events could not be tied to them.
+
+**Decision.**
+
+- **Source.** The register of spatial units (RPE) of GURS through its open WFS, no login: municipalities, administrative units, statistical regions and settlements. GURS's general terms give all its data as CC BY 4.0 with the source named, so the source `gurs_rpe` is `public`. The layers are kept as served (GeoJSON, D96/TM), one file per layer; a layer on disk is fetched again only with `--force`, because outlines change a few times a year.
+- **No second entity for a known unit.** The importer (`soca_fm.infra.units`) takes the entity that carries the register's identifier, else the one other sources made: a municipality by the name the 112 series use (`obcina:<slug>`), an administrative unit by the police files' name, a region by its name. All 212 municipalities and 58 administrative units of the live registry match this way; only settlements are new entities.
+- **Codes are cross-references**: `gurs_eid` (18 digits, every unit), `gurs_obcina`, `gurs_upravna_enota`, `gurs_statisticna_regija`, `gurs_naselje` (municipality code times 1000 plus the settlement's), and `gurs_obcina_mid`: the older eight-digit identifier, which is digits 10 to 17 of the new one and which the 112 reports carry. All 212 identifiers in the 112 reports are found this way.
+- **`attrs.register`** holds what the register says (identifier, code, date of its last change). The registry's sync rewrites `attrs` of the entities it knows, so `register` joins the keys it keeps (`registry/entities.py`, `KEPT_ATTRS`). It does not touch an outline it has no position for. The name of a known entity stays the registry's.
+- **Statistical regions keep the registry's outline** (GISCO, 1:1 M), which `sync_regions` writes at every sync: two writers of one column would undo each other. The register's outline is used to find the region of a municipality and is not stored. To be settled when a map needs the exact regions.
+- **Parents**: settlement → municipality (the register says it), municipality → statistical region (where its inner point lies), administrative unit → country. Containment of anything else is computed when asked (plan 12, step 3).
+- **An event names its entity as its provider does** (plan 12, step 15): an importer of events may give `entity_key`, `"<scheme>:<code>"` of `entity_xref`, and the upsert looks the entity up. A code the registry does not know leaves the event unlinked and is no error, so the importers work before and after a register is in. The 112 report gives `gurs_obcina_mid:<MID>`, the live list `obcina:<slug of the name>`. Events already stored get their municipality when their files are read again (`events backfill --kind interventions --again`).
+- **Entity types.** `entity_types.csv` has the types of plan 12, part A. `border_crossing` becomes critical, as the plan marks it. `supply_area` (D-043) waits for the owner's review of the dependency model.
+
+**Not decided here.** Police accidents and road events get no `entity_id` yet: an accident belongs to a municipality and to a road segment, and `event` has one column. With the outlines in, the municipality of any event with a place is a spatial join.

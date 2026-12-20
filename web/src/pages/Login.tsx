@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 
 import { useMe, useProviders } from '../api/queries';
-import { loginUrl, safeNext } from '../auth';
+import { loginUrl, returnPath, safeNext } from '../auth';
 import { Answer } from '../components/states';
 import css from './Login.module.css';
 
@@ -15,8 +15,7 @@ export function Login() {
   const next = safeNext(params.get('next'));
   const me = useMe();
   const providers = useProviders();
-  // The API returns to a path of the site, so the application's own address goes in front.
-  const back = import.meta.env.BASE_URL.replace(/\/$/, '') + next;
+  const back = returnPath(next);
 
   return (
     <div className={css.login}>
