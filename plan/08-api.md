@@ -56,7 +56,7 @@ Everything a page, a dashboard, a model or another institution's system needs is
 | `GET /tiles/{layer}/{z}/{x}/{y}.mvt` | vector tiles of entities and events | `ST_AsMVT`; plan 12, 15 |
 | `GET /dashboards`, `GET/PUT /dashboards/{slug}` | dashboard definitions | plan 15 |
 | `GET /ops/jobs`, `/ops/jobs/{name}/log`, `/ops/ingest` | scheduler state, log tail, loader lag and recent files | role operator; replaces `/api/status`, `/api/jobs*` |
-| `GET /auth/login/{provider}`, `GET /auth/callback/{provider}`, `GET /auth/invite/{token}`, `POST /auth/logout`, `GET /auth/me`, `GET/POST/DELETE /auth/tokens`, `GET/POST /auth/users`, `POST /auth/users/{id}/invite` | login with Google or GitHub by invitation, sessions, API tokens, accounts (role admin) | thin handlers over `soca_fm/auth/`; plan 17 B |
+| `GET /auth/providers`, `GET /auth/login`, `GET /auth/login/{provider}`, `GET /auth/callback/{provider}`, `GET /auth/invite/{token}`, `POST /auth/link/{provider}`, `POST /auth/logout`, `GET /auth/me`, `GET/POST /auth/tokens`, `DELETE /auth/tokens/{id}`, `GET/POST /auth/users`, `PATCH /auth/users/{id}`, `POST /auth/users/{id}/invite`, `GET/PUT/DELETE /auth/grants` | login with Google or GitHub by invitation, sessions, API tokens, accounts (role admin) | thin handlers over `soca_fm/auth/`; plan 17 B |
 
 ## Steps
 

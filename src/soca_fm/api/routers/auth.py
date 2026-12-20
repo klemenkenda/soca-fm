@@ -1,0 +1,413 @@
+"""Login with Google or GitHub by invitation, API tokens, accounts and grants (plan 17, D-033).
+
+Thin handlers over ``soca_fm.auth``: they read the request, call one function, and answer.
+
+How a person gets in:
+
+    admin:   POST /auth/users, then POST /auth/users/{id}/invite    -> a one-time link
+    person:  GET  /auth/invite/{token}        keeps the invitation in a cookie, shows the two ways to log in
+             GET  /auth/login/{provider}      sends the browser to Google or GitHub
+             GET  /auth/callback/{provider}   the provider sends it back: a session cookie, then on to the site
+
+Requests that change something and ride on the session cookie must carry ``X-Requested-With: soca``.
+Accounts and grants are changed only by an admin who is logged in; an API token cannot do it.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import html
+import ipaddress
+from collections.abc import Iterator
+from typing import Annotated, Any
+
+import psycopg
+from fastapi import APIRouter, Depends, Path, Query, Request
+from starlette.responses import RedirectResponse, Response
+
+from soca_fm import auth
+from soca_fm.auth import invitations, login, providers, sessions, tokens, users
+from soca_fm.config import get_settings
+
+from .. import PREFIX, cache, models
+from ..deps import Caller, Database, Lang
+from ..errors import Problem, not_found
+from ..models.common import ERRORS, NOT_FOUND
+
+router = APIRouter(prefix="/auth", tags=["auth"], responses=ERRORS)
+
+INVITE_COOKIE = "__Host-invite"
+INVITE_MAX_AGE = 3600
+NO_STORE = {"Cache-Control": "no-store"}
+PAGE_HEADERS = {
+    **NO_STORE,
+    "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+    "X-Content-Type-Options": "nosniff",
+}
+ProviderName = Annotated[str, Path(description="`google` or `github`.", pattern="^[a-z]{2,20}$")]
+
+
+# ---------------------------------------------------------------------- helpers
+def _ip(request: Request) -> str | None:
+    host = request.client.host if request.client else None
+    try:
+        return str(ipaddress.ip_address(host)) if host else None
+    except ValueError:
+        return None
+
+
+def _json(body: Any, status: int = 200) -> Response:
+    return Response(cache.dumps(body), status, media_type=cache.JSON, headers=NO_STORE)
+
+
+def _slow_down(request: Request) -> None:
+    """The login paths take ten tries a minute from one address."""
+    if not auth.login_limiter.allow(_ip(request) or "unknown"):
+        raise Problem(429, "Too many tries. Wait a minute.", headers={"Retry-After": "60"})
+
+
+def _logged_in(access: Caller) -> auth.Access:
+    if access.is_anonymous:
+        raise Problem(401, "Log in first.")
+    return access
+
+
+def _changes(request: Request, access: Caller) -> auth.Access:
+    """For requests that change something: the caller, with the proof that our own page sent the request."""
+    if not auth.csrf_ok(request.method, request.headers, access):
+        raise Problem(403, f"Send the header {auth.CSRF_HEADER}: {auth.CSRF_VALUE} with this request.")
+    return _logged_in(access)
+
+
+def _admin(access: Annotated[auth.Access, Depends(_changes)]) -> auth.Access:
+    """An admin who is logged in. A token does not do: accounts are changed by a person at the site."""
+    if access.via != "session" or not access.has_role("admin"):
+        raise Problem(403, "This needs an admin who is logged in.")
+    return access
+
+
+LoggedIn = Annotated[auth.Access, Depends(_logged_in)]
+Changing = Annotated[auth.Access, Depends(_changes)]
+Admin = Annotated[auth.Access, Depends(_admin)]
+
+
+@contextlib.contextmanager
+def _answers() -> Iterator[None]:
+    """What the library raises, as answers. The text of an exception is never passed on."""
+    try:
+        yield
+    except auth.Forbidden:
+        raise Problem(403, "You may not do this.") from None
+    except LookupError:
+        raise not_found("account, token, source or grant") from None
+    except ValueError:
+        raise Problem(422, "The request cannot be carried out as sent.") from None
+    except psycopg.errors.UniqueViolation:
+        raise Problem(409, "There is such an account already.") from None
+
+
+TEXT = {
+    "en": {
+        "title": "Log in",
+        "with": "Log in with {name}",
+        "none": "No way to log in is switched on.",
+        "refused": "Login refused. You need an invitation, and it works once.",
+        "invited": "You were invited. Choose the account you will log in with from now on.",
+    },
+    "sl": {
+        "title": "Prijava",
+        "with": "Prijava z računom {name}",
+        "none": "Noben način prijave ni vključen.",
+        "refused": "Prijava zavrnjena. Potrebujete vabilo, ki velja enkrat.",
+        "invited": "Povabljeni ste. Izberite račun, s katerim se boste odslej prijavljali.",
+    },
+}
+NAMES = {"google": "Google", "github": "GitHub"}
+
+
+def _page(lang: str, note: str | None = None, status: int = 200) -> Response:
+    """The plain page with the ways to log in. It stands in until the web application has its own (plan 15)."""
+    text = TEXT.get(lang, TEXT["en"])
+    links = "".join(
+        f'<p><a href="{PREFIX}/auth/login/{p}">{html.escape(text["with"].format(name=NAMES.get(p, p)))}</a></p>'
+        for p in providers.enabled()
+    )
+    body = (
+        f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><title>{html.escape(text["title"])}</title>'
+        f'<meta name="viewport" content="width=device-width, initial-scale=1"></head><body>'
+        f"<h1>{html.escape(text['title'])}</h1>"
+        + (f"<p>{html.escape(text[note])}</p>" if note else "")
+        + (links or f"<p>{html.escape(text['none'])}</p>")
+        + "</body></html>"
+    )
+    return Response(body, status, media_type="text/html; charset=utf-8", headers=PAGE_HEADERS)
+
+
+def _refused(lang: str) -> Response:
+    page = _page(lang, "refused", 403)
+    page.delete_cookie(auth.STATE_COOKIE, **_delete_attrs())
+    page.delete_cookie(INVITE_COOKIE, **_delete_attrs())
+    return page
+
+
+def _delete_attrs() -> dict[str, Any]:
+    return dict(auth.COOKIE_ATTRS)
+
+
+# ---------------------------------------------------------------------- logging in
+@router.get("/providers", response_model=models.Providers, summary="The ways to log in that are switched on")
+def list_providers() -> Response:
+    """For a login page: which of `google` and `github` have a client in this installation."""
+    return _json({"providers": providers.enabled()})
+
+
+@router.get(
+    "/login",
+    summary="A plain page with the ways to log in",
+    responses={200: {"content": {"text/html": {}}, "description": "The page."}},
+)
+def login_page(request: Request, lang: Lang) -> Response:
+    """HTML, not JSON: a link per provider. It is what an invited person sees after opening the link."""
+    return _page(lang, "invited" if request.cookies.get(INVITE_COOKIE) else None)
+
+
+@router.get(
+    "/invite/{token}",
+    summary="Open an invitation",
+    responses={
+        200: {"description": "Never given: the answer is 303 to the login page."},
+        303: {"description": "On to the login page."},
+    },
+)
+def open_invitation(
+    request: Request, token: Annotated[str, Path(min_length=20, max_length=100, pattern="^[A-Za-z0-9_-]+$")]
+) -> Response:
+    """The one-time link of an invitation. It is kept in a cookie for an hour and the browser is sent
+    to the login page, so that the link does not stay in the address bar. Whether it is still good is
+    decided when the person logs in."""
+    _slow_down(request)
+    answer = RedirectResponse(f"{PREFIX}/auth/login", 303, headers={**NO_STORE, "Referrer-Policy": "no-referrer"})
+    answer.set_cookie(INVITE_COOKIE, token, max_age=INVITE_MAX_AGE, **auth.COOKIE_ATTRS)
+    return answer
+
+
+@router.get(
+    "/login/{provider}",
+    summary="Start a login at Google or GitHub",
+    responses={
+        200: {"description": "Never given: the answer is 303 to the provider."},
+        303: {"description": "On to the provider."},
+        403: {"content": {"text/html": {}}, "description": "Refused: the login page with a note."},
+    },
+)
+def start_login(
+    request: Request,
+    db: Database,
+    lang: Lang,
+    provider: ProviderName,
+    next: Annotated[str | None, Query(max_length=500, description="A path of this site to return to.")] = None,
+) -> Response:
+    """Sends the browser to the provider. An invitation opened before comes along. Somebody whose
+    account at the provider is not bound to an account here, and who has no invitation, is refused
+    when the provider sends them back."""
+    _slow_down(request)
+    try:
+        start = login.begin(db.conn, provider, next, request.cookies.get(INVITE_COOKIE))
+    except auth.LoginRefused:
+        return _refused(lang)
+    db.conn.commit()
+    answer = RedirectResponse(start.url, 303, headers=NO_STORE)
+    answer.set_cookie(auth.STATE_COOKIE, start.state, max_age=auth.STATE_MAX_AGE, **auth.COOKIE_ATTRS)
+    return answer
+
+
+@router.get(
+    "/callback/{provider}",
+    summary="Where the provider sends the browser back",
+    responses={
+        200: {"description": "Never given: the answer is 303 to the site."},
+        303: {"description": "Logged in: on to the site, with the session cookie."},
+        403: {"content": {"text/html": {}}, "description": "Refused: the login page with a note."},
+    },
+)
+def finish_login(
+    request: Request,
+    db: Database,
+    lang: Lang,
+    provider: ProviderName,
+    code: Annotated[str | None, Query(max_length=2000)] = None,
+    state: Annotated[str | None, Query(max_length=200)] = None,
+) -> Response:
+    """Not called by programs. Checks what came back, finds the account, starts a session. Every
+    refusal looks the same."""
+    _slow_down(request)
+    try:
+        done = login.finish(
+            db.conn,
+            provider,
+            code,
+            state,
+            request.cookies.get(auth.STATE_COOKIE),
+            ip=_ip(request),
+            user_agent=request.headers.get("user-agent"),
+        )
+    except auth.LoginRefused:
+        return _refused(lang)
+    answer = RedirectResponse(done.next_path, 303, headers=NO_STORE)
+    answer.set_cookie(auth.SESSION_COOKIE, done.session_id, max_age=auth.SESSION_MAX_AGE, **auth.COOKIE_ATTRS)
+    answer.delete_cookie(auth.STATE_COOKIE, **_delete_attrs())
+    answer.delete_cookie(INVITE_COOKIE, **_delete_attrs())
+    return answer
+
+
+@router.post("/link/{provider}", response_model=models.LinkStart, summary="Add a second way to log in")
+def link_provider(
+    db: Database,
+    access: Changing,
+    provider: ProviderName,
+    next: Annotated[str | None, Query(max_length=500)] = None,
+) -> Response:
+    """For somebody who is logged in: answers the address at the other provider to open in the same
+    browser within ten minutes. Logging in there binds that account to this one."""
+    if access.via != "session":
+        raise Problem(403, "This needs a person who is logged in.")
+    try:
+        start = login.link(db.conn, access, provider, next)
+    except auth.LoginRefused:
+        raise Problem(403, "This way to log in is not available.") from None
+    db.conn.commit()
+    answer = _json({"link": start.url})
+    answer.set_cookie(auth.STATE_COOKIE, start.state, max_age=auth.STATE_MAX_AGE, **auth.COOKIE_ATTRS)
+    return answer
+
+
+@router.post("/logout", response_model=models.Done, summary="End the session")
+def logout(request: Request, db: Database, access: Caller) -> Response:
+    """Ends the session of the cookie and takes the cookie back. Harmless when nobody is logged in."""
+    if not auth.csrf_ok(request.method, request.headers, access):
+        raise Problem(403, f"Send the header {auth.CSRF_HEADER}: {auth.CSRF_VALUE} with this request.")
+    if access.via == "session" and access.session:
+        sessions.end(db.conn, access.session)
+        auth.audit.write(db.conn, access, "logout", ip=_ip(request))
+        db.conn.commit()
+    answer = _json({"status": "ok"})
+    answer.delete_cookie(auth.SESSION_COOKIE, **_delete_attrs())
+    return answer
+
+
+@router.get("/me", response_model=models.Me, summary="Who the caller is")
+def me(access: Caller) -> Response:
+    """The account, role and scopes behind the session cookie or the token; for nobody, `anonymous`."""
+    return _json(
+        {
+            "anonymous": access.is_anonymous,
+            "user_id": access.user_id,
+            "login": access.login,
+            "role": access.role,
+            "org": access.org,
+            "via": access.via,
+            "scopes": sorted(access.scopes),
+            "sees_everything": access.everything,
+        }
+    )
+
+
+# ---------------------------------------------------------------------- API tokens
+@router.get("/tokens", response_model=models.TokenList, summary="The caller's API tokens")
+def list_tokens(db: Database, access: LoggedIn) -> Response:
+    """Label, scopes, dates and last use of each. Never the token itself: only its hash is kept."""
+    return _json({"items": tokens.list_own(db.conn, access)})
+
+
+@router.post("/tokens", response_model=models.TokenCreated, summary="Make an API token")
+def create_token(db: Database, access: Changing, body: models.NewToken) -> Response:
+    """For the caller's own account, by a person who is logged in. The token is in this answer and
+    nowhere else afterwards."""
+    with _answers():
+        token, token_id = tokens.create(db.conn, access, body.label, list(body.scopes), body.days)
+    db.conn.commit()
+    return _json({"token_id": token_id, "token": token})
+
+
+@router.delete("/tokens/{token_id}", response_model=models.Done, summary="Revoke an API token", responses=NOT_FOUND)
+def revoke_token(db: Database, access: Changing, token_id: int) -> Response:
+    """One's own; an admin may revoke anybody's. It stops working at once."""
+    if not tokens.revoke(db.conn, access, token_id):
+        raise not_found("token")
+    db.conn.commit()
+    return _json({"status": "ok"})
+
+
+# ---------------------------------------------------------------------- accounts (admin)
+@router.get("/users", response_model=models.UserList, summary="All accounts")
+def list_users(db: Database, access: Admin) -> Response:
+    """Every account, how its person logs in and when they last did."""
+    with _answers():
+        return _json({"items": users.list_all(db.conn, access)})
+
+
+@router.post("/users", response_model=models.UserCreated, summary="Make an account for a named person")
+def create_user(db: Database, access: Admin, body: models.NewUser) -> Response:
+    """The account cannot be used until its person logs in through an invitation. A new account sees
+    what the public sees."""
+    with _answers():
+        user_id = users.create(db.conn, access, body.login, body.name, body.org, body.role, body.email, body.data_class)
+    db.conn.commit()
+    return _json({"user_id": user_id})
+
+
+@router.patch("/users/{user_id}", response_model=models.Done, summary="Change an account", responses=NOT_FOUND)
+def change_user(db: Database, access: Admin, user_id: int, body: models.UserChange) -> Response:
+    """Role, ceiling, name, institution, or switch it off. Switching off ends its sessions and stops
+    its tokens at once. The last admin can be neither switched off nor given another role."""
+    with _answers():
+        users.update(db.conn, access, user_id, **body.model_dump(exclude_unset=True))
+    db.conn.commit()
+    return _json({"status": "ok"})
+
+
+@router.post(
+    "/users/{user_id}/invite", response_model=models.Invitation, summary="Invite the person", responses=NOT_FOUND
+)
+def invite_user(db: Database, access: Admin, user_id: int) -> Response:
+    """A one-time link, good for seven days, in this answer and nowhere else afterwards. An earlier
+    unused invitation of the account stops working. Send the link to the person directly."""
+    with _answers():
+        token = invitations.create(db.conn, access, user_id)
+    db.conn.commit()
+    site = get_settings().site_url
+    return _json({"link": f"{site}{PREFIX}/auth/invite/{token}", "valid_days": invitations.VALID.days})
+
+
+# ---------------------------------------------------------------------- grants (admin)
+@router.get("/grants", response_model=models.GrantList, summary="Who may see which source")
+def list_grants(db: Database, access: Admin) -> Response:
+    """Every grant of a source that is not public, to a person or to an institution."""
+    with _answers():
+        return _json({"items": users.grants(db.conn, access)})
+
+
+@router.put("/grants", response_model=models.Done, summary="Give or change a grant", responses=NOT_FOUND)
+def give_grant(db: Database, access: Admin, body: models.GrantChange) -> Response:
+    """Lets one person or every account of an institution see a source's data up to the class named."""
+    with _answers():
+        users.grant(db.conn, access, body.source, user_id=body.user_id, org=body.org, access_class=body.access_class)
+    db.conn.commit()
+    return _json({"status": "ok"})
+
+
+@router.delete("/grants", response_model=models.Done, summary="Take a grant back", responses=NOT_FOUND)
+def take_grant(
+    db: Database,
+    access: Admin,
+    source: Annotated[str, Query()],
+    user_id: Annotated[int | None, Query()] = None,
+    org: Annotated[str | None, Query()] = None,
+) -> Response:
+    """Name the source and either the person or the institution."""
+    with _answers():
+        if not users.revoke(db.conn, access, source, user_id=user_id, org=org):
+            raise not_found("grant")
+    db.conn.commit()
+    return _json({"status": "ok"})

@@ -23,8 +23,29 @@ latter is committed as `docs/openapi.json`, so a change of the interface shows i
 ## Who may see what
 
 Without logging in a caller sees public data. A script shows an API token (`Authorization: Bearer <token>`) and
-sees what its owner has been granted. The endpoints for logging in from a browser (`/auth/*`) are not in yet. Something the caller may not see answers exactly like something that does not exist: `404`. Lists
+sees what its owner has been granted. Something the caller may not see answers exactly like something that does not exist: `404`. Lists
 simply leave it out.
+
+## Logging in and tokens
+
+People log in with Google or GitHub, by invitation only; there are no passwords and nobody registers themselves.
+
+| | |
+|---|---|
+| `GET /auth/providers` | which of `google`, `github` are switched on |
+| `GET /auth/invite/{token}` | the one-time link an invited person opens; it leads to the login page |
+| `GET /auth/login`, `GET /auth/login/{provider}` | a plain login page; the start of a login at the provider |
+| `GET /auth/callback/{provider}` | where the provider sends the browser back; sets the session cookie |
+| `POST /auth/logout`, `GET /auth/me` | end the session; who the caller is (also for nobody: `anonymous`) |
+| `POST /auth/link/{provider}` | a logged-in person adds the other provider |
+| `GET`, `POST /auth/tokens`, `DELETE /auth/tokens/{id}` | the caller's API tokens; the token itself is shown once, when made |
+| `GET`, `POST /auth/users`, `PATCH /auth/users/{id}`, `POST /auth/users/{id}/invite` | accounts and invitations: an admin who is logged in |
+| `GET`, `PUT`, `DELETE /auth/grants` | who may see which source that is not public: an admin who is logged in |
+
+- The session is a cookie (`__Host-sid`: `Secure`, `HttpOnly`, `SameSite=Lax`). It ends after 12 hours without a request and after 7 days in any case.
+- A request that changes something and rides on the cookie must carry the header `X-Requested-With: soca`, or it is refused with 403. Requests with a token do not need it.
+- A token has scopes (`read`, `read:restricted`, `write:scenarios`, `ops`) and never gives more than its owner may do. Without `read:restricted` it sees public data only. A token cannot make tokens or change accounts.
+- A refused login always looks the same, whatever the cause.
 
 ## Endpoints
 

@@ -13,6 +13,8 @@ from typing import TYPE_CHECKING, Any
 import psycopg
 from psycopg.types.json import Jsonb
 
+from . import secret
+
 if TYPE_CHECKING:
     from .access import Access
 
@@ -31,5 +33,5 @@ def write(
     user_id = who if isinstance(who, int) or who is None else who.user_id
     conn.execute(
         "INSERT INTO audit_log (user_id, action, object, detail, ip) VALUES (%s, %s, %s, %s, %s)",
-        [user_id, action, object, Jsonb(detail) if detail is not None else None, ip],
+        [user_id, action, object, Jsonb(detail) if detail is not None else None, secret.address(ip)],
     )

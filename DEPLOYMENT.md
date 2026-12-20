@@ -284,7 +284,7 @@ The large research sources (`copernicus_cds`, `open_meteo`, `cmems`, `published`
 
 ### 3.10 Accounts and login
 
-People log in with Google or GitHub, by invitation only (D-033, plan 17). There are no passwords of our own. Until plan 08 is deployed there is no login page: accounts can be prepared, nobody can log in yet.
+People log in with Google or GitHub, by invitation only (D-033, plan 17). There are no passwords of our own. Logging in works once the API runs behind the public address (§3.11): accounts can be prepared before, nobody can log in until then. The API has a plain login page of its own at `/api/v1/auth/login`, which stands in until the web application has one (plan 15). An admin who is logged in can do everything in the table below through `/api/v1/auth/*` too (docs/API.md).
 
 Once per installation:
 

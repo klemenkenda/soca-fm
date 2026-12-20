@@ -32,7 +32,7 @@ jobs:
       - name: Lint
         run: |
           uv run --no-sync ruff check src tests scripts migrations
-          uv run --no-sync ruff format --check src/soca_fm/config.py src/soca_fm/store src/soca_fm/auth tests/test_auth.py migrations tests/test_repo_rules.py src/soca_fm/registry tests/test_registry.py src/soca_fm/api tests/test_api.py src/soca_fm/ingest/chunks.py src/soca_fm/ingest/contract.py src/soca_fm/ingest/http.py src/soca_fm/ingest/meta.py src/soca_fm/ingest/poller.py src/soca_fm/ingest/textutil.py src/soca_fm/ingest/timeutil.py
+          uv run --no-sync ruff format --check src/soca_fm/config.py src/soca_fm/store src/soca_fm/auth tests/test_auth.py migrations tests/test_repo_rules.py src/soca_fm/registry tests/test_registry.py src/soca_fm/api tests/test_api.py tests/test_api_auth.py src/soca_fm/ingest/chunks.py src/soca_fm/ingest/contract.py src/soca_fm/ingest/http.py src/soca_fm/ingest/meta.py src/soca_fm/ingest/poller.py src/soca_fm/ingest/textutil.py src/soca_fm/ingest/timeutil.py
       - name: Types (new packages)
         run: uv run --no-sync mypy
       - name: Tests
@@ -76,7 +76,7 @@ jobs:
           uv run --no-sync alembic upgrade head
           uv run --no-sync python -m soca_fm.store.admin check
       - name: Tests
-        run: uv run --no-sync pytest -q -rs tests/test_schema.py tests/test_store.py tests/test_registry.py tests/test_loader.py tests/test_lake.py tests/test_api.py
+        run: uv run --no-sync pytest -q -rs tests/test_schema.py tests/test_store.py tests/test_registry.py tests/test_loader.py tests/test_lake.py tests/test_api.py tests/test_auth.py tests/test_api_auth.py
 
   secrets:
     runs-on: ubuntu-latest

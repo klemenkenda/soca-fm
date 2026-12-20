@@ -30,7 +30,7 @@ def start(
     conn.execute(
         "INSERT INTO user_session (id_hash, user_id, identity_id, expires_at, ip, user_agent) "
         "VALUES (%s, %s, %s, now() + %s, %s, %s)",
-        [secret.digest(sid), user_id, identity_id, ABSOLUTE, ip, (user_agent or "")[:300] or None],
+        [secret.digest(sid), user_id, identity_id, ABSOLUTE, secret.address(ip), (user_agent or "")[:300] or None],
     )
     return sid
 

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import ipaddress
 import secrets
 
 TOKEN_PREFIX = "soca_"  # API tokens are recognisable in a leak scan
@@ -25,3 +26,11 @@ def digest(value: str) -> str:
 def same(a: str, b: str) -> bool:
     """Comparison in constant time."""
     return hmac.compare_digest(a.encode("utf-8"), b.encode("utf-8"))
+
+
+def address(ip: str | None) -> str | None:
+    """A client address as the database takes it (``inet``); what is not an address is None."""
+    try:
+        return str(ipaddress.ip_address(ip)) if ip else None
+    except ValueError:
+        return None
