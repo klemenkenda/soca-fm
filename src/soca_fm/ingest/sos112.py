@@ -37,7 +37,8 @@ import pandas as pd
 
 from . import timeutil
 from .chunks import Chunk, run_chunks
-from .common import RateLimiter, get_session, out_path, save_frame, save_raw, source_dir, write_series_meta
+from .common import (RateLimiter, get_session, note_events_file, out_path, save_frame, save_raw, source_dir,
+                     write_series_meta)
 from .contract import Alias, Connector, Options, Product
 from .meta import SeriesMeta, period
 from .textutil import slug as _slug
@@ -366,6 +367,7 @@ def run_live(sess=None) -> int:
     tmp = store.with_name(store.name + ".part")
     events.to_parquet(tmp, index=False)
     tmp.replace(store)
+    note_events_file(NAME, store)        # the loader makes events of it (plan 10)
     df, meta = live_series(events, since, now)
     for month, part in df.groupby(df["timestamp"].dt.strftime("%Y%m")) if len(df) else ():
         name = f"live_{month}"

@@ -1,0 +1,124 @@
+"""Events (plan 10): things that happened at a time and a place, newest first.
+
+Every function takes the caller's ``Access``: an event carries the class of its source, so a
+caller sees the restricted events (112 interventions, NAP road events) only of the sources granted
+to them.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Any
+
+import psycopg
+from psycopg.rows import dict_row
+
+from .access import Access
+from .registry import Box
+
+Conn = psycopg.Connection[Any]
+Row = dict[str, Any]
+
+_COLUMNS = """
+e.event_id, e.type, so.name AS source, e.source_id, e.ext_id, e.t_start, e.t_end,
+ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat, e.geom_quality, e.entity_id, e.severity, e.magnitude, e.attrs,
+e.first_seen, e.last_seen
+"""
+_POINT = "CASE WHEN GeometryType(e.geom) = 'POINT' THEN e.geom ELSE ST_PointOnSurface(e.geom) END"
+_FROM = f"FROM event e JOIN source so ON so.source_id = e.source_id CROSS JOIN LATERAL (SELECT {_POINT} AS pt) p"
+
+
+def _rows(conn: Conn, query: str, params: dict[str, Any]) -> list[Row]:
+    with conn.cursor(row_factory=dict_row) as cur:
+        return cur.execute(query, params).fetchall()
+
+
+def types(conn: Conn) -> list[Row]:
+    """The vocabulary of event types, parents before their children. It has no class."""
+    return _rows(
+        conn,
+        "SELECT code, parent, name_en, name_sl, severity_scale FROM event_type ORDER BY coalesce(parent, code), parent IS NOT NULL, code",
+        {},
+    )
+
+
+def with_children(conn: Conn, codes: list[str]) -> list[str] | None:
+    """The types named and the types below them; None when one of them is not a type."""
+    rows = conn.execute(
+        "SELECT code, parent FROM event_type WHERE code = ANY(%(c)s) OR parent = ANY(%(c)s)", {"c": codes}
+    ).fetchall()
+    found = {code for code, _ in rows}
+    return sorted(found) if found >= set(codes) else None
+
+
+def events(
+    conn: Conn,
+    access: Access,
+    *,
+    types: list[str] | None = None,
+    start: dt.datetime | None = None,
+    end: dt.datetime | None = None,
+    bbox: Box | None = None,
+    source: str | None = None,
+    entity: int | None = None,
+    min_severity: int | None = None,
+    open: bool | None = None,
+    before: tuple[dt.datetime, int] | None = None,
+    limit: int = 100,
+    geometry: bool = False,
+) -> list[Row]:
+    """Events that began in ``[start, end)``, newest first. ``types``: exactly these codes (see
+    ``with_children``). ``open``: only those a polled feed still lists (or no longer lists).
+    ``before``: the (start, id) of the last event of the page before. ``geometry``: also the
+    geometry as GeoJSON text."""
+    where = [access.clause("e.access_class", "e.source_id")]
+    params: dict[str, Any] = {"limit": limit}
+    if types is not None:
+        where.append("e.type = ANY(%(types)s)")
+        params["types"] = types
+    if start is not None:
+        where.append("e.t_start >= %(start)s")
+        params["start"] = start
+    if end is not None:
+        where.append("e.t_start < %(end)s")
+        params["end"] = end
+    if bbox is not None:
+        where.append("e.geom && ST_MakeEnvelope(%(w)s, %(s)s, %(e)s, %(n)s, 4326)")
+        params.update(zip("wsen", bbox, strict=True))
+    if source is not None:
+        where.append("so.name = %(source)s")
+        params["source"] = source
+    if entity is not None:
+        where.append("e.entity_id = %(entity)s")
+        params["entity"] = entity
+    if min_severity is not None:
+        where.append("e.severity >= %(min_severity)s")
+        params["min_severity"] = min_severity
+    if open is not None:
+        where.append("""e.attrs @> '{"open": true}'""" if open else """e.attrs @> '{"open": false}'""")
+    if before is not None:
+        where.append("(e.t_start, e.event_id) < (%(before_t)s, %(before_id)s)")
+        params["before_t"], params["before_id"] = before
+    query = f"""
+        SELECT {_COLUMNS}{", ST_AsGeoJSON(e.geom, 6) AS geometry" if geometry else ""}
+        {_FROM}
+        WHERE {" AND ".join(where)}
+        ORDER BY e.t_start DESC, e.event_id DESC LIMIT %(limit)s
+    """
+    return _rows(conn, query, params)
+
+
+def event(conn: Conn, access: Access, event_id: int) -> Row | None:
+    """One event with its geometry, or None: not there, or not for this caller."""
+    found = _rows(
+        conn,
+        f"""
+        SELECT {_COLUMNS}, ST_AsGeoJSON(e.geom, 6) AS geometry {_FROM}
+        WHERE e.event_id = %(id)s AND {access.clause("e.access_class", "e.source_id")}
+        """,
+        {"id": event_id},
+    )
+    return found[0] if found else None
+
+
+__all__ = ["event", "events", "types", "with_children"]

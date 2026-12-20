@@ -1,0 +1,141 @@
+"""Emergency interventions of the 112 system SPIN (D-025): the yearly report and the live list.
+
+Privacy, the rules of D-025 and of plan 10:
+
+- The live list has a text per incident that can be about identifiable people. The connector does
+  not store it, and this importer reads the columns it names and no others: a text that turned up
+  in the file would still not reach the database.
+- Help with ill people never gets a position, whatever the file says.
+- Positions of the live list are rounded to about 1 km by the connector and stay ``approximate``.
+- The report names only the municipality: no geometry.
+
+An *incident* (a distinct start time, type and municipality) is one event. The units, people and
+cost of the report are summed over its rows (one row per unit); the cost, in euros, is the
+magnitude. The live list and the report describe the same incidents under ids that cannot be
+matched: events of the live list carry ``attrs.live = true``, and counts must take one or the other.
+"""
+
+from __future__ import annotations
+
+import gzip
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+
+from soca_fm.ingest import sos112
+
+from .store import Parsed
+
+UNITS = (2, 3, 5, 10)  # severity 0 for one unit, 1 for two, 2 for three or four, 3 up to nine, 4 from ten
+MEDICAL = 20600  # dogodekPodskupinaId: help with ill people
+LIVE_COLUMNS = ["start", "reported", "type", "event", "municipality", "lat", "lon"]
+# SPIN groups without a type of ours
+OTHER = {"untyped", "retired"}
+
+
+def _type(group: str) -> str:
+    return "intervention_other" if group in OTHER else f"intervention_{group}"
+
+
+def parse_archive(path: Path) -> Parsed:
+    """``raw/sos112/files/interventions_<year>.json.gz``: the report of one year, one row per unit."""
+    js = json.loads(gzip.decompress(path.read_bytes()))
+    rows = js["value"] if isinstance(js, dict) else js
+    if not rows:
+        return Parsed(pd.DataFrame(columns=["type", "ext_id", "t_start"]))
+    d = pd.DataFrame(rows)
+    for c in ("dogodekSkupinaId", "dogodekPodskupinaId", "dogodekId"):
+        d[c] = pd.to_numeric(d[c], errors="coerce").fillna(-1).astype(int)
+    year = pd.to_datetime(d["nastanekCas"], format="ISO8601").dt.year
+    cost = pd.to_numeric(d[sos112.MEASURES["cost_eur"][0]], errors="coerce").fillna(0.0)
+    d["cost"] = cost.where(year > 2006, cost / sos112.SIT_PER_EUR)  # tolars until the end of 2006
+    d["people"] = pd.to_numeric(d[sos112.MEASURES["personnel"][0]], errors="coerce").fillna(0)
+    d["injured"] = pd.to_numeric(d[sos112.MEASURES["injured_rescuers"][0]], errors="coerce").fillna(0)
+    g = d.groupby(["nastanekCas", "dogodekId", "obcinaMID"], sort=False, dropna=False)
+    inc = g.agg(
+        group=("dogodekSkupinaId", "first"),
+        subgroup=("dogodekPodskupinaId", "first"),
+        municipality=("obcinaNaziv", "first"),
+        centre=("coezrNaziv", "first"),
+        units=("nastanekCas", "size"),
+        people=("people", "sum"),
+        injured=("injured", "sum"),
+        cost=("cost", "sum"),
+    ).reset_index()
+    group = inc["group"].map(lambda c: sos112.GROUPS.get(c, ("other",))[0])
+    kind = [
+        "intervention_medical" if sub == MEDICAL else _type(grp)
+        for sub, grp in zip(inc["subgroup"], group, strict=True)
+    ]
+    known = {f"intervention_{s}" for s, _ in sos112.GROUPS.values()} | {"intervention_medical"}
+    kind = [k if k in known else "intervention_other" for k in kind]
+    attrs = [
+        {
+            "subtype": sos112.TYPES.get(r["subgroup"], (None,))[0],
+            "spin_event": r["dogodekId"] if r["dogodekId"] > 0 else None,
+            "municipality": r["municipality"],
+            "municipality_mid": r["obcinaMID"],
+            "centre": r["centre"],
+            "units": r["units"],
+            "people": int(r["people"]),
+            "injured_rescuers": int(r["injured"]) or None,
+            "cost_eur": round(float(r["cost"]), 2) or None,
+        }
+        for r in inc.to_dict("records")
+    ]
+    out = pd.DataFrame(
+        {
+            "type": kind,
+            "ext_id": (
+                inc["nastanekCas"].astype(str) + "|" + inc["dogodekId"].astype(str) + "|" + inc["obcinaMID"].astype(str)
+            ).to_numpy(),
+            "t_start": sos112._utc(inc["nastanekCas"]).to_numpy(),
+            "geom_quality": "unknown",
+            "severity": [sum(1 for e in UNITS if n >= e) for n in inc["units"]],
+            "magnitude": inc["cost"].round(2).where(inc["cost"] > 0).to_numpy(),
+            "attrs": attrs,
+        }
+    )
+    return Parsed(out, rows_read=len(d))
+
+
+def parse_live(path: Path) -> Parsed:
+    """``raw/sos112/files/live_events.parquet``: what the connector keeps of the list behind the
+    public map."""
+    import pyarrow.parquet as pq
+
+    have = set(pq.read_schema(path).names)
+    d = pd.read_parquet(path, columns=[c for c in LIVE_COLUMNS if c in have])  # these columns, whatever else is there
+    d = d.dropna(subset=["start"])
+    name = d["event"].fillna("").astype(str)
+    ill = name.str.lower().str.contains("obolel")
+    kind = d["type"].map(lambda t: _type(sos112.LIVE_TYPES[t][0]) if t in sos112.LIVE_TYPES else "intervention_other")
+    kind = kind.where(~ill, "intervention_medical")
+    placed = d["lat"].notna() & d["lon"].notna() & ~ill
+    ids = [
+        "live:" + hashlib.sha1(f"{s.isoformat()}|{m}|{e}".encode()).hexdigest()[:20]
+        for s, m, e in zip(d["start"], d["municipality"], name, strict=True)
+    ]
+    attrs: list[dict[str, Any]] = [
+        {"live": True, "municipality": m, "subtype_name": e or None, "reported": r}
+        for m, e, r in zip(d["municipality"], name, d["reported"], strict=True)
+    ]
+    out = pd.DataFrame(
+        {
+            "type": kind.to_numpy(),
+            "ext_id": ids,
+            "t_start": d["start"].to_numpy(),
+            "x": d["lon"].where(placed).to_numpy(),
+            "y": d["lat"].where(placed).to_numpy(),
+            "srid": 4326,
+            "geom_quality": ["approximate" if p else "unknown" for p in placed],
+            "attrs": attrs,
+        }
+    )
+    return Parsed(out, rows_read=len(d))
+
+
+__all__ = ["LIVE_COLUMNS", "parse_archive", "parse_live"]

@@ -36,7 +36,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-soca_fm = ["*.csv", "registry/*.csv", "ingest/assets/*.geojson", "ingest/assets/*.csv", "ingest/assets/*.py"]
+soca_fm = ["*.csv", "registry/*.csv", "events/*.csv", "ingest/assets/*.geojson", "ingest/assets/*.csv", "ingest/assets/*.py"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -77,7 +77,7 @@ ignore = ["E501"]
 python_version = "3.12"
 ignore_missing_imports = true
 follow_imports = "silent"
-files = ["src/soca_fm/config.py", "src/soca_fm/store", "src/soca_fm/registry", "src/soca_fm/auth", "src/soca_fm/api"]
+files = ["src/soca_fm/config.py", "src/soca_fm/store", "src/soca_fm/registry", "src/soca_fm/auth", "src/soca_fm/api", "src/soca_fm/events"]
 
 [[tool.mypy.overrides]]
 module = ["soca_fm.config", "soca_fm.store.*", "soca_fm.auth", "soca_fm.auth.*"]

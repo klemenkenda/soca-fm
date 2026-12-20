@@ -1,0 +1,72 @@
+"""Command line of the events.
+
+    python -m soca_fm.events types                              event_types.csv -> event_type
+    python -m soca_fm.events backfill --kind accidents [...]    raw files -> event, what is not in yet
+    python -m soca_fm.events backfill --kind road --again       every file again (the importer changed)
+    python -m soca_fm.events reconcile                          the kinds already started: what the notices missed
+    python -m soca_fm.events status                             events per source and type
+
+New files reach the store through the loader (``soca_fm.store.loader``); this is for the history
+and for repairs.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import sys
+
+from soca_fm.store import db
+
+from . import files, store
+
+log = logging.getLogger("soca_fm.events")
+
+_STATUS = """
+SELECT s.name, e.type, count(*), min(e.t_start), max(e.t_start), count(e.geom), max(e.last_seen)
+  FROM event e JOIN source s USING (source_id) GROUP BY 1, 2 ORDER BY 1, 2
+"""
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m soca_fm.events", description=(__doc__ or "").split("\n\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("types", help="write the event types into the database")
+    p = sub.add_parser("backfill", help="read the raw files of a kind that are not in the store")
+    p.add_argument("--kind", required=True, action="append", choices=[*files.NAMES, "all"],
+                   help="may be given several times")  # fmt: skip
+    p.add_argument("--limit", type=int, help="stop after this many files (to measure)")
+    p.add_argument("--again", action="store_true", help="every file, whatever the ledger says")
+    sub.add_parser("reconcile", help="for the kinds already started: files the notices did not bring")
+    sub.add_parser("status", help="events per source and type")
+    a = ap.parse_args(argv)
+    if not logging.getLogger().handlers:
+        logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
+    try:
+        if a.cmd == "types":
+            with db.connect() as conn:
+                print(f"{store.sync_types(conn)} event types written or changed")
+            return 0
+        if a.cmd == "backfill":
+            failed = 0
+            for name in files.NAMES if "all" in a.kind else a.kind:
+                res = files.backfill(name, a.limit, a.again)
+                log.info("[%s] backfill: %s", name, res)
+                print(json.dumps(res))
+                failed += res["failed"]
+            return 1 if failed else 0
+        if a.cmd == "reconcile":
+            rec = files.reconcile()
+            print(json.dumps(rec, default=str))
+            return 1 if any(r["failed"] for r in rec.values()) else 0
+        with db.connect() as conn:
+            for row in conn.execute(_STATUS):
+                print(json.dumps(dict(zip(("source", "type", "events", "first", "last", "with_place", "last_seen"), row, strict=True)), default=str))  # fmt: skip
+        return 0
+    finally:
+        db.close()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
