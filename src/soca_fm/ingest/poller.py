@@ -148,14 +148,16 @@ class Poller:
         return path
 
     def _meta(self, feed: str, spec: FeedSpec, metas: Iterable, fstate: dict) -> None:
-        recs = []
+        items, recs = [], []  # what the writer gets (it knows a SeriesMeta's extra names), and its records
         for m in metas or ():
             if isinstance(m, SeriesMeta):
                 if m.time_source is None:
                     m.time_source = spec.time
+                items.append(m)
                 recs.append(m.record())
             else:
-                recs.append({**m, "time_source": m.get("time_source") or spec.time})
+                items.append({**m, "time_source": m.get("time_source") or spec.time})
+                recs.append(items[-1])
         if not recs:
             return
         digest = hashlib.sha256(
@@ -165,7 +167,7 @@ class Poller:
         ).hexdigest()
         if digest == fstate.get("meta") and (common.source_dir(self.source) / "series.jsonl").exists():
             return
-        common.write_series_meta(self.source, recs)
+        common.write_series_meta(self.source, items)
         fstate["meta"] = digest
 
     def poll_feed(self, feed: str, state: dict) -> int:

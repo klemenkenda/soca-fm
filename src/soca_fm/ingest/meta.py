@@ -70,6 +70,7 @@ _ISO_UNITS = {"Y": "year", "M": "month", "W": "week", "D": "day", "H": "hour", "
 # (plan 05 section C lists them as aliases). Other names in a plain dict draw one warning per source.
 KNOWN_LEGACY = frozenset(
     {
+        "datex_type",  # nap: the DATEX II type of the measurement, in the records since the first poll
         "source",
         "domain",
         "region",
