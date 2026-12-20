@@ -5,6 +5,25 @@ models again: that would double the time of a large answer. A field that is in a
 its model, or the other way round, fails the tests.
 """
 
+from .auth import (
+    Done,
+    Grant,
+    GrantChange,
+    GrantList,
+    Invitation,
+    LinkStart,
+    Me,
+    NewToken,
+    NewUser,
+    Providers,
+    Token,
+    TokenCreated,
+    TokenList,
+    User,
+    UserChange,
+    UserCreated,
+    UserList,
+)
 from .common import Credit, Health, Problem, Ready
 from .data import DataQuery, DataSeries, LatestItem, LatestPage, QueryData, SeriesData
 from .registry import (
@@ -27,15 +46,25 @@ __all__ = [
     "Credit",
     "DataQuery",
     "DataSeries",
+    "Done",
     "Entity",
     "EntityDetail",
     "EntityPage",
     "FeatureCollection",
+    "Grant",
+    "GrantChange",
+    "GrantList",
     "Health",
+    "Invitation",
     "LatestItem",
     "LatestPage",
+    "LinkStart",
+    "Me",
     "Neighbourhood",
+    "NewToken",
+    "NewUser",
     "Problem",
+    "Providers",
     "Quantity",
     "QuantityPage",
     "QueryData",
@@ -47,4 +76,11 @@ __all__ = [
     "Source",
     "SourceDetail",
     "SourcePage",
+    "Token",
+    "TokenCreated",
+    "TokenList",
+    "User",
+    "UserChange",
+    "UserCreated",
+    "UserList",
 ]

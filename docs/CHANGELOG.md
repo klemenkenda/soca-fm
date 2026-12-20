@@ -4,6 +4,20 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 17, the /auth endpoints (code only; nothing is deployed)
+
+Nothing was done on sentinel or atena.
+
+### In the repository
+
+- `src/soca_fm/api/routers/auth.py`, `api/models/auth.py`: login at Google or GitHub and the way back, the invitation link, a plain login page, logout, `me`, API tokens, accounts, invitations and grants for an admin who is logged in. `docs/openapi.json` regenerated; docs/API.md has the list.
+- `soca_fm/auth`: a client address that is not an address is stored as none (it failed the insert before).
+- CI: the database job now also runs `tests/test_auth.py` and `tests/test_api_auth.py`. **Until now the database tests of `test_auth.py` were skipped in CI** (the job names its files); they had run only on the development machine.
+
+### To deploy
+
+With the API (plan 08 step D) and DEPLOYMENT.md §3.10. The first login after that is the first against the real providers.
+
 ## 2026-12-20: Plan 08, the API (code only; nothing runs on the machines yet)
 
 Nothing was deployed and nothing on sentinel or atena was touched.
