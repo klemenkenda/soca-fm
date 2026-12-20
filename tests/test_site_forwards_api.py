@@ -106,8 +106,13 @@ def test_what_is_not_the_api_stays_with_the_site(site):
     port, _ = site
     assert ask(port, "POST", "/api/v2/x")[0] == 404 and ask(port, "DELETE", "/api/status")[0] == 404
     assert ask(port, "GET", "/api/v10/x")[0] != 200 and Upstream.seen == []
-    big = ask(port, "POST", "/api/v1/auth/tokens", body=b"x" * ((1 << 20) + 1))
-    assert big[0] == 413 and Upstream.seen == []
+    # a body over the limit is refused by its announced length, before a byte of it is read
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+    conn.putrequest("POST", "/api/v1/auth/tokens")
+    conn.putheader("Content-Length", str((1 << 20) + 1))
+    conn.endheaders()
+    assert conn.getresponse().status == 413 and Upstream.seen == []
+    conn.close()
 
 
 def test_without_the_api_the_site_says_so(site, monkeypatch):
