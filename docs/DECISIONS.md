@@ -820,3 +820,18 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 - **`/ready` carries `supervisor_age_s`**: seconds since the scheduler of the machine wrote its state, null when it never did. It is public, like the `age_s` of the old `/api/jobs`, and says nothing else about the jobs. It is given also with status 503, since the watchdog must tell "the database is down" from "the supervisor is down". It is read from the supervisor's state file, not from the database.
 - **atena's watchdog asks `/api/v1/ready` first** and the old `/api/jobs` when the API does not answer, answers 404 or 502, or does not carry the field. So the order of deploying the two machines does not matter, and the old address may go when nothing asks it any more.
 - Plan 08 is done. New endpoints belong to the plans that need them.
+
+## D-054: Replay of the rules; the engine runs, quietly (2026-12-20)
+
+**Context.** Plan 11, part D: before a rule is switched on it is run over history. The plan asked for a scratch schema. The replays it names met what the database holds: no river values finer than a day before November 2026, no air-quality history in `obs` before 11 December 2026.
+
+**Decision.**
+
+- **A replay writes into temporary tables**, copies of `rule` and `alert` that stand in front of the real ones for one connection and end with it. No right to create a schema is needed, nothing is left behind, and no mistake in the code can reach the real tables by their plain names. The report is made before the connection ends and sets the replayed alerts beside the real ones of the same time.
+- **A replay takes the time of a value as the time it became known**, for a mean the end of its period: on the morning of a day nobody knows its mean. The service allows an hour ahead for clocks that disagree; a replay allows nothing.
+- **A reading is compared with readings.** A rule without an averaging period (high water, dose rate) holds for series of instantaneous values only. `--daily-means` lifts this for one replay: a daily mean above a level proves that the level was passed that day, misses a short peak, and gives beginning and end in whole days. That is how the floods of August 2023 were replayed.
+- **What a station publishes with one series of a quantity holds for its other series of that quantity**: the high-water levels of the live feed for the same gauge in the archive (the old pages did the same for their lines).
+- **`flatline` counts only values above a floor** (10 µg/m³ for PM, NO2, SO2 and ozone, 1 mg/m³ for CO, none for the dose rate). Ozone on a winter night and SO2 at a background site rest at the detection limit for hours: 26 false alerts in ten days without the floor, none with it. A stuck sensor matters where it could hold a hazard alert up or fake one, and every hazard threshold is far above the floor.
+- **The engine becomes a service of the scheduler now, started with `--quiet`**: alerts are written and nobody is told. The replays gave no reason to hold the thresholds back, and an alert table that fills from today is what parts C and E need to be built against. `--quiet` goes when the worker of part C reads the queue `notify`.
+
+**Consequences.** `python -m soca_fm.rules replay` is the tool for every later change of `rules.csv`. The mark "not ready" (more than 5 alerts per station and year, or 1,000 at once) is arithmetic over the replayed stretch: over ten days chosen for their smog it says little, and the report says so. The 282 open `range` alerts of the first pass are faults of the semantic table and end when plan 05 corrects the ranges.
