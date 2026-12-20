@@ -4,6 +4,10 @@
 
 **Suggested model:** Opus for the importers, the river and road graphs and the exposure SQL. **Fable** for part D (the dependency model): it is a modelling decision with consequences for every scenario, and it needs judgement about what can honestly be inferred from public data. Sonnet for the simple register importers (part B rows marked "simple") and the tile endpoints.
 
+## State (2026-12-20)
+
+Not started, except the design of part D: `docs/DEPENDENCY-MODEL.md` is written as a draft (D-043) and waits for the owner's review. Where it differs from steps 8 to 10 below, the document holds: it adds the entity type `supply_area`, gives assumed supply areas as a range, has no assumed links for water, and returns effects (`supply_lost`, `out_of_service`, …) in place of one `fails_at`.
+
 ## Goal
 
 The twin knows the things that matter in a crisis (where they are, what they are, what they depend on, who lives nearby) and the hazards that threaten them, well enough to answer "what is exposed" and "what else fails if this fails", with every approximation labelled.
@@ -63,7 +67,7 @@ For each: connector → importer → `entity` (+ `entity_xref` with the register
 
 ## D. Dependencies between infrastructures (design first, then code)
 
-8. Write `docs/DEPENDENCY-MODEL.md` before coding. It must state, per relation type, what evidence supports it:
+8. Write `docs/DEPENDENCY-MODEL.md` before coding. *(Draft written 2026-12-20; the table below was its starting point.)* It must state, per relation type, what evidence supports it:
 
    | Relation | Meaning | How obtained | Confidence label |
    |---|---|---|---|
