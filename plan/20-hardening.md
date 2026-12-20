@@ -60,6 +60,7 @@ To be filled when the block is started, not before:
 - A full disk on the database's drive, simulated in a scratch setup: what the loader, the scheduler and the alerts do.
 - The loader and the pollers through a restart of Docker Desktop and through a Windows update with a reboot.
 - A week of `jobs status` with no `late` service and no unexplained alert.
+- The cost of sources that write a whole year again at every run (`sos112/archive_<year>`, 267,000 rows an hour) into compressed chunks: time per load, how much of the chunks stays uncompressed between two runs of the compression policy, and whether such a table should be loaded only when its content for old days has changed. On 2026-12-20 one such file stopped the loader's queue for 14 minutes (D-031).
 
 ## Acceptance checks
 
