@@ -140,3 +140,15 @@ export function formatCompact(value: number, lang: string): string {
   }
   return formatNumber(value, lang, 0);
 }
+
+/**
+ * How the time axis of a chart is labelled, from the length of the range it shows (seconds):
+ * under two days the time of day says enough; up to twelve days the day comes with it; longer
+ * ranges show days, then months. Daily values labelled by the local day never show a time.
+ */
+export function axisLabel(spanS: number, localDay: boolean): Intl.DateTimeFormatOptions {
+  if (spanS < 2 * 86400 && !localDay) return { hour: '2-digit', minute: '2-digit' };
+  if (spanS < 12 * 86400 && !localDay) return { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' };
+  if (spanS < 300 * 86400) return { day: 'numeric', month: 'short' };
+  return { month: 'short', year: 'numeric' };
+}
