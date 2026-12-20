@@ -12,6 +12,11 @@ Nothing was changed on sentinel or atena. The pages were looked at on a laptop w
 - `soca_fm.dashboard --app-port 8443`: the old site's process also serves the built application on a port of its own, with the same certificate. `/to-app/<page>` on the old site leads there, for the way back from a login. The job `dashboard` is started with the port.
 - To deploy: DEPLOYMENT.md §3.13.
 
+## 2026-12-20: Plan 08 without the move of the old pages (documentation only)
+
+- The old pages are not moved onto `/api/v1`; the old site is retired with plan 15 (D-046). Plan 08 loses steps 11 to 13 and one acceptance check; Caddy stays.
+- Plan 08 records the first latency run on sentinel with the loaded data: every budget held.
+
 ## 2026-12-20: atena on the current code (20:04 to 20:20)
 
 - Before: the pollers of sentinel (new code since 17:00) were compared with atena (old code) over three hours; they agree (`plan/09-connector-contract.md`, "Compared with atena").

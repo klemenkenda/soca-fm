@@ -4,11 +4,11 @@
 
 **Suggested model:** Sonnet for the endpoints, models and tests (regular, well-specified work). Opus for step D (moving the old pages onto the API without breaking them) and for the caching layer. Authentication is specified in plan 17 and should be implemented or at least reviewed by Opus.
 
-**State, 2026-12-20:** steps A, B, C and E are done for the registry and the values (`health`, `ready`, `sources`, `quantities`, `entities`, `series`, `series/data`, `data/query`, `latest`), with `/auth/*` (plan 17), `/ops/jobs`, `/ops/jobs/{name}/log`, `/ops/ingest`, a fuzz test and `scripts/api_latency.py`. The API runs on sentinel as the job `api` on `127.0.0.1:8001`, not open to the internet; the old web site passes `/api/v1` on to it (D-040). The history of observations is loaded there; compression and the history of the aggregates were still to run when this was written, so the latency checks below are not measured yet (on an invented twin of 5000 stations on a laptop every budget held, which says the queries are sound and nothing about sentinel). Open: the latency checks on sentinel, Caddy and step D (the old pages), step F, and the endpoints of plans 10 to 15. Where the code differs from the steps below is said in `docs/DECISIONS.md` D-034, D-035, D-037 and D-041.
+**State, 2026-12-20:** steps A, B, C and E are done for the registry and the values (`health`, `ready`, `sources`, `quantities`, `entities`, `series`, `series/data`, `data/query`, `latest`), with `/auth/*` (plan 17), `/events` (plan 10), `/ops/jobs`, `/ops/jobs/{name}/log`, `/ops/ingest`, a fuzz test and `scripts/api_latency.py`. The API runs on sentinel as the job `api` on `127.0.0.1:8001`, not open to the internet; the old web site passes `/api/v1` on to it (D-040). The history of observations is loaded, compressed and aggregated there, and the first latency run held every budget (numbers at the check below). **Step D is reduced to its first step (D-046):** the old pages are not moved onto the API; the web application of plan 15 is built on `/api/v1` and the old site is retired with it. Open: Caddy (step 10), the latency run during a poll, the access check with real accounts, step F, and the endpoints of plans 11 to 15. Where the code differs from the steps below is said in `docs/DECISIONS.md` D-034, D-035, D-037, D-041 and D-046.
 
 ## Goal
 
-Everything a page, a dashboard, a model or another institution's system needs is served by `/api/v1/…` from the store, with an OpenAPI document, stable identifiers, access control and predictable speed. The old `dashboard/server.py` shrinks to nothing.
+Everything a page, a dashboard, a model or another institution's system needs is served by `/api/v1/…` from the store, with an OpenAPI document, stable identifiers, access control and predictable speed. The old `dashboard/server.py` shrinks to nothing. *Since D-046 it is not emptied page by page: it goes at once, when plan 15's application replaces the old site.*
 
 ## Read first
 
@@ -90,14 +90,13 @@ Everything a page, a dashboard, a model or another institution's system needs is
 8. `cache.py`: an in-process TTL cache keyed by (path, normalised query, access classes) storing the **serialised, compressed** body and an `ETag`. TTL per route: `latest` 15 s, `alerts` 10 s, `entities` and `series` lists 5 min, `series/data` 30 s when `end` is open and 1 h when `end` is in the past. Send `Cache-Control: public, max-age=<ttl>` for public data and `private` for anything access-controlled, so Caddy and browsers share the work.
 9. Invalidate on data arrival where it matters: one listener thread per process does `LISTEN obs_loaded` and drops `latest` and open-ended `series/data` entries of that source.
 
-### D. Move the old pages onto the API (strangler)
+### D. One origin for the API and the pages
 
-*Not started. Until Caddy is in, the old web site passes `/api/v1` on to the API (D-040).*
+*Reduced by D-046 (2026-12-20). This step once moved the four old pages onto the API one call at a time behind a `useV1` switch (steps 11 to 13). The owner decided to retire the old site instead: warnings, the file catalogue, the heat maps and the public jobs view would each have needed an endpoint built only for a page that is going away. The pages of plan 15 read `/api/v1` from the start. Steps 11 to 13 are removed; their numbers are not reused.*
 
-10. Caddy routes `/api/v1/*` to the new API and everything else to the old dashboard, so both live under one origin.
-11. In the old JS, replace calls one page at a time, behind a flag in `localStorage` (`useV1`) so the owner can compare: sensor map (`sites` → `entities` + `latest`; `site` → `entities/{id}`; `series` → `series/{id}/data`; `warnings` → `alerts`), then catalogue, then jobs. Keep the old endpoint until its page has run on the new one for a week.
-12. For each switched call record old and new latency (cold and warm) in the pull request.
-13. When all four pages use v1: delete the old endpoints, `sensors.py`, `catalogue.py`, `collect.py`; the old server only serves static files until plan 15 replaces the pages, or Caddy serves them directly and `dashboard/server.py` is deleted.
+10. Caddy routes `/api/v1/*` to the API and everything else to the pages (the old dashboard until plan 15's application replaces it), so both live under one origin. *Not started. Until Caddy is in, the old web site passes `/api/v1` on to the API (D-040).*
+
+Before the old site is switched off (plan 15), one thing it serves needs a new home here: the age of the supervisor's last sign of life, which atena's watchdog reads from the old `/api/jobs` without logging in (D-035). The likely place is `/ready`.
 
 ### E. Documentation and clients
 
@@ -113,11 +112,10 @@ Everything a page, a dashboard, a model or another institution's system needs is
 
 ## Acceptance checks
 
-- [ ] Latency on sentinel from localhost, warm and cold alike: `latest` (whole country, one quantity) < 100 ms; `entities/{id}` < 100 ms; `series/{id}/data` for 7 days < 100 ms and for 30 years (auto resolution) < 500 ms; `alerts?state=open` < 50 ms. *Open: `scripts/api_latency.py` measures the first four; to run on sentinel once the observations are compressed and the aggregates have their history. `alerts` comes with plan 11.*
+- [ ] Latency on sentinel from localhost, warm and cold alike: `latest` (whole country, one quantity) < 100 ms; `entities/{id}` < 100 ms; `series/{id}/data` for 7 days < 100 ms and for 30 years (auto resolution) < 500 ms; `alerts?state=open` < 50 ms. *The first four hold: on sentinel, 2026-12-20 about 20:14, 302.9 M rows compressed, aggregates filled, 3 runs each as nobody (cold median / cold max / warm median, ms): `latest` of `air_temperature` at 144 entities 26.8 / 35.4 / 5.6; one entity 24.3 / 32.0 / 5.3; 7 days 45.6 / 71.4 / 4.4; 30 years 124.0 / 193.8 / 4.4. The run fell into a quarter of an hour in which the loader was stalled (plan 06), which does not touch reads. Open, so not ticked: `alerts` comes with plan 11, and a quantity measured at more places than 144 is a harder `latest`.*
 - [ ] No endpoint's latency depends on whether a file was just written (run the latency script during a NAP poll). *Open: the same run, repeated during a poll.*
 - [ ] A request with a role that may not see `internal` data gets no `sunseed` series in any list, and 404 (not 403) for its ids. *Holds in the tests on the small twin (anonymous against a caller with a grant); to be repeated on sentinel with real accounts once plan 17 is in.*
 - [x] `schemathesis` or an equivalent fuzz run against the OpenAPI document finds no 500. *`tests/test_api_fuzz.py`, in CI with 20 requests per endpoint; by hand with 200, as nobody and as an admin, on the small twin. It found one: a NUL character in a text argument, now 422. The login endpoints are left out of it.*
-- [ ] The four old pages work with `useV1` on; side-by-side screenshots in the pull request. *Open: step D is not started.*
 - [x] `docs/openapi.json` check runs in CI (`tests/test_api.py`, in both jobs).
 
 ## Pitfalls
