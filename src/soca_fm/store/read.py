@@ -14,7 +14,7 @@ A series lives in exactly one backend, named by ``series.backend``:
 
 Callers never branch on the backend and get the same frame from each: ``series_id`` int64, ``ts``
 datetime64[us, UTC], ``value`` float64, sorted by (series_id, ts); with a resolution ``value`` is the
-mean of the bucket, beside ``min``, ``max`` and ``n`` (rows in the bucket).
+mean of the bucket, beside ``min``, ``max`` and ``n`` (values in the bucket), as in ``obs_1h``.
 
 Flags that mask (``flag.masks``) hide the value: the row stays with an empty value, and a bucket is
 made without it. Buckets are whole: every bucket that ``start`` or ``end`` falls into is computed
@@ -81,7 +81,7 @@ def _wrap(rows: str, bucket: str | None, masking: bool, masked: str) -> str:
         return f"SELECT series_id, ts, {value} AS value FROM ({rows}) r"
     where = f"WHERE NOT ({masked})" if masking else ""
     return (
-        f"SELECT series_id, {bucket} AS ts, avg(value) AS value, min(value) AS min, max(value) AS max, count(*) AS n "
+        f"SELECT series_id, {bucket} AS ts, avg(value) AS value, min(value) AS min, max(value) AS max, count(value) AS n "
         f"FROM ({rows}) r {where} GROUP BY 1, 2"
     )
 

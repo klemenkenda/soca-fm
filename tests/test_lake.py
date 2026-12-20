@@ -172,7 +172,7 @@ def test_flags_are_kept_as_ids_and_rows_without_value_only_with_a_flag(data):
         (T0 + 3 * HOUR, None, 9),
         (T0 + 5 * HOUR, 6.0, 9),
     ]
-    assert flags.flag_id(" P ") == 1 and flags.flag_id(None) == 0 and flags.flag_id("whatever") == 9
+    assert flags.flag_of("eurostat", " P ") == (1, True) and flags.flag_of("eurostat", "0.73") == (9, False)
 
 
 def test_parts_hold_ranges_of_series_and_a_read_opens_only_its_part(data, monkeypatch):
@@ -345,7 +345,10 @@ def test_read_series_is_the_same_from_the_database_and_from_the_lake(data, db, d
     lake_source = _source(db, "eobs")
     in_lake = _series(db, lake_source, "eobs:A:tg", "lake")
     store_db.copy_rows(
-        db, "obs", ["series_id", "ts", "value", "flag"], [(in_db, ts, v, flags.flag_id(f)) for ts, v, f in sample]
+        db,
+        "obs",
+        ["series_id", "ts", "value", "flag"],
+        [(in_db, ts, v, flags.flag_of("arso_meteo", f)[0]) for ts, v, f in sample],
     )
     bronze(data, "eobs", "a.parquet", [("eobs:A:tg", ts, v, f) for ts, v, f in sample], flag=True)
     bronze(data, "eobs", "b.parquet", [("eobs:NEW:tg", T0, 1.5, None)], flag=True)  # a key nobody described
@@ -444,18 +447,20 @@ def test_read_series_is_the_same_from_the_database_and_from_the_lake(data, db, d
     assert "other ids" in lake.build_reason("eobs", conn=db, registry=True)
 
 
-def test_read_series_uses_the_continuous_aggregate_when_there_is_one(db):
-    """Plan 06 makes obs_1h and obs_1d; here a plain table of the same shape stands in."""
+def test_buckets_from_the_continuous_aggregates_equal_buckets_from_obs(db):
+    """With masking the buckets of a ``db`` series come from obs_1h and obs_1d (plan 06), without it from obs."""
+    from soca_fm.store import db as store_db
     from soca_fm.store.read import read_series
 
     sid = _series(db, _source(db, "arso_meteo"), "arso:1:t", "db")
-    db.execute("CREATE TABLE obs_1h (series_id int, ts timestamptz, mean float8, min float8, max float8, n bigint)")
-    db.execute("INSERT INTO obs_1h VALUES (%s, %s, 1.5, 1, 2, 6), (%s, %s, 9, 9, 9, 1)", [sid, T0, sid, T0 + 5 * HOUR])
-    got = read_series([sid], T0 + dt.timedelta(minutes=30), T0 + HOUR, resolution="1h", conn=db)
-    assert got.to_dict("records") == [
-        {"series_id": sid, "ts": pd.Timestamp(T0), "value": 1.5, "min": 1.0, "max": 2.0, "n": 6}
-    ]
-    assert read_series([sid], resolution="1h", mask_flags=False, conn=db).empty, "unmasked buckets come from obs"
+    rows = [(sid, T0 + dt.timedelta(minutes=10 * i), (i % 7) * 0.5, 1 if i % 5 == 0 else 0) for i in range(600)]
+    store_db.copy_rows(db, "obs", ["series_id", "ts", "value", "flag"], rows)  # nothing here masks
+    for resolution in ("1h", "1d"):
+        got = read_series([sid], T0 + 3 * HOUR, T0 + 50 * HOUR, resolution=resolution, conn=db)
+        assert len(got) == (48 if resolution == "1h" else 3) and got.n.sum() == (288 if resolution == "1h" else 432)
+        pd.testing.assert_frame_equal(
+            got, read_series([sid], T0 + 3 * HOUR, T0 + 50 * HOUR, resolution=resolution, mask_flags=False, conn=db)
+        )
 
 
 def test_read_series_gives_the_latest_forecast_run_or_the_named_one(db):

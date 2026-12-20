@@ -35,6 +35,7 @@ import argparse
 import contextlib
 import dataclasses
 import datetime as dt
+import functools
 import hashlib
 import json
 import logging
@@ -168,25 +169,38 @@ def _shape(path: Path) -> tuple[bool, str]:
     return "quality_flag" in names and not pa.types.is_null(schema.field("quality_flag").type), ""
 
 
-_FLAG_SQL = (
-    "CASE WHEN f IS NULL OR f = '' THEN 0 "
-    + " ".join(f"WHEN f = {_lit(text)} THEN {flag}" for text, flag in sorted(flags.TEXT.items()))
-    + f" ELSE {flags.OTHER} END"
-)
+@functools.lru_cache(maxsize=8192)
+def _flag_sql(source: str, path: Path, bytes_: int, mtime_ns: int) -> str:
+    """The id of the flag as an expression over ``f``, the text of the file's ``quality_flag``.
+
+    The texts this file holds are asked once and put through the loader's table (``flags.flag_of``:
+    it knows the sources' own codes); a text it does not know is 9, "other"."""
+    cur = cursor()
+    try:
+        found = cur.execute(
+            f"SELECT DISTINCT CAST(quality_flag AS VARCHAR) FROM read_parquet({_lit(path.as_posix())}) "
+            "WHERE quality_flag IS NOT NULL"
+        ).fetchall()
+    finally:
+        cur.close()
+    known = {text: flags.flag_of(source, text)[0] for (text,) in found}
+    cases = " ".join(f"WHEN f = {_lit(t)} THEN {int(i)}" for t, i in sorted(known.items()) if i != flags.OTHER)
+    return f"CASE WHEN f IS NULL THEN {flags.OK} {cases} ELSE {flags.OTHER} END"
 
 
-def _scan_sql(path: Path, has_flag: bool, order: int) -> str:
-    """One bronze file as (key, ts, value, flag, ord), by the rules of the loader (plan 06 step 4):
-    time stamps in UTC at microseconds, rows without a time dropped, rows without a value kept only
-    when a flag says why. ``ord`` grows with the file's age rank and the row's place in the file."""
-    flag = _FLAG_SQL if has_flag else "0"
-    f = "lower(trim(CAST(quality_flag AS VARCHAR)))" if has_flag else "NULL"
+def _scan_sql(source: str, b: Bronze, has_flag: bool, order: int) -> str:
+    """One bronze file as (key, ts, value, flag, ord), by the rules of the loader (plan 06, D-031):
+    time stamps in UTC at microseconds, rows without a time or a key dropped, rows without a value
+    (null or NaN) kept only when a flag says why. ``ord`` grows with the file's age rank and the
+    row's place in the file."""
+    flag = _flag_sql(source, b.path, b.bytes, b.mtime_ns) if has_flag else "0"
+    f = "CAST(quality_flag AS VARCHAR)" if has_flag else "NULL"
     return f"""
         SELECT key, ts, value, CAST({flag} AS SMALLINT) AS flag, ord FROM (
           SELECT CAST(series_id AS VARCHAR) AS key, TRY_CAST("timestamp" AS TIMESTAMPTZ) AS ts,
                  CASE WHEN isnan(v) THEN NULL ELSE v END AS value, {f} AS f,
                  {order << 32} + file_row_number AS ord
-          FROM (SELECT *, TRY_CAST(value AS DOUBLE) AS v FROM read_parquet({_lit(path.as_posix())}, file_row_number = true))
+          FROM (SELECT *, TRY_CAST(value AS DOUBLE) AS v FROM read_parquet({_lit(b.path.as_posix())}, file_row_number = true))
         ) WHERE ts IS NOT NULL AND key IS NOT NULL AND (value IS NOT NULL OR {flag} <> 0)"""
 
 
@@ -278,6 +292,7 @@ def forget() -> None:
     with _cache_lock:
         _versions.clear()
         _deltas.clear()
+    _flag_sql.cache_clear()
 
 
 # ------------------------------------------------------------------ reading
@@ -381,7 +396,7 @@ def select(
     if newer:
         if version is None:
             log.warning("[%s] is not built yet: reading %d bronze files directly", source, len(newer))
-        scans = " UNION ALL ".join(_scan_sql(b.path, has_flag, n) for n, (b, has_flag) in enumerate(newer))
+        scans = " UNION ALL ".join(_scan_sql(source, b, has_flag, n) for n, (b, has_flag) in enumerate(newer))
         params += [[keys[i] for i in ids], ids]
         selects.append(
             "SELECT k.series_id, d.ts, d.value, d.flag, d.ord "
@@ -418,7 +433,11 @@ def registry_resolver(source: str, conn: Any = None) -> Resolver:
 
 
 def _stage(
-    con: duckdb.DuckDBPyConnection, files: Sequence[tuple[Bronze, bool]], resolve: Resolver, skipped: dict[str, Any]
+    con: duckdb.DuckDBPyConnection,
+    source: str,
+    files: Sequence[tuple[Bronze, bool]],
+    resolve: Resolver,
+    skipped: dict[str, Any],
 ) -> tuple[int, int]:
     """Fill ``staged`` (series_id, ts, value, flag, ord) and ``ids`` (key, series_id) from the files,
     one at a time. Returns (rows in the files, rows staged). A file DuckDB cannot read is skipped."""
@@ -443,7 +462,7 @@ def _stage(
                     )
             n = con.execute(
                 "INSERT INTO staged SELECT i.series_id, s.ts, s.value, s.flag, s.ord "
-                f"FROM ({_scan_sql(b.path, has_flag, order)}) s JOIN ids i ON i.key = s.key"
+                f"FROM ({_scan_sql(source, b, has_flag, order)}) s JOIN ids i ON i.key = s.key"
             ).fetchone()
             rows_read += int(pq.read_metadata(b.path).num_rows)
         except (duckdb.Error, OSError, pa.ArrowException) as e:
@@ -551,7 +570,7 @@ def build(source: str, *, resolve: Resolver | None = None, conn: Any = None) -> 
         with ThreadPoolExecutor(4) as pool:  # hashing releases the lock of the interpreter
             hashes = list(pool.map(lambda fb: _sha256(fb[0].path), files))
         with _stage_db(source, "build") as con:
-            rows_read, rows_staged = _stage(con, files, resolve, skipped)
+            rows_read, rows_staged = _stage(con, source, files, resolve, skipped)
             counts = con.execute("SELECT series_id, count(*) FROM staged GROUP BY 1 ORDER BY 1").fetchall()
             parts: list[dict[str, Any]] = []
             for n, (lo, hi) in enumerate(_ranges(counts, PART_ROWS)):
@@ -743,7 +762,7 @@ def verify(source: str) -> dict[str, Any]:
         elif b.name in man["files"]:
             moved.append(b.name)
     with _stage_db(source, "verify") as con:
-        _stage(con, files, lambda ks: {k: keys[k] for k in ks if k in keys}, {})
+        _stage(con, source, files, lambda ks: {k: keys[k] for k in ks if k in keys}, {})
         row = con.execute("SELECT count(*) FROM (SELECT 1 FROM staged GROUP BY series_id, ts)").fetchone()
     bronze = int(row[0]) if row else 0
     lake = sum(int(pq.read_metadata(p).num_rows) for p in version.parts())
