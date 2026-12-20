@@ -377,6 +377,8 @@ A Windows folder reaches a Linux container through a file-sharing layer; Postgre
 - **Import errors.** `python -m soca_fm.ingest <name>` imports only that connector; if it cannot be imported the run fails. Listing all connectors logs each broken one as an error.
 - **Pull requests.** Plan 00 asks for one branch and one pull request per plan, plan 09 for one per connector. Taken: one commit per connector; one pull request for the framework and the connectors that are only downloaded on request or on a timetable; one pull request per live poller, because each needs 48 hours on sentinel before atena follows; one for the scheduler.
 
+- **One rule for a measurement seen in two polls: the latest poll wins** (owner, 2026-12-20, PLAN.md O-7). `nap` kept the first until then; no poller sets `keep="first"` any more. Day tables already on disk are not rewritten. While sentinel runs the new `nap` and atena the old, their day tables may differ exactly where the provider changed a value between two polls.
+
 **Connectors whose rule for the repeated hour is not the default**
 
 | Connector | Rule kept | Why |
@@ -384,6 +386,7 @@ A Windows folder reaches a Linux container through a file-sharing layer; Postgre
 | `eles` | repeated hour: the first of the two; skipped hour: no time | the export lists the repeated hour once, as summer time; the rule the files on disk were written with |
 | `sos112` | repeated hour: the first of the two | an incident needs a time; the count of the day is the same either way |
 | `plants_live` (Krško page) | repeated hour: the second of the two (winter time) | the rule the day tables were written with; the page is read every 15 minutes, so the hour is not lost |
+| `nap` (feeds that send local time without an offset) | as `traffic` below | as `traffic` below |
 | `traffic` (NAP counters) | repeated hour: the pass we are in when we ask (`timeutil.local_to_utc_near`) | a live reading is at most minutes old, so the time of the request tells the two passes apart. Before, the time of the request itself was stored |
 | `borzen` (balancing market) | skipped hour: no time (repeated hour: the default) | the rows of both hours were dropped before; kept so that the files do not change |
 | `nib_buoy` | skipped hour: no time (repeated hour: the default) | as above |
