@@ -28,9 +28,17 @@ class Source(Model):
     last_ts: dt.datetime | None = Field(None, description="The latest value of those series.")
 
 
+class Totals(Model):
+    sources: int = Field(description="Sources in the registry, of every class.", examples=[43])
+    series: int = Field(description="Series in the registry, of every class.", examples=[182775])
+
+
 class SourcePage(Model):
     items: list[Source]
     next: str | None = None
+    total: Totals | None = Field(
+        None, description="All there is, also what the caller may not see: the items are the caller's part of it."
+    )
 
 
 class SourceDetail(Source):

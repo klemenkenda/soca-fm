@@ -24,10 +24,12 @@ def _item(row: dict[str, Any]) -> dict[str, Any]:
 @router.get("/sources", response_model=models.SourcePage, summary="The sources")
 def sources(request: Request, db: Database, access: Caller) -> Response:
     """Every source the caller may see, with its licence, how to credit it, and the number and the
-    time span of its series. The list is short and comes whole: `next` is always null."""
+    time span of its series. The list is short and comes whole: `next` is always null. `total`
+    counts every source and series there is, so that a caller knows how much lies beyond the list."""
 
     def build() -> tuple[Any, list[int]]:
-        return {"items": [_item(r) for r in registry.sources(db.conn, access)], "next": None}, []
+        items = [_item(r) for r in registry.sources(db.conn, access)]
+        return {"items": items, "next": None, "total": registry.totals(db.conn)}, []
 
     return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
 

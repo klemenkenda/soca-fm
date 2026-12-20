@@ -48,7 +48,8 @@
     "notFound": "There is no such page."
   },
   "value": {
-    "asOf": "{{time}} ({{age}})"
+    "asOf": "{{time}} ({{age}})",
+    "of": "of {{total}}"
   },
   "attribution": {
     "label": "Data sources",
@@ -60,6 +61,8 @@
     "lag": "Loader lag",
     "sources": "Sources",
     "series": "Time series",
+    "partPublic": "You see the data that is open to everybody. Log in to see the rest.",
+    "partRole": "You see the part of the data your account is allowed to see.",
     "notReady": "The database does not answer."
   },
   "unit": {

@@ -3655,6 +3655,17 @@
               }
             ],
             "title": "Next"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Totals"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "All there is, also what the caller may not see: the items are the caller's part of it."
           }
         },
         "required": [
@@ -3774,6 +3785,33 @@
           "items"
         ],
         "title": "TokenList",
+        "type": "object"
+      },
+      "Totals": {
+        "additionalProperties": false,
+        "properties": {
+          "series": {
+            "description": "Series in the registry, of every class.",
+            "examples": [
+              182775
+            ],
+            "title": "Series",
+            "type": "integer"
+          },
+          "sources": {
+            "description": "Sources in the registry, of every class.",
+            "examples": [
+              43
+            ],
+            "title": "Sources",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sources",
+          "series"
+        ],
+        "title": "Totals",
         "type": "object"
       },
       "User": {
@@ -7965,7 +8003,7 @@
     },
     "/api/v1/sources": {
       "get": {
-        "description": "Every source the caller may see, with its licence, how to credit it, and the number and the\ntime span of its series. The list is short and comes whole: `next` is always null.",
+        "description": "Every source the caller may see, with its licence, how to credit it, and the number and the\ntime span of its series. The list is short and comes whole: `next` is always null. `total`\ncounts every source and series there is, so that a caller knows how much lies beyond the list.",
         "operationId": "sources_api_v1_sources_get",
         "responses": {
           "200": {

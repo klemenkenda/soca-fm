@@ -85,6 +85,10 @@ NO_ACCESS = {
         "names and licences of all sources, used only to credit the sources of rows the caller was already given"
     ),
     "soca_fm.store.queries.system.loader_state": "when the loader last finished a file: one time stamp, no rows",
+    "soca_fm.store.queries.registry.totals": (
+        "how many sources and series there are in all, two numbers and no row or name: the first page says "
+        "which part of the whole the caller sees (owner, 2026-12-20)"
+    ),
 }
 
 

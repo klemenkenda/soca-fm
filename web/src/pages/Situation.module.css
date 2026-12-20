@@ -6,3 +6,4 @@
 }
 .stripTitle { margin: 0 0 14px; font-size: 14px; font-weight: 600; color: var(--muted); }
 .cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px 32px; align-items: start; }
+.note { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 14px; }
