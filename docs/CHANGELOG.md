@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 05 checked on the live database (16:02, read only)
+
+- The acceptance checks of plan 05 were repeated on `twin` with the read-only role; the numbers are in `plan/05-registry.md`. Every key of the 39 metadata files has its row (170,431), the five named stations are one entity each, and a forced `registry sync --dry-run` (it rolls back) found nothing to change.
+- Of 1,000 random rows of raw data 49 have keys that no metadata file describes (ECMWF forecasts, NAP counters). The loader registers such keys when it loads their files; this closes with the backfill of plan 06.
+- Nothing was changed on sentinel. The worktree `D:\Users\Klemen\soca-fm-plan05` from before the deployment is still there and can be removed (`git worktree remove`).
+- Plan 05 is green in PLAN.md.
+
 ## 2026-12-20: Deployment of `e3f0980` on sentinel (15:53 to 15:56); plan 03 finished
 
 From `98c8cb5`. It brings the code of plans 05, 06, 07, 08, 09 and 17 part 1 to sentinel. atena stays on `98c8cb5`.
