@@ -275,21 +275,24 @@ def test_ready_does_not_need_the_right_to_read_the_revision(client, db_schema, c
     from soca_fm.store import db as store_db
     from soca_fm.store.queries import system
 
-    role = f"api_test_{os.getpid()}"
-    with db_schema.connect() as conn:
-        conn.execute(f'CREATE ROLE "{role}"')
-    try:
-        with store_db.connect() as conn:
-            conn.execute(f'GRANT USAGE ON SCHEMA "{db_schema.name}" TO "{role}"')
-            assert system.revision(conn)
-            conn.execute(f'SET LOCAL ROLE "{role}"')
-            assert system.revision(conn) is None
-            conn.execute("RESET ROLE")
-            conn.rollback()
-    finally:
-        with db_schema.connect() as conn:
-            conn.execute(f'DROP OWNED BY "{role}"')
-            conn.execute(f'DROP ROLE "{role}"')
+    with store_db.connect() as conn:
+        assert system.revision(conn)
+        if conn.execute("SELECT rolsuper FROM pg_roles WHERE rolname = current_user").fetchone()[0]:
+            # a superuser may read anything: borrow a role that may not (a superuser may make one)
+            role = f"api_test_{os.getpid()}"
+            conn.execute(f'CREATE ROLE "{role}"')
+            try:
+                conn.execute(f'GRANT USAGE ON SCHEMA "{db_schema.name}" TO "{role}"')
+                conn.execute(f'SET ROLE "{role}"')
+                assert system.revision(conn) is None
+            finally:
+                conn.rollback()  # the role, its right and the change of role were all in this transaction
+        else:  # the owner of this schema: it gives up the right for a moment
+            conn.execute("REVOKE SELECT ON alembic_version FROM CURRENT_USER")
+            try:
+                assert system.revision(conn) is None
+            finally:
+                conn.rollback()
     # and when the database does refuse something, the log says what; the answer does not
     import psycopg
 
