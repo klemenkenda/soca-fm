@@ -504,6 +504,10 @@
     "seriesCount_two": "{{n}} vrsti",
     "seriesCount_few": "{{n}} vrste",
     "seriesCount_other": "{{n}} vrst",
-    "newest": "najnovejša {{age}}"
+    "newest": "najnovejša {{age}}",
+    "hidePanel": "Skrij plasti",
+    "showPanel": "Pokaži plasti",
+    "full": "Celoten zaslon",
+    "exitFull": "Zapri celoten zaslon"
   }
 }

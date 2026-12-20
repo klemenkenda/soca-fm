@@ -378,4 +378,9 @@ test('the map shows measured places first, filters them, and opens a place besid
   const drawer = await screen.findByRole('complementary', { name: 'Place' });
   expect(await within(drawer).findByRole('heading', { name: 'Litija' })).toBeInTheDocument();
   expect(within(drawer).getByRole('link', { name: 'Open the series' })).toHaveAttribute('href', '/series/2');
+  // the layers panel can be put away and back
+  await userEvent.click(screen.getByRole('button', { name: 'Hide the layers' }));
+  expect(screen.queryByRole('complementary', { name: 'Layers' })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Show the layers' }));
+  expect(screen.getByRole('complementary', { name: 'Layers' })).toBeInTheDocument();
 });

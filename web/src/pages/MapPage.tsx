@@ -1,7 +1,7 @@
 // The map of every place the twin has series for. On the left a tree of layers (kind of data, then
 // field, then source) with a search and a "live only" switch, the event layers, and the places
 // without a position; on the right, for a chosen place, its series and a chart.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 
@@ -23,6 +23,7 @@ import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
 import { formatAge, formatCompact, formatInstant, formatNumber, formatUnit, plainCode } from '../format';
 import { useNow, useTheme } from '../hooks';
+import { Icon } from '../shell/icons';
 
 /** The kinds of series, as the tree's first level. */
 const KIND_OF: Record<string, string> = {
@@ -49,6 +50,7 @@ const EVENT_LAYERS = [
 const LIVE_S = 48 * 3600;
 const OFF_KEY = 'soca-map-off';
 const BASE_KEY = 'soca-map-base';
+const PANEL_KEY = 'soca-map-panel';
 
 const leaf = (kind: string, source: string) => `${KIND_OF[kind] ?? 'measured'}|${source}`;
 const isLive = (s: MapSite, now: number) => s.last_ts != null && now - Date.parse(s.last_ts) < LIVE_S * 1000;
@@ -177,6 +179,31 @@ export function MapPage() {
     if (saved) localStorage.setItem(OFF_KEY, JSON.stringify([...saved]));
   }, [saved]);
   useEffect(() => localStorage.setItem(BASE_KEY, basemap), [basemap]);
+
+  // the layers panel can be put away, and the whole page can fill the screen (the browser's full screen;
+  // where there is none, the page covers the window)
+  const [panel, setPanel] = useState(() => localStorage.getItem(PANEL_KEY) !== 'hidden');
+  useEffect(() => localStorage.setItem(PANEL_KEY, panel ? 'shown' : 'hidden'), [panel]);
+  const page = useRef<HTMLDivElement>(null);
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    const seen = () => setFull(document.fullscreenElement === page.current && page.current != null);
+    document.addEventListener('fullscreenchange', seen);
+    return () => document.removeEventListener('fullscreenchange', seen);
+  }, []);
+  useEffect(() => {
+    if (!full || document.fullscreenElement) return;
+    const out = (e: KeyboardEvent) => e.key === 'Escape' && setFull(false);
+    window.addEventListener('keydown', out);
+    return () => window.removeEventListener('keydown', out);
+  }, [full]);
+  const toggleFull = () => {
+    const el = page.current;
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else if (full) setFull(false);
+    else if (el?.requestFullscreen) el.requestFullscreen().catch(() => setFull(true));
+    else setFull(true);
+  };
 
   const domainOf = useMemo(() => new Map((sources.data?.items ?? []).map((s) => [s.name, s.domain])), [sources.data]);
   const titleOf = useMemo(() => new Map((sources.data?.items ?? []).map((s) => [s.name, s.title])), [sources.data]);
@@ -314,8 +341,8 @@ export function MapPage() {
   };
 
   return (
-    <div className={css.page}>
-      <aside className={css.side} aria-label={t('map.layers')}>
+    <div ref={page} className={css.page} data-panel={panel ? undefined : 'hidden'} data-full={full || undefined}>
+      <aside className={css.side} aria-label={t('map.layers')} hidden={!panel}>
         <h1 className={css.title}>{t('map.title')}</h1>
         <input
           type="search"
@@ -490,6 +517,26 @@ export function MapPage() {
           onPick={pick}
           label={t('map.title')}
         />
+        <div className={css.tools}>
+          <button
+            type="button"
+            aria-pressed={!panel}
+            onClick={() => setPanel((p) => !p)}
+            title={t(panel ? 'map.hidePanel' : 'map.showPanel')}
+            aria-label={t(panel ? 'map.hidePanel' : 'map.showPanel')}
+          >
+            <Icon name="panel" size={18} />
+          </button>
+          <button
+            type="button"
+            aria-pressed={full}
+            onClick={toggleFull}
+            title={t(full ? 'map.exitFull' : 'map.full')}
+            aria-label={t(full ? 'map.exitFull' : 'map.full')}
+          >
+            <Icon name={full ? 'shrink' : 'expand'} size={18} />
+          </button>
+        </div>
         <div className={css.basemaps} role="group" aria-label={t('map.basemap')}>
           {(Object.keys(BASEMAPS) as Basemap[]).map((b) => (
             <button key={b} type="button" aria-pressed={basemap === b} onClick={() => setBasemap(b)}>

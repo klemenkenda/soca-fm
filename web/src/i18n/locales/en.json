@@ -478,6 +478,10 @@
     "filterSeries": "Filter series",
     "seriesCount_one": "{{n}} series",
     "seriesCount_other": "{{n}} series",
-    "newest": "newest {{age}}"
+    "newest": "newest {{age}}",
+    "hidePanel": "Hide the layers",
+    "showPanel": "Show the layers",
+    "full": "Full screen",
+    "exitFull": "Leave full screen"
   }
 }
