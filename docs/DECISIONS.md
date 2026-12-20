@@ -909,6 +909,17 @@ The plan's hourly schedule for rivers and air, with four models, is about 25 mil
 
 They say three things. For rivers the stronger naive forecast is persistence, not seasonal naive: a model for rivers must beat both, whatever the skill column is measured against. For power the newest ELES value is seven hours old at issue time, which is why "the last value" is so poor in the first hours. And the bands taken from the context are too wide for rivers in quiet weather and somewhat narrow for air: calibration per lead (the plan's conformal step) will be needed. These are not the plan's 30-day tables, which also ask for ETS and Chronos-2.
 
+**Over a year, on the archives** (added after the owner's answer to the second question below; sentinel, read only, files only; skill of persistence against seasonal naive by MAE):
+
+| Group | Period, issue times | Series forecast | 1–6 h | 7–24 h | 25–48 h | 49–72 h | beyond | Band of seasonal naive |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| power | 2025-12 to 2026-11, 302 | 6 | −0.38 | −0.44 | −0.66 | −0.77 | −0.84 | 77–78 % |
+| air_history (EEA, hourly) | 2025-12 to 2026-11, 302 | 58 of 80 | +0.11 | −0.15 | −0.11 | −0.13 | – | 78–79 % |
+| rivers_daily (ARSO archive) | 2023 to 2024, 102 | 384 of 1,175 | – | +0.76 | +0.56 | +0.44 | +0.29 | 73–74 % |
+| groundwater_daily (ARSO archive) | 2023-01 to 2025-09, 72 | 143 of 580 | – | +0.96 | +0.93 | +0.90 | +0.47 | 74–78 % |
+
+Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 to 90 %: the 95 % and 67 % of the two-week runs were the short window. For rivers and groundwater persistence is the naive forecast to beat, for power and air seasonal naive. Most series of the two ARSO archives ended before the test years, hence the counts. The lead buckets were made for hourly targets: for the 90 days of groundwater nearly everything falls into "beyond", so daily groups need buckets of their own (days and weeks) before their tables say much. The daily archives are validated data that came a year later; these runs ask what a model would have done had each value arrived the next day.
+
 **Open, for the owner.**
 
 1. What is kept of a run, and how often rivers and air are issued (the table above). Candidates: six-hourly as now; hourly with a shorter horizon; only gauges that have high-water levels; the outer quantiles only for short leads.
