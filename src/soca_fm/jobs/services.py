@@ -36,7 +36,7 @@ class Service:
 
 SYSTEM = [
     # the system itself
-    Service("dashboard", "soca_fm.dashboard --port 80 --app-port 8443", 1440, kind="loop", title="This web site", group="system"),
+    Service("dashboard", "soca_fm.dashboard --port 80", 1440, kind="loop", title="This web site", group="system"),
     Service("pull_backup", "soca_fm.jobs.pull_backup", 30, title="Fill gaps from the backup on atena", group="system",
             timeout=60, late=240),
     Service("registry", "soca_fm.registry sync", 30, title="Registry of series and stations", group="system",

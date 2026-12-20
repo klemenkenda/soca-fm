@@ -36,7 +36,8 @@ laptop ── git push ──> GitHub ── git pull ──> sentinel ── ht
    | Changed | What to do |
    |---|---|
    | `src/soca_fm/jobs/*.py`, or any `src/soca_fm/ingest/*.py` (the connectors declare what runs) | Nothing: the supervisor reloads itself; jobs keep running |
-   | `src/soca_fm/dashboard/`, semantics, thresholds | `jobs restart dashboard` |
+   | `src/soca_fm/dashboard/` | `jobs restart dashboard` |
+   | `web/` | build it, see §3.13; no restart |
    | A source that runs periodically | Nothing: the next run uses the new code |
    | A source that stays running (a product with `mode="poll"`: `nap`, `traffic_nap`, `arso_live`) | `jobs restart <name>`, right after one of its polls, one job at a time |
    | `pyproject.toml` | Install the packages, see §3.6, **before** anything is restarted, on sentinel and on atena. `defusedxml` (since plan 17 part 2) is needed by the connectors that read XML; without it they go on with the standard parser and log a warning at every start |
@@ -89,7 +90,7 @@ ssh klemen@sentinel.ijs.si
 | `data\outbox\` | Notices for the loader: one small file per table written, until it is loaded (§3.8). `done\<day>\` keeps a week of loaded ones, `failed\` those of files that could not be loaded |
 | `data\jobs\` | Supervisor state, history and alerts |
 | `data\logs\` | One log per job, plus `supervisor.log` |
-| `data\dashboard\` | Website caches, TLS certificate (`tls\`), Let's Encrypt account (`acme\`) |
+| `data\dashboard\` | Map tile cache, TLS certificate (`tls\`), Let's Encrypt account (`acme\`) |
 | `data\private\` | Files that must not be published (Sunseed names and meters, EUMETSAT token) |
 | `data\lake\<source>\` | The research corpora as sorted Parquet (§3.9); built from `data\raw`, can be built again |
 | `data\_cache\` | Scratch and shared state, such as the ARSO request gate; `_cache\duckdb` is the scratch space of the lake builds |
@@ -132,19 +133,19 @@ One supervisor runs every live source, the unfinished one-off downloads and the 
 - **What runs and how often** is declared by each connector in its `SPEC` (`src/soca_fm/ingest/<name>.py`): a product with a `job` is a service, `downloads` are the commands of the download queue. `src/soca_fm/jobs/services.py` builds the list from them and adds the five services of the system (`dashboard`, `pull_backup`, `registry`, `lake`, `backup`). A connector that cannot be imported raises a critical alert.
 - **Start:** the Windows task `SOCA-FM supervisor` starts at boot without a login, and checks every 5 minutes. Install or repair it with `scripts\sentinel\install_supervisor.ps1`. The older task `SOCA-FM arso_potresi` is disabled and no longer needed.
 - **Tested:** after killing all processes, everything was back in 133 s. A real reboot has not been tested.
-- **Alerts** go by e-mail (`mail.ijs.si`, STARTTLS) to `SOCA_FM_ALERT_TO`, and appear on every dashboard page and at `/jobs/`.
+- **Alerts** go by e-mail (`mail.ijs.si`, STARTTLS) to `SOCA_FM_ALERT_TO`, and are listed on the application's page Operations.
 
 ### 3.5 Website
 
-- <https://sentinel.ijs.si>: Data collection `/`, Sensors `/sensors/`, Catalogue `/catalogue/`, Jobs `/jobs/`. It is public and has no login.
+- <https://sentinel.ijs.si> is the web application of plan 15 (§3.13). The old pages (data collection, sensors, catalogue, jobs) were removed on 2026-12-20 (D-050).
 - It is the supervisor's job `dashboard`: one Python process on ports 80 and 443, both open in the Windows firewall ("SOCA-FM dashboard" rules).
 - The certificate is from Let's Encrypt and renews itself when less than 30 days are left. This needs port 80 reachable from the internet. To request it by hand (`--staging` makes a trial run):
   ```powershell
   .venv\Scripts\python.exe -X utf8 -m soca_fm.dashboard.acme_cert --domain sentinel.ijs.si
   ```
 - HTTP only redirects to HTTPS, except for certificate challenges and requests from sentinel itself (the supervisor asks `http://127.0.0.1`). Browsers that have visited the site insist on HTTPS for a year, so the certificate must stay valid.
-- What visitors without the operators' token do not see: processes, log lines, error texts, the text of alerts (only their number and worst level) and the Jobs page. `/api/jobs` tells them only whether the scheduler is alive; atena's watchdog reads that.
-- New sources appear within 15 minutes, or at once after "rescan now" on the first page (a POST to `/api/rescan`, operators only).
+- Besides the application the process answers `/api/v1` (passed on to the API, §3.12), `/tiles/` (the background map, kept in `data\dashboard\tiles`), and two small answers for the machines: `/api/jobs` (how old the supervisor's record is; atena's watchdog reads it) and `/api/alerts` (number of open problems and the worst level; the supervisor asks it of its own site). Any other address under `/api/` is 404.
+- Operators' data (jobs, logs, loader) is behind the login, on the application's page Operations. The token of the old site (`SOCA_FM_OPS_TOKEN`, `SOCA_FM_OPS_NETWORKS`) is read by nothing any more; the two lines may be removed from `configs\secrets.env`.
 
 ### 3.6 Install from scratch
 
@@ -351,19 +352,20 @@ Accidents, interventions, earthquakes, lightning, road events and grid outages a
 
 ### 3.13 Web application (plan 15)
 
-The new application is served at `https://<the site's address>:8443/` by the job `dashboard` (`--app-port 8443`, D-047), until an edge serves it under the main address (plan 18). It shows what the API gives the visitor: public data to anybody, the rest after a login.
+The application under `web/` is the site: the job `dashboard` serves its built files on ports 443 and 80 (D-050). It shows what the API gives the visitor: public data to anybody, the rest after a login.
 
 | To | Do |
 |---|---|
-| Build it (after a pull that changed `web/`) | `cd web`, then `npm ci` and `npm run build` with `SOCA_DT_LOGIN_RETURN=/to-app` set (cmd: `set SOCA_DT_LOGIN_RETURN=/to-app`) |
+| Build it (after a pull that changed `web/`) | `cd web`, then `npm ci` and `npm run build` |
 | Serve a new build | nothing: files are read at each request |
-| Take the port into use the first time | pull, build, then `python -m soca_fm.jobs restart dashboard`; allow TCP 8443 inbound in the Windows firewall |
-| Switch it off | remove `--app-port 8443` in `jobs/services.py` |
+| Take a change of `src/soca_fm/dashboard/` into use | `python -m soca_fm.jobs restart dashboard` |
 
-- Node 24 is installed on sentinel. `web/dist` is not in git; without a build the port answers 503 "the web application is not built".
-- Only three things are answered on that port: `/api/v1` (passed on to the API, as on 443), the files of `web/dist`, and the application's page for every other address.
-- **Logging in** starts in the application and ends at the main address, because the provider returns there; the old site's `/to-app/<page>` then leads back to port 8443. The session holds on both ports.
+- Node 24 is installed on sentinel. `web/dist` is not in git; without a build the site answers 503 "the web application is not built". **Build before the restart** that first brings this code.
+- A file of `web/dist` is sent as it is; every other address that is not listed in §3.5 gets the application's page, which reads the address itself.
+- Logging in starts in the application, goes to the provider and returns to the page the visitor came from.
 - atena does not run the job `dashboard`, so nothing of this exists there.
+- Not shown any more, until the plans that bring them back: the sensor map and its warnings (plan 15 step C), the heatmaps, the table "still to download" with rates and limits, the growth chart. See plan 15, acceptance checks.
+- Left on disk by the old pages, used by nothing: `data\dashboard\series_store` (19.5 GB), `filecache.pkl`, `inventory.json`, `history.jsonl`, `profiles\`, `heatmaps\`. Deleting them needs the owner's yes.
 
 ### 3.14 Registers (plan 12)
 
@@ -479,7 +481,6 @@ Credentials are only in `configs/secrets.env` on sentinel, with the small subset
 | `SOCA_FM_DB_ADMIN_PASSWORD`, `SOCA_FM_DB_PORT`, `SOCA_FM_DB_PROFILE`, `SOCA_FM_DB_DATA` | For the container: the superuser's password, the port (default 5432), the machine's file of settings (`sentinel`), a data folder instead of the Docker volume (not on Windows, D-027) |
 | `SOCA_FM_DATABASE_ADMIN_URL` | The superuser's address where it is not `postgres` on this machine (CI) |
 | `SOCA_FM_PG_DUMP` | How the backup calls `pg_dump`; on sentinel through `docker exec` |
-| `SOCA_FM_OPS_TOKEN`, `SOCA_FM_OPS_NETWORKS` | Who may see the operators' parts of the site: running processes, log lines, which credentials are set, jobs, alert texts, `/api/rescan`. A token (header `X-Ops-Token`, or once to `/ops-login?token=`) and/or a list of networks. Both empty: everybody. On sentinel since 2026-12-20: a token; the machine itself and the owner's VPN range need none (the ranges are only in the secrets file, and a change takes effect at once). To see those parts from elsewhere open `/ops-login?token=<the token>` once; it leaves a cookie for 30 days. The token is in `configs\secrets.env` on sentinel |
 | `SOCA_FM_TILE_CACHE_MB` | Size limit of the map tile cache, default 4000 |
 | `SOCA_FM_SSH` | ssh program to use |
 | `SOCA_FM_NO_COMPACT` | Set on atena: keeps single polls |

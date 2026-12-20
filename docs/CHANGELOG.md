@@ -9,7 +9,7 @@ Times are local (CET) unless marked UTC.
 - The owner decided the eight cases (`plan/09-connector-contract.md`, part D): five accepted as exceptions, two done here, one (`arso_meteo` retries) waits for its archive download.
 - `traffic`: the counters' poller describes its series from the feed at each poll (station, road, lane, direction, speed limit, position converted from the old national grid). If the description fails, the values are stored all the same. Takes effect at the next restart of `traffic_nap` on each machine.
 - `ecmwf_opendata`: a run that is still not in the bucket 7 days after its day is marked empty and not asked again; until then it is asked at every run, as before. The first scheduled run after this is deployed asks once more for every old missing run and marks them.
-- `geo.grid_to_wgs84` moved from the dashboard to the connectors' geography helpers; the dashboard uses it from there.
+- `geo.grid_to_wgs84` (national grid to latitude and longitude) now lives in the connectors' geography helpers, with its test; the old dashboard file that held it is gone.
 
 ## 2026-12-20: Plan 21 written: anomaly detection (documentation only)
 
@@ -40,6 +40,13 @@ On sentinel only reading (which codes the registry and the 112 events carry). Th
 - `registry/entity_types.csv`: the types of plan 12, part A. The registry's sync keeps `attrs.register`.
 - Events: an importer may name the entity by one of its codes (`entity_key`); 112 interventions name their municipality.
 - To deploy: DEPLOYMENT.md §3.14.
+## 2026-12-20: The web application is the site; the old pages are removed (D-050)
+
+- `soca_fm.dashboard` serves `web/dist` at `/` on ports 443 and 80. Kept: redirect to HTTPS, certificate renewal, `/api/v1` passed on to the API, `/tiles/`, `/api/jobs` and `/api/alerts` in their public form (atena and the supervisor ask them).
+- Removed: `dashboard/static` (four pages), their endpoints, the inventory scan, the series store, profiles, the sensor index, heatmaps, the operators' token; 11 modules and the tests of them. Port 8443, `--app-port` and `/to-app` of the entry below are gone before they were used on a machine.
+- Not shown any more for now: sensor map, heatmaps, "still to download", growth chart.
+- On sentinel: see the entry of the deployment below, when it is made.
+
 ## 2026-12-20: Plan 15 step B: catalogue, entity panel, operations; the application on port 8443 (code only)
 
 Nothing was changed on sentinel or atena. The pages were looked at on a laptop with requests passed on to the public API on sentinel, as nobody.

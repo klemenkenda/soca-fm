@@ -85,8 +85,6 @@ class Settings:
     peer_host: str  # user@host of the other machine, for ssh; empty: no fallback, no off-site copy
     ssh_program: str
     backup_dir: str  # where jobs.backup copies to; empty: no backup (reported as a failure)
-    ops_token: str = dataclasses.field(repr=False, default="")
-    ops_networks: str = ""
     alert_to: str = dataclasses.field(repr=False, default="")
     smtp_host: str = ""
     database_url: str = dataclasses.field(repr=False, default="")
@@ -111,8 +109,6 @@ def _read() -> Settings:
         peer_host=value("SOCA_FM_ATENA_HOST"),
         ssh_program=value("SOCA_FM_SSH", "ssh"),
         backup_dir=value("SOCA_FM_BACKUP_DIR"),
-        ops_token=value("SOCA_FM_OPS_TOKEN"),
-        ops_networks=value("SOCA_FM_OPS_NETWORKS"),
         alert_to=value("SOCA_FM_ALERT_TO"),
         smtp_host=value("SOCA_FM_SMTP"),
         database_url=value("SOCA_FM_DATABASE_URL"),

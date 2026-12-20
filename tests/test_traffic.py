@@ -124,7 +124,8 @@ def test_the_counters_are_described_from_the_feed(raw):
     r = recs["nap:counter:1001-11:speed_kmh"]
     assert (r["station_id"], r["station_name"], r["variable"], r["unit"], r["period"]) == (
         "counter-1001", "R Zadobrova(MB-LJsev)", "speed_kmh", "km/h", "5 minutes")
-    assert abs(r["lat"] - 46.071) < 0.01 and abs(r["lon"] - 14.575) < 0.01 and "3912" in r["coord_source"]
+    assert r["lat"] == pytest.approx(46.06786, abs=1e-5) and r["lon"] == pytest.approx(14.570367, abs=1e-5)
+    assert "3912" in r["coord_source"]
     assert (r["road"], r["direction"], r["lane"], r["lane_id"], r["vmax_kmh"]) == ("AC-A1", "MB-LJsev", "(v)", "1001-11", 100)
 
 
@@ -137,3 +138,12 @@ def test_an_answer_that_cannot_be_described_is_still_stored(raw, monkeypatch):
 def test_a_counter_without_a_position_is_described_without_one(raw):
     assert [(m.series_id, m.lat, m.station_id) for m in T.counters_meta(answer())] == [
         ("nap:counter:7:veh_per_h", None, "counter-7"), ("nap:counter:7:speed_kmh", None, "counter-7")]
+
+
+def test_both_national_grids():
+    from soca_fm.ingest.geo import grid_to_wgs84
+
+    lat, lon = grid_to_wgs84([102722], [467134], old=True)     # NAP counter 1001-11, published in both systems
+    assert lat[0] == pytest.approx(46.06786, abs=1e-5) and lon[0] == pytest.approx(14.570367, abs=1e-5)
+    lat2, lon2 = grid_to_wgs84([102722 + 485], [467134 - 370], old=False)   # the new grid is shifted by about this much
+    assert lat2[0] == pytest.approx(lat[0], abs=2e-4) and lon2[0] == pytest.approx(lon[0], abs=2e-4)

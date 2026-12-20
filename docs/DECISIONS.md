@@ -725,6 +725,8 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 - **"Events nearby" is a box of about 8 km around the entity**, the ten newest.
 - **The operations page reads the supervisor's record as it is** (`/ops/jobs`), whose shape the API does not type; the page names the few fields it uses.
 
+*Replaced by D-050 the same day: the application is on 443 and port 8443 was never taken into use.*
+
 **Consequences.** Port 8443 must be open in the firewall of sentinel and reachable from where people sit; from outside the institute it may not be. With plan 18 the edge serves the application under the main address and this port, `/to-app` and the handler go.
 
 ## D-048: Spatial units from the GURS register; how an event names its entity (2026-12-20)
@@ -758,3 +760,17 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 - **Nothing is enabled before the evaluation** of plan 21 part E: injected faults, a one-year replay against a budget of alerts, and known days.
 
 **Open, for the owner:** the first set of quantities, the budgets of alerts, and whether *unusual* may ever be more than `info`.
+
+## D-050: The web application takes ports 443 and 80; the old pages are removed (2026-12-20)
+
+**Context.** D-046 said the old site goes as a whole when the application replaces it, and D-047 put the application on port 8443 meanwhile. The owner then asked for the application on the default ports and for the old pages to be removed now, before the application has a map.
+
+**Decision.**
+
+- **The process of the job `dashboard` serves the application at `/`** on 443, with 80 redirecting, and keeps what is not a page: the redirect and HSTS, the certificate and its renewal, the forwarder of `/api/v1` (D-040), the tile proxy for the map to come, and the two answers the machines ask for (`/api/jobs` for atena's watchdog, `/api/alerts` for the supervisor's check of its own site). Port 8443, `--app-port`, `/to-app` and the build setting `SOCA_DT_LOGIN_RETURN` go: a login returns straight to the page.
+- **Removed from the code**: the four pages (`dashboard/static`), their endpoints (`/api/status`, `/api/progress`, `/api/history`, `/api/rescan`, `/api/sensors/*`, `/api/heatmaps*`, `/api/catalogue/*`, `/api/jobs/log`, `/ops-login`), the threads that fed them (inventory scan, series store and profile builds, sensor index, tile prefetch, download planner) and the modules only they used: `sensors`, `catalogue`, `heatmaps`, `heatmap_sources`, `grids`, `climate_grids`, `road_net`, `road_segments`, `series_store`, `profile`, `plainpickle`, and the class `collect.Inventory`.
+- **The operators' token of the old site goes with it** (`SOCA_FM_OPS_TOKEN`, `SOCA_FM_OPS_NETWORKS`). Operators' data is behind the login and the role operator, through `/api/v1/ops`.
+- **Kept though no page uses it now**: `dashboard/progress.py` (the scheduler's job `plan` calls its `plan()`), with `schedule.py`, `dashboard/jobs.py` and the rest of `collect.py`, which make the table "still to download". Whether that table returns through the API or the code goes is decided with the operations page.
+- **Dropped from view by the owner's instruction, not replaced yet**: the sensor map with warnings above thresholds, the ten heatmaps (D-024), the download progress table and the growth chart, the old catalogue's coverage and profile views, "rescan now". Plan 15 lists them under its first acceptance check with the plan that brings each back, or none.
+
+**Consequences.** Until plan 15 step C there is no map on the site. The process no longer reads `data/raw` or builds anything, so it starts in a second and holds little memory; nothing writes `data/dashboard/series_store`, `filecache.pkl`, `inventory.json`, `history.jsonl`, `profiles` or `heatmaps` any more, and they stay on sentinel until the owner says to delete them. An old address of a page (`/sensors/`, `/jobs/`) now shows the application's "not found" page; an old `/api/...` address answers 404.
