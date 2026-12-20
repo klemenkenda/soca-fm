@@ -1,0 +1,408 @@
+"""The rules engine: one pass over the series that have new values, and the service that repeats it.
+
+A pass (``run_pass``) does, in this order:
+
+1. data rules: ``range`` and ``stale`` from ``series_latest`` alone (one statement each, whatever
+   the number of series), ``flatline`` from the newest values of the series that changed;
+2. hazard rules, family by family: the values of the series that changed are read in one statement
+   per family, judged (``evaluate``), and the alerts brought up to date (``alerts``).
+
+A series with an open ``range`` or ``flatline`` alert takes no part in step 2: a broken sensor must
+not announce a flood. Its hazard alerts that began inside the suspect values end at once; older ones
+wait, marked, like any alert without fresh values.
+
+When a share of a source's series falls silent together, that is one alert about the source
+(subject ``source:<name>``), and no new alerts about its series.
+
+Every time in a pass comes from ``now`` and from the data, so a replay is the same code with
+another ``now``. The service reads the clock of the database, never of this machine.
+"""
+
+from __future__ import annotations
+
+import collections
+import dataclasses
+import datetime as dt
+import logging
+import time
+from typing import Any
+
+import pandas as pd
+import psycopg
+from psycopg.rows import dict_row
+
+from soca_fm.config import get_settings
+from soca_fm.store import flags
+
+from . import alerts, evaluate, table
+from .alerts import Subject
+from .evaluate import Samples, Series
+from .table import Rule
+
+log = logging.getLogger("soca_fm.rules")
+
+CHANNEL = "obs_loaded"
+POLL_S = 60.0  # a pass at least this often, also when nothing was loaded
+SETTLE_S = 2.0  # after a notice: files come in bursts
+# The loader stamps ``updated_at`` when its transaction begins and shows it when it ends: a pass
+# looks this far behind the previous one, so that nothing falls between two passes.
+OVERLAP = dt.timedelta(minutes=5)
+SUSPECT_KINDS = ("range", "flatline", "spike")
+SOURCE_SHARE = 0.2  # of a source's live series silent together: the source is silent, not they
+SOURCE_LEAST = 10
+
+Conn = psycopg.Connection[Any]
+
+
+@dataclasses.dataclass
+class Stats:
+    started: dt.datetime  # the database's clock when the pass began: ``since`` of the next one
+    now: pd.Timestamp
+    n: collections.Counter[str] = dataclasses.field(default_factory=collections.Counter)
+
+    def add(self, rule: Rule, done: alerts.Done) -> None:
+        for what, k in (("opened", len(done.opened)), ("closed", len(done.closed)), ("past", done.past)):
+            if k:
+                self.n[what] += k
+                self.n[f"{what}:{rule.code}"] += k
+        self.n["updated"] += done.updated
+
+
+# ------------------------------------------------------------------ what the registry knows
+_CATALOGUE = """
+SELECT s.series_id, s.key, so.name AS source, q.code AS quantity, q.name_en AS quantity_name, s.unit,
+       q.unit AS quantity_unit, s.official, s.statistic, s.period, s.time_label,
+       s.meta->>'statistic_detail' AS detail,
+       coalesce((s.meta->>'valid_min')::float8, q.valid_min) AS valid_min,
+       coalesce((s.meta->>'valid_max')::float8, q.valid_max) AS valid_max,
+       s.entity_id, e.name AS place,
+       CASE WHEN q.code = ANY(%(meta)s) THEN s.meta->'raw' END AS meta,
+       CASE WHEN q.code = ANY(%(attrs)s) THEN e.attrs END AS attrs
+  FROM series s JOIN quantity q USING (quantity_id) JOIN source so USING (source_id)
+  LEFT JOIN entity e USING (entity_id)
+ WHERE q.code = ANY(%(quantities)s) AND s.backend = 'db'
+"""
+
+
+def catalogue(conn: Conn, rules: list[Rule]) -> dict[int, Series]:
+    """The series of the quantities that threshold and flatline rules name."""
+    named = [r for r in rules if r.kind in ("threshold", "flatline") and r.alerts]
+    quantities = sorted({q for r in named for q in r.quantities if q != "*"})
+    want = {kind: sorted({q for r in named if r.value_from.startswith(kind) for q in r.quantities})
+            for kind in ("series_meta", "entity_attr")}  # fmt: skip
+    out = {}
+    with conn.cursor(row_factory=dict_row) as cur:
+        args = {"quantities": quantities, "meta": want["series_meta"], "attrs": want["entity_attr"]}
+        for r in cur.execute(_CATALOGUE, args):
+            r["meta"], r["attrs"] = r["meta"] or {}, r["attrs"] or {}
+            out[r["series_id"]] = Series(**r)
+    return out
+
+
+_UPDATED = "SELECT series_id FROM series_latest WHERE updated_at > %s"
+_OBS = """
+SELECT series_id, ts, value FROM obs
+ WHERE series_id = ANY(%s) AND ts > %s AND ts <= %s AND value IS NOT NULL AND NOT (flag = ANY(%s))
+ ORDER BY series_id, ts
+"""
+_SUSPECT = """
+SELECT a.series_id, a.alert_id, a.opened_at, a.evidence->>'run_start' AS run_start
+  FROM alert a JOIN rule r USING (rule_id)
+ WHERE a.state <> 'closed' AND a.class = 'data' AND r.kind = ANY(%s) AND a.series_id IS NOT NULL
+"""
+
+
+def values(conn: Conn, ids: list[int], back: pd.Timedelta, now: pd.Timestamp) -> dict[int, pd.DataFrame]:
+    """{series id: ts, value} of the unmasked values of the last ``back``, in one statement."""
+    if not ids:
+        return {}
+    lo, hi = (now - back).to_pydatetime(), (now + evaluate.HOUR).to_pydatetime()
+    rows = conn.execute(_OBS, [ids, lo, hi, list(flags.MASKING)]).fetchall()
+    df = pd.DataFrame(rows, columns=["series_id", "ts", "value"])
+    if df.empty:
+        return {}
+    df["ts"] = pd.to_datetime(df["ts"], utc=True)
+    return {int(k): g[["ts", "value"]] for k, g in df.groupby("series_id", sort=False)}
+
+
+def _empty() -> pd.DataFrame:
+    return pd.DataFrame({"ts": pd.Series([], dtype="datetime64[us, UTC]"), "value": pd.Series([], dtype=float)})
+
+
+def _subject(series: Series, title: str, text: str = "") -> Subject:
+    return Subject(f"series:{series.series_id}", title, text, series.series_id, series.entity_id)
+
+
+# ------------------------------------------------------------------ the pass
+def run_pass(
+    conn: Conn, now: pd.Timestamp | None = None, since: dt.datetime | None = None, notify: bool = True
+) -> Stats:
+    """Judge what changed after ``since`` (None: everything) as of ``now`` (None: the database's clock)."""
+    started = conn.execute("SELECT now()").fetchone()[0]  # type: ignore[index]
+    now = pd.Timestamp(started if now is None else now).tz_convert("UTC")
+    stats = Stats(started=started, now=now)
+    rules = [r for r in table.load(conn) if r.alerts]
+    cat = catalogue(conn, rules)
+    changed = None if since is None else {r[0] for r in conn.execute(_UPDATED, [since])}
+    stats.n["series_changed"] = len(cat) if changed is None else len(changed)
+
+    for rule in rules:
+        if rule.kind == "range":
+            _range(conn, rule, now, stats, notify)
+        elif rule.kind == "stale":
+            _stale(conn, rule, now, stats, notify)
+        elif rule.kind == "flatline":
+            _flatline(conn, rule, cat, changed, now, stats, notify)
+
+    suspect = {r[0]: r[1:] for r in conn.execute(_SUSPECT, [list(SUSPECT_KINDS)])}
+    families: dict[str, list[Rule]] = {}
+    for rule in rules:
+        if rule.kind == "threshold":
+            families.setdefault(rule.family, []).append(rule)
+    for family in families.values():
+        _thresholds(conn, family, cat, changed, suspect, now, stats, notify)
+    return stats
+
+
+def _todo(
+    rule_ids: set[int], open_: dict[tuple[int, str], dict[str, Any]], named: set[int], changed: set[int] | None
+) -> set[int]:
+    """The series to judge: those that changed, and those with an open alert (time alone can end it)."""
+    waiting = {row["series_id"] for (rule_id, _), row in open_.items() if rule_id in rule_ids and row["series_id"]}
+    return (named if changed is None else named & changed) | waiting
+
+
+def _thresholds(
+    conn: Conn,
+    family: list[Rule],
+    cat: dict[int, Series],
+    changed: set[int] | None,
+    suspect: dict[int, tuple[Any, ...]],
+    now: pd.Timestamp,
+    stats: Stats,
+    notify: bool,
+) -> None:
+    family = sorted(family, key=lambda r: r.rank, reverse=True)  # the top step first: the lower ones open silently
+    by_id = {r.rule_id: r for r in family if r.rule_id is not None}
+    open_ = alerts.open_alerts(conn, family)
+    named = {i for i, s in cat.items() if any(evaluate.applies(r, s) and evaluate.may_alert(r, s) for r in family)}
+    todo = _todo(set(by_id), open_, named, changed) | (named & set(suspect))
+    frames = values(conn, sorted(todo), max(evaluate.window(r) for r in family), now)
+    stats.n["series_judged"] += len(todo)
+    for sid in sorted(todo):
+        series = cat.get(sid)
+        if series is None:  # an open alert on a series that left the registry: nothing to judge it by
+            continue
+        rules_here = [r for r in family if evaluate.applies(r, series) and evaluate.may_alert(r, series)]
+        doubt = suspect.get(sid)
+        if doubt is not None and rules_here:
+            alerts.note(conn, doubt[0], {"suppresses": sorted(r.code for r in rules_here)})
+        for rule in family:
+            row = open_.get((rule.rule_id, f"series:{sid}"))  # type: ignore[arg-type]
+            if rule not in rules_here and row is None:
+                continue
+            s = None
+            if doubt is None and rule in rules_here:
+                s = evaluate.threshold(frames.get(sid, _empty()), rule, series, now)
+            if s is None:  # suspect values, or the rule holds no more: nothing fresh to judge by
+                s = Samples(fresh_for=pd.Timedelta(rule.max_age or 0))
+                if doubt is not None and row is not None:
+                    since = pd.Timestamp(doubt[2] or doubt[1]).tz_convert("UTC")
+                    if pd.Timestamp(row["opened_at"]).tz_convert("UTC") >= since:
+                        at = pd.Timestamp(doubt[1]).tz_convert("UTC")
+                        if alerts.close(conn, row["alert_id"], at, "suspect data", notify):
+                            stats.n["closed"] += 1
+                            stats.n[f"closed:{rule.code}"] += 1
+                        continue
+            if not alerts.worth_a_look(row, s, now):
+                continue
+            value = s.evidence.get("threshold")
+            unit = series.quantity_unit or series.unit or ""
+            who = _subject(
+                series,
+                f"{series.name}: {series.quantity_name} above the {rule.label_en}",
+                f"Above {value:g} {unit}. {rule.note}".strip() if value is not None else rule.note,
+            )
+            stats.add(rule, alerts.apply(conn, rule, who, s, now, by_id, notify))
+
+
+def _flatline(
+    conn: Conn,
+    rule: Rule,
+    cat: dict[int, Series],
+    changed: set[int] | None,
+    now: pd.Timestamp,
+    stats: Stats,
+    notify: bool,
+) -> None:
+    open_ = alerts.open_alerts(conn, [rule])
+    named = {i for i, s in cat.items() if evaluate.applies(rule, s) and evaluate.may_alert(rule, s)}
+    todo = _todo({rule.rule_id or 0}, open_, named, changed)
+    frames = values(conn, sorted(todo), evaluate.window(rule), now)
+    for sid in sorted(todo):
+        series = cat.get(sid)
+        if series is None:
+            continue
+        s = evaluate.flatline(frames.get(sid, _empty()), rule, series, now)
+        row = open_.get((rule.rule_id or 0, f"series:{sid}"))
+        if alerts.worth_a_look(row, s, now):
+            who = _subject(series, f"{series.name}: {series.quantity_name}: {rule.label_en}")
+            stats.add(rule, alerts.apply(conn, rule, who, s, now, None, notify))
+
+
+_SELECT = """
+  FROM series_latest l JOIN series s USING (series_id) JOIN source so USING (source_id)
+  LEFT JOIN quantity q USING (quantity_id) LEFT JOIN entity e USING (entity_id)
+  LEFT JOIN alert a ON a.series_id = l.series_id AND a.rule_id = %(rule)s AND a.state <> 'closed'
+ WHERE s.backend = 'db'
+   AND (%(any_quantity)s OR q.code = ANY(%(quantities)s))
+   AND (%(any_source)s OR so.name = ANY(%(sources)s))
+   AND (NOT %(official)s OR s.official)
+"""
+_RANGE = (
+    """
+SELECT l.series_id, l.ts, l.value, s.key, s.entity_id, e.name AS place, q.name_en AS quantity_name,
+       coalesce((s.meta->>'valid_min')::float8, q.valid_min) AS lo,
+       coalesce((s.meta->>'valid_max')::float8, q.valid_max) AS hi
+"""
+    + _SELECT
+    + """
+   AND NOT (l.flag = ANY(%(masking)s)) AND l.ts <= %(now)s + interval '1 hour'
+   AND (a.alert_id IS NOT NULL
+        OR (l.ts > %(now)s - %(max_age)s
+            AND (l.value < coalesce((s.meta->>'valid_min')::float8, q.valid_min)
+                 OR l.value > coalesce((s.meta->>'valid_max')::float8, q.valid_max))))
+"""
+)
+_SILENT = "l.ts <= %(now)s - greatest(%(least)s, %(k)s * coalesce(s.period, interval '0'))"
+_STALE = (
+    """
+SELECT l.series_id, l.ts, s.period, s.key, s.entity_id, e.name AS place, q.name_en AS quantity_name,
+       so.name AS source, a.alert_id
+"""
+    + _SELECT
+    + f" AND (a.alert_id IS NOT NULL OR ({_SILENT} AND l.ts > %(now)s - %(forget)s))"
+)
+_STALE_SHARE = (
+    f"SELECT so.name, count(*) FILTER (WHERE l.ts > %(now)s - %(forget)s), "
+    f"count(*) FILTER (WHERE {_SILENT} AND l.ts > %(now)s - %(forget)s)" + _SELECT + " GROUP BY 1"
+)
+
+
+def _args(rule: Rule, now: pd.Timestamp) -> dict[str, Any]:
+    return {
+        "rule": rule.rule_id,
+        "now": now.to_pydatetime(),
+        "any_quantity": "*" in rule.quantities,
+        "quantities": list(rule.quantities),
+        "any_source": not rule.sources,
+        "sources": list(rule.sources),
+        "official": rule.official_only,
+        "max_age": rule.max_age,
+        "masking": list(flags.MASKING),
+    }
+
+
+def _range(conn: Conn, rule: Rule, now: pd.Timestamp, stats: Stats, notify: bool) -> None:
+    open_ = alerts.open_alerts(conn, [rule])
+    with conn.cursor(row_factory=dict_row) as cur:
+        rows = cur.execute(_RANGE, _args(rule, now)).fetchall()
+    seen = set()
+    for r in rows:
+        subject = f"series:{r['series_id']}"
+        seen.add(subject)
+        ts = pd.Timestamp(r["ts"]).tz_convert("UTC")
+        s = evaluate.out_of_range(ts, r["value"], r["lo"], r["hi"], rule)
+        row = open_.get((rule.rule_id or 0, subject))
+        if alerts.worth_a_look(row, s, now):
+            title = f"{r['place'] or r['key']}: {r['quantity_name']}: {rule.label_en}"
+            text = f"{r['value']:g} is outside {r['lo']:g} to {r['hi']:g}." if None not in (r["lo"], r["hi"]) else ""
+            who = Subject(subject, title, text, r["series_id"], r["entity_id"])
+            stats.add(rule, alerts.apply(conn, rule, who, s, now, None, notify))
+    for (_, subject), row in open_.items():  # the newest value is masked, or gone: it ends for want of values
+        if subject not in seen:
+            s = Samples(fresh_for=pd.Timedelta(rule.max_age or 0))
+            if alerts.worth_a_look(row, s, now):
+                stats.add(rule, alerts.apply(conn, rule, Subject(subject, ""), s, now, None, notify))
+
+
+def _stale(conn: Conn, rule: Rule, now: pd.Timestamp, stats: Stats, notify: bool) -> None:
+    assert rule.max_age is not None and rule.value is not None
+    args = {**_args(rule, now), "least": rule.max_age, "k": rule.value, "forget": evaluate.FORGET.to_pytimedelta()}
+    open_ = alerts.open_alerts(conn, [rule])
+    with conn.cursor(row_factory=dict_row) as cur:
+        rows = cur.execute(_STALE, args).fetchall()
+    share = {name: (live, silent) for name, live, silent in conn.execute(_STALE_SHARE, args)}
+    whole = {name for name, (live, silent) in share.items() if silent >= max(SOURCE_LEAST, SOURCE_SHARE * live)}
+    for name in sorted(set(share) | {s.split(":", 1)[1] for (_, s) in open_ if s.startswith("source:")}):
+        subject = f"source:{name}"
+        live, silent = share.get(name, (0, 0))
+        s = Samples()
+        if name in whole:
+            # it became "the source" when the silent series became this many: the time of that one
+            need = int(max(SOURCE_LEAST, -(-SOURCE_SHARE * live // 1)))
+            limits = sorted(
+                pd.Timestamp(r["ts"]).tz_convert("UTC") + evaluate.stale_limit(rule, r["period"])
+                for r in rows
+                if r["source"] == name and now - pd.Timestamp(r["ts"]).tz_convert("UTC") <= evaluate.FORGET
+            )
+            at = limits[min(need, len(limits)) - 1] if limits else now
+            s.add(min(at, now), float(silent), True, False)
+            s.add(now, float(silent), True, False)
+        else:
+            s.add(now, float(silent), False, True)
+        row = open_.get((rule.rule_id or 0, subject))
+        if alerts.worth_a_look(row, s, now):
+            who = Subject(subject, f"{name}: {silent} of {live} series without new values",
+                          "So many at once: the source or its collection, not the sensors.")  # fmt: skip
+            stats.add(rule, alerts.apply(conn, rule, who, s, now, None, notify))
+    for r in rows:
+        if r["source"] in whole and r["alert_id"] is None:
+            stats.n["stale_under_source"] += 1
+            continue
+        subject = f"series:{r['series_id']}"
+        ts = pd.Timestamp(r["ts"]).tz_convert("UTC")
+        s = evaluate.stale(ts, evaluate.stale_limit(rule, r["period"]), now)
+        row = open_.get((rule.rule_id or 0, subject))
+        if alerts.worth_a_look(row, s, now):
+            title = f"{r['place'] or r['key']}: {r['quantity_name'] or 'series'}: {rule.label_en}"
+            who = Subject(subject, title, f"Newest value: {ts:%Y-%m-%d %H:%M} UTC.", r["series_id"], r["entity_id"])
+            stats.add(rule, alerts.apply(conn, rule, who, s, now, None, notify))
+
+
+# ------------------------------------------------------------------ the service
+def run(poll_s: float = POLL_S, passes: int | None = None) -> None:
+    """Pass after pass: after every notice of the loader, and at least every ``poll_s`` seconds.
+
+    Two connections of its own, outside the pool: one waits for the notices. When the database is
+    away it tries again; the first pass after that judges everything.
+    """
+    url = get_settings().database_url
+    if not url:
+        raise RuntimeError("SOCA_FM_DATABASE_URL is not set (configs/secrets.env): no database to talk to.")
+    done = 0
+    while passes is None or done < passes:
+        try:
+            with (
+                psycopg.connect(url, autocommit=True, connect_timeout=10, application_name="soca_fm.rules") as conn,
+                psycopg.connect(url, autocommit=True, connect_timeout=10, application_name="soca_fm.rules") as ear,
+            ):
+                ear.execute(f"LISTEN {CHANNEL}")
+                since = None
+                while passes is None or done < passes:
+                    t0 = time.monotonic()
+                    stats = run_pass(conn, since=since)
+                    since = stats.started - OVERLAP
+                    done += 1
+                    shown = {k: v for k, v in stats.n.items() if ":" not in k}
+                    log.log(logging.INFO if stats.n["opened"] or stats.n["closed"] else logging.DEBUG,
+                            "pass in %.1f s: %s", time.monotonic() - t0, shown)  # fmt: skip
+                    if passes is not None and done >= passes:
+                        break
+                    if any(True for _ in ear.notifies(timeout=poll_s, stop_after=1)):
+                        time.sleep(SETTLE_S)
+                        for _ in ear.notifies(timeout=0.1):
+                            pass
+        except psycopg.OperationalError as exc:
+            log.warning("the database does not answer (%s); trying again in 10 s", type(exc).__name__)
+            time.sleep(10)
