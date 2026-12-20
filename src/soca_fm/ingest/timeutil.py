@@ -1,4 +1,4 @@
-"""Time conversions of all connectors: the only place that names a time zone (plan 09, D-004, D-027).
+"""Time conversions of all connectors: the only place that names a time zone (plan 09, D-004, D-029).
 
 Every stored instant is UTC with a time zone. Providers send local wall-clock time, fixed CET,
 naive UTC or calendar days; each connector says which, in one call::

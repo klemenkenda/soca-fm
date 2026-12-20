@@ -18,7 +18,7 @@ of the older connectors. The fixed fields:
 
 Everything else a connector wants to keep goes into ``extra`` and is written beside the fixed
 fields. During the change-over ``aliases`` repeats a fixed field under the name older readers
-expect (``{"station": "station_id", "freq": "period"}``); see D-027.
+expect (``{"station": "station_id", "freq": "period"}``); see D-029.
 """
 
 from __future__ import annotations

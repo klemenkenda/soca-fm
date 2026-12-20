@@ -4,6 +4,35 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 04, the database
+
+Live collection ran throughout. No poller was restarted and no machine rebooted.
+
+### In the repository (branch `plan-04-database`)
+
+- `migrations/`: Alembic with seven revisions in plain SQL (registry, observations, forecasts, events, rules and alerts, scenarios with jobs and users, grants). The schema was reviewed against plans 05–14 first (D-028).
+- `src/soca_fm/store/`: `db` (pool, COPY, frames), `jobs` (the queue), `queries/`, `grants`, `admin` (passwords, container, roles and databases, check).
+- `deploy/compose.dev.yml` and `deploy/compose.sentinel.yml`.
+- The scheduler asks the database once a minute (`supervisor.check_database`); the `backup` job dumps it every night and sends one dump a week to atena.
+- CI: a fourth job, `database`, with PostgreSQL as a service container. Extra `db` in `pyproject.toml`.
+- Tests: `tests/test_schema.py`, `tests/test_store.py`, two more in `tests/test_jobs.py`.
+
+### On sentinel, 05:40 to 07:15
+
+- Image `timescale/timescaledb-ha:pg17` pulled (PostgreSQL 17.12, TimescaleDB 2.32.3, PostGIS 3.7.0). Over ssh this needed a Docker configuration folder of its own, `soca-fm-scratch\docker-anon` (DEPLOYMENT.md §3.8).
+- Trial of the data folder on E: against a Docker volume, in throw-away containers: 21 against 1,626 transactions per second (D-027). The trial containers, their volume and the folder `E:\soca-fm-db-trial` were removed.
+- Packages added to the live environment: `psycopg`, `psycopg-binary`, `psycopg-pool`, `alembic`, `sqlalchemy`, `mako`. Nothing that was installed changed version.
+- `configs\secrets.env`: seven lines added (`SOCA_FM_DB_ADMIN_PASSWORD`, the three database addresses, `SOCA_FM_TEST_DATABASE_URL`, `SOCA_FM_DB_PROFILE`, `SOCA_FM_PG_DUMP`). The passwords were made up on the machine and never shown.
+- Container `soca-fm-twin-db-1` started: port 5432 on 127.0.0.1 only, volume `soca-fm-twin_pgdata`. Roles `twin_owner`, `twin_app`, `twin_ro`; databases `twin` (schema at revision 0007, empty) and `twin_test`.
+- From a separate worktree (`D:\Users\Klemen\soca-fm-plan04`): the 19 database tests passed; the scheduler's check reported the stopped container after three checks; the container was stopped, started and restarted (down for under a minute in all).
+- Restore rehearsed: 2 million made-up rows dumped in 5.4 s, restored into a new database in 7.9 s, identical; the rows and the rehearsal database were removed again.
+- First dump: `E:\Backup\soca-fm\db\twin-2026-12-20.dump`.
+
+### Left open
+
+- **After a reboot the database stays down until Docker Desktop is started in the owner's session** (D-027). The reboot test of the phase 1 gate will show it.
+- Whether the antivirus scans Docker's disk image was not checked.
+
 ## 2026-12-20: Plan 03 step 6 finished (in effect after the next deployment)
 
 - Until then visitors without the operators' token could read log lines, process numbers and error texts in the download plan of `/api/status` and `/api/progress`, and everything in `/api/jobs` and `/api/alerts`. Now: the plan without those, the number and worst level of alerts, and only whether the scheduler is alive (atena's watchdog needs that).

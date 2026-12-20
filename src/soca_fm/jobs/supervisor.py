@@ -31,6 +31,7 @@ SITE = C.setting("SOCA_FM_SITE_URL").rstrip("/")     # the public site; empty: n
 CLOCK_URLS = ("https://www.cloudflare.com", "https://www.google.com", "https://www.arnes.si")
 CLOCK_EVERY_S = 3600
 CLOCK_WARN_S, CLOCK_CRIT_S = 30, 120
+DB_EVERY_S, DB_FAILS = 60, 3          # the database is asked once a minute; three silent minutes are a problem
 log = logging.getLogger("soca_fm.jobs")
 
 
@@ -62,6 +63,23 @@ def clock_problem(offset: float | None) -> dict[str, dict]:
                       "title": f"The clock is {abs(offset):.0f} s {'ahead' if offset > 0 else 'behind'}",
                       "text": "Readings stamped with the time of this machine are off by as much. "
                               "The clock is not corrected from here."}}
+
+
+def database_problem(url: str, timeout: int = 5) -> str | None:
+    """None if the database answers ``SELECT 1``, else why not (without addresses or names)."""
+    try:
+        import psycopg                           # only the machine with a database has it
+    except ImportError:
+        return "the psycopg package is not installed"
+    try:
+        with psycopg.connect(url, connect_timeout=timeout) as conn:
+            conn.execute("SELECT 1")
+        return None
+    except (psycopg.Error, OSError) as e:
+        text = str(e).lower()
+        why = ("refused" if "refused" in text else "timed out" if "timeout" in text or "timed out" in text
+               else "not allowed in" if "authentication" in text or "password" in text else "")
+        return f"{type(e).__name__}{': ' + why if why else ''}"
 
 
 def next_due(s: Service, j: dict, now: float) -> float:
@@ -135,6 +153,7 @@ class Supervisor:
         self.peer: dict = old.get("peer") or {}
         self.peer_at = self.web_at = 0.0
         self.web_fails, self.free_gb = 0, None
+        self.db_at, self.db_fails, self.db_why = 0.0, 0, None
         self.clock_at, self.clock = 0.0, None
         self.boot = C.booted()
         if old.get("boot") and self.boot - old["boot"] > 300:
@@ -360,6 +379,7 @@ class Supervisor:
         out.update(clock_problem(self.clock))
         if self.role == "sentinel":
             out.update(self.check_web(now))
+            out.update(self.check_database(now))
             out.update(self.check_atena(now))
         else:
             if now - self.peer_at > 120:
@@ -384,6 +404,19 @@ class Supervisor:
             return {}
         return {"web": {"level": "critical", "title": "The web site does not answer",
                         "text": f"{self.web_fails} failed checks in a row; it is restarted after every 10."}}
+
+    def check_database(self, now: float) -> dict:
+        url = C.setting("SOCA_FM_DATABASE_URL")
+        if not url:                              # this installation has no database
+            return {}
+        if now - self.db_at > DB_EVERY_S:
+            self.db_at, self.db_why = now, database_problem(url)
+            self.db_fails = self.db_fails + 1 if self.db_why else 0
+        if self.db_fails < DB_FAILS:
+            return {}
+        return {"database": {"level": "critical", "title": "The database does not answer",
+                             "text": f"{self.db_fails} failed checks in a row ({self.db_why}). Collection goes on; "
+                                     "nothing is loaded into the store meanwhile."}}
 
     def check_atena(self, now: float) -> dict:
         b = C.read_json(C.JOBS / "backup.json")

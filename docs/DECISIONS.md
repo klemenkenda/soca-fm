@@ -317,7 +317,48 @@ None of these blocks research use, but each must be settled before the corpus, o
 
 **Open.** The meaning of the counter status code. The ARSO code of four groundwater wells, which keep `amp-<name>` ids. Licences: goriva.si, the PIC/DRSC/DARS feeds, Bicikelj and LPT state none, so ask before redistributing.
 
-## D-027: The connector contract (2026-12-20)
+## D-027: The database runs in Docker on sentinel, its data in a Docker volume (2026-12-20)
+
+**Context.** Plan 04 asked for PostgreSQL as a native Windows service on sentinel, because Docker Desktop stops when nobody is logged in. The owner decided on 2026-12-20 to run it in Docker for now, with the data on E: (the large RAID disk), and to choose the production host later (PLAN.md O-2).
+
+**Measured on sentinel** with the image `timescale/timescaledb-ha:pg17` and `pgbench` (scale 30, 4 clients, 20 s), same settings both times:
+
+| Data folder | First start | Filling the tables | Transactions per second | After `docker restart` |
+|---|---|---|---|---|
+| A folder on E:, mounted into the container | 65 s | 128 s | 21 | crash recovery: the shutdown had not finished in time |
+| A Docker volume (inside Docker's own disk image, on C:) | 6 s | 6 s | 1,626 | clean |
+
+A Windows folder reaches a Linux container through a file-sharing layer; PostgreSQL's many small synchronous writes are what it is worst at.
+
+**Decision.**
+- The data lives in the Docker volume `soca-fm-twin_pgdata`. The dumps go to E: (`E:\Backup\soca-fm\db\`), with one a week on atena. "Data on E:" holds for the copies, not for the live files.
+- One compose file for every machine (`deploy/compose.dev.yml`), with a file of settings per machine on top (`deploy/compose.sentinel.yml`). The port is bound to `127.0.0.1`.
+- Docker's disk image was not moved to E:. That would put every container of the machine on the slow disk, and it is a setting of the machine, not of this project.
+
+**Consequences.**
+- **The database does not come back after a reboot until Docker Desktop is started in the owner's session.** Collection does not depend on it (PLAN.md §2), and the scheduler raises a `database` alert. The reboot test of the phase 1 gate will show this. The ways out are the native service described in plan 04 or the Linux host of plan 18.
+- Starting Docker Desktop also starts six containers of other projects that are set to restart always; they open ports to the network (see the change log of 2026-12-20).
+- The volume shares C: with Windows (about 1,000 GB free on 2026-12-20). The store is expected to need 15 to 60 GB; plan 06 watches it during the backfill.
+- Moving later is a dump and a restore: rehearsed at 2 million rows in 5.4 s and 7.9 s.
+
+## D-028: Schema review before the first migration (2026-12-20)
+
+**Context.** Plan 04 gives the schema in full and asks for one review against plans 05–14 before it is first applied, because changing it later is the expensive part.
+
+**Decision.** The schema went in as designed where it is expensive to change: the keys and types of `obs` and `forecast_value`, integer series ids, the registry's identity columns. Fifteen smaller points were changed; the table is in [plan/04](../plan/04-database.md) under "Schema review". The ones that would have caused wrong data rather than slow queries:
+
+- `forecast_run` is unique on model, issue time and scenario run **with NULLs counted as equal**; otherwise two live runs of one model and issue time could both exist.
+- `event.ext_id` is required, so that a second import of a file can never add rows.
+- `relation` has an access class, so that assumed supply and dependency links can be kept internal (plan 12).
+- A notification row is unique per alert, change, channel and recipient (reminders excepted), so that two evaluators cannot send twice (plan 11).
+
+**Rules that follow for later plans.**
+- The migrations are the truth; the DDL in plan 04 is the first design.
+- No revision names a schema for a table, and extensions are created in `public`: the same revisions build a throw-away schema with `alembic -x schema=NAME upgrade head`. Tests use this now; rule replays and forecast back-tests will.
+- A revision that creates a table ends with `grants.apply(op.get_bind())`. A table that the read-only role must not see is added to `PRIVATE` in `store/grants.py`. `tests/test_schema.py` lists the tables and fails for one without rights.
+- Statements that need TimescaleDB carry the comment `-- timescale`. The fallback to plain partitions is described in plan 04 and not built.
+
+## D-029: The connector contract (2026-12-20)
 
 **Context.** Plan 09: fifty connectors, each with its own arguments, chunk rules, retry loop, time conversion and metadata names (CURRENT_ARCHITECTURE §8). The plan left some choices open; they are settled here.
 

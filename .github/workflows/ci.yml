@@ -28,16 +28,56 @@ jobs:
       - name: Install
         run: |
           uv venv --python 3.12
-          uv pip install -e ".[dev,parquet,dashboard]"
+          uv pip install -e ".[dev,parquet,dashboard,db]"
       - name: Lint
         run: |
-          uv run --no-sync ruff check src tests scripts
-          uv run --no-sync ruff format --check src/soca_fm/config.py tests/test_repo_rules.py \
+          uv run --no-sync ruff check src tests scripts migrations
+          uv run --no-sync ruff format --check src/soca_fm/config.py src/soca_fm/store migrations tests/test_repo_rules.py \
             src/soca_fm/ingest/chunks.py src/soca_fm/ingest/contract.py src/soca_fm/ingest/http.py src/soca_fm/ingest/meta.py src/soca_fm/ingest/poller.py src/soca_fm/ingest/textutil.py src/soca_fm/ingest/timeutil.py
       - name: Types (new packages)
         run: uv run --no-sync mypy
       - name: Tests
         run: uv run --no-sync pytest -q --cov=soca_fm --cov-report=term
+
+  database:                                     # the schema and the access layer against a real PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      db:
+        image: timescale/timescaledb-ha:pg17    # the image of deploy/compose.dev.yml: TimescaleDB and PostGIS
+        env:
+          POSTGRES_PASSWORD: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 30
+    env:                                        # a throw-away server: these are not secrets
+      SOCA_FM_DATABASE_ADMIN_URL: postgresql://postgres:ci@127.0.0.1:5432/postgres
+      SOCA_FM_DATABASE_OWNER_URL: postgresql://twin_owner:ci@127.0.0.1:5432/twin
+      SOCA_FM_DATABASE_URL: postgresql://twin_app:ci@127.0.0.1:5432/twin
+      SOCA_FM_DATABASE_RO_URL: postgresql://twin_ro:ci@127.0.0.1:5432/twin
+      SOCA_FM_TEST_DATABASE_URL: postgresql://twin_owner:ci@127.0.0.1:5432/twin_test
+      SOCA_FM_REQUIRE_DATABASE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
+      - name: Install
+        run: |
+          uv venv --python 3.12
+          uv pip install -e ".[dev,parquet,db]"
+      - name: Roles, databases, extensions
+        run: uv run --no-sync python -m soca_fm.store.admin bootstrap
+      - name: Migrations up, down and up again
+        run: |
+          uv run --no-sync alembic upgrade head
+          uv run --no-sync alembic downgrade base
+          uv run --no-sync alembic upgrade head
+          uv run --no-sync python -m soca_fm.store.admin check
+      - name: Tests
+        run: uv run --no-sync pytest -q -rs tests/test_schema.py tests/test_store.py
 
   secrets:
     runs-on: ubuntu-latest

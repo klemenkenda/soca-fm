@@ -4,6 +4,14 @@
 
 **Suggested model:** Sonnet for the migrations, the access layer and the tests (the DDL below is given in full). Opus for the installation and tuning on sentinel and for the backup and restore rehearsal. Have Fable or Opus review the schema once more against plans 05–14 before the first migration is applied to the real database: changing it later is the expensive part.
 
+## State (2026-12-20)
+
+Done, with one check left for the phase 1 gate (the reboot). What differs from the text below:
+
+- **Where it runs.** In Docker on sentinel, not as a Windows service (owner's decision, PLAN.md O-2). The data is in a Docker volume, not in a folder on E: a folder on E: was measured about 80 times slower (D-027). The dumps go to E:.
+- **The schema** was reviewed against plans 05–14 before the first migration; the changes are in D-028 and in the section "Schema review" below. **The migrations in `migrations/versions/` are the truth**; the DDL in this file is the design as first written.
+- **How to operate it** is in DEPLOYMENT.md §3.8.
+
 ## Goal
 
 A running, backed-up database with the full schema under migrations, a Python access layer and a test fixture. No data yet (plans 05 and 06 load it).
@@ -16,7 +24,9 @@ A running, backed-up database with the full schema under migrations, a Python ac
 
 ## Installation on sentinel (interim host)
 
-Docker Desktop and WSL stop when nobody is logged in, so the database runs as a **native Windows service**.
+**As built (2026-12-20):** one container from `deploy/compose.dev.yml` with `deploy/compose.sentinel.yml` on top, started with `python -m soca_fm.store.admin compose up -d`: image `timescale/timescaledb-ha:pg17` (PostgreSQL 17.12, TimescaleDB 2.32.3, PostGIS 3.7.0; pgRouting is in the image for plan 12), port 5432 on `127.0.0.1` only, data in the Docker volume `soca-fm-twin_pgdata`, restart policy `unless-stopped`. Settings as in step 3, except `effective_cache_size = 64GB` (Docker's Linux machine has half of the memory) and `max_worker_processes = 32`. Roles, databases and passwords as in steps 4 and 5, made by `python -m soca_fm.store.admin secrets` and `… bootstrap`. Steps 1 and 2 below (the native service) were not carried out and stay here as the way back if Docker proves unfit.
+
+*As first planned:* Docker Desktop and WSL stop when nobody is logged in, so the database runs as a **native Windows service**.
 
 1. Install PostgreSQL 17 (EDB installer) with data directory `D:\pgdata\17` (SSD, 660 GB free), service account default, port 5432, **listen on `localhost` only**.
 2. PostGIS through StackBuilder. TimescaleDB from its Windows release zip matching the PostgreSQL major version (run its `setup.exe`, which edits `shared_preload_libraries`).
@@ -296,11 +306,37 @@ CREATE TABLE dashboard (dashboard_id integer GENERATED ALWAYS AS IDENTITY PRIMAR
 
 Grants: `twin_app` gets `SELECT, INSERT, UPDATE, DELETE` on all tables; `twin_ro` gets `SELECT` on everything except `app_user`, `api_token`, `audit_log`, `subscription`, `notification`.
 
+### Schema review (2026-12-20, before the first migration)
+
+Read against plans 05–14. What was changed, and why (D-028):
+
+| Change | Because |
+|---|---|
+| `forecast_run`: `UNIQUE NULLS NOT DISTINCT (model_id, issue_time, scenario_run_id)`; a foreign key to `scenario_run` (`ON DELETE CASCADE`) | With plain `UNIQUE`, two runs outside a scenario (`NULL`) never collide, so "idempotent on model and issue time" (plan 13) would not hold |
+| `relation.access_class` added | Plan 12 writes `supplies` and `depends_on` as `internal`; there was no column for it |
+| `event.ext_id NOT NULL` | `UNIQUE (source_id, ext_id)` is what makes a second import change nothing; a `NULL` id would slip through it (plan 10 already asks for a hash where the provider has no id) |
+| `obs`, `forecast_value`: `create_default_indexes => false` | TimescaleDB would add an index on time alone to tables of 400 M rows that nothing reads by time alone |
+| `forecast_value.q`: `CHECK (q = -1 OR q BETWEEN 1 AND 999)` | One spelling of quantiles (× 1000) for every writer |
+| `series` fill factor 85, `series_latest` fill factor 70 | The loader rewrites `last_ts`, `n_obs` and the latest value at every poll; room on the page keeps these updates off the indexes |
+| `job_claim_ix (queue, priority, job_id)` instead of `(queue, priority, run_after)` | The claim orders by priority and id; the index now gives that order |
+| `notification`: unique on `(alert_id, what, channel, recipient)` except reminders | "Once per transition and recipient" (plan 11) guarded by the database, as `alert_one_open` guards alerts |
+| `CHECK`s on `series.time_label`, `series.time_source`, `event.geom_quality`, `alert.class`, `alert.level`, `scenario.access_class`, `dashboard.access_class`, `scenario_run.status` | The plans fix these word lists; `statistic` and `kind` stay free text because the plans still add to them |
+| Indexes: `entity (parent_id)`, `event (t_start)`, `event (entity_id)`, `alert (opened_at)`, `alert (series_id, opened_at)`, `alert (entity_id, opened_at)`, `ingest_file (source_id, loaded_at)`, `ingest_file (loaded_at)`, `scenario_run (scenario_id)`, `api_token (user_id)`, `audit_log (at)`, `job (locked_at)` while running | Queries named in plans 08, 10, 11, 12 and the queue's `reap_stale` |
+| Flag 9 `other`: no `obs_flag_text` table | Plan 06 only counts unknown flag texts; the text stays in the bronze file |
+| `flag.masks` is true for `invalid` only | A provider's "suspect" or "provisional" still shows; plan 05 owns the list. Continuous aggregates must repeat it as a literal (plan 06) |
+| `bucket(interval, timestamptz)` exists from revision 0002 | The one place that calls `time_bucket` (see the fallback below) |
+| No table names a schema; extensions are created `WITH SCHEMA public` | The same migrations build a throw-away schema: tests today, rule replays (plan 11) and back-tests (plan 13) later: `alembic -x schema=NAME upgrade head` |
+| Grants are revision 0007, through `store/grants.py` | One list of private tables (`PRIVATE`); later revisions call it again, and a test fails for a table without rights |
+
+Left as designed, after checking: the keys and column types of `obs` and `forecast_value` (the expensive part), 3-month and 1-month chunks (changeable later with `set_chunk_time_interval`; measure rows per chunk after the backfill), 4-byte `series_id`. Tables that later plans add themselves: `forecast_score` (13), `hazard_zone`, `building`, `pop_grid`, `road_edge`, `unit_cost` (12), sessions and grants per institution (17), dashboard history (15), `metrics` and `deployment` (18). Plan 11 needs a secret per webhook subscription and plan 14 an access class per scenario run: one `ALTER TABLE` each, in their own revisions.
+
 ### Without TimescaleDB (fallback)
 
 `obs` and `forecast_value` become `PARTITION BY RANGE (ts)` with yearly partitions created by a small function called from the loader, plus a BRIN index on `ts`. No compression (expect about 60 GB instead of about 15 GB). Everything else is unchanged because no other code uses TimescaleDB functions directly: put `time_bucket` use behind one SQL function `bucket(interval, timestamptz)` that falls back to `date_bin`.
 
 ## Python access layer (`src/soca_fm/store/`)
+
+*Built as described, plus:* `store/admin.py` (`python -m soca_fm.store.admin secrets | compose … | bootstrap | check`), `store/grants.py`, `store/queries/system.py`. Every function of `store/jobs.py` also takes `conn=` to take part in the caller's transaction.
 
 - Driver: `psycopg[binary,pool]` version 3. New extra in `pyproject.toml`: `db = ["psycopg[binary,pool]>=3.2", "alembic>=1.13", "sqlalchemy>=2"]` (SQLAlchemy only because Alembic needs it).
 - `store/db.py`: `pool()` (a `ConnectionPool` from settings, `min_size=1`, `max_size=10`), `connect()` context manager, `copy_rows(conn, table, columns, rows)` using `cursor.copy`, `fetch_df(sql, params)` returning a DataFrame through `cursor.fetchall` and column names (do not add a pandas-SQLAlchemy dependency for this).
@@ -309,29 +345,35 @@ Grants: `twin_app` gets `SELECT, INSERT, UPDATE, DELETE` on all tables; `twin_ro
 
 ## Tests
 
+*Built as described; the tests are in `tests/test_schema.py` and `tests/test_store.py`. In CI's database job a missing database fails instead of skipping (`SOCA_FM_REQUIRE_DATABASE`).*
+
 - `tests/conftest.py`: fixture `db` that skips when `SOCA_FM_TEST_DATABASE_URL` is unset, otherwise creates a schema with a random name, runs the migrations into it (`SET search_path`), yields a connection and drops the schema. Hypertable creation works inside a non-public schema.
 - `tests/test_schema.py`: migrations apply from empty; downgrade to base and upgrade again; the partial unique index on `alert` rejects a second open alert for the same rule and subject; `job` claim returns each job to exactly one of two concurrent claimers.
 
 ## Backup
 
+*Built as described (`jobs/backup.py`: `database`, `offsite_database`; `pg_dump` runs inside the container, setting `SOCA_FM_PG_DUMP`). Rehearsed on 2026-12-20 with 2 million rows in five chunks: dump 5.4 s (25.6 MB), restore into a new database 7.9 s, counts and sums identical, owner and rights intact. The steps are in DEPLOYMENT.md §3.8. The rehearsal used a database of its own instead of `twin_test`, which the tests use.*
+
 Extend the backup service of plan 01: nightly `pg_dump -Fc -Z 6 twin` to `E:\Backup\soca-fm\db\twin-<date>.dump`, keep 14; weekly copy to atena. Rehearse `pg_restore` into `twin_test` once and time it. (The observations can also be rebuilt from bronze; alerts, scenarios, users and manual registry edits cannot.)
 
 ## Acceptance checks
 
-- [ ] `SELECT extname, extversion FROM pg_extension` lists `timescaledb`, `postgis`, `pg_trgm`.
-- [ ] `alembic upgrade head` on an empty database succeeds; `alembic downgrade base` too.
-- [ ] The service starts after a reboot without a login (covered by plan 01's reboot test if done after; otherwise restart the service and check).
-- [ ] `netstat` shows 5432 bound to 127.0.0.1 only.
-- [ ] CI runs the database tests against the service container.
-- [ ] A dump exists on `E:` and a restore was rehearsed.
-- [ ] Scheduler has a `database` check: a failed `SELECT 1` opens a critical system alert.
+- [x] `SELECT extname, extversion FROM pg_extension` lists `timescaledb`, `postgis`, `pg_trgm`. *(2026-12-20 on sentinel: timescaledb 2.32.3, postgis 3.7.0, pg_trgm 1.6, btree_gist 1.7.)*
+- [x] `alembic upgrade head` on an empty database succeeds; `alembic downgrade base` too. *(2026-12-20: `twin` on sentinel is at revision 0007; up, down and up again run in the tests there (19 passed in 8 s) and in CI.)*
+- [ ] The service starts after a reboot without a login (covered by plan 01's reboot test if done after; otherwise restart the service and check). *(2026-12-20: restarting the container was checked: `docker stop` 0.9 s with a clean shutdown, ready 8 s after `docker start`, same for `docker restart`; restart policy `unless-stopped`. **A reboot without a login is not met and cannot be under Docker Desktop**, which runs in the owner's session and is not set to start by itself; after a reboot the database is down until Docker Desktop is started, and the scheduler's `database` alert says so. This stays with the reboot test of the phase 1 gate; the ways out are the native service above or the Linux host of plan 18.)*
+- [x] `netstat` shows 5432 bound to 127.0.0.1 only. *(2026-12-20: `TCP 127.0.0.1:5432 … LISTENING`, nothing else on 5432.)*
+- [x] CI runs the database tests against the service container. *(Job `database` in `.github/workflows/ci.yml`: bootstrap, migrations up, down and up, `tests/test_schema.py` and `tests/test_store.py` with skipping forbidden.)*
+- [x] A dump exists on `E:` and a restore was rehearsed. *(2026-12-20: `E:\Backup\soca-fm\db\twin-2026-12-20.dump`; rehearsal under "Backup".)*
+- [x] Scheduler has a `database` check: a failed `SELECT 1` opens a critical system alert. *(`supervisor.check_database`: asked once a minute, critical after three failures in a row. Tried on sentinel with the container stopped: "The database does not answer".)*
 
 ## Pitfalls
 
 - Hypertables require the partition column in every unique index: keep `ts` / `valid_ts` in the primary keys as written.
 - Do not add foreign keys from `obs` or `forecast_value` to `series`: they slow bulk loads and are not needed (the loader only writes ids it resolved).
 - `series_id` is a 4-byte integer on purpose (row width); `entity_id` and `event_id` are 8-byte.
-- Windows antivirus scanning `D:\pgdata` cripples PostgreSQL: add an exclusion (ask the owner; it is a machine setting).
+- Windows antivirus scanning `D:\pgdata` cripples PostgreSQL: add an exclusion (ask the owner; it is a machine setting). *(In Docker the data is inside Docker's disk image; whether the antivirus scans that file was not looked at. Check it if the backfill of plan 06 is slower than its first measurement suggests.)*
+- **A Windows folder as the container's data folder is unusable**: about 80 times slower, and a restart ended in crash recovery (D-027). Use the Docker volume.
+- On Windows name the database `127.0.0.1`, not `localhost`: every new connection to `localhost` first waits about two seconds for an address that nobody listens on.
 - Never run migrations as part of application start. They are a deliberate deployment step: `alembic upgrade head` with the owner URL.
 
 ## Out of scope
