@@ -14,9 +14,10 @@ from __future__ import annotations
 
 import logging
 
-import pandas as pd
-
-from .common import RateLimiter, already_done, get_session, jsonstat_frame, save_frame, write_series_meta
+from .chunks import Chunk, run_chunks
+from .common import RateLimiter, get_session, jsonstat_frame, write_series_meta
+from .contract import Alias, Connector, Opt, Options, Product
+from .meta import SeriesMeta
 
 NAME = "eurostat"
 DOMAIN = "socio"
@@ -56,6 +57,13 @@ DEFAULT_DATASETS = {
 }
 log = logging.getLogger(__name__)
 
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[Product("datasets", mode="backfill")],
+    options=[Opt("--since", help="sinceTimePeriod of the API: 2000, 2000-01 or 2000-W01 (the old meaning of --start)")],
+    aliases=[Alias("--datasets", to="only")],      # comma-separated dataset codes
+)
+
 
 def fetch(sess, ds: str, since: str | None) -> dict:
     params = [("geo", g) for g in SI_GEOS]  # unknown geo codes are silently ignored
@@ -66,27 +74,33 @@ def fetch(sess, ds: str, since: str | None) -> dict:
     return r.json()
 
 
-def add_arguments(p):
-    p.add_argument("--datasets", default=",".join(DEFAULT_DATASETS))
-    p.add_argument("--start", default=None, help="sinceTimePeriod, e.g. 2000, 2000-01, 2000-W01")
-    p.add_argument("--force", action="store_true")
+def since_of(opts: Options) -> str | None:
+    """``--since`` as given; else the year of ``--start`` (a year is valid for every frequency)."""
+    return opts.get("since") or (str(opts.start.year) if opts.start else None)
 
 
-def run(args):
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """One file per dataset, named by its code. A dataset on disk is not asked again (``--force`` does)."""
+    return [Chunk(ds, item=ds) for ds in opts.items(DEFAULT_DATASETS)]
+
+
+def run(product: str, opts: Options) -> list[str]:
     sess, lim = get_session(), RateLimiter(1.0)
-    for ds in args.datasets.split(","):
-        ds = ds.strip()
-        if already_done(NAME, ds) and not args.force:
-            continue
+    since = since_of(opts)
+    found: dict[str, tuple] = {}
+
+    def fetch_one(c: Chunk):
         with lim:
-            try:
-                js = fetch(sess, ds, args.start)
-            except Exception as e:  # keep going with other datasets
-                log.error("%s: %s", ds, e)
-                continue
-        df, dims = jsonstat_frame(js, f"eurostat:{ds}")
-        save_frame(df, NAME, ds)
+            js = fetch(sess, c.item, since)
+        df, dims = jsonstat_frame(js, f"eurostat:{c.item}")
+        found[c.name] = (js, dims)
+        return df
+
+    def after(c: Chunk, df):
+        js, dims = found.pop(c.name)
         write_series_meta(NAME, [
-            {"series_id": sid, "domain": DOMAIN, "dataset": ds, "dataset_title": js.get("label"),
-             "region": d.get("geo"), "dims": d}
+            SeriesMeta(sid, domain=DOMAIN,
+                       extra={"dataset": c.item, "dataset_title": js.get("label"), "region": d.get("geo"), "dims": d})
             for sid, d in dims.items()])
+
+    return run_chunks(NAME, plan(product, opts), fetch_one, opts, after=after)
