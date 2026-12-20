@@ -19,6 +19,7 @@ converted without more knowledge. ``ambiguous`` says what to do with it:
 
 A time that is unknown is never replaced by the time of the request.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -28,7 +29,7 @@ import pandas as pd
 
 LOCAL = "Europe/Ljubljana"
 CET = dt.timezone(dt.timedelta(hours=1), "CET")
-UTC = dt.timezone.utc
+UTC = dt.UTC
 
 _AMBIGUOUS = ("NaT", "first", "second")
 

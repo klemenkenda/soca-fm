@@ -32,7 +32,8 @@ jobs:
       - name: Lint
         run: |
           uv run --no-sync ruff check src tests scripts
-          uv run --no-sync ruff format --check src/soca_fm/config.py tests/test_repo_rules.py
+          uv run --no-sync ruff format --check src/soca_fm/config.py tests/test_repo_rules.py \
+            src/soca_fm/ingest/chunks.py src/soca_fm/ingest/contract.py src/soca_fm/ingest/http.py src/soca_fm/ingest/meta.py src/soca_fm/ingest/poller.py src/soca_fm/ingest/textutil.py src/soca_fm/ingest/timeutil.py
       - name: Types (new packages)
         run: uv run --no-sync mypy
       - name: Tests

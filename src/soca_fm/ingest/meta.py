@@ -20,36 +20,104 @@ Everything else a connector wants to keep goes into ``extra`` and is written bes
 fields. During the change-over ``aliases`` repeats a fixed field under the name older readers
 expect (``{"station": "station_id", "freq": "period"}``); see D-027.
 """
+
 from __future__ import annotations
 
 import dataclasses
 import logging
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Any, Iterable
+from typing import Any
 
 log = logging.getLogger("soca_fm.ingest")
 
-FIXED = ("series_id", "station_id", "station_name", "variable", "unit", "period", "statistic", "time_label",
-         "time_source", "lat", "lon", "coord_source")
+FIXED = (
+    "series_id",
+    "station_id",
+    "station_name",
+    "variable",
+    "unit",
+    "period",
+    "statistic",
+    "time_label",
+    "time_source",
+    "lat",
+    "lon",
+    "coord_source",
+)
 TIME_LABELS = ("instant", "period_start", "period_end", "local_day")
 TIME_SOURCES = ("feed", "fetch")
 _PERIOD = re.compile(r"^[1-9]\d* (second|minute|hour|day|week|month|year)s?$")
 # spellings found in the files written so far -> the one spelling (plan 05 step 9)
-_UNITS = {"s": "second", "sec": "second", "min": "minute", "t": "minute", "h": "hour", "d": "day", "w": "week",
-          "m": "month", "mo": "month", "y": "year", "a": "year"}
+_UNITS = {
+    "s": "second",
+    "sec": "second",
+    "min": "minute",
+    "t": "minute",
+    "h": "hour",
+    "d": "day",
+    "w": "week",
+    "m": "month",
+    "mo": "month",
+    "y": "year",
+    "a": "year",
+}
 _ISO = re.compile(r"^P(?:(\d+)([YMWD]))$|^PT(\d+)([HMS])$")
 _ISO_UNITS = {"Y": "year", "M": "month", "W": "week", "D": "day", "H": "hour", "S": "second"}
 
 # Names that the older connectors write at the top level and that mean something to a reader
 # (plan 05 section C lists them as aliases). Other names in a plain dict draw one warning per source.
-KNOWN_LEGACY = frozenset({
-    "source", "domain", "region", "covariate_type", "description", "freq", "name", "station", "site", "site_name",
-    "point_id", "point_name", "zone", "zone_name", "region_name", "label", "sampling_point", "station_code",
-    "station_pk", "meter", "point_key", "pollutant", "param", "band", "timestamp_note", "timestamp_means",
-    "elevation", "alt", "altitude", "approx", "dataset", "table", "table_title", "dims", "product", "kind",
-    "river", "basin", "municipality", "country", "type", "title", "url", "note", "notes", "quality_flags",
-})
+KNOWN_LEGACY = frozenset(
+    {
+        "source",
+        "domain",
+        "region",
+        "covariate_type",
+        "description",
+        "freq",
+        "name",
+        "station",
+        "site",
+        "site_name",
+        "point_id",
+        "point_name",
+        "zone",
+        "zone_name",
+        "region_name",
+        "label",
+        "sampling_point",
+        "station_code",
+        "station_pk",
+        "meter",
+        "point_key",
+        "pollutant",
+        "param",
+        "band",
+        "timestamp_note",
+        "timestamp_means",
+        "elevation",
+        "alt",
+        "altitude",
+        "approx",
+        "dataset",
+        "table",
+        "table_title",
+        "dims",
+        "product",
+        "kind",
+        "river",
+        "basin",
+        "municipality",
+        "country",
+        "type",
+        "title",
+        "url",
+        "note",
+        "notes",
+        "quality_flags",
+    }
+)
 _warned: set[tuple[str, str]] = set()
 
 
@@ -71,8 +139,19 @@ def period(spelling) -> str | None:
     if not m:
         return None
     n, u = int(m.group(1)), m.group(2)
-    unit = {"M": "month", "MS": "month", "ME": "month", "Y": "year", "YS": "year", "A": "year", "T": "minute",
-            "W": "week", "D": "day", "H": "hour", "S": "second"}.get(u) or _UNITS.get(u.lower())
+    unit = {
+        "M": "month",
+        "MS": "month",
+        "ME": "month",
+        "Y": "year",
+        "YS": "year",
+        "A": "year",
+        "T": "minute",
+        "W": "week",
+        "D": "day",
+        "H": "hour",
+        "S": "second",
+    }.get(u) or _UNITS.get(u.lower())
     if unit is None or n < 1:
         return None
     return f"{n} {unit}{'s' if n != 1 else ''}"
@@ -103,7 +182,7 @@ class SeriesMeta:
     coord_source: str | None = None
     domain: str | None = None
     extra: dict[str, Any] = field(default_factory=dict)
-    aliases: dict[str, str] = field(default_factory=dict)     # old name -> fixed field repeated under it
+    aliases: dict[str, str] = field(default_factory=dict)  # old name -> fixed field repeated under it
 
     def __post_init__(self):
         if not isinstance(self.series_id, str) or not self.series_id:
@@ -115,8 +194,10 @@ class SeriesMeta:
         if self.lon is not None and not -180 <= self.lon <= 180:
             raise ValueError(f"{sid}: lon {self.lon} out of range")
         if self.period is not None and not _PERIOD.match(self.period):
-            raise ValueError(f"{sid}: period {self.period!r} is not spelled like '15 minutes' or '1 day' "
-                             f"(meta.period() converts the older spellings)")
+            raise ValueError(
+                f"{sid}: period {self.period!r} is not spelled like '15 minutes' or '1 day' "
+                f"(meta.period() converts the older spellings)"
+            )
         if self.time_label is not None and self.time_label not in TIME_LABELS:
             raise ValueError(f"{sid}: time_label {self.time_label!r} not in {TIME_LABELS}")
         if self.time_source is not None and self.time_source not in TIME_SOURCES:
@@ -150,8 +231,10 @@ class SeriesMeta:
 def validate_record(rec: dict) -> SeriesMeta:
     """A record as written (dict) -> SeriesMeta; raises when the fixed fields are not valid."""
     known = {f.name for f in dataclasses.fields(SeriesMeta)} - {"extra", "aliases"}
-    return SeriesMeta(**{k: v for k, v in rec.items() if k in known},
-                      extra={k: v for k, v in rec.items() if k not in known and k != "source"})
+    return SeriesMeta(
+        **{k: v for k, v in rec.items() if k in known},
+        extra={k: v for k, v in rec.items() if k not in known and k != "source"},
+    )
 
 
 def _coord(x):
@@ -183,8 +266,9 @@ def to_records(source: str, records: Iterable) -> list[dict]:
         unknown = sorted(k for k in r if k not in FIXED and k not in KNOWN_LEGACY)
         if unknown and (source, "names") not in _warned:
             _warned.add((source, "names"))
-            log.warning("[%s] metadata: names outside the fixed set: %s (use SeriesMeta(extra=...))",
-                        source, ", ".join(unknown))
+            log.warning(
+                "[%s] metadata: names outside the fixed set: %s (use SeriesMeta(extra=...))", source, ", ".join(unknown)
+            )
         out.append(r)
     return out
 
@@ -192,4 +276,5 @@ def to_records(source: str, records: Iterable) -> list[dict]:
 def write_series_meta(source: str, records: Iterable):
     """Merge records into raw/<source>/series.jsonl (see ``common.write_series_meta``)."""
     from .common import write_series_meta as _write
+
     return _write(source, records)

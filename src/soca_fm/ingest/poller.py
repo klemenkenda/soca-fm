@@ -29,6 +29,7 @@ What the base owns:
 A feed without a time of its own is declared ``time="fetch"``: its values carry the time of our
 request, and its metadata says ``time_source: "fetch"``.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -41,9 +42,10 @@ import re
 import shutil
 import threading
 import time
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
+from typing import ClassVar
 
 import pandas as pd
 
@@ -57,10 +59,10 @@ _DAY = re.compile(r"^\d{8}$")
 @dataclass(frozen=True)
 class FeedSpec:
     every: dt.timedelta
-    keep: str = "last"            # a value seen twice for one instant: "last" or "first" poll wins
-    time: str = "feed"            # where timestamps come from: "feed" or "fetch" (our clock)
-    raw_every: int = 0            # keep the raw answer of every n-th poll (0: never, 1: always)
-    parsed: bool = True           # False: only the raw answer is kept
+    keep: str = "last"  # a value seen twice for one instant: "last" or "first" poll wins
+    time: str = "feed"  # where timestamps come from: "feed" or "fetch" (our clock)
+    raw_every: int = 0  # keep the raw answer of every n-th poll (0: never, 1: always)
+    parsed: bool = True  # False: only the raw answer is kept
 
     def __post_init__(self):
         if self.keep not in ("last", "first"):
@@ -70,14 +72,16 @@ class FeedSpec:
 
 
 def _read(path: Path) -> pd.DataFrame:
-    return pd.read_parquet(path) if path.suffix == ".parquet" else pd.read_csv(path, parse_dates=["timestamp", "fetched"])
+    return (
+        pd.read_parquet(path) if path.suffix == ".parquet" else pd.read_csv(path, parse_dates=["timestamp", "fetched"])
+    )
 
 
 class Poller:
     source: str = ""
-    feeds: dict[str, FeedSpec] = {}
-    stamp: str = "%H%M%S"         # of a staged poll's file name (the day is its folder)
-    tick: float = 60.0            # longest sleep between two looks at the clock, seconds
+    feeds: ClassVar[dict[str, FeedSpec]] = {}
+    stamp: str = "%H%M%S"  # of a staged poll's file name (the day is its folder)
+    tick: float = 60.0  # longest sleep between two looks at the clock, seconds
 
     # ------------------------------------------------------------------ to be written by the connector
     def fetch(self, feed: str) -> bytes | None:
@@ -127,7 +131,7 @@ class Poller:
             tmp = self.state_path.with_name(f"state.json.{os.getpid()}.{threading.get_ident()}.part")
             tmp.write_text(json.dumps(state, sort_keys=True), encoding="utf-8")
             common._replace(tmp, self.state_path)
-        except OSError as e:          # the state is a convenience: never stop polling for it
+        except OSError as e:  # the state is a convenience: never stop polling for it
             log.warning("[%s] poller state not saved: %s", self.source, e)
 
     # ------------------------------------------------------------------ one poll of one feed
@@ -153,8 +157,11 @@ class Poller:
                 recs.append({**m, "time_source": m.get("time_source") or spec.time})
         if not recs:
             return
-        digest = hashlib.sha256(json.dumps(sorted(recs, key=lambda r: r["series_id"]), sort_keys=True,
-                                           default=str, ensure_ascii=False).encode("utf-8")).hexdigest()
+        digest = hashlib.sha256(
+            json.dumps(
+                sorted(recs, key=lambda r: r["series_id"]), sort_keys=True, default=str, ensure_ascii=False
+            ).encode("utf-8")
+        ).hexdigest()
         if digest == fstate.get("meta") and (common.source_dir(self.source) / "series.jsonl").exists():
             return
         common.write_series_meta(self.source, recs)
@@ -201,7 +208,7 @@ class Poller:
                 continue
             try:
                 stats[feed] = self.poll_feed(feed, state)
-            except Exception as e:          # one broken feed must not stop the others
+            except Exception as e:  # one broken feed must not stop the others
                 log.error("[%s] %s failed: %s: %s", self.source, feed, type(e).__name__, e)
                 stats[feed] = -1
         if stats:
@@ -222,11 +229,11 @@ class Poller:
             for feed in sorted({f.name.rsplit("_", 1)[0] for f in d.glob("*.parquet")}):
                 name = f"{feed}_{day:%Y%m%d}"
                 parts = [_read(f) for f in sorted(d.glob(f"{feed}_*.parquet"))]
-                if common.out_path(self.source, name).exists():    # polls that arrived late (from the backup)
+                if common.out_path(self.source, name).exists():  # polls that arrived late (from the backup)
                     parts.append(_read(common.out_path(self.source, name)))
                 df = pd.concat(parts, ignore_index=True)
                 keep = self.feeds[feed].keep if feed in self.feeds else "last"
-                if "fetched" in df.columns:       # rows of older files without it count as the earliest
+                if "fetched" in df.columns:  # rows of older files without it count as the earliest
                     df = df.sort_values("fetched", kind="stable", na_position="first")
                 df = df.drop_duplicates(["series_id", "timestamp"], keep=keep)
                 common.save_frame(df, self.source, name)
@@ -248,12 +255,16 @@ class Poller:
             t0 = time.time()
             try:
                 self.compact()
-            except Exception as e:           # a merge that fails must not cost a poll
+            except Exception as e:  # a merge that fails must not cost a poll
                 log.error("[%s] merging the polls failed: %s: %s", self.source, type(e).__name__, e)
             stats = self.poll(feeds, state, due_only=not once)
             if stats:
-                log.info("[%s] poll: %s (%.0f s)", self.source, " ".join(f"{k}={v}" for k, v in stats.items()),
-                         time.time() - t0)
+                log.info(
+                    "[%s] poll: %s (%.0f s)",
+                    self.source,
+                    " ".join(f"{k}={v}" for k, v in stats.items()),
+                    time.time() - t0,
+                )
             if once:
                 return stats
             time.sleep(self._pause(feeds, state))

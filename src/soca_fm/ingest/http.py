@@ -7,12 +7,13 @@
 ``fetch`` returns the last response; the caller decides what a 404 means. It raises ``FetchError``
 only when no response came at all. Its messages never contain the query string.
 """
+
 from __future__ import annotations
 
 import logging
 import re
 import time
-from typing import Callable, Iterable
+from collections.abc import Callable, Iterable
 from urllib.parse import urlsplit, urlunsplit
 
 import requests
@@ -30,11 +31,44 @@ RESPONSE_HOOKS: list = []
 # --------------------------------------------------------------------------- redaction
 # Names of query parameters, form fields and JSON keys whose values are never recorded: an exact
 # list (compared without case, "-" and "_") plus anything that says it is a secret.
-SECRET_NAMES = frozenset(n.replace("-", "").replace("_", "").lower() for n in (
-    "token", "securityToken", "access_token", "refresh_token", "id_token", "apikey", "api_key", "key", "x-key",
-    "subscription-key", "password", "passwd", "pwd", "pass", "client_secret", "client_id", "sig", "signature",
-    "X-Amz-Signature", "X-Amz-Credential", "X-Amz-Security-Token", "credential", "credentials", "authorization",
-    "auth", "session", "sessionid", "session_id", "cookie", "username", "user", "login", "email"))
+SECRET_NAMES = frozenset(
+    n.replace("-", "").replace("_", "").lower()
+    for n in (
+        "token",
+        "securityToken",
+        "access_token",
+        "refresh_token",
+        "id_token",
+        "apikey",
+        "api_key",
+        "key",
+        "x-key",
+        "subscription-key",
+        "password",
+        "passwd",
+        "pwd",
+        "pass",
+        "client_secret",
+        "client_id",
+        "sig",
+        "signature",
+        "X-Amz-Signature",
+        "X-Amz-Credential",
+        "X-Amz-Security-Token",
+        "credential",
+        "credentials",
+        "authorization",
+        "auth",
+        "session",
+        "sessionid",
+        "session_id",
+        "cookie",
+        "username",
+        "user",
+        "login",
+        "email",
+    )
+)
 _SECRET_PART = re.compile(r"(?i)(secret|passw|token)")
 
 
@@ -53,9 +87,14 @@ def redact_url(url: str) -> str:
     except ValueError:
         return url
     netloc = p.netloc.rsplit("@", 1)[-1]
-    query = "&".join(
-        (part.split("=", 1)[0] + "=REDACTED") if "=" in part and is_secret_name(part.split("=", 1)[0])
-        else part for part in p.query.split("&")) if p.query else ""
+    query = (
+        "&".join(
+            (part.split("=", 1)[0] + "=REDACTED") if "=" in part and is_secret_name(part.split("=", 1)[0]) else part
+            for part in p.query.split("&")
+        )
+        if p.query
+        else ""
+    )
     return urlunsplit((p.scheme, netloc, p.path, query, ""))
 
 
@@ -104,11 +143,21 @@ class FetchError(RuntimeError):
     """No usable response after all attempts. The message has no query string."""
 
 
-def fetch(session: requests.Session, url: str, *, method: str = "GET", attempts: int = 3,
-          backoff: float | Callable[[int], float] = 20.0, retry_on: Iterable[int] = TRANSIENT,
-          retry_if: Callable[[requests.Response], object] | None = None,
-          quota_wait: Callable[[requests.Response], float | None] | None = None, max_quota_waits: int = 48,
-          limiter=None, sleep: Callable[[float], None] = time.sleep, **kw) -> requests.Response:
+def fetch(
+    session: requests.Session,
+    url: str,
+    *,
+    method: str = "GET",
+    attempts: int = 3,
+    backoff: float | Callable[[int], float] = 20.0,
+    retry_on: Iterable[int] = TRANSIENT,
+    retry_if: Callable[[requests.Response], object] | None = None,
+    quota_wait: Callable[[requests.Response], float | None] | None = None,
+    max_quota_waits: int = 48,
+    limiter=None,
+    sleep: Callable[[float], None] = time.sleep,
+    **kw,
+) -> requests.Response:
     """One request, repeated on transient failures.
 
     ``attempts``   tries in all (on top of the session's own quick retries).
@@ -145,6 +194,7 @@ def fetch(session: requests.Session, url: str, *, method: str = "GET", attempts:
                     return r
                 log.info("%s: quota used up, waiting %.0f min", _where(url), pause / 60)
                 from .common import report_waiting, report_working
+
                 report_waiting("waiting", "quota of the provider used up", pause)
                 sleep(pause)
                 report_working()

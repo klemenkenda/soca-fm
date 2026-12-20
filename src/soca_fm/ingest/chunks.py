@@ -23,14 +23,16 @@ A chunk is *open* while the provider may still add to it or change it. Its name 
 a date that moves: an open chunk is named by its start, and gets its final name when it closes.
 The file it replaces (``Chunk.supersedes``) is removed only after the new one is written.
 """
+
 from __future__ import annotations
 
 import datetime as dt
 import logging
 import os
 import time
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterable
+from typing import Any
 
 import pandas as pd
 
@@ -43,19 +45,19 @@ Namer = Callable[[dt.date, dt.date, bool], str]
 
 @dataclass(frozen=True)
 class Chunk:
-    name: str                               # file name without extension, as given to save_frame
+    name: str  # file name without extension, as given to save_frame
     start: dt.date | None = None
-    end: dt.date | None = None              # inclusive
-    open: bool = False                      # may still change at the provider
-    item: Any = field(default=None, compare=False)        # what the connector needs to fetch it (kind, station, ...)
-    supersedes: tuple[str, ...] = field(default=(), compare=False)   # chunk names (or patterns) it replaces once written
+    end: dt.date | None = None  # inclusive
+    open: bool = False  # may still change at the provider
+    item: Any = field(default=None, compare=False)  # what the connector needs to fetch it (kind, station, ...)
+    supersedes: tuple[str, ...] = field(default=(), compare=False)  # chunk names (or patterns) it replaces once written
 
 
 class StopRun(Exception):
     """Raised by a fetch function to end the run early without counting a failure (quota used up)."""
 
 
-SAVED = object()    # returned by a fetch function that stored the chunk itself
+SAVED = object()  # returned by a fetch function that stored the chunk itself
 
 
 def _open_from(n: int, end: dt.date, today: dt.date, open_last: int) -> int:
@@ -64,22 +66,25 @@ def _open_from(n: int, end: dt.date, today: dt.date, open_last: int) -> int:
     return n - open_last if reaches_now and open_last > 0 else n
 
 
-def _build(windows: list[tuple[dt.date, dt.date]], end: dt.date, name: Namer, open_last: int,
-           today: dt.date | None, item: Any) -> list[Chunk]:
+def _build(
+    windows: list[tuple[dt.date, dt.date]], end: dt.date, name: Namer, open_last: int, today: dt.date | None, item: Any
+) -> list[Chunk]:
     today = today or dt.date.today()
     first_open = _open_from(len(windows), end, today, open_last)
     return [Chunk(name(a, b, i >= first_open), a, b, i >= first_open, item) for i, (a, b) in enumerate(windows)]
 
 
-def plan_years(start: dt.date, end: dt.date, *, name: Namer, open_last: int = 1, today: dt.date | None = None,
-               item: Any = None) -> list[Chunk]:
+def plan_years(
+    start: dt.date, end: dt.date, *, name: Namer, open_last: int = 1, today: dt.date | None = None, item: Any = None
+) -> list[Chunk]:
     """One chunk per calendar year between ``start`` and ``end`` (inclusive, cut at both)."""
     w = [(max(start, dt.date(y, 1, 1)), min(end, dt.date(y, 12, 31))) for y in range(start.year, end.year + 1)]
     return _build(w, end, name, open_last, today, item)
 
 
-def plan_months(start: dt.date, end: dt.date, *, name: Namer, open_last: int = 1, today: dt.date | None = None,
-                item: Any = None) -> list[Chunk]:
+def plan_months(
+    start: dt.date, end: dt.date, *, name: Namer, open_last: int = 1, today: dt.date | None = None, item: Any = None
+) -> list[Chunk]:
     """One chunk per calendar month between ``start`` and ``end`` (inclusive, cut at both)."""
     w, cur = [], dt.date(start.year, start.month, 1)
     while cur <= end:
@@ -89,8 +94,16 @@ def plan_months(start: dt.date, end: dt.date, *, name: Namer, open_last: int = 1
     return _build(w, end, name, open_last, today, item)
 
 
-def plan_days(start: dt.date, end: dt.date, days: int, *, name: Namer, open_last: int = 1,
-              today: dt.date | None = None, item: Any = None) -> list[Chunk]:
+def plan_days(
+    start: dt.date,
+    end: dt.date,
+    days: int,
+    *,
+    name: Namer,
+    open_last: int = 1,
+    today: dt.date | None = None,
+    item: Any = None,
+) -> list[Chunk]:
     """Chunks of ``days`` days counted from ``start``; the last one is cut at ``end``."""
     w, cur = [], start
     while cur <= end:
@@ -100,7 +113,7 @@ def plan_days(start: dt.date, end: dt.date, days: int, *, name: Namer, open_last
     return _build(w, end, name, open_last, today, item)
 
 
-NEVER = dt.timedelta(days=365000)      # refresh_open_after: an open chunk on disk is not fetched again
+NEVER = dt.timedelta(days=365000)  # refresh_open_after: an open chunk on disk is not fetched again
 
 
 class Archive:
@@ -124,7 +137,7 @@ class Archive:
 
     @staticmethod
     def _safe(name: str) -> str:
-        return "".join(c if c.isalnum() or c in "-_.=" else "_" for c in name)     # as common.out_path
+        return "".join(c if c.isalnum() or c in "-_.=" else "_" for c in name)  # as common.out_path
 
     def age(self, name: str) -> dt.timedelta | None:
         t = self.files.get(self._safe(name) + self.suffix)
@@ -143,8 +156,9 @@ class Archive:
         return asked is not None and self.now - asked < recheck_empty_after.total_seconds()
 
 
-def is_done(source: str, chunk: Chunk, *, refresh_open_after: dt.timedelta,
-            recheck_empty_after: dt.timedelta | None = None) -> bool:
+def is_done(
+    source: str, chunk: Chunk, *, refresh_open_after: dt.timedelta, recheck_empty_after: dt.timedelta | None = None
+) -> bool:
     """The rule of this module's text for one chunk."""
     return Archive(source).is_done(chunk, refresh_open_after, recheck_empty_after or refresh_open_after)
 
@@ -156,9 +170,14 @@ def mark_open_empty(source: str, name: str) -> None:
     (d / name).touch()
 
 
-def todo(source: str, chunks: Iterable[Chunk], *, force: bool = False,
-         refresh_open_after: dt.timedelta = dt.timedelta(hours=20),
-         recheck_empty_after: dt.timedelta | None = None) -> list[Chunk]:
+def todo(
+    source: str,
+    chunks: Iterable[Chunk],
+    *,
+    force: bool = False,
+    refresh_open_after: dt.timedelta = dt.timedelta(hours=20),
+    recheck_empty_after: dt.timedelta | None = None,
+) -> list[Chunk]:
     """The chunks that have to be fetched now, in the order given.
 
     ``recheck_empty_after``: an open chunk that had nothing when last asked is asked again after
@@ -175,8 +194,13 @@ def todo(source: str, chunks: Iterable[Chunk], *, force: bool = False,
     return [c for c in chunks if not arch.is_done(c, refresh_open_after, recheck)]
 
 
-def progress(source: str, chunks: Iterable[Chunk], *, refresh_open_after: dt.timedelta = NEVER,
-             recheck_empty_after: dt.timedelta = dt.timedelta(days=30)) -> tuple[int, int, int]:
+def progress(
+    source: str,
+    chunks: Iterable[Chunk],
+    *,
+    refresh_open_after: dt.timedelta = NEVER,
+    recheck_empty_after: dt.timedelta = dt.timedelta(days=30),
+) -> tuple[int, int, int]:
     """(chunks done, chunks planned, open chunks not done): what the dashboard and the scheduler show.
     An open chunk on disk counts as done; one that is not shows as still open, not as missing."""
     chunks = list(chunks)
@@ -205,7 +229,7 @@ def _remove_superseded(source: str, chunk: Chunk) -> None:
             try:
                 p.unlink()
                 log.info("[%s] %s replaced by %s", source, p.name, chunk.name)
-            except OSError as e:      # a reader holds it: it goes at the next run
+            except OSError as e:  # a reader holds it: it goes at the next run
                 log.warning("[%s] %s not removed: %s", source, p.name, e)
 
 
@@ -215,10 +239,17 @@ def remove_replaced(source: str, name: str, *old: str) -> None:
     _remove_superseded(source, Chunk(name, supersedes=tuple(old)))
 
 
-def run_chunks(source: str, chunks: Iterable[Chunk], fetch_one: Callable[[Chunk], Any], opts=None, *,
-               refresh_open_after: dt.timedelta = dt.timedelta(hours=20),
-               recheck_empty_after: dt.timedelta | None = None, mark_empty: bool = True,
-               after: Callable[[Chunk, pd.DataFrame | None], None] | None = None) -> list[str]:
+def run_chunks(
+    source: str,
+    chunks: Iterable[Chunk],
+    fetch_one: Callable[[Chunk], Any],
+    opts=None,
+    *,
+    refresh_open_after: dt.timedelta = dt.timedelta(hours=20),
+    recheck_empty_after: dt.timedelta | None = None,
+    mark_empty: bool = True,
+    after: Callable[[Chunk, pd.DataFrame | None], None] | None = None,
+) -> list[str]:
     """Fetch and store what ``todo`` leaves. Returns the names written (in a dry run: the names it would write).
 
     ``fetch_one(chunk)`` returns a tidy frame (stored under ``chunk.name``), ``None`` or an empty
@@ -230,8 +261,9 @@ def run_chunks(source: str, chunks: Iterable[Chunk], fetch_one: Callable[[Chunk]
     If a chunk failed and nothing at all was written, the run ends with ``RuntimeError`` so the
     scheduler sees a failed run."""
     force = bool(getattr(opts, "force", False))
-    left = todo(source, chunks, force=force, refresh_open_after=refresh_open_after,
-                recheck_empty_after=recheck_empty_after)
+    left = todo(
+        source, chunks, force=force, refresh_open_after=refresh_open_after, recheck_empty_after=recheck_empty_after
+    )
     if getattr(opts, "dry_run", False):
         return [c.name for c in left]
     written, failed = [], 0
@@ -241,7 +273,7 @@ def run_chunks(source: str, chunks: Iterable[Chunk], fetch_one: Callable[[Chunk]
         except StopRun as e:
             log.info("[%s] stopping before %s: %s", source, c.name, e)
             break
-        except Exception as e:          # one chunk must not end the others; the error is counted
+        except Exception as e:  # one chunk must not end the others; the error is counted
             failed += 1
             log.error("[%s] %s failed: %s: %s", source, c.name, type(e).__name__, e)
             continue

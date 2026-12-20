@@ -3,6 +3,7 @@
 Series keys on disk were built with several slightly different slugs. The differences are
 arguments here, so each connector states its rule in one call and no key changes.
 """
+
 from __future__ import annotations
 
 import html
@@ -41,8 +42,7 @@ def slug(s, *, letters: str = "ascii", collapse: bool = True, sep: str = "_") ->
     return re.sub(bad + ("+" if collapse else ""), sep, s).strip(sep)
 
 
-def to_number(x, *, decimal: str = ".", thousands: str | None = None, missing: tuple = ("", "-"),
-              strip: str = ""):
+def to_number(x, *, decimal: str = ".", thousands: str | None = None, missing: tuple = ("", "-"), strip: str = ""):
     """Text -> float, or None when it is not a number.
 
     ``decimal``: "." or ","; with "," a "." is read as a decimal point too unless ``thousands="."``.
