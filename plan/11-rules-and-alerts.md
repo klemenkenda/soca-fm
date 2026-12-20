@@ -1,6 +1,6 @@
 # 11 Rules engine, alerts and data-quality watchdogs
 
-**Phase 2.** Depends on 04–06; forecast rules need 13.
+**Phase 2.** Depends on 04–06; forecast rules need 13; rules on what is unusual need 21.
 
 **Suggested model:** Opus. Alert life cycles, deduplication, hysteresis and replay need careful state reasoning, and a wrong alert sent to people costs trust. Sonnet for the notification channels, the CAP export and the rule-table import. Ask Fable to review the evaluation semantics (part B) once before the first rule goes live for outside recipients.
 
@@ -43,7 +43,7 @@ Levels: `info`, `warning`, `alarm`. The words "critical", "limit" and "alert_sou
    | `gap` | share of missing samples in the last day above `p` | `p` |
    | `neighbour` | deviation from the median of same-quantity stations within `r` km beyond `k` MAD for `n` samples | `r`, `k`, `n`; only temperature, pressure, PM at first |
 
-   Start with `stale`, `range`, `flatline`; add the others after looking at what the first three raise.
+   Start with `stale`, `range`, `flatline`; add the others after looking at what the first three raise. A value that passes all of these and is still not what the series usually shows is the kind `unexpected` of [plan 21](21-anomaly-detection.md): this engine evaluates it, that plan delivers the expected bands.
 4. System rules replace `supervisor.problems()` output: the scheduler keeps computing them (it must work without the database) and **also** writes them into `alert` through one function when the database is reachable. Its own e-mail path stays as the fallback when the database or the rules service is down. Add `loader_lag` and `database` checks.
 
 ## B. Evaluation (`src/soca_fm/rules/engine.py`)
@@ -105,4 +105,4 @@ Levels: `info`, `warning`, `alarm`. The words "critical", "limit" and "alert_sou
 
 ## Out of scope
 
-Forecast-exceedance rules' statistics (plan 13 delivers probabilities; this plan evaluates `kind='forecast_exceedance'` once they exist). A rule editor UI (the CSV is the interface until users ask).
+Forecast-exceedance rules' statistics (plan 13 delivers probabilities; this plan evaluates `kind='forecast_exceedance'` once they exist). Expected bands and the split into suspect and unusual (plan 21 delivers them; this plan evaluates `kind='unexpected'`, and such a verdict never suppresses a hazard alert). A rule editor UI (the CSV is the interface until users ask).

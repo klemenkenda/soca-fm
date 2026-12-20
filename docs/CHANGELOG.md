@@ -9,6 +9,14 @@ Times are local (CET) unless marked UTC.
 - Latency within every budget, also across a poll of `nap`; nobody sees an internal series. Numbers in `plan/08-api.md`; all five checks ticked.
 - The budget for `alerts?state=open` is now a check of plan 11, which builds that endpoint (D-050).
 - On sentinel only reading: HTTP requests to the API and two read-only questions to the database.
+## 2026-12-20: Plan 21 written: anomaly detection (documentation only)
+
+Nothing was changed on the machines and no code was written.
+
+- `plan/21-anomaly-detection.md`: expected bands per series, and the rule kind `unexpected` that plan 11's engine evaluates; a value outside its band is a *suspect* sensor or an *unusual* situation. D-049, a draft.
+- `off_forecast` moved there from plan 13 part F; plans 00, 11, 13 and 19 point to it.
+- `PLAN.md`: component O, the gap it closes, phase 3, and a box in the order of work: 11 is needed by 21, and 21 runs beside 13.
+
 ## 2026-12-20: Plan 12, the spatial units on sentinel (20:55 to 21:01)
 
 With the owner's go, in the live checkout:
@@ -42,6 +50,14 @@ Nothing was changed on sentinel or atena. The pages were looked at on a laptop w
 
 - The old pages are not moved onto `/api/v1`; the old site is retired with plan 15 (D-046). Plan 08 loses steps 11 to 13 and one acceptance check; Caddy stays.
 - Plan 08 records the first latency run on sentinel with the loaded data: every budget held.
+
+## 2026-12-20: Plan 09, second pass over the connectors the audit named (code only; nothing restarted)
+
+- `chunks.run_chunks` can fetch several chunks at a time (`workers=`) and knows the answer `SKIPPED` (not now: nothing stored, nothing marked, no failure).
+- `modis_ornl`, `ecmwf_opendata`, `static_layers` and the bicycle files of `traffic` run through it; `radioaktivnost` lets it mark the empty years.
+- Changed behaviour: a `modis_ornl` point or an `ecmwf_opendata` run with failed requests is still kept as `_partial` and asked again, but now counts as failed, so a run in which nothing complete was written ends non-zero. `static_layers` marks a file the provider does not have (404) as empty and does not ask again; `--force` asks for everything.
+- Metadata: `ecmwf_opendata` writes series records (it wrote none); `traffic` (`pldp`, `bikes`) and `nap` write through `SeriesMeta`, old names kept. For `nap` this takes effect at its next restart; no restart was made for it.
+- What is left is a list of eight cases in `plan/09-connector-contract.md`, part D, for the owner to decide one by one.
 
 ## 2026-12-20: atena on the current code (20:04 to 20:20)
 

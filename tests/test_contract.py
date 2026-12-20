@@ -194,7 +194,7 @@ ALLOWED_WRITES = {
     ("radioaktivnost", "poll_latest", "to_parquet"),
     ("sensor_community", "sensors", "write_text"),
     ("sos112", "run_live", "to_parquet"),
-    ("static_layers", "run", "open:wb"),
+    ("static_layers", "_download", "open:wb"),
     ("sunseed", "run", "to_csv"),
 }
 

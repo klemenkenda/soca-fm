@@ -30,7 +30,7 @@ The research plan of [PROPOSAL.md](../PROPOSAL.md) continues, now fed by the twi
 |---|---|
 | `SocaFMForecaster` implementing plan 13's interface, versioned | A new row in `model`; enabled per target group when it beats the incumbent on the back-test |
 | Model card and data card | The "about the forecasts" page; licence check of the training data |
-| Gap filling and anomaly scores (later) | Data-quality rules of kind `off_forecast` |
+| Gap filling and anomaly scores (later) | The rule kind `unexpected` of [plan 21](21-anomaly-detection.md), with `expect_from = model:<name>` |
 
 ## Steps
 

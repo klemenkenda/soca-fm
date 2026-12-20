@@ -50,6 +50,7 @@ from .xmlsafe import fromstring as xml_fromstring
 from . import timeutil
 from .common import get_session, write_series_meta
 from .contract import Alias, Connector, Options, Product
+from .meta import SeriesMeta
 from .poller import FeedSpec, Poller
 from .traffic_si import NapAuth
 
@@ -343,10 +344,27 @@ class Nap(Poller):
 
     def _meta(self, feed, spec, metas, fstate) -> None:
         """Only series this process has not described yet (a feed has thousands, the same at every poll)."""
-        new = [{**m, "time_source": spec.time} for m in metas or () if m["series_id"] not in self.written]
+        new = [series_meta(m, spec.time) for m in metas or () if m["series_id"] not in self.written]
         if new:
             write_series_meta(NAME, new)      # a file that would not change is not written again
-            self.written.update(m["series_id"] for m in new)
+            self.written.update(m.series_id for m in new)
+
+
+def series_meta(m: dict, time_source: str) -> SeriesMeta:
+    """A record as the parsers build it -> the fixed fields. ``station`` and ``param`` stay under their old
+    names too (readers use them); every other name is kept as it is."""
+    m = dict(m)
+    station, lat, lon = m.pop("station", None), m.pop("lat", None), m.pop("lon", None)
+    fixed = dict(
+        series_id=m.pop("series_id"), domain=m.pop("domain", DOMAIN),
+        station_id=None if station is None else str(station), variable=m.pop("param", None),
+        unit=m.pop("unit", None) or None, time_source=time_source,
+        aliases={"station": "station_id", "param": "variable"}, extra=m)
+    try:
+        return SeriesMeta(lat=lat, lon=lon, **fixed)
+    except (TypeError, ValueError) as e:      # a position the provider got wrong must not fail the poll
+        log.warning("[%s] %s: position left out (%s)", NAME, fixed["series_id"], e)
+        return SeriesMeta(**fixed)
 
 
 def run(product: str, opts: Options) -> list[str] | None:

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import logging
 
+from .chunks import SAVED, Chunk, run_chunks
 from .common import get_session, record_retrieval, source_dir
 from .contract import Alias, Connector, Download, Options, Product
 
@@ -74,46 +75,51 @@ SPEC = Connector(
 )
 
 
-def run(product: str, opts: Options) -> list[str]:
-    """Download the files of the layers that are not on disk. Returns ``<layer>/<file>`` of those
-    written (in a dry run: of those that would be)."""
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """One chunk per file of the layers asked for; a file on disk is not fetched again."""
     layers = opts.items(LAYERS)
     unknown = [x for x in layers if x not in LAYERS]
     if unknown:
         raise SystemExit(f"static: unknown layer {unknown[0]!r} (known: {', '.join(LAYERS)})")
-    sess = get_session()
-    written: list[str] = []
-    failed = 0
+    out = []
     for layer in layers:
-        d = source_dir(NAME) / "files" / layer
         for url in LAYERS[layer]:
-            target = d / url.rsplit("/", 1)[-1]
-            if target.exists() and not opts.force:
-                continue
-            if opts.dry_run:
-                written.append(f"{layer}/{target.name}")
-                continue
-            d.mkdir(parents=True, exist_ok=True)
-            log.info("%s ← %s", target.name, url)
-            try:
-                with sess.get(url, stream=True, timeout=600) as r:
-                    if r.status_code == 404:
-                        log.warning("404 (tile over sea / missing): %s", url)
-                        continue
-                    r.raise_for_status()
-                    tmp = target.with_name(target.name + ".part")
-                    with tmp.open("wb") as f:
-                        for chunk in r.iter_content(1 << 20):
-                            f.write(chunk)
-                    tmp.replace(target)
-                    record_retrieval(NAME, target, chunk=f"files/{layer}/{target.name}")
-            except Exception as e:      # one file must not end the others; the error is counted
-                failed += 1
-                log.error("[%s] %s failed: %s: %s", NAME, target.name, type(e).__name__, e)
-                continue
-            written.append(f"{layer}/{target.name}")
-    if failed and not written:
-        raise RuntimeError(f"[{NAME}] {failed} file(s) failed and nothing was written")
-    if failed:
-        log.warning("[%s] %d file(s) failed, %d written", NAME, failed, len(written))
-    return written
+            file = url.rsplit("/", 1)[-1]
+            out.append(Chunk(f"{layer}__{file}", item=(layer, url), path=f"files/{layer}/{file}"))
+    return out
+
+
+def _download(sess, url: str, target) -> bool:
+    """Store ``url`` as ``target`` (through a ``.part`` file). False: the provider does not have it (404)."""
+    with sess.get(url, stream=True, timeout=600) as r:
+        if r.status_code == 404:
+            log.warning("404 (tile over sea / missing): %s", url)
+            return False
+        r.raise_for_status()
+        tmp = target.with_name(target.name + ".part")
+        with tmp.open("wb") as f:
+            for block in r.iter_content(1 << 20):
+                f.write(block)
+        tmp.replace(target)
+    return True
+
+
+def run(product: str, opts: Options) -> list[str]:
+    """Download the files of the layers that are not on disk. Returns ``<layer>/<file>`` of those
+    written (in a dry run: of those that would be). A file the provider does not have (404: a tile
+    over the sea) is marked empty and not asked again; ``--force`` asks for everything."""
+    chunks = plan(product, opts)
+    sess = None if opts.dry_run else get_session()
+
+    def fetch_one(c: Chunk):
+        layer, url = c.item
+        target = source_dir(NAME) / c.path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        log.info("%s ← %s", target.name, url)
+        if not _download(sess, url, target):
+            return None
+        record_retrieval(NAME, target, chunk=c.path)
+        return SAVED
+
+    written = run_chunks(NAME, chunks, fetch_one, opts)
+    return [name.replace("__", "/", 1) for name in written]
