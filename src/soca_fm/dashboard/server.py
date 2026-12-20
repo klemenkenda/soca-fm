@@ -191,9 +191,12 @@ class Handler(BaseHTTPRequestHandler):
     def _tls(self) -> bool:
         return isinstance(self.connection, ssl.SSLSocket)
 
+    forwarded = False                 # this answer is the API's: its own headers stand
+
     def end_headers(self):              # on every answer, whichever branch wrote it
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Referrer-Policy", "same-origin")
+        if not self.forwarded:
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "same-origin")
         if self.close_connection:       # tell the visitor, who would else reuse it and fail
             self.send_header("Connection", "close")
         if State.hsts and self._tls():
@@ -251,8 +254,87 @@ class Handler(BaseHTTPRequestHandler):
     def _refused(self):
         self._json({"error": "for operators: send the token, or ask from the operators' network"}, 403)
 
+    # ------------------------------------------------------------------ /api/v1: the API of the digital twin
+    API_PREFIX = "/api/v1"
+    API_BODY_MAX = 1 << 20            # bytes of a request body passed on; the API takes small JSON only
+    HOP = frozenset({"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer",
+                     "transfer-encoding", "upgrade", "content-length", "host"})
+
+    def _is_api(self, path: str) -> bool:
+        return path == self.API_PREFIX or path.startswith(self.API_PREFIX + "/")
+
+    def _forward(self):
+        """Pass the request to the API on this machine (plan 08) and its answer back, unchanged.
+
+        Stands in for the edge (Caddy, plan 18) while this process holds ports 80 and 443. The API
+        listens on the loopback address only and believes ``X-Forwarded-For`` from there, so the
+        visitor's own header of that name is dropped and the true address is written instead.
+        Off (404) unless ``SOCA_FM_API_UPSTREAM`` names the API, e.g. ``127.0.0.1:8001``."""
+        import http.client
+
+        from ..jobs.common import setting
+        upstream = setting("SOCA_FM_API_UPSTREAM")
+        if not upstream:
+            return self._json({"error": "unknown endpoint"}, 404)
+        if "chunked" in self.headers.get("Transfer-Encoding", "").lower():
+            self.close_connection = True
+            return self._json({"error": "send the body with its length"}, 411)
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = -1
+        if not 0 <= length <= self.API_BODY_MAX:
+            self.close_connection = True
+            return self._json({"error": "request body too large"}, 413)
+        body = self.rfile.read(length) if length else None
+        headers = {k: v for k, v in self.headers.items()
+                   if k.lower() not in self.HOP and not k.lower().startswith(("x-forwarded-", "forwarded"))}
+        headers["X-Forwarded-For"] = self.client_address[0]
+        headers["X-Forwarded-Proto"] = "https" if self._tls() else "http"
+        if self.headers.get("Host"):
+            headers["Host"] = self.headers["Host"]
+        host, _, port = upstream.rpartition(":")
+        conn = http.client.HTTPConnection(host or "127.0.0.1", int(port), timeout=65)
+        try:
+            conn.request(self.command, self.path, body=body, headers=headers)
+            answer = conn.getresponse()
+            data = answer.read()
+        except (OSError, http.client.HTTPException, ValueError) as e:
+            log.warning("the API at %s does not answer: %s", upstream, type(e).__name__)
+            return self._json({"error": "the API does not answer"}, 502)
+        finally:
+            conn.close()
+        self.forwarded = True
+        try:
+            self.send_response(answer.status)
+            for k, v in answer.getheaders():      # a list: several Set-Cookie lines stay several
+                if k.lower() not in self.HOP and k.lower() not in ("server", "date"):
+                    self.send_header(k, v)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(data)
+        finally:
+            self.forwarded = False
+
+    def _api_only(self):
+        """PUT, PATCH, DELETE: only the API has such endpoints."""
+        path = self.path.split("?", 1)[0]
+        if self._is_api(path):
+            if not self._to_https(path):
+                self._forward()
+            return
+        self.close_connection = True
+        self._json({"error": "unknown endpoint"}, 404)
+
+    do_PUT = do_PATCH = do_DELETE = _api_only
+
     def do_POST(self):
         path = self.path.split("?", 1)[0]
+        if self._is_api(path):
+            if not self._to_https(path):
+                self._forward()
+            return
         self.close_connection = True          # a body, if any, is not read: the connection cannot be kept
         if self._to_https(path):
             return
@@ -269,6 +351,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self._to_https(path):
                 return
+            if self._is_api(path):
+                return self._forward()
             if path == "/ops-login":          # /ops-login?token=...: leaves the cookie, then shows the jobs
                 if not self.ops():
                     return self._refused()
