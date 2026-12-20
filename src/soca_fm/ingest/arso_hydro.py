@@ -435,6 +435,43 @@ def _stations_offline(kinds: list[str]) -> pd.DataFrame:
     return st[st["kind"].isin(kinds)]
 
 
+def _seen_path():
+    return source_dir(NAME) / "_recent_seen.json"
+
+
+def load_seen() -> dict[str, pd.Timestamp]:
+    """The newest instant stored per hourly series by the recent pages. Absent or damaged: nothing
+    is known, and the next run stores the whole page as the runs before plan 09 did."""
+    import json
+    try:
+        raw = json.loads(_seen_path().read_text(encoding="utf-8"))
+        return {k: pd.Timestamp(v) for k, v in raw.items()} if isinstance(raw, dict) else {}
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError, TypeError) as e:
+        log.warning("%s: the record of stored instants is unreadable (%s): starting without it", NAME, e)
+        return {}
+
+
+def _save_seen(seen: dict) -> None:
+    import json
+    import os
+
+    from .common import _replace
+    path = _seen_path()
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.part")
+    tmp.write_text(json.dumps({k: v.isoformat() for k, v in sorted(seen.items())}), encoding="utf-8")
+    _replace(tmp, path)
+
+
+def only_new(df: pd.DataFrame, seen: dict) -> pd.DataFrame:
+    """The rows of a recent page (30 days, hourly) that are newer than what we stored for their series."""
+    if df.empty or not seen:
+        return df
+    last = df["series_id"].map(seen)
+    return df[last.isna() | (df["timestamp"] > last)]
+
+
 def _chunks(product: str, st: pd.DataFrame, opts: Options) -> list[Chunk]:
     if product == "archive":   # the buoys have no validated archive
         st = st[~st["sifra"].astype(str).isin({b["sifra"] for b in SEA_BUOYS})]
@@ -446,7 +483,8 @@ def _chunks(product: str, st: pd.DataFrame, opts: Options) -> list[Chunk]:
 
 def plan(product: str, opts: Options) -> list[Chunk]:
     """archive: one file per station (``archive_<kind>_<sifra>``), asked once. recent: one file per
-    station and run day (``recent_<kind>_<sifra>_<day>``)."""
+    station and run day (``recent_<kind>_<sifra>_<day>``) with the rows newer than those of the
+    runs before it."""
     return _chunks(product, _stations_offline(opts.get("kinds", "surface,ground").split(",")), opts)
 
 
@@ -487,6 +525,7 @@ def _run(product: str, opts: Options, sess, kinds) -> list[str] | None:
     y0 = (opts.start.year if opts.start else FIRST_YEAR)
     y1 = (opts.end.year if opts.end else opts.today.year)
     fails = [0]
+    seen = load_seen() if product == "recent" else {}
 
     def fetch_one(c: Chunk):
         s = c.item
@@ -502,10 +541,13 @@ def _run(product: str, opts: Options, sess, kinds) -> list[str] | None:
                 raise StopRun(f"{fails[0]} stations failed in a row") from None
             raise
         fails[0] = 0
-        return df
+        return only_new(df, seen) if product == "recent" else df
 
     def after(c: Chunk, df):
         s = c.item
+        if product == "recent":       # after the file is on disk: what it holds need not be stored again
+            seen.update(df.groupby("series_id")["timestamp"].max().to_dict())
+            _save_seen(seen)
         write_series_meta(NAME, [
             SeriesMeta(sid, domain=DOMAIN, station_id=s["sifra"], station_name=_text(s.get("station_name")),
                        lat=to_number(s.get("lat")), lon=to_number(s.get("lon")),
@@ -517,8 +559,9 @@ def _run(product: str, opts: Options, sess, kinds) -> list[str] | None:
                               "freq": "1D" if sid.endswith(":daily") else "1h"})
             for sid in df["series_id"].unique()])
 
-    # archive: a station listed but without archived values at all (e.g. 5400) is marked empty
-    return run_chunks(NAME, todo, fetch_one, opts, mark_empty=(product == "archive"), after=after)
+    # archive: a station listed but without archived values at all (e.g. 5400) is marked empty.
+    # recent: a page with nothing new is marked too, under the name of the day, so it is asked once a day
+    return run_chunks(NAME, todo, fetch_one, opts, after=after)
 
 
 def _text(x):

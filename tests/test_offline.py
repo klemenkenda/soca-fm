@@ -657,3 +657,39 @@ def test_arso_hydro_hourly_groundwater_is_relative_to_the_surface():
     assert ah.UNITS["gw_level_rel_surface_cm"] == "cm"
     assert df["timestamp"].iloc[0] == pd.Timestamp("2026-12-20 09:00", tz="UTC")
     assert ah._var("Nivo [m n.v.]") == "gw_level_m_asl"          # the archive keeps its name
+
+
+def test_arso_hydro_recent_stores_only_new_rows(tmp_path, monkeypatch):
+    """The page holds 30 days; a run stores the rows newer than those of the runs before it."""
+    import contextlib
+    import datetime as dt
+    from soca_fm.ingest import arso_hydro as ah, cli, common
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    monkeypatch.setattr(common, "PROVENANCE_DIR", tmp_path / "_prov")
+    monkeypatch.setattr(ah, "arso_session", lambda **k: None)
+    monkeypatch.setattr(ah, "turn", lambda *a, **k: contextlib.nullcontext())
+    monkeypatch.setattr(ah, "backfill", lambda *a, **k: contextlib.nullcontext())
+    monkeypatch.setattr(ah, "_station_table", lambda *a, **k: pd.DataFrame([{"sifra": "3850", "kind": "surface"}]))
+    sid = "arso:hydro:surface:3850:water_level_cm:hourly"
+    asked = []
+
+    def page(hours):
+        t = pd.date_range("2026-12-18 00:00", periods=hours, freq="h", tz="UTC")
+        return pd.DataFrame({"series_id": sid, "timestamp": t, "value": range(hours)})
+
+    def run(day, hours):
+        monkeypatch.setattr(ah, "fetch_recent", lambda *a: (asked.append(day), page(hours))[1])
+        _, opts = cli.parse_command(ah, ["--mode", "recent"])
+        opts.today = dt.date.fromisoformat(day)
+        return ah.run("recent", opts)
+
+    assert run("2026-12-19", 30) == ["recent_surface_3850_20261219"]
+    assert len(pd.read_parquet(common.out_path("arso_hydro", "recent_surface_3850_20261219"))) == 30
+    assert run("2026-12-20", 54) == ["recent_surface_3850_20261220"]            # 24 hours later: 24 new rows
+    new = pd.read_parquet(common.out_path("arso_hydro", "recent_surface_3850_20261220"))
+    assert len(new) == 24 and new["timestamp"].min() == pd.Timestamp("2026-12-19 06:00", tz="UTC")
+    assert run("2026-12-20", 54) == [] and len(asked) == 2                      # the same day again: not asked
+    assert run("2026-12-21", 54) == [] and len(asked) == 3                      # nothing new: marked, no file
+    assert (tmp_path / "arso_hydro" / "_empty" / "recent_surface_3850_20261221").exists()
+    (tmp_path / "arso_hydro" / "_recent_seen.json").write_text("{broken", encoding="utf-8")
+    assert ah.load_seen() == {}                                                 # damaged: as if new
