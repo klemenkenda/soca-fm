@@ -40,7 +40,10 @@ def test_without_a_run_before_nothing_is_planned(tmp_path, monkeypatch):
 
 def test_open_years(tmp_path, monkeypatch):
     _cache(tmp_path, monkeypatch, [7])
-    opens = lambda today: [c.start.year for c in radioaktivnost.plan("archive", Options(today=today)) if c.open]
+
+    def opens(today):
+        return [c.start.year for c in radioaktivnost.plan("archive", Options(today=today)) if c.open]
+
     assert opens(dt.date(2026, 12, 20)) == [2026]
     assert opens(dt.date(2027, 1, 7)) == [2027, 2026]           # the old year stays open until 8 January
     assert opens(dt.date(2027, 1, 8)) == [2027]
