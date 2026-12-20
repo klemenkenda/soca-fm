@@ -129,3 +129,28 @@ def test_ecmwf_partial_file_goes_when_the_run_is_complete(raw, monkeypatch):
     assert partial.exists() and not common.already_done(E.NAME, "run_2026121900")
     assert E.process_run(day, 0, opts, {"2t"}, [0, 3], None) == "run_2026121900"
     assert common.already_done(E.NAME, "run_2026121900") and not partial.exists()
+
+
+def test_cds_gridded_files_on_disk_count_as_done(raw):
+    """The gridded files lie in files/<product>/ as delivered, not as <name>.parquet: the plan must see
+    them, or the scheduler queues a finished download for ever."""
+    from soca_fm.ingest import chunks
+    command = "copernicus_cds --product efas_forecast --start 2026-08-01 --end 2026-11-30"
+    _, opts = cli.parse_command(C, command.split()[1:])
+    plan = C.plan("efas_forecast", opts)
+    assert plan and all(c.path == f"files/efas_forecast/{c.name}.nc" for c in plan)
+    assert cli.progress_of(command) == (0, len(plan), 0)
+    d = raw / "files" / "efas_forecast"
+    d.mkdir(parents=True)
+    for c in plan[:-1]:
+        (d / f"{c.name}.nc").write_bytes(b"x")
+    assert cli.progress_of(command) == (len(plan) - 1, len(plan), 0)
+    assert [c.name for c in chunks.todo("copernicus_cds", plan)] == [plan[-1].name]
+    (raw / "_empty").mkdir()
+    (raw / "_empty" / plan[-1].name).write_text("", encoding="utf-8")      # nothing at the provider: done as well
+    assert cli.progress_of(command) == (len(plan), len(plan), 0)
+    assert C.plan("cams_eu_forecast", opts)[0].path.endswith(".zip")
+    # a file of that name in the source folder itself is not the chunk
+    (raw / f"{plan[0].name}.nc").write_bytes(b"x")
+    (d / f"{plan[0].name}.nc").unlink()
+    assert cli.progress_of(command)[0] == len(plan) - 1

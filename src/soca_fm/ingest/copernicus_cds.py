@@ -288,7 +288,9 @@ def plan(product: str, opts: Options) -> list[Chunk]:
             a, b = _month_bounds(d.year, d.month)
             jobs.append((f"{d.year}{d.month:02d}", max(start, a), min(end, b),
                          dict(start=start, end=end, year=d.year, month=d.month)))
-    return [Chunk(f"{product}_{tag}", a, b, False, kw) for tag, a, b, kw in jobs]
+    ext = _ext(product)      # the file as delivered is the record: its place tells the plan it is done
+    return [Chunk(f"{product}_{tag}", a, b, False, kw, path=f"files/{product}/{product}_{tag}.{ext}")
+            for tag, a, b, kw in jobs]
 
 
 def _adopted(c: Chunk) -> bool:
@@ -310,7 +312,7 @@ def run(product: str, opts: Options) -> list[str]:
         if mode == "point":
             chunks = [c for c in chunks if not (c.open and _adopted(c))]
         else:      # the files are the record: one on disk is not asked for again
-            chunks = [c for c in chunks if not (fdir / f"{c.name}.{ext}").exists()]
+            chunks = [c for c in chunks if not (source_dir(NAME) / c.path).exists()]
     holder: dict = {}
 
     def cds():

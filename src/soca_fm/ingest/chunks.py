@@ -51,6 +51,9 @@ class Chunk:
     open: bool = False  # may still change at the provider
     item: Any = field(default=None, compare=False)  # what the connector needs to fetch it (kind, station, ...)
     supersedes: tuple[str, ...] = field(default=(), compare=False)  # chunk names (or patterns) it replaces once written
+    # a file the connector stores itself (``SAVED``), relative to the source folder
+    # (``files/efas_forecast/efas_forecast_20261201.nc``): this file, not ``<name>.parquet``, says it is done
+    path: str | None = field(default=None, compare=False)
 
 
 class StopRun(Exception):
@@ -127,6 +130,7 @@ class Archive:
         self.empty = self._listed(root / "_empty")
         self.open_empty = self._listed(root / "_empty_open")
         self.now = time.time()
+        self.root, self.folders = root, {}
 
     @staticmethod
     def _listed(d) -> dict[str, float]:
@@ -146,10 +150,23 @@ class Archive:
     def on_disk(self, name: str) -> bool:
         return self._safe(name) + self.suffix in self.files
 
+    def _own(self, path: str) -> float | None:
+        """Modification time of a file the connector stored itself; one listing per folder."""
+        folder, _, name = path.replace("\\", "/").rpartition("/")
+        if folder not in self.folders:
+            self.folders[folder] = self._listed(self.root / folder) if folder else self.files
+        return self.folders[folder].get(name)
+
     def is_done(self, chunk: Chunk, refresh_open_after: dt.timedelta, recheck_empty_after: dt.timedelta) -> bool:
-        if not chunk.open:
-            return self.on_disk(chunk.name) or chunk.name in self.empty
-        age = self.age(chunk.name)
+        if chunk.path is not None:
+            t = self._own(chunk.path)
+            if not chunk.open:
+                return t is not None or chunk.name in self.empty
+            age = None if t is None else dt.timedelta(seconds=max(0.0, self.now - t))
+        else:
+            if not chunk.open:
+                return self.on_disk(chunk.name) or chunk.name in self.empty
+            age = self.age(chunk.name)
         if age is not None:
             return age < refresh_open_after
         asked = self.open_empty.get(chunk.name)
