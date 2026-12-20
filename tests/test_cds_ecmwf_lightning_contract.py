@@ -1,0 +1,103 @@
+"""Behaviour of the migrated copernicus_cds, ecmwf_opendata and lightning beyond tests/test_contract.py."""
+import datetime as dt
+import os
+import time
+
+import pandas as pd
+import pytest
+
+from soca_fm.ingest import cli, common, copernicus_cds as C, ecmwf_opendata as E, lightning as L
+from soca_fm.ingest.geo import Point
+
+TODAY = dt.date(2026, 12, 20)
+
+
+@pytest.fixture
+def raw(tmp_path, monkeypatch):
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    monkeypatch.setattr(common, "HAS_PARQUET", True)
+    return tmp_path / "copernicus_cds"
+
+
+def _opts(argv):
+    products, opts = cli.parse_command(C, argv)
+    opts.today = TODAY
+    return products, opts
+
+
+def test_cds_open_point_chunk_is_named_by_its_start():
+    products, opts = _opts(["--product", "era5_ts", "--points", "ljubljana,SI041"])
+    assert products == ["era5_ts"]
+    ch = C.plan("era5_ts", opts)
+    assert [(c.name, c.open, c.end) for c in ch] == [
+        ("era5_ts_ljubljana_19400101", True, dt.date(2026, 12, 12)), ("era5_ts_SI041_19400101", True, dt.date(2026, 12, 12))]
+    assert ch[0].supersedes == ("era5_ts_ljubljana_19400101_????????",)
+    _, opts = _opts(["--product", "era5_ts", "--points", "ljubljana", "--end", "2026-12-10"])
+    (c,) = C.plan("era5_ts", opts)
+    assert (c.name, c.open) == ("era5_ts_ljubljana_19400101_20261210", False)
+
+
+def test_cds_gridded_names_and_regions_offline():
+    _, opts = _opts(["--product", "efas_historical", "--start", "2024-03-01", "--end", "2025-02-01"])
+    assert [c.name for c in C.plan("efas_historical", opts)] == ["efas_historical_2024", "efas_historical_2025"]
+    _, opts = _opts(["--product", "cams_eu_forecast", "--start", "2024-01-01", "--end", "2024-01-10"])
+    assert [c.name for c in C.plan("cams_eu_forecast", opts)] == ["cams_eu_forecast_20240101", "cams_eu_forecast_20240109"]
+    assert len(C._point_ids("towns,regions")) == len(set(C._point_ids("towns,regions"))) > 12
+
+
+def test_cds_old_file_is_adopted_then_replaced(raw, monkeypatch):
+    raw.mkdir(parents=True)
+    old = raw / "era5_ts_ljubljana_19400101_20261210.parquet"
+    old.touch()
+    _, opts = _opts(["--product", "era5_ts", "--points", "ljubljana", "--dry-run"])
+    assert C.run("era5_ts", opts) == []                                  # fresh: not fetched again
+    os.utime(old, (time.time() - 40 * 86400,) * 2)
+    assert C.run("era5_ts", opts) == ["era5_ts_ljubljana_19400101"]      # a month old: due
+    pt = Point("ljubljana", "Ljubljana", 46.05, 14.5)
+    asked = []
+
+    class Client:
+        def retrieve(self, dataset, req, target):
+            asked.append((dataset, req["date"]))
+            open(target, "wb").write(b"x")
+
+    monkeypatch.setattr(C, "client", lambda store: Client())
+    monkeypatch.setattr(C, "resolve_points", lambda spec: [pt])
+    monkeypatch.setattr(C, "parse_point_csv", lambda b, product, p: pd.DataFrame({
+        "series_id": f"cds:{product}:{p.id}:t2m", "timestamp": pd.to_datetime(["2026-01-01"], utc=True), "value": [1.0]}))
+    opts.dry_run = False
+    assert C.run("era5_ts", opts) == ["era5_ts_ljubljana_19400101"]
+    assert asked == [("reanalysis-era5-single-levels-timeseries", ["1940-01-01/2026-12-12"])]
+    assert (raw / "era5_ts_ljubljana_19400101.parquet").exists() and not old.exists()
+    meta = (raw / "series.jsonl").read_text(encoding="utf-8")
+    assert '"point_id": "ljubljana"' in meta and '"freq": "1h"' in meta and '"station_id": "ljubljana"' in meta
+    assert C.run("era5_ts", opts) == []                                  # and now it is fresh
+
+
+def test_cds_old_spellings():
+    products, opts = cli.parse_command(C, ["--product", "glofas_historical", "--start", "2000-01-01", "--force"])
+    assert products == ["glofas_historical"] and opts.force and opts.points == "towns,regions"
+
+
+def test_ecmwf_plan_and_arguments():
+    products, opts = cli.parse_command(E, ["--hours", "0", "--params", "2t,tp", "--steps", "0,6", "--start",
+                                           "2026-12-18", "--keep-grib", "--workers", "2"])
+    opts.today = TODAY
+    assert products == ["runs"] and opts.keep_grib and opts.workers == 2
+    ch = E.plan("runs", opts)
+    assert [c.name for c in ch] == ["run_2026121800", "run_2026121900"] and not any(c.open for c in ch)
+
+
+def test_ecmwf_run_not_in_the_bucket_is_not_marked_empty(raw, monkeypatch):
+    monkeypatch.setattr(E, "detect_model_path", lambda *a: None)
+    _, opts = cli.parse_command(E, ["--start", "2026-12-19", "--end", "2026-12-19", "--hours", "0"])
+    assert E.run("runs", opts) == []
+    assert not list((raw / "_empty").glob("*")) if (raw / "_empty").exists() else True
+
+
+def test_lightning_arguments_and_plan():
+    products, opts = cli.parse_command(L, ["--start", "2026-10-15", "--workers", "2"])
+    opts.today = TODAY
+    ch = L.plan("flashes", opts)
+    assert products == ["flashes"] and opts.workers == 2
+    assert [(c.name, c.open) for c in ch] == [("lfl_2026-10", False), ("lfl_2026-11", True), ("lfl_2026-12", True)]
