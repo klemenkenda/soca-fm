@@ -1,0 +1,129 @@
+# 09 Connector contract: fifty dialects into one
+
+**Phase 2** (can start any time after plan 02). Independent of the database.
+
+**Suggested model:** Opus for part A–C (the shared framework: time helpers, poller base, chunk planning) and for the three live pollers, where a mistake loses data. Sonnet for migrating the remaining modules one by one against the checklist in part D; each migration is small and test-guarded. Haiku is enough for the mechanical renames of CLI arguments once the alias table exists.
+
+## Goal
+
+Every connector declares what it is and how it runs in one form, uses the same helpers for time, retries, chunking, polling and metadata, and the scheduler is driven by those declarations. Behaviour and file names of existing data do not change.
+
+## Read first
+
+- CURRENT_ARCHITECTURE.md §8 (the full list of variants and defects)
+- `src/soca_fm/ingest/common.py`, `cli.py`, `bulk.py`
+- `src/soca_fm/ingest/nap.py`, `arso_live.py`, `plants_live.py`, `radioaktivnost.py` (`poll_latest`), `sos112.py` (`run_live`)
+- `src/soca_fm/jobs/services.py`, `supervisor.py` (`covering`, `lanes`), `dashboard/progress.py`
+- `docs/DECISIONS.md` D-002, D-004, D-021, D-023
+
+## Rules of this plan
+
+- **No change to file names, series keys or values of data already on disk**, unless a step says so and names the migration.
+- One connector per pull request after the framework lands. Each keeps its tests green and adds the contract test.
+- The three "current data only" pollers are migrated last, one at a time, with atena still running the old code as cover; deploy to atena only after sentinel ran the new one for 48 h.
+
+## A. Shared helpers
+
+1. `ingest/timeutil.py` (standard library + pandas):
+   - `LOCAL = "Europe/Ljubljana"`, `CET = fixed UTC+1`.
+   - `local_to_utc(series, ambiguous="NaT"|"first"|"second", nonexistent="shift_forward")`, `cet_to_utc(series)`, `local_day_label(dates)` (local calendar day → 00:00 UTC label, D-004).
+   - The default for the repeated autumn hour is `NaT` **with the row kept and flagged** `suspect`, never replaced by the fetch time. Each connector states its choice explicitly in one line; today's twelve implementations are replaced by calls. Where the current behaviour differs from the default, keep the current behaviour by passing the argument, and list the source in a table in D-0xx.
+2. `ingest/textutil.py`: one `slug`, one `to_number` (handles `,` decimals, `-`, empty, missing-value codes passed in), one `norm_name`.
+3. `ingest/http.py`: `get_session` moves here (re-exported from `common`). Add `fetch(session, url, *, attempts, backoff, retry_on=(…), quota_wait=None)` so the eleven hand-written retry loops become arguments. Fix the redaction regex: redact exact parameter names from a list (`token`, `securityToken`, `apikey`, `api_key`, `key`, `password`, `client_secret`, `sig`, `signature`, …) plus anything matching `(?i)(secret|passw|token)`, not every name containing `key` or `user`.
+4. `ingest/chunks.py`:
+   ```python
+   @dataclass(frozen=True)
+   class Chunk: name: str; start: date | None; end: date | None; open: bool   # open = may still change at the provider
+   def plan_years(start, end, *, open_last: int = 1) -> list[Chunk]
+   def plan_months(start, end, *, open_last: int = 1) -> list[Chunk]
+   def todo(source, chunks, *, force=False, refresh_open_after: timedelta) -> list[Chunk]
+   ```
+   `todo` owns the rule "closed chunk on disk → skip; open chunk → refetch when older than X; empty marker → skip unless open". It replaces the twelve "is this chunk open" variants. Chunk names must not contain a moving end date (today `energy_charts`, `gee`, `nasa_power`, CDS points do): open chunks are named by their start (`…_2026`), and the framework deletes a superseded open file only after the new one is written.
+5. `ingest/meta.py`: `SeriesMeta` dataclass with the fixed fields of plan 05 §C (`station_id`, `station_name`, `variable`, `unit`, `period`, `statistic`, `time_label`, `time_source`, `lat`, `lon`, `coord_source`, …) plus `extra: dict`. `write_series_meta` accepts these or dicts; it validates types (numbers for coordinates, a known period spelling) and warns once per source on unknown top-level names. Old records are not rewritten; new writes use the fixed names **in addition to** the old names for one release, then the registry's alias table shrinks.
+
+## B. The contract
+
+6. Each module defines `SPEC`:
+   ```python
+   SPEC = Connector(
+       name="arso_live", domain="meteo", title="…", auth=None, provenance=PROVENANCE,
+       products=[
+           Product("aq", mode="poll", every=timedelta(minutes=30), critical=True, feed_limit=timedelta(hours=10)),
+           Product("meteo", mode="poll", every=timedelta(minutes=30), critical=True, feed_limit=timedelta(minutes=150)),
+           Product("archive", mode="backfill"),                # resumable, ends when the plan is complete
+           Product("recent", mode="periodic", every=timedelta(days=1)),
+       ],
+       hosts=("sentinel", "standby"),
+   )
+   def run(product: str, opts: Options) -> None
+   def plan(product: str, opts: Options) -> list[Chunk]         # for backfill and periodic products
+   ```
+   `mode` is one of `poll` (long-running, state in the process), `periodic` (run and exit), `backfill` (run until `plan` is done), `import` (one-off).
+7. `cli.py` builds the command line from `SPEC`: `python -m soca_fm.ingest <name> <product> [--start D] [--end D] [--only a,b] [--force] [--once]`. Old argument spellings remain as hidden aliases (a table per module: `--from-year`→`--start`, `--what`/`--datasets`/`--kinds`→ the product argument or `--only`, `--loop`/`--loop-minutes`→ implied by `mode=poll`) so every command in `services.py`, `bulk.py` and people's fingers keeps working during the migration. Remove the aliases at the end.
+8. An import error in a connector is an **error** in `cli.discover` when that connector was asked for, and a logged error (counted by the scheduler) otherwise; never a silent disappearance.
+9. `tests/test_contract.py`, parametrised over all connectors: has `SPEC`; `plan()` returns chunks with unique names; names equal what `run` would write (dry-run hook `opts.dry_run` returns the names it would save); metadata written in a dry run validates as `SeriesMeta`; no direct `open(…, "w")` under `raw/` outside `save_*` (AST check with an allow-list).
+
+## C. Poller base
+
+10. `ingest/poller.py`:
+    ```python
+    class Poller:
+        source: str; feeds: dict[str, FeedSpec]       # FeedSpec(every, parse, keep="last", time="feed"|"fetch")
+        def fetch(self, feed) -> bytes | None
+        def parse(self, feed, payload, fetched_at) -> pd.DataFrame, list[SeriesMeta]
+    ```
+    The base class owns: the loop and per-feed timing; staging each poll atomically under `_polls/<day>/`; keeping the raw payload where configured; the day merge at the first poll of a new UTC day with **`keep="last"`** by default; persisting last-poll times and metadata hashes to `_polls/state.json` so a restart does not re-poll and re-write everything; writing metadata only when it changed; honouring `SOCA_FM_NO_COMPACT`.
+11. `time="fetch"` feeds must set `time_source="fetch"` in metadata and add the column `fetched` (already present in NAP and ARSO). Where a feed has any time of its own, use it.
+12. Migrate in this order: `plants_live` (simplest, currently read-append-rewrite), `radioaktivnost --latest`, `sos112 --live`, `traffic --what nap` (gains the day merge it lacks: one file per poll today), `goriva` snapshot, then `arso_live`, then `nap`. For NAP confirm with the owner whether "first wins" was deliberate (PLAN.md O-7) before switching to "last wins".
+13. `arso_hydro --mode recent`: store only rows newer than the last stored instant per station (state file), instead of the full 30-day window per run.
+
+## D. Migrating the other connectors (checklist per module)
+
+- [ ] `SPEC` with products; `run(product, opts)`; old flags aliased.
+- [ ] Chunking through `chunks.plan_*` and `todo`; delete the module's own open-chunk logic and its `progress()` (the dashboard and scheduler use `plan()`).
+- [ ] Time conversion through `timeutil`, with the DST choice stated.
+- [ ] Retries through `http.fetch`; delete the local loop.
+- [ ] Metadata through `SeriesMeta`; units and period filled; coordinates numeric.
+- [ ] No swallowed exceptions; failed chunks are logged as errors and the run exits non-zero if any chunk failed and nothing was written.
+- [ ] Empty answers for closed chunks are marked empty (today `cdse_stats`, `open_meteo`, `sistat`, `eurostat` ask again every run).
+- [ ] Contract test passes; module's existing tests pass unchanged.
+
+## E. Known defects to fix on the way (each its own commit, with a test)
+
+| Defect | Fix |
+|---|---|
+| Hourly ARSO groundwater labelled m a.s.l. | New variable `gw_depth_cm` for the recent pages; keys of new data change, old files stay; registry maps both (plan 05 pitfall) |
+| `entsog` crashes on 29 February | `start = today - relativedelta(years=N)` or day-safe arithmetic |
+| `_partial` files left behind (`ecmwf_opendata`, `modis_ornl`) | Delete when the final file is written |
+| `sos112.aggregate` mutates module globals | Pass the catalogues as arguments |
+| Fuel snapshots share keys with history | New key suffix `:snapshot` for intraday snapshots; registry links them |
+| Personal defaults (`atena` host, SUNSEED paths) | Done in plan 02; verify |
+| `modis_ornl` still in a bulk profile although the provider refuses | Remove from profiles; keep the module |
+
+## F. Scheduler from manifests
+
+14. `jobs/services.py` builds its list from every connector's `SPEC.products` with mode `poll` or `periodic` plus a small override table (title, `on`, timeouts) and the system services. `bulk.py` profiles, `COVERED_LANES`, `EXTRA_DOWNLOADS` and `covering()` are deleted: backfill products are queued from `SPEC` and their `plan()`.
+15. Per-provider concurrency ("lanes") becomes a declared attribute: `Connector(lane="arso")`; the scheduler runs one job per lane at a time. Keep the ARSO gate in `_arso_net.py` as it is.
+16. `jobs status` output and `state.json` keys keep their job names, so alert history and the jobs page continue.
+
+## Acceptance checks
+
+- [ ] Contract test green for all connectors; CI enforces it for new ones.
+- [ ] `grep -rn "tz_localize\|Europe/Ljubljana" src/soca_fm/ingest` matches only `timeutil.py`.
+- [ ] For each migrated poller: 48 h on sentinel with atena on old code; day files of both machines compared (same series, same instants; values equal within the duplicate rule). Evidence in the pull request.
+- [ ] A restart of a poller does not rewrite `series.jsonl` and does not re-poll feeds that are not due.
+- [ ] `raw/traffic` gains one day file per day instead of one file per poll; old per-poll files untouched.
+- [ ] `jobs status` shows the same set of services before and after step 14.
+- [ ] `bulk.py` and `dashboard/progress.py`'s per-module knowledge are gone.
+
+## Pitfalls
+
+- A changed chunk name makes `already_done` false and re-downloads a provider's whole archive. For every module, assert in the contract test that `plan()` names for closed chunks equal the names on disk today (fixture: a listing of `raw/<source>` from sentinel, committed as a text file).
+- ARSO: any re-download caused by a naming mistake costs days of rate-limited requests. Migrate `arso_meteo` and `arso_hydro` last among the backfills and dry-run them against the listing first.
+- CDS and Open-Meteo quotas: same care.
+- The poller state file must be written atomically and tolerate being absent or corrupt (start as today).
+- Keep `ingest` importable with the minimal install (requests, pandas, numpy, bs4): no new heavy imports at module top.
+
+## Out of scope
+
+New sources. Changing the bronze layout. Writing to the database from connectors (never; see PLAN.md §2).

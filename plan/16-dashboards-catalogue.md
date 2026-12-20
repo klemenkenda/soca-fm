@@ -1,0 +1,94 @@
+# 16 Dashboards by audience
+
+**Phase 5; the first two can be built on Grafana during phase 1–2.** Depends on 15 for the app; each dashboard lists the plans its data needs.
+
+**Suggested model:** Sonnet for writing dashboard definitions, indicator SQL and Grafana boards. Opus for defining the derived indicators (part B) so that each has an unambiguous formula. The interviews in step 1 are the owner's; Fable or Opus can prepare the interview guide and turn notes into requirements.
+
+## Goal
+
+Each audience opens one page and sees what it needs, in its own words, without learning the system. Every dashboard is a stored definition (plan 15 part D) over indicators with written formulas.
+
+## Read first
+
+- Plan 15 part D (widget types and the spec format)
+- PLAN.md §1 (the five questions) and O-3 (first users)
+- Plan 11 (alerts), 13 (forecasts), 14 (scenario indicators)
+
+## A. Start from people, not from data
+
+1. Before building dashboards 3–9, talk to at least one person per audience (PLAN.md O-3). For each: the three decisions they take, what they look at now, how often, on what device, what would make them stop trusting the page. Record as `docs/users/<audience>.md`. A dashboard without such a note is a guess; mark it "draft, not validated" in its title until someone from the audience has used it.
+2. Fix terms with them. The words on the page must be theirs (the civil-protection vocabulary for levels and incident types; the legal names of thresholds), in Slovenian first.
+
+## B. Indicators
+
+3. An indicator is a derived series (kind `derived`) or a query with a name, a formula, a unit, an update rule and an owner, listed in `src/soca_fm/indicators/indicators.csv` and computed by `python -m soca_fm.indicators run` (scheduled; writes to `obs` through the normal loader path or directly with the same upsert). First set:
+
+   | Code | Formula | Update |
+   |---|---|---|
+   | `open_alarms`, `open_warnings` by class, area | count of open alerts | on change |
+   | `stations_above_threshold` by quantity, area | count of entities with an open hazard alert | on change |
+   | `feed_health` | share of official live series with a value newer than 3 × period | 5 min |
+   | `aq_exceedance_days` by station, year | days with daily PM10 mean above 50 µg/m³ (the legal count) | daily |
+   | `river_state` by gauge | level class 0–3 from the gauge's high-water levels | on change |
+   | `interventions_per_day` by type, municipality | from events | daily |
+   | `intervention_cost_eur` by type, municipality, month | sum of SPIN costs (archive) | daily |
+   | `accidents_per_day`, `accidents_serious` by area | from events | daily |
+   | `load_vs_forecast` | national load minus day-ahead forecast | hourly |
+   | `price_day_ahead`, `price_spread_neighbours` | from market series | hourly |
+   | `fuel_price_median` by fuel | existing series | daily |
+   | `energy_cost_index` | load × price over a period, relative to the same period last year | daily |
+   | `travel_time_index` by corridor | FCD travel time ÷ free-flow | 15 min |
+   | `forecast_skill` by group, model | from `forecast_score` | daily |
+4. Every indicator has a test with a tiny fixture and a one-paragraph definition shown in the UI behind an "i" on any widget that uses it.
+5. Money indicators appear only where the inputs have a citable basis (SPIN costs are reported costs; exposure costs need plan 12 step 13). Otherwise show counts.
+
+## C. The dashboards
+
+| # | Slug | Audience | Answers | Main widgets | Needs |
+|---|---|---|---|---|---|
+| 1 | `ops-collection` | the team | Is everything being collected and loaded? | feed health, job table, loader lag, disk, alert list (system) | 06; Grafana first |
+| 2 | `data-quality` | the team, data owners | Which sensors look wrong? | data alerts by source, flat-line and gap rankings, coverage calendar per source | 11; Grafana first |
+| 3 | `situation` | duty officer (crisis centre, civil protection) | What is happening now and where? | map (alerts, official warnings, events of the last 24 h), now strip, incident list, rivers and air summary by region, interventions in progress | 10, 11 |
+| 4 | `hydro` | hydrologists, civil protection in flood | Which rivers are high, which will be? | map of gauges coloured by `river_state`, upstream–downstream chain charts with thresholds and forecast band, rainfall forecast, time-to-threshold ranking | 11, 12 (river graph), 13 |
+| 5 | `air` | environment ministry, municipalities, public health | Where is the air bad, for how long, how often this year? | map of PM and NO₂, exceedance-days ranking against the legal limit, episodes timeline, forecast | 11, 13 |
+| 6 | `energy` | energy ministry, market analysts | Load, generation, cross-border flows, prices, gas storage, what it costs | load and generation stack, line flows on a schematic map, prices and spreads, gas storage levels, `energy_cost_index`, fuel prices | energy sources; 12 for the map |
+| 7 | `mobility` | infrastructure ministry, road operators, police | Where is traffic slow, where do accidents happen | travel-time index by corridor, live events and roadworks, accident heat lines, counters, border waits | 10, 12 (road graph) |
+| 8 | `safety-interventions` | civil protection, municipalities | What interventions, where, how many, at what cost | interventions by type and municipality over time, cost by type and month, seasonal calendar, compare a municipality with its peers per 1,000 inhabitants | 10, 12 (population) |
+| 9 | `exposure` | planners, civil protection | Who and what is at risk from which hazard | hazard selector, exposed people and critical assets by municipality, ranking, saved scenario comparisons | 12, 14 |
+| 10 | `municipality` | a mayor's office | Everything above for one municipality | area filter fixed; alerts, rivers, air, interventions and costs, exposure, roads | all |
+| 11 | `forecast-skill` | the team, model users | Can the forecasts be trusted | skill vs naive by group and lead, coverage, hit and false-alarm rates of forecast warnings | 13 |
+| 12 | `public` | everyone | Official warnings, measurements with open licences, what the site is | reduced situation map, attribution, about | 17 (access classes) |
+
+6. Build order: 1, 2 (Grafana, phase 1–2) → 3 → 4 and 5 (they exercise thresholds and forecasts) → 8 and 6 (the "expenses" views the data already supports) → 7 → 9, 10 → 12.
+7. For each dashboard: definition JSON in `web/dashboards/<slug>.json` (loaded into the `dashboard` table by `python -m soca_fm.api.dashboards sync`), both languages, a screenshot test, and a section in `docs/users/<audience>.md` saying which decisions it serves.
+8. Every dashboard shows, without scrolling: the time of the newest data, any system or data alert that affects what is displayed ("3 of 22 air stations have no data since 14:00"), and the sources' attribution.
+
+## D. Reports
+
+9. Scheduled reports are dashboards rendered to PDF and mailed: a daily situation summary (07:00), a weekly data-quality summary to the team, a monthly interventions-and-costs report. Implement with headless Chromium (Playwright) against the kiosk URL using a service account; store the PDF and log the send. Recipients through `subscription` (plan 11).
+10. Ad-hoc export on every widget: PNG, CSV of the underlying data (with attribution and a row cap), and the API call that produced it (so analysts can script it).
+
+## E. Grafana (internal)
+
+11. Run Grafana (native Windows service on sentinel for now; container later) bound to localhost behind Caddy at `/grafana`, login required, data source = `twin_ro`. Dashboards 1 and 2 as provisioned JSON files in `deploy/grafana/` (in git).
+12. Rule: Grafana is for the team. Anything shown to another institution is built in the app, with its access control, languages and attribution.
+
+## Acceptance checks
+
+- [ ] Dashboards 1–5 exist, each used for a week by a person from its audience; their remarks recorded and the "draft" mark removed or kept.
+- [ ] Every indicator on any dashboard has a definition reachable from the widget and a test.
+- [ ] Each dashboard loads in under 2 s warm on sentinel's network and makes no more than 15 API calls.
+- [ ] No euro figure without a stated basis.
+- [ ] The public dashboard contains nothing from a source whose `access_class` is not `public` (automated test over its queries).
+- [ ] The daily report arrived on five consecutive days.
+
+## Pitfalls
+
+- Twelve dashboards built without users are twelve guesses. Build 3–5 well.
+- Comparing municipalities needs rates (per inhabitant, per km of road), not counts.
+- Storm days distort intervention counts in both directions (D-025: incidents vs interventions); the dashboard must say which measure it shows.
+- A wall display that silently stops updating is worse than none: the stale banner (plan 15 step 22) is mandatory for dashboard 3.
+
+## Out of scope
+
+Self-service analytics beyond the dashboard editor. Embedding third-party BI tools.

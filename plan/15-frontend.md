@@ -1,0 +1,108 @@
+# 15 Web application
+
+**Phase 5, started in phase 2** as soon as the API serves `latest`, `entities` and `series/data`. Depends on 08; grows with 10–14.
+
+**Suggested model:** Sonnet for components, pages, tests and translations (the bulk of the work). Opus for the application skeleton (step A), the map layer architecture (step C) and the dashboard engine (step D), which everything else builds on. Use the `frontend-design` and `dataviz` skills when designing pages and charts.
+
+## Goal
+
+One application, in Slovenian and English, that replaces the four hand-written pages and gives each audience its dashboards. New dashboards are made by configuration, not by programming. It stays fast with 100k map features and works on a control-room wall, a laptop and a phone.
+
+## Read first
+
+- `src/soca_fm/dashboard/static/`: all four pages (what exists and must not get worse): `sensors/sensors.js` (map, tree, drawer, chart, URL state), `sensors/heatmaps.js`, `thresholds.js` (threshold lines on charts), `catalogue/catalogue.js`, `jobs/app.js`, `style.css` (the visual language in use)
+- Plan 08 (endpoints), plan 16 (the dashboards to build)
+- `docs/DECISIONS.md` D-024 (heatmap display rules)
+
+## Stack
+
+| Concern | Choice | Note |
+|---|---|---|
+| Build | Vite + TypeScript (strict) | output to `web/dist`, served by Caddy |
+| UI | React 18+ | function components, no class components |
+| Routing | React Router | URLs are shareable state (as `#site=…` is today) |
+| Data | TanStack Query | caching, polling intervals, retries; one typed client generated from `docs/openapi.json` (`openapi-typescript`) |
+| Map | MapLibre GL JS | vector tiles from `/api/v1/tiles/…`; GURS background through the existing tile proxy as a raster source |
+| Charts | uPlot for time series (already in use, fast); a small set of own SVG components for bars, tiles and sparklines | no heavy chart suite |
+| Styling | CSS variables + CSS modules; light and dark; the existing palette as the start | no CSS framework dependency |
+| i18n | `i18next`, files `web/src/locales/sl.json`, `en.json`; Slovenian is the default | numbers and dates through `Intl` with `sl-SI` |
+| Tests | Vitest + Testing Library; Playwright for five end-to-end paths | run in CI |
+
+All third-party code is bundled (no CDN), so the site works in closed networks and has no integrity-hash problem.
+
+## Steps
+
+### A. Skeleton
+
+1. `web/` with the stack above; `npm run dev` proxies `/api` to the local API; `npm run build` in CI; a CI check that the generated API types are current.
+2. Shell: header (product name, language switch, theme switch, user menu, alert bell with count), left navigation built from `GET /dashboards` the user may see, content area. Responsive: navigation collapses under 900 px.
+3. Auth: login page, session cookie, `GET /auth/me` on load; routes and navigation entries hidden by role; a 401 anywhere returns to login. Public mode (no login) shows public dashboards only.
+4. Error and empty states as components used everywhere: "no data", "data older than X" (with the age), "you may not see this", "failed, retry".
+5. Every number shown with unit and time; every chart and map with attribution from the API response.
+
+### B. Core pages (ports of what exists)
+
+6. **Situation** (`/`): the map, alert list, and a "now" strip (open alarms, warnings, official warnings, feeds in trouble). This replaces `/sensors/` as the landing page.
+7. **Entity panel**: opens from the map or a link; name, type, position quality, the entity's series grouped by quantity with latest value, age and alert state; charts with threshold lines (texts from the API), range selector, forecast band when available, gaps drawn as gaps; relations (upstream, downstream, supplies) as links; events nearby.
+8. **Catalogue** (`/catalogue`): sources with licence and coverage; search over series and entities; series page with metadata, provenance summary and download (CSV, with a row cap and the attribution text).
+9. **Alerts** (`/alerts`): open and past, filters by class, level, area, quantity; incident grouping (plan 11 step 9); acknowledge with a note (operators).
+10. **Operations** (`/ops`, operators only): jobs, feeds, loader lag, recent files, log tail. Or link to Grafana if that proves enough; decide after phase 1.
+11. Each port is accepted against the old page side by side, then the old page is deleted.
+
+### C. Map
+
+12. One `<TwinMap>` component with declarative layers: `{id, kind: 'entities'|'events'|'grid'|'lines'|'zones'|'scenario', source params, style rule, legend, minzoom}`. Layers come from dashboard definitions.
+13. Points are styled by data joined at render time: tiles carry only ids, type and static attributes; live values come from `GET /latest` (small JSON, cached 15 s) and are applied with `setFeatureState`. This keeps tiles cacheable for hours while values refresh in seconds.
+14. Clustering below zoom 9 for dense point layers; road segments only from zoom 10; labels from zoom 11.
+15. Colour rules: value ramps from the `dataviz` skill's guidance (sequential for magnitudes, diverging for anomalies), one shared legend component; alert level colours are fixed across the app and also coded by shape or icon (not colour alone).
+16. Keep the D-024 rules: several event and line layers may be combined; only one whole-country field at a time.
+17. Time slider: any layer whose source accepts `at=` can be scrubbed through the last 48 h and, where forecasts exist, the next 72 h.
+
+### D. Dashboard engine
+
+18. A dashboard is a JSON document (`dashboard.spec`, plan 04) validated by a JSON Schema kept in `web/src/dashboard/schema.json` and mirrored by a Pydantic model in the API:
+    ```json
+    {"layout": [{"id":"w1","x":0,"y":0,"w":8,"h":6}, …],
+     "filters": {"area": {"type":"municipality","default":null}, "period": {"default":"P7D"}},
+     "widgets": {"w1": {"type":"map","layers":[…]},
+                 "w2": {"type":"timeseries","series":{"quantity":"discharge","entities":"$area"},"show":["thresholds","forecast"]},
+                 "w3": {"type":"stat","query":{"indicator":"open_alarms","area":"$area"}},
+                 "w4": {"type":"alert_list","class":"hazard"},
+                 "w5": {"type":"ranking","quantity":"pm10","stat":"latest","top":10},
+                 "w6": {"type":"table","source":"events","columns":[…]},
+                 "w7": {"type":"scenario_compare","runs":[12,15]},
+                 "w8": {"type":"text","md_sl":"…","md_en":"…"}}}
+    ```
+19. Widget types for the first release: `map`, `timeseries`, `stat` (big number with trend and sparkline), `alert_list`, `ranking`, `table`, `bar` (by category or period), `heat_calendar`, `scenario_compare`, `text`. Each widget is a component `(config, filters) → view` with its own loading, empty and error states and a "data as of" line.
+20. Dashboard filters (area, period, quantity) are in the URL and are passed to all widgets that reference them.
+21. Editing: role `analyst`+ gets an edit mode (drag and resize on a 12-column grid, a form per widget generated from the schema, save with `PUT /dashboards/{slug}`). Version history: keep the last 20 specs per dashboard in a table (add in a migration).
+22. Wall mode: `?kiosk=1` hides chrome, raises font sizes, cycles a list of dashboards, reconnects by itself after network loss, and shows a clear "data stale" banner when the newest data is older than expected.
+
+### E. Quality bars
+
+23. Performance budgets (CI with Lighthouse on the built app against a fixture API): first load under 300 kB of JS gzipped for the shell, map code split out; situation page interactive in under 2 s on a mid laptop; pan and zoom at 60 fps with all default layers.
+24. Accessibility: keyboard navigation for everything except free map panning (provide a list alternative for map content), contrast AA, `lang` set per language, charts with a text summary (min, max, latest, trend).
+25. Print and PDF: each dashboard has a print stylesheet; the scenario report (plan 14 step 29) uses it.
+26. No free-form HTML from data: all strings rendered as text; Markdown in `text` widgets through a sanitising renderer.
+
+## Acceptance checks
+
+- [ ] The four old pages are gone and their functions are reachable in the app; a checklist of every old feature (taken from the old JS) is ticked or explicitly dropped with the owner's agreement.
+- [ ] All user-visible strings come from the locale files (lint rule: no string literals in JSX outside tests); switching language changes every label, number and date format.
+- [ ] A new dashboard with five widgets can be created in the editor and reloaded without code changes.
+- [ ] Playwright paths pass: open situation → click station → see chart with threshold; search catalogue → download CSV; acknowledge an alert; run a saved scenario and open its result; switch language.
+- [ ] Budgets in step 23 hold in CI.
+- [ ] Works with JavaScript CDN domains blocked.
+
+## Pitfalls
+
+- Do not re-implement threshold logic, site merging or downsampling in the browser. If the API lacks something, add it there.
+- 105k road segments: never as GeoJSON; tiles only.
+- Polling: one interval per query key through TanStack Query; stop polling hidden tabs (`refetchIntervalInBackground: false`) except in kiosk mode.
+- Slovenian plurals have four forms (one, two, few, other): use i18next's plural rules, not `n === 1`.
+- Local time for display (Europe/Ljubljana), UTC in URLs and API calls. Daily values labelled by local day must not shift by a day in the browser's zone.
+- Keep the old pages deployable until each is replaced; do not big-bang.
+
+## Out of scope
+
+Native mobile apps. A public embeddable widget service. Dashboard definitions themselves (plan 16).

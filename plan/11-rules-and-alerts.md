@@ -1,0 +1,107 @@
+# 11 Rules engine, alerts and data-quality watchdogs
+
+**Phase 2.** Depends on 04–06; forecast rules need 13.
+
+**Suggested model:** Opus. Alert life cycles, deduplication, hysteresis and replay need careful state reasoning, and a wrong alert sent to people costs trust. Sonnet for the notification channels, the CAP export and the rule-table import. Ask Fable to review the evaluation semantics (part B) once before the first rule goes live for outside recipients.
+
+## Goal
+
+Rules are evaluated when data arrives, not when somebody opens a page. An alert has a beginning, an end, a peak, evidence and an owner; it is sent to the people subscribed to it, exactly once per transition; it can be acknowledged; its history can be queried. Collection problems, suspect sensors and real-world hazards are the same mechanism with three classes.
+
+## Read first
+
+- `src/soca_fm/thresholds.py`, `thresholds.csv`, `tests/test_thresholds.py` (the evaluation logic to keep: periods, persistence, minimum coverage, maximum age)
+- `src/soca_fm/jobs/alerts.py`, `supervisor.py` (`problems`, `surroundings`), `tests/test_jobs.py`
+- `src/soca_fm/dashboard/sensors.py` `warnings`
+- `docs/DECISIONS.md`: "Warning and alarm thresholds", D-023
+- Plan 04 `rule`, `alert`, `notification`, `subscription`
+
+## Vocabulary (fixed)
+
+| Class | About | Examples | Default audience |
+|---|---|---|---|
+| `system` | Collection and the platform | feed silent, job failing, disk, database, loader lag, clock | the team |
+| `data` | A series looks wrong | flat line, spike, out of range, gap, drift against neighbours | the team; shown as a badge on the sensor |
+| `hazard` | The world | threshold exceeded, forecast to be exceeded, official warning in force | operators, subscribers |
+
+Levels: `info`, `warning`, `alarm`. The words "critical", "limit" and "alert_sources" disappear from code and data (limits become rules of level `info` that draw a line and open no notification).
+
+## A. Rules as data
+
+1. Convert `thresholds.csv` to `rules.csv` (same flat-file idea, reviewable, with legal basis and link). Columns: `code, class, kind, level, quantity, official_only, sources, statistic, period, value, value_from (constant | entity_attr:<name>), persist, max_age, min_coverage, hysteresis, label_en, label_sl, basis, basis_url, note`.
+   - Selection is by **quantity** and `official`, not by lists of source names and variable aliases (`pm10|PM10`, `pm2.5|PM2.5|pm25|pm2_5` go away; the registry already maps them).
+   - Station-specific values (`meta:0..2` high-water levels) become `value_from = entity_attr:high_water_1|2|3`; plan 05 puts them on the entity.
+2. `python -m soca_fm.rules sync` upserts `rule` from the CSV (disable rules that vanished; never delete, alerts reference them).
+3. Data-quality rule kinds, with defaults per quantity in the same CSV:
+
+   | Kind | Fires when | Parameters |
+   |---|---|---|
+   | `stale` | no value for longer than `k ×` the series' period (or a fixed time) | `k`, `min` |
+   | `range` | value outside the quantity's valid range (or the series override) | – |
+   | `flatline` | identical value for `n` consecutive samples where the quantity normally varies | `n`, exempt quantities (precipitation, counts) |
+   | `spike` | jump larger than `k` robust standard deviations of first differences over a trailing window | `k`, `window` |
+   | `gap` | share of missing samples in the last day above `p` | `p` |
+   | `neighbour` | deviation from the median of same-quantity stations within `r` km beyond `k` MAD for `n` samples | `r`, `k`, `n`; only temperature, pressure, PM at first |
+
+   Start with `stale`, `range`, `flatline`; add the others after looking at what the first three raise.
+4. System rules replace `supervisor.problems()` output: the scheduler keeps computing them (it must work without the database) and **also** writes them into `alert` through one function when the database is reachable. Its own e-mail path stays as the fallback when the database or the rules service is down. Add `loader_lag` and `database` checks.
+
+## B. Evaluation (`src/soca_fm/rules/engine.py`)
+
+5. A service `python -m soca_fm.rules run` (scheduler `kind="loop"`):
+   - `LISTEN obs_loaded`; on a notification (and at least every 60 s) take the series updated since the last pass from `series_latest.updated_at`.
+   - For each rule whose selector matches some of them, load the needed window in **one** query per (rule, batch) (`WHERE series_id = ANY(…) AND ts > now() − window`), evaluate vectorised in pandas, and produce a verdict per series: `firing | clear | unknown` with value, time and evidence.
+   - `stale` rules are evaluated on the timer for all selected series from `series_latest` alone (one query).
+6. Port `thresholds.evaluate` unchanged in meaning: compare a value only with thresholds of its own averaging period; rolling means need the minimum coverage (18 of 24 hours for daily PM); `persist` consecutive periods; values older than `max_age` raise nothing. Its tests move with it.
+7. Values with masking flags or outside the valid range do not take part in hazard rules; they raise `data` alerts instead. A series with an open `data` alert of kind `range`, `flatline` or `spike` cannot open a `hazard` alert until it clears (a broken sensor must not announce a flood); record the suppression in the alert evidence of the data alert.
+8. **State transitions** (`rules/alerts.py`), one transaction per series and rule:
+   - `firing` and no open alert → insert (`opened_at` = time of the first value in the firing run, not now), write a `threshold_exceedance` event start, enqueue notifications `opened`.
+   - `firing` and open → update `last_*`, `peak_*`; if a higher-level rule of the same family now fires, escalate: close the lower one silently into the higher (`evidence.escalated_from`), notify `escalated`.
+   - `clear` and open → close only after the value stayed below `value − hysteresis` (default 5 % or the rule's own) for `clear_after` (default one period, at least 30 min); notify `closed`; write the event's end.
+   - `unknown` (no fresh data) and open → keep open, mark `evidence.stale_since`; close automatically after `max_age × 4` with reason `no data`.
+   The partial unique index `alert_one_open (rule_id, subject)` is the guard against duplicates from concurrent evaluators.
+9. Area roll-up: a second pass groups open hazard alerts of one quantity by municipality or region (through `located_in`) into one **incident view** (not a table: a query) so that 40 stations in a storm are one line with a count. Notifications are sent per incident: one mail listing the stations, not 40 mails.
+
+## C. Notifications (`rules/notify.py`)
+
+10. Worker on the `job` queue (`queue='notify'`): for each pending notification find matching `subscription` rows (class, minimum level, area polygon, quantities, quiet hours), render (Slovenian and English templates, plain text; include value, threshold, station, time in local time, link to the alert page, legal basis), send.
+11. Channels: `mail` (reuse `jobs.alerts.send`), `webhook` (POST JSON, signed with HMAC of a per-subscription secret, 3 retries). `sms` is a stub with an interface; it needs a provider and a decision.
+12. Guards: at most one notification per alert transition per recipient; a global rate limit per recipient (10 per hour, then one digest); reminders once a day for open alarms; **hazard alerts go only to team recipients until `rules.outbound_enabled` is set** (PLAN.md O-5).
+13. Acknowledge: `POST /alerts/{id}/ack` with a note; stops reminders, does not close.
+
+## D. Replay and back-testing
+
+14. `python -m soca_fm.rules replay --start A --end B [--rules …] --out report.md`: runs the engine over history with a simulated clock, into a scratch schema, without notifications. Output per rule: alerts opened, median duration, alerts per station-year, and the list.
+15. Use it to tune before enabling: a rule that would have opened more than a handful of alerts per station per year, or thousands at once, is not ready. Required replays: PM10 winter episodes (January 2017 or a recent December), the 2023-08-04 floods on river levels, a known radiation-sensor fault if one exists, and a day with a known sensor flat line.
+16. The same tool regenerates alert history after a rule change, into the scratch schema, for comparison; production history is never rewritten.
+
+## E. Presentation and exchange
+
+17. API (plan 08): `/alerts` with filters and the incident roll-up; `/series/{id}` lists the rules that apply with their values (replaces the threshold lines' data in `thresholds.js`; the drawing code stays in the front end, but texts such as "mean of the last 24 h" come from the API in both languages).
+18. Official warnings (plan 10 step 9) appear in `/alerts` as class `hazard`, `evidence.official = true`, and are listed first.
+19. **CAP 1.2** export for hazard alerts of level warning and above (`/cap/…`): `identifier`, `sender`, `sent`, `status` (`Test` until outbound is approved), `msgType` (`Alert`/`Update`/`Cancel` from the transitions), `info` in both languages with `event`, `urgency`, `severity`, `certainty`, `area` polygon from the entity or its municipality. Validate against the CAP schema in tests.
+20. Remove `SensorIndex.warnings`, `thresholds.evaluate` callers in the dashboard, and the banner's separate `/api/alerts` once the pages read `/api/v1/alerts`.
+
+## Acceptance checks
+
+- [ ] From a value arriving in a bronze file to an open alert: under 2 min at the 99th percentile over a week (log `opened_at_wall − file mtime`).
+- [ ] Replay of 2023-08-04 opens high-water alerts on the gauges that exceeded their levels and exactly one alert per gauge and level, with correct start and end.
+- [ ] A fixture with a value oscillating around a threshold opens one alert, not one per crossing (hysteresis test).
+- [ ] Two engine processes run against the same data produce no duplicate open alerts and no duplicate notifications.
+- [ ] Stopping the database for 10 min: the scheduler's own mail still reports a dead feed.
+- [ ] A flat-lined sensor above a threshold raises a `data` alert and no `hazard` alert.
+- [ ] CAP files validate; the test-status flag is on.
+- [ ] No page computes a threshold verdict any more (`grep` for `evaluate(` outside `rules/`).
+
+## Pitfalls
+
+- `opened_at` from data time, not wall time; otherwise replays and late data give wrong durations.
+- Daily values are labelled by local day at 00:00 UTC; "older than max_age" must use the end of the period, not the label.
+- ARSO hourly air quality is labelled by the end of the hour (D-004); rolling 24 h means must align accordingly. The existing tests encode this: keep them.
+- NAP has 105k series; `stale` over all of them every minute is one query on `series_latest`, but must not create 100k alerts when a feed dies: for feeds, the system alert "feed silent" suppresses per-series stale alerts of that source.
+- Never send from a replay. The replay code path must not import the sender.
+- Quiet hours and digests are per recipient time zone: Europe/Ljubljana.
+
+## Out of scope
+
+Forecast-exceedance rules' statistics (plan 13 delivers probabilities; this plan evaluates `kind='forecast_exceedance'` once they exist). A rule editor UI (the CSV is the interface until users ask).

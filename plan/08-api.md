@@ -1,0 +1,121 @@
+# 08 API: one documented, versioned HTTP interface
+
+**Phase 1.** Depends on 04–07 for data; authentication details come from plan 17.
+
+**Suggested model:** Sonnet for the endpoints, models and tests (regular, well-specified work). Opus for step D (moving the old pages onto the API without breaking them) and for the caching layer. Authentication is specified in plan 17 and should be implemented or at least reviewed by Opus.
+
+## Goal
+
+Everything a page, a dashboard, a model or another institution's system needs is served by `/api/v1/…` from the store, with an OpenAPI document, stable identifiers, access control and predictable speed. The old `dashboard/server.py` shrinks to nothing.
+
+## Read first
+
+- `src/soca_fm/dashboard/server.py` (the endpoints to replace), `sensors.py` (`site_list`, `site`, `readings`, `warnings`), `catalogue.py`, `heatmaps.py`, `jobs.py`
+- The JS callers: `static/sensors/sensors.js`, `catalogue/catalogue.js`, `app.js`, `jobs/app.js` (which fields they read)
+- Plan 04 schema; plan 07 `read_series`
+
+## Stack
+
+- **FastAPI** + **uvicorn** (two worker processes on sentinel), Pydantic v2 models, `orjson` responses. Extra `api = ["fastapi>=0.115", "uvicorn>=0.30", "orjson", "python-multipart"]`.
+- Database access only through `soca_fm.store` functions, called from `def` (sync) endpoints: FastAPI runs them in its thread pool, and psycopg's pool handles the rest. Do not mix async database code in.
+- **Caddy** in front: TLS with automatic certificates, HTTP/2, gzip/zstd, static files, `Cache-Control` honoured. On sentinel Caddy is a single Windows binary run as a scheduler service (`kind="loop"`); the API listens on `127.0.0.1:8001`. This replaces `tls.py`, `acme_cert.py` and the dual-port server.
+
+## Conventions
+
+- Base path `/api/v1`. Breaking changes mean `/api/v2`; additions do not.
+- Identifiers: `series` by numeric id or by key (`/series/by-key?key=…`), entities by numeric id. Old string site ids are not carried over.
+- Time: ISO 8601 UTC with `Z` in and out. Ranges are `start` inclusive, `end` exclusive.
+- Lists: `limit` (default 100, max 1000) and `cursor`; response `{"items": […], "next": "…"}`.
+- Errors: RFC 9457 problem JSON `{"type","title","status","detail","instance"}`; never a stack trace or an exception text.
+- Language: `Accept-Language` or `?lang=sl|en` selects `name_sl` / `name_en` where both exist.
+- Every response carries `attribution` for the sources involved (licence terms require it).
+- Access: every query filters by the caller's allowed access classes **in SQL** (a function `allowed_classes(user)` passed as a parameter), never after fetching.
+
+## Endpoints, first version
+
+| Method and path | Returns | Notes |
+|---|---|---|
+| `GET /health`, `/ready` | liveness; database and loader lag | unauthenticated; `/ready` used by the scheduler's web check |
+| `GET /sources`, `/sources/{name}` | registry sources with licence, attribution, counts, first/last | |
+| `GET /quantities` | vocabulary | |
+| `GET /entities` | filter by `type`, `bbox`, `q` (name search, trigram), `within` (entity id), `has_quantity` | GeoJSON with `?format=geojson` |
+| `GET /entities/{id}` | entity, xrefs, relations, its series with latest values | replaces `/api/sensors/site` |
+| `GET /entities/{id}/related?type=upstream_of&depth=3` | graph neighbourhood | recursive CTE with a depth cap |
+| `GET /series` | filter by `source`, `quantity`, `entity`, `kind`, `official`, `q` | replaces catalogue browse |
+| `GET /series/{id}` | metadata, latest, thresholds that apply | |
+| `GET /series/{id}/data?start&end&max_points=2000&resolution=auto` | arrays `ts`, `value` (and `min`, `max` when aggregated), flags masked | uses `read_series`; `format=csv` streams; row cap 1 M |
+| `POST /data/query` | several series in one call `{series:[…], start, end, resolution}` | for dashboards with many lines |
+| `GET /latest?quantity=&bbox=&type=` | one row per entity: latest value, time, age, alert level | the map's main call; from `series_latest` join |
+| `GET /events?type&start&end&bbox&min_severity` | events; GeoJSON option | plan 10 |
+| `GET /alerts?state=open&class&level&bbox`, `GET /alerts/{id}`, `POST /alerts/{id}/ack` | alerts | plan 11; ack needs role operator |
+| `GET /forecasts?series=&issue=latest`, `GET /forecast-runs` | quantile arrays per valid time | plan 13 |
+| `GET/POST /scenarios`, `POST /scenarios/{id}/runs`, `GET /scenario-runs/{id}`, `…/results` | scenarios | plan 14 |
+| `GET /layers`, `GET /layers/{id}/grid?period=` | heatmap layers | port of `heatmaps.py`, reading the store |
+| `GET /tiles/{layer}/{z}/{x}/{y}.mvt` | vector tiles of entities and events | `ST_AsMVT`; plan 12, 15 |
+| `GET /dashboards`, `GET/PUT /dashboards/{slug}` | dashboard definitions | plan 15 |
+| `GET /ops/jobs`, `/ops/jobs/{name}/log`, `/ops/ingest` | scheduler state, log tail, loader lag and recent files | role operator; replaces `/api/status`, `/api/jobs*` |
+| `POST /auth/login`, `/auth/logout`, `GET /auth/me`, `POST /auth/tokens` | sessions and API tokens | plan 17 |
+
+## Steps
+
+### A. Skeleton
+
+1. `src/soca_fm/api/`: `app.py` (factory `create_app(settings)`), `deps.py` (database connection, current user, language), `errors.py`, `models/` (Pydantic), `routers/` one file per group above, `cache.py`.
+2. `python -m soca_fm.api --port 8001` starts uvicorn. Service entry: `Service("api", "soca_fm.api --port 8001", 1440, kind="loop", group="system")`.
+3. Request log: one structured line per request (method, path template, status, ms, user id, bytes); slow requests (> 1 s) at warning.
+4. Limits: per-IP token bucket in memory (anonymous 60 requests/min, authenticated 600), request timeout 30 s through `statement_timeout` set per connection for API roles.
+
+### B. Read endpoints
+
+5. Implement in this order, each with tests against the database fixture loaded with a small fixture dataset (`tests/fixtures/twin_small.sql`: 3 sources, 10 entities, 30 series, 2 days of data): `health`, `sources`, `quantities`, `entities`, `series`, `series/data`, `latest`, `data/query`.
+6. `latest` must be one query:
+   ```sql
+   SELECT e.entity_id, e.name, ST_X(e.geom) lon, ST_Y(e.geom) lat, s.series_id, l.ts, l.value, s.unit
+   FROM series s JOIN series_latest l USING (series_id) JOIN entity e USING (entity_id)
+   WHERE s.quantity_id = %(q)s AND s.access_class = ANY(%(classes)s) AND e.geom && ST_MakeEnvelope(…)
+   ```
+   Budget: under 50 ms for the whole country.
+7. `series/data`: choose resolution with the helper of plan 07; return column arrays, not row objects (`{"ts":[…],"value":[…]}`), which is 3–5 times smaller and faster to serialise.
+
+### C. Caching
+
+8. `cache.py`: an in-process TTL cache keyed by (path, normalised query, access classes) storing the **serialised, compressed** body and an `ETag`. TTL per route: `latest` 15 s, `alerts` 10 s, `entities` and `series` lists 5 min, `series/data` 30 s when `end` is open and 1 h when `end` is in the past. Send `Cache-Control: public, max-age=<ttl>` for public data and `private` for anything access-controlled, so Caddy and browsers share the work.
+9. Invalidate on data arrival where it matters: one listener thread per process does `LISTEN obs_loaded` and drops `latest` and open-ended `series/data` entries of that source.
+
+### D. Move the old pages onto the API (strangler)
+
+10. Caddy routes `/api/v1/*` to the new API and everything else to the old dashboard, so both live under one origin.
+11. In the old JS, replace calls one page at a time, behind a flag in `localStorage` (`useV1`) so the owner can compare: sensor map (`sites` → `entities` + `latest`; `site` → `entities/{id}`; `series` → `series/{id}/data`; `warnings` → `alerts`), then catalogue, then jobs. Keep the old endpoint until its page has run on the new one for a week.
+12. For each switched call record old and new latency (cold and warm) in the pull request.
+13. When all four pages use v1: delete the old endpoints, `sensors.py`, `catalogue.py`, `collect.py`; the old server only serves static files until plan 15 replaces the pages, or Caddy serves them directly and `dashboard/server.py` is deleted.
+
+### E. Documentation and clients
+
+14. OpenAPI at `/api/v1/openapi.json`, human docs at `/api/v1/docs`. Every endpoint has a summary, a description, examples and declared error responses. Add a CI check that the committed `docs/openapi.json` equals the generated one (so API changes show up in review).
+15. A short `docs/API.md`: authentication, paging, time conventions, attribution, three worked examples with `curl` and with pandas.
+
+### F. Interchange (after phase 2, listed here for completeness)
+
+16. Read-only **OGC SensorThings** facade under `/sta/v1.1/` mapping Thing = entity, Datastream = series, ObservedProperty = quantity, Observation = obs. Implement only `$filter` on time and ids, `$top`, `$skip`, `$expand` one level. *Check the current standard text before starting.*
+17. **CAP 1.2** feed of open hazard alerts at `/cap/alerts.atom` and `/cap/alerts/{id}.xml` (plan 11).
+
+## Acceptance checks
+
+- [ ] Latency on sentinel from localhost, warm and cold alike: `latest` (whole country, one quantity) < 100 ms; `entities/{id}` < 100 ms; `series/{id}/data` for 7 days < 100 ms and for 30 years (auto resolution) < 500 ms; `alerts?state=open` < 50 ms.
+- [ ] No endpoint's latency depends on whether a file was just written (run the latency script during a NAP poll).
+- [ ] A request with a role that may not see `internal` data gets no `sunseed` series in any list, and 404 (not 403) for its ids.
+- [ ] `schemathesis` or an equivalent fuzz run against the OpenAPI document finds no 500.
+- [ ] The four old pages work with `useV1` on; side-by-side screenshots in the pull request.
+- [ ] `docs/openapi.json` check runs in CI.
+
+## Pitfalls
+
+- uvicorn on Windows has no `uvloop` and `--workers` uses spawn: keep import time low and do not create the connection pool at import.
+- Do not return 100k GeoJSON features (NAP road segments): `entities` caps at 5,000 and tells the client to use tiles.
+- The in-process cache is per worker; that is fine. Do not add Redis.
+- Trigram search needs `pg_trgm` and the indexes from plan 04; `ILIKE '%x%'` without them scans 170k rows per keystroke.
+- Never expose `series.meta.raw` for restricted sources without filtering: it can contain owner names (smart meters).
+
+## Out of scope
+
+Write endpoints for observations (data enters through connectors only). GraphQL. WebSockets (the app polls with caching; server-sent events for alerts can be added in plan 15 if needed).

@@ -1,0 +1,99 @@
+# 03 Quick wins: speed and exposure of the current site
+
+**Phase 0.** Small, low-risk changes to the existing code that remove the worst waits and the most exposed endpoints while the backbone (plans 04–08) is built. Nothing here is architecture; all of it is thrown away with the old dashboard. Do not spend more than a few days.
+
+**Suggested model:** Opus. Small changes, but to concurrent code in a live, public server (locks, background rebuilds, keep-alive, access checks). Sonnet is fine for steps 4 and 6's header and vendoring work.
+
+## Goal
+
+Cold sensor page under 2 s; no hourly multi-gigabyte rebuild; operational detail not readable by the whole internet.
+
+## Read first
+
+- CURRENT_ARCHITECTURE.md §5, §6, §9
+- `src/soca_fm/ingest/common.py` (`write_series_meta`)
+- `src/soca_fm/dashboard/server.py`, `sensors.py` (`refresh`, `site_last`, `warnings`, `_files`), `series_store.py` (`build`, `needs_build`, `Store.read`), `collect.py` (`Inventory.scan`, `_read`)
+
+## Baseline to beat (measured 2026-12-19, sentinel, localhost)
+
+| Request | Cold |
+|---|---:|
+| `/api/sensors/sites` | 19.7 s |
+| `/api/sensors/warnings` | 7.1 s |
+| `/api/status` | 1.0 s |
+| series store build of `arso_meteo` | 190 s, 15 GB, about hourly |
+
+Measure again before starting; write before and after into the pull request.
+
+## Steps, in order of value
+
+### 1. `write_series_meta`: write only when something changed, atomically
+
+In `ingest/common.py`:
+- Build the merged dict as now. Serialise to a string. **If the string equals the file's current content, return without writing** (this alone stops the sensor index from going cold at every poll).
+- Otherwise write to `series.jsonl.<pid>.part` and replace with the retry-on-`PermissionError` pattern from `jobs/common.write_json`.
+- Serialise with `allow_nan=False` after replacing NaN floats by `None`; add a test with a NaN `lat`.
+- Guard concurrent writers with a lock file per source (`series.jsonl.lock`, create with `O_EXCL`, stale after 60 s). Two processes writing the same source's metadata exists today (`sos112` archive and live).
+- Tests: unchanged content leaves mtime untouched; a reader never sees a partial file (write in a thread, read in a loop); two concurrent merges lose no record.
+
+### 2. Sensor index: build off the request path
+
+In `dashboard/sensors.py`:
+- `refresh` rebuilds in a background thread and swaps the finished index in; requests are served from the previous index meanwhile ("stale while rebuilding", as `catalogue._all_series` already does). Only the very first build blocks.
+- Replace the quadratic site merge (`for v in series.values(): if v["site"] == s["id"]` inside a loop over sites) by one pass that groups series by site id in a dict.
+- Do not drop the warnings cache when the index object changes; key it by time only.
+- `_signature()` globs every request: cache the signature for 30 s.
+
+### 3. Series store: stop rewriting big sources
+
+In `dashboard/series_store.py`:
+- `needs_build`: for a source whose store exists, rebuild only when the changed **bytes** exceed 20 % of the source or the build is older than 24 h (now: 10 files, or any change after 6 h). New files are read as delta anyway.
+- Fix the failed build: cast timestamps with an explicit floor to microseconds (plan 00 §4). Find the source in `data\logs\series_store.log`.
+- `Store.read`: cache open `ParquetFile` objects per part (an LRU of 32), and select row groups by the time statistics in the footer when `start` is given (`metadata.row_group(i).column(ts).statistics`), instead of reading every row group of the series.
+- Do not try to make the build incremental. Plan 06 deletes this module.
+
+### 4. Inventory scan: footers, not columns
+
+In `dashboard/collect.py` `_read`: take rows from `pq.ParquetFile(f).metadata.num_rows` and min/max timestamp from row-group statistics; read the `series_id` column only (needed for the id set). Skip the `rglob("*")` size walk for sources with no changed top-level file since the last scan.
+
+### 5. HTTP basics
+
+In `dashboard/server.py`:
+- `protocol_version = "HTTP/1.1"` on the handler. Every response already sends `Content-Length`; check the 301 and CSV branches do too. Set a socket timeout (`Handler.timeout = 30`).
+- Static files: `Cache-Control: public, max-age=300` with an `ETag` from (size, mtime) and `304` handling; gzip `.js`, `.css`, `.html`, `.json` once and keep the compressed bytes in a dict keyed by (path, mtime).
+- JSON that is the same for everybody (`sites`, `warnings`, `heatmaps/grid`, `catalogue/sources`): keep the serialised **and gzipped** bytes with the cached object, and send `Cache-Control: public, max-age=30`.
+- Parse integers from the query string with a helper that returns 400 on bad input; stop echoing `str(e)` in 500 responses (log it, return `{"error": "internal error", "id": <short id>}`).
+
+### 6. Close the open doors
+
+- `/api/status`, `/api/jobs/log`, `/api/rescan`, `/api/progress`, `/api/history` and the `/jobs/` page: serve only to requests from the institute's network **or** with a shared token (`SOCA_FM_OPS_TOKEN` in the secrets file, sent as a cookie set by `/ops-login?token=…`). Ask the owner which address ranges count as inside; do not guess them and do not write them into the public repository (read them from the secrets file as `SOCA_FM_OPS_NETS`).
+- `/api/alerts` (collection problems shown in the banner on every page) stays public but returns only the count and the worst level to outsiders.
+- `/api/rescan` becomes POST.
+- Redirect port 80 to 443 except for `/.well-known/acme-challenge/`. Add `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`.
+- Add `integrity` and `crossorigin` attributes to the Leaflet and uPlot tags (or vendor both files into `static/vendor/`, which also makes the site work without the CDN; preferred).
+- Tiles: cap the disk cache (delete least recently used above 5 GB) and refuse zoom levels and extents outside Slovenia's bounding box.
+- CSV export: cap at 200,000 rows.
+
+### 7. `/api/status` under a second
+
+`State.lock` is held while PowerShell runs. Compute `live_status()` in a background thread every 30 s and serve the last result; never run a subprocess while holding a lock a request waits on.
+
+## Acceptance checks
+
+- [ ] `/api/sensors/sites` and `/warnings` answer in under 2 s at any time during an hour of normal polling (script: request both every 20 s for an hour, report the maximum).
+- [ ] `series.jsonl` mtimes of `nap` and `arso_live` do not change across three polls with unchanged metadata.
+- [ ] `series_store.log` over 24 h shows no rebuild of `arso_meteo` unless more than 20 % changed; no traceback.
+- [ ] From an outside network (ask the owner to try from a phone): `/api/status` and `/api/jobs/log` return 403; the sensor page works.
+- [ ] Browser network panel: second page view loads static assets from cache; responses are HTTP/1.1 with keep-alive.
+- [ ] `pytest -q` green, including the new tests for `write_series_meta`.
+
+## Pitfalls
+
+- HTTP/1.1 keep-alive with `ThreadingHTTPServer` holds a thread per idle connection. The socket timeout is what bounds it; do not skip it.
+- The TLS socket is wrapped with `do_handshake_on_connect=False`; test HTTPS, not only port 80.
+- Step 6 changes what the owner sees from home. Tell them before deploying and give them the token route.
+- Restart only the dashboard (`jobs restart dashboard`). Step 1 touches `ingest/common.py`, which the pollers have loaded: they pick it up at their next restart; do not restart them just for this (periodic services get it at their next run).
+
+## Out of scope
+
+Anything that needs the database. Rewriting pages. Heatmap speed beyond what the response cache gives.

@@ -1,0 +1,115 @@
+# 12 Entities, critical infrastructure, hazard and population layers
+
+**Phase 2 (register) and phase 4 (layers, dependencies).** Depends on 04, 05.
+
+**Suggested model:** Opus for the importers, the river and road graphs and the exposure SQL. **Fable** for part D (the dependency model): it is a modelling decision with consequences for every scenario, and it needs judgement about what can honestly be inferred from public data. Sonnet for the simple register importers (part B rows marked "simple") and the tile endpoints.
+
+## Goal
+
+The twin knows the things that matter in a crisis (where they are, what they are, what they depend on, who lives nearby) and the hazards that threaten them, well enough to answer "what is exposed" and "what else fails if this fails", with every approximation labelled.
+
+## Read first
+
+- Plan 04 `entity`, `entity_type`, `relation`; plan 05 part D
+- `src/soca_fm/ingest/static_layers.py`, `geo.py`, `scripts/build_eo_sites.py` (what static geodata already exists under `raw/static/`)
+- `src/soca_fm/dashboard/road_net.py`, `road_segments.py` (the NAP road network as used for accidents)
+- PLAN.md §4.3 (data still to obtain; **everything there is "to verify"**)
+
+## Principle
+
+Each dataset enters through a **connector** like any other source (`ingest/<name>.py` with `PROVENANCE`, licence, retrieval record, raw files kept under `raw/<name>/files/`), then an importer in `src/soca_fm/infra/` turns it into entities, relations or layers. No hand-loaded shapefiles. Before writing a connector: find the current download address, format and licence, and write them into `PROVENANCE`; if the licence does not allow use, stop and report.
+
+## A. Types
+
+1. Extend `entity_types.csv` (`critical = true` where marked *):
+
+   | Group | Types |
+   |---|---|
+   | Administration | `country`, `statistical_region`, `admin_unit`, `municipality`, `settlement` |
+   | Water | `river_reach`, `catchment`, `water_body`, `dam`*, `reservoir`, `flood_defence` |
+   | Energy | `power_plant`*, `substation`*, `power_line`*, `gas_station_node`*, `gas_pipeline`*, `fuel_station`, `fuel_depot`* |
+   | Transport | `road_segment`, `road_junction`, `bridge`*, `tunnel`*, `railway_segment`, `railway_station`, `border_crossing`*, `airport`*, `port`* |
+   | Health and care | `hospital`*, `health_centre`*, `pharmacy`, `care_home`* |
+   | Protection | `fire_station`*, `police_station`*, `civil_protection_unit`*, `shelter`, `siren` |
+   | Society | `school`, `kindergarten`, `public_building` |
+   | Utilities | `water_source`*, `water_treatment`*, `wastewater_plant`*, `telecom_site`* |
+   | Other | `building` (only aggregated, see B5), `monitoring_station`, … (plan 05) |
+
+## B. Registers to import (in this order)
+
+| # | Layer | First source to try (*verify*) | Kind |
+|---|---|---|---|
+| B1 | Municipalities, administrative units, settlements with polygons and official codes | GURS register of spatial units | simple |
+| B2 | River network and catchments with flow direction | ARSO / DRSV hydrography; fallback EU-Hydro (Copernicus) | graph |
+| B3 | Road network with classes | NAP segment geometry already used (`road_net.py`); complement with DRSI road sections; OpenStreetMap for local roads | graph |
+| B4 | Points of interest: hospitals, health centres, care homes, schools, fire and police stations, pharmacies | OpenStreetMap extract for Slovenia (ODbL: share-alike, attribution; record it) as the start; official registers (health ministry, education ministry, URSZR) replace it per type when obtained | simple |
+| B5 | Buildings with use and floor area | GURS building cadastre | large (about 1.2 M rows): keep in its own table `building(geom, use, area, floors, municipality_id)`, **not** in `entity`; only aggregated per grid cell and municipality |
+| B6 | Population on a grid (and by age where available) | SURS grid statistics (100 m / 1 km) | raster-like table `pop_grid(cell_id, geom, total, age_0_14, age_65_plus, year)` |
+| B7 | Power: plants, substations, lines ≥ 110 kV | OpenStreetMap `power=*`; ELES line names already in `eles` series (`eles:line_flow:<slug>`) to match; plants from ENTSO-E unit lists already collected | graph, approximate |
+| B8 | Dams and reservoirs | hydropower companies' public lists; OSM | simple |
+| B9 | Bridges and tunnels | derived from road network attributes where present | simple |
+
+For each: connector → importer → `entity` (+ `entity_xref` with the register's own id, scheme named after the register) → tests on a clipped fixture (one municipality).
+
+2. Every imported entity carries `attrs.origin` (register and date) and `geom_quality`. OSM-derived ones are `approximate` unless confirmed by an official register.
+3. `located_in` relations are **not** stored for everything: compute containment with a spatial join when needed, and materialise only `entity.parent_id` = municipality for point entities (one `UPDATE … FROM municipality WHERE ST_Contains`), refreshed by the importer.
+
+## C. Networks as graphs
+
+4. **Rivers**: `river_reach` entities with `relation(upstream_of)` between consecutive reaches. Snap every hydrological `monitoring_station` to its reach (nearest reach within 200 m with a matching river name where the station metadata has one; otherwise flag for review). Derived relation `upstream_of` between gauges (transitive closure limited to the next gauge downstream) with `attrs.river_km_between` when lengths are known. Check on the Sava: Radovljica → Šentjakob → Litija → Hrastnik → Čatež must come out in order.
+5. **Roads**: table `road_edge(edge_id, src_node, dst_node, geom, class, length_m, free_flow_s, entity_id)` and `road_node`. Build from the segment geometry (split at shared end points; tolerance 5 m). Install `pgrouting` if available on the host for shortest paths; otherwise export to `networkx`/`igraph` in the scenario worker (the graph fits in memory). Attach live travel times: NAP FCD series are per segment (`series.entity_id` = the segment).
+6. **Power**: `substation` and `power_line` entities with `connects` relations. Match ELES line-flow series to lines by name (the slug table in `eles.py`) and write `series.entity_id`. Mark the whole graph `attrs.completeness = 'transmission only, from open data'`.
+7. Vector tiles for every network and point layer: SQL functions `tiles_entities(z, x, y, types text[])` returning `ST_AsMVT`, simplified per zoom (`ST_SimplifyPreserveTopology` with tolerance by zoom; drop minor roads under z 10). Served by plan 08, cached by Caddy.
+
+## D. Dependencies between infrastructures (design first, then code)
+
+8. Write `docs/DEPENDENCY-MODEL.md` before coding. It must state, per relation type, what evidence supports it:
+
+   | Relation | Meaning | How obtained | Confidence label |
+   |---|---|---|---|
+   | `supplies` substation → area | which substation feeds a municipality or grid cell | **not public**; first approximation by nearest substation within the same distribution company's area; replaced when a distribution company provides feeder data | `assumed` |
+   | `depends_on` asset → substation | a hospital needs electricity | from `supplies` of its location; `attrs.backup_hours` when known (hospitals have generators) | `assumed` |
+   | `depends_on` asset → road access | reachable only by these edges | computed from the road graph (bridges of the graph, single-access settlements) | `derived` |
+   | `depends_on` water system → power, → source | pumping needs power | by agreement with utilities only | `declared` |
+   | `upstream_of` | water flows from A to B | hydrography | `derived` |
+
+   The document also fixes: how a failure propagates (immediately, after `backup_hours`, with a probability), what is out of scope (control systems, telecom interdependencies until data exists), and how results are worded so that an `assumed` link never reads as a fact.
+9. Store `relation.attrs.confidence ∈ {declared, derived, assumed}` and `relation.source`. Every API response and scenario result that uses an `assumed` link carries that label through to the user interface.
+10. `infra/graph.py`: `cascade(failed: set[entity_id], at: datetime, horizon: timedelta) -> DataFrame[entity_id, fails_at, via, confidence]`: breadth-first over `depends_on` and `supplies` with delays; a recursive CTE for small cases, in-memory graph for large. Deterministic; unit-tested on a hand-made graph of ten nodes.
+
+## E. Hazard layers
+
+11. Table `hazard_zone(hazard_zone_id, hazard text, scenario text, level smallint, geom geometry(MultiPolygon,4326), source_id, attrs)`, GiST index, geometries subdivided (`ST_Subdivide(geom, 256)`) for fast intersection.
+
+    | Hazard | `scenario` values | Source (*verify*) |
+    |---|---|---|
+    | River and coastal flood | return periods Q10, Q100, Q500; hazard classes | DRSV / eVode flood maps |
+    | Earthquake | design ground acceleration bands | ARSO seismic hazard map |
+    | Landslide | susceptibility classes | GeoZS |
+    | Wildfire | risk classes | Forest Service |
+    | Industrial (later) | planning zones around major-hazard sites | ministry register |
+12. Precomputed exposure: materialised view `exposure_static(hazard, scenario, level, municipality_id, entity_type, n_entities, people, building_area_m2)` from intersections of `hazard_zone` with point entities, `pop_grid` and `building`. Refresh when a layer changes. This makes the standard questions instant; ad-hoc polygons are computed on request (plan 14).
+13. Cost coefficients: table `unit_cost(asset_class, hazard, level, eur_per_unit, unit, basis, basis_url)`: replacement or damage cost per m² of building by use, per km of road by class, per affected person-day. **Every row needs a citable basis** (national damage-assessment methodology, published studies). Without a basis, no row: the dashboards then show counts and areas, not euros.
+
+## Acceptance checks
+
+- [ ] Every municipality has a polygon and code; the polygons' union differs from the national border by under 0.1 % of area.
+- [ ] Gauge order on the Sava, Drava and Soča comes out correct (test).
+- [ ] Shortest path Ljubljana–Maribor on the road graph is within 5 % of a reference distance; the graph has one giant connected component covering > 98 % of edge length.
+- [ ] `SELECT count(*) FROM entity WHERE type='hospital'` matches the official number of hospitals (state the source of the reference in the test).
+- [ ] An intersection query "entities of critical types inside Q100 flood zones in municipality X" answers in under 200 ms.
+- [ ] `docs/DEPENDENCY-MODEL.md` reviewed by the owner before part D code merges.
+- [ ] Tiles at z 7 for the whole country are under 500 kB each.
+
+## Pitfalls
+
+- Coordinate systems: Slovenian registers come in D96/TM (EPSG:3794), older ones in D48/GK (EPSG:3912; needs the national transformation, not a plain projection change, to be accurate to metres). Transform in PostGIS and check against known points.
+- OSM is share-alike: keep OSM-derived tables separable (`attrs.origin = 'osm'`) so they can be excluded from anything redistributed under other terms.
+- The building cadastre is large; import with `COPY` and build indexes after.
+- Do not show individual residential buildings or their attributes in any public view; aggregate.
+- Critical-infrastructure locations combined with dependencies are sensitive even when each part is public. Default `access_class = 'internal'` for `relation` rows of type `supplies`/`depends_on` and for the cascade endpoint (plan 17).
+- "Assumed" supply areas will be wrong in places. The label is not decoration: scenarios must not present cascades over assumed links as predictions.
+
+## Out of scope
+
+Hydraulic or power-flow simulation (the twin overlays and propagates; it does not solve physics; see plan 14 for what is and is not claimed). Indoor or asset-condition data.

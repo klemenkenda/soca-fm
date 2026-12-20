@@ -1,0 +1,100 @@
+# 13 Forecasting: datasets, models, forecast store, skill
+
+**Phase 3.** Depends on 04–07; forecast alerts need 11.
+
+**Suggested model:** Opus for the dataset builder, the runner and the scoring. **Fable** for the evaluation design (part D) and a review of the dataset builder for leakage: mistakes there are silent and invalidate every number after. Sonnet for the baselines wrapper, the API endpoints and the Grafana panels.
+
+## Goal
+
+For a defined set of targets the twin produces probabilistic forecasts on a schedule, stores them as issued, scores them every day against what happened, and raises warnings from them. Models are swappable behind one interface; the first are baselines and a zero-shot foundation model; SOČA-FM (plan 19) slots in later.
+
+## Read first
+
+- PROPOSAL.md §2, §4.2, §4.3, §6 (targets, canonical model, leakage, evaluation protocol)
+- `docs/DECISIONS.md` D-005, D-013, D-014, D-016
+- `scripts/gpu_check.py` (Chronos-2 on sentinel: 64 hourly series, horizon 48, 3 quantiles in 0.67 s)
+- Plan 04 `model`, `forecast_run`, `forecast_value`; plan 07 `read_series`, export
+
+## A. Targets (first set)
+
+| Group | Series | Step | Horizon | Known-future covariates |
+|---|---|---|---|---|
+| Rivers | discharge and level at ARSO gauges with high-water thresholds | 1 h | 72 h | ECMWF precipitation and temperature at catchment points; upstream gauges as past covariates |
+| Air | PM10, PM2.5, NO₂, O₃ at ARSO stations | 1 h | 72 h | ECMWF wind, temperature, boundary-layer proxy; calendar |
+| Power | national load, generation by type (ELES) | 1 h | 168 h | temperature, calendar |
+| Traffic | flow at NAP counters on motorways | 1 h | 48 h | calendar |
+| Sea | level and temperature at Koper | 1 h | 72 h | – |
+
+Keep the list in `src/soca_fm/forecast/targets.yaml` (quantity, selector, step, horizon, context length, covariates, schedule). A target group is enabled only when its series have at least the context length of recent data in the store.
+
+## B. Dataset builder (`src/soca_fm/forecast/dataset.py`)
+
+1. `build_context(target_group, issue_time) -> Context` with:
+   - `y`: target series resampled to the step (mean for rates and concentrations, sum for precipitation and counts, last for levels: the rule comes from `series.statistic`), flags masked, **only data with `ts < issue_time` and that was available at `issue_time`**. For live use "available" is simply what is in the store now. For back-tests approximate availability by `ts + publication_lag(source)` (a small table: ARSO live 1 h, EEA verified data months; never use a verified archive value to predict the hour after it).
+   - `past_covariates`: aligned frames.
+   - `future_covariates`: from `forecast_value` of the **latest run issued before `issue_time`** (D-005). Never observations or reanalysis in place of forecasts, except in runs labelled `oracle`.
+   - `static`: entity attributes (lat, lon, elevation, catchment, type).
+2. Gaps: leave as NaN up to the model's tolerance; do not interpolate silently. Record the share of missing context per series in the run's `inputs`.
+3. One code path for live and for back-tests; the only difference is `issue_time` and the availability table. Unit test: a context built for a past `issue_time` contains no row with `ts ≥ issue_time` and no covariate run issued after it.
+4. NWP point selection: for each target entity the nearest ECMWF grid point(s); for rivers, the mean over grid points inside the upstream catchment once plan 12 has catchments (until then nearest point, labelled).
+
+## C. Models (`src/soca_fm/models/`)
+
+5. Interface (from PROPOSAL §8):
+   ```python
+   class Forecaster(Protocol):
+       name: str; version: str
+       def predict(self, ctx: Context, horizon: int, quantiles: list[float]) -> QuantileForecast: ...
+   ```
+   `QuantileForecast`: array `[series, horizon, quantile]` plus the index.
+6. Baselines (CPU, always on): persistence; seasonal naive (same hour yesterday / last week); `statsforecast` AutoETS and MSTL for load and traffic. Quantiles from empirical residuals by horizon where the method gives none. Extra `models = ["statsforecast"]`.
+7. `Chronos2Forecaster`: zero-shot, batch on the sentinel GPU in `fp16`, batch size chosen so peak allocation stays under 9 GB (check `torch.cuda.max_memory_allocated`, D-013). *Read the installed `chronos-forecasting` version's documentation for the current covariate interface before coding; do not rely on memory of the API.* CPU fallback for small batches when the GPU is busy.
+8. Provider forecasts as models too: register ECMWF (already loaded), and when obtained ARSO's hydrological forecasts and CAMS, as `model` rows so they are scored on the same footing ("benchmark to beat").
+9. A model is added by one file and one line in `targets.yaml`; nothing else changes.
+
+## D. Runs, storage, scoring
+
+10. `python -m soca_fm.forecast run --group rivers [--issue T]`: build context → predict with each enabled model → write `forecast_run` (model, issue_time, `inputs` = code commit, context window, covariate run ids, missing shares) and `forecast_value` with `q ∈ {50, 100, 250, 500, 750, 900, 950}`. Idempotent on `(model, issue_time)`.
+11. Schedule through the `job` queue, triggered by the scheduler: rivers and air hourly at :20 (after the :00 data has arrived), power every 6 h, traffic hourly. Whole cycle under 5 min; measure.
+12. **Never overwrite or delete issued forecasts.** Retention: keep all quantiles for 1 year, medians and 10/90 forever (a compression policy plus a yearly prune job).
+13. Scoring job (daily): for every forecast whose valid time has passed, join with observations and write to `forecast_score(model_id, series_id, issue_date, lead_bucket, n, mae, rmse, pinball_avg, coverage_80, crps_approx)` (add the table in a migration). Lead buckets: 1–6 h, 7–24 h, 25–48 h, 49–72 h, beyond.
+14. Skill is always shown **relative to seasonal naive** (skill score = 1 − metric / metric_naive) per target group, model and lead bucket, on a rolling 30 and 365 days. A model worse than naive on the rolling window is flagged, and its forecast-based warnings are switched off automatically for that group.
+15. Back-test: `python -m soca_fm.forecast backtest --group … --start … --end … --every 24h` runs the same code for past issue times into a scratch schema and produces the same score table. Required before a model goes live for a group. Rolling origin, no tuning on the test period (PROPOSAL §6).
+16. Events matter more than averages: add an event-based score for hazard targets: for each threshold rule, hit rate, false-alarm ratio and lead time of "probability of exceedance ≥ p within the horizon", for p in a grid, over the back-test. This table is the evidence for part E.
+
+## E. Forecast-based warnings
+
+17. Rule kind `forecast_exceedance` (plan 11): fires when, in the newest run of the chosen model, P(value > threshold at some step within `lead_max`) ≥ `p`. Probability from the quantiles (interpolate the quantile function at the threshold). Parameters per rule: model preference order, `p`, `lead_max`, minimum skill.
+18. Level is at most `warning`; the alert text says it is a forecast, gives the probability, the expected time and the model. It closes when a later run drops below `p × 0.7` or when the observed alert takes over (link the two in `evidence`).
+19. Choose `p` from the back-test table to meet a stated false-alarm ratio (decide the target with the owner; start with at most one false alarm in three). Record the choice and the evidence in `docs/DECISIONS.md`.
+
+## F. Anomaly detection from forecasts (optional, after E)
+
+20. A `data` rule kind `off_forecast`: observed value outside the 1–99 % interval of the short-lead forecast for `n` consecutive steps while neighbours stay inside. Feeds the data-quality view; never opens hazard alerts.
+
+## G. Serving and display
+
+21. API: `/forecasts?series=&issue=latest|<time>&model=`, `/forecast-runs`, `/forecast-scores?group=&model=`.
+22. Charts show the observed line, the median and the 10–90 % band, the issue time as a vertical line, and the model name. Grafana board "Forecast skill" from `forecast_score`.
+
+## Acceptance checks
+
+- [ ] Leakage tests pass (step 3) and a deliberate leak (using observed weather as future covariate) is caught by a test that compares back-test skill with the `oracle` label required.
+- [ ] 30-day back-test table for rivers and air exists for persistence, seasonal naive, ETS and Chronos-2, with skill scores and coverage.
+- [ ] Live: a forecast for every enabled target exists for each of the last 24 scheduled issue times; cycle time recorded.
+- [ ] Coverage of the 10–90 % band on the back-test is between 70 % and 90 %; otherwise calibrate (conformal adjustment per lead bucket) and note it.
+- [ ] Replay of 2023-08-04 with forecast rules: lead time and false alarms in the weeks before, reported.
+- [ ] GPU peak memory under 9 GB during a full cycle.
+
+## Pitfalls
+
+- Daily series labelled by local day must not be mixed with hourly targets without converting the label to an interval.
+- ECMWF resolution changed in 2024 (0.4° → 0.25°, D-016): grid points move; map by nearest point per run, not by key.
+- The hydrology archive has a gap from 2025-01 to the start of our own collection (D-007): back-tests for rivers must avoid it or use daily data.
+- Open-Meteo data is non-commercial (D-009): do not make a production forecast depend on it.
+- A foundation model given perturbed or unusual covariates has no physical guarantee. That limit belongs in plan 14, and in the model card.
+- Do not run GPU inference inside the API process.
+
+## Out of scope
+
+Training and fine-tuning (plan 19). Gridded forecasts. Replacing official forecasts: ours are shown beside them, never instead.
