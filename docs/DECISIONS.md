@@ -820,3 +820,56 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 - **`/ready` carries `supervisor_age_s`**: seconds since the scheduler of the machine wrote its state, null when it never did. It is public, like the `age_s` of the old `/api/jobs`, and says nothing else about the jobs. It is given also with status 503, since the watchdog must tell "the database is down" from "the supervisor is down". It is read from the supervisor's state file, not from the database.
 - **atena's watchdog asks `/api/v1/ready` first** and the old `/api/jobs` when the API does not answer, answers 404 or 502, or does not carry the field. So the order of deploying the two machines does not matter, and the old address may go when nothing asks it any more.
 - Plan 08 is done. New endpoints belong to the plans that need them.
+
+## D-056: Forecasting, first part: what a model may see, where runs and back-tests are kept, how skill is counted (2026-12-20)
+
+**Context.** Plan 13 was started. The live store was looked at first (read only): no forecast of anybody is in `forecast_value` yet (the ECMWF runs are files under `data/raw`, the source is registered, the loader has not brought them in); the live hourly feeds are days old (`arso_live` rivers since 2026-12-18, air since 2026-12-11, traffic counters since 2026-12-18); the hourly river pages of `arso_hydro` cover 2026-11-17 to 2026-12-17; ELES has hourly values since 2014. The plan left open, or had wrong, the points below. This is the evaluation design the plan asks a careful reader for, so it is written out.
+
+**Decision.**
+
+- **The grid.** A grid point `e` stands for the step `(e - step, e]`. A value belongs to the step in which the time it describes ends: an instant at its time stamp, a mean labelled by the start of its period at `ts + period`, one labelled by the end at `ts`. A step's number follows the series' statistic (last, mean, sum). A step with fewer than three quarters of the values of a regular series (all of them for a sum) is missing. Nothing is interpolated. Series labelled by local day, or with a period longer than the step, are refused.
+- **What was known.** A value enters a context only if its time ended at or before the issue time. A live run uses what the store holds. A forecast for a past issue time (a back-test, or a run made late) counts a value as known from the end of its step plus the **publication lag** of its source, a table in `targets.yaml` measured from `series_latest` on 2026-12-20 (ARSO live 1 h, ELES 7 h, ELES 15-minute data 3 h). One function builds both; they differ in that table only.
+- **A limit that cannot be removed:** the store keeps the newest version of a value. A source that corrects its values later looks better in a back-test than it was on the day. `eea_aq` stands in for the ARSO live air feed in back-tests under the live feed's lag; its verified values would in truth come months later.
+- **History series.** The live feeds are too young to be a context. A target may name older sources (`history`): the same quantity at the same entity, used only where the target itself has no value, each under its own label rule and lag. If a source has several such series for a target, none is used. How many steps came from history is kept with the run.
+- **Forecasts of others as covariates** (`dataset.as_issued`): for every series the newest run whose issue time **plus the time the provider needs to publish it** is not after our issue time. The plan said "the latest run issued before `issue_time`"; a provider's issue time is the nominal start of its run and its files come hours later, so that rule would have let a back-test see a run six or seven hours before anybody could. The function exists and is tested; no model uses covariates yet, because none are in the store.
+- **A run** is one row of `forecast_run` per model and issue time, as the schema has it; the groups it has covered are named in `inputs.groups`, each with its context window, missing shares, code commit and timing. A group is written once per model and issue time, in one transaction. No change to `forecast_run` was needed, and the loader's own insert of provider runs is untouched.
+- **Where a forecast stands.** `valid_ts` is the time stamp the target series itself would carry for that step (the start of the step where the series labels periods by their start, the end otherwise), so a forecast lies on its observations without a shift.
+- **Quantiles:** 0.01, 0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95, 0.99. The outer two are what plan 21 asks of a short-lead forecast.
+- **A series without enough context is left out for every model alike** (too few known steps, or its newest value too old), so that models are compared on the same cases. A model's answer for a step is all its quantiles or nothing; it is clipped to the valid range of the quantity and its quantiles are put in order.
+- **Baselines.** Persistence and seasonal naive take their quantiles from the context: the spread of the differences at the same distance, centred on their median, so that the median forecast is the textbook value. Fewer than 30 differences: no forecast.
+- **Back-tests write files, not a scratch schema** (`data/forecast/backtest/<group>/<period>/`: forecasts, scores in the columns of `forecast_score`, the skill table). A back-test forecast was never issued and does not belong in `forecast_value`; the application role may not create schemas; and files are what goes into a pull request or to plan 19.
+- **Scores compare like with like.** `forecast_score` (migration 0013) has the plan's columns and three more: `n_all`, `mae_ref`, `pinball_ref`. A model is compared with the reference (seasonal naive) on exactly the cells for which both gave a forecast and an observation exists; the reference's errors on those cells stand in the same row. Skill is formed per series and joined by the geometric mean (PROPOSAL §6): series differ in size by orders of magnitude. `lead_bucket` is the first hour of the bucket (1, 7, 25, 49, 73). `crps_approx` is twice the pinball loss integrated over the quantile levels by the trapezium rule.
+- **One file, one line** adds a model: `models/<name>.py` with `make()`, and its name in a group of `targets.yaml`.
+- **Nothing runs on a schedule yet.** `python -m soca_fm.forecast run --due` is what a service will call; it is not in `services.py`, and migration 0013 is not applied on sentinel. On sentinel the code only read the database, from a worktree of its own.
+
+**How much a schedule would store.** Rows of `forecast_value` a day **for each model**, with nine quantiles:
+
+| Group | Series | Horizon | Hourly | Every 6 h |
+|---|---:|---:|---:|---:|
+| power | 6 | 168 | – | 36,000 |
+| rivers | 329 | 72 | 5,117,000 | 853,000 |
+| air | 66 | 72 | 1,026,000 | 171,000 |
+| sea | 4 | 72 | 62,000 | 10,000 |
+| traffic | 1,552 | 48 | 16,091,000 | – |
+
+The plan's hourly schedule for rivers and air, with four models, is about 25 million rows a day; all of `obs` is about 400 million. `targets.yaml` therefore says every six hours for rivers, air and sea (about a million rows a day for each model, 0.8 thousand million a year for the two baselines), and traffic is off.
+
+**First numbers** (baselines only, read from sentinel on 2026-12-20; rivers, air and sea over two quiet weeks, 2026-12-02 to 2026-12-15, every six hours; power over 53 days; skill of persistence against seasonal naive by MAE, and the share of observations inside the 10–90 % band of seasonal naive):
+
+| Group | Series | 1–6 h | 7–24 h | 25–48 h | 49–72 h | Band of seasonal naive |
+|---|---:|---:|---:|---:|---:|---:|
+| rivers | 326 | +0.64 | +0.22 | +0.16 | +0.10 | 95–97 % |
+| air | 48 | +0.31 | −0.02 | −0.00 | −0.08 | 67–70 % |
+| sea | 3 | +0.14 | −0.34 | −0.21 | −0.10 | 87–95 % |
+| power | 6 | −0.76 | −0.08 | −0.48 | −0.63 | 70–79 % |
+
+They say three things. For rivers the stronger naive forecast is persistence, not seasonal naive: a model for rivers must beat both, whatever the skill column is measured against. For power the newest ELES value is seven hours old at issue time, which is why "the last value" is so poor in the first hours. And the bands taken from the context are too wide for rivers in quiet weather and somewhat narrow for air: calibration per lead (the plan's conformal step) will be needed. These are not the plan's 30-day tables, which also ask for ETS and Chronos-2.
+
+**Open, for the owner.**
+
+1. What is kept of a run, and how often rivers and air are issued (the table above). Candidates: six-hourly as now; hourly with a shorter horizon; only gauges that have high-water levels; the outer quantiles only for short leads.
+2. Whether the first groups may start running on sentinel (a service, migration 0013), baselines only, so that scoring has something to score by the time better models come.
+3. The ECMWF runs are not in the store. Covariates, the nearest-point selection and the leak test with the `oracle` label wait for them (plan 06's backfill).
+4. Whether the forecasts run straight from the scheduler (a job every few minutes that issues what is due) or through the `job` queue as PLAN.md §3.2 says. The first is less machinery while a cycle takes seconds on the CPU; the queue earns its place when the GPU is shared.
+
+*Numbering: D-054 is used by two pull requests that were open when this was written, so this entry took a number clear of both.*

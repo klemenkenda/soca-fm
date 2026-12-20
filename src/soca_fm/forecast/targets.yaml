@@ -11,7 +11,10 @@
 #   min_context  a series with fewer known steps in its context is not forecast
 #   max_stale    nor is one whose newest known value is older than this at the issue time
 #   season       steps in the main cycle: what "seasonal naive" repeats
-#   every/offset the schedule: issue times are offset past every whole `every`, UTC
+#   every/offset the schedule: issue times are offset past every whole `every`, UTC. Plan 13 names an
+#                hourly schedule for rivers and air; every six hours is what the store can carry
+#                until it is decided what is kept of each run (D-056: rivers alone would write
+#                5 million rows a day for each model)
 #
 # Nothing here may name a model that reads Open-Meteo: its data is non-commercial (D-009).
 
@@ -68,7 +71,7 @@ groups:
     min_context: 336
     max_stale: 6
     season: 24
-    every: 1h
+    every: 6h
     offset: 20min
     models: [persistence, seasonal_naive]
     select:
@@ -85,7 +88,7 @@ groups:
     min_context: 336
     max_stale: 6
     season: 24
-    every: 1h
+    every: 6h
     offset: 20min
     models: [persistence, seasonal_naive]
     select:
@@ -104,7 +107,7 @@ groups:
     min_context: 336
     max_stale: 6
     season: 24           # a day; the tide's own cycle of 12.4 h does not fit an hourly grid
-    every: 1h
+    every: 6h
     offset: 20min
     models: [persistence, seasonal_naive]
     select:
@@ -115,7 +118,7 @@ groups:
   traffic:
     title: Traffic flow at road counters
     # Off: the counters have been collected since 2026-12-18 only, and 1,552 of them every hour
-    # would write about 16 million rows a day for each model (see D-055).
+    # would write about 16 million rows a day for each model (D-056).
     enabled: false
     step: 1h
     horizon: 48

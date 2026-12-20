@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 13 started: forecasting, first part (code; on sentinel only reading)
+
+- New: `src/soca_fm/forecast/` (target groups, the context a model may see, runs as issued, scores, back-test), `src/soca_fm/models/` (the interface, persistence, seasonal naive), migration 0013 (`forecast_score`), extra `forecast` in `pyproject.toml`. D-056.
+- **Nothing runs on a schedule and nothing was written to the database.** Migration 0013 is not applied on sentinel.
+- On sentinel: a worktree `D:\Users\Klemen\soca-fm-plan13` (detached, the branch of this change) and the files of four back-tests in `D:\Users\Klemen\soca-fm-plan13-out` (outside `data`). Both may be deleted once the change is merged. The database was read through the application role: the registry, `series_latest`, and the observations of the target series.
+- Found while looking: no forecast of any provider is in `forecast_value` yet (ECMWF is registered, its runs are not loaded); the plan's hourly schedule for rivers and air would write about 25 million rows a day with four models (D-056, open for the owner).
+
 ## 2026-12-20: Plan 08 closed; the supervisor's sign of life in `/ready` (code and documentation)
 
 - `/api/v1/ready` has `supervisor_age_s`, also when the database is down. atena's watchdog (`jobs/supervisor.py`, `sentinel_age`) reads it there and falls back to the old `/api/jobs`.
