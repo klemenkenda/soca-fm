@@ -25,6 +25,7 @@ class OpsJobs(Model):
     started: float | None = None
     boot: float | None = None
     free_gb: float | None = None
+    clock_offset_s: float | None = Field(None, description="Seconds this machine's clock is ahead of the world's.")
     services: dict[str, Any] | None = Field(None, description="What is scheduled, by job name.")
     jobs: dict[str, Any] | None = Field(None, description="The state of each job, by name.")
     downloads: dict[str, Any] | None = Field(None, description="One-off downloads, by command.")
@@ -71,3 +72,95 @@ class OpsIngest(Model):
     loader_lag_s: float | None = Field(None, description="Seconds since then.")
     sources: list[IngestSource]
     files: list[IngestFile] = Field(description="The files finished last, the newest first.")
+
+
+class Disk(Model):
+    mount: str
+    total: int
+    used: int
+    free: int
+    data: bool = Field(description="The disk of the data directory.")
+
+
+class JobProcess(Model):
+    job: str = Field(description="The job, or `supervisor`.")
+    pid: int
+    rss: int = Field(description="Memory in bytes, with what the job started.")
+    cpu_pct: float = Field(description="Processor in percent of one core, with what the job started.")
+    threads: int
+    children: int
+    started: float
+
+
+class OtherProcess(Model):
+    pid: int
+    command: str = Field(description="What follows `python -m`, cleaned like a log line.")
+    rss: int | None = None
+    cpu_pct: float | None = None
+    started: float | None = None
+
+
+class TopProcess(Model):
+    name: str | None = None
+    pid: int
+    rss: int
+
+
+class MachineFacts(Model):
+    host: str
+    system: str
+    processor: str
+    cores: int | None = None
+    cores_physical: int | None = None
+    memory_bytes: int | None = None
+    boot: float | None = None
+    python: str
+
+
+class MachineSample(Model):
+    at: float
+    disks: list[Disk]
+    cpu_pct: float | None = None
+    load: list[float] | None = Field(None, description="Load over 1, 5 and 15 minutes; null on Windows.")
+    memory_used: int | None = None
+    memory_pct: float | None = None
+    swap_pct: float | None = None
+    processes: list[JobProcess] = Field(description="The supervisor and the processes of its jobs.")
+    others: list[OtherProcess] = Field(description="Python processes of this project the supervisor did not start.")
+    top: list[TopProcess] = Field(description="The processes holding the most memory, by name.")
+
+
+class OpsMachine(Model):
+    name: str | None = None
+    role: str | None = None
+    here: bool = Field(description="The machine that answers; the other one is asked over ssh every 5 minutes.")
+    answered: float | None = Field(None, description="When this was last heard.")
+    error: str | None = Field(None, description="Why the last question went unanswered.")
+    age_s: float | None = Field(None, description="Age of the supervisor's record.")
+    started: float | None = Field(None, description="When the supervisor started.")
+    clock_offset_s: float | None = None
+    facts: MachineFacts | None = None
+    sample: MachineSample | None = None
+    history: list[list[float | None]] = Field(
+        description="A point every 5 minutes for a day: time, cpu %, memory %, free GB of the data disk, load."
+    )
+    services: dict[str, Any] | None = None
+    jobs: dict[str, Any] | None = None
+    alerts: list[dict[str, Any]]
+    runs: dict[str, list[list[Any]]]
+
+
+class OpsDatabase(Model):
+    version: str
+    size_bytes: int
+    connections: int
+    max_connections: int
+    started: dt.datetime | None = None
+    last_loaded: dt.datetime | None = None
+    loader_lag_s: float | None = None
+
+
+class OpsMachines(Model):
+    now: float
+    machines: list[OpsMachine]
+    database: OpsDatabase | None = Field(None, description="Null when the database does not answer.")

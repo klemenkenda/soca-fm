@@ -168,6 +168,13 @@ export function useOpsJobs() {
   return useQuery({ queryKey: ['ops-jobs'], queryFn: () => unwrap(api.GET('/api/v1/ops/jobs')), refetchInterval: 30_000 });
 }
 
+export type OpsMachines = Schemas['OpsMachines'];
+export type OpsMachine = Schemas['OpsMachine'];
+
+export function useOpsMachines() {
+  return useQuery({ queryKey: ['ops-machines'], queryFn: () => unwrap(api.GET('/api/v1/ops/machines')), refetchInterval: 30_000 });
+}
+
 export function useOpsIngest() {
   return useQuery({
     queryKey: ['ops-ingest'],

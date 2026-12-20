@@ -238,7 +238,12 @@
       "idle": "čaka na svoj čas",
       "paused": "ustavljeno",
       "queued": "v vrsti",
-      "waiting": "čaka"
+      "waiting": "čaka",
+      "standby": "v pripravljenosti",
+      "complete": "končan",
+      "failed": "neuspel",
+      "limited": "omejen pri ponudniku",
+      "not run": "ni zagnan"
     },
     "healths": {
       "ok": "v redu",
@@ -250,6 +255,117 @@
       "failed": "neuspelo",
       "skipped": "preskočeno",
       "superseded": "nadomeščeno z novejšo datoteko"
+    },
+    "tabs": {
+      "overview": "Strežniki",
+      "live": "Sprotni viri",
+      "processes": "Procesi",
+      "jobs": "Opravila in dnevniki",
+      "loader": "Nalaganje"
+    },
+    "machines": "Strežniki",
+    "levels": {
+      "warning": "visoko",
+      "critical": "previsoko"
+    },
+    "curveSummary": "{{label}} v zadnjem dnevu: najmanj {{min}}, največ {{max}}, zdaj {{now}}",
+    "unknownMachine": "Neznan strežnik",
+    "roles": {
+      "sentinel": "glavni zbiralnik",
+      "atena": "rezerva"
+    },
+    "heartbeat": {
+      "ok": "nadzornik teče",
+      "old": "zadnji zapis {{age}}",
+      "none": "ni zapisa nadzornika"
+    },
+    "notAnswering": "Ne odgovarja od {{age}}.",
+    "never": "nikoli",
+    "askedOverSsh": "Vprašan prek ssh vsakih 5 minut, nazadnje {{age}}.",
+    "spec": {
+      "processor": "Procesor",
+      "cores_one": "{{count}} jedro",
+      "cores_two": "{{count}} jedri",
+      "cores_few": "{{count}} jedra",
+      "cores_other": "{{count}} jeder",
+      "physical_one": "{{count}} fizično",
+      "physical_two": "{{count}} fizični",
+      "physical_few": "{{count}} fizična",
+      "physical_other": "{{count}} fizičnih",
+      "memory": "Pomnilnik",
+      "system": "Sistem",
+      "boot": "Teče",
+      "since": "od {{time}} ({{age}})",
+      "supervisor": "Razporejevalnik",
+      "clock": "Ura",
+      "clockOk": "točna",
+      "clockOff": "prehiteva za {{seconds}} s"
+    },
+    "cpu": "Procesor",
+    "load": "obremenitev {{load}}",
+    "memory": "Pomnilnik",
+    "ofTotal": "{{used}} od {{total}}",
+    "disk": "Disk {{mount}}",
+    "dataDisk": "podatki",
+    "free": "{{free}} prosto",
+    "ofSize": "od {{total}}",
+    "curves": {
+      "cpu": "Procesor, 24 h",
+      "memory": "Pomnilnik, 24 h",
+      "dataFree": "Prosto na disku s podatki, 24 h"
+    },
+    "count": {
+      "jobs": "opravil",
+      "running": "teče zdaj"
+    },
+    "db": {
+      "title": "Baza",
+      "up": "odgovarja",
+      "down": "ne odgovarja",
+      "version": "Različica",
+      "size": "Velikost",
+      "connections": "Povezave",
+      "lag": "Zadnja naložena datoteka"
+    },
+    "live": {
+      "summary": "{{healthy}} od {{count}} sprotnih virov je v redu. Vrstica odpre konec dnevnika.",
+      "service": "Vir",
+      "critical": "vrzel se izgubi za vedno",
+      "notHere": "tu ne teče",
+      "logHere": "Dnevnik strežnika {{machine}}.",
+      "standby": "prevzame, ko sentinel utihne",
+      "noData": "še ni podatkov",
+      "dataAge": "podatki {{age}}",
+      "every": "vsakih {{period}}",
+      "freshness": "Starost najnovejših podatkov glede na njihov interval",
+      "feed": "{{feed}} {{age}}",
+      "runsSummary_one": "Zadnji zagon; {{bad}} z napakami",
+      "runsSummary_two": "Zadnja {{count}} zagona; {{bad}} z napakami",
+      "runsSummary_few": "Zadnji {{count}} zagoni; {{bad}} z napakami",
+      "runsSummary_other": "Zadnjih {{count}} zagonov; {{bad}} z napakami",
+      "run": "{{time}}: {{rows}} vrstic, {{errors}} napak",
+      "feedsOk_one": "vir podatkov pravočasen",
+      "feedsOk_two": "oba vira podatkov pravočasna",
+      "feedsOk_few": "vsi {{count}} viri podatkov pravočasni",
+      "feedsOk_other": "vseh {{count}} virov podatkov pravočasnih"
+    },
+    "downloads": "Prenosi",
+    "command": "Ukaz",
+    "progress": "Narejeno",
+    "next": "Naslednji poskus",
+    "proc": {
+      "lead": "Pomnilnik in procesor opravila vključujeta, kar je zagnalo. Procesor v odstotkih enega jedra.",
+      "noRecord": "Zapisa procesov še ni: razporejevalnik tega strežnika ga še ni napisal.",
+      "jobs": "Procesi opravil na {{machine}}",
+      "pid": "PID",
+      "started": "Zagnan",
+      "cpu": "Procesor",
+      "children": "Podprocesi",
+      "others": "Zagnani mimo razporejevalnika",
+      "noOthers": "Nobenega: vsak proces projekta pripada opravilu.",
+      "top": "Največ pomnilnika na strežniku",
+      "command": "Ukaz",
+      "name": "Program"
     }
   }
 }

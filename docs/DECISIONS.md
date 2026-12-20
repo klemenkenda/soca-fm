@@ -821,7 +821,36 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 - **atena's watchdog asks `/api/v1/ready` first** and the old `/api/jobs` when the API does not answer, answers 404 or 502, or does not carry the field. So the order of deploying the two machines does not matter, and the old address may go when nothing asks it any more.
 - Plan 08 is done. New endpoints belong to the plans that need them.
 
-## D-054: Replay of the rules; the engine runs, quietly (2026-12-20)
+## D-054: The operations pages show both machines; the supervisor measures its machine (2026-12-20)
+
+**Context.** The owner asked for hardware, the processes on each server and their state, and a board of the live services. The supervisor's record had one free-space number and no hardware; atena was known on sentinel only as four job states copied every 30 minutes.
+
+**Decision.**
+
+- **The supervisor measures its own machine** (`jobs/machine.py` → `data/jobs/machine.json`): facts (processor, cores, memory, system, boot), use now (processor, memory, every fixed disk with the data disk marked, load on Linux), the processes of its jobs with what they started, Python processes of the project it did not start (command lines cleaned like log lines), and the eight largest processes by memory, names only. A point every 5 minutes for a day. It runs in a thread of the supervisor, because on Windows asking every process for its memory takes seconds; the ranking by memory is made every 5 minutes for the same reason.
+- **`psutil` becomes a dependency.** Without it a machine records only its disks, so nothing breaks before it is installed.
+- **atena is asked by sentinel over ssh**, every 5 minutes (job `peer_status`), with the ssh that `pull_backup` already uses. atena serves nothing and accepts no connection it did not have. The last answer stays when atena is silent, with the reason, and the page says how old it is.
+- **One endpoint, `GET /api/v1/ops/machines`** (scope `ops`), gives both machines with their supervisor's records and the database server (version, size, connections, since when it runs, loader lag). `/ops/jobs` stays as it is.
+- **The pages:** Machines (meters, a day of processor, memory and free space, the database, all open problems of both machines), Live services (every live service on both machines side by side: health, age of the newest data against its period, the last runs, late feeds by name), Processes, Jobs and logs (with the downloads), Loader. Logs are sentinel's only.
+
+**Consequences.** Logs of atena and process control (restart, pause) are not on the page; they stay on the command line. The supervisor on sentinel spends a few seconds of a thread every 5 minutes on the ranking. A machine's clock is shown as the supervisor measured it (hourly).
+
+## D-055: The river network: segments in a table of their own, watercourses as entities, gauges placed by name (2026-12-20)
+
+**Context.** Plan 12 step 4 asked for `river_reach` entities linked by `upstream_of`, each gauge put on the nearest reach within 200 m. Three things were found when the source was looked at. The hydrography of DRSV (CC BY 4.0, the whole register as shapefiles, replaced about weekly) has 407 thousand segments of watercourses: far too many to be entities. It is clean: every segment is drawn in the direction of flow and ends exactly where the next begins, and names its watercourse (`VODE_ID`). And of the 478 river gauges with a position, 277 carry the position of their settlement and not their own, because ARSO's map service with the official coordinates has not answered for weeks; a rule of 200 m places 248 gauges.
+
+**Decision.**
+
+- **Source: DRSV hydrography**, connector `drsv_hidro`, the files kept under the date the server gives for them, so a newer download never overwrites an older one. ARSO's map service is down and DRSV's (geohub.gov.si) refuses automated clients; neither is used. EU-Hydro stays the fallback that was not needed.
+- **Segments are rows of `river_edge`** (migration 0012), with the node each starts and ends at; two segments share a node when their end points are equal to the centimetre. The table is replaced whole at an import; `register_import` says which file it holds. Ditches (the second shapefile of the same zip, 130 thousand) are left out.
+- **A watercourse with a name is an entity**, of a new type `watercourse` (4,875 of 72,211; code `drsv_vode:<VODE_ID>`), called by the name most of its length carries. `river_reach` stays in the type list unused: a reach between two gauges or confluences may be wanted later, but nothing needs it as an entity now, and a watercourse is not a reach.
+- **Shapefiles are read by 100 lines of our own** (`infra/shapefile.py`) and not by GDAL: lines and text attributes are all the registers need, and GDAL on Windows is a dependency every machine would carry.
+- **A gauge is placed by the name of its water**, and the reach depends on how well its position is known: 200 m for a gauge whose own position is known, 2 km for one known only by its settlement, which is then put on the point of that river nearest to the settlement and says so (`attrs.position = 'settlement'`). A gauge with no watercourse of that name in reach is not placed; the command lists those. On the register of 2026-12-14 that places 398 gauges (188 by their own position, 210 by their settlement); 80 with a position are not placed (a settlement of the same name elsewhere, a name spelt differently, lakes) and 162 have no position.
+- **Relations** carry `source = 'derived:river_network'` and `attrs.confidence = 'derived'`: gauge `measures` watercourse, gauge `upstream_of` the next gauge downstream with `river_km_between`, watercourse `upstream_of` the watercourse it ends in. The importer owns the relations of that source and removes those that no longer hold; others are not touched.
+
+**Consequences.** The order of gauges along a river holds between settlements, not within one, while positions are those of settlements, and the kilometres are then good to a kilometre or two. When ARSO's coordinates arrive (the job `arso_hydro --mode stations --wait-wfs` waits for them), `python -m soca_fm.infra rivers` places the gauges anew; nothing else has to change. The table costs about 290 MB. Catchments (the other half of B2) are not imported yet.
+
+## D-056: Replay of the rules; the engine runs, quietly (2026-12-20)
 
 **Context.** Plan 11, part D: before a rule is switched on it is run over history. The plan asked for a scratch schema. The replays it names met what the database holds: no river values finer than a day before November 2026, no air-quality history in `obs` before 11 December 2026.
 
