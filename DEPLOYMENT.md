@@ -397,6 +397,19 @@ Outlines and official codes of municipalities, administrative units and settleme
 - Order at the first deployment: `registry sync` (it writes the new entity types and the source `gurs_rpe`), the download, `infra units`, then the interventions again. No migration is needed.
 - Run `infra units` after a `--force` download. An entity that the new download no longer has is left as it is and counted as `missing` in the output.
 
+**River network** (D-055; **not deployed yet**): the watercourses of the DRSV hydrography as a graph, and the river gauges on it.
+
+| To | Run |
+|---|---|
+| Download the lines of the register (170 MB, a few minutes) | `python -m soca_fm.ingest drsv_hidro --layers lines` (by hand; a file is kept under the date the server gives, a version on disk is not fetched again) |
+| Write the network, the watercourses and the gauges' relations | `python -m soca_fm.infra rivers` (about two minutes the first time; the file the table holds is skipped, the gauges are placed anew every time) |
+| List the gauges that could not be placed | `python -m soca_fm.infra rivers --open` |
+| See the gauges below a gauge, in order, with river kilometres | `python -m soca_fm.infra downstream "Radovljica I"` |
+
+- Order at the first deployment: `alembic upgrade head` (revision 0012: the tables `river_edge` and `register_import`), the download, `infra rivers`. The command writes the entity type `watercourse` itself.
+- Run `infra rivers` again when the gauges' positions change in the registry (277 gauges carry only their settlement's position until ARSO's map service answers), and after a newer download.
+- `river_edge` takes about 290 MB in the database.
+
 ## 4. atena
 
 Ubuntu 20.04, 16 cores, 125 GB RAM, no NVIDIA driver, clock in UTC. We have no root there, and the system's Python is 3.8. The collector therefore runs on its own **Python 3.12** in `~/soca-fm/.venv312`, installed by `uv` in the user's home (`~/.local/bin/uv`); the same version as on sentinel. `.venv` (Python 3.8) is the old environment, used only if `.venv312` is missing.

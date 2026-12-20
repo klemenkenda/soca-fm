@@ -6,7 +6,7 @@
 
 ## State (2026-12-20)
 
-Begun. Deployed on sentinel on 2026-12-20 (about 21:00): part A (the entity types), register B1 (connector `gurs_rpe`, importer `soca_fm.infra.units`: municipalities, administrative units and settlements with outlines and official codes, D-048), and of step 15 the link from 112 interventions to their municipality. In the live database: 212 municipalities and 58 administrative units got their outline (no entity was made twice), 6,035 settlements are new, and 389,726 interventions of 112 carry their municipality. 17 older events of the live 112 list, which the list no longer holds, stay without one. Open: everything else.
+Begun. Deployed on sentinel on 2026-12-20 (about 21:00): part A (the entity types), register B1 (connector `gurs_rpe`, importer `soca_fm.infra.units`: municipalities, administrative units and settlements with outlines and official codes, D-048), and of step 15 the link from 112 interventions to their municipality. In the live database: 212 municipalities and 58 administrative units got their outline (no entity was made twice), 6,035 settlements are new, and 389,726 interventions of 112 carry their municipality. 17 older events of the live 112 list, which the list no longer holds, stay without one. Written and tested, **not deployed**: the river network of step 4 (D-055): connector `drsv_hidro`, table `river_edge`, watercourses as entities, gauges placed on them and chained downstream. Open: everything else, and of B2 the catchments.
 
 The design of part D: `docs/DEPENDENCY-MODEL.md` is written as a draft (D-043) and waits for the owner's review. Where it differs from steps 8 to 10 below, the document holds: it adds the entity type `supply_area`, gives assumed supply areas as a range, has no assumed links for water, and returns effects (`supply_lost`, `out_of_service`, …) in place of one `fails_at`.
 
@@ -55,6 +55,8 @@ Each dataset enters through a **connector** like any other source (`ingest/<name
 | B8 | Dams and reservoirs | hydropower companies' public lists; OSM | simple |
 | B9 | Bridges and tunnels | derived from road network attributes where present | simple |
 
+*B2 is half built (D-055): the lines of the DRSV hydrography (CC BY 4.0), 406,871 segments with direction of flow; the catchments are not imported.*
+
 *B1 is built (D-048): the register is read through the open WFS of GURS, CC BY 4.0. Statistical regions keep the outline of the registry (GISCO, 1:1 M); the register gives them their official code and tells which region a municipality is in.*
 
 For each: connector → importer → `entity` (+ `entity_xref` with the register's own id, scheme named after the register) → tests on a clipped fixture (one municipality).
@@ -65,6 +67,7 @@ For each: connector → importer → `entity` (+ `entity_xref` with the register
 ## C. Networks as graphs
 
 4. **Rivers**: `river_reach` entities with `relation(upstream_of)` between consecutive reaches. Snap every hydrological `monitoring_station` to its reach (nearest reach within 200 m with a matching river name where the station metadata has one; otherwise flag for review). Derived relation `upstream_of` between gauges (transitive closure limited to the next gauge downstream) with `attrs.river_km_between` when lengths are known. Check on the Sava: Radovljica → Šentjakob → Litija → Hrastnik → Čatež must come out in order.
+   *Built otherwise (D-055): the segments are rows of `river_edge`, not entities; a named watercourse is an entity of type `watercourse`; a gauge is placed by the name of its water, within 200 m when its own position is known and within 2 km of its settlement when only that is known (277 of 478 gauges, until ARSO's coordinates arrive). On the register of 2026-12-14 the Sava's gauges come out in order.*
 5. **Roads**: table `road_edge(edge_id, src_node, dst_node, geom, class, length_m, free_flow_s, entity_id)` and `road_node`. Build from the segment geometry (split at shared end points; tolerance 5 m). Install `pgrouting` if available on the host for shortest paths; otherwise export to `networkx`/`igraph` in the scenario worker (the graph fits in memory). Attach live travel times: NAP FCD series are per segment (`series.entity_id` = the segment).
 6. **Power**: `substation` and `power_line` entities with `connects` relations. Match ELES line-flow series to lines by name (the slug table in `eles.py`) and write `series.entity_id`. Mark the whole graph `attrs.completeness = 'transmission only, from open data'`.
 7. Vector tiles for every network and point layer: SQL functions `tiles_entities(z, x, y, types text[])` returning `ST_AsMVT`, simplified per zoom (`ST_SimplifyPreserveTopology` with tolerance by zoom; drop minor roads under z 10). Served by plan 08, cached by Caddy. The same for events (moved here from plan 10, D-038): a layer `events` over the table `event` with `type`, `severity`, `t_start`, filtered by the caller's access like `GET /events`.
