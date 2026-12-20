@@ -367,7 +367,7 @@ The new application is served at `https://<the site's address>:8443/` by the job
 
 ### 3.14 Registers (plan 12)
 
-Outlines and official codes of municipalities, administrative units and settlements, from the GURS register of spatial units (D-048). **Not deployed yet.**
+Outlines and official codes of municipalities, administrative units and settlements, from the GURS register of spatial units (D-048). Deployed on 2026-12-20.
 
 | To | Run |
 |---|---|
