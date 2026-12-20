@@ -872,10 +872,10 @@ def test_what_the_scheduler_found_stands_as_system_alerts(store, tmp_path, monke
     assert (a["rule"], a["class"], a["level"], a["state"]) == ("scheduler_alarm", "system", "alarm", "open")
     assert a["opened_at"] == T0 - 20 * MIN and a["title"] == feed["title"] and a["evidence"]["job"] == "arso_live"
     assert got["scheduler:loader_lag"]["rule"] == "scheduler_warning"
-    assert {k for k, _ in store.told()} == {"alert_opened"} and len(store.told()) == 2
+    assert store.told() == []  # the scheduler mails its problems itself: nobody is told twice
     says({"stale:arso_live": {**feed, "text": "air: nothing for 55 min."}, "loader_lag": lag})
     store.run(30)  # still there: nothing new, nobody told again
-    assert len(store.alerts()) == 2 and len(store.told()) == 2
+    assert len(store.alerts()) == 2 and store.told() == []
     says({"loader_lag": lag}, age_s=3600)  # the scheduler itself has stopped: its old file ends nothing
     assert store.run(40).n["scheduler_silent"] == 1 and len(store.alerts("a.state = 'open'")) == 2
     says({"loader_lag": {**lag, "level": "critical"}})  # one solved, the other grew

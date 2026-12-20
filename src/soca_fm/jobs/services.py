@@ -51,6 +51,9 @@ SYSTEM = [
     # the rules (plan 11): alerts from the values the loader brought. --quiet until somebody reads the queue "notify"
     Service("rules", "soca_fm.rules run --quiet", 1, kind="loop", title="Rules: alerts from new values",
             group="system", feeds={"heartbeat": 10}),
+    # notifications (plan 11, part C): sends what the rules queued, to the subscriptions. Without subscriptions it sends nothing
+    Service("notify", "soca_fm.rules notify", 1, kind="loop", title="Notifications of alerts",
+            group="system", feeds={"heartbeat": 10}),
     Service("lake", "soca_fm.store.lake build --if-needed", 360, title="Research corpora as sorted Parquet",
             group="system", timeout=720, late=2880),
     # the API (plan 08), on the loopback address; the web site passes /api/v1 on to it (SOCA_FM_API_UPSTREAM)

@@ -182,7 +182,7 @@ def run_pass(
     open_ = alerts.open_alerts(conn, rules)  # read once: ``alerts.apply`` reads again under its lock
 
     if history is None:
-        _scheduler(conn, [r for r in rules if r.kind == "scheduler"], open_, now, stats, notify)
+        _scheduler(conn, [r for r in rules if r.kind == "scheduler"], open_, now, stats)
     for rule in rules:
         if rule.kind == "range" and history is None:
             _range(conn, rule, now, stats, notify)
@@ -447,12 +447,11 @@ def _scheduler(
     open_: dict[tuple[int, str], dict[str, Any]],
     now: pd.Timestamp,
     stats: Stats,
-    notify: bool,
 ) -> None:
     """The problems the scheduler lists in its state file, as system alerts (step 4 of plan 11).
 
     The scheduler finds them without the database and mails them itself; here they are only copied,
-    so that they stand beside the other alerts. A state file that is missing or old says nothing:
+    so that they stand beside the other alerts, and nobody is told of them a second time. A state file that is missing or old says nothing:
     what is open stays open (the scheduler is down, and that is not for this table to say).
     """
     if not rules:
@@ -477,13 +476,13 @@ def _scheduler(
         s.add(since, 1.0, True, False, {"job": p.get("job"), "host": state.get("host")})
         s.add(now, 1.0, True, False)
         who = Subject(subject, str(p.get("title") or subject)[:300], str(p.get("text") or "")[:2000])
-        stats.add(rule, alerts.apply(conn, rule, who, s, now, None, notify))
+        stats.add(rule, alerts.apply(conn, rule, who, s, now, None, False))
     mine = {r.rule_id for r in rules}
     for (rule_id, subject), row in open_.items():
         if (
             rule_id in mine
             and (rule_id, subject) not in found
-            and alerts.close(conn, row["alert_id"], now, "solved", notify)
+            and alerts.close(conn, row["alert_id"], now, "solved", False)
         ):
             stats.n["closed"] += 1
 
