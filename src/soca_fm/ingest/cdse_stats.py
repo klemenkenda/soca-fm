@@ -23,7 +23,7 @@ import pandas as pd
 
 from .chunks import Chunk, plan_years, run_chunks
 from .common import RateLimiter, get_secret, get_session, parse_date, write_series_meta
-from .contract import Alias, Connector, Opt, Options, Product
+from .contract import Alias, Connector, Download, Opt, Options, Product
 from .geo import country_geojson, nuts3_regions, region_geojson
 from .meta import SeriesMeta
 from .meta import period as meta_period
@@ -123,7 +123,11 @@ SPEC = Connector(
     name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
     products=[Product("zonal", mode="backfill")],
     options=[Opt("--regions", default="nuts3", help="nuts3 | SI | comma list of NUTS3 ids")],
-    aliases=[Alias("--products", to="only")],      # the Sentinel products: s2_ndvi, s1_vv, s5p_no2, s5p_co
+    aliases=[Alias("--products", to="only")],      # the Sentinel products: s2_ndvi, s1_vv, s5p_no2, s5p_co,
+    # the commands of the scheduler's download queue
+    downloads=[
+        Download("", queue="credentials:cdse"),
+    ],
 )
 
 

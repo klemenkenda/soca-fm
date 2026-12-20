@@ -24,7 +24,7 @@ import pandas as pd
 
 from .chunks import Chunk, StopRun, run_chunks
 from .common import RateLimiter, chunk_dates, chunk_years, get_secret, get_session, parse_date, write_series_meta
-from .contract import Alias, Connector, Opt, Options, Product
+from .contract import Alias, Connector, Download, Opt, Options, Product
 from .geo import resolve_points
 from .http import fetch
 from .meta import SeriesMeta
@@ -91,6 +91,13 @@ SPEC = Connector(
              Opt("--no-wait", action="store_true", help="stop on quota (429) instead of waiting for reset"),
              Opt("--batch", type=int, default=10, help="locations per request")],
     aliases=[Alias("--api", to="product")],
+    # the commands of the scheduler's download queue
+    downloads=[
+        Download("--api prevruns --points towns,regions", queue="noauth:open_meteo"),
+        Download("--api aq --points towns,regions", queue="noauth:open_meteo"),
+        Download("--api archive --points towns --start 2000-01-01", queue="noauth:open_meteo"),
+        Download("--api archive --points regions --start 2000-01-01", queue="noauth:open_meteo"),
+    ],
 )
 
 

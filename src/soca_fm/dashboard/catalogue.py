@@ -324,16 +324,16 @@ def _module_doc(module: str) -> str:
 
 
 def _commands(name: str) -> list[dict]:
+    """What the scheduler runs for a source: its services and the commands of its download queue."""
     try:
-        from ..ingest.bulk import PROFILES as BULK
+        from ..jobs.services import SERVICES, lanes
     except Exception:
         return []
-    out = []
-    for prof, lanes in BULK.items():
-        for lane, cmds in lanes.items():
-            for c in cmds:
-                if c.split()[0] == name:
-                    out.append({"profile": prof, "lane": lane, "command": f"python -m soca_fm.ingest {c}"})
+    out = [{"profile": "service", "lane": s.name, "command": f"python -m {s.args}"}
+           for s in SERVICES if s.command.split()[0] == name and s.group == "live"]
+    for key, cmds in lanes().items():
+        prof, _, lane = key.partition(":")
+        out += [{"profile": prof, "lane": lane, "command": f"python -m soca_fm.ingest {c}"} for c in cmds if c.split()[0] == name]
     return out
 
 

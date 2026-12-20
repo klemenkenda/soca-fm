@@ -187,7 +187,7 @@ PARSERS = {"aq": parse_aq, "aq_daily": parse_aq_daily, "meteo": parse_meteo, "hy
 SPEC = Connector(
     name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE, lane="arso",
     # waits its turn behind ARSO backfills: wide limits per feed
-    products=[Product("feeds", mode="poll", every=dt.timedelta(minutes=30), critical=True, job="arso_live",
+    products=[Product("feeds", mode="poll", every=dt.timedelta(minutes=30), critical=True, job="arso_live", args="--loop",
                       title="ARSO air quality, weather and rivers", hosts=("sentinel", "standby"),
                       feeds={"aq": dt.timedelta(minutes=600), "aq_daily": dt.timedelta(minutes=600),
                              "meteo": dt.timedelta(minutes=150), "hydro": dt.timedelta(minutes=150)})],

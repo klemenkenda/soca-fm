@@ -48,7 +48,7 @@ from bs4 import BeautifulSoup
 from ._arso_net import arso_session, backfill, long_sleep, turn
 from .chunks import Chunk, StopRun, run_chunks
 from .common import save_raw, source_dir, write_series_meta
-from .contract import Alias, Connector, Opt, Options, Product
+from .contract import Alias, Connector, Download, Opt, Options, Product
 from .meta import SeriesMeta
 from .textutil import to_number
 from .timeutil import cet_to_utc
@@ -392,6 +392,12 @@ SPEC = Connector(
                  help="stations: retry every HOURS until ARSO's WFS answers, then update and exit")],
     aliases=[Alias("--mode", to="product"), Alias("--from-year", to="start", year=True),
              Alias("--to-year", to="end", year=True)],
+    # the commands of the scheduler's download queue
+    downloads=[
+        Download("--mode archive", queue="noauth:arso_hydro"),
+        Download("--mode recent", queue="noauth:arso_hydro"),
+        Download("--mode stations --wait-wfs 12", queue="noauth:arso_hydro_stations"),
+    ],
 )
 FIRST_YEAR = 1900
 

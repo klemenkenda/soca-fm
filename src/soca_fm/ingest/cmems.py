@@ -28,7 +28,7 @@ import pandas as pd
 
 from .chunks import Chunk, run_chunks
 from .common import get_secret, note_request, record_retrieval, source_dir, write_series_meta
-from .contract import Alias, Connector, Options, Product
+from .contract import Alias, Connector, Download, Options, Product
 from .meta import SeriesMeta
 from .meta import period as meta_period
 
@@ -84,6 +84,10 @@ SPEC = Connector(
     name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
     products=[Product("subsets", mode="backfill")],
     aliases=[Alias("--products", to="only")],
+    # the commands of the scheduler's download queue
+    downloads=[
+        Download("", queue="credentials:cmems"),
+    ],
 )
 
 

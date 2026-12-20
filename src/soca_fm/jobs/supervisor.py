@@ -19,7 +19,7 @@ from pathlib import Path
 
 from . import common as C
 from .alerts import Alerts
-from .services import Service, lanes, services
+from .services import BROKEN, Service, lanes, services
 
 TICK_S = 15
 PLAN_MIN = 30
@@ -177,7 +177,8 @@ class Supervisor:
         return None
 
     def lane_by_hand(self, cmds: list[str]) -> bool:
-        """A bulk lane started by hand is still working: its process carries the list of commands (bulk.py)."""
+        """A lane of the former ``bulk`` command, started by hand before plan 09 and still working: its
+        process carries the list of commands. Nothing starts such a process any more."""
         return any("### exit" in cl and f"'{c}'" in cl for _, cl in self.rows for c in cmds)
 
     def start(self, job: str, args: str) -> None:
@@ -314,7 +315,7 @@ class Supervisor:
                                                   creationflags=0x08000000 if os.name == "nt" else 0)
 
     def downloads(self, now: float) -> None:
-        """Each lane works through its commands one at a time, like bulk.py, but again and again until done."""
+        """Each lane works through its commands one at a time, again and again until done."""
         self.replan(now)
         if not self.plan.get("commands"):
             return
@@ -456,6 +457,9 @@ class Supervisor:
         if self.role == "sentinel":
             self.downloads(now)
         found = self.surroundings(now)
+        for module, why in BROKEN.items():       # its services are not in the list: nothing else would notice
+            found[f"import:{module}"] = {"level": "critical", "job": module, "title": f"{module}: the connector cannot be loaded",
+                                         "text": f"Whatever it runs is not scheduled. {C.clean(why)}"}
         for s in services(self.role):
             j = self.jobs[s.name]
             if j["standby"]:
@@ -503,9 +507,10 @@ def lock():
 
 
 def code_version() -> float:
-    """Changes when the scheduler's own code or the download list does (git pull)."""
+    """Changes when the scheduler's own code or a connector does (git pull): the connectors declare
+    what runs. Starting again does not touch the jobs; they outlive the supervisor."""
     here = Path(__file__).parent
-    return max(f.stat().st_mtime for f in [*here.glob("*.py"), here.parent / "ingest" / "bulk.py"])
+    return max(f.stat().st_mtime for f in [*here.glob("*.py"), *(here.parent / "ingest").glob("*.py")])
 
 
 def run() -> int:

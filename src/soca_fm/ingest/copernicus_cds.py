@@ -32,7 +32,7 @@ import pandas as pd
 from .chunks import SAVED, Chunk, run_chunks
 from .common import (chunk_dates, get_secret, note_request, out_path, parse_date, record_retrieval, source_dir,
                      write_series_meta)
-from .contract import Alias, Connector, Opt, Options, Product
+from .contract import Alias, Connector, Download, Opt, Options, Product
 from .geo import SI_BBOX, TOWNS, resolve_points
 from .meta import SeriesMeta, period
 
@@ -133,6 +133,16 @@ SPEC = Connector(
     products=[Product(p, mode="import" if p == "cams_eu_reanalysis" else "backfill") for p in PRODUCTS],
     options=[Opt("--points", default="towns,regions", help="point products: towns|regions|grid:0.25|all")],
     aliases=[Alias("--product", to="product")],
+    # the commands of the scheduler's download queue
+    downloads=[
+        Download("--product era5land_ts --points towns,regions", queue="credentials:cds_points"),
+        Download("--product era5_ts --points towns,regions", queue="credentials:cds_points"),
+        Download("--product cams_solar_ts --points towns,regions", queue="credentials:cds_points"),
+        Download("--product glofas_historical", queue="credentials:cds_floods"),
+        Download("--product efas_historical", queue="credentials:cds_floods"),
+        Download("--product efas_forecast", queue="credentials:cds_floods"),
+        Download("--product cams_eu_forecast", queue="credentials:cds_cams"),
+    ],
 )
 
 

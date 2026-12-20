@@ -114,7 +114,7 @@ SPEC = Connector(
     products=[
         Product("archive", mode="periodic", every=dt.timedelta(minutes=360), job="sos112",
                 title="112 emergency interventions (SPIN archive)", timeout=dt.timedelta(minutes=120)),
-        Product("live", mode="periodic", every=dt.timedelta(minutes=15), job="sos112_live", args="live",
+        Product("live", mode="periodic", every=dt.timedelta(minutes=15), job="sos112_live", args="--live",
                 title="112 emergency incidents: live list (about a day and a half)",
                 timeout=dt.timedelta(minutes=15), chunked=False),
     ],

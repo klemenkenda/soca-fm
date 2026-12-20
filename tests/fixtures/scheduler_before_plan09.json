@@ -1,0 +1,431 @@
+{
+ "services": [
+  {
+   "name": "nap",
+   "args": "soca_fm.ingest nap --loop-minutes 15",
+   "every": 15,
+   "kind": "loop",
+   "title": "NAP road feeds: weather, wind, travel times, parking, charging, events",
+   "critical": true,
+   "feeds": {
+    "weather_dars": 50,
+    "weather_drsi1": 50,
+    "weather_drsi2": 50,
+    "wind": 50,
+    "traveltimes": 50,
+    "fcd": 50,
+    "parking": 50,
+    "truckparking": 50,
+    "ev": 50,
+    "events": 50,
+    "events_tisa": 50,
+    "roadworks": 50,
+    "borderdelays": 50,
+    "tmp": 50,
+    "vms": 130
+   },
+   "timeout": 360,
+   "late": null,
+   "on": "sentinel,atena",
+   "group": "live"
+  },
+  {
+   "name": "traffic_nap",
+   "args": "soca_fm.ingest traffic --what nap --loop-minutes 15",
+   "every": 15,
+   "kind": "loop",
+   "title": "NAP traffic counters",
+   "critical": true,
+   "feeds": {
+    "nap": 50
+   },
+   "timeout": 360,
+   "late": null,
+   "on": "sentinel,atena",
+   "group": "live"
+  },
+  {
+   "name": "plants_live",
+   "args": "soca_fm.ingest plants_live",
+   "every": 15,
+   "kind": "every",
+   "title": "Drava hydropower plants and the Krško nuclear plant",
+   "critical": true,
+   "feeds": {
+    "dem": 60,
+    "nek": 60
+   },
+   "timeout": 10,
+   "late": null,
+   "on": "sentinel,atena",
+   "group": "live"
+  },
+  {
+   "name": "arso_live",
+   "args": "soca_fm.ingest arso_live --loop",
+   "every": 30,
+   "kind": "loop",
+   "title": "ARSO air quality, weather and rivers",
+   "critical": true,
+   "feeds": {
+    "aq": 600,
+    "aq_daily": 600,
+    "meteo": 150,
+    "hydro": 150
+   },
+   "timeout": 360,
+   "late": null,
+   "on": "sentinel,standby",
+   "group": "live"
+  },
+  {
+   "name": "ecmwf_opendata",
+   "args": "soca_fm.ingest ecmwf_opendata --hours 0 --params 2t,tp,10u,10v,msl,ssrd,tcc --steps 0,6,12,18,24,30,36,42,48,54,60,66,72,84,96,120,144,168,192,216,240",
+   "every": 720,
+   "kind": "every",
+   "title": "ECMWF open forecasts (kept for a few days)",
+   "critical": false,
+   "feeds": {},
+   "timeout": 360,
+   "late": null,
+   "on": "sentinel",
+   "group": "live"
+  },
+  {
+   "name": "arso_potresi",
+   "args": "soca_fm.ingest arso_potresi",
+   "every": 1440,
+   "kind": "every",
+   "title": "ARSO earthquakes (last 30 days)",
+   "critical": false,
+   "feeds": {},
+   "timeout": 60,
+   "late": null,
+   "on": "sentinel",
+   "group": "live"
+  },
+  {
+   "name": "seismic",
+   "args": "soca_fm.ingest seismic",
+   "every": 360,
+   "kind": "every",
+   "title": "EMSC earthquakes (heatmap on the sensor map)",
+   "critical": false,
+   "feeds": {},
+   "timeout": 60,
+   "late": null,
+   "on": "sentinel",
+   "group": "live"
+  },
+  {
+   "name": "lightning",
+   "args": "soca_fm.ingest lightning",
+   "every": 60,
+   "kind": "every",
+   "title": "Lightning over Slovenia (EUMETSAT satellite)",
+   "critical": false,
+   "feeds": {},
+   "timeout": 2880,
+   "late": 4500,
+   "on": "sentinel",
+   "group": "live"
+  },
+  {
+   "name": "goriva",
+   "args": "soca_fm.ingest goriva --what history,wob,snapshot",
+   "every": 1440,
+   "kind": "every",
+   "title": "Fuel prices",
+   "critical": false,
+   "feeds": {},
+   "timeout": 360,
+   "late": null,
+   "on": "sentinel",
+   "group": "live"
+  },
+  {
+   "name": "sensor_community",
+   "args": "soca_fm.ingest sensor_community",
+   "every": 1440,
+   "kind": "every",
+   "title": "Sensor.Community citizen sensors",
+   "critical": false,
+   "feeds": {},
+   "timeout": 2880,
+   "late": 4500,
+   "on": "sentinel",
+   "group": "live"
+  },
+  {
+   "name": "radioaktivnost_live",
+   "args": "soca_fm.ingest radioaktivnost --latest",
+   "every": 30,
+   "kind": "every",
+   "title": "Radiation: latest readings for the warnings",
+   "critical": false,
+   "feeds": {},
+   "timeout": 15,
+   "late": null,
+   "on": "sentinel",
+   "group": "live"
+  },
+  {
+   "name": "radioaktivnost",
+   "args": "soca_fm.ingest radioaktivnost",
+   "every": 1440,
+   "kind": "every",
+   "title": "Radiation monitoring network",
+   "critical": false,
+   "feeds": {},
+   "timeout": 2880,
+   "late": 4500,
+   "on": "sentinel",
+   "group": "live"
+  },
+  {
+   "name": "sos112_live",
+   "args": "soca_fm.ingest sos112 --live",
+   "every": 15,
+   "kind": "every",
+   "title": "112 emergency incidents: live list (about a day and a half)",
+   "critical": false,
+   "feeds": {},
+   "timeout": 15,
+   "late": null,
+   "on": "sentinel",
+   "group": "live"
+  },
+  {
+   "name": "eles",
+   "args": "soca_fm.ingest eles",
+   "every": 360,
+   "kind": "every",
+   "title": "ELES grid: load, production, exchange",
+   "critical": false,
+   "feeds": {},
+   "timeout": 360,
+   "late": null,
+   "on": "sentinel",
+   "group": "live"
+  },
+  {
+   "name": "eles_slovenija",
+   "args": "soca_fm.ingest eles_slovenija",
+   "every": 360,
+   "kind": "every",
+   "title": "ELES line flows",
+   "critical": false,
+   "feeds": {},
+   "timeout": 360,
+   "late": null,
+   "on": "sentinel",
+   "group": "live"
+  },
+  {
+   "name": "borzen",
+   "args": "soca_fm.ingest borzen",
+   "every": 720,
+   "kind": "every",
+   "title": "Borzen imbalances and prices",
+   "critical": false,
+   "feeds": {},
+   "timeout": 360,
+   "late": null,
+   "on": "sentinel",
+   "group": "live"
+  },
+  {
+   "name": "jao",
+   "args": "soca_fm.ingest jao",
+   "every": 720,
+   "kind": "every",
+   "title": "Cross-border capacity auctions",
+   "critical": false,
+   "feeds": {},
+   "timeout": 360,
+   "late": null,
+   "on": "sentinel",
+   "group": "live"
+  },
+  {
+   "name": "gie",
+   "args": "soca_fm.ingest gie",
+   "every": 720,
+   "kind": "every",
+   "title": "Gas storage and LNG in the region",
+   "critical": false,
+   "feeds": {},
+   "timeout": 360,
+   "late": null,
+   "on": "sentinel",
+   "group": "live"
+  },
+  {
+   "name": "entsog",
+   "args": "soca_fm.ingest entsog",
+   "every": 1440,
+   "kind": "every",
+   "title": "Gas flows",
+   "critical": false,
+   "feeds": {},
+   "timeout": 360,
+   "late": null,
+   "on": "sentinel",
+   "group": "live"
+  },
+  {
+   "name": "entsoe",
+   "args": "soca_fm.ingest entsoe --queries all",
+   "every": 1440,
+   "kind": "every",
+   "title": "ENTSO-E electricity market and generation",
+   "critical": false,
+   "feeds": {},
+   "timeout": 2880,
+   "late": 4500,
+   "on": "sentinel",
+   "group": "live"
+  },
+  {
+   "name": "sos112",
+   "args": "soca_fm.ingest sos112",
+   "every": 360,
+   "kind": "every",
+   "title": "112 emergency interventions (SPIN archive)",
+   "critical": false,
+   "feeds": {},
+   "timeout": 120,
+   "late": null,
+   "on": "sentinel",
+   "group": "live"
+  },
+  {
+   "name": "elektro_ljubljana",
+   "args": "soca_fm.ingest elektro_ljubljana",
+   "every": 10080,
+   "kind": "every",
+   "title": "Elektro Ljubljana load",
+   "critical": false,
+   "feeds": {},
+   "timeout": 1440,
+   "late": null,
+   "on": "sentinel",
+   "group": "live"
+  },
+  {
+   "name": "dashboard",
+   "args": "soca_fm.dashboard --port 80",
+   "every": 1440,
+   "kind": "loop",
+   "title": "This web site",
+   "critical": false,
+   "feeds": {},
+   "timeout": 360,
+   "late": null,
+   "on": "sentinel",
+   "group": "system"
+  },
+  {
+   "name": "pull_backup",
+   "args": "soca_fm.jobs.pull_backup",
+   "every": 30,
+   "kind": "every",
+   "title": "Fill gaps from the backup on atena",
+   "critical": false,
+   "feeds": {},
+   "timeout": 60,
+   "late": 240,
+   "on": "sentinel",
+   "group": "system"
+  },
+  {
+   "name": "backup",
+   "args": "soca_fm.jobs.backup",
+   "every": 1440,
+   "kind": "every",
+   "title": "Backup of data and settings",
+   "critical": false,
+   "feeds": {},
+   "timeout": 600,
+   "late": 2880,
+   "on": "sentinel",
+   "group": "system"
+  }
+ ],
+ "lanes": {
+  "noauth:arso_meteo": [
+   "arso_meteo --dataset daily --station-types 3",
+   "arso_meteo --dataset halfhourly --start 2015-01-01",
+   "arso_meteo --dataset daily --station-types 1,2 --start 2015-01-01",
+   "arso_meteo --dataset halfhourly --start 1991-01-01 --end 2014-12-31",
+   "arso_meteo --dataset daily --station-types 1,2 --end 2014-12-31",
+   "arso_meteo --dataset monthly"
+  ],
+  "noauth:arso_hydro": [
+   "arso_hydro --mode archive",
+   "arso_hydro --mode recent"
+  ],
+  "noauth:nib_buoy": [
+   "nib_buoy"
+  ],
+  "noauth:eea_aq": [
+   "eea_aq --datasets 1,2,3"
+  ],
+  "noauth:open_meteo": [
+   "open_meteo --api prevruns --points towns,regions",
+   "open_meteo --api aq --points towns,regions",
+   "open_meteo --api archive --points towns --start 2000-01-01",
+   "open_meteo --api archive --points regions --start 2000-01-01"
+  ],
+  "noauth:stats_energy": [
+   "calendar --official --school",
+   "energy_charts",
+   "eles --what grid,lines",
+   "sistat",
+   "eurostat",
+   "traffic --what pldp,bikes",
+   "police_accidents",
+   "static --layers nuts,lau,dem,hydrobasins,hydrorivers,eobs_elev"
+  ],
+  "noauth:nasa": [
+   "nasa_power --points towns,regions"
+  ],
+  "noauth:published": [
+   "published --datasets core",
+   "published --datasets grassland_mowing,greendatai_water,pm_exposure_ljubljana",
+   "published --convert --datasets core",
+   "eobs"
+  ],
+  "credentials:cds_points": [
+   "copernicus_cds --product era5land_ts --points towns,regions",
+   "copernicus_cds --product era5_ts --points towns,regions",
+   "copernicus_cds --product cams_solar_ts --points towns,regions"
+  ],
+  "credentials:cds_floods": [
+   "copernicus_cds --product glofas_historical",
+   "copernicus_cds --product efas_historical",
+   "copernicus_cds --product efas_forecast"
+  ],
+  "credentials:cds_cams": [
+   "copernicus_cds --product cams_eu_forecast"
+  ],
+  "credentials:cdse": [
+   "cdse_stats"
+  ],
+  "credentials:cmems": [
+   "cmems"
+  ],
+  "credentials:gee_modis": [
+   "gee --products mod13q1,mod11a1,mcd15a3h,mod16a2,mod17a2h,mod10a1"
+  ],
+  "credentials:gee_sentinel": [
+   "gee --products s5p_no2,s5p_co,s1,s5p_o3,s5p_aer,s5p_so2,s5p_hcho"
+  ],
+  "credentials:eo_sites": [
+   "eo_sites"
+  ],
+  "noauth:arso_hydro_stations": [
+   "arso_hydro --mode stations --wait-wfs 12"
+  ]
+ }
+}

@@ -4,7 +4,7 @@ import time
 import pytest
 
 from soca_fm.jobs import alerts, child, common as C, pull_backup as B, supervisor as S
-from soca_fm.jobs.services import SERVICES, Service, covering, lanes
+from soca_fm.jobs.services import BROKEN, SERVICES, Service, lanes, service_of
 
 H = 3600
 
@@ -19,14 +19,45 @@ def jobdir(tmp_path, monkeypatch):
 
 def test_registry():
     names = [s.name for s in SERVICES]
-    assert len(names) == len(set(names))
+    assert len(names) == len(set(names)) and not BROKEN
     assert all(s.feeds for s in SERVICES if s.critical)          # a lost gap must be noticed per feed
-    assert covering("eles --loop-minutes 360").name == "eles" and covering("eles --what grid,lines") is None
-    assert covering("traffic --what nap --loop-minutes 15").name == "traffic_nap"
-    assert covering("traffic --what pldp,bikes") is None
+    assert service_of("eles").name == "eles" and service_of("eles --what grid,lines") is None
+    assert service_of("traffic  --what nap --loop-minutes 15").name == "traffic_nap"
     one_off = [c for cmds in lanes().values() for c in cmds]
     assert "arso_meteo --dataset monthly" in one_off and not any(c.split()[0] in ("entsoe", "gie", "borzen") for c in one_off)
     assert len({S.slug(c) for c in one_off}) == len(one_off)
+    assert not [c for c in one_off if service_of(c)]             # a command is a service or queued, not both
+
+
+def test_the_connectors_declare_what_ran_before_plan_09():
+    """Built from SPEC, the scheduler runs the services and queues it ran from services.py and bulk.py:
+    same job names (records and alerts continue), same commands, periods, limits and machines."""
+    import dataclasses
+    import json
+    from pathlib import Path
+    before = json.loads((Path(__file__).parent / "fixtures" / "scheduler_before_plan09.json").read_text(encoding="utf-8"))
+    now = {s.name: dataclasses.asdict(s) for s in SERVICES}
+    assert now == {s["name"]: s for s in before["services"]}
+    queues = lanes()
+    assert {k: sorted(v) for k, v in queues.items()} == {k: sorted(v) for k, v in before["lanes"].items()}
+    for key, cmds in before["lanes"].items():                    # one connector's commands keep their order
+        for name in {c.split()[0] for c in cmds}:
+            assert [c for c in queues[key] if c.split()[0] == name] == [c for c in cmds if c.split()[0] == name]
+
+
+def test_a_connector_that_cannot_be_loaded_is_a_critical_problem(jobdir, monkeypatch):
+    monkeypatch.setitem(S.BROKEN, "nap", "ImportError: no module named x")
+    monkeypatch.setattr(S, "services", lambda role: [])
+    monkeypatch.setattr(S.Supervisor, "live", lambda self, now: None)
+    monkeypatch.setattr(S.Supervisor, "downloads", lambda self, now: None)
+    monkeypatch.setattr(S.Supervisor, "surroundings", lambda self, now: {})
+    monkeypatch.setattr(S.Supervisor, "save", lambda self, now: None)
+    seen = {}
+    sup = S.Supervisor("sentinel")
+    monkeypatch.setattr(sup.alerts, "update", lambda found: seen.update(found))
+    monkeypatch.setattr(sup.alerts, "mail", lambda *a, **k: None)
+    sup.tick()
+    assert seen["import:nap"]["level"] == "critical"
 
 
 def test_due_and_retry():

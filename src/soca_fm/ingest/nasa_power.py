@@ -13,7 +13,7 @@ import pandas as pd
 
 from .chunks import Chunk, run_chunks
 from .common import RateLimiter, get_session, write_series_meta
-from .contract import Connector, Opt, Options, Product
+from .contract import Connector, Download, Opt, Options, Product
 from .geo import resolve_points
 from .meta import SeriesMeta
 
@@ -48,6 +48,10 @@ SPEC = Connector(
     products=[Product("daily", mode="backfill")],
     options=[Opt("--points", default="towns,regions", help="towns | regions | grid:0.25 | all (comma-combinable)"),
              Opt("--params", default=PARAMS, help="comma list of POWER parameters (at most 20)")],
+    # the commands of the scheduler's download queue
+    downloads=[
+        Download("--points towns,regions", queue="noauth:nasa"),
+    ],
 )
 
 

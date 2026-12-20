@@ -61,7 +61,7 @@ SPEC = Connector(
         Product("archive", mode="periodic", every=dt.timedelta(days=1), job="radioaktivnost",
                 title="Radiation monitoring network", timeout=dt.timedelta(minutes=2880),
                 late=dt.timedelta(minutes=4500)),   # planned from the stations of the last run
-        Product("latest", mode="periodic", every=dt.timedelta(minutes=30), job="radioaktivnost_live", args="latest",
+        Product("latest", mode="periodic", every=dt.timedelta(minutes=30), job="radioaktivnost_live", args="--latest",
                 title="Radiation: latest readings for the warnings", timeout=dt.timedelta(minutes=15),
                 chunked=False),
     ],

@@ -25,7 +25,7 @@ LISTING = ROOT / "tests" / "fixtures" / "raw_listing"
 LISTED_ON = dt.date(2026, 12, 20)
 
 MODS = cli.discover()
-TOOLS = {n for n, m in MODS.items() if m.DOMAIN == "meta"}          # bulk, inventory, provenance: not connectors
+TOOLS = {n for n, m in MODS.items() if m.DOMAIN == "meta"}          # inventory, provenance: not connectors
 CONNECTORS = sorted(set(MODS) - TOOLS)
 
 MIGRATED = [n for n in CONNECTORS if hasattr(MODS[n], "SPEC")]
@@ -156,20 +156,18 @@ def test_plan_names_are_the_names_on_disk(name, tmp_path, monkeypatch):
 
 
 def _known_commands() -> list[str]:
-    """Every ingest command the scheduler and the bulk profiles start today."""
-    from soca_fm.ingest.bulk import PROFILES
+    """Every ingest command the scheduler starts: the services and the download queues."""
     from soca_fm.jobs import services
-    cmds = [c for lanes in PROFILES.values() for cs in lanes.values() for c in cs]
+    cmds = [c for cs in services.lanes().values() for c in cs]
     cmds += [s.command for s in services.SERVICES if s.args.startswith("soca_fm.ingest ")]
-    cmds += [c for cs in services.EXTRA_DOWNLOADS.values() for c in cs]
     return sorted({" ".join(c.split()) for c in cmds})
 
 
-@pytest.mark.parametrize("command", [c for c in _known_commands() if c.split()[0] in MIGRATED])
-def test_commands_in_use_still_parse(command):
-    """The old spellings in services.py and bulk.py keep working until the scheduler reads SPEC (plan 09 F)."""
+@pytest.mark.parametrize("command", _known_commands())
+def test_scheduled_commands_parse(command):
+    """What a connector declares for the scheduler is a command its own command line accepts."""
     name, *args = command.split()
-    products, opts = cli.parse_command(MODS[name], args)
+    products, _opts = cli.parse_command(MODS[name], args)
     assert products
 
 
@@ -185,7 +183,6 @@ ALLOWED_WRITES = {
     ("arso_hydro", "_save_seen", "write_text"), ("arso_hydro", "_station_table", "to_csv"),
     ("arso_meteo", "stations", "write_text"),
     ("atena", "fetch", "open:a"), ("atena", "fetch", "open:wb"),
-    ("bulk", "run", "open:w"),
     ("ecmwf_opendata", "process_run", "write_bytes"),
     ("eea_aq", "run", "to_csv"),
     ("eobs", "download", "open:wb"),
@@ -234,8 +231,7 @@ def test_no_new_writes_around_the_helpers():
     assert not new, ("files are written through common.save_frame / save_raw (atomic, with a provenance record); "
                      f"new direct writes: {new}")
     gone = sorted(ALLOWED_WRITES - found)
-    if not NOT_MIGRATED:              # while connectors are being migrated the list may be ahead of the code
-        assert not gone, f"no longer written directly: remove from ALLOWED_WRITES: {gone}"
+    assert not gone, f"no longer written directly: remove from ALLOWED_WRITES: {gone}"
 
 
 # ------------------------------------------------------------------ the command line

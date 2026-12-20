@@ -1,13 +1,12 @@
 """What is still to download: done/planned chunks per download command, state, rate and ETA.
 
-Every command of the bulk profiles (plus any other running download) is planned with its
-module's ``progress(args)`` (chunks done vs planned, read from the local archive). Running
-commands come from the process list; queued ones from lane logs whose lane manager is alive.
+Every command of the download queues the connectors declare (plus any other running download) is
+planned with its connector's ``plan`` (chunks done vs planned, read from the local archive).
+Running commands come from the process list; what waits is known to the job scheduler.
 Progress samples persist in data/dashboard/progress_samples.json so rates survive restarts.
 """
 from __future__ import annotations
 
-import argparse
 import json
 import logging
 import re
@@ -16,7 +15,6 @@ import time
 from ..ingest.common import DATA_DIR
 
 SAMPLES = DATA_DIR / "dashboard" / "progress_samples.json"
-PROFILES_SHOWN = ("noauth", "credentials")
 log = logging.getLogger("soca_fm.dashboard.progress")
 
 
@@ -30,53 +28,13 @@ def _has_data(source: str) -> bool:
     return d.is_dir() and any(f.suffix in (".parquet", ".gz", ".csv") for f in d.iterdir())
 
 
-_MODS: dict = {}
-
-
-def _modules() -> dict:
-    """Ingest modules by their CLI name (NAME), as the ingest CLI discovers them."""
-    if not _MODS:
-        from ..ingest.cli import discover
-        _MODS.update(discover())
-    return _MODS
-
-
-def plan(cmd: str) -> tuple[int, int] | None:
-    """(done, total) for one ingest command, None if its module has no progress()."""
-    parts = cmd.split()
-    mod = _modules().get(parts[0])
-    if mod is None:
+def plan(cmd: str) -> tuple[int, int, int] | None:
+    """(done, total, still open) for one ingest command; None for a tool, an unknown name, or a
+    product without chunks (a poller)."""
+    from ..ingest import cli
+    if cmd.split()[0] not in cli.discover():
         return None
-    if hasattr(mod, "SPEC"):          # a connector on the contract (plan 09): its plan() says what is planned
-        from ..ingest.cli import progress_of
-        return progress_of(cmd)
-    if not hasattr(mod, "progress"):
-        return None
-    p = argparse.ArgumentParser(add_help=False)
-    mod.add_arguments(p)
-    args, _ = p.parse_known_args(parts[1:])
-    return mod.progress(args)
-
-
-def lane_logs() -> dict[tuple[str, str], dict]:
-    """Latest bulk log per (profile, lane): commands finished (with exit codes)."""
-    from ..ingest.bulk import PROFILES
-    out = {}
-    logs = sorted((DATA_DIR / "logs").glob("bulk_*_*.log"), key=lambda f: f.stat().st_mtime)
-    for prof, lanes in PROFILES.items():
-        for lane in lanes:
-            pat = re.compile(rf"bulk_{re.escape(prof)}_{re.escape(lane)}_\d{{8}}T\d{{4}}\.log$")
-            mine = [f for f in logs if pat.match(f.name)]
-            if not mine:
-                continue
-            exits = {}
-            with open(mine[-1], encoding="utf-8", errors="replace") as fh:
-                for line in fh:
-                    m = re.match(r"### exit (-?\d+) (.*)$", line.strip())
-                    if m:
-                        exits[_norm(m.group(2))] = int(m.group(1))
-            out[(prof, lane)] = {"log": mine[-1].name, "exits": exits, "mtime": mine[-1].stat().st_mtime}
-    return out
+    return cli.progress_of(cmd)
 
 
 # ------------------------------------------------------------------ quota / limit detection
@@ -183,15 +141,9 @@ class Planner:
         return snap
 
     def run(self, processes: list[dict]):
-        from ..ingest.bulk import PROFILES
+        from ..jobs.services import lanes as queues
         now = time.time()
         running = {_norm(p["command"]): p for p in processes if p["kind"] == "download"}
-        managers = [_norm(p["command"]) for p in processes if p["kind"] == "lane manager"]
-        # commands that a live lane will still run; None = lane lists unknown (older collector)
-        lane_cmds = None
-        if any("lane_commands" in p for p in processes):
-            lane_cmds = {c for p in processes for c in p.get("lane_commands", [])}
-        lanes = lane_logs()
         limits = log_limits()
         by_source: dict[str, dict] = {}
         for hits in limits.values():
@@ -199,14 +151,6 @@ class Planner:
                 if src not in by_source or h["at"] > by_source[src]["at"]:
                     by_source[src] = h
         items, seen = [], set()
-
-        def manager_alive(prof, lane):
-            for m in managers:
-                mm = re.search(r"--profile\s+(\S+)", m)
-                ml = re.search(r"--lanes\s+(\S+)", m)
-                if mm and mm.group(1) == prof and (not ml or lane in ml.group(1).split(",")):
-                    return True
-            return False
 
         def running_as(cmd):
             """The running command for ``cmd``: exact, or the same command with extra flags
@@ -246,21 +190,15 @@ class Planner:
             elif r:
                 it["state"] = "incomplete"
             elif exit_code is None and _has_data(it["source"]):
-                it["state"], it["note"] = "finished", "ran outside its lane (data on disk)"
+                it["state"], it["note"] = "finished", "data on disk"
             else:
                 it["state"] = "finished" if exit_code == 0 else ("failed" if exit_code else "not run")
             items.append(it)
 
-        for prof in PROFILES_SHOWN:
-            for lane, cmds in PROFILES[prof].items():
-                info = lanes.get((prof, lane))
-                alive = manager_alive(prof, lane)
-                for c in cmds:
-                    n = _norm(c)
-                    ex = info["exits"].get(n) if info else None
-                    queued = (alive and ex is None and running_as(n) is None
-                              and (lane_cmds is None or n in lane_cmds))
-                    add(c, prof, lane, "queued" if queued else None, ex)
+        for key, cmds in queues().items():      # "noauth:open_meteo": the names the scheduler's records use
+            prof, _, lane = key.partition(":")
+            for c in cmds:
+                add(c, prof, lane)
         for cmd, p in running.items():   # downloads started outside the profiles (gee, pollers, …)
             if cmd not in seen:
                 add(cmd, state=None)
@@ -272,27 +210,10 @@ class Planner:
                 if t["enabled"]:
                     items[-1]["state"] = "live"
 
-        def lane_info(it):
-            """The lane log, unless the command now runs on its own (process newer than that log)."""
-            info = lanes.get((it["profile"], it["lane"])) if it["lane"] else None
-            if info and it.get("started"):
-                try:
-                    import datetime as dt
-                    if dt.datetime.fromisoformat(str(it["started"])[:19]).timestamp() > info["mtime"]:
-                        return None
-                except ValueError:
-                    pass
-            return info
-
-        for it in items:   # attach limits: the lane's own log, else the source's newest log line
+        for it in items:   # attach limits: the source's newest log line
             if it["state"] not in ("running", "live", "incomplete"):
                 continue
-            info = lane_info(it)
-            h = limits.get(info["log"], {}).get(it["source"]) if info else None
-            if it["state"] == "incomplete" or not info:   # stopped (or re-run elsewhere): newest message wins
-                other = by_source.get(it["source"])
-                if other and (not h or other["at"] > h["at"]):
-                    h = other
+            h = by_source.get(it["source"])
             if h:
                 it["limit"] = h
                 it["state"] = "limited"
@@ -307,10 +228,8 @@ class Planner:
         for it in items:
             if it["state"] in ("complete", "finished", "not run"):
                 continue
-            info = lane_info(it)
-            logname = (it.get("limit") or {}).get("log") or (info["log"] if info else
-                       (src_log.get(it["source"]) if it["state"] != "running" else None))
-            if not logname:   # downloads started outside a lane: newest log that mentions it
+            logname = (it.get("limit") or {}).get("log") or (src_log.get(it["source"]) if it["state"] != "running" else None)
+            if not logname:   # newest log that mentions it
                 tag = (f"soca_fm.ingest.{it['source']}", f"[{it['source']}]")
                 vals = [w for w in it["command"].split()[1:] if not w.startswith("-") and "," not in w]
                 fallback = None

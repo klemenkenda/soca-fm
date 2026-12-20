@@ -4,6 +4,19 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 09, the connector contract (code only)
+
+Nothing was deployed and nothing on the machines changed: no pull, no restart, no request to a provider. Only the names of the files under `raw/` on sentinel were listed (read only) for the tests.
+
+### In the repository (seven stacked pull requests, see `plan/09-connector-contract.md`)
+
+- `ingest/timeutil.py`, `textutil.py`, `http.py`, `chunks.py`, `meta.py`, `contract.py`, `poller.py`: one set of helpers and one declaration (`SPEC`) for every connector. The command line is built from `SPEC`; the old arguments work as aliases.
+- All 42 connectors migrated. `tests/test_contract.py` plans each one against the listing from sentinel, so a renamed chunk fails the test instead of downloading an archive again.
+- Pollers on one base (`plants_live`, the NAP counters of `traffic`, the `goriva` snapshot, `arso_live`, `nap`): staged polls, day tables, a state file, raw copies. Names on disk unchanged, except that the NAP counters now get one table per day (the per-poll files stay).
+- Defects of CURRENT_ARCHITECTURE §8 fixed, each with a test (29 February in `entsog`, hourly groundwater key, leftover `_partial` files, shared tables in `sos112`, the `goriva` snapshot key, `modis_ornl` out of the scheduled set).
+- The scheduler builds its services and download queues from the connectors; `ingest/bulk.py` is deleted.
+- Decisions: D-029.
+
 ## 2026-12-20: Plan 04, the database
 
 Live collection ran throughout. No poller was restarted and no machine rebooted.
