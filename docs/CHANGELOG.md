@@ -25,7 +25,7 @@ Live collection ran throughout. No machine was rebooted.
 Branches: the work is on `phase-0`; `worktree-slovenia-ts-downloaders` (the deployed branch) was
 fast-forwarded to it after each tested step. `main` was not touched.
 
-On 2026-12-20 the GitHub repository was made **private**.
+On 2026-12-20 the GitHub repository was made private and, a few hours later, public again: neither machine could pull from a private repository (see "Left open").
 
 ### On sentinel
 
@@ -70,7 +70,7 @@ In order (times in UTC):
 
 ### Left open
 
-- **Neither machine can pull from GitHub since the repository is private.** sentinel needs a GitHub login in its credential manager; atena needs a read-only deploy key or a token. Collection is not affected, the next deployment is.
+- **The repository cannot be made private until the machines can log in to GitHub.** sentinel's credential store does not work inside an ssh session and its GitHub CLI token is invalid; atena has no credentials at all. Each needs a read-only deploy key or a token first.
 - Reboot test of sentinel; Windows Update and antivirus settings (plan 01 C).
 - Four downloads still show as `by hand` on sentinel; they were left to finish.
 - sentinel's pollers run the old `series.jsonl` writer until they are next restarted.
@@ -80,4 +80,3 @@ In order (times in UTC):
 - `scripts/sentinel/*.ps1` still hold that machine's paths and a login.
 - The disabled scheduled task `SOCA-FM arso_potresi` is still there.
 - `data\private` is not copied to atena; no copy of the data exists outside the building.
-- `CONTRIBUTING.md` and `plan/00` still say that the repository is public.
