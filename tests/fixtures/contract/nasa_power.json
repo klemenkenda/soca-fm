@@ -1,0 +1,8 @@
+{
+  "commands": [
+    "nasa_power --points towns,regions",
+    "nasa_power --points towns,regions --end 2026-12-17",
+    "nasa_power --points towns,regions --end 2026-12-18"
+  ],
+  "legacy": []
+}
