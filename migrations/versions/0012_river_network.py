@@ -10,6 +10,8 @@ when a newer file of the register is imported. A watercourse with a name is an e
 
 from alembic import op
 
+from soca_fm.store import grants
+
 revision = "0012"
 down_revision = "0011"
 branch_labels = None
@@ -57,7 +59,9 @@ DROP TABLE register_import;
 
 
 def upgrade() -> None:
-    op.get_bind().exec_driver_sql(UP)
+    bind = op.get_bind()
+    bind.exec_driver_sql(UP)
+    grants.apply(bind)  # the application writes the new tables, the read-only role reads them
 
 
 def downgrade() -> None:
