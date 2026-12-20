@@ -62,6 +62,7 @@ People log in with Google or GitHub, by invitation only; there are no passwords 
 | `GET /series/{id}/data` | Its values: `start`, `end`, `resolution` (`auto`, `raw`, `1h`, `1d`), `max_points`, `format=csv`. |
 | `POST /data/query` | The values of up to 50 series over one range. |
 | `GET /latest` | The newest value of a `quantity` at every entity, with `bbox` and `type`: what a map draws. |
+| `GET /ops/jobs`, `GET /ops/jobs/{name}/log`, `GET /ops/ingest` | For operators (scope `ops`): the scheduler's record, the end of a job's log, what the loader did lately. Never cached. |
 
 Events, alerts, forecasts, scenarios, layers, tiles, dashboards and the operators' endpoints are added by the
 plans that build them (10 to 15).

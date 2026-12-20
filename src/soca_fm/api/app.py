@@ -17,7 +17,7 @@ from typing import Any
 
 from fastapi import FastAPI
 
-from soca_fm.config import Settings, get_settings
+from soca_fm.config import Settings, get_settings, value
 from soca_fm.store import db as store_db
 
 from . import PREFIX, cache, errors, limits, routers
@@ -117,8 +117,9 @@ def create_app(settings: Settings | None = None, *, listen: bool = True) -> Fast
     )
     app.state.cache = cache.Cache()
     app.state.buckets = limits.Buckets()
-    app.state.anonymous_per_minute = limits.ANONYMOUS_PER_MINUTE
-    app.state.authenticated_per_minute = limits.AUTHENTICATED_PER_MINUTE
+    # requests per minute; the settings are for a measurement or an emergency, the defaults are the plan's
+    app.state.anonymous_per_minute = int(value("SOCA_FM_API_RATE_ANONYMOUS") or limits.ANONYMOUS_PER_MINUTE)
+    app.state.authenticated_per_minute = int(value("SOCA_FM_API_RATE_AUTHENTICATED") or limits.AUTHENTICATED_PER_MINUTE)
     app.state.credits = None  # (when read, {source_id: who to credit})
     errors.install(app)
     for router in routers.ALL:

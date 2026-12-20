@@ -26,6 +26,7 @@ from .auth import (
 )
 from .common import Credit, Health, Problem, Ready
 from .data import DataQuery, DataSeries, LatestItem, LatestPage, QueryData, SeriesData
+from .ops import OpsIngest, OpsJobs, OpsLog
 from .registry import (
     Entity,
     EntityDetail,
@@ -63,6 +64,9 @@ __all__ = [
     "Neighbourhood",
     "NewToken",
     "NewUser",
+    "OpsIngest",
+    "OpsJobs",
+    "OpsLog",
     "Problem",
     "Providers",
     "Quantity",
