@@ -3,6 +3,7 @@
 Google and GitHub are played by ``Fake`` of test_auth; nothing here talks to the network.
 """
 
+import base64
 import time
 from urllib.parse import parse_qs, urlsplit
 
@@ -452,7 +453,7 @@ def test_a_lost_phone_is_reset_and_tries_are_limited(world, monkeypatch, capsys)
 
 
 def test_the_codes_are_those_of_rfc_6238():
-    key = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"  # "12345678901234567890", the test key of the RFC
+    key = base64.b32encode(b"12345678901234567890").decode()  # the test key of the RFC, appendix B
     assert [totp.code(key, t // 30) for t in (59, 1111111109, 1234567890, 2000000000)] == [
         "287082",
         "081804",
