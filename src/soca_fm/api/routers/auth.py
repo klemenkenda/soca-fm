@@ -16,17 +16,21 @@ Accounts and grants are changed only by an admin who is logged in; an API token 
 from __future__ import annotations
 
 import contextlib
+import csv
+import datetime as dt
 import html
+import io
 import ipaddress
 from collections.abc import Iterator
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
+from urllib.parse import urlencode
 
 import psycopg
-from fastapi import APIRouter, Depends, Path, Query, Request
+from fastapi import APIRouter, Depends, Form, Path, Query, Request
 from starlette.responses import RedirectResponse, Response
 
 from soca_fm import auth
-from soca_fm.auth import invitations, login, providers, sessions, tokens, users
+from soca_fm.auth import invitations, login, providers, sessions, tokens, totp, users
 from soca_fm.config import get_settings
 
 from .. import PREFIX, cache, models
@@ -114,6 +118,14 @@ TEXT = {
         "none": "No way to log in is switched on.",
         "refused": "Login refused. You need an invitation, and it works once.",
         "invited": "You were invited. Choose the account you will log in with from now on.",
+        "second": "Second factor",
+        "enrol": "Your role needs a second factor. Add this key to an authenticator app, then enter the code it shows.",
+        "key": "Key",
+        "open": "Open in the authenticator app on this device",
+        "due": "Enter the six-digit code from your authenticator app.",
+        "code": "Code",
+        "send": "Continue",
+        "wrong": "That code was not accepted. Wait for the next one and try again.",
     },
     "sl": {
         "title": "Prijava",
@@ -121,6 +133,14 @@ TEXT = {
         "none": "Noben način prijave ni vključen.",
         "refused": "Prijava zavrnjena. Potrebujete vabilo, ki velja enkrat.",
         "invited": "Povabljeni ste. Izberite račun, s katerim se boste odslej prijavljali.",
+        "second": "Drugi faktor",
+        "enrol": "Vaša vloga zahteva drugi faktor. Dodajte ta ključ v aplikacijo za preverjanje pristnosti in vpišite kodo, ki jo pokaže.",
+        "key": "Ključ",
+        "open": "Odpri v aplikaciji za preverjanje pristnosti na tej napravi",
+        "due": "Vpišite šestmestno kodo iz aplikacije za preverjanje pristnosti.",
+        "code": "Koda",
+        "send": "Naprej",
+        "wrong": "Koda ni bila sprejeta. Počakajte na naslednjo in poskusite znova.",
     },
 }
 NAMES = {"google": "Google", "github": "GitHub"}
@@ -254,11 +274,122 @@ def finish_login(
         )
     except auth.LoginRefused:
         return _refused(lang)
-    answer = RedirectResponse(done.next_path, 303, headers=NO_STORE)
+    # somebody whose role needs a second factor is asked for it on the way in
+    wants_code = done.access.pending_role is not None
+    target = f"{PREFIX}/auth/second-factor?{urlencode({'next': done.next_path})}" if wants_code else done.next_path
+    answer = RedirectResponse(target, 303, headers=NO_STORE)
     answer.set_cookie(auth.SESSION_COOKIE, done.session_id, max_age=auth.SESSION_MAX_AGE, **auth.COOKIE_ATTRS)
     answer.delete_cookie(auth.STATE_COOKIE, **_delete_attrs())
     answer.delete_cookie(INVITE_COOKIE, **_delete_attrs())
     return answer
+
+
+# ---------------------------------------------------------------------- the second factor
+def _second_page(access: auth.Access, db: Database, lang: str, next_path: str, wrong: bool = False) -> Response:
+    """The plain page that asks for the code; for somebody not yet enrolled it also shows the key."""
+    text = TEXT.get(lang, TEXT["en"])
+    state = totp.state(db.conn, access)
+    if state in ("none", "ok"):
+        return RedirectResponse(next_path, 303, headers=NO_STORE)
+    parts = [f"<h1>{html.escape(text['second'])}</h1>"]
+    if wrong:
+        parts.append(f"<p><strong>{html.escape(text['wrong'])}</strong></p>")
+    if state == "enrol":
+        key = totp.enrol(db.conn, access)
+        db.conn.commit()
+        spaced = " ".join(key[i : i + 4] for i in range(0, len(key), 4))
+        link = html.escape(totp.uri(key, access.login or ""), quote=True)
+        parts.append(
+            f"<p>{html.escape(text['enrol'])}</p><p>{html.escape(text['key'])}: <code>{spaced}</code></p>"
+            f'<p><a href="{link}">{html.escape(text["open"])}</a></p>'
+        )
+    else:
+        parts.append(f"<p>{html.escape(text['due'])}</p>")
+    parts.append(
+        f'<form method="post" action="{PREFIX}/auth/second-factor">'
+        f'<input type="hidden" name="next" value="{html.escape(next_path, quote=True)}">'
+        f'<label>{html.escape(text["code"])} <input name="code" inputmode="numeric" autocomplete="one-time-code" '
+        f'pattern="[0-9 ]{{6,7}}" maxlength="7" required autofocus></label> '
+        f"<button>{html.escape(text['send'])}</button></form>"
+    )
+    body = (
+        f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><title>{html.escape(text["second"])}</title>'
+        '<meta name="viewport" content="width=device-width, initial-scale=1"></head><body>'
+        + "".join(parts)
+        + "</body></html>"
+    )
+    headers = {
+        **PAGE_HEADERS,
+        "Content-Security-Policy": "default-src 'none'; form-action 'self'; frame-ancestors 'none'",
+    }
+    return Response(body, 403 if wrong else 200, media_type="text/html; charset=utf-8", headers=headers)
+
+
+def _own_session(access: auth.Access) -> auth.Access:
+    if access.is_anonymous or access.via != "session" or access.session is None:
+        raise Problem(401, "Log in first.")
+    return access
+
+
+@router.get(
+    "/second-factor",
+    summary="A plain page that asks for the second factor",
+    responses={
+        200: {"content": {"text/html": {}}, "description": "The page."},
+        303: {"description": "Nothing to ask: on to the site."},
+    },
+)
+def second_factor_page(
+    db: Database, access: Caller, lang: Lang, next: Annotated[str | None, Query(max_length=500)] = None
+) -> Response:
+    """HTML, not JSON. The roles `operator` and `admin` give a code from an authenticator app at
+    every login; until then the session acts as an `analyst` (`pending_role` of `/auth/me`). At the
+    first login the page shows the key to add to the app."""
+    return _second_page(_own_session(access), db, lang, login.safe_path(next))
+
+
+@router.post(
+    "/second-factor",
+    summary="Give the second factor",
+    responses={
+        200: {"description": "Never given: the answer is 303 to the site."},
+        303: {"description": "Accepted: on to the site."},
+        403: {"content": {"text/html": {}}, "description": "Not accepted: the page again."},
+    },
+)
+def give_second_factor(
+    request: Request,
+    db: Database,
+    access: Caller,
+    lang: Lang,
+    code: Annotated[str, Form(max_length=12)],
+    next: Annotated[str | None, Form(max_length=500)] = None,
+) -> Response:
+    """The form of the page above. It needs no header against forged requests: the cookie is not
+    sent with another site's form, and a forged request would have to carry a code only the person has."""
+    access = _own_session(access)
+    next_path = login.safe_path(next)
+    if access.pending_role is None:
+        return RedirectResponse(next_path, 303, headers=NO_STORE)
+    accepted = totp.give(db.conn, access, code, _ip(request))
+    db.conn.commit()
+    if not accepted:
+        return _second_page(access, db, lang, next_path, wrong=True)
+    return RedirectResponse(next_path, 303, headers=NO_STORE)
+
+
+@router.delete(
+    "/users/{user_id}/second-factor",
+    response_model=models.Done,
+    summary="Forget a person's second factor",
+    responses=NOT_FOUND,
+)
+def reset_second_factor(db: Database, access: Admin, user_id: int) -> Response:
+    """For a lost phone. The person's sessions end, and the next login shows a new key."""
+    with _answers():
+        totp.reset(db.conn, access, user_id)
+    db.conn.commit()
+    return _json({"status": "ok"})
 
 
 @router.post("/link/{provider}", response_model=models.LinkStart, summary="Add a second way to log in")
@@ -309,6 +440,7 @@ def me(access: Caller) -> Response:
             "via": access.via,
             "scopes": sorted(access.scopes),
             "sees_everything": access.everything,
+            "pending_role": access.pending_role,
         }
     )
 
@@ -411,3 +543,39 @@ def take_grant(
             raise not_found("grant")
     db.conn.commit()
     return _json({"status": "ok"})
+
+
+# ---------------------------------------------------------------------- the audit log (admin)
+@router.get(
+    "/audit",
+    response_model=models.AuditPage,
+    summary="Who did what",
+    responses={200: {"content": {"text/csv": {}}, "description": "The rows; as CSV with `format=csv`."}},
+)
+def audit_log(
+    db: Database,
+    access: Admin,
+    limit: Annotated[int, Query(ge=1, le=1000)] = 200,
+    before: Annotated[dt.datetime | None, Query(description="`next` of the page before.")] = None,
+    action: Annotated[
+        str | None,
+        Query(max_length=60, pattern="^[a-z_.]+$", description="An action, or its beginning with a dot: `login.`"),
+    ] = None,
+    user_id: Annotated[int | None, Query()] = None,
+    format: Annotated[Literal["json", "csv"], Query(description="`csv`: for a spreadsheet.")] = "json",
+) -> Response:
+    """Logins and refusals, invitations, tokens, changes of accounts and grants, newest first. Rows
+    are only ever added, and kept for two years."""
+    with _answers():
+        rows = auth.audit.recent(db.conn, access, limit=limit, before=before, action=action, user_id=user_id)
+    if format == "csv":
+        out = io.StringIO()
+        writer = csv.writer(out, lineterminator="\n")
+        writer.writerow(["at", "user_id", "login", "action", "object", "detail", "ip"])
+        for r in rows:
+            detail = cache.dumps(r["detail"]).decode() if r["detail"] is not None else ""
+            cells = [r["at"].isoformat(), r["user_id"], r["login"], r["action"], r["object"], detail, r["ip"]]
+            # a cell that a spreadsheet would run as a formula is made plain text
+            writer.writerow([f"'{c}" if isinstance(c, str) and c[:1] in "=+-@" else c for c in cells])
+        return Response(out.getvalue(), media_type="text/csv; charset=utf-8", headers=NO_STORE)
+    return _json({"items": rows, "next": rows[-1]["at"] if len(rows) == limit else None})

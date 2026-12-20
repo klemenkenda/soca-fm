@@ -29,6 +29,8 @@ def create(
     """A token for the caller's own account: (the token, its number). Needs a session, not a token."""
     if by.user_id is None or by.via != "session":
         raise Forbidden("A token is made by a person who is logged in.")
+    if by.pending_role is not None:
+        raise Forbidden("Give the second factor first.")
     wanted = frozenset(scopes or ["read"])
     unknown = wanted - set(SCOPES)
     if unknown:

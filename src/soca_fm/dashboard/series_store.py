@@ -33,6 +33,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import plainpickle
 from ..ingest.common import DATA_DIR
 
 RAW = DATA_DIR / "raw"
@@ -212,7 +213,7 @@ class Store:
             return hit[1]
         try:
             v = json.loads(cur.read_text())["version"]
-            man = pickle.loads((STORE / source / v / "manifest.pkl").read_bytes())
+            man = plainpickle.loads((STORE / source / v / "manifest.pkl").read_bytes())
         except Exception as e:
             log.warning("series store %s unreadable: %s", source, e)
             return None

@@ -7,11 +7,12 @@ import json
 import re
 import threading
 import zipfile
-from xml.etree import ElementTree
 from functools import lru_cache
 
 import numpy as np
 import pandas as pd
+
+from soca_fm.ingest.xmlsafe import fromstring as xml_fromstring
 
 from ..ingest.common import DATA_DIR
 from .grids import drop_outliers, field_grid, interpolate, since
@@ -153,7 +154,7 @@ def _reported(path) -> tuple:
     if b'"Accident"' not in body:
         return ()
     out = []
-    for r in ElementTree.fromstring(body).iterfind(".//{*}situationRecord"):
+    for r in xml_fromstring(body).iterfind(".//{*}situationRecord"):
         if r.get("{http://www.w3.org/2001/XMLSchema-instance}type") != "Accident":
             continue
         t, lat, lon = (r.findtext(".//{*}" + k) for k in ("overallStartTime", "latitude", "longitude"))

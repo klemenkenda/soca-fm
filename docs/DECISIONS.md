@@ -599,3 +599,26 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 - **The event heatmaps are not ported to SQL.** They keep reading the raw files (`dashboard/heatmap_sources.py`), and the DATEX parser there stays. The acceptance check that compared old and new heatmaps is gone with it. Consequence: there are two readers of the same raw files, the heatmaps and the importers of events; a change in a file's format has to be made in both.
 - **Still in plan 10:** the nightly derived counts (step 14) and the links from events to entities, which wait for plan 12.
 
+## D-039: Plan 17 part 2: the second factor, XML from providers, what is checked by tests (2026-12-20)
+
+**Context.** Part 2 of plan 17 is what can be built once the API exists. This records the choices made while building it; the owner has not yet confirmed them.
+
+**Decision.**
+
+- **Second factor: a code from an authenticator app (TOTP, RFC 6238), written on the standard library.** Required for `operator` and `admin` at every login, whichever provider was used. Until the code is given the session acts as an `analyst`: it sees what the person's grants allow, reaches no operators' or admin endpoint and can make no token. So nothing has to be remembered per endpoint: the role itself is lower.
+- **The key is shown as text and as an `otpauth:` link, not as a QR code.** A QR code needs either a new package or a script in the page; the page allows neither. The web application (plan 15) may draw one.
+- **The key is stored as it is**, in `app_user`, which the read-only role cannot read. Encrypting it with a key from the secrets file would protect against a stolen database dump only; noted in the threat model.
+- **A code works once** (the last accepted time step is kept), one step of clock drift is accepted, five tries a minute per account.
+- **A lost phone**: an admin, or the command line, forgets the key; the person's sessions end and the next login shows a new key. No recovery codes.
+- **XML from providers is parsed in one module, `ingest/xmlsafe.py`, with `defusedxml`** (a new package for every machine that collects). **If the package is missing, the standard parser is used and a warning is logged at every start.** A machine that was updated without installing packages must go on collecting: a missed poll of a live feed cannot be fetched again, and the feeds come from a few known publishers over TLS. The tests fail without the package, so CI cannot pass this way.
+- **Three rules about access are tests, not conventions** (`tests/test_access_rules.py`): every endpoint takes the caller or is on a list with a reason; every query function that reads a classed table has a required `access` and uses it; endpoint modules run no SQL. A fourth test calls every GET endpoint as nobody and as a person without grants, with the ids and names of hidden things, and looks for them in the answers; the same walk as an admin must find all of them, or the test is not looking at anything.
+- **The audit log is read through `GET /auth/audit` and `python -m soca_fm.auth audit`**; there is no page. CSV cells that a spreadsheet would run as a formula are made plain text.
+- **Unpacking stops at a limit** (`ingest/limits.py`: 1 GiB for one unpacked file, 256 MiB for a document parsed whole), far above what any provider sends. The size of a plain answer is not capped: every connector fetches in its own way, and a time limit bounds it; the connector contract (plan 09) is where one cap for all belongs.
+- **The dashboard's two cache files stay pickles, read by a loader that can build values only** (`dashboard/plainpickle.py`: numbers, text, containers, times). Changing the format would make the running site rebuild its stores for no gain: the files go with the old dashboard (plan 15). A changed file can now be wrong, but cannot run anything.
+- **`pip-audit` checks what CI installs, on every pull request**; an exception is a flag in the workflow plus a decision here. Dependabot opens update pull requests weekly. There is no lock file yet: it comes with the image (plan 18).
+- **The weekly digest is a command** (`python -m soca_fm.auth digest`); sending it is for plan 11.
+- **The licence register is a generated file, `docs/LICENCES.md`**, not a table kept by hand: it cannot drift from what the connectors say.
+
+**Moved out of plan 17 (owner, 2026-12-20).** What concerns production waits until there is one: the readings by the owner and the data-protection officer, the review from outside, the edge, the host and the backups are now plan 18 part G.
+
+**Not decided here.** Retention of the audit log (two years proposed).

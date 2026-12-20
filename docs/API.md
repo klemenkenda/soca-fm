@@ -36,16 +36,20 @@ People log in with Google or GitHub, by invitation only; there are no passwords 
 | `GET /auth/invite/{token}` | the one-time link an invited person opens; it leads to the login page |
 | `GET /auth/login`, `GET /auth/login/{provider}` | a plain login page; the start of a login at the provider |
 | `GET /auth/callback/{provider}` | where the provider sends the browser back; sets the session cookie |
+| `GET`, `POST /auth/second-factor` | a plain page that asks an `operator` or `admin` for the code of their authenticator app; at the first login it shows the key |
 | `POST /auth/logout`, `GET /auth/me` | end the session; who the caller is (also for nobody: `anonymous`) |
 | `POST /auth/link/{provider}` | a logged-in person adds the other provider |
 | `GET`, `POST /auth/tokens`, `DELETE /auth/tokens/{id}` | the caller's API tokens; the token itself is shown once, when made |
 | `GET`, `POST /auth/users`, `PATCH /auth/users/{id}`, `POST /auth/users/{id}/invite` | accounts and invitations: an admin who is logged in |
 | `GET`, `PUT`, `DELETE /auth/grants` | who may see which source that is not public: an admin who is logged in |
+| `DELETE /auth/users/{id}/second-factor` | forget a person's second factor (a lost phone): an admin who is logged in |
+| `GET /auth/audit` | who did what, newest first; `action=login.` for all that begin so, `before` for older rows, `format=csv`: an admin who is logged in |
 
 - The session is a cookie (`__Host-sid`: `Secure`, `HttpOnly`, `SameSite=Lax`). It ends after 12 hours without a request and after 7 days in any case.
 - A request that changes something and rides on the cookie must carry the header `X-Requested-With: soca`, or it is refused with 403. Requests with a token do not need it.
 - A token has scopes (`read`, `read:restricted`, `write:scenarios`, `ops`) and never gives more than its owner may do. Without `read:restricted` it sees public data only. A token cannot make tokens or change accounts.
 - A refused login always looks the same, whatever the cause.
+- An `operator` or `admin` is an `analyst` until the second factor is given in the session: `/auth/me` then has `pending_role`, and the login sends the browser to `/auth/second-factor` first.
 
 ## Endpoints
 

@@ -40,10 +40,12 @@ import datetime as dt
 import io
 import logging
 import time
-import xml.etree.ElementTree as ET
 
 import pandas as pd
 from bs4 import BeautifulSoup
+
+from . import limits
+from .xmlsafe import fromstring as xml_fromstring
 
 from ._arso_net import arso_session, backfill, long_sleep, turn
 from .chunks import Chunk, StopRun, run_chunks
@@ -182,7 +184,7 @@ def latest_metadata(sess) -> pd.DataFrame:
     r = sess.get(LATEST_XML, timeout=60)
     r.raise_for_status()
     save_raw(r.content, NAME, f"hidro_podatki_zadnji_{dt.date.today():%Y%m%d}.xml")
-    root = ET.fromstring(r.content)
+    root = xml_fromstring(r.content)
     rows = []
     for p in root.iter("postaja"):
         rec = dict(p.attrib)
@@ -207,7 +209,7 @@ def inspire_stations(sess, kind: str) -> pd.DataFrame:
         for n in z.namelist():
             if not n.lower().endswith(".gml"):
                 continue
-            root = ET.fromstring(z.read(n))
+            root = xml_fromstring(limits.member(z, n))
             for fac in root.iter():
                 if not fac.tag.endswith("EnvironmentalMonitoringFacility"):
                     continue
@@ -261,7 +263,7 @@ def wfs_layers(sess) -> list[str]:
     """Hydrological-station feature types offered by ARSO's WFS (raises if the service is down)."""
     r = sess.get(WFS, params={"service": "WFS", "version": "2.0.0", "request": "GetCapabilities"}, timeout=60)
     r.raise_for_status()
-    root = ET.fromstring(r.content)
+    root = xml_fromstring(r.content)
     names = [e.text for e in root.iter() if e.tag.endswith("}Name") and e.text and
              any(h in e.text.upper() for h in WFS_LAYER_HINTS)]
     return sorted(set(names))

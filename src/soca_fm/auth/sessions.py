@@ -35,11 +35,12 @@ def start(
     return sid
 
 
-def user_of(conn: Conn, sid: str) -> tuple[int, str] | None:
-    """(account, hash of the id) of a live session, and note that it was used; None when it is not live."""
+def user_of(conn: Conn, sid: str) -> tuple[int, str, bool] | None:
+    """(account, hash of the id, whether a second factor was given in it) of a live session, and note
+    that it was used; None when it is not live."""
     id_hash = secret.digest(sid)
     row = conn.execute(
-        "SELECT s.user_id, s.last_seen < now() - %s FROM user_session s JOIN app_user u USING (user_id) "
+        "SELECT s.user_id, s.last_seen < now() - %s, s.second_factor IS NOT NULL FROM user_session s JOIN app_user u USING (user_id) "
         "WHERE s.id_hash = %s AND s.expires_at > now() AND s.last_seen > now() - %s AND u.enabled",
         [TOUCH, id_hash, IDLE],
     ).fetchone()
@@ -47,7 +48,7 @@ def user_of(conn: Conn, sid: str) -> tuple[int, str] | None:
         return None
     if row[1]:
         conn.execute("UPDATE user_session SET last_seen = now() WHERE id_hash = %s", [id_hash])
-    return int(row[0]), id_hash
+    return int(row[0]), id_hash, bool(row[2])
 
 
 def end(conn: Conn, id_hash: str) -> None:

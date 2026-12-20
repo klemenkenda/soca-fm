@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from soca_fm.ingest import timeutil
+from soca_fm.ingest import limits, timeutil
 
 from .store import Parsed
 
@@ -41,7 +41,7 @@ def parse(path: Path) -> Parsed:
         raise ValueError(f"{path.name}: not a yearly file of the police")
     year = int(m[1])
     with zipfile.ZipFile(path) as z:
-        b = z.read(next(n for n in z.namelist() if n.lower().endswith(".csv")))
+        b = limits.member(z, next(n for n in z.namelist() if n.lower().endswith(".csv")))
     try:
         text = b.decode("utf-8-sig")
     except UnicodeDecodeError:

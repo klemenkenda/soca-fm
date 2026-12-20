@@ -3,6 +3,8 @@
 Google and GitHub are played by ``Fake`` of test_auth; nothing here talks to the network.
 """
 
+import base64
+import time
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -17,7 +19,7 @@ from soca_fm import auth, config  # noqa: E402
 from soca_fm.api import models  # noqa: E402
 from soca_fm.api.app import create_app  # noqa: E402
 from soca_fm.api.routers import auth as auth_router  # noqa: E402
-from soca_fm.auth import cli, providers, secret  # noqa: E402
+from soca_fm.auth import cli, providers, secret, totp  # noqa: E402
 
 V1 = "/api/v1/auth"
 SITE = "https://twin.example"
@@ -41,6 +43,7 @@ def world(db_schema, monkeypatch):
     fake = Fake()
     monkeypatch.setattr(providers, "_http", lambda: fake)
     monkeypatch.setattr(auth, "login_limiter", auth.Limiter(limit=1000))
+    monkeypatch.setattr(totp, "limiter", auth.Limiter(limit=1000))
     try:
         yield db_schema, fake
     finally:
@@ -89,8 +92,25 @@ def log_in(world, client, provider="github", github=None, next_path=None):
 def admin_browser(world):
     make_admin(world)
     client = browser(world)
-    assert log_in(world, client, github={"id": 99, "login": "klemenkenda"}).status_code == 303
+    sent = log_in(world, client, github={"id": 99, "login": "klemenkenda"})
+    assert sent.status_code == 303 and sent.headers["location"] == f"{V1}/second-factor?next=%2F"
+    second_factor(world, client)
     return client
+
+
+def second_factor(world, client, steps=0):
+    """Enrol if needed and give the code, as the plain page asks. ``steps``: a later code, where the
+    account already used this one."""
+    page = client.get(f"{V1}/second-factor")
+    assert page.status_code == 200, page.text
+    who = client.get(f"{V1}/me").json()
+    assert who["pending_role"] in ("admin", "operator") and who["role"] == "analyst" and not who["sees_everything"]
+    with world[0].connect() as conn:
+        key = conn.execute("SELECT totp_secret FROM app_user WHERE user_id = %s", [who["user_id"]]).fetchone()[0]
+    now = int(time.time() // totp.STEP) + steps
+    done = client.post(f"{V1}/second-factor", data={"code": totp.code(key, now), "next": "/"})
+    assert done.status_code == 303 and done.headers["location"] == "/", done.text
+    return key
 
 
 def invite(admin, login="ana", **body):
@@ -129,11 +149,16 @@ def test_the_first_admin_logs_in_and_gets_a_session_cookie(world):
     assert sent["redirect_uri"] == [f"{SITE}{V1}/callback/github"] and sent["code_challenge_method"] == ["S256"]
     world[1].github_user = {"id": 99, "login": "klemenkenda"}
     r = client.get(f"{V1}/callback/github", params={"code": "CODE", "state": sent["state"][0]})
-    assert r.status_code == 303 and r.headers["location"] == "/ops" and r.headers["cache-control"] == "no-store"
+    assert (
+        r.status_code == 303
+        and r.headers["location"] == f"{V1}/second-factor?next=%2Fops"
+        and r.headers["cache-control"] == "no-store"
+    )
     cookies = r.headers.get_list("set-cookie")
     session = next(c for c in cookies if c.startswith("__Host-sid="))
     assert "HttpOnly" in session and "Secure" in session and "SameSite=lax" in session and "Max-Age=604800" in session
     assert any(c.startswith("__Host-login=") and "Max-Age=0" in c for c in cookies)  # the state is taken back
+    second_factor(world, client)
     who = ok(client.get(f"{V1}/me"), models.Me)
     assert (who["login"], who["role"], who["via"], who["sees_everything"]) == ("Klemenkenda", "admin", "session", True)
     assert not who["anonymous"] and "ops" in who["scopes"]
@@ -197,7 +222,7 @@ def test_a_return_address_outside_the_site_is_dropped(world):
     make_admin(world)
     client = browser(world)
     done = log_in(world, client, github={"id": 99, "login": "klemenkenda"}, next_path="https://evil.example/")
-    assert done.status_code == 303 and done.headers["location"] == "/"
+    assert done.status_code == 303 and done.headers["location"] == f"{V1}/second-factor?next=%2F"
 
 
 def test_changes_need_the_header_and_logout_ends_the_session(world):
@@ -299,7 +324,7 @@ def test_a_second_way_to_log_in_is_added_from_a_session(world):
     fake.google_claims = google_claims(nonce)
     assert admin.get(f"{V1}/callback/google", params={"code": "C", "state": sent["state"][0]}).status_code == 303
     other = browser(world)
-    assert log_in(world, other, "google").status_code == 303 and ok(other.get(f"{V1}/me"))["role"] == "admin"
+    assert log_in(world, other, "google").status_code == 303 and ok(other.get(f"{V1}/me"))["pending_role"] == "admin"
     assert browser(world).post(f"{V1}/link/google", headers=CSRF).status_code == 401
 
 
@@ -310,3 +335,131 @@ def test_the_login_paths_take_ten_tries_a_minute(world, monkeypatch):
     codes = [client.get(f"{V1}/callback/github").status_code for _ in range(12)]
     assert codes == [403] * 10 + [429] * 2
     assert client.get(f"{V1}/invite/" + "a" * 43).status_code == 429
+
+
+def test_an_admin_reads_the_audit_log_and_the_review_names_the_unused(world, capsys):
+    admin = admin_browser(world)
+    user_id, _ = invite(admin)
+    page = ok(admin.get(f"{V1}/audit"), models.AuditPage)
+    actions = [e["action"] for e in page["items"]]
+    assert actions[:2] == ["invitation.create", "user.create"] and "login.ok" in actions and page["next"] is None
+    assert page["items"][0]["login"] == "Klemenkenda" and page["items"][0]["object"] == f"user:{user_id}"
+    only = ok(admin.get(f"{V1}/audit", params={"action": "login.", "limit": 1}), models.AuditPage)
+    assert [e["action"] for e in only["items"]] == ["login.ok"] and only["next"]
+    assert ok(admin.get(f"{V1}/audit", params={"before": only["next"], "action": "login."}))["items"] == []
+    assert admin.get(f"{V1}/audit", params={"action": "x'; DROP"}).status_code == 422
+    with world[0].connect() as conn:  # what a spreadsheet would take for a formula
+        conn.execute("INSERT INTO audit_log (action, object) VALUES ('test.row', '=1+1')")
+        conn.execute("UPDATE app_user SET created_at = now() - interval '100 days' WHERE user_id = %s", [user_id])
+    sheet = admin.get(f"{V1}/audit", params={"format": "csv"})
+    assert sheet.status_code == 200 and sheet.headers["content-type"].startswith("text/csv")
+    lines = sheet.text.splitlines()
+    assert lines[0] == "at,user_id,login,action,object,detail,ip" and ",test.row,'=1+1," in lines[1]
+    assert browser(world).get(f"{V1}/audit").status_code in (401, 403)
+    capsys.readouterr()
+    assert cli.main(["review"]) == 0 and cli.main(["audit", "--action", "login.", "-n", "5"]) == 0
+    out = capsys.readouterr().out
+    assert "ana" in out and "last login: never" in out and "1 enabled accounts unused for 90 days" in out
+    assert "login.ok" in out and "user.create" not in out
+    assert browser(world).get(f"{V1}/callback/github", params={"code": "x", "state": "y"}).status_code == 403
+    assert cli.main(["digest"]) == 0
+    out = capsys.readouterr().out
+    assert "The last 7 days:" in out and "1 login.refused" in out and "Refused, and tokens from new addresses" in out
+    assert "user.create" in out and "invitation.create" in out and "Changes of accounts" in out
+
+
+def test_an_admin_is_an_analyst_until_the_second_factor_is_given(world):
+    make_admin(world)
+    client = browser(world)
+    assert log_in(world, client, github={"id": 99, "login": "klemenkenda"}).status_code == 303
+    # before the code: no admin endpoint, no token, and not everything
+    assert client.get(f"{V1}/users").status_code == 403
+    assert (
+        client.post(f"{V1}/tokens", json={"label": "x", "scopes": ["read:restricted"]}, headers=CSRF).status_code == 403
+    )
+    page = client.get(f"{V1}/second-factor", params={"next": "/ops"})
+    assert page.status_code == 200 and "otpauth://totp/SOCA-DT:Klemenkenda" in page.text
+    assert (
+        "form-action 'self'" in page.headers["content-security-policy"] and page.headers["cache-control"] == "no-store"
+    )
+    with world[0].connect() as conn:
+        key, confirmed = conn.execute(
+            "SELECT totp_secret, totp_confirmed FROM app_user WHERE role = 'admin'"
+        ).fetchone()
+    assert " ".join(key[i : i + 4] for i in range(0, 32, 4)) in page.text and confirmed is None
+    assert key in client.get(f"{V1}/second-factor").text  # shown again until it is confirmed: the same key
+    now = int(time.time() // totp.STEP)
+    wrong = "000000" if totp.code(key, now) != "000000" else "000001"
+    for bad in (wrong, "12345", "abcdef", totp.code(key, now - 5)):
+        refused = client.post(f"{V1}/second-factor", data={"code": bad})
+        assert refused.status_code == 403 and "not accepted" in refused.text, bad
+    assert ok(client.get(f"{V1}/me"), models.Me)["pending_role"] == "admin"
+    done = client.post(f"{V1}/second-factor", data={"code": totp.code(key, now), "next": "https://evil.example/"})
+    assert done.status_code == 303 and done.headers["location"] == "/"
+    who = ok(client.get(f"{V1}/me"), models.Me)
+    assert who["role"] == "admin" and who["pending_role"] is None and who["sees_everything"]
+    assert client.get(f"{V1}/users").status_code == 200
+    assert client.get(f"{V1}/second-factor", params={"next": "/ops"}).headers["location"] == "/ops"  # nothing to ask
+
+    # the next login: the key is no longer shown, and the code that was used does not work again
+    again = browser(world)
+    assert log_in(world, again, github={"id": 99, "login": "klemenkenda"}).status_code == 303
+    page = again.get(f"{V1}/second-factor")
+    assert page.status_code == 200 and key not in page.text and "otpauth" not in page.text
+    assert again.post(f"{V1}/second-factor", data={"code": totp.code(key, now)}).status_code == 403
+    assert again.post(f"{V1}/second-factor", data={"code": totp.code(key, now + 1)}).status_code == 303
+    assert again.get(f"{V1}/users").status_code == 200
+    actions = [e["action"] for e in ok(again.get(f"{V1}/audit", params={"action": "second_factor."}))["items"]]
+    assert actions.count("second_factor.ok") == 2 and actions.count("second_factor.refused") == 5
+    assert actions[-1] == "second_factor.enrol"
+
+    # nobody and a token get nowhere; a viewer is never asked
+    assert browser(world).get(f"{V1}/second-factor").status_code == 401
+    assert browser(world).post(f"{V1}/second-factor", data={"code": "123456"}).status_code == 401
+    _, link = invite(again)
+    viewer = browser(world)
+    viewer.get(link)
+    sent = log_in(world, viewer, "google")
+    assert sent.status_code == 303 and sent.headers["location"] == "/"
+    assert ok(viewer.get(f"{V1}/me"), models.Me)["pending_role"] is None
+
+
+def test_a_lost_phone_is_reset_and_tries_are_limited(world, monkeypatch, capsys):
+    admin = admin_browser(world)
+    with world[0].connect() as conn:
+        user_id, old = conn.execute("SELECT user_id, totp_secret FROM app_user WHERE role = 'admin'").fetchone()
+    assert cli.main(["user", "set", "Klemenkenda", "--reset-second-factor"]) == 0
+    assert admin.get(f"{V1}/me").json()["anonymous"]  # the sessions ended
+    client = browser(world)
+    log_in(world, client, github={"id": 99, "login": "klemenkenda"})
+    new = second_factor(world, client)
+    assert new != old and client.get(f"{V1}/users").status_code == 200
+    assert client.delete(f"{V1}/users/{user_id}/second-factor", headers=CSRF).status_code == 200
+    assert client.delete(f"{V1}/users/999/second-factor", headers=CSRF).status_code in (401, 403)  # own session ended
+    # five tries a minute, then even the right code is refused
+    monkeypatch.setattr(totp, "limiter", auth.Limiter(limit=5))
+    client = browser(world)
+    log_in(world, client, github={"id": 99, "login": "klemenkenda"})
+    key = client.get(f"{V1}/second-factor").text.split("<code>")[1].split("</code>")[0].replace(" ", "")
+    now = int(time.time() // totp.STEP)
+    for _ in range(5):
+        assert (
+            client.post(
+                f"{V1}/second-factor", data={"code": "999999" if totp.code(key, now) != "999999" else "1"}
+            ).status_code
+            == 403
+        )
+    assert client.post(f"{V1}/second-factor", data={"code": totp.code(key, now)}).status_code == 403
+
+
+def test_the_codes_are_those_of_rfc_6238():
+    key = base64.b32encode(b"12345678901234567890").decode()  # the test key of the RFC, appendix B
+    assert [totp.code(key, t // 30) for t in (59, 1111111109, 1234567890, 2000000000)] == [
+        "287082",
+        "081804",
+        "005924",
+        "279037",
+    ]
+    assert totp.step_of(key, "287 082", now=59) == 1 and totp.step_of(key, "287082", now=89) == 1
+    assert totp.step_of(key, "287082", now=120) is None and totp.step_of(key, "28708", now=59) is None
+    assert len(totp.new_key()) == 32 and totp.new_key() != totp.new_key()
