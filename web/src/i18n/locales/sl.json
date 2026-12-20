@@ -9,7 +9,9 @@
     "situation": "Pregled",
     "catalogue": "Katalog",
     "ops": "Obratovanje",
-    "map": "Zemljevid"
+    "map": "Zemljevid",
+    "minimize": "Pomanjšaj meni",
+    "expand": "Razširi meni"
   },
   "header": {
     "language": "Jezik",
@@ -504,6 +506,10 @@
     "seriesCount_two": "{{n}} vrsti",
     "seriesCount_few": "{{n}} vrste",
     "seriesCount_other": "{{n}} vrst",
-    "newest": "najnovejša {{age}}"
+    "newest": "najnovejša {{age}}",
+    "hidePanel": "Pomanjšaj plasti",
+    "showPanel": "Razširi plasti",
+    "full": "Celoten zaslon",
+    "exitFull": "Zapri celoten zaslon"
   }
 }

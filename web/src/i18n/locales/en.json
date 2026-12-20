@@ -9,7 +9,9 @@
     "situation": "Overview",
     "catalogue": "Catalogue",
     "ops": "Operations",
-    "map": "Map"
+    "map": "Map",
+    "minimize": "Minimize the menu",
+    "expand": "Expand the menu"
   },
   "header": {
     "language": "Language",
@@ -478,6 +480,10 @@
     "filterSeries": "Filter series",
     "seriesCount_one": "{{n}} series",
     "seriesCount_other": "{{n}} series",
-    "newest": "newest {{age}}"
+    "newest": "newest {{age}}",
+    "hidePanel": "Minimize the layers",
+    "showPanel": "Expand the layers",
+    "full": "Full screen",
+    "exitFull": "Leave full screen"
   }
 }
