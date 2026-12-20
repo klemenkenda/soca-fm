@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 15 step B: catalogue, entity panel, operations; the application on port 8443 (code only)
+
+Nothing was changed on sentinel or atena. The pages were looked at on a laptop with requests passed on to the public API on sentinel, as nobody.
+
+- `web/`: the catalogue (sources with licence and coverage, search over stations and series, a page per source and per series with its curve and a CSV of the values shown), the entity panel (series by quantity with the latest value, a chart with holes where data is missing, relations, events nearby) and, for operators, the operations page (open problems, jobs, a job's log, what the loader did). D-047.
+- `soca_fm.dashboard --app-port 8443`: the old site's process also serves the built application on a port of its own, with the same certificate. `/to-app/<page>` on the old site leads there, for the way back from a login. The job `dashboard` is started with the port.
+- To deploy: DEPLOYMENT.md §3.13.
+
 ## 2026-12-20: Plan 15 step A, the skeleton of the web application (code only; nothing is deployed)
 
 Nothing was changed on sentinel or atena. The page was looked at on a laptop, with its requests passed on to the public API on sentinel (reading only, as nobody).

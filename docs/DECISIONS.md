@@ -692,3 +692,24 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 
 **Decision** (the owner's). The derived counts and the entity links move to plan 12 (part G, steps 15 and 16), and plan 10 is done. Until then an event names its municipality or unit only in `attrs`, and the count series of the connectors stay the source for counts.
 
+## D-047: The web application is served on port 8443 of sentinel until there is an edge (2026-12-20)
+
+**Context.** The application of plan 15 had no address: the old site holds `/` on ports 80 and 443 until its pages are replaced, and Caddy comes with plan 18. The owner asked for another port on sentinel and left the choice of it.
+
+**Decision.**
+
+- **Port 8443, HTTPS, served by the old site's process** (`soca_fm.dashboard --app-port 8443`, the job `dashboard`). It uses the same certificate, so a renewal reaches both ports, and it needs no job, no certificate and no forwarder of its own. On that port the process answers three things only: `/api/v1` is passed on to the API, a file of `web/dist` is sent, and every other address gets the application's page. Nothing of the old site is reachable there.
+- **The application is built on sentinel** (`npm ci && npm run build` in `web/`, Node is installed there), by hand at a deployment that changes `web/`. `web/dist` is not committed. Without a build the port answers 503 and says so.
+- **A login comes back through the old site.** The provider knows one address to return to, the one on port 443, and the session cookie holds for every port of the host. The application therefore names `/to-app/<page>` as the place to return to (build setting `SOCA_DT_LOGIN_RETURN=/to-app`), and the old site sends that on to port 8443.
+- **A content security policy on that port**: own files only, styles inline allowed (the charts set them), no framing.
+
+**Step B, what was chosen.**
+
+- **A chart's range ends at the series' last value, not at today**, so an archive that ends in 2024 shows 2024. The default range is a year for daily series and a week for finer ones.
+- **The file offered for download holds the values the chart shows** (same range, same resolution): that is the cap on its size. The whole history at full resolution is for the API.
+- **Missing measurements are drawn as holes**: where two neighbours are more than one and a half steps apart, no line joins them. This is drawing, not downsampling; the values are the API's.
+- **The first chart of an entity is the newest and finest series of its first quantity**; the others load when asked for.
+- **"Events nearby" is a box of about 8 km around the entity**, the ten newest.
+- **The operations page reads the supervisor's record as it is** (`/ops/jobs`), whose shape the API does not type; the page names the few fields it uses.
+
+**Consequences.** Port 8443 must be open in the firewall of sentinel and reachable from where people sit; from outside the institute it may not be. With plan 18 the edge serves the application under the main address and this port, `/to-app` and the handler go.

@@ -1,6 +1,15 @@
 {
-  "app": { "name": "SOCA-DT", "tagline": "Digitalni dvojček Slovenije" },
-  "nav": { "label": "Glavni meni", "toggle": "Meni", "situation": "Stanje" },
+  "app": {
+    "name": "SOCA-DT",
+    "tagline": "Digitalni dvojček Slovenije"
+  },
+  "nav": {
+    "label": "Glavni meni",
+    "toggle": "Meni",
+    "situation": "Stanje",
+    "catalogue": "Katalog",
+    "ops": "Obratovanje"
+  },
   "header": {
     "language": "Jezik",
     "toLight": "Svetla tema",
@@ -9,7 +18,12 @@
   "user": {
     "login": "Prijava",
     "logout": "Odjava",
-    "role": { "viewer": "bralec", "analyst": "analitik", "operator": "operater", "admin": "skrbnik" }
+    "role": {
+      "viewer": "bralec",
+      "analyst": "analitik",
+      "operator": "operater",
+      "admin": "skrbnik"
+    }
   },
   "secondFactor": {
     "notice": "Vloga {{role}} zahteva drugi faktor. Dokler ne vpišete kode, delate kot analitik.",
@@ -33,8 +47,13 @@
     "retry": "Poskusi znova",
     "notFound": "Te strani ni."
   },
-  "value": { "asOf": "{{time}} ({{age}})" },
-  "attribution": { "label": "Viri podatkov", "licence": "licenca {{licence}}" },
+  "value": {
+    "asOf": "{{time}} ({{age}})"
+  },
+  "attribution": {
+    "label": "Viri podatkov",
+    "licence": "licenca {{licence}}"
+  },
   "situation": {
     "title": "Stanje",
     "store": "Podatki v bazi",
@@ -43,5 +62,191 @@
     "series": "Časovne vrste",
     "notReady": "Baza ne odgovarja."
   },
-  "unit": { "second": "s" }
+  "unit": {
+    "second": "s"
+  },
+  "list": {
+    "more": "Pokaži več"
+  },
+  "catalogue": {
+    "title": "Katalog",
+    "lead": "Viri podatkov z licencami ter iskanje po postajah in časovnih vrstah.",
+    "search": "Išči",
+    "searchLabel": "Iskanje po postajah in časovnih vrstah",
+    "searchHint": "Ime postaje ali del ključa časovne vrste",
+    "tooShort": "Vpišite vsaj dve črki.",
+    "places": "Postaje in drugi kraji",
+    "seriesByKey": "Časovne vrste po ključu",
+    "sources": "Viri"
+  },
+  "source": {
+    "title": "Vir",
+    "domain": "Področje",
+    "coverage": "Od – do",
+    "series": "Časovne vrste",
+    "publisher": "Izdajatelj",
+    "licence": "Licenca",
+    "noLicence": "Ni navedena",
+    "licenceText": "Besedilo licence",
+    "attribution": "Navedba vira",
+    "access": "Dostop",
+    "origin": "Izvor",
+    "itsSeries": "Časovne vrste tega vira"
+  },
+  "access": {
+    "public": "javno",
+    "restricted": "za osebe z dovoljenjem",
+    "internal": "interno"
+  },
+  "series": {
+    "quantity": "Količina",
+    "key": "Ključ",
+    "period": "Perioda",
+    "values": "Vrednosti",
+    "latest": "Zadnja vrednost",
+    "about": "O časovni vrsti",
+    "source": "Vir",
+    "place": "Merilno mesto",
+    "openPlace": "Odpri merilno mesto",
+    "kind": "Vrsta",
+    "official": "meri pristojni organ",
+    "statistic": "Statistika",
+    "stamp": "Časovna oznaka"
+  },
+  "kind": {
+    "measured": "izmerjeno",
+    "derived": "izpeljano",
+    "forecast": "napoved",
+    "modelled": "modelirano"
+  },
+  "statistic": {
+    "mean": "povprečje",
+    "min": "minimum",
+    "max": "maksimum",
+    "sum": "vsota",
+    "instant": "trenutna vrednost",
+    "last": "zadnja vrednost",
+    "median": "mediana",
+    "count": "število"
+  },
+  "timeLabel": {
+    "instant": "trenutek meritve",
+    "period_start": "začetek obdobja",
+    "period_end": "konec obdobja",
+    "local_day": "lokalni dan"
+  },
+  "timeSource": {
+    "feed": "čas navaja vir",
+    "fetch": "čas našega prevzema; vir ga ne navaja"
+  },
+  "chart": {
+    "range": "Obdobje",
+    "ranges": {
+      "7d": "7 dni",
+      "30d": "30 dni",
+      "1y": "1 leto",
+      "all": "Vse"
+    },
+    "summary": "Od {{from}} do {{to}}: najnižja {{min}}, najvišja {{max}}, zadnja {{last}}.",
+    "resolution": {
+      "1h": "Prikazana so urna povprečja s pasom od najnižje do najvišje vrednosti.",
+      "1d": "Prikazana so dnevna povprečja s pasom od najnižje do najvišje vrednosti."
+    },
+    "csv_one": "Prenesi te vrednosti kot CSV ({{count}} vrstica)",
+    "csv_two": "Prenesi te vrednosti kot CSV ({{count}} vrstici)",
+    "csv_few": "Prenesi te vrednosti kot CSV ({{count}} vrstice)",
+    "csv_other": "Prenesi te vrednosti kot CSV ({{count}} vrstic)"
+  },
+  "entity": {
+    "name": "Ime",
+    "type": "Vrsta",
+    "position": "Lega",
+    "codes": "Oznake pri virih",
+    "relations": "Povezano z",
+    "series": "Meritve na tem mestu",
+    "noSeries": "S tem mestom ni povezana nobena časovna vrsta, ki jo smete videti.",
+    "chart": "Graf",
+    "nearby": "Zadnji dogodki v bližini"
+  },
+  "entityType": {
+    "monitoring_station": "merilna postaja",
+    "road_segment": "cestni odsek",
+    "counter": "števec prometa",
+    "power_plant": "elektrarna",
+    "municipality": "občina",
+    "region": "regija",
+    "border_crossing": "mejni prehod",
+    "car_park": "parkirišče"
+  },
+  "geomQuality": {
+    "exact": "točna",
+    "approximate": "približna",
+    "settlement": "središče naselja",
+    "unknown": "neznana"
+  },
+  "event": {
+    "type": "Dogodek",
+    "start": "Začetek",
+    "magnitude": "Velikost"
+  },
+  "eventType": {
+    "lightning": "strela",
+    "earthquake": "potres",
+    "accident": "prometna nesreča",
+    "intervention": "intervencija",
+    "roadworks": "delo na cesti",
+    "outage": "izpad",
+    "road_event": "dogodek na cesti"
+  },
+  "domain": {
+    "hydro": "vode",
+    "weather": "vreme",
+    "meteo": "vreme",
+    "traffic": "promet",
+    "energy": "energija",
+    "air": "kakovost zraka",
+    "seismic": "potresi",
+    "aq": "kakovost zraka",
+    "satellite": "sateliti",
+    "marine": "morje"
+  },
+  "ops": {
+    "title": "Obratovanje",
+    "host": "Prosti prostor na disku",
+    "problems": "Odprte težave",
+    "noProblems": "Ni odprtih težav.",
+    "jobs": "Opravila",
+    "job": "Opravilo",
+    "state": "Stanje",
+    "health": "Zdravje",
+    "lastOk": "Zadnji uspeh",
+    "log": "Dnevnik",
+    "logOf": "Konec dnevnika opravila {{job}}",
+    "loader": "Nalagalnik",
+    "lastDay": "Zadnjih 24 ur, po virih",
+    "files": "Datoteke",
+    "rows": "Vrstice",
+    "failed": "Neuspele",
+    "lastLoaded": "Naloženo",
+    "recentFiles": "Nazadnje končane datoteke",
+    "file": "Datoteka",
+    "states": {
+      "running": "teče",
+      "idle": "čaka na svoj čas",
+      "paused": "ustavljeno",
+      "queued": "v vrsti",
+      "waiting": "čaka"
+    },
+    "healths": {
+      "ok": "v redu",
+      "warning": "opozorilo",
+      "critical": "kritično"
+    },
+    "fileStates": {
+      "loaded": "naloženo",
+      "failed": "neuspelo",
+      "skipped": "preskočeno",
+      "superseded": "nadomeščeno z novejšo datoteko"
+    }
+  }
 }

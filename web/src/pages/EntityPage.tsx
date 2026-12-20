@@ -1,0 +1,200 @@
+// One thing with a place: what it is, what is measured there and how it stands now, what it is
+// tied to, and what happened near it.
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useParams } from 'react-router';
+
+import type { Schemas } from '../api/client';
+import { useEntity, useEventsNear, useQuantities } from '../api/queries';
+import { Attribution } from '../components/Attribution';
+import { SeriesChart } from '../components/SeriesChart';
+import { Answer } from '../components/states';
+import { ageSeconds, formatAge, formatInstant, formatNumber, formatPeriod, formatTime, formatUnit, plainCode } from '../format';
+import { useNow } from '../hooks';
+import css from './page.module.css';
+
+type SeriesWithLatest = Schemas['SeriesWithLatest'];
+
+/** Newest and finest first: the series a person most likely wants is the first of its quantity. */
+function byUse(a: SeriesWithLatest, b: SeriesWithLatest): number {
+  return (b.last_ts ?? '').localeCompare(a.last_ts ?? '') || (a.period_s ?? 0) - (b.period_s ?? 0);
+}
+
+function Nearby({ lon, lat }: { lon: number; lat: number }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  // about 8 km each way at this latitude
+  const bbox = [lon - 0.1, lat - 0.07, lon + 0.1, lat + 0.07].map((x) => x.toFixed(4)).join(',');
+  const events = useEventsNear(bbox);
+  return (
+    <section className={css.section}>
+      <h2>{t('entity.nearby')}</h2>
+      <Answer query={events} isEmpty={(page) => page.items.length === 0}>
+        {(page) => (
+          <>
+            <div className={css.scroll}>
+              <table className={css.table}>
+                <thead>
+                  <tr>
+                    <th>{t('event.type')}</th>
+                    <th>{t('event.start')}</th>
+                    <th className={css.num}>{t('event.magnitude')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {page.items.map((event) => (
+                    <tr key={event.event_id}>
+                      <td>{t(`eventType.${event.type}`, { defaultValue: plainCode(event.type) })}</td>
+                      <td>{formatTime(event.t_start, lang)}</td>
+                      <td className={css.num}>{event.magnitude == null ? '' : formatNumber(event.magnitude, lang)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Attribution credits={page.attribution} />
+          </>
+        )}
+      </Answer>
+    </section>
+  );
+}
+
+export function EntityPage() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const id = Number(useParams().id);
+  const entity = useEntity(id, lang);
+  const quantities = useQuantities(lang);
+  const now = useNow();
+  const [chosen, setChosen] = useState<number | null>(null);
+
+  return (
+    <>
+      <p className={css.crumbs}>
+        <Link to="/catalogue">{t('catalogue.title')}</Link>
+      </p>
+      <Answer query={entity}>
+        {(data) => {
+          const groups = new Map<string, SeriesWithLatest[]>();
+          for (const series of [...data.series].sort(byUse)) {
+            const code = series.quantity ?? series.variable ?? '';
+            groups.set(code, [...(groups.get(code) ?? []), series]);
+          }
+          const name = (code: string) => quantities.data?.get(code)?.name ?? plainCode(code);
+          const ordered = [...groups].sort(([a], [b]) => name(a).localeCompare(name(b), lang));
+          const open = chosen ?? ordered[0]?.[1][0]?.series_id ?? null;
+          return (
+            <>
+              <h1>{data.name}</h1>
+              <dl className={css.facts}>
+                <dt>{t('entity.type')}</dt>
+                <dd>{t(`entityType.${data.type}`, { defaultValue: plainCode(data.type) })}</dd>
+                {data.lat != null && data.lon != null && (
+                  <>
+                    <dt>{t('entity.position')}</dt>
+                    <dd>
+                      {`${formatNumber(data.lat, lang, 5)}° N, ${formatNumber(data.lon, lang, 5)}° E`}
+                      {data.elevation_m != null && `, ${formatNumber(data.elevation_m, lang, 0)} m`}{' '}
+                      <span className={css.chip} data-level={data.geom_quality === 'exact' ? 'ok' : 'warning'}>
+                        {t(`geomQuality.${data.geom_quality}`)}
+                      </span>
+                    </dd>
+                  </>
+                )}
+                {data.xrefs.length > 0 && (
+                  <>
+                    <dt>{t('entity.codes')}</dt>
+                    <dd>{data.xrefs.map((x) => `${x.scheme} ${x.code}`).join(', ')}</dd>
+                  </>
+                )}
+                {data.relations.length > 0 && (
+                  <>
+                    <dt>{t('entity.relations')}</dt>
+                    <dd>
+                      {data.relations.map((relation, i) => (
+                        <span key={`${relation.type}-${relation.direction}-${relation.entity_id}`}>
+                          {i > 0 && '; '}
+                          {t(`relation.${relation.type}.${relation.direction}`, { defaultValue: plainCode(relation.type) })}{' '}
+                          <Link to={`/entities/${relation.entity_id}`}>{relation.name}</Link>
+                        </span>
+                      ))}
+                    </dd>
+                  </>
+                )}
+              </dl>
+
+              <section className={css.section}>
+                <h2>{t('entity.series')}</h2>
+                {ordered.length === 0 && <p className={css.hint}>{t('entity.noSeries')}</p>}
+                {ordered.map(([code, list]) => (
+                  <div className={css.card} key={code}>
+                    <div className={css.group} style={{ marginTop: 0 }}>
+                      <h3>{name(code)}</h3>
+                    </div>
+                    <div className={css.scroll}>
+                      <table className={css.table}>
+                        <tbody>
+                          {list.map((series) => {
+                            const unit = formatUnit(series.unit);
+                            const latest = series.latest;
+                            return (
+                              <tr key={series.series_id}>
+                                <td>
+                                  <Link to={`/series/${series.series_id}`}>
+                                    {t(`statistic.${series.statistic}`, { defaultValue: plainCode(series.statistic) })}
+                                    {series.period_s ? `, ${formatPeriod(series.period_s)}` : ''}
+                                  </Link>
+                                  <span className={css.sub}>{series.variable ? `${series.variable} (${series.source})` : series.source}</span>
+                                </td>
+                                <td className={css.num}>
+                                  {latest?.value == null
+                                    ? t('state.noData')
+                                    : `${formatNumber(latest.value, lang, 3)}${unit ? ` ${unit}` : ''}`}
+                                  {latest && (
+                                    <span className={css.sub}>
+                                      {t('value.asOf', {
+                                        time: formatInstant(latest.ts, lang, series.time_label),
+                                        age: formatAge(ageSeconds(latest.ts, now), lang),
+                                      })}
+                                    </span>
+                                  )}
+                                </td>
+                                <td className={css.num}>
+                                  <button
+                                    type="button"
+                                    className={css.button}
+                                    aria-pressed={open === series.series_id}
+                                    onClick={() => setChosen(series.series_id)}
+                                  >
+                                    {t('entity.chart')}
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                    {list.some((series) => series.series_id === open) && (
+                      <div style={{ marginTop: 14 }}>
+                        <SeriesChart
+                          key={open}
+                          series={list.find((series) => series.series_id === open)!}
+                          label={`${data.name}: ${name(code)}`}
+                        />
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </section>
+
+              {data.lat != null && data.lon != null && <Nearby lon={data.lon} lat={data.lat} />}
+              <Attribution credits={data.attribution} />
+            </>
+          );
+        }}
+      </Answer>
+    </>
+  );
+}
