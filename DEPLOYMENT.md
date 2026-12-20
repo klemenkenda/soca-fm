@@ -39,7 +39,7 @@ laptop ── git push ──> GitHub ── git pull ──> sentinel ── ht
    | `src/soca_fm/dashboard/`, semantics, thresholds | `jobs restart dashboard` |
    | A source that runs periodically | Nothing: the next run uses the new code |
    | A source that stays running (a product with `mode="poll"`: `nap`, `traffic_nap`, `arso_live`) | `jobs restart <name>`, right after one of its polls, one job at a time |
-   | `pyproject.toml` | Install the packages, see §3.6 |
+   | `pyproject.toml` | Install the packages, see §3.6, **before** anything is restarted, on sentinel and on atena. `defusedxml` (since plan 17 part 2) is needed by the connectors that read XML; without it they go on with the standard parser and log a warning at every start |
 | `migrations/` | `alembic upgrade head` on sentinel, see §3.8. Never part of a start |
 | `src/soca_fm/store/loader.py`, `flags.py` | `jobs restart loader` (a file it was loading is rolled back and loaded again; the notices wait meanwhile) |
 | `src/soca_fm/registry/`, `semantics.csv` | Nothing: the job `registry` sees that the rules changed and writes what differs, within 30 minutes (§3.8) |
@@ -288,7 +288,7 @@ People log in with Google or GitHub, by invitation only (D-033, plan 17). There 
 
 Once per installation:
 
-1. `alembic upgrade head` (revision 0009: identities, invitations, sessions, grants).
+1. `alembic upgrade head` (revision 0009: identities, invitations, sessions, grants; 0011: the second factor).
 2. Register an OAuth client at each provider. The address to return to is `<SOCA_FM_SITE_URL>/api/v1/auth/callback/google` and `.../github`, exactly. Put the four values into `configs\secrets.env` (§7). A provider without both values is off and its button is not shown.
 3. `python -m soca_fm.auth bootstrap-admin --github <user name>`: writes the first admin by GitHub's permanent number for that name. It refuses when an admin exists.
 
@@ -300,9 +300,14 @@ Once per installation:
 | Change a role, the ceiling for things without a source, or switch an account off | `python -m soca_fm.auth user set <login> [--role R] [--data-class C] [--disable]` |
 | Let a person or an institution see a source that is not public | `python -m soca_fm.auth grant <source> (--user <login> \| --org "...") [--internal]` |
 | Take that back | `python -m soca_fm.auth revoke <source> (--user <login> \| --org "...")` |
-| **Incident: cut all access now** | `python -m soca_fm.auth logout-all` (ends every session, revokes every API token) |
+| A lost phone: let the person set the second factor up again | `python -m soca_fm.auth user set <login> --reset-second-factor` |
+| Every six months: accounts nobody used for 90 days | `python -m soca_fm.auth review [--days 90]` |
+| Once a week: what was unusual (refusals, tokens from new addresses, changes) | `python -m soca_fm.auth digest [--days 7]` |
+| Read the audit log | `python -m soca_fm.auth audit [--action login.] [-n 50]`; as an admin also `GET /api/v1/auth/audit`, with `format=csv` for a spreadsheet |
+| **Incident: cut all access now** | `python -m soca_fm.auth logout-all` (ends every session, revokes every API token). The whole procedure: `docs/INCIDENT.md` |
 
 - A role says what one may do; a grant says what one may see. A new account sees what the public sees.
+- **`operator` and `admin` need a second factor**: an authenticator app on the phone (any that does TOTP). The first login shows a key to add to the app; every login then asks for the six-digit code at `/api/v1/auth/second-factor`. Until the code is given the session is that of an `analyst`. The machine's clock must be right to within half a minute, or codes are refused.
 - Switching an account off ends its sessions and stops its tokens at once. The last admin cannot be switched off.
 - If the admin's provider account is lost: switch the account off in the database as the owner role (`UPDATE app_user SET enabled = false WHERE role = 'admin'`), then run `bootstrap-admin` again.
 - Everything above is written to `audit_log`. The read-only role cannot read accounts, identities, sessions, invitations, tokens or grants.

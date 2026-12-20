@@ -81,6 +81,17 @@ def list_all(conn: Conn, by: Access) -> list[dict[str, Any]]:
         ).fetchall()
 
 
+def stale(conn: Conn, by: Access, days: int = 90) -> list[dict[str, Any]]:
+    """Enabled accounts nobody logged into for ``days`` days, or ever: for the six-monthly review."""
+    _admin(by)
+    with conn.cursor(row_factory=dict_row) as cur:
+        return cur.execute(
+            f"SELECT {_COLUMNS} FROM app_user WHERE enabled "
+            "AND coalesce(last_login, created_at) < now() - make_interval(days => %s) ORDER BY login",
+            [days],
+        ).fetchall()
+
+
 def update(conn: Conn, by: Access, user_id: int, **changes: Any) -> None:
     """Change name, email, org, role, data_class or enabled. Disabling ends sessions and tokens stop working.
 

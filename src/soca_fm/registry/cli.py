@@ -21,7 +21,7 @@ import psycopg
 from soca_fm.config import get_settings
 from soca_fm.store import db
 
-from . import normalise, quantities, sync
+from . import licences, normalise, quantities, sync
 
 log = logging.getLogger("soca_fm.registry")
 
@@ -140,6 +140,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("key")
     p.add_argument("--unlock", action="store_true")
     sub.add_parser("quantities", help="write quantities.csv anew from the semantic table")
+    p = sub.add_parser("licences", help="write docs/LICENCES.md anew from the connectors")
+    p.add_argument("--check", action="store_true", help="only say whether the file is current")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
     if hasattr(sys.stdout, "reconfigure"):
@@ -147,6 +149,14 @@ def main(argv: list[str] | None = None) -> int:
 
     if a.command == "quantities":
         log.info("wrote %s", quantities.write())
+        return 0
+    if a.command == "licences":
+        if a.check:
+            if not licences.current():
+                log.error("docs/LICENCES.md is not current: run `python -m soca_fm.registry licences`")
+                return 1
+            return 0
+        log.info("wrote %s", licences.write())
         return 0
     if not get_settings().database_url:  # this installation has no database (as jobs.supervisor reads it)
         log.info("SOCA_FM_DATABASE_URL is not set: nothing to do")

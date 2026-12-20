@@ -208,8 +208,8 @@ flowchart LR
   p14["⚪ <b>14</b> Scenarios<br/><i>phase 4</i>"]:::todo
   p15["⚪ <b>15</b> Web application<br/><i>phase 5</i>"]:::todo
   p16["⚪ <b>16</b> Dashboards<br/><i>phase 5</i>"]:::todo
-  p17a["🟠 <b>17</b> part 1: login, sessions,<br/>tokens, access classes<br/><i>before 08</i>"]:::doing
-  p17["⚪ <b>17</b> part 2: security<br/>and governance<br/><i>phase 5</i>"]:::todo
+  p17a["🟢 <b>17</b> part 1: login, sessions,<br/>tokens, access classes<br/><i>before 08</i>"]:::done
+  p17["🟢 <b>17</b> part 2: security<br/>and governance<br/><i>what concerns production: 18 G</i>"]:::done
   p18["⚪ <b>18</b> Deployment target<br/><i>host decided in phase 0, move in phase 5</i>"]:::todo
 
   p01 --> p02
@@ -265,7 +265,7 @@ The reasoning is in [plan/00 §6](plan/00-conventions-and-hints.md): Fable for d
 | 14 Scenarios | ⚪ | Opus; Sonnet for endpoints and exports | **Fable: specification of each type and its validation** | A plausible but wrong design does real harm |
 | 15 Web application | ⚪ | Sonnet | Opus for the skeleton, map architecture and dashboard engine | Bulk of components is routine |
 | 16 Dashboards | ⚪ | Sonnet | Opus for indicator definitions | Definitions and SQL |
-| 17 Security and governance | ⚪ | Opus; Sonnet for registers and plumbing | **Fable: threat model and access-control review; an external human review before the phase 5 gate** | |
+| 17 Security and governance | 🟢 | Opus; Sonnet for registers and plumbing | **Fable: threat model and access-control review; an external human review before the phase 5 gate** | |
 | 18 Deployment target | ⚪ | Opus; Sonnet for compose and runbook text | owner present for the cut-over | Live migration |
 | 19 Foundation-model track | ⚪ | Opus (code); Sonnet (cards, exports, plots) | **Fable: experiment design and reading results** | Research judgement |
 

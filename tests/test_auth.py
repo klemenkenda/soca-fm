@@ -343,7 +343,13 @@ def test_sessions_resolve_idle_out_end_and_die_with_the_account(db, site):
     sid = log_in(db, "github", auth.invitations.create(db, SYSTEM, ana), ip="192.0.2.7").session_id
     assert db.execute("SELECT id_hash FROM user_session").fetchone()[0] == secret.digest(sid)
     who = auth.resolve(db, session_cookie=sid)
+    # an operator is an analyst until the second factor is given in the session
+    assert (who.user_id, who.role, who.pending_role, who.via) == (ana, "analyst", "operator", "session")
+    assert not who.has_scope("ops") and who.has_scope("write:scenarios")
+    db.execute("UPDATE user_session SET second_factor = now()")
+    who = auth.resolve(db, session_cookie=sid)
     assert (who.user_id, who.role, who.via, who.clear_cookie) == (ana, "operator", "session", False)
+    assert who.pending_role is None
     assert who.has_role("viewer") and who.has_role("operator") and not who.has_role("admin")
     assert who.has_scope("ops") and who.has_scope("write:scenarios") and who.session == secret.digest(sid)
     assert auth.resolve(db).is_anonymous and not auth.resolve(db).clear_cookie
@@ -526,7 +532,8 @@ def test_the_first_admin_is_written_by_githubs_number_and_only_once(db, site):
     fake = Fake()
     fake.github_user = {"id": 99, "login": "renamed-since"}  # the name changed, the number did not
     done = log_in(db, "github", fake=fake)
-    assert done.access.user_id == user_id and done.access.everything and done.access.has_role("admin")
+    assert done.access.user_id == user_id and done.access.pending_role == "admin" and not done.access.everything
+    assert auth.for_user(db, user_id).everything and auth.for_user(db, user_id).has_role("admin")
     impostor = Fake()
     impostor.github_user = {"id": 100, "login": "Klemenkenda"}  # the name taken by somebody else
     with pytest.raises(auth.LoginRefused):

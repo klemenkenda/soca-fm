@@ -8,6 +8,7 @@ dependencies = [
   "pandas>=2.0",
   "numpy",
   "beautifulsoup4",
+  "defusedxml>=0.7",
 ]
 
 [project.optional-dependencies]

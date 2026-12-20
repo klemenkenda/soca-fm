@@ -146,7 +146,7 @@ def finish(
     conn.execute("UPDATE app_user SET last_login = now() WHERE user_id = %s", [user_id])
     sid = sessions.start(conn, user_id, identity_id, ip, user_agent)
     audit.write(conn, user_id, "login.ok", detail={"provider": provider}, ip=ip)
-    who = access_.for_user(conn, user_id, session=secret.digest(sid))
+    who = access_.for_user(conn, user_id, session=secret.digest(sid), second_factor=False)
     conn.commit()
     return LoginResult(sid, who, safe_path(next_path), invited)
 

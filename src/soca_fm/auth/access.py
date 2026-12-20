@@ -53,6 +53,11 @@ def role_scopes(role: str | None) -> frozenset[str]:
     return frozenset(s for s, least in SCOPES.items() if _rank(role) >= _rank(least))
 
 
+# roles that must give a second factor, and the role their session has until they do
+SECOND_FACTOR_ROLES = frozenset({"operator", "admin"})
+WITHOUT_SECOND_FACTOR = "analyst"
+
+
 @dataclasses.dataclass(frozen=True)
 class Access:
     user_id: int | None = None
@@ -66,6 +71,7 @@ class Access:
     internal_sources: frozenset[int] = frozenset()  # source ids whose internal rows are visible
     everything: bool = False
     clear_cookie: bool = False  # the request carried a session cookie that is no longer good
+    pending_role: str | None = None  # the role this session gets once the second factor is given
     session: str | None = dataclasses.field(default=None, repr=False)  # hash of the session id, to end it
 
     # ------------------------------------------------------------------ who
@@ -144,8 +150,11 @@ def for_user(
     via: str = "session",
     scopes: frozenset[str] | None = None,
     session: str | None = None,
+    second_factor: bool = True,
 ) -> Access:
     """The access of an account as it is now. ``scopes``: those of a token; None: all the role allows.
+    ``second_factor``: False for a session in which no code was given yet: an operator or admin then
+    acts as an analyst (``totp.py``).
 
     Raises AuthError when the account does not exist or is disabled.
     """
@@ -155,6 +164,9 @@ def for_user(
         ).fetchone()
         if user is None:
             raise AuthError("No such account, or it is disabled.")
+        pending = None
+        if not second_factor and user["role"] in SECOND_FACTOR_ROLES:
+            pending, user["role"] = user["role"], WITHOUT_SECOND_FACTOR
         allowed = role_scopes(user["role"])
         held = allowed if scopes is None else allowed & scopes
         base = {
@@ -165,6 +177,7 @@ def for_user(
             "via": via,
             "scopes": held,
             "session": session,
+            "pending_role": pending,
         }
         if "read:restricted" not in held:
             return Access(**base)

@@ -12,13 +12,13 @@ that stopped before December 2026 are missing.
 from __future__ import annotations
 
 import datetime as dt
-import gzip
 import io
 import json
 import logging
 
 import pandas as pd
 
+from . import limits
 from .chunks import Chunk, run_chunks
 from .common import RateLimiter, get_session, source_dir, write_series_meta
 from .contract import Connector, Options, Product
@@ -129,7 +129,7 @@ class Archive:
                 continue
             r.raise_for_status()
             b = r.content
-            return (gzip.decompress(b) if b[:2] == b"\x1f\x8b" else b).decode("utf-8", "replace")
+            return (limits.gunzip(b) if b[:2] == b"\x1f\x8b" else b).decode("utf-8", "replace")
         return None
 
     def month(self, sid: int, kind: str, days: list[dt.date], probe: bool) -> pd.DataFrame:

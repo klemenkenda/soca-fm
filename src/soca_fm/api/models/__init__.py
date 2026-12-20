@@ -6,6 +6,8 @@ its model, or the other way round, fails the tests.
 """
 
 from .auth import (
+    AuditEvent,
+    AuditPage,
     Done,
     Grant,
     GrantChange,
@@ -45,6 +47,8 @@ from .registry import (
 )
 
 __all__ = [
+    "AuditEvent",
+    "AuditPage",
     "Credit",
     "DataQuery",
     "DataSeries",

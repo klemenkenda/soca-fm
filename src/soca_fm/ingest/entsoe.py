@@ -49,10 +49,12 @@ import io
 import itertools
 import logging
 import re
-import xml.etree.ElementTree as ET
 import zipfile
 
 import pandas as pd
+
+from . import limits
+from .xmlsafe import fromstring as xml_fromstring
 
 from . import http
 from .chunks import Chunk, StopRun, run_chunks
@@ -136,13 +138,13 @@ def payloads(content: bytes) -> list[str]:
     """Response body -> XML documents (unzipped if the API sent a zip)."""
     if content[:2] == b"PK":
         z = zipfile.ZipFile(io.BytesIO(content))
-        return [z.read(n).decode("utf-8") for n in sorted(z.namelist())]
+        return [limits.member(z, n).decode("utf-8") for n in sorted(z.namelist())]
     return [content.decode("utf-8")]
 
 
 def parse_xml(text: str, query: str, zone: str = "si", units: dict | None = None) -> pd.DataFrame:
     """One XML document -> (series_id, timestamp, value). ``units`` collects A73 unit metadata."""
-    root = ET.fromstring(text)
+    root = xml_fromstring(text)
     ns = {"n": root.tag.split("}")[0].strip("{")}
     if root.tag.endswith("Acknowledgement_MarketDocument"):
         reason = root.findtext(".//n:Reason/n:text", default="", namespaces=ns)
@@ -222,7 +224,7 @@ def _reserve_rows(tsr, ns, sid, units):
 
 def parse_outage(text: str, units: dict | None = None) -> pd.DataFrame:
     """One A80/A78 event -> intervals (series_id, start, end, value): MW unavailable, or 1 for a line."""
-    root = ET.fromstring(text)
+    root = xml_fromstring(text)
     ns = {"n": root.tag.split("}")[0].strip("{")}
     rows = []
     if root.findtext("n:docStatus/n:value", namespaces=ns) != "A09":   # A09 = cancelled

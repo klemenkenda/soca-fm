@@ -7,6 +7,9 @@
     python -m soca_fm.auth invite LOGIN                      a one-time link, shown once
     python -m soca_fm.auth grant SOURCE (--user LOGIN | --org ORG) [--internal]
     python -m soca_fm.auth revoke SOURCE (--user LOGIN | --org ORG)
+    python -m soca_fm.auth review [--days 90]                accounts nobody used for so long (every 6 months)
+    python -m soca_fm.auth audit [--action login.] [-n 50]   the newest rows of the audit log
+    python -m soca_fm.auth digest [--days 7]                 what was unusual: refusals, new addresses, changes
     python -m soca_fm.auth logout-all                        end every session and revoke every token
 
 Whoever can run this can read the database's password, so it acts as the system and needs no login.
@@ -23,7 +26,7 @@ import psycopg
 from soca_fm import config
 from soca_fm.store import db
 
-from . import audit, invitations, providers, sessions, tokens, users
+from . import audit, invitations, providers, sessions, tokens, totp, users
 from .access import CLASSES, ROLES, Access
 
 Conn = psycopg.Connection[Any]
@@ -81,6 +84,7 @@ def main(argv: list[str] | None = None) -> int:
     toggle = p.add_mutually_exclusive_group()
     toggle.add_argument("--disable", action="store_true")
     toggle.add_argument("--enable", action="store_true")
+    p.add_argument("--reset-second-factor", action="store_true", help="a lost phone: enrol again at the next login")
 
     sub.add_parser("invite").add_argument("login")
     for name in ("grant", "revoke"):
@@ -91,6 +95,11 @@ def main(argv: list[str] | None = None) -> int:
         whom.add_argument("--org")
         if name == "grant":
             p.add_argument("--internal", action="store_true", help="also the source's internal data")
+    sub.add_parser("review").add_argument("--days", type=int, default=90)
+    p = sub.add_parser("audit")
+    p.add_argument("--action", help="an action, or its beginning with a dot at the end: login.")
+    p.add_argument("-n", type=int, default=50)
+    sub.add_parser("digest").add_argument("--days", type=int, default=7)
     sub.add_parser("logout-all")
     args = parser.parse_args(argv)
 
@@ -117,7 +126,11 @@ def main(argv: list[str] | None = None) -> int:
                 changes["data_class"] = args.data_class
             if args.disable or args.enable:
                 changes["enabled"] = bool(args.enable)
-            users.update(conn, SYSTEM, _user(conn, args.login)["user_id"], **changes)
+            whom_id = _user(conn, args.login)["user_id"]
+            users.update(conn, SYSTEM, whom_id, **changes)
+            if args.reset_second_factor:
+                totp.reset(conn, SYSTEM, whom_id)
+                changes["second_factor"] = "reset"
             print(f"Account {args.login}: {changes or 'nothing to change'}")
         elif args.command == "invite":
             token = invitations.create(conn, SYSTEM, _user(conn, args.login)["user_id"])
@@ -131,6 +144,36 @@ def main(argv: list[str] | None = None) -> int:
             whom_id = _user(conn, args.user)["user_id"] if args.user else None
             gone = users.revoke(conn, SYSTEM, args.source, user_id=whom_id, org=args.org)
             print("Grant removed." if gone else "There was no such grant.")
+        elif args.command == "review":
+            unused = users.stale(conn, SYSTEM, args.days)
+            for u in unused:
+                seen = f"{u['last_login']:%Y-%m-%d}" if u["last_login"] else "never"
+                print(f"{u['login']:<24} {u['role']:<9} {u['org'] or '':<20} last login: {seen}")
+            print(f"{len(unused)} enabled accounts unused for {args.days} days. Switch off: user set LOGIN --disable")
+        elif args.command == "audit":
+            for row in reversed(audit.recent(conn, SYSTEM, limit=args.n, action=args.action)):
+                who = row["login"] or "-"
+                print(
+                    f"{row['at']:%Y-%m-%d %H:%M:%S}  {who:<16} {row['action']:<18} {row['object'] or '':<12} {row['detail'] or ''}"
+                )
+        elif args.command == "digest":
+            week = audit.digest(conn, SYSTEM, args.days)
+            print(
+                f"The last {week['days']} days: "
+                + (", ".join(f"{n} {a}" for a, n in week["counts"].items()) or "nothing")
+            )
+            if week["refused"]:
+                print("Refused, and tokens from new addresses (most first):")
+            for r in week["refused"]:
+                print(
+                    f"  {r['n']:>4} {r['action']:<22} {r['ip'] or '-':<18} {r['login'] or '-':<16} last {r['last']:%Y-%m-%d %H:%M}"
+                )
+            if week["changes"]:
+                print("Changes of accounts, grants and tokens:")
+            for r in week["changes"]:
+                print(
+                    f"  {r['at']:%Y-%m-%d %H:%M} {r['login'] or '-':<16} {r['action']:<20} {r['object'] or '':<12} {r['detail'] or ''}"
+                )
         elif args.command == "logout-all":
             n_sessions = sessions.end_all(conn)
             n_tokens = tokens.revoke_all(conn, SYSTEM)

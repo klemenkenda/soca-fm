@@ -1,0 +1,16 @@
+# Plan 17 step 22: a pull request when a package or an action we use has a newer release.
+# Security advisories open their own pull requests whatever the schedule.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      python:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

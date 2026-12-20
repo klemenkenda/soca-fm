@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import Field
 
@@ -33,6 +33,9 @@ class Me(Model):
     via: str = Field(description="`anonymous`, `session` or `token`.", examples=["session"])
     scopes: list[str] = Field(examples=[["read", "read:restricted"]])
     sees_everything: bool = Field(description="True for an admin.")
+    pending_role: Role | None = Field(
+        None, description="The role this session gets once the second factor is given at `/auth/second-factor`."
+    )
 
 
 class Token(Model):
@@ -136,3 +139,18 @@ class GrantChange(Model):
     user_id: int | None = None
     org: str | None = Field(None, min_length=1, max_length=120)
     access_class: Literal["restricted", "internal"] = "restricted"
+
+
+class AuditEvent(Model):
+    at: dt.datetime
+    user_id: int | None = Field(None, description="Empty: nobody (a refused login) or the command line.")
+    login: str | None = None
+    action: str = Field(examples=["login.ok"])
+    object: str | None = Field(None, examples=["user:12"])
+    detail: dict[str, Any] | None = None
+    ip: str | None = None
+
+
+class AuditPage(Model):
+    items: list[AuditEvent]
+    next: dt.datetime | None = Field(None, description="Pass as `before` for the older rows.")
