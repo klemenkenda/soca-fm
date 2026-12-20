@@ -43,7 +43,7 @@ import pandas as pd
 
 from .chunks import Chunk, StopRun, run_chunks
 from .common import chunk_dates, get_secret, note_request, parse_date, write_series_meta
-from .contract import Alias, Connector, Opt, Options, Product
+from .contract import Alias, Connector, Download, Opt, Options, Product
 from .geo import SI_BBOX, TOWNS, nuts3_regions, region_geojson
 from .meta import SeriesMeta
 
@@ -221,7 +221,12 @@ SPEC = Connector(
     name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
     products=[Product("zonal", mode="backfill")],
     options=[Opt("--chunk-days", type=int, default=31, help="days per Earth Engine request")],
-    aliases=[Alias("--products", to="only")],      # the Earth Engine products: mod13q1, s1, s5p_no2, ...
+    aliases=[Alias("--products", to="only")],      # the Earth Engine products: mod13q1, s1, s5p_no2, ...,
+    # the commands of the scheduler's download queue
+    downloads=[
+        Download("--products mod13q1,mod11a1,mcd15a3h,mod16a2,mod17a2h,mod10a1", queue="credentials:gee_modis"),
+        Download("--products s5p_no2,s5p_co,s1,s5p_o3,s5p_aer,s5p_so2,s5p_hcho", queue="credentials:gee_sentinel"),
+    ],
 )
 REFRESH_OPEN = dt.timedelta(hours=20)      # an open chunk is asked again once a day at most
 OPEN_DAYS = 10        # the last days of the plan may still change (composites not out yet)

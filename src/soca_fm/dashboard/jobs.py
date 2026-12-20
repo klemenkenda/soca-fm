@@ -5,7 +5,7 @@ import json
 import time
 
 from ..jobs import common as C
-from ..jobs.services import SERVICES, covering
+from ..jobs.services import SERVICES, service_of
 
 _hist: dict = {"stamp": None, "runs": {}}
 
@@ -119,7 +119,7 @@ def apply(items: list[dict]) -> list[dict]:
         return items
     out, seen = [], set()
     for it in items:
-        s = covering(it["command"])
+        s = service_of(it["command"])
         if s is None:
             d = (state.get("downloads") or {}).get(it["command"])
             if d:

@@ -13,10 +13,20 @@
 | A Shared helpers | 🟢 | `ingest/timeutil.py`, `textutil.py`, `http.py`, `chunks.py`, `meta.py` |
 | B Contract | 🟢 | `ingest/contract.py`; the command line is built from `SPEC` (`ingest/cli.py`); `tests/test_contract.py` with a listing of `raw/<source>` from sentinel per source (`tests/fixtures/raw_listing/`, 41 sources, 18,894 names) |
 | C Poller base | 🟢 | `ingest/poller.py`, `tests/test_poller.py` |
-| C Poller migrations | ⚪ | one pull request each, after this one; none is deployed |
-| D Other connectors | 🟢 | 38 connectors, one commit each. Not yet: `plants_live`, `traffic`, `arso_live`, `nap` (pollers), the reports `inventory` and `provenance`, and the live parts of `radioaktivnost`, `sos112`, `goriva`, which run unchanged inside their new products |
+| C Poller migrations | 🟠 | In code: `plants_live`, `traffic` (NAP counters), `goriva` snapshot, `arso_live`, `nap`, one pull request each. **None is deployed**; the 48-hour comparison of each is open. `arso_hydro recent` stores only new rows (step 13). Not on the base, with reasons in D-029: `sos112 --live`, `radioaktivnost --latest` |
+| D Other connectors | 🟢 | 38 connectors, one commit each; with the pollers every connector declares `SPEC`. `inventory` and `provenance` are reports, not connectors, and keep the plain form |
 | E Known defects | 🟢 | each its own commit with a test; see below for the one left to the owner |
-| F Scheduler from manifests | ⚪ | after the pollers |
+| F Scheduler from manifests | 🟠 | In code: `jobs/services.py` is built from `SPEC`; `bulk.py`, `covering()`, `COVERED_LANES`, `EXTRA_DOWNLOADS` are deleted. Not deployed. The same 25 services and 17 queues as before (`tests/fixtures/scheduler_before_plan09.json`) |
+
+**Pull requests, in the order they must be merged** (each is based on the one before): #6 framework and connectors (merged) · #12 `plants_live` (merged) · #9 `traffic` · #10 `goriva` snapshot · #13 `arso_live` · #15 `nap` · #16 the scheduler.
+
+**Deployment, one poller at a time** (owner; nothing below was done):
+
+1. Not before the 24-hour check of plan 03 is ticked.
+2. Merge one pull request, pull on sentinel, `jobs restart <name>` right after a poll of that job. Never two pollers in one step. Do not pull on atena.
+3. After 48 hours compare the day tables of both machines (same series, same instants, values equal within the duplicate rule); put the result in the pull request. Then pull on atena and go on to the next.
+4. `plants_live` and `traffic_nap` change what `pull_backup` reads from atena (staged polls instead of whole tables). The new `pull_backup` reads both forms, so sentinel first is safe.
+5. The scheduler last: after the pull the supervisor starts again by itself (jobs keep running). `jobs status` must list the same 25 names.
 
 **What a run does differently now** (all connectors on the contract):
 
@@ -34,7 +44,8 @@
 - `arso_meteo`: a year file written while the year was running is never asked again, so it stays partial (the old code did the same). A fix means more requests to ARSO, so it is not made here.
 - Files on sentinel left by older runs and not touched by any code: 10 `ecmwf_opendata/run_*_partial` and `modis_ornl/MOD16A2GF_ljubljana_partial` (each goes when its run is fetched whole), 8 `gee` files of a running window with the last day in the name (each goes at the next run).
 - `open_meteo` and `cdse_stats` never ask again for the running year (as before): a rhythm costs quota or processing units and is the owner's choice.
-- NAP "first wins" (PLAN.md O-7) before `nap` is migrated.
+- NAP duplicates (PLAN.md O-7): decided 2026-12-20, the latest poll wins; in code with `nap`. In the 48-hour comparison of `nap`, sentinel (latest) and atena (first, old code) may differ where the provider changed a value between two polls: check those against the raw copies instead of counting them as faults.
+- The acceptance checks below that need the machines: the 48-hour comparisons, `jobs status` after the scheduler is deployed.
 
 ## Goal
 

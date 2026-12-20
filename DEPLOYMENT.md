@@ -35,10 +35,10 @@ laptop ── git push ──> GitHub ── git pull ──> sentinel ── ht
 
    | Changed | What to do |
    |---|---|
-   | `src/soca_fm/jobs/*.py` (also `services.py`) | Nothing: the supervisor reloads itself |
+   | `src/soca_fm/jobs/*.py`, or any `src/soca_fm/ingest/*.py` (the connectors declare what runs) | Nothing: the supervisor reloads itself; jobs keep running |
    | `src/soca_fm/dashboard/`, semantics, thresholds | `jobs restart dashboard` |
    | A source that runs periodically | Nothing: the next run uses the new code |
-   | A source that stays running (`kind="loop"` in `services.py`: `nap`, `traffic_nap`, `arso_live`) | `jobs restart <name>` |
+   | A source that stays running (a product with `mode="poll"`: `nap`, `traffic_nap`, `arso_live`) | `jobs restart <name>`, right after one of its polls, one job at a time |
    | `pyproject.toml` | Install the packages, see §3.6 |
 | `migrations/` | `alembic upgrade head` on sentinel, see §3.8. Never part of a start |
 | `deploy/compose*.yml` | `python -m soca_fm.store.admin compose up -d` (recreates the container; the data stays in its volume) |
@@ -125,7 +125,7 @@ One supervisor runs every live source, the unfinished one-off downloads and the 
 | `jobs reload` | Reload the supervisor |
 | `jobs test-mail` | Send a test alert |
 
-- **What runs and how often** is listed only in `src/soca_fm/jobs/services.py`; one-off downloads are in `plan.py`. Change them there.
+- **What runs and how often** is declared by each connector in its `SPEC` (`src/soca_fm/ingest/<name>.py`): a product with a `job` is a service, `downloads` are the commands of the download queue. `src/soca_fm/jobs/services.py` builds the list from them and adds the three services of the system. A connector that cannot be imported raises a critical alert.
 - **Start:** the Windows task `SOCA-FM supervisor` starts at boot without a login, and checks every 5 minutes. Install or repair it with `scripts\sentinel\install_supervisor.ps1`. The older task `SOCA-FM arso_potresi` is disabled and no longer needed.
 - **Tested:** after killing all processes, everything was back in 133 s. A real reboot has not been tested.
 - **Alerts** go by e-mail (`mail.ijs.si`, STARTTLS) to `SOCA_FM_ALERT_TO`, and appear on every dashboard page and at `/jobs/`.
@@ -304,7 +304,7 @@ uv pip install --python .venv\Scripts\python.exe -e ".[all,dashboard,test]"
 
 1. Write the module in `src/soca_fm/ingest/`.
 2. Add its variables to `src/soca_fm/semantics.csv` and a row to DATA-CATALOGUE.md.
-3. Add it to `services.py` if it is live.
+3. Declare `SPEC` (`ingest/contract.py`); give a product a `job` if the scheduler should run it, and list archive commands under `downloads`. `tests/test_contract.py` checks the rest.
 4. Prefer the feed's own time stamps over the machine's clock.
 
 ## 7. Credentials and settings

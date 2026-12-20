@@ -18,7 +18,7 @@ import pandas as pd
 
 from .chunks import Chunk, run_chunks
 from .common import RateLimiter, get_session, jsonstat_frame, write_series_meta
-from .contract import Alias, Connector, Opt, Options, Product
+from .contract import Alias, Connector, Download, Opt, Options, Product
 from .meta import SeriesMeta
 
 NAME = "sistat"
@@ -67,7 +67,11 @@ SPEC = Connector(
     products=[Product("tables", mode="backfill")],
     options=[Opt("--list", action="store_true", help="print all table ids and titles (optionally filtered by --grep)"),
              Opt("--grep"), Opt("--lang", default="en", choices=("en", "sl"))],
-    aliases=[Alias("--tables", to="only")],      # comma-separated SiStat table ids (e.g. 1701111S)
+    aliases=[Alias("--tables", to="only")],      # comma-separated SiStat table ids (e.g. 1701111S),
+    # the commands of the scheduler's download queue
+    downloads=[
+        Download("", queue="noauth:stats_energy"),
+    ],
 )
 
 

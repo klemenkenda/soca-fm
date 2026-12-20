@@ -11,7 +11,7 @@ Feed: https://potresi.arso.gov.si/sc/potresi/public (JSON, no auth), newest firs
   (EMS-98 intensity, when assessed), REVISION, URL_SEIZMOGRAM/URL_INTENZITETA.
 
 ARSO serves no history here, so this source builds its own archive and must run
-more often than every ~4 weeks (the ``daily`` bulk profile runs it daily). Each run:
+more often than every ~4 weeks (the scheduler runs it daily). Each run:
   1. stores the raw JSON under files/feed/<yyyymmdd>/public_<stamp>.json.gz;
   2. merges the events into files/events.csv keyed by event_id. The latest feed
      wins, so ARSO's revisions of magnitude or location replace older values.

@@ -48,7 +48,7 @@ import pandas as pd
 
 from .chunks import Chunk, run_chunks
 from .common import chunk_dates, note_request, write_series_meta
-from .contract import Alias, Connector, Options, Product
+from .contract import Alias, Connector, Download, Options, Product
 from .gee import GaveUp, finish, init_ee_lazily, with_retries
 from .geo import SI_BBOX
 from .meta import SeriesMeta
@@ -253,7 +253,11 @@ def meta_for(key: str, series_ids) -> list[dict]:
 SPEC = Connector(
     name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
     products=[Product("sites", mode="backfill")],
-    aliases=[Alias("--products", to="only")],      # s2, s1, landsat
+    aliases=[Alias("--products", to="only")],      # s2, s1, landsat,
+    # the commands of the scheduler's download queue
+    downloads=[
+        Download("", queue="credentials:eo_sites"),
+    ],
 )
 
 

@@ -16,7 +16,7 @@ import logging
 
 from .chunks import Chunk, run_chunks
 from .common import RateLimiter, get_session, jsonstat_frame, write_series_meta
-from .contract import Alias, Connector, Opt, Options, Product
+from .contract import Alias, Connector, Download, Opt, Options, Product
 from .meta import SeriesMeta
 
 NAME = "eurostat"
@@ -61,7 +61,11 @@ SPEC = Connector(
     name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
     products=[Product("datasets", mode="backfill")],
     options=[Opt("--since", help="sinceTimePeriod of the API: 2000, 2000-01 or 2000-W01 (the old meaning of --start)")],
-    aliases=[Alias("--datasets", to="only")],      # comma-separated dataset codes
+    aliases=[Alias("--datasets", to="only")],      # comma-separated dataset codes,
+    # the commands of the scheduler's download queue
+    downloads=[
+        Download("", queue="noauth:stats_energy"),
+    ],
 )
 
 

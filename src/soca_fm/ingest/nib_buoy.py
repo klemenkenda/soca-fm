@@ -45,7 +45,7 @@ import pandas as pd
 from . import timeutil
 from .chunks import Chunk, plan_years, run_chunks
 from .common import CACHE_DIR, RateLimiter, get_session, save_raw, write_series_meta
-from .contract import Alias, Connector, Opt, Options, Product
+from .contract import Alias, Connector, Download, Opt, Options, Product
 from .meta import SeriesMeta, period
 
 NAME = "nib_buoy"
@@ -110,6 +110,10 @@ SPEC = Connector(
     options=[Opt("--depths", default="all", help="current depths in m for the vector group, e.g. 2,5,10")],
     aliases=[Alias("--groups", to="only"),               # comma list of groups, default: all
              Alias("--start-year", to="start", year=True), Alias("--end-year", to="end", year=True)],
+    # the commands of the scheduler's download queue
+    downloads=[
+        Download("", queue="noauth:nib_buoy"),
+    ],
 )
 REFRESH_OPEN = dt.timedelta(hours=1)      # the current year is asked again at every run (a run is at most daily)
 

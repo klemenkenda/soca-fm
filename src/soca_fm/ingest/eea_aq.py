@@ -34,7 +34,7 @@ import pandas as pd
 
 from .chunks import SAVED, Chunk, run_chunks
 from .common import HAS_PARQUET, RateLimiter, get_session, save_raw, source_dir, write_series_meta
-from .contract import Alias, Connector, Opt, Options, Product
+from .contract import Alias, Connector, Download, Opt, Options, Product
 from .meta import SeriesMeta, period
 
 NAME = "eea_aq"
@@ -79,6 +79,10 @@ SPEC = Connector(
              Opt("--agg", choices=("hour", "day"), help="restrict to hourly or daily series (default: all)")],
     aliases=[Alias("--datasets", to="product", map={"1": "e2a", "2": "e1a", "3": "airbase"}),   # 1=E2a, 2=E1a, 3=Airbase
              Alias("--stations-only", to="product", value="stations", takes_value=False)],
+    # the commands of the scheduler's download queue
+    downloads=[
+        Download("--datasets 1,2,3", queue="noauth:eea_aq"),
+    ],
 )
 REFRESH_OPEN = dt.timedelta(0)     # E2a files grow daily: asked again at every run
 

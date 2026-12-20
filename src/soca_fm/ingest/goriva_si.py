@@ -96,7 +96,7 @@ SPEC = Connector(
         # the scheduler's one job ``goriva`` runs the three products together (history, wob, snapshot)
         Product("history", mode="periodic", every=DAY),
         Product("wob", mode="periodic", every=DAY),
-        Product("snapshot", mode="periodic", every=DAY, job="goriva", args="history,wob,snapshot", title="Fuel prices",
+        Product("snapshot", mode="periodic", every=DAY, job="goriva", args="--what history,wob,snapshot", title="Fuel prices",
                 timeout=dt.timedelta(minutes=360), chunked=False),
     ],
     default=("history", "wob"),

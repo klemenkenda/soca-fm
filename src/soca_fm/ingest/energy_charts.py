@@ -17,7 +17,7 @@ import pandas as pd
 
 from .chunks import Chunk, plan_days, run_chunks
 from .common import RateLimiter, get_session, parse_date, write_series_meta
-from .contract import Alias, Connector, Opt, Options, Product
+from .contract import Alias, Connector, Download, Opt, Options, Product
 from .meta import SeriesMeta
 from .textutil import slug
 
@@ -50,6 +50,10 @@ SPEC = Connector(
     products=[Product("archive", mode="backfill")],
     options=[Opt("--chunk-days", type=int, default=31, help="days per request")],
     aliases=[Alias("--kinds", to="only")],
+    # the commands of the scheduler's download queue
+    downloads=[
+        Download("", queue="noauth:stats_energy"),
+    ],
 )
 START = dt.date(2015, 1, 1)
 REFRESH_OPEN = dt.timedelta(hours=20)      # the running chunk is asked again once a day

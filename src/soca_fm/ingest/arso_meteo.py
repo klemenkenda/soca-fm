@@ -41,7 +41,7 @@ from . import chunks
 from ._arso_net import arso_session, backfill, long_sleep, turn
 from .chunks import Chunk
 from .common import mark_empty, pending_requests, restore_requests, save_frame, source_dir, write_series_meta
-from .contract import Alias, Connector, Opt, Options, Product
+from .contract import Alias, Connector, Download, Opt, Options, Product
 from .meta import SeriesMeta
 from .textutil import to_number
 from .timeutil import cet_to_utc, local_day_label
@@ -231,6 +231,15 @@ SPEC = Connector(
              Opt("--pause", type=float, default=15.0, help="seconds to wait after each response"),
              Opt("--list-stations", action="store_true")],
     aliases=[Alias("--dataset", to="product")],
+    # the commands of the scheduler's download queue
+    downloads=[
+        Download("--dataset daily --station-types 3", queue="noauth:arso_meteo"),
+        Download("--dataset halfhourly --start 2015-01-01", queue="noauth:arso_meteo"),
+        Download("--dataset daily --station-types 1,2 --start 2015-01-01", queue="noauth:arso_meteo"),
+        Download("--dataset halfhourly --start 1991-01-01 --end 2014-12-31", queue="noauth:arso_meteo"),
+        Download("--dataset daily --station-types 1,2 --end 2014-12-31", queue="noauth:arso_meteo"),
+        Download("--dataset monthly", queue="noauth:arso_meteo"),
+    ],
 )
 RECHECK = dt.timedelta(days=RECHECK_DAYS)
 PERIOD = {"halfhourly": None, "daily": "1 day", "monthly": "1 month"}            # halfhourly: 30 min, 10 min from 2021

@@ -23,7 +23,7 @@ import logging
 
 from .chunks import Chunk, run_chunks
 from .common import PROVENANCE_DIR, get_session, record_retrieval, source_dir, utcnow_iso, write_series_meta
-from .contract import Alias, Connector, Opt, Options, Product
+from .contract import Alias, Connector, Download, Opt, Options, Product
 from .meta import SeriesMeta
 from .meta import period as meta_period
 from .textutil import slug
@@ -97,6 +97,12 @@ SPEC = Connector(
     aliases=[Alias("--datasets", to="only"),         # core | all | comma-separated keys (default core)
              Alias("--convert", to="product", value="convert", takes_value=False)],
     default=("download",),
+    # the commands of the scheduler's download queue
+    downloads=[
+        Download("--datasets core", queue="noauth:published"),
+        Download("--datasets grassland_mowing,greendatai_water,pm_exposure_ljubljana", queue="noauth:published"),
+        Download("--convert --datasets core", queue="noauth:published"),
+    ],
 )
 
 

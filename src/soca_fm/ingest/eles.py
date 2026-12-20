@@ -39,7 +39,7 @@ import pandas as pd
 from . import timeutil
 from .chunks import Chunk, plan_years, run_chunks
 from .common import get_session, save_raw, write_series_meta
-from .contract import Alias, Connector, Options, Product
+from .contract import Alias, Connector, Download, Options, Product
 from .meta import SeriesMeta
 
 NAME = "eles"
@@ -93,6 +93,10 @@ SPEC = Connector(
     default=("grid",),
     aliases=[Alias("--what", to="product"),   # grid, lines
              Alias("--loop-minutes", to="every")],
+    # the commands of the scheduler's download queue
+    downloads=[
+        Download("--what grid,lines", queue="noauth:stats_energy"),
+    ],
 )
 
 

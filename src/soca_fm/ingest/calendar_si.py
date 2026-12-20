@@ -27,7 +27,7 @@ import pandas as pd
 from . import timeutil
 from .chunks import Chunk, run_chunks
 from .common import get_session, save_raw, write_series_meta
-from .contract import Connector, Opt, Options, Product
+from .contract import Connector, Download, Opt, Options, Product
 from .meta import SeriesMeta, period
 
 log = logging.getLogger(__name__)
@@ -65,6 +65,10 @@ SPEC = Connector(
     options=[Opt("--official", action="store_true", help="cross-check with the official OPSI list"),
              Opt("--school", action="store_true", help="add school-holiday series (OpenHolidays, 2019→)")],
     default=("daily",),
+    # the commands of the scheduler's download queue
+    downloads=[
+        Download("--official --school", queue="noauth:stats_energy"),
+    ],
 )
 
 

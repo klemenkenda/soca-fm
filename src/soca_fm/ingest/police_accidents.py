@@ -19,7 +19,7 @@ import pandas as pd
 
 from .chunks import Chunk, run_chunks
 from .common import RateLimiter, get_session, save_raw, write_series_meta
-from .contract import Alias, Connector, Options, Product
+from .contract import Alias, Connector, Download, Options, Product
 from .meta import SeriesMeta, period
 from .textutil import slug
 
@@ -48,6 +48,10 @@ SPEC = Connector(
     name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
     products=[Product("accidents", mode="backfill")],
     aliases=[Alias("--start-year", to="start", year=True), Alias("--end-year", to="end", year=True)],
+    # the commands of the scheduler's download queue
+    downloads=[
+        Download("", queue="noauth:stats_energy"),
+    ],
 )
 
 

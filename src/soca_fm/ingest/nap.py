@@ -303,7 +303,7 @@ AT_POLL = {"ev", "situations", "geojson"}
 _LIMITS = {k: dt.timedelta(minutes=130 if k == "vms" else 50) for k in DATASETS}      # vms: raw kept hourly
 SPEC = Connector(
     name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
-    products=[Product("feeds", mode="poll", every=EVERY, critical=True, job="nap", hosts=("sentinel", "atena"),
+    products=[Product("feeds", mode="poll", every=EVERY, critical=True, job="nap", args="--loop-minutes 15", hosts=("sentinel", "atena"),
                       title="NAP road feeds: weather, wind, travel times, parking, charging, events", feeds=_LIMITS)],
     aliases=[Alias("--datasets", to="only"), Alias("--loop-minutes", to="every")],
 )

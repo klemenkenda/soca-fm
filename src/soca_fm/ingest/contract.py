@@ -59,7 +59,7 @@ class Product:
     feeds: Mapping[str, dt.timedelta] = field(default_factory=dict)  # the same per feed, where they differ
     job: str | None = None  # the scheduler's name of the job (default: <connector>_<product>)
     title: str = ""
-    args: str = ""  # arguments the scheduled job is started with
+    args: str = ""  # what follows the connector's name in the command the scheduler starts for ``job``
     timeout: dt.timedelta | None = None  # periodic: a run longer than this is stuck
     late: dt.timedelta | None = None  # time without a good run before we worry
     hosts: tuple[str, ...] | None = None  # where it runs, if not where the connector says
@@ -71,6 +71,19 @@ class Product:
             raise ValueError(f"product {self.name}: mode {self.mode!r} not in {MODES}")
         if self.mode == "poll" and self.every is None:
             raise ValueError(f"product {self.name}: a poll product needs 'every'")
+
+
+@dataclass(frozen=True)
+class Download:
+    """One command of the download queue: the archive of a provider, fetched until nothing is left.
+
+    The scheduler works through the commands of a queue one at a time, again and again until
+    ``plan`` says all is done. ``args`` is what follows the connector's name on the command line;
+    ``queue`` groups commands that must not run side by side (one provider's quota), under the name
+    the scheduler's records use (``noauth:open_meteo``, ``credentials:cds_points``)."""
+
+    args: str = ""
+    queue: str = ""
 
 
 @dataclass(frozen=True)
@@ -119,10 +132,11 @@ class Connector:
     auth: str | None = None
     provenance: Mapping[str, Any] = field(default_factory=dict)
     hosts: tuple[str, ...] = ("sentinel",)  # sentinel, atena (in parallel), standby (atena, if sentinel is down)
-    lane: str | None = None  # connectors of one lane never run at the same time
+    lane: str | None = None  # one provider behind several connectors ("arso": its gate is ``_arso_net``)
     options: Sequence[Opt] = ()
     aliases: Sequence[Alias] = ()
     default: tuple[str, ...] | None = None  # products run when none is named (default: all but imports)
+    downloads: Sequence[Download] = ()  # what the scheduler's download queue runs for this connector
 
     def __post_init__(self):
         names = [p.name for p in self.products]

@@ -16,7 +16,7 @@ from __future__ import annotations
 import logging
 
 from .common import get_session, record_retrieval, source_dir
-from .contract import Alias, Connector, Options, Product
+from .contract import Alias, Connector, Download, Options, Product
 
 NAME = "static"
 DOMAIN = "static"
@@ -66,7 +66,11 @@ SPEC = Connector(
     name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
     # whole files of other formats, not tidy tables: no chunks, a file on disk is not fetched again
     products=[Product("layers", mode="backfill", chunked=False)],
-    aliases=[Alias("--layers", to="only")],         # comma-separated layer names
+    aliases=[Alias("--layers", to="only")],         # comma-separated layer names,
+    # the commands of the scheduler's download queue
+    downloads=[
+        Download("--layers nuts,lau,dem,hydrobasins,hydrorivers,eobs_elev", queue="noauth:stats_energy"),
+    ],
 )
 
 

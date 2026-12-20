@@ -33,7 +33,7 @@ import pandas as pd
 from . import timeutil
 from .common import (already_done, get_secret, get_session, save_frame, save_raw,
                      source_dir, write_series_meta)
-from .contract import Alias, Connector, Options, Product
+from .contract import Alias, Connector, Download, Options, Product
 from .poller import FeedSpec, Poller
 
 NAME = "traffic"
@@ -214,10 +214,14 @@ SPEC = Connector(
     name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
     products=[Product("pldp", mode="backfill", chunked=False),       # one table, rebuilt from the yearly files
               Product("bikes", mode="backfill", chunked=False),      # one table per file of the catalogue
-              Product("nap", mode="poll", every=EVERY, critical=True, job="traffic_nap", title="NAP traffic counters",
+              Product("nap", mode="poll", every=EVERY, critical=True, job="traffic_nap", args="--what nap --loop-minutes 15", title="NAP traffic counters",
                       hosts=("sentinel", "atena"), feeds={"nap": dt.timedelta(minutes=50)})],
     default=("pldp", "bikes"),
     aliases=[Alias("--what", to="product"), Alias("--loop-minutes", to="every")],
+    # the commands of the scheduler's download queue
+    downloads=[
+        Download("--what pldp,bikes", queue="noauth:stats_energy"),
+    ],
 )
 
 

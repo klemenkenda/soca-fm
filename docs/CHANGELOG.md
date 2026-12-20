@@ -4,6 +4,24 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 09, the connector contract (code only)
+
+Nothing of this plan was deployed by this work and nothing on the machines changed: no pull, no restart, no request to a provider. Only the names of the files under `raw/` on sentinel were listed and `jobs status` read. The framework, the connectors and `plants_live` were merged to `main` on 2026-12-20; at 07:10 sentinel was still on the commit of plan 04, with all 25 services in order.
+
+### On sentinel, about 08:00 (read only)
+
+- A separate worktree `D:\Users\Klemen\soca-fm-plan09` (detached, the scheduler branch) and an empty data folder `soca-fm-scratch\plan09-check`. The live checkout was fetched into, not switched or pulled.
+- From that worktree the new service list was loaded with sentinel's own Python environment: every connector imports, and it gives the same 25 job names as `jobs status` of the running supervisor, with 17 queues and 40 commands. Nothing was started.
+- Both folders can be removed once the scheduler is deployed (`git worktree remove`).
+
+### In the repository (seven stacked pull requests, see `plan/09-connector-contract.md`)
+
+- `ingest/timeutil.py`, `textutil.py`, `http.py`, `chunks.py`, `meta.py`, `contract.py`, `poller.py`: one set of helpers and one declaration (`SPEC`) for every connector. The command line is built from `SPEC`; the old arguments work as aliases.
+- All 42 connectors migrated. `tests/test_contract.py` plans each one against the listing from sentinel, so a renamed chunk fails the test instead of downloading an archive again.
+- Pollers on one base (`plants_live`, the NAP counters of `traffic`, the `goriva` snapshot, `arso_live`, `nap`): staged polls, day tables, a state file, raw copies. Names on disk unchanged, except that the NAP counters now get one table per day (the per-poll files stay).
+- Defects of CURRENT_ARCHITECTURE §8 fixed, each with a test (29 February in `entsog`, hourly groundwater key, leftover `_partial` files, shared tables in `sos112`, the `goriva` snapshot key, `modis_ornl` out of the scheduled set).
+- The scheduler builds its services and download queues from the connectors; `ingest/bulk.py` is deleted.
+- Decisions: D-029.
 ## 2026-12-20: OpenStreetMap basemap shows tiles again (in effect after the next deployment)
 
 - Since plan 03 step 6 the pages send `Referrer-Policy: same-origin`, so tile requests to

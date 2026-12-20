@@ -17,7 +17,7 @@ import pandas as pd
 
 from .chunks import Chunk, run_chunks
 from .common import get_session, record_retrieval, source_dir, write_series_meta
-from .contract import Alias, Connector, Opt, Options, Product
+from .contract import Alias, Connector, Download, Opt, Options, Product
 from .geo import resolve_points
 from .meta import SeriesMeta
 
@@ -53,7 +53,11 @@ SPEC = Connector(
     name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
     products=[Product("grids", mode="backfill")],
     options=[Opt("--points", default="towns,regions,grid:0.25", help="towns | regions | grid:0.25 | all (comma-combinable)")],
-    aliases=[Alias("--vars", to="only")],       # tg,tn,tx,rr,pp,hu,fg,qq: the items of the run
+    aliases=[Alias("--vars", to="only")],       # tg,tn,tx,rr,pp,hu,fg,qq: the items of the run,
+    # the commands of the scheduler's download queue
+    downloads=[
+        Download("", queue="noauth:published"),
+    ],
 )
 
 
