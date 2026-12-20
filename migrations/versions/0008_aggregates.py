@@ -36,14 +36,20 @@ UP = (
     _VIEW.format(name="obs_1h", width="1 hour")
     + _VIEW.format(name="obs_1d", width="1 day")
     + """
+-- The first refresh waits ten minutes: a job that starts at once can meet the DROP of a schema that
+-- lived for seconds (the tests, a downgrade right after an upgrade) and fail it.
 SELECT public.add_continuous_aggregate_policy('obs_1h', start_offset => INTERVAL '3 days',   -- timescale
-       end_offset => INTERVAL '1 hour', schedule_interval => INTERVAL '15 minutes');         -- timescale
+       end_offset => INTERVAL '1 hour', schedule_interval => INTERVAL '15 minutes',          -- timescale
+       initial_start => now() + INTERVAL '10 minutes');                                      -- timescale
 SELECT public.add_continuous_aggregate_policy('obs_1d', start_offset => INTERVAL '30 days',  -- timescale
-       end_offset => INTERVAL '1 day', schedule_interval => INTERVAL '1 hour');              -- timescale
+       end_offset => INTERVAL '1 day', schedule_interval => INTERVAL '1 hour',               -- timescale
+       initial_start => now() + INTERVAL '10 minutes');                                      -- timescale
 """
 )
 
 DOWN = """
+SELECT public.remove_continuous_aggregate_policy('obs_1d', if_exists => true);               -- timescale
+SELECT public.remove_continuous_aggregate_policy('obs_1h', if_exists => true);               -- timescale
 DROP MATERIALIZED VIEW obs_1d;
 DROP MATERIALIZED VIEW obs_1h;
 """
