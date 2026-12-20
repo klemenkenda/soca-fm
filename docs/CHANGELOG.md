@@ -4,6 +4,16 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: atena on the current code (20:04 to 20:20)
+
+- Before: the pollers of sentinel (new code since 17:00) were compared with atena (old code) over three hours; they agree (`plan/09-connector-contract.md`, "Compared with atena").
+- `defusedxml` 0.7.1 installed into `~/soca-fm/.venv312` with `uv`; it was missing, and `scripts/atena/setup.sh` now installs it.
+- `git pull` from `98c8cb5` to `22c2dfd`, then `jobs reload`: the supervisor started again with the new code at 20:04:41, its jobs kept running.
+- `jobs restart traffic_nap` at 20:06:57 and `jobs restart nap` at 20:18:57, each right after its own poll; `plants_live` ran on the new code at 20:11. All three made complete polls. `arso_live` is on standby there and was not started.
+- New on disk on atena: `raw/traffic/_polls/`, `raw/plants_live/_polls/` (single polls; atena does not merge days) and the pollers' `state.json`. The older per-poll tables stay.
+- A worktree `~/soca-fm-check` and an empty folder `~/soca-fm-check-data`, made for the check before the pull, were removed again.
+- Seen and left alone: a process `soca_fm.jobs run-once` on atena, started at 06:17 that day by someone else's step; the supervisor that cron keeps is the other one.
+
 ## 2026-12-20: Plan 15 step A, the skeleton of the web application (code only; nothing is deployed)
 
 Nothing was changed on sentinel or atena. The page was looked at on a laptop, with its requests passed on to the public API on sentinel (reading only, as nobody).
