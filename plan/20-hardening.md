@@ -1,0 +1,78 @@
+# 20 Hardening: the long tests and the deliberate faults
+
+**Runs before the system is called production**, as one block, not beside each plan. Depends on the plans whose checks it holds; an item can be done as soon as its own plan is deployed.
+
+**Suggested model:** Sonnet for running the measurements and writing down the numbers. Opus where a test stops or restarts something on the collection machine. The owner present for every deliberate outage.
+
+## Why this plan exists
+
+Owner's decision, 2026-12-20: this is not production yet, and tests that take a day or a week, or that stop a live service on purpose, must not hold up development. Each plan is therefore closed on a **brief check** (minutes, with numbers written beside the tick), and the long version of the same check is collected here.
+
+What does not belong here: reviews by people, letters, the edge and the host before outside users are admitted. Those are plan 18 part G.
+
+## Rules
+
+- An item is moved here only together with a brief check that passed, or with a note of why none is possible. The brief result stays in the plan it came from; this file links to it.
+- Moving an item does not tick it. It is ticked here, with numbers and a date, when the long version has run.
+- A deliberate outage needs the owner's yes on the day, a fresh database dump checked to be readable, and a word to the other sessions before it starts. Live collection must not stop (plan 00).
+- When a later plan is closed and one of its checks is of this kind, move it here in the same pull request.
+
+## A. Moved here by the owner's decision
+
+From plan 06 (loader), 2026-12-20:
+
+- [ ] **Latency of polls over a whole day.** A poll written at T is visible in `series_latest` before T + 60 s; report the 99th percentile of `loaded_at − mtime` of the staged polls in `ingest_file` over 24 hours, leaving out any time the database was stopped on purpose. *Brief check passed: 186 polls over 2.5 hours, 99th percentile about 5 s, longest 5.1 s (plan 06).*
+- [ ] **PostgreSQL stopped for 10 minutes on purpose.** Stop only the database container, cleanly. Pollers keep writing, notices accumulate, everything loads after the restart, no alert except `database` and `loader`. Record: polls of `nap`, `traffic_nap` and `arso_live` during the stop, files in the outbox, alerts raised, the time until the outbox is empty, and that every file of the gap is in the ledger; note what the job `api` does. *Known without it: the test `test_without_the_database_the_notices_wait`, and a real absence of six minutes on 2026-12-20 that the loader came through without an error; the alerts were not recorded.*
+
+## B. Checks of the same kind in other plans
+
+Found by reading every plan's acceptance checks on 2026-12-20. They are listed here so that they are in one place; **each stays in its own plan until that plan's session or the owner moves it** under the rules above. The plans not yet started (11 to 16, 18, 19) should be written to close on the brief form from the start.
+
+Reboots and deliberate faults:
+
+- [ ] **Reboot of sentinel** (plan 01, repeated in plan 04): all services back without a login, time to recovery recorded. Already moved once, to the phase 1 gate; it needs the owner at the machine (autologon and the lock task).
+- [ ] **Database stopped for 10 minutes, seen from the alerts** (plan 11): the scheduler's own mail still reports a dead feed. To be done in the same stop as the item of plan 06 above.
+- [ ] **Two engine processes on the same data** (plan 11): no duplicate open alert and no duplicate notification. Brief form: a test with two processes on a fixture.
+- [ ] **Killing the rules engine** (plan 18): the dead-man alert within 5 minutes.
+- [ ] **Reboot of the twin's host** (plan 18): everything back within 5 minutes without a login; the outside probe records the gap.
+
+Measurements over days or weeks:
+
+- [ ] **48 hours of each migrated poller beside atena on the old code** (plan 09): day files of both machines compared. Running since 2026-12-20, ends about 2026-12-22 17:00; the pollers must not be restarted before. Brief form for later pollers: one day file compared.
+- [ ] **A value to an open alert in under 2 minutes at the 99th percentile over a week** (plan 11). Brief form: the same over an hour of live polls.
+- [ ] **A forecast for every enabled target at each of the last 24 scheduled issue times** (plan 13). Brief form: three issue times in a row.
+- [ ] **Each dashboard used for a week by a person from its audience** (plan 16). Brief form: one walk-through with the owner, remarks recorded.
+- [ ] **The daily report arrived on five consecutive days** (plan 16). Brief form: one report generated and delivered on request.
+- [ ] **30 days of probe data meet the availability target** (plan 18).
+- [ ] **The old site retired two weeks after the cut-over** (plan 18): a waiting time, not a test; it stays in plan 18 and is named here only so that it is not forgotten.
+
+Measurements that are short but need a quiet or a special moment on the live machine:
+
+- [ ] **API latency during a NAP poll, warm and cold** (plan 08): short by itself; here only if it keeps being pushed back by other work on the machine.
+- [ ] **Replay of 2023-08-04** for the rules (plan 11) and for the forecasts (plan 13): hours of computing, no outage. Keep in their plans unless they hold up a merge.
+- [ ] **30-day back-test table** (plan 13) and **GPU peak memory over a full cycle** (plan 13): computing time on the GPU machine, no risk to the live system. Keep in plan 13.
+
+## C. What "hardened" adds beyond the items above
+
+To be filled when the block is started, not before:
+
+- A restore of the whole database from the newest dump into a scratch database, with `verify` against the files afterwards and the time it took (plan 04 rehearsed a restore on the nearly empty database; it now holds 300 million rows).
+- A full disk on the database's drive, simulated in a scratch setup: what the loader, the scheduler and the alerts do.
+- The loader and the pollers through a restart of Docker Desktop and through a Windows update with a reboot.
+- A week of `jobs status` with no `late` service and no unexplained alert.
+
+## Acceptance checks
+
+- [ ] Every item of A and every item moved from B is ticked with numbers and a date, or dropped in writing by the owner.
+- [ ] Every deliberate outage has a line in `docs/CHANGELOG.md` with its start, its end and what was seen.
+- [ ] What a test found is fixed or recorded as a decision in `docs/DECISIONS.md`.
+
+## Pitfalls
+
+- Several outage tests in one evening hide each other's effects. One at a time, and wait until the outbox is empty and the alerts are closed before the next.
+- A measurement over a day that includes a deployment or a deliberate stop measures the stop. Say which hours were left out.
+- The comparison of pollers with atena (plan 09) is itself a long test that forbids restarts; check for such a hold before planning an outage.
+
+## Out of scope
+
+Plan 18 part G (people, letters, edge, host). Load tests with outside users. Security testing by outsiders.
