@@ -13,13 +13,15 @@ from __future__ import annotations
 import datetime as dt
 import io
 import logging
-import re
 import zipfile
 
 import pandas as pd
 
-from .common import (RateLimiter, already_done, get_session, save_frame, save_raw,
-                     write_series_meta)
+from .chunks import Chunk, run_chunks
+from .common import RateLimiter, get_session, save_raw, write_series_meta
+from .contract import Alias, Connector, Options, Product
+from .meta import SeriesMeta, period
+from .textutil import slug
 
 NAME = "police_accidents"
 DOMAIN = "mobility"
@@ -39,9 +41,18 @@ URL = "https://www.policija.si/baza/pn{year}.zip"
 log = logging.getLogger(__name__)
 
 
+FIRST_YEAR = 2009
+REFRESH_OPEN = dt.timedelta(hours=1)      # the current year: at every run (a run within the hour is the same run)
+
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[Product("accidents", mode="backfill")],
+    aliases=[Alias("--start-year", to="start", year=True), Alias("--end-year", to="end", year=True)],
+)
+
+
 def _slug(s) -> str:
-    s = str(s).strip().lower().translate(str.maketrans("čšžćđ", "cszcd"))
-    return re.sub(r"[^0-9a-z]+", "_", s).strip("_")
+    return slug(s, letters="ascii")
 
 
 def parse_year(content: bytes) -> pd.DataFrame:
@@ -75,28 +86,37 @@ def parse_year(content: bytes) -> pd.DataFrame:
     return full
 
 
-def add_arguments(p):
-    p.add_argument("--start-year", type=int, default=2009)
-    p.add_argument("--end-year", type=int, default=dt.date.today().year)
-    p.add_argument("--force", action="store_true")
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """One file per year, ``accidents_<year>``. The current year (and any later one asked for) is open:
+    the police add to it, so it is fetched again at every run; earlier years once."""
+    first = (opts.start or dt.date(FIRST_YEAR, 1, 1)).year
+    last = (opts.end or dt.date(opts.today.year, 12, 31)).year
+    return [Chunk(f"accidents_{y}", dt.date(y, 1, 1), dt.date(y, 12, 31), open=y >= opts.today.year, item=y)
+            for y in range(first, last + 1)]
 
 
-def run(args):
+def run(product: str, opts: Options) -> list[str]:
     sess, lim = get_session(), RateLimiter(1.0)
-    meta = {}
-    for y in range(args.start_year, args.end_year + 1):
-        name = f"accidents_{y}"
-        if already_done(NAME, name) and not args.force and y < dt.date.today().year:
-            continue
+    meta: dict[str, SeriesMeta] = {}
+
+    def fetch_one(c: Chunk):
         with lim:
-            r = sess.get(URL.format(year=y), timeout=120)
+            r = sess.get(URL.format(year=c.item), timeout=120)
         if r.status_code == 404:
-            continue
+            return None
         r.raise_for_status()
-        save_raw(r.content, NAME, f"pn{y}.zip")
-        df = parse_year(r.content)
-        save_frame(df, NAME, name)
+        save_raw(r.content, NAME, f"pn{c.item}.zip")
+        return parse_year(r.content)
+
+    def after(c: Chunk, df):
         for sid in df["series_id"].unique():
-            meta[sid] = {"series_id": sid, "domain": DOMAIN, "freq": "1D", "unit": "accidents/day",
-                         "region": "SI" if sid.startswith("police:si") else sid.split(":")[2]}
-    write_series_meta(NAME, meta.values())
+            national = sid.startswith("police:si")
+            meta[sid] = SeriesMeta(sid, domain=DOMAIN, unit="accidents/day", period=period("1D"), statistic="sum",
+                                   time_label="local_day", time_source="feed",
+                                   extra={"freq": "1D", "region": "SI" if national else sid.split(":")[2]})
+
+    try:
+        return run_chunks(NAME, plan(product, opts), fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)
+    finally:
+        if not opts.dry_run:
+            write_series_meta(NAME, meta.values())
