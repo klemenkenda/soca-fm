@@ -4,6 +4,8 @@
 
 ## 1. What we are building
 
+**Name.** The portal is **SOCA-DT**, the digital twin (owner's decision, 2026-12-20). The foundation model comes later and is a track beside it ([plan/19](plan/19-foundation-model-track.md)), not what the portal is called. The Python package, the repository and the folders on the machines keep the name `soca_fm` for now: renaming them is a deployment step of its own, not part of any plan yet.
+
 A system that a duty officer at the national crisis management centre, a civil-protection commander or an analyst at a ministry can open and get answers to five kinds of question:
 
 | Question | Needs | Have today |
