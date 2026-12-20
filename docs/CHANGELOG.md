@@ -10,7 +10,7 @@ On sentinel only reading (what road geometry the registry has: none). The cadast
 
 - `ingest/gurs_kgi.py`: the roads of the GURS cadastre of public infrastructure (CC BY 4.0), through GURS's download application JGP; a file is kept under the date in its name.
 - Migration **0014**: `road_edge` (one row per road axis, with its two nodes, class, section and name).
-- `infra/roads.py`, `python -m soca_fm.infra roads` and `route`: 155,691 axes (62,590 km), of them 135,333 on public roads (39,997 km); 7,290 bridges and 129 tunnels as entities (D-058).
+- `infra/roads.py`, `python -m soca_fm.infra roads` and `route`: 155,691 axes (62,590 km), of them 135,333 on public roads (39,997 km); 7,290 bridges and 129 tunnels as entities (D-059).
 - Trial on the file of 2026-12-19: 44 s for the import. The largest connected part holds 98.41 % of the public length; Ljubljana to Maribor is 124.7 km against 125.7 km on OpenStreetMap (OSRM), 0.8 % apart.
 - To deploy: DEPLOYMENT.md §3.14, "Road network".
 
@@ -20,6 +20,13 @@ On sentinel only reading (what road geometry the registry has: none). The cadast
 - **Nothing runs on a schedule and nothing was written to the database.** Migration 0013 is not applied on sentinel.
 - On sentinel: a worktree `D:\Users\Klemen\soca-fm-plan13` (detached, the branch of this change) and the files of four back-tests in `D:\Users\Klemen\soca-fm-plan13-out` (outside `data`). Both may be deleted once the change is merged. The database was read through the application role: the registry, `series_latest`, and the observations of the target series.
 - Found while looking: no forecast of any provider was in `forecast_value` at the time (the ECMWF runs were loaded later the same night, see the entry above); the plan's hourly schedule for rivers and air would write about 25 million rows a day with four models (D-057, open for the owner).
+
+## 2026-12-20, night: the catalogue as a graph; Parquet for IJS (code, D-058)
+
+- `GET /api/v1/catalogue`, `GET /api/v1/download`, `may_download` in `/auth/me`; `/series` searches variables, quantities and places and filters by domain and variable; `auth user set --org`.
+- `pyarrow` added to the base dependencies (sentinel's environment has it already).
+- To deploy: pull on sentinel, install the packages if `pyarrow` is missing, `jobs restart api`, build `web/`. To let somebody download: their institution is `IJS`.
+
 ## 2026-12-20, night: operations pages deployed; nine sources backfilled; measurements counted (code)
 
 - PR #70 deployed: sentinel pulled, `jobs restart api`, `web/` built; `peer_status` runs. atena pulled, `scripts/atena/setup.sh` installed `psutil` into `.venv312`, its supervisor was stopped and started again with `scripts/atena/start.sh` (its jobs ran on). Both machines write `data/jobs/machine.json`.

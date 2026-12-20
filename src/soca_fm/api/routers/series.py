@@ -30,7 +30,12 @@ def series(
         str | None, Query(description="measured, model, forecast, satellite, derived or statistic.")
     ] = None,
     official: Annotated[bool | None, Query(description="Measured by the responsible authority.")] = None,
-    q: Annotated[str | None, Query(min_length=2, max_length=100, description="Part of the key.")] = None,
+    q: Annotated[
+        str | None,
+        Query(min_length=2, max_length=100, description="Part of the key, the variable, the quantity or the place."),
+    ] = None,
+    domain: Annotated[str | None, Query(max_length=40, description="A domain of sources.")] = None,
+    variable: Annotated[str | None, Query(max_length=200, description="The provider's variable.")] = None,
 ) -> Response:
     """Series in the order of their id, without values."""
 
@@ -44,6 +49,8 @@ def series(
             kind=kind,
             official=official,
             q=q,
+            domain=domain,
+            variable=variable,
             after=page.after,
             limit=page.limit + 1,
         )

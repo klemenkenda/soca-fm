@@ -201,6 +201,13 @@ def test_json_is_written_by_the_standard_library_and_knows_what_the_store_gives(
     assert "orjson" not in (source.parents[1] / "pyproject.toml").read_text(encoding="utf-8")
 
 
+def test_who_may_download():
+    assert Access(user_id=1, org=" ijs ").may_download and Access(user_id=1, org="JSI").may_download
+    assert not Access(user_id=1, org="FRI").may_download and not Access(user_id=1, org=None).may_download
+    assert not Access(org="IJS").may_download  # nobody is no person, whatever the org says
+    assert Access.system().may_download
+
+
 def test_language_from_the_argument_then_the_header():
     class Request:
         def __init__(self, header):
@@ -258,6 +265,7 @@ INSIDER = Access(
 # an operator who is logged in holds the scope "ops"; a token holds only the scopes it was made with
 OPERATOR = Access(user_id=8, login="operator", role="operator", via="session", scopes=frozenset({"read", "ops"}))
 READER = Access(user_id=9, login="reader", role="operator", via="token", scopes=frozenset({"read"}))
+IJS = Access(user_id=10, login="ijs", role="viewer", org="IJS", via="session")
 
 
 @pytest.fixture
@@ -265,7 +273,7 @@ def insider(app, monkeypatch):
     """A client whose token belongs to somebody with a grant on the smart meters."""
 
     def resolve(conn, session_cookie=None, bearer=None, ip=None):
-        return {"good": INSIDER, "ops": OPERATOR, "reader": READER}[bearer]
+        return {"good": INSIDER, "ops": OPERATOR, "reader": READER, "ijs": IJS}[bearer]
 
     monkeypatch.setattr(deps, "resolve", resolve)
     return TestClient(app, headers={"Authorization": "Bearer good"})
@@ -350,6 +358,41 @@ def test_sources_with_their_visible_series(client):
     one = ok(client.get(f"{V1}/sources/eea_aq"), models.SourceDetail)
     assert one["attribution"] == "European Environment Agency"
     assert client.get(f"{V1}/sources/nothing").status_code == 404
+
+
+def test_the_catalogue_counts_the_paths_and_lists_a_sources_variables(client):
+    body = ok(client.get(f"{V1}/catalogue"), models.Catalogue)
+    arso = [g for g in body["groups"] if g["source"] == "arso_live"]
+    assert sum(g["n_series"] for g in arso) == 12 and body.get("variables") is None
+    assert all(g["domain"] and g["quantity"] for g in body["groups"])
+    one = ok(client.get(f"{V1}/catalogue", params={"source": "arso_live"}), models.Catalogue)
+    assert one["n_variables"] == len(one["variables"]) >= 1
+    assert sum(v["n_series"] for v in one["variables"]) == 12
+    none = ok(client.get(f"{V1}/catalogue", params={"q": "zzzz-nothing"}), models.Catalogue)
+    assert none["groups"] == []
+
+
+def test_parquet_downloads_are_for_people_of_ijs_and_hold_what_they_see(app, client, insider):
+    import io
+
+    import pyarrow.parquet as pq
+
+    assert client.get(f"{V1}/download", params={"source": "arso_live"}).status_code == 401
+    assert insider.get(f"{V1}/download", params={"source": "arso_live"}).status_code == 403  # not of IJS
+    ijs = TestClient(app, headers={"Authorization": "Bearer ijs"})
+    assert ijs.get(f"{V1}/download").status_code == 422  # nothing selected
+    r = ijs.get(f"{V1}/download", params={"source": "arso_live"})
+    assert r.status_code == 200, r.text
+    assert (
+        r.headers["content-type"] == "application/vnd.apache.parquet"
+        and "arso_live.parquet" in r.headers["content-disposition"]
+    )
+    table = pq.read_table(io.BytesIO(r.content))
+    assert table.column_names == ["series_id", "key", "ts", "value"] and table.num_rows > 0
+    assert str(table.schema.field("ts").type) == "timestamp[us, tz=UTC]"
+    meta = table.schema.metadata
+    assert b"soca_dt.units" in meta and b"ARSO" in meta[b"soca_dt.attribution"]
+    assert ijs.get(f"{V1}/download", params={"source": "sunseed"}).status_code == 404  # not theirs to see
 
 
 def test_quantities_in_the_language_asked_for(client):

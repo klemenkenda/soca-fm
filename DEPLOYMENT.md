@@ -300,7 +300,8 @@ Once per installation:
 | Make an account for a named person | `python -m soca_fm.auth user add <login> --name "..." --org "..." [--role viewer]` |
 | Give that person the one-time link (7 days, shown once) | `python -m soca_fm.auth invite <login>`; send the link to the person directly |
 | See all accounts, how they log in, when they last did | `python -m soca_fm.auth user list` |
-| Change a role, the ceiling for things without a source, or switch an account off | `python -m soca_fm.auth user set <login> [--role R] [--data-class C] [--disable]` |
+| Change a role, the ceiling for things without a source, the institution, or switch an account off | `python -m soca_fm.auth user set <login> [--role R] [--data-class C] [--org "..."] [--disable]` |
+| Let a person download Parquet in the catalogue | their institution is `IJS` (`--org IJS` when made, or `user set <login> --org IJS`); admins may always (D-058) |
 | Let a person or an institution see a source that is not public | `python -m soca_fm.auth grant <source> (--user <login> \| --org "...") [--internal]` |
 | Take that back | `python -m soca_fm.auth revoke <source> (--user <login> \| --org "...")` |
 | A lost phone: let the person set the second factor up again | `python -m soca_fm.auth user set <login> --reset-second-factor` |
@@ -413,7 +414,7 @@ Outlines and official codes of municipalities, administrative units and settleme
 - Run `infra rivers` again when the gauges' positions change in the registry (277 gauges carry only their settlement's position until ARSO's map service answers), and after a newer download.
 - `river_edge` takes about 290 MB in the database.
 
-**Road network** (D-058; **not deployed yet**): the public roads of the GURS cadastre of public infrastructure as a graph, and the bridges and tunnels on them.
+**Road network** (D-059; **not deployed yet**): the public roads of the GURS cadastre of public infrastructure as a graph, and the bridges and tunnels on them.
 
 | To | Run |
 |---|---|

@@ -3,7 +3,7 @@
     python -m soca_fm.auth bootstrap-admin --github NAME    the first admin, once
     python -m soca_fm.auth user add LOGIN --name "..." --org "..." [--role viewer] [--data-class public]
     python -m soca_fm.auth user list
-    python -m soca_fm.auth user set LOGIN [--role R] [--data-class C] [--disable | --enable]
+    python -m soca_fm.auth user set LOGIN [--role R] [--data-class C] [--org ORG] [--disable | --enable]
     python -m soca_fm.auth invite LOGIN                      a one-time link, shown once
     python -m soca_fm.auth grant SOURCE (--user LOGIN | --org ORG) [--internal]
     python -m soca_fm.auth revoke SOURCE (--user LOGIN | --org ORG)
@@ -81,6 +81,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("login")
     p.add_argument("--role", choices=ROLES)
     p.add_argument("--data-class", choices=CLASSES)
+    p.add_argument("--org", help="the institution; IJS may download Parquet (D-058)")
     toggle = p.add_mutually_exclusive_group()
     toggle.add_argument("--disable", action="store_true")
     toggle.add_argument("--enable", action="store_true")
@@ -124,6 +125,8 @@ def main(argv: list[str] | None = None) -> int:
                 changes["role"] = args.role
             if args.data_class:
                 changes["data_class"] = args.data_class
+            if args.org:
+                changes["org"] = args.org.strip()
             if args.disable or args.enable:
                 changes["enabled"] = bool(args.enable)
             whom_id = _user(conn, args.login)["user_id"]

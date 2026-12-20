@@ -140,6 +140,167 @@
         "title": "Body_give_second_factor_api_v1_auth_second_factor_post",
         "type": "object"
       },
+      "Catalogue": {
+        "additionalProperties": false,
+        "properties": {
+          "groups": {
+            "description": "The series the caller sees, counted by domain, quantity and source, that match `q`.",
+            "items": {
+              "$ref": "#/components/schemas/CatalogueGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "n_variables": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `source`: all its variables that match.",
+            "title": "N Variables"
+          },
+          "variables": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CatalogueVariable"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `source`: its variables, the most series first, at most 200.",
+            "title": "Variables"
+          }
+        },
+        "required": [
+          "groups"
+        ],
+        "title": "Catalogue",
+        "type": "object"
+      },
+      "CatalogueGroup": {
+        "additionalProperties": false,
+        "properties": {
+          "domain": {
+            "examples": [
+              "hydro"
+            ],
+            "title": "Domain",
+            "type": "string"
+          },
+          "n_obs": {
+            "description": "Values in those series.",
+            "title": "N Obs",
+            "type": "integer"
+          },
+          "n_series": {
+            "title": "N Series",
+            "type": "integer"
+          },
+          "quantity": {
+            "description": "A quantity code; `-` for series of no quantity.",
+            "examples": [
+              "discharge"
+            ],
+            "title": "Quantity",
+            "type": "string"
+          },
+          "source": {
+            "examples": [
+              "arso_hydro"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain",
+          "quantity",
+          "source",
+          "n_series",
+          "n_obs"
+        ],
+        "title": "CatalogueGroup",
+        "type": "object"
+      },
+      "CatalogueVariable": {
+        "additionalProperties": false,
+        "properties": {
+          "first_ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Ts"
+          },
+          "last_ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Ts"
+          },
+          "n_obs": {
+            "title": "N Obs",
+            "type": "integer"
+          },
+          "n_series": {
+            "title": "N Series",
+            "type": "integer"
+          },
+          "quantity": {
+            "examples": [
+              "discharge"
+            ],
+            "title": "Quantity",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "variable": {
+            "description": "The provider's variable; `-` where it has none.",
+            "examples": [
+              "Q"
+            ],
+            "title": "Variable",
+            "type": "string"
+          }
+        },
+        "required": [
+          "variable",
+          "quantity",
+          "n_series",
+          "n_obs"
+        ],
+        "title": "CatalogueVariable",
+        "type": "object"
+      },
       "Credit": {
         "additionalProperties": false,
         "description": "A source to name wherever the data of an answer is shown.",
@@ -2003,6 +2164,12 @@
               }
             ],
             "title": "Login"
+          },
+          "may_download": {
+            "default": false,
+            "description": "May download values in bulk as Parquet (`/download`).",
+            "title": "May Download",
+            "type": "boolean"
           },
           "org": {
             "anyOf": [
@@ -6427,6 +6594,124 @@
         ]
       }
     },
+    "/api/v1/catalogue": {
+      "get": {
+        "description": "The series the caller sees counted along the catalogue's paths, and with `source` that\nsource's variables with the time they cover.",
+        "operationId": "catalogue_api_v1_catalogue_get",
+        "parameters": [
+          {
+            "description": "Words of the key, variable, quantity or place.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "minLength": 2,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Words of the key, variable, quantity or place.",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "A source name.",
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A source name.",
+              "examples": [
+                "arso_hydro"
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "description": "A quantity code; `-`: no quantity.",
+            "in": "query",
+            "name": "quantity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A quantity code; `-`: no quantity.",
+              "examples": [
+                "discharge"
+              ],
+              "title": "Quantity"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Catalogue"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "What there is, by domain, quantity and source",
+        "tags": [
+          "catalogue"
+        ]
+      }
+    },
     "/api/v1/data/query": {
       "post": {
         "description": "For a chart with many lines: up to 50 series over one range at one resolution. With `auto`\nthe resolution is the finest that keeps every series under `max_points`. Not found if any of\nthe series does not exist or is not the caller's to see.",
@@ -6496,6 +6781,229 @@
         "summary": "The values of several series in one call",
         "tags": [
           "data"
+        ]
+      }
+    },
+    "/api/v1/download": {
+      "get": {
+        "description": "The values as stored, one row per value: `series_id`, `key`, `ts` (UTC), `value`; flagged\nvalues are left out. The file's metadata holds each series' unit and how to credit the sources.\nOnly for accounts that may download (`may_download` in `/auth/me`), and only the series they see.\nAt most 5,000 series and 100 million values in one file.",
+        "operationId": "download_api_v1_download_get",
+        "parameters": [
+          {
+            "description": "Words of the key, variable, quantity or place.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "minLength": 2,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Words of the key, variable, quantity or place.",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "A domain of sources.",
+            "in": "query",
+            "name": "domain",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A domain of sources.",
+              "examples": [
+                "hydro"
+              ],
+              "title": "Domain"
+            }
+          },
+          {
+            "description": "A source name.",
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A source name.",
+              "examples": [
+                "arso_hydro"
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "description": "A quantity code; `-`: no quantity.",
+            "in": "query",
+            "name": "quantity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A quantity code; `-`: no quantity.",
+              "examples": [
+                "discharge"
+              ],
+              "title": "Quantity"
+            }
+          },
+          {
+            "description": "The provider's variable.",
+            "in": "query",
+            "name": "variable",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The provider's variable.",
+              "title": "Variable"
+            }
+          },
+          {
+            "description": "Series ids, instead of a selection.",
+            "in": "query",
+            "name": "series",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "maxItems": 5000,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Series ids, instead of a selection.",
+              "title": "Series"
+            }
+          },
+          {
+            "description": "Inclusive. Default: from the first value.",
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive. Default: from the first value.",
+              "title": "Start"
+            }
+          },
+          {
+            "description": "Exclusive. Default: up to now.",
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exclusive. Default: up to now.",
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/vnd.apache.parquet": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The values of the selected series as Parquet",
+        "tags": [
+          "catalogue"
         ]
       }
     },
@@ -8318,7 +8826,7 @@
             }
           },
           {
-            "description": "Part of the key.",
+            "description": "Part of the key, the variable, the quantity or the place.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -8333,8 +8841,46 @@
                   "type": "null"
                 }
               ],
-              "description": "Part of the key.",
+              "description": "Part of the key, the variable, the quantity or the place.",
               "title": "Q"
+            }
+          },
+          {
+            "description": "A domain of sources.",
+            "in": "query",
+            "name": "domain",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A domain of sources.",
+              "title": "Domain"
+            }
+          },
+          {
+            "description": "The provider's variable.",
+            "in": "query",
+            "name": "variable",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The provider's variable.",
+              "title": "Variable"
             }
           },
           {
