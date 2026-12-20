@@ -8,6 +8,12 @@ Times are local (CET) unless marked UTC.
 
 Nothing of this plan was deployed by this work and nothing on the machines changed: no pull, no restart, no request to a provider. Only the names of the files under `raw/` on sentinel were listed and `jobs status` read. The framework, the connectors and `plants_live` were merged to `main` on 2026-12-20; at 07:10 sentinel was still on the commit of plan 04, with all 25 services in order.
 
+### On sentinel, about 08:00 (read only)
+
+- A separate worktree `D:\Users\Klemen\soca-fm-plan09` (detached, the scheduler branch) and an empty data folder `soca-fm-scratch\plan09-check`. The live checkout was fetched into, not switched or pulled.
+- From that worktree the new service list was loaded with sentinel's own Python environment: every connector imports, and it gives the same 25 job names as `jobs status` of the running supervisor, with 17 queues and 40 commands. Nothing was started.
+- Both folders can be removed once the scheduler is deployed (`git worktree remove`).
+
 ### In the repository (seven stacked pull requests, see `plan/09-connector-contract.md`)
 
 - `ingest/timeutil.py`, `textutil.py`, `http.py`, `chunks.py`, `meta.py`, `contract.py`, `poller.py`: one set of helpers and one declaration (`SPEC`) for every connector. The command line is built from `SPEC`; the old arguments work as aliases.
