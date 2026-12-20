@@ -49,14 +49,16 @@ import io
 import itertools
 import logging
 import re
-import time
 import xml.etree.ElementTree as ET
 import zipfile
 
 import pandas as pd
 
-from .common import (RateLimiter, already_done, chunk_years, get_secret, get_session,
-                     mark_empty, parse_date, save_frame, write_series_meta, yesterday)
+from . import http
+from .chunks import Chunk, StopRun, run_chunks
+from .common import RateLimiter, chunk_years, get_secret, get_session, write_series_meta
+from .contract import Alias, Connector, Options, Product
+from .meta import SeriesMeta
 
 NAME = "entsoe"
 DOMAIN = "energy"
@@ -344,98 +346,117 @@ def _chunk_name(prefix: str, zone: str, suffix: str) -> str:
     return f"{prefix}_{suffix}" if zone == "si" else f"{prefix}_{zone}_{suffix}"
 
 
-def add_arguments(p):
-    p.add_argument("--start", default="2015-01-01")
-    p.add_argument("--end", default=None)
-    p.add_argument("--queries", default=",".join(DEFAULT_QUERIES),
-                   help=f"'all', or a comma list of {list(QUERIES) + list(QUERIES_MARKET) + list(GROUPS)}")
-    p.add_argument("--force", action="store_true")
+ALL_QUERIES = DEFAULT_QUERIES + list(QUERIES_MARKET) + list(GROUPS_MARKET) + ["gen_units"]
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[Product("queries", mode="periodic", every=dt.timedelta(minutes=1440), job="entsoe",
+                      title="ENTSO-E electricity market and generation", args="--queries all",
+                      timeout=dt.timedelta(minutes=2880), late=dt.timedelta(minutes=4500))],
+    # the queries are the items of the run: --only a,b (default: DEFAULT_QUERIES; "all": every query)
+    aliases=[Alias("--queries", to="only", map={"all": ",".join(ALL_QUERIES)})],
+)
+START_DEFAULT = dt.date(2015, 1, 1)
+REFRESH_OPEN = dt.timedelta(hours=1)      # an open chunk is asked again on every run (the service runs daily)
+OPEN_DAYS = 10                            # a chunk stays open until its last day is this old
 
 
-def run(args):
-    token = get_secret("ENTSOE_TOKEN")
-    start, end = parse_date(args.start), parse_date(args.end, yesterday())
-    sess, lim = get_session(), RateLimiter(0.3)
-    meta = {}
-    units: dict[str, dict] = {}
-    for q, params, unit, cov, zone, per_day in jobs_for(args.queries.split(",")):
+def _queries(opts: Options) -> list[str]:
+    qs = opts.items(DEFAULT_QUERIES)
+    if qs == ["all"]:
+        qs = list(ALL_QUERIES)
+    known = {*QUERIES, *QUERIES_MARKET, *GROUPS}
+    bad = [q for q in qs if q not in known]
+    if bad:
+        raise SystemExit(f"entsoe: unknown query {bad[0]!r} (known: 'all', {', '.join(sorted(known))})")
+    return qs
+
+
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """One file per query (and neighbour) and year, or per month for the queries of single days
+    (``gen_units``, ``afrr_price``). The last chunk and those that closed in the last ten days are open.
+    ``Chunk.item`` is (query, parameters, unit, covariate type, zone, request windows)."""
+    start, end = opts.start or START_DEFAULT, opts.end_or_yesterday()
+    out = []
+    for q, params, unit, cov, zone, per_day in jobs_for(_queries(opts)):
         chunks = list(_chunks(_start_for(q, start), end, per_day))
         for i, (suffix, windows) in enumerate(chunks):
-            name = _chunk_name(q, zone, suffix)
-            # last chunk: still growing, always refresh; a chunk that just closed gets late data too
-            is_open = i == len(chunks) - 1 or windows[-1][1] > end - dt.timedelta(days=10)
-            if already_done(NAME, name) and not args.force and not is_open:
-                continue
-            frames, failed = [], False
-            for (a, b), prm in itertools.product(windows, params if isinstance(params, list) else [params]):
-                p = {**prm, "securityToken": token,
-                     "periodStart": f"{a:%Y%m%d}0000",
-                     "periodEnd": f"{b + dt.timedelta(days=1):%Y%m%d}0000"}
-                r, err = None, None
-                for attempt in range(4):   # transient 5xx/599 from ENTSO-E: retry before giving up
-                    try:
-                        with lim:
-                            r = sess.get(API, params=p, timeout=300)
-                        err = None
-                    except Exception as e:   # never log the request URL: it carries the token
-                        r, err = None, type(e).__name__
-                    if r is not None and r.status_code < 500:
-                        break
-                    time.sleep(20 * (attempt + 1))
-                if r is None:
-                    log.error("%s %s: %s", q, a, err)
-                    failed = True
-                    continue
-                if r.status_code == 401:
-                    raise RuntimeError("ENTSO-E authentication failed — check ENTSOE_TOKEN")
-                if r.status_code == 400 and "No matching data" in r.text:
-                    continue
-                if r.status_code != 200:
-                    log.error("%s %s: HTTP %s (will retry on the next run)", q, a, r.status_code)
-                    failed = True
-                    continue
-                try:
-                    for doc in payloads(r.content):
-                        if q.startswith("outage") and "Acknowledgement" not in doc[:200]:
-                            frames.append(parse_outage(doc, units))
-                            continue
-                        f = parse_xml(doc, q, zone, units)
-                        if q == "afrr_price" and not f.empty:   # 4 s -> 1 min
-                            f = (f.assign(timestamp=f["timestamp"].dt.floor("min"))
-                                 .groupby(["series_id", "timestamp"], as_index=False)["value"].mean())
-                        frames.append(f)
-                except Exception as e:
-                    log.error("%s %s: unparsable response (%s)", q, a, type(e).__name__)
-                    failed = True
-            frames = [f for f in frames if not f.empty]
-            df = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
-            if q.startswith("outage") and not df.empty:
-                df = outages_hourly(df, windows[0][0], windows[-1][1])
-            if q.startswith("reserve") and not df.empty:   # contracts cross the year end: keep each in one chunk
-                df = df[df["timestamp"].dt.year == windows[0][0].year]
-            if df.empty:
-                if not failed and not is_open:
-                    mark_empty(NAME, name)
-                continue
-            if failed and not is_open:
-                log.warning("%s: incomplete, not saved (retry on the next run)", name)
-                continue
-            df = df.drop_duplicates(["series_id", "timestamp"], keep="last")
-            save_frame(df, NAME, name)
-            for sid in df["series_id"].unique():
-                meta[sid] = {"series_id": sid, "domain": DOMAIN, "unit": unit,
-                             "region": zone.upper(), "covariate_type": cov,
-                             "dataset": q if zone == "si" else "price_day_ahead_neighbours",
-                             **units.get(sid, {})}
-        if meta:  # write as we go: gen_units runs for hours
-            write_series_meta(NAME, meta.values())
+            is_open = i == len(chunks) - 1 or windows[-1][1] > end - dt.timedelta(days=OPEN_DAYS)
+            out.append(Chunk(_chunk_name(q, zone, suffix), windows[0][0], windows[-1][1], is_open,
+                             item=(q, params, unit, cov, zone, windows)))
+    return out
 
 
-def progress(args) -> tuple[int, int]:
-    """(chunks done, chunks planned) for a run with these arguments — read by the dashboard.
-    Mirrors the chunk naming of run(); touches only the local archive."""
-    start, end = parse_date(args.start), parse_date(args.end, yesterday())
-    names = [_chunk_name(q, zone, suffix)
-             for q, _, _, _, zone, per_day in jobs_for(args.queries.split(","))
-             for suffix, _ in _chunks(_start_for(q, start), end, per_day)]
-    return sum(already_done(NAME, n) for n in names), len(names)
+def _series_meta(sid: str, q: str, unit: str, cov: str, zone: str, found: dict) -> SeriesMeta:
+    """``found``: what the parser learned about the series (unit code and name, type; a ``unit`` of its own)."""
+    found = dict(found)
+    return SeriesMeta(sid, domain=DOMAIN, unit=found.pop("unit", unit), time_source="feed",
+                      extra={"region": zone.upper(), "covariate_type": cov,
+                             "dataset": q if zone == "si" else "price_day_ahead_neighbours", **found})
+
+
+def run(product: str, opts: Options) -> list[str]:
+    plan_ = plan(product, opts)
+    if opts.dry_run:
+        return run_chunks(NAME, plan_, None, opts, refresh_open_after=REFRESH_OPEN)
+    token = get_secret("ENTSOE_TOKEN")
+    sess, lim = get_session(), RateLimiter(0.3)
+    units: dict[str, dict] = {}
+    auth_failed = []
+
+    def fetch_one(c: Chunk):
+        q, params, unit, cov, zone, windows = c.item
+        frames, failed = [], False
+        for (a, b), prm in itertools.product(windows, params if isinstance(params, list) else [params]):
+            p = {**prm, "securityToken": token,
+                 "periodStart": f"{a:%Y%m%d}0000",
+                 "periodEnd": f"{b + dt.timedelta(days=1):%Y%m%d}0000"}
+            try:      # transient 5xx/599 from ENTSO-E: four tries; no message here has the request URL (token)
+                r = http.fetch(sess, API, params=p, timeout=300, attempts=4, backoff=lambda n: 20 * (n + 1),
+                               retry_on=range(500, 600), limiter=lim)
+            except http.FetchError as e:
+                log.error("%s %s: %s", q, a, e)
+                failed = True
+                continue
+            if r.status_code == 401:
+                auth_failed.append(True)
+                raise StopRun("ENTSO-E authentication failed")
+            if r.status_code == 400 and "No matching data" in r.text:
+                continue
+            if r.status_code != 200:
+                log.error("%s %s: HTTP %s (will retry on the next run)", q, a, r.status_code)
+                failed = True
+                continue
+            try:
+                for doc in payloads(r.content):
+                    if q.startswith("outage") and "Acknowledgement" not in doc[:200]:
+                        frames.append(parse_outage(doc, units))
+                        continue
+                    f = parse_xml(doc, q, zone, units)
+                    if q == "afrr_price" and not f.empty:   # 4 s -> 1 min
+                        f = (f.assign(timestamp=f["timestamp"].dt.floor("min"))
+                             .groupby(["series_id", "timestamp"], as_index=False)["value"].mean())
+                    frames.append(f)
+            except Exception as e:
+                log.error("%s %s: unparsable response (%s)", q, a, type(e).__name__)
+                failed = True
+        frames = [f for f in frames if not f.empty]
+        df = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+        if q.startswith("outage") and not df.empty:
+            df = outages_hourly(df, windows[0][0], windows[-1][1])
+        if q.startswith("reserve") and not df.empty:   # contracts cross the year end: keep each in one chunk
+            df = df[df["timestamp"].dt.year == windows[0][0].year]
+        if failed and (df.empty or not c.open):
+            raise RuntimeError(f"{c.name}: incomplete, not saved (retry on the next run)")
+        if df.empty:
+            return None
+        return df.drop_duplicates(["series_id", "timestamp"], keep="last")
+
+    def after(c: Chunk, df):
+        q, _, unit, cov, zone, _ = c.item
+        write_series_meta(NAME, [    # as we go: gen_units runs for hours
+            _series_meta(sid, q, unit, cov, zone, units.get(sid, {})) for sid in df["series_id"].unique()])
+
+    written = run_chunks(NAME, plan_, fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)
+    if auth_failed:
+        raise RuntimeError("ENTSO-E authentication failed: check ENTSOE_TOKEN")
+    return written
