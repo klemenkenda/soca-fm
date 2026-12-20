@@ -102,7 +102,10 @@ let basemap = BASEMAPS[localStorage.getItem("soca-basemap")] ? localStorage.getI
 function setTiles() {
   tiles.forEach((l) => map.removeLayer(l));
   const b = BASEMAPS[basemap];
+  // OpenStreetMap blocks tile requests without a Referer; our pages send none to other sites
+  // (Referrer-Policy: same-origin), so let its tiles alone carry the origin (never the path)
   tiles = b.layers().map(([url, maxNative], i) => L.tileLayer(url, { maxZoom: 19, maxNativeZoom: maxNative,
+                                                                  referrerPolicy: url.includes("tile.openstreetmap.org") ? "strict-origin-when-cross-origin" : false,
                                                                   attribution: i === 0 ? b.attr : "" }).addTo(map));
   for (const c of ["tiles-darken", "tiles-terrain", "tiles-gurs"]) document.documentElement.classList.toggle(c, b.cls === c);
 }
