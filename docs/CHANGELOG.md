@@ -52,6 +52,12 @@ On sentinel only reading (which codes the registry and the 112 events carry). Th
 - `registry/entity_types.csv`: the types of plan 12, part A. The registry's sync keeps `attrs.register`.
 - Events: an importer may name the entity by one of its codes (`entity_key`); 112 interventions name their municipality.
 - To deploy: DEPLOYMENT.md §3.14.
+## 2026-12-20, evening: the old site's files deleted on sentinel; totals on the first page
+
+- About 21:50: `main` pulled to `7922536`, `web/` built, `jobs restart api`. `/api/v1/sources` now carries `total` (43 sources, about 182,800 series) and the first page shows the visitor's part of it.
+- Deleted on sentinel with the owner's yes, after checking that no build process of the old site was running: `data\dashboard\series_store` (13.6 GB, 181 files), `profiles`, `heatmaps`, `filecache.pkl` (149 MB), `inventory.json`, `history.jsonl`. Left in `data\dashboard`: `tls`, `tls-staging`, `acme`, `tiles`, `progress_samples.json`.
+- Found by a read-only check: 13 sources of the database have files the loader never took, because no backfill was run for them (`source.meta.loader.backfilled` is empty): `eea_aq` 274 files, `energy_charts` 423, `jao` 385, `gie` 114, `nib_buoy` 111, `sunseed` 13, `atena` 2, `calendar` 2, `elektro_ljubljana` 2, `ecmwf_opendata` 1,436, and in part `entsoe` (570 of 615), `eles` (4 of 17). About 700 MB of Parquet in all. Their series are in the registry and show no values. Not loaded yet.
+
 ## 2026-12-20: The web application is the site; the old pages are removed (D-050)
 
 - `soca_fm.dashboard` serves `web/dist` at `/` on ports 443 and 80. Kept: redirect to HTTPS, certificate renewal, `/api/v1` passed on to the API, `/tiles/`, `/api/jobs` and `/api/alerts` in their public form (atena and the supervisor ask them).
