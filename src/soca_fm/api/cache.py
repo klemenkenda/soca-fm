@@ -1,0 +1,237 @@
+"""Answers kept for a while: the serialised, compressed body and its ETag (plan 08 steps 8 and 9).
+
+    return cache.respond(request, access, ttl=15, live=True, build=lambda: (payload, source_ids))
+
+The key is the path, the query in a fixed order, what the caller may see (``access.cache_key``) and
+whatever the handler adds (the language, the body of a POST). Callers who may see the same data
+share an entry; nobody is ever given an entry made for somebody who may see more.
+
+The cache lives in one worker process. A ``live`` entry (the latest values, a range without an end)
+is dropped when the loader says that new values of one of its sources are in (``NOTIFY obs_loaded``);
+without that message it simply runs out after its time.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import datetime as dt
+import decimal
+import gzip
+import hashlib
+import logging
+import math
+import threading
+import time
+from collections import OrderedDict
+from collections.abc import Callable, Hashable, Iterable
+from typing import Any
+
+import orjson
+import psycopg
+from starlette.requests import Request
+from starlette.responses import Response
+
+log = logging.getLogger(__name__)
+
+JSON = "application/json"
+VARY = "Accept-Encoding, Accept-Language, Authorization, Cookie"
+COMPRESS_FROM = 1024  # bytes; smaller bodies are not worth it
+MAX_BYTES = 256 * 1024 * 1024
+MAX_ENTRIES = 5000
+CHANNEL = "obs_loaded"
+
+# time-to-live per kind of answer, in seconds
+TTL_LATEST = 15
+TTL_ALERTS = 10
+TTL_LIST = 300
+TTL_DATA_OPEN = 30
+TTL_DATA_PAST = 3600
+
+_OPTIONS = orjson.OPT_SERIALIZE_NUMPY | orjson.OPT_UTC_Z | orjson.OPT_NAIVE_UTC | orjson.OPT_NON_STR_KEYS
+
+
+def _default(value: Any) -> Any:
+    if isinstance(value, decimal.Decimal):
+        return float(value)
+    if isinstance(value, dt.timedelta):
+        return value.total_seconds()
+    if isinstance(value, (set, frozenset)):
+        return sorted(value)
+    raise TypeError(type(value).__name__)
+
+
+def dumps(payload: Any) -> bytes:
+    """JSON as the API writes it: times in UTC with Z, NaN as null, numpy arrays as lists."""
+    return orjson.dumps(payload, default=_default, option=_OPTIONS)
+
+
+@dataclasses.dataclass(frozen=True)
+class Entry:
+    body: bytes  # gzip when ``compressed``
+    compressed: bool
+    etag: str
+    expires: float  # time.monotonic()
+    live: bool
+    sources: frozenset[int]
+    media_type: str = JSON
+
+    def plain(self) -> bytes:
+        return gzip.decompress(self.body) if self.compressed else self.body
+
+
+def entry(body: bytes, ttl: float, *, live: bool = False, sources: Iterable[int] = (), media_type: str = JSON) -> Entry:
+    etag = 'W/"' + hashlib.blake2b(body, digest_size=12).hexdigest() + '"'
+    compressed = len(body) >= COMPRESS_FROM
+    return Entry(
+        gzip.compress(body, 4) if compressed else body,
+        compressed,
+        etag,
+        time.monotonic() + ttl,
+        live,
+        frozenset(sources),
+        media_type,
+    )
+
+
+class Cache:
+    def __init__(self, max_bytes: int = MAX_BYTES, max_entries: int = MAX_ENTRIES) -> None:
+        self.max_bytes, self.max_entries = max_bytes, max_entries
+        self._entries: OrderedDict[Hashable, Entry] = OrderedDict()
+        self._bytes = 0
+        self._lock = threading.Lock()
+        self.hits = self.misses = 0
+
+    def __len__(self) -> int:
+        return len(self._entries)
+
+    def get(self, key: Hashable) -> Entry | None:
+        with self._lock:
+            found = self._entries.get(key)
+            if found is not None and found.expires <= time.monotonic():
+                self._drop(key)
+                found = None
+            if found is None:
+                self.misses += 1
+            else:
+                self.hits += 1
+            return found
+
+    def put(self, key: Hashable, value: Entry) -> None:
+        if len(value.body) > self.max_bytes // 8:  # one answer must not push everything else out
+            return
+        with self._lock:
+            self._drop(key)
+            self._entries[key] = value
+            self._bytes += len(value.body)
+            if len(self._entries) > self.max_entries or self._bytes > self.max_bytes:
+                now = time.monotonic()
+                for k in [k for k, v in self._entries.items() if v.expires <= now]:
+                    self._drop(k)
+            while len(self._entries) > self.max_entries or self._bytes > self.max_bytes:
+                self._drop(next(iter(self._entries)))  # the oldest
+
+    def _drop(self, key: Hashable) -> None:
+        gone = self._entries.pop(key, None)
+        if gone is not None:
+            self._bytes -= len(gone.body)
+
+    def invalidate(self, source_id: int | None = None) -> int:
+        """Drop the live entries made from this source (None: all live entries). Returns how many."""
+        with self._lock:
+            stale = [k for k, v in self._entries.items() if v.live and (source_id is None or source_id in v.sources)]
+            for k in stale:
+                self._drop(k)
+            return len(stale)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._entries.clear()
+            self._bytes = 0
+
+
+def key_of(request: Request, access: Any, *extra: Hashable) -> Hashable:
+    return (request.url.path, tuple(sorted(request.query_params.multi_items())), access.cache_key, *extra)
+
+
+def _matches(header: str | None, etag: str) -> bool:
+    if not header:
+        return False
+    wanted = {t.strip().removeprefix("W/") for t in header.split(",")}
+    return "*" in wanted or etag.removeprefix("W/") in wanted
+
+
+def send(request: Request, access: Any, found: Entry, state: str) -> Response:
+    """The response for an entry: 304 when the caller has it, compressed when the caller takes that."""
+    left = max(0, math.ceil(found.expires - time.monotonic()))
+    headers = {
+        "ETag": found.etag,
+        "Cache-Control": f"{'public' if access.is_anonymous else 'private'}, max-age={left}",
+        "Vary": VARY,
+        "X-Cache": state,
+    }
+    if _matches(request.headers.get("if-none-match"), found.etag):
+        return Response(status_code=304, headers=headers)
+    if found.compressed and "gzip" in request.headers.get("accept-encoding", "").lower():
+        headers["Content-Encoding"] = "gzip"
+        return Response(found.body, headers=headers, media_type=found.media_type)
+    return Response(found.plain(), headers=headers, media_type=found.media_type)
+
+
+def respond(
+    request: Request,
+    access: Any,
+    *,
+    ttl: float,
+    build: Callable[[], tuple[Any, Iterable[int]]],
+    live: bool = False,
+    extra: tuple[Hashable, ...] = (),
+    media_type: str = JSON,
+) -> Response:
+    """The cached answer, or the one ``build`` makes now. ``build`` gives the payload and the ids of
+    the sources it was made from; it is not called on a hit, so a hit needs no database."""
+    cache: Cache = request.app.state.cache
+    key = key_of(request, access, *extra)
+    found = cache.get(key)
+    if found is not None:
+        return send(request, access, found, "hit")
+    payload, sources = build()
+    made = entry(dumps(payload), ttl, live=live, sources=sources, media_type=media_type)
+    cache.put(key, made)
+    return send(request, access, made, "miss")
+
+
+# ------------------------------------------------------------------ the loader's message
+class Listener(threading.Thread):
+    """Waits for ``NOTIFY obs_loaded, '<source name>'`` and drops that source's live entries.
+
+    Its own connection, outside the pool. When the database is away it tries again every few
+    seconds; nothing depends on it, an entry that is not dropped still runs out.
+    """
+
+    def __init__(self, cache: Cache, url: str, retry_s: float = 5.0) -> None:
+        super().__init__(name="api-cache-listener", daemon=True)
+        self.cache, self.url, self.retry_s = cache, url, retry_s
+        self.ready = threading.Event()  # set while it listens
+        self._halt = threading.Event()
+
+    def stop(self) -> None:
+        self._halt.set()
+
+    def run(self) -> None:
+        while not self._halt.is_set():
+            try:
+                with psycopg.connect(self.url, autocommit=True, connect_timeout=10) as conn:
+                    ids = {name: int(i) for i, name in conn.execute("SELECT source_id, name FROM source")}
+                    conn.execute(f"LISTEN {CHANNEL}")
+                    self.cache.invalidate()  # whatever was said while nobody listened
+                    self.ready.set()
+                    while not self._halt.is_set():
+                        for note in conn.notifies(timeout=1.0):
+                            if note.payload not in ids:  # a source registered since: read them again
+                                ids = {name: int(i) for i, name in conn.execute("SELECT source_id, name FROM source")}
+                            self.cache.invalidate(ids.get(note.payload))
+            except psycopg.Error as exc:
+                log.warning("cache listener: %s; trying again in %.0f s", type(exc).__name__, self.retry_s)
+            finally:
+                self.ready.clear()
+            self._halt.wait(self.retry_s)

@@ -1,0 +1,137 @@
+"""Things with identity and place: stations, rivers, municipalities, plants; and how they relate."""
+
+from __future__ import annotations
+
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, Depends, Query, Request
+from starlette.responses import Response
+
+from soca_fm.store.queries import registry
+
+from .. import cache, models, shape
+from ..deps import Caller, Database, Page, box, credits, get_page
+from ..errors import Problem, not_found
+from ..models.common import ERRORS, NOT_FOUND
+
+router = APIRouter(tags=["entities"], responses=ERRORS)
+
+JSON_MAX = 1000  # entities in one page of JSON
+GEOJSON_MAX = 5000  # features in one answer; beyond that the tiles are the way
+
+
+def _page(
+    limit: Annotated[
+        int, Query(ge=1, le=GEOJSON_MAX, description="Items per page: up to 1000, as GeoJSON up to 5000.")
+    ] = 100,
+    cursor: Annotated[str | None, Query(description="`next` of the page before; leave out for the first.")] = None,
+) -> Page:
+    return Page(limit, get_page(1, cursor).after)
+
+
+@router.get(
+    "/entities",
+    response_model=models.EntityPage,
+    summary="Entities by type, place and name",
+    responses={200: {"content": {"application/geo+json": {"schema": models.FeatureCollection.model_json_schema()}}}},
+)
+def entities(
+    request: Request,
+    db: Database,
+    access: Caller,
+    page: Annotated[Page, Depends(_page)],
+    type: Annotated[str | None, Query(description="An entity type.", examples=["station"])] = None,
+    bbox: Annotated[
+        str | None, Query(description="`west,south,east,north` in degrees.", examples=["13.3,45.4,16.6,46.9"])
+    ] = None,
+    q: Annotated[str | None, Query(min_length=2, max_length=100, description="Part of the name.")] = None,
+    within: Annotated[int | None, Query(description="Id of an entity whose geometry they must touch.")] = None,
+    has_quantity: Annotated[str | None, Query(description="A quantity code: entities that measure it.")] = None,
+    format: Annotated[Literal["json", "geojson"], Query(description="`geojson`: a FeatureCollection.")] = "json",
+) -> Response:
+    """Entities in the order of their id. As GeoJSON each feature carries its full geometry; an answer
+    holds at most 5000 features and says `truncated` when there are more: draw those from the tiles."""
+    geo = format == "geojson"
+    if page.limit > JSON_MAX and not geo:
+        raise Problem(422, f"limit may exceed {JSON_MAX} only with format=geojson.")
+    area = box(bbox)
+
+    def build() -> tuple[Any, list[int]]:
+        rows = registry.entities(
+            db.conn,
+            access,
+            type=type,
+            bbox=area,
+            q=q,
+            within=within,
+            has_quantity=has_quantity,
+            after=page.after,
+            limit=page.limit + 1,
+            geometry=geo,
+        )
+        rows, following = page.cut(rows, "entity_id")
+        if not geo:
+            return {"items": rows, "next": following, "attribution": []}, []
+        return {
+            "type": "FeatureCollection",
+            "features": [shape.feature(r) for r in rows],
+            "next": following,
+            "truncated": following is not None and page.limit >= GEOJSON_MAX,
+            "attribution": [],
+        }, []
+
+    media_type = "application/geo+json" if geo else cache.JSON
+    return cache.respond(request, access, ttl=cache.TTL_LIST, build=build, media_type=media_type)
+
+
+@router.get(
+    "/entities/{entity_id}",
+    response_model=models.EntityDetail,
+    summary="One entity with its relations and series",
+    responses=NOT_FOUND,
+)
+def entity(entity_id: int, request: Request, db: Database, access: Caller) -> Response:
+    """The entity, its geometry, its providers' identifiers, the entities it relates to, and its
+    series, each with the latest value."""
+
+    def build() -> tuple[Any, set[int]]:
+        found = registry.entity(db.conn, access, entity_id)
+        if found is None:
+            raise not_found("entity")
+        rows = registry.series(db.conn, access, entity=entity_id, limit=500, latest=True)
+        sources = {r["source_id"] for r in rows}
+        found["geometry"] = shape.geometry(found["geometry"])
+        found["series"] = [shape.series(r, latest=True) for r in rows]
+        found["attribution"] = credits(request, db, sources)
+        return found, sources
+
+    return cache.respond(request, access, ttl=cache.TTL_LATEST, live=True, build=build)
+
+
+@router.get(
+    "/entities/{entity_id}/related",
+    response_model=models.Neighbourhood,
+    summary="The entities reached along relations",
+    responses=NOT_FOUND,
+)
+def related(
+    entity_id: int,
+    request: Request,
+    db: Database,
+    access: Caller,
+    type: Annotated[str | None, Query(description="Follow only this relation.", examples=["upstream_of"])] = None,
+    depth: Annotated[int, Query(ge=1, le=5, description="Steps to follow.")] = 1,
+    direction: Annotated[
+        Literal["out", "in"], Query(description="`out`: along the relations; `in`: against them.")
+    ] = "out",
+) -> Response:
+    """The neighbourhood of an entity in the graph of relations: the entities at most `depth` steps
+    away (`nodes`, the entity itself at depth 0) and the relations among them (`edges`)."""
+
+    def build() -> tuple[Any, list[int]]:
+        found = registry.related(db.conn, access, entity_id, type=type, depth=depth, inward=direction == "in")
+        if found is None:
+            raise not_found("entity")
+        return {**found, "truncated": len(found["nodes"]) >= registry.RELATED_MAX}, []
+
+    return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)

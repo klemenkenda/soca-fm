@@ -4,6 +4,8 @@
 
 **Suggested model:** Sonnet for the endpoints, models and tests (regular, well-specified work). Opus for step D (moving the old pages onto the API without breaking them) and for the caching layer. Authentication is specified in plan 17 and should be implemented or at least reviewed by Opus.
 
+**State, 2026-12-20:** steps A, B, C and E are written for the registry and the values (`health`, `ready`, `sources`, `quantities`, `entities`, `series`, `series/data`, `data/query`, `latest`), with tests against a small twin. Not deployed and not measured on sentinel: the live database has no registry and no observations yet, and nothing listens in front of the API. Open: the service entry of step 2 (goes in with the deployment), step D, step F, and the endpoints of plans 10 to 15 and 17. Where the code differs from the steps below is said in `docs/DECISIONS.md` D-034.
+
 ## Goal
 
 Everything a page, a dashboard, a model or another institution's system needs is served by `/api/v1/…` from the store, with an OpenAPI document, stable identifiers, access control and predictable speed. The old `dashboard/server.py` shrinks to nothing.
@@ -103,10 +105,10 @@ Everything a page, a dashboard, a model or another institution's system needs is
 
 - [ ] Latency on sentinel from localhost, warm and cold alike: `latest` (whole country, one quantity) < 100 ms; `entities/{id}` < 100 ms; `series/{id}/data` for 7 days < 100 ms and for 30 years (auto resolution) < 500 ms; `alerts?state=open` < 50 ms.
 - [ ] No endpoint's latency depends on whether a file was just written (run the latency script during a NAP poll).
-- [ ] A request with a role that may not see `internal` data gets no `sunseed` series in any list, and 404 (not 403) for its ids.
+- [ ] A request with a role that may not see `internal` data gets no `sunseed` series in any list, and 404 (not 403) for its ids. *Holds in the tests on the small twin (anonymous against a caller with a grant); to be repeated on sentinel with real accounts once plan 17 is in.*
 - [ ] `schemathesis` or an equivalent fuzz run against the OpenAPI document finds no 500.
 - [ ] The four old pages work with `useV1` on; side-by-side screenshots in the pull request.
-- [ ] `docs/openapi.json` check runs in CI.
+- [x] `docs/openapi.json` check runs in CI (`tests/test_api.py`, in both jobs).
 
 ## Pitfalls
 

@@ -1,0 +1,80 @@
+"""Values: the latest per entity, the values of a series over time."""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from .common import Credit, Model
+
+Resolution = Literal["auto", "raw", "1h", "1d"]
+Used = Literal["raw", "1h", "1d"]
+
+
+class LatestItem(Model):
+    entity_id: int
+    name: str
+    type: str
+    lon: float | None = None
+    lat: float | None = None
+    series_id: int
+    ts: dt.datetime
+    value: float | None = Field(None, description="Null when the value is flagged as invalid.")
+    unit: str | None = None
+    official: bool
+    age_s: float = Field(description="Seconds between the value's time and the making of this answer.")
+    alert_level: Literal["info", "warning", "alarm"] | None = Field(
+        None, description="The highest level of the alerts open on the series."
+    )
+
+
+class LatestPage(Model):
+    quantity: str
+    items: list[LatestItem]
+    truncated: bool = Field(False, description="More entities than one answer carries: narrow the bbox.")
+    attribution: list[Credit] = []
+
+
+class Columns(Model):
+    ts: list[dt.datetime] = Field(description="Times in UTC; with a resolution the start of each bucket.")
+    value: list[float | None] = Field(description="The values; with a resolution the mean of each bucket.")
+    min: list[float | None] | None = Field(None, description="With a resolution only.")
+    max: list[float | None] | None = Field(None, description="With a resolution only.")
+
+
+class SeriesData(Columns):
+    """Columns, not rows: `ts[i]` goes with `value[i]`."""
+
+    series_id: int
+    unit: str | None = None
+    start: dt.datetime = Field(description="Inclusive.")
+    end: dt.datetime = Field(description="Exclusive.")
+    resolution: Used = Field(description="What was used: the values as stored, or buckets of an hour or a day.")
+    attribution: list[Credit] = []
+
+
+class DataSeries(Columns):
+    series_id: int
+    unit: str | None = None
+
+
+class QueryData(Model):
+    start: dt.datetime
+    end: dt.datetime
+    resolution: Used
+    series: list[DataSeries]
+    attribution: list[Credit] = []
+
+
+class DataQuery(BaseModel):
+    """Several series over one range, in one call."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    series: list[int] = Field(min_length=1, max_length=50, description="Series ids.", examples=[[412, 413]])
+    start: dt.datetime | None = Field(None, description="Inclusive. Default: seven days before `end`.")
+    end: dt.datetime | None = Field(None, description="Exclusive. Default: now.")
+    resolution: Resolution = "auto"
+    max_points: int = Field(2000, ge=10, le=100_000, description="Per series, for `auto`.")

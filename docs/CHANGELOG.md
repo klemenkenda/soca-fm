@@ -4,6 +4,23 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 08, the API (code only; nothing runs on the machines yet)
+
+Nothing was deployed and nothing on sentinel or atena was touched.
+
+### To deploy (later, with step D of plan 08; needs the deployments of plans 05 and 06 first)
+
+1. On sentinel install the extra into the live `.venv`: `uv pip install --python .venv\Scripts\python.exe -e ".[api]"`.
+2. Add the service `api` to `jobs/services.py` (`soca_fm.api --port 8001`, a loop) and put Caddy in front. Until then nothing starts the API.
+
+### In the repository
+
+- `src/soca_fm/api/`: the FastAPI application under `/api/v1`: `python -m soca_fm.api --port 8001`, and `python -m soca_fm.api openapi --write` for `docs/openapi.json`.
+- `src/soca_fm/store/queries/`: `registry.py`, `latest.py`, `access.py`; `system.py` gained the loader's state and the credits of sources.
+- `docs/API.md` (conventions and examples), `docs/openapi.json` (generated; a test keeps it current).
+- `tests/test_api.py` and `tests/fixtures/twin_small.sql`: 3 sources, 10 entities, 30 series, 2 days of invented data.
+- `pyproject.toml`: the extra `api` (`fastapi`, `uvicorn`, `orjson`, `python-multipart`, `httpx` for the tests). CI installs it and runs the API tests in the `database` job.
+- Decisions: `docs/DECISIONS.md` D-034.
 ## 2026-12-20: Plan 07, the lake (code only; nothing is built on the live machine yet)
 
 Nothing was deployed: the live checkout on sentinel was fetched into, not switched or pulled; the database `twin` and `data\` were not written to.

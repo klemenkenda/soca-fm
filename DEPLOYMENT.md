@@ -282,6 +282,21 @@ The large research sources (`copernicus_cds`, `open_meteo`, `cmems`, `published`
 - **Settings** (`configs\secrets.env`, all optional): `SOCA_FM_LAKE_DIR`, `SOCA_FM_LAKE_TEMP`, `SOCA_FM_LAKE_MEMORY`, `SOCA_FM_LAKE_READ_MEMORY`, `SOCA_FM_LAKE_THREADS`.
 - The lake is not in the backup: it is built from `data\raw`, which is.
 
+### 3.10 API
+
+The HTTP interface `/api/v1` (plan 08, D-034; `docs/API.md` for callers). **Not running anywhere yet**: it needs the registry and the observations in the database (plans 05 and 06 deployed) and Caddy in front, and it has no service entry until then.
+
+| To | Run |
+|---|---|
+| Install what it needs | `uv pip install --python .venv\Scripts\python.exe -e ".[api,db,lake]"` |
+| Serve on this machine only | `python -m soca_fm.api --port 8001` (two worker processes; `--workers 1` for one) |
+| See that it is up, and how far behind the loader is | `curl http://127.0.0.1:8001/api/v1/health`, `.../api/v1/ready` |
+| Read the reference | `http://127.0.0.1:8001/api/v1/docs` |
+| Regenerate the committed OpenAPI document after a change | `python -m soca_fm.api openapi --write` |
+
+- It reads `SOCA_FM_DATABASE_URL` (the application role) and nothing else. It listens on `127.0.0.1`; it is not meant to face the network without Caddy, which adds TLS and says whose request it is (`X-Forwarded-For` is believed from `127.0.0.1` only).
+- Each worker keeps its own cache of answers (at most 256 MB) and its own count of requests per caller, and holds one extra database connection that listens for the loader's `obs_loaded`.
+- One log line per request: method, path template, status, milliseconds, user, bytes. A request of more than a second is a warning.
 ## 4. atena
 
 Ubuntu 20.04, 16 cores, 125 GB RAM, no NVIDIA driver, clock in UTC. We have no root there, and the system's Python is 3.8. The collector therefore runs on its own **Python 3.12** in `~/soca-fm/.venv312`, installed by `uv` in the user's home (`~/.local/bin/uv`); the same version as on sentinel. `.venv` (Python 3.8) is the old environment, used only if `.venv312` is missing.
