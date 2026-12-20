@@ -52,6 +52,10 @@ Nothing was read or changed on sentinel or atena.
 - `orjson` has four open advisories with no fixed release, two of them in the function that wrote every answer (D-037). The API now writes JSON with the standard library; `orjson` is removed from the extra `api`.
 - Nothing ran with it: the API is not started on any machine and the extra is not installed on sentinel. **When the extra is installed there, do not install orjson.**
 
+## 2026-12-20: Plan 10, events read a second time on sentinel (about 18:30 to 18:40)
+
+- With the owner's approval, one kind after another, smallest first: `python -m soca_fm.events backfill --kind … --again` for outages, earthquakes, accidents, interventions and lightning. Before and after each a fingerprint of the kind's rows without `last_seen` (reading only): identical every time, 0 new and 0 changed rows, no failed file. `road` was not read again.
+
 ## 2026-12-20: Plan 10, the history of events read on sentinel (16:55 to 17:02)
 
 - `python -m soca_fm.events backfill --kind …` for earthquakes, accidents, interventions, lightning, outages and road, one after another, on the code of d9946b8. 743 files, none failed, `outbox\failed` empty. 1,843,550 events in `event` (1.1 GB with indexes); the numbers per kind and the acceptance checks are in `plan/10-events.md`.
