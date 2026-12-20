@@ -1,0 +1,12 @@
+{
+  "commands": [
+    "gee --products mod13q1,mod11a1,mcd15a3h,mod16a2,mod17a2h,mod10a1",
+    "gee --products s5p_no2,s5p_co,s1,s5p_o3,s5p_aer,s5p_so2,s5p_hcho"
+  ],
+  "legacy": [
+    [
+      "^(mod10a1_20261119|mod11a1_20261119|s1_20261122|s5p_aer_20261128|s5p_co_20261122|s5p_hcho_20261127|s5p_no2_20261122|s5p_o3_20261202)_20261217$",
+      "the running chunk as the older code named it (last day of that run in the name); replaced by <product>_<first> at the next run"
+    ]
+  ]
+}
