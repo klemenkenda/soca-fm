@@ -44,14 +44,15 @@ import threading
 import time
 from pathlib import Path
 from typing import Iterable, Iterator
-from urllib.parse import parse_qsl, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, urlsplit
 
 import pandas as pd
 import requests
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
 
 from .. import config
+from . import http as _http
+from .http import (USER_AGENT, FetchError, fetch, get_session, is_secret_name,  # noqa: F401  (re-exported)
+                   redact_obj, redact_url)
 
 # The names below are imported all over the package (and replaced in tests): they stay, the
 # values come from the settings (soca_fm.config).
@@ -62,7 +63,6 @@ CACHE_DIR = DATA_DIR / "_cache"
 PROVENANCE_DIR = DATA_DIR / "provenance"
 SECRETS_FILE = config.SECRETS_FILE
 
-USER_AGENT = "soca-fm-ingest/0.1 (research time-series downloader)"
 
 log = logging.getLogger("soca_fm.ingest")
 
@@ -98,24 +98,7 @@ def get_secret(name: str, required: bool = True) -> str | None:
 # --------------------------------------------------------------------------- #
 # HTTP
 # --------------------------------------------------------------------------- #
-def get_session(retries: int = 5, backoff: float = 1.5, retry_429: bool = True) -> requests.Session:
-    """requests.Session with retry/backoff on transient errors (and 429 unless
-    ``retry_429=False``, for APIs whose 429 means a long quota window)."""
-    s = requests.Session()
-    retry = Retry(
-        total=retries,
-        backoff_factor=backoff,
-        status_forcelist=((429,) if retry_429 else ()) + (500, 502, 503, 504),
-        respect_retry_after_header=retry_429,  # else urllib3 silently sleeps on 429 Retry-After
-        allowed_methods=frozenset({"GET", "POST", "HEAD"}),
-        raise_on_status=False,  # return the final response; callers check status
-    )
-    adapter = HTTPAdapter(max_retries=retry, pool_maxsize=16)
-    s.mount("http://", adapter)
-    s.mount("https://", adapter)
-    s.headers["User-Agent"] = USER_AGENT
-    s.hooks["response"].append(_provenance_hook)
-    return s
+# get_session, fetch and the redaction of credentials live in http.py; the names stay importable from here.
 
 
 # --------------------------------------------------------------------------- #
@@ -190,9 +173,6 @@ def cached_download(url: str, name: str, session: requests.Session | None = None
 # --------------------------------------------------------------------------- #
 # Provenance (D-021): one retrieval record per written file
 # --------------------------------------------------------------------------- #
-# Query parameters, form fields and JSON keys whose values are never recorded.
-_SECRET_NAME = re.compile(r"(?i)(token|secret|passw|pwd|key|sig|credential|auth|session|cookie|"
-                          r"client_id|user|email)")
 # Request bodies to these paths carry credentials (OAuth token endpoints, logins): never recorded.
 _NO_BODY_PATH = re.compile(r"(?i)(token|oauth|openid|login|auth)")
 _MAX_REQUESTS_KEPT = 50      # distinct requests listed per record (the total is counted)
@@ -204,30 +184,6 @@ _code_version: dict | None = None
 
 def utcnow_iso() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
-
-
-def redact_url(url: str) -> str:
-    """URL without credentials: drops ``user:pass@`` and the values of secret-looking
-    query parameters (``securityToken``, ``apikey``, ``X-Amz-Signature``, SAS ``sig``…).
-    The rest of the query string is kept byte for byte."""
-    try:
-        p = urlsplit(url)
-    except ValueError:
-        return url
-    netloc = p.netloc.rsplit("@", 1)[-1]
-    query = "&".join(
-        (part.split("=", 1)[0] + "=REDACTED") if "=" in part and _SECRET_NAME.search(part.split("=", 1)[0])
-        else part for part in p.query.split("&")) if p.query else ""
-    return urlunsplit((p.scheme, netloc, p.path, query, ""))
-
-
-def redact_obj(obj):
-    """Copy of a JSON-like object with secret-looking keys' values replaced."""
-    if isinstance(obj, dict):
-        return {k: ("REDACTED" if _SECRET_NAME.search(str(k)) else redact_obj(v)) for k, v in obj.items()}
-    if isinstance(obj, (list, tuple)):
-        return [redact_obj(v) for v in obj]
-    return obj
 
 
 def _request_body(req) -> object | None:
@@ -271,6 +227,10 @@ def _provenance_hook(r, *args, **kwargs):
     except Exception:  # provenance must never break a download
         pass
     return r
+
+
+if _provenance_hook not in _http.RESPONSE_HOOKS:
+    _http.RESPONSE_HOOKS.append(_provenance_hook)
 
 
 def _push_request(entry: dict) -> None:
@@ -588,12 +548,14 @@ class _FileLock:
         return False
 
 
-def write_series_meta(source: str, records: Iterable[dict]) -> Path:
-    """Merge series metadata into raw/<source>/series.jsonl (keyed by series_id).
+def write_series_meta(source: str, records: Iterable) -> Path:
+    """Merge series metadata (``meta.SeriesMeta`` or dicts) into raw/<source>/series.jsonl (keyed by series_id).
 
     The file is written only if the merge changes it (pollers call this at every poll, and readers
     rebuild their indexes when it changes), through a temporary file, so a reader never sees half
     of it; a lock file keeps two processes of one source from losing each other's records."""
+    from .meta import to_records      # SeriesMeta or dicts; validated there (plan 09)
+    records = to_records(source, records)
     path = source_dir(source) / "series.jsonl"
     with _FileLock(path.with_name("series.jsonl.lock")):
         existing: dict[str, dict] = {}

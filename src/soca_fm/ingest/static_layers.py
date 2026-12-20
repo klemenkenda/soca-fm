@@ -16,6 +16,7 @@ from __future__ import annotations
 import logging
 
 from .common import get_session, record_retrieval, source_dir
+from .contract import Alias, Connector, Options, Product
 
 NAME = "static"
 DOMAIN = "static"
@@ -61,29 +62,54 @@ LAYERS = {
 log = logging.getLogger(__name__)
 
 
-def add_arguments(p):
-    p.add_argument("--layers", default=",".join(LAYERS))
-    p.add_argument("--force", action="store_true")
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    # whole files of other formats, not tidy tables: no chunks, a file on disk is not fetched again
+    products=[Product("layers", mode="backfill", chunked=False)],
+    aliases=[Alias("--layers", to="only")],         # comma-separated layer names
+)
 
 
-def run(args):
+def run(product: str, opts: Options) -> list[str]:
+    """Download the files of the layers that are not on disk. Returns ``<layer>/<file>`` of those
+    written (in a dry run: of those that would be)."""
+    layers = opts.items(LAYERS)
+    unknown = [x for x in layers if x not in LAYERS]
+    if unknown:
+        raise SystemExit(f"static: unknown layer {unknown[0]!r} (known: {', '.join(LAYERS)})")
     sess = get_session()
-    for layer in args.layers.split(","):
+    written: list[str] = []
+    failed = 0
+    for layer in layers:
         d = source_dir(NAME) / "files" / layer
-        d.mkdir(parents=True, exist_ok=True)
         for url in LAYERS[layer]:
             target = d / url.rsplit("/", 1)[-1]
-            if target.exists() and not args.force:
+            if target.exists() and not opts.force:
                 continue
+            if opts.dry_run:
+                written.append(f"{layer}/{target.name}")
+                continue
+            d.mkdir(parents=True, exist_ok=True)
             log.info("%s ← %s", target.name, url)
-            with sess.get(url, stream=True, timeout=600) as r:
-                if r.status_code == 404:
-                    log.warning("404 (tile over sea / missing): %s", url)
-                    continue
-                r.raise_for_status()
-                tmp = target.with_name(target.name + ".part")
-                with tmp.open("wb") as f:
-                    for chunk in r.iter_content(1 << 20):
-                        f.write(chunk)
-                tmp.replace(target)
-                record_retrieval(NAME, target, chunk=f"files/{layer}/{target.name}")
+            try:
+                with sess.get(url, stream=True, timeout=600) as r:
+                    if r.status_code == 404:
+                        log.warning("404 (tile over sea / missing): %s", url)
+                        continue
+                    r.raise_for_status()
+                    tmp = target.with_name(target.name + ".part")
+                    with tmp.open("wb") as f:
+                        for chunk in r.iter_content(1 << 20):
+                            f.write(chunk)
+                    tmp.replace(target)
+                    record_retrieval(NAME, target, chunk=f"files/{layer}/{target.name}")
+            except Exception as e:      # one file must not end the others; the error is counted
+                failed += 1
+                log.error("[%s] %s failed: %s: %s", NAME, target.name, type(e).__name__, e)
+                continue
+            written.append(f"{layer}/{target.name}")
+    if failed and not written:
+        raise RuntimeError(f"[{NAME}] {failed} file(s) failed and nothing was written")
+    if failed:
+        log.warning("[%s] %d file(s) failed, %d written", NAME, failed, len(written))
+    return written

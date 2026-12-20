@@ -24,13 +24,17 @@ from __future__ import annotations
 import datetime as dt
 import io
 import logging
+import time
 import zipfile
 
 import pandas as pd
 
-from .common import (current_end, chunk_dates, already_done, get_secret, note_request, parse_date, record_retrieval, save_frame,
-                     source_dir, write_series_meta, yesterday)
-from .geo import SI_BBOX, resolve_points
+from .chunks import SAVED, Chunk, run_chunks
+from .common import (chunk_dates, get_secret, note_request, out_path, parse_date, record_retrieval, source_dir,
+                     write_series_meta)
+from .contract import Alias, Connector, Opt, Options, Product
+from .geo import SI_BBOX, TOWNS, resolve_points
+from .meta import SeriesMeta, period
 
 NAME = "copernicus_cds"
 DOMAIN = "nwp"
@@ -116,6 +120,20 @@ PRODUCTS = {
     "cams_eu_reanalysis": ("ADS", "cams-europe-air-quality-reanalyses", "month", "2013-01-01"),
 }
 log = logging.getLogger(__name__)
+
+# the NUTS3 statistical regions of Slovenia: the names of the point files need only these, not the
+# boundaries that geo.region_centroids() reads (and may have to download)
+REGION_IDS = ("SI031", "SI032", "SI033", "SI034", "SI035", "SI036", "SI037", "SI038",
+              "SI041", "SI042", "SI043", "SI044")
+POINT_REFRESH = dt.timedelta(days=30)      # a point series reaching "now" is asked again after a month
+LAG = dt.timedelta(days=8)                 # the newest day asked for: ERA5 and CAMS lag behind
+
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[Product(p, mode="import" if p == "cams_eu_reanalysis" else "backfill") for p in PRODUCTS],
+    options=[Opt("--points", default="towns,regions", help="point products: towns|regions|grid:0.25|all")],
+    aliases=[Alias("--product", to="product")],
+)
 
 
 def _month_bounds(year: int, month: int) -> tuple[dt.date, dt.date]:
@@ -218,83 +236,109 @@ def client(store: str):
     return cdsapi.Client(url=URLS[store], key=get_secret("CDSAPI_KEY"), quiet=True, progress=False)
 
 
-def add_arguments(p):
-    p.add_argument("--product", required=True, choices=list(PRODUCTS))
-    p.add_argument("--points", default="towns,regions", help="point products: towns|regions|grid:0.25|all")
-    p.add_argument("--start", default=None)
-    p.add_argument("--end", default=None)
-    p.add_argument("--force", action="store_true")
+def _point_ids(spec: str) -> list[str]:
+    """Ids of the points of ``--points``, without the network for the usual sets."""
+    ids: list[str] = []
+    for part in (x.strip() for x in spec.split(",")):
+        if part == "towns":
+            ids += [t.id for t in TOWNS]
+        elif part == "regions":
+            ids += REGION_IDS
+        else:
+            ids += [p.id for p in resolve_points(part)]
+    return list(dict.fromkeys(ids))
 
 
-def run(args):
-    store, dataset, mode, dstart = PRODUCTS[args.product]
-    start = parse_date(args.start or dstart)
-    end = parse_date(args.end, yesterday() - dt.timedelta(days=7))
-    if mode == "point" and not args.end:
-        end = current_end(NAME, f"{args.product}_", end)
-    c = client(store)
-    fdir = source_dir(NAME) / "files" / args.product
-    fdir.mkdir(parents=True, exist_ok=True)
+def _ext(product: str) -> str:
+    return "zip" if product.startswith("cams_eu") else "nc"
 
+
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """Point products: one file per point, the whole series. With ``--end`` it is named by both dates
+    (``era5_ts_ljubljana_19400101_20261210``, closed). Without, it reaches the latest day available and
+    is open: named by its start alone, replacing the files that earlier runs wrote with an end date.
+    Gridded products: one file per day-block / year / month under files/<product>/."""
+    store, dataset, mode, dstart = PRODUCTS[product]
+    start = opts.start or parse_date(dstart)
+    end = opts.end or opts.today - LAG
     if mode == "point":
-        for pt in resolve_points(args.points):
-            name = f"{args.product}_{pt.id}_{start:%Y%m%d}_{end:%Y%m%d}"
-            if already_done(NAME, name) and not args.force:
-                continue
-            target = fdir / f"{name}.download"
-            req = request_for(args.product, start, end, point=pt)
-            note_request({"api": "cdsapi", "service": store, "url": URLS[store], "dataset": dataset, "request": req})
-            c.retrieve(dataset, req, str(target))
-            df = parse_point_csv(target.read_bytes(), args.product, pt)
-            save_frame(df, NAME, name)
-            if not df.empty:
-                write_series_meta(NAME, [
-                    {"series_id": sid, "domain": "meteo", "product": args.product, "dataset": dataset,
-                     "point_id": pt.id, "point_name": pt.name, "lat": pt.lat, "lon": pt.lon,
-                     "variable": sid.split(":")[-1], "freq": "1h", "covariate_type": "past"}
-                    for sid in df["series_id"].unique()])
-        return
-
-    ext = "zip" if args.product.startswith("cams_eu") else "nc"
+        if opts.end:
+            return [Chunk(f"{product}_{i}_{start:%Y%m%d}_{end:%Y%m%d}", start, end, False, i)
+                    for i in _point_ids(opts.points)]
+        return [Chunk(f"{product}_{i}_{start:%Y%m%d}", start, end, True, i,
+                      supersedes=(f"{product}_{i}_{start:%Y%m%d}_????????",)) for i in _point_ids(opts.points)]
     if mode == "days8":
-        jobs = [(f"{a:%Y%m%d}", dict(start=a, end=b)) for a, b in chunk_dates(start, end, 8)]
-    else:
-        periods = ([(y, None) for y in range(start.year, end.year + 1)] if mode == "year" else
-                   [(d.year, d.month) for d in pd.date_range(start.replace(day=1), end, freq="MS")])
-        jobs = [(f"{y}" + (f"{m:02d}" if m else ""), dict(start=start, end=end, year=y, month=m))
-                for y, m in periods]
-    for tag, kw in jobs:
-        target = fdir / f"{args.product}_{tag}.{ext}"
-        if target.exists() and not args.force:
-            continue
-        log.info("%s %s → %s", dataset, tag, target.name)
-        try:
-            req = request_for(args.product, **kw)
-            note_request({"api": "cdsapi", "service": store, "url": URLS[store], "dataset": dataset, "request": req})
-            c.retrieve(dataset, req, str(target))
-            record_retrieval(NAME, target, chunk=f"files/{args.product}/{target.name}", dataset=dataset)
-        except Exception as e:  # one bad period must not stop the archive; re-run resumes
-            log.error("%s %s: %s", dataset, tag, str(e).replace("\n", " ")[:300])
-
-
-def progress(args) -> tuple[int, int]:
-    """(chunks done, chunks planned) for a run with these arguments — read by the dashboard.
-    Mirrors the chunk naming of run(); touches only the local archive."""
-    from .common import already_done as _done
-    store, dataset, mode, dstart = PRODUCTS[args.product]
-    start = parse_date(args.start or dstart)
-    end = parse_date(args.end, yesterday() - dt.timedelta(days=7))
-    if mode == "point" and not args.end:
-        end = current_end(NAME, f"{args.product}_", end)
-    if mode == "point":
-        names = [f"{args.product}_{pt.id}_{start:%Y%m%d}_{end:%Y%m%d}" for pt in resolve_points(args.points)]
-        return sum(_done(NAME, n) for n in names), len(names)
-    if mode == "days8":
-        tags = [f"{a:%Y%m%d}" for a, b in chunk_dates(start, end, 8)]
+        jobs = [(f"{a:%Y%m%d}", a, b, dict(start=a, end=b)) for a, b in chunk_dates(start, end, 8)]
     elif mode == "year":
-        tags = [str(y) for y in range(start.year, end.year + 1)]
+        jobs = [(str(y), max(start, dt.date(y, 1, 1)), min(end, dt.date(y, 12, 31)),
+                 dict(start=start, end=end, year=y, month=None)) for y in range(start.year, end.year + 1)]
     else:
-        tags = [f"{d.year}{d.month:02d}" for d in pd.date_range(start.replace(day=1), end, freq="MS")]
-    ext = "zip" if args.product.startswith("cams_eu") else "nc"
-    fdir = source_dir(NAME) / "files" / args.product
-    return sum((fdir / f"{args.product}_{t}.{ext}").exists() for t in tags), len(tags)
+        jobs = []
+        for d in pd.date_range(start.replace(day=1), end, freq="MS"):
+            a, b = _month_bounds(d.year, d.month)
+            jobs.append((f"{d.year}{d.month:02d}", max(start, a), min(end, b),
+                         dict(start=start, end=end, year=d.year, month=d.month)))
+    return [Chunk(f"{product}_{tag}", a, b, False, kw) for tag, a, b, kw in jobs]
+
+
+def _adopted(c: Chunk) -> bool:
+    """An open point chunk whose file still has the older name (with an end date) and is not due again."""
+    for old in c.supersedes:
+        pattern = out_path(NAME, "x").name.replace("x", old, 1)
+        for f in source_dir(NAME).glob(pattern):
+            if time.time() - f.stat().st_mtime < POINT_REFRESH.total_seconds():
+                return True
+    return False
+
+
+def run(product: str, opts: Options) -> list[str]:
+    store, dataset, mode, _ = PRODUCTS[product]
+    fdir = source_dir(NAME) / "files" / product
+    ext = _ext(product)
+    chunks = plan(product, opts)
+    if not opts.force:
+        if mode == "point":
+            chunks = [c for c in chunks if not (c.open and _adopted(c))]
+        else:      # the files are the record: one on disk is not asked for again
+            chunks = [c for c in chunks if not (fdir / f"{c.name}.{ext}").exists()]
+    holder: dict = {}
+
+    def cds():
+        if "client" not in holder:
+            holder["client"] = client(store)
+        return holder["client"]
+
+    def points() -> dict:
+        if "points" not in holder:
+            holder["points"] = {p.id: p for p in resolve_points(opts.points)}
+        return holder["points"]
+
+    def fetch_one(c: Chunk):
+        fdir.mkdir(parents=True, exist_ok=True)
+        if mode == "point":
+            pt = points()[c.item]
+            target = fdir / f"{c.name}.download"
+            req = request_for(product, c.start, c.end, point=pt)
+            note_request({"api": "cdsapi", "service": store, "url": URLS[store], "dataset": dataset, "request": req})
+            cds().retrieve(dataset, req, str(target))
+            return parse_point_csv(target.read_bytes(), product, pt)
+        target = fdir / f"{c.name}.{ext}"
+        log.info("%s %s -> %s", dataset, c.name, target.name)
+        req = request_for(product, **c.item)
+        note_request({"api": "cdsapi", "service": store, "url": URLS[store], "dataset": dataset, "request": req})
+        cds().retrieve(dataset, req, str(target))
+        record_retrieval(NAME, target, chunk=f"files/{product}/{target.name}", dataset=dataset)
+        return SAVED
+
+    def after(c: Chunk, df):
+        if df is None or df.empty:
+            return
+        pt = points()[c.item]
+        write_series_meta(NAME, [SeriesMeta(
+            sid, domain="meteo", station_id=pt.id, station_name=pt.name, variable=sid.split(":")[-1],
+            period=period("1h"), time_source="feed", lat=pt.lat, lon=pt.lon,
+            aliases={"point_id": "station_id", "point_name": "station_name"},
+            extra={"product": product, "dataset": dataset, "freq": "1h", "covariate_type": "past"})
+            for sid in df["series_id"].unique()])
+
+    return run_chunks(NAME, chunks, fetch_one, opts, refresh_open_after=POINT_REFRESH, after=after)

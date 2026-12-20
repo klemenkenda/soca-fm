@@ -1,0 +1,4 @@
+{
+  "commands": [],
+  "skip": "one file (daily) that every run rebuilds from the archive of events kept beside it: not made of chunks, nothing to plan"
+}

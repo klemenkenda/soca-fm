@@ -20,13 +20,15 @@ Output: raw/calendar/calendar_daily.* with one row per (series_id, date):
 from __future__ import annotations
 
 import datetime as dt
-from zoneinfo import ZoneInfo
+import logging
 
 import pandas as pd
 
-import logging
-
-from .common import get_session, save_frame, save_raw, write_series_meta
+from . import timeutil
+from .chunks import Chunk, run_chunks
+from .common import get_session, save_raw, write_series_meta
+from .contract import Connector, Opt, Options, Product
+from .meta import SeriesMeta, period
 
 log = logging.getLogger(__name__)
 OPSI_HOLIDAYS = ("https://podatki.gov.si/dataset/ada88e06-14a2-49c4-8748-3311822e3585/resource/"
@@ -53,7 +55,17 @@ PROVENANCE = dict(
     checked="2026-12-19",
 )
 
-TZ = ZoneInfo("Europe/Ljubljana")
+START = dt.date(1990, 1, 1)
+# known-future: the files are built again at every run (a second run within the hour is not a new run)
+REFRESH_OPEN = dt.timedelta(hours=1)
+
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[Product("daily", mode="import")],
+    options=[Opt("--official", action="store_true", help="cross-check with the official OPSI list"),
+             Opt("--school", action="store_true", help="add school-holiday series (OpenHolidays, 2019→)")],
+    default=("daily",),
+)
 
 
 def easter(year: int) -> dt.date:
@@ -108,12 +120,14 @@ def build(start: dt.date, end: dt.date) -> pd.DataFrame:
     for y in range(start.year, end.year + 1):
         for d, _, wf in holidays(y):
             hol[d] = hol.get(d, False) or wf
+    # summer time in force at local noon (noon is never in the repeated or the skipped hour)
+    noon = days + pd.Timedelta(hours=12)
+    offset = noon - timeutil.utc_to_local(timeutil.local_to_utc(noon), tz="UTC")      # UTC naive
+    summer = list(offset == pd.Timedelta(hours=2))
     rows = []
-    for ts in days:
+    for ts, dst in zip(days, summer):
         d = ts.date()
         weekend = d.weekday() >= 5
-        noon = dt.datetime(d.year, d.month, d.day, 12, tzinfo=TZ)
-        dst = bool(noon.dst())
         e = easter(d.year)
         vals = {
             "public_holiday": d in hol,
@@ -175,38 +189,47 @@ def school_holidays(sess, start: dt.date, end: dt.date) -> pd.DataFrame:
                       for k, v in flags.items()])
 
 
-def add_arguments(p):
-    p.add_argument("--official", action="store_true", help="cross-check with the official OPSI list")
-    p.add_argument("--school", action="store_true", help="add school-holiday series (OpenHolidays, 2019→)")
-    p.add_argument("--start", default="1990-01-01")
-    p.add_argument("--end", default=f"{dt.date.today().year + 2}-12-31",
-                   help="calendar is known-future: default extends 2 years ahead")
+def end_of(opts: Options) -> dt.date:
+    """The calendar is known-future: it reaches two years ahead unless ``--end`` says otherwise."""
+    return opts.end or dt.date(opts.today.year + 2, 12, 31)
 
 
-def run(args):
-    start, end = dt.date.fromisoformat(args.start), dt.date.fromisoformat(args.end)
-    df = build(start, end)
-    save_frame(df, NAME, "calendar_daily")
-    sess = get_session() if (args.official or args.school) else None
-    if args.official:
+def plan(product: str, opts: Options) -> list[Chunk]:
+    start, end = opts.start or START, end_of(opts)
+    out = [Chunk("calendar_daily", start, end, open=True, item="calendar")]
+    if opts.get("school"):
+        out.append(Chunk("school_holidays_daily", max(start, dt.date(2019, 1, 1)), end, open=True, item="school"))
+    return out
+
+
+def _meta(rows) -> list[SeriesMeta]:
+    return [SeriesMeta(f"cal:si:{k}", domain=DOMAIN, unit=u, period=period("1D"), time_label="local_day",
+                       extra={"freq": "1D", "covariate_type": "known_future", "description": desc})
+            for k, u, desc in rows]
+
+
+def run(product: str, opts: Options) -> list[str]:
+    start, end = opts.start or START, end_of(opts)
+    sess = get_session() if (opts.get("official") or opts.get("school")) and not opts.dry_run else None
+
+    def fetch_one(c: Chunk):
+        return build(start, end) if c.item == "calendar" else school_holidays(sess, start, end)
+
+    def after(c: Chunk, df):
+        if c.item == "school":
+            write_series_meta(NAME, _meta([
+                ("school_holiday", "bool", "any school holiday (OpenHolidays, 2019→)"),
+                ("school_holiday_east", "bool", "school holiday incl. eastern-region winter break"),
+                ("school_holiday_west", "bool", "school holiday incl. western-region winter break")]))
+        else:
+            write_series_meta(NAME, _meta([
+                ("public_holiday", "bool", "Slovenian public holiday (work-free or not)"),
+                ("work_free", "bool", "weekend or work-free public holiday"),
+                ("weekend", "bool", "Saturday or Sunday"),
+                ("dst", "bool", "Central European Summer Time in effect at local noon"),
+                ("days_to_easter", "days", "days until Easter Sunday of the same year (negative after)")]))
+
+    names = run_chunks(NAME, plan(product, opts), fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)
+    if opts.get("official") and not opts.dry_run:
         check_official(sess, start, end)
-    if args.school:
-        sh = school_holidays(sess, start, end)
-        save_frame(sh, NAME, "school_holidays_daily")
-        write_series_meta(NAME, [
-            {"series_id": f"cal:si:{k}", "domain": DOMAIN, "freq": "1D", "unit": "bool",
-             "covariate_type": "known_future", "description": d}
-            for k, d in [("school_holiday", "any school holiday (OpenHolidays, 2019→)"),
-                         ("school_holiday_east", "school holiday incl. eastern-region winter break"),
-                         ("school_holiday_west", "school holiday incl. western-region winter break")]])
-    write_series_meta(NAME, [
-        {"series_id": f"cal:si:{k}", "domain": DOMAIN, "freq": "1D", "unit": u,
-         "covariate_type": "known_future", "description": desc}
-        for k, u, desc in [
-            ("public_holiday", "bool", "Slovenian public holiday (work-free or not)"),
-            ("work_free", "bool", "weekend or work-free public holiday"),
-            ("weekend", "bool", "Saturday or Sunday"),
-            ("dst", "bool", "Central European Summer Time in effect at local noon"),
-            ("days_to_easter", "days", "days until Easter Sunday of the same year (negative after)"),
-        ]
-    ])
+    return names

@@ -1,0 +1,4 @@
+{
+  "commands": [],
+  "skip": "the chunks are <sensor>_<month> for the sensors the provider lists (cached in sensors.json, which is not in the listing): the plan cannot be made offline"
+}

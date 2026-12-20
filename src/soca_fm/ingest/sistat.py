@@ -16,8 +16,10 @@ import logging
 
 import pandas as pd
 
-from .common import (RateLimiter, already_done, get_session, jsonstat_frame, save_frame,
-                     write_series_meta)
+from .chunks import Chunk, run_chunks
+from .common import RateLimiter, get_session, jsonstat_frame, write_series_meta
+from .contract import Alias, Connector, Opt, Options, Product
+from .meta import SeriesMeta
 
 NAME = "sistat"
 DOMAIN = "socio"
@@ -60,38 +62,53 @@ DAY_DIM = "DAN V MESECU"
 log = logging.getLogger(__name__)
 
 
-def add_arguments(p):
-    p.add_argument("--tables", default=",".join(DEFAULT_TABLES),
-                   help="comma-separated SiStat table ids (e.g. 1701111S)")
-    p.add_argument("--list", action="store_true",
-                   help="print all table ids and titles (optionally filtered by --grep)")
-    p.add_argument("--grep", default=None)
-    p.add_argument("--lang", default="en", choices=["en", "sl"])
-    p.add_argument("--force", action="store_true")
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[Product("tables", mode="backfill")],
+    options=[Opt("--list", action="store_true", help="print all table ids and titles (optionally filtered by --grep)"),
+             Opt("--grep"), Opt("--lang", default="en", choices=("en", "sl"))],
+    aliases=[Alias("--tables", to="only")],      # comma-separated SiStat table ids (e.g. 1701111S)
+)
 
 
-def run(args):
+def _tables(opts: Options) -> list[str]:
+    return [t.strip().replace(".px", "") for t in opts.items(DEFAULT_TABLES)]
+
+
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """One file per table, named by the table id. A table on disk is not asked again (``--force`` does)."""
+    return [Chunk(t, item=t) for t in _tables(opts)]
+
+
+def run(product: str, opts: Options) -> list[str] | None:
     sess, lim = get_session(), RateLimiter(0.2)
-    api = API.replace("/en/", f"/{args.lang}/")
-    if args.list:
+    api = API.replace("/en/", f"/{opts.get('lang', 'en')}/")
+    if opts.get("list"):
         for t in sess.get(api, timeout=60).json():
-            if not args.grep or args.grep.lower() in t["text"].lower():
+            if not opts.get("grep") or opts.grep.lower() in t["text"].lower():
                 print(t["id"].replace(".px", ""), "|", t["text"], "|", t.get("updated"))
-        return
-    for table in args.tables.split(","):
-        table = table.strip().replace(".px", "")
-        if already_done(NAME, table) and not args.force:
-            continue
+        return None
+    found: dict[str, tuple] = {}
+
+    def fetch_one(c: Chunk):
         with lim:
-            r = sess.post(f"{api}/{table}.px",
+            r = sess.post(f"{api}/{c.item}.px",
                           json={"query": [], "response": {"format": "json-stat2"}}, timeout=300)
         if r.status_code != 200:
-            log.error("%s: HTTP %s %s", table, r.status_code, r.text[:200])
-            continue
+            raise RuntimeError(f"HTTP {r.status_code} {r.text[:200]}")
         js = r.json()
-        df, dims = jsonstat_frame(js, f"sistat:{table}", day_dim=DAY_DIM)
-        save_frame(df, NAME, table)
+        df, dims = jsonstat_frame(js, f"sistat:{c.item}", day_dim=DAY_DIM)
+        found[c.name] = (js, dims)
+        return df
+
+    def after(c: Chunk, df):
+        js, dims = found.pop(c.name)
+        daily = DAY_DIM in js["id"]
         write_series_meta(NAME, [
-            {"series_id": sid, "domain": DOMAIN, "table": table, "table_title": js.get("label"),
-             "freq": "1D" if DAY_DIM in js["id"] else None, "dims": d}
+            SeriesMeta(sid, domain=DOMAIN, period="1 day" if daily else None,
+                       time_label="local_day" if daily else "period_start", time_source="feed",
+                       extra={"table": c.item, "table_title": js.get("label"), "freq": "1D" if daily else None,
+                              "dims": d})
             for sid, d in dims.items()])
+
+    return run_chunks(NAME, plan(product, opts), fetch_one, opts, after=after)

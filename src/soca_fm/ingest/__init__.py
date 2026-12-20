@@ -1,13 +1,16 @@
 """Ingestion: one module per data source (see docs/DATA_SOURCES.md).
 
-A source module defines::
+A connector declares what it is and how it runs (``contract.py``, plan 09)::
 
-    NAME: str            CLI sub-command name
-    DOMAIN: str          hydro | aq | meteo | nwp | energy | marine | satellite | static | calendar | socio
-    DESCRIPTION: str     one-line description
-    AUTH: str | None     credential(s) needed (env var names), or None
-    add_arguments(parser) -> None
-    run(args) -> None
+    NAME, DOMAIN, DESCRIPTION, AUTH, PROVENANCE      the facts, also read by the catalogue
+    SPEC = Connector(name=NAME, ..., products=[Product("archive", mode="backfill"), ...])
+    run(product, opts) -> list of chunk names written (in a dry run: that would be written)
+    plan(product, opts) -> list[Chunk]               for products that consist of chunks
 
-Run with ``python -m soca_fm.ingest <source> [options]``; ``list`` shows all.
+and uses the shared helpers: ``timeutil`` (the only place that names a time zone), ``textutil``,
+``http`` (session, one retry loop), ``chunks`` (what is left to do), ``meta`` (SeriesMeta),
+``poller`` (feeds that show only the present).
+
+Run with ``python -m soca_fm.ingest <source> [product] [options]``; ``list`` shows all.
+Modules not yet migrated still define ``add_arguments(parser)`` and ``run(args)``.
 """

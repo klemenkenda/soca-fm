@@ -1,5 +1,4 @@
 """atena legacy crawls: clocks, station matching, chunk overlaps, goriva merge (offline, synthetic)."""
-import argparse
 import io
 import json
 import zipfile
@@ -8,13 +7,11 @@ import numpy as np
 import pandas as pd
 
 from soca_fm import semantics
-from soca_fm.ingest import atena, goriva_si
+from soca_fm.ingest import atena, cli, common, goriva_si
 
 
 def _args(*argv):
-    p = argparse.ArgumentParser()
-    atena.add_arguments(p)
-    return p.parse_args(["--offline", *argv])
+    return cli.parse_command(atena, ["--offline", *argv])[1]
 
 
 def _extract(tmp, name, data, meta=()):
@@ -30,9 +27,11 @@ def _extract(tmp, name, data, meta=()):
 def _capture(monkeypatch, tmp):
     """Point the module at tmp; collect what it would save."""
     frames, meta = {}, []
+    monkeypatch.setattr(common, "RAW_DIR", tmp)          # what is "on disk" for the skip rule of the chunks
     monkeypatch.setattr(atena, "source_dir", lambda s: tmp / s)
     monkeypatch.setattr(atena, "save_frame", lambda df, src, name, **k: frames.__setitem__(name, df))
-    monkeypatch.setattr(atena, "write_series_meta", lambda src, rows, **k: meta.extend(rows))
+    monkeypatch.setattr(atena, "write_series_meta",
+                        lambda src, rows, **k: meta.extend(r.record() if hasattr(r, "record") else r for r in rows))
     return frames, meta
 
 

@@ -76,7 +76,9 @@ def test_ingest_module_is_complete(name):
         raise
     if not hasattr(mod, "NAME"):
         return  # a helper, not a source
-    need = ["DOMAIN", "DESCRIPTION", "AUTH", "add_arguments", "run"]
+    need = ["DOMAIN", "DESCRIPTION", "AUTH", "run"]
+    if not hasattr(mod, "SPEC"):  # the old form, until its migration (plan 09)
+        need.append("add_arguments")
     if getattr(mod, "DOMAIN", "") != "meta":  # a report about our own files has no publisher
         need.append("PROVENANCE")
     missing = [a for a in need if not hasattr(mod, a)]

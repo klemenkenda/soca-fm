@@ -2,7 +2,8 @@ source,variable,long_name,quantity,unit,setting,outdoor,kind,valid_min,valid_max
 arso_hydro,water_temp_c,Water temperature ({kind} water),water temperature,°C,{kind} water,yes,measured,-1,35,same code for rivers and groundwater; setting from the series kind
 arso_hydro,discharge_m3s,River discharge,discharge,m3/s,surface water,yes,measured,0,6000,Sava at Čatež peaks ~3000 m3/s
 arso_hydro,water_level_cm,Water level above gauge zero ({kind} water),water level,cm,{kind} water,yes,measured,-1000,3000,9998/9999 are missing-value codes
-arso_hydro,gw_level_m_asl,Groundwater level (height above sea level),groundwater level,m a.s.l.,ground water,yes,measured,0,1500,hourly series carry negative values (likely depth below surface in cm): hidden until the downloader separates them
+arso_hydro,gw_level_m_asl,Groundwater level (height above sea level),groundwater level,m a.s.l.,ground water,yes,measured,0,1500,daily validated archive; hourly files written before 2026-12-21 hold the level relative to the surface in cm under this name
+arso_hydro,gw_level_rel_surface_cm,Groundwater level relative to the ground surface,groundwater level,cm,ground water,yes,measured,-20000,1000,hourly recent pages; negative = below the surface; not m a.s.l.
 arso_hydro,gladina_morja_[cm],Sea level at the Koper tide gauge,sea level,cm,sea,yes,measured,50,500,relative to the gauge datum
 arso_hydro,temperatura_morja_[°c],Sea temperature at the Koper tide gauge,water temperature,°C,sea,yes,measured,0,35,
 arso_hydro,elektroprevodnost_vode_[us],Electrical conductivity of water,electrical conductivity,µS/cm,surface water,yes,measured,0,5000,

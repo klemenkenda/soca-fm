@@ -17,12 +17,16 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import time
 
 import pandas as pd
 
-from .common import (RateLimiter, already_done, get_secret, get_session, parse_date,
-                     save_frame, write_series_meta, yesterday)
+from .chunks import Chunk, plan_years, run_chunks
+from .common import RateLimiter, get_secret, get_session, parse_date, write_series_meta
+from .contract import Alias, Connector, Opt, Options, Product
 from .geo import country_geojson, nuts3_regions, region_geojson
+from .meta import SeriesMeta
+from .meta import period as meta_period
 
 NAME = "cdse_stats"
 DOMAIN = "satellite"
@@ -108,58 +112,72 @@ def parse(js: dict, product: str, region: str) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["series_id", "timestamp", "value"])
 
 
-def add_arguments(p):
-    p.add_argument("--products", default=",".join(PRODUCTS))
-    p.add_argument("--regions", default="nuts3", help="nuts3 | SI | comma list of NUTS3 ids")
-    p.add_argument("--start", default=None)
-    p.add_argument("--end", default=None)
-    p.add_argument("--force", action="store_true")
+# The 12 NUTS3 statistical regions of Slovenia (NUTS 2021): the plan must not need the network.
+NUTS3_IDS = ("SI031", "SI032", "SI033", "SI034", "SI035", "SI036", "SI037", "SI038",
+             "SI041", "SI042", "SI043", "SI044")
+# The chunk of the running year is fetched once and not asked again (as before this was a contract:
+# the free tier is about 10k processing units a month); a year of days is long enough to mean "never".
+REFRESH_OPEN = dt.timedelta(days=3650)
+
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[Product("zonal", mode="backfill")],
+    options=[Opt("--regions", default="nuts3", help="nuts3 | SI | comma list of NUTS3 ids")],
+    aliases=[Alias("--products", to="only")],      # the Sentinel products: s2_ndvi, s1_vv, s5p_no2, s5p_co
+)
 
 
-def run(args):
+def _regions(opts: Options) -> list[str]:
+    return list(NUTS3_IDS) if opts.regions == "nuts3" else opts.regions.split(",")
+
+
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """One chunk per Sentinel product, region and year: ``<product>_<region>_<year>``."""
+    end = opts.end_or_yesterday()
+    out = []
+    for prod in opts.items(PRODUCTS):
+        if prod not in PRODUCTS:
+            raise SystemExit(f"cdse_stats: unknown product {prod!r} (known: {', '.join(PRODUCTS)})")
+        start = opts.start or parse_date(PRODUCTS[prod][4])
+        for reg in _regions(opts):
+            out += plan_years(start, end, today=opts.today, item=(prod, reg),
+                              name=lambda a, b, is_open, p=prod, r=reg: f"{p}_{r}_{a.year}")
+    return out
+
+
+def run(product: str, opts: Options) -> list[str]:
     sess, lim = get_session(), RateLimiter(0.5)
-    tok, tok_t = token(sess), dt.datetime.now()
-    regs = (list(nuts3_regions()) if args.regions == "nuts3" else args.regions.split(","))
-    end = parse_date(args.end, yesterday())
-    for product in args.products.split(","):
-        start = parse_date(args.start or PRODUCTS[product][4])
-        for reg in regs:
-            geom = country_geojson() if reg == "SI" else region_geojson(reg)
-            for y in range(start.year, end.year + 1):
-                name = f"{product}_{reg}_{y}"
-                if already_done(NAME, name) and not args.force:
-                    continue
-                if (dt.datetime.now() - tok_t).total_seconds() > 480:   # CDSE tokens live 10 min
-                    tok, tok_t = token(sess), dt.datetime.now()
-                a, b = max(start, dt.date(y, 1, 1)), min(end, dt.date(y, 12, 31))
-                for attempt in range(2):
-                    with lim:
-                        r = sess.post(STATS_URL, json=body(product, geom, a, b),
-                                      headers={"Authorization": f"Bearer {tok}"}, timeout=600)
-                    if r.status_code != 401 or attempt:
-                        break
-                    tok, tok_t = token(sess), dt.datetime.now()   # expired mid-request: renew, retry once
-                if r.status_code >= 400:
-                    log.error("%s %s %s: %s", product, reg, y, r.text[:300])
-                    continue
-                df = parse(r.json(), product, reg)
-                save_frame(df, NAME, name)
-                if not df.empty:
-                    write_series_meta(NAME, [
-                        {"series_id": sid, "domain": DOMAIN, "product": product, "region": reg,
-                         "region_name": nuts3_regions().get(reg, {}).get("name", "Slovenia"),
-                         "statistic": sid.split(":")[-1], "freq": PRODUCTS[product][2]}
-                        for sid in df["series_id"].unique()])
+    auth: dict = {}
 
+    def bearer(renew: bool = False) -> str:
+        if renew or "tok" not in auth or time.monotonic() - auth["at"] > 480:   # CDSE tokens live 10 min
+            auth["tok"], auth["at"] = token(sess), time.monotonic()
+        return auth["tok"]
 
-def progress(args) -> tuple[int, int]:
-    """(chunks done, chunks planned) for a run with these arguments — read by the dashboard.
-    Mirrors the chunk naming of run(); touches only the local archive."""
-    from .common import already_done as _done
-    regs = (list(nuts3_regions()) if args.regions == "nuts3" else args.regions.split(","))
-    end = parse_date(args.end, yesterday())
-    names = []
-    for product in args.products.split(","):
-        start = parse_date(args.start or PRODUCTS[product][4])
-        names += [f"{product}_{reg}_{y}" for reg in regs for y in range(start.year, end.year + 1)]
-    return sum(_done(NAME, n) for n in names), len(names)
+    def fetch_one(c: Chunk):
+        prod, reg = c.item
+        geom = country_geojson() if reg == "SI" else region_geojson(reg)
+        tok = bearer()
+        for attempt in range(2):
+            with lim:
+                r = sess.post(STATS_URL, json=body(prod, geom, c.start, c.end),
+                              headers={"Authorization": f"Bearer {tok}"}, timeout=600)
+            if r.status_code != 401 or attempt:
+                break
+            tok = bearer(renew=True)          # expired mid-request: renew, retry once
+        if r.status_code >= 400:
+            raise RuntimeError(f"HTTP {r.status_code}: {r.text[:300]}")
+        return parse(r.json(), prod, reg)
+
+    def after(c: Chunk, df):
+        prod, reg = c.item
+        name = nuts3_regions().get(reg, {}).get("name", "Slovenia")
+        write_series_meta(NAME, [
+            SeriesMeta(sid, domain=DOMAIN, station_id=reg, station_name=name, variable=sid.split(":")[-2],
+                       period=meta_period(PRODUCTS[prod][2]), statistic=sid.split(":")[-1],
+                       time_label="period_start", time_source="feed",
+                       aliases={"region": "station_id", "region_name": "station_name"},
+                       extra={"product": prod, "freq": PRODUCTS[prod][2]})
+            for sid in df["series_id"].unique()])
+
+    return run_chunks(NAME, plan(product, opts), fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)

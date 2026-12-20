@@ -1,0 +1,9 @@
+datasets.jsonl
+energy_ljubljana.parquet
+gw_ljubljana.parquet
+household_load.parquet
+hydro_inflows.parquet
+sloclim_v2.parquet
+stream_transformers.parquet
+telraam_ljubljana.parquet
+telraam_nova_gorica.parquet

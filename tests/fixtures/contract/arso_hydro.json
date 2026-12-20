@@ -1,0 +1,13 @@
+{
+  "commands": [
+    "arso_hydro --mode archive",
+    "arso_hydro --mode recent",
+    "arso_hydro --mode stations --wait-wfs 12"
+  ],
+  "legacy": [
+    [
+      "^recent_(surface|ground)_\\d+_\\d{8}$",
+      "recent pages: one file per station and run day; the plan of a day names that day's files only"
+    ]
+  ]
+}

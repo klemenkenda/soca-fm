@@ -26,8 +26,11 @@ import logging
 
 import pandas as pd
 
-from .common import (already_done, get_secret, mark_empty, note_request, parse_date, record_retrieval, save_frame,
-                     source_dir, write_series_meta, yesterday)
+from .chunks import Chunk, run_chunks
+from .common import get_secret, note_request, record_retrieval, source_dir, write_series_meta
+from .contract import Alias, Connector, Options, Product
+from .meta import SeriesMeta
+from .meta import period as meta_period
 
 NAME = "cmems"
 DOMAIN = "marine"
@@ -74,40 +77,28 @@ PRODUCTS = {   # dataset id, variables, first year, depth range (m) or None, fre
     "wav_my": ("cmems_mod_med_wav_my_4.2km_PT1H-i", ["VHM0", "VMDR", "VTM10"], 1993, None, "1h"),
     "ssh_anfc": ("cmems_mod_med_phy-ssh_anfc_4.2km_PT15M-i", ["zos"], 2023, None, "15min"),
 }
-DEFAULT = "sst_rep,sst_nrt,ssh_my,temp_my,wav_my"
+DEFAULT = ("sst_rep", "sst_nrt", "ssh_my", "temp_my", "wav_my")     # ssh_anfc only when asked for
 log = logging.getLogger(__name__)
 
-
-def add_arguments(p):
-    p.add_argument("--products", default=DEFAULT)
-    p.add_argument("--start", default=None, help="first year/date (default: product start)")
-    p.add_argument("--end", default=None, help="last date (default: yesterday)")
-    p.add_argument("--force", action="store_true")
-
-
-def _years(prod, args):
-    first = PRODUCTS[prod][2]
-    start = parse_date(args.start).year if args.start else first
-    end = parse_date(args.end, yesterday())
-    return list(range(max(start, first), end.year + 1)), end
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[Product("subsets", mode="backfill")],
+    aliases=[Alias("--products", to="only")],
+)
 
 
-def _chunk(prod, year):
-    return f"{prod}_{year}"
-
-
-def progress(args):
-    """(chunks done, planned, open) — the current year is open (still growing)."""
-    done = total = opn = 0
-    for prod in args.products.split(","):
-        years, end = _years(prod, args)
-        for y in years:
-            if y == end.year:
-                opn += 1
-                continue
-            total += 1
-            done += already_done(NAME, _chunk(prod, y))
-    return done, total, opn
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """One chunk per dataset and year, ``<dataset>_<year>``, from the dataset's first year. The year of
+    the end date is still growing: it is open and fetched again every run (``--start`` counts by year)."""
+    end = opts.end_or_yesterday()
+    out = []
+    for prod in opts.items(DEFAULT):
+        if prod not in PRODUCTS:
+            raise SystemExit(f"cmems: unknown product {prod!r} (known: {', '.join(PRODUCTS)})")
+        first = PRODUCTS[prod][2]
+        for y in range(max(opts.start.year if opts.start else first, first), end.year + 1):
+            out.append(Chunk(f"{prod}_{y}", dt.date(y, 1, 1), min(dt.date(y, 12, 31), end), y == end.year, prod))
+    return out
 
 
 def coverage(cm, dataset_id, user, pwd) -> tuple[pd.Timestamp, pd.Timestamp] | None:
@@ -122,6 +113,11 @@ def coverage(cm, dataset_id, user, pwd) -> tuple[pd.Timestamp, pd.Timestamp] | N
 
 
 def to_tidy(nc_path, prod) -> tuple[pd.DataFrame, list[dict]]:
+    df, meta = tidy(nc_path, prod)
+    return df, [m.record() for m in meta]
+
+
+def tidy(nc_path, prod) -> tuple[pd.DataFrame, list[SeriesMeta]]:
     import xarray as xr
     _, vars_, _, depth, freq = PRODUCTS[prod]
     frames, meta = [], []
@@ -140,62 +136,74 @@ def to_tidy(nc_path, prod) -> tuple[pd.DataFrame, list[dict]]:
             df["timestamp"] = pd.to_datetime(df["time"], utc=True)
             frames.append(df[["series_id", "timestamp", v]].rename(columns={v: "value"}))
             for (sid, lat, lon) in df[["series_id", "latitude", "longitude"]].drop_duplicates("series_id").itertuples(index=False):
-                meta.append({"series_id": sid, "domain": DOMAIN, "product": prod, "dataset": PRODUCTS[prod][0],
-                             "variable": v, "description": da.attrs.get("long_name") or da.attrs.get("standard_name"),
-                             "unit": da.attrs.get("units"), "freq": freq,
-                             "point_id": f"{lat:.4f}_{lon:.4f}", "point_name": f"Adriatic {lat:.3f}N {lon:.3f}E",
-                             "lat": float(lat), "lon": float(lon)})
+                meta.append(SeriesMeta(
+                    sid, domain=DOMAIN, station_id=f"{lat:.4f}_{lon:.4f}", station_name=f"Adriatic {lat:.3f}N {lon:.3f}E",
+                    variable=v, unit=da.attrs.get("units"), period=meta_period(freq), lat=float(lat), lon=float(lon),
+                    time_source="feed", aliases={"point_id": "station_id", "point_name": "station_name"},
+                    extra={"product": prod, "dataset": PRODUCTS[prod][0],
+                           "description": da.attrs.get("long_name") or da.attrs.get("standard_name"),
+                           "freq": freq}))
     df = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=["series_id", "timestamp", "value"])
     return df, meta
 
 
-def run(args):
-    import copernicusmarine as cm  # optional dependency
-    import time
-    logging.Formatter.converter = time.localtime   # the toolbox switches all log times to UTC
-    user = get_secret("COPERNICUSMARINE_SERVICE_USERNAME", required=False)
-    pwd = get_secret("COPERNICUSMARINE_SERVICE_PASSWORD", required=False)
-    out = source_dir(NAME) / "files"
-    out.mkdir(parents=True, exist_ok=True)
-    for prod in args.products.split(","):
+REFRESH_OPEN = dt.timedelta(hours=20)      # the running year is asked again once a day at most
+
+
+def _naive(t: pd.Timestamp) -> pd.Timestamp:
+    return t.replace(tzinfo=None) if t.tzinfo else t
+
+
+def run(product: str, opts: Options) -> list[str]:
+    tools: dict = {}
+    cov: dict = {}
+    metas: dict[str, list] = {}
+
+    def start_toolbox():
+        import time
+        import copernicusmarine as cm  # optional dependency
+        logging.Formatter.converter = time.localtime   # the toolbox switches all log times to UTC
+        out = source_dir(NAME) / "files"
+        out.mkdir(parents=True, exist_ok=True)
+        tools.update(cm=cm, out=out, user=get_secret("COPERNICUSMARINE_SERVICE_USERNAME", required=False),
+                     pwd=get_secret("COPERNICUSMARINE_SERVICE_PASSWORD", required=False))
+
+    def fetch_one(c: Chunk):
+        if not tools:
+            start_toolbox()
+        cm, out, user, pwd = tools["cm"], tools["out"], tools["user"], tools["pwd"]
+        prod, y = c.item, c.start.year
         ds_id, vars_, _, depth, _ = PRODUCTS[prod]
-        years, end = _years(prod, args)
-        todo = [y for y in years if args.force or y == end.year or not already_done(NAME, _chunk(prod, y))]
-        if not todo:
-            continue
-        cov = coverage(cm, ds_id, user, pwd)
-        for y in todo:
-            name = _chunk(prod, y)
-            a, b = pd.Timestamp(f"{y}-01-01"), min(pd.Timestamp(f"{y}-12-31 23:59:59"), pd.Timestamp(end) + pd.Timedelta("23:59:59"))
-            if cov:
-                c0, c1 = (c.tz_localize(None) if c.tzinfo else c for c in cov)
-                if b < c0 or a > c1:   # outside the product's coverage
-                    if y != end.year:
-                        mark_empty(NAME, name)
-                    continue
-                a, b = max(a, c0), min(b, c1)
-            kw = dict(dataset_id=ds_id, variables=vars_, start_datetime=a.strftime("%Y-%m-%dT%H:%M:%S"),
-                      end_datetime=b.strftime("%Y-%m-%dT%H:%M:%S"), output_directory=str(out),
-                      output_filename=f"{name}.nc", overwrite=True, **BOX)
-            if depth:
-                kw.update(minimum_depth=depth[0], maximum_depth=depth[1])
-            if user:
-                kw.update(username=user, password=pwd)
-            log.info("CMEMS %s %s..%s", prod, a.date(), b.date())
-            note_request({"api": "copernicusmarine.subset", "dataset": ds_id,
-                          "request": {k: v for k, v in kw.items() if k not in
-                                      ("username", "password", "output_directory", "output_filename", "overwrite")}})
-            try:
-                cm.subset(**kw)
-                record_retrieval(NAME, out / f"{name}.nc", chunk=f"{name}.nc", dataset=ds_id)
-            except Exception as e:
-                log.error("CMEMS %s %d: %s", prod, y, str(e)[:300])
-                continue
-            df, meta = to_tidy(out / f"{name}.nc", prod)
-            if df.empty:
-                if y != end.year:
-                    mark_empty(NAME, name)
-                continue
-            save_frame(df, NAME, name)
-            write_series_meta(NAME, meta)
-            log.info("CMEMS %s %d: %s rows, %d series", prod, y, f"{len(df):,}", df["series_id"].nunique())
+        if prod not in cov:       # the time coverage of a dataset is read once, when its first chunk is due
+            cov[prod] = coverage(cm, ds_id, user, pwd)
+        a, b = pd.Timestamp(c.start), pd.Timestamp(c.end) + pd.Timedelta("23:59:59")
+        if cov[prod]:
+            c0, c1 = (_naive(t) for t in cov[prod])
+            if b < c0 or a > c1:   # outside the product's coverage
+                return None
+            a, b = max(a, c0), min(b, c1)
+        kw = dict(dataset_id=ds_id, variables=vars_, start_datetime=a.strftime("%Y-%m-%dT%H:%M:%S"),
+                  end_datetime=b.strftime("%Y-%m-%dT%H:%M:%S"), output_directory=str(out),
+                  output_filename=f"{c.name}.nc", overwrite=True, **BOX)
+        if depth:
+            kw.update(minimum_depth=depth[0], maximum_depth=depth[1])
+        if user:
+            kw.update(username=user, password=pwd)
+        log.info("CMEMS %s %s..%s", prod, a.date(), b.date())
+        note_request({"api": "copernicusmarine.subset", "dataset": ds_id,
+                      "request": {k: v for k, v in kw.items() if k not in
+                                  ("username", "password", "output_directory", "output_filename", "overwrite")}})
+        try:
+            cm.subset(**kw)
+        except Exception as e:      # the toolbox raises its own kinds; the chunk fails, the others go on
+            raise RuntimeError(f"subset of {prod} {y} failed: {type(e).__name__}: {str(e)[:300]}") from e
+        record_retrieval(NAME, out / f"{c.name}.nc", chunk=f"{c.name}.nc", dataset=ds_id)
+        df, meta = tidy(out / f"{c.name}.nc", prod)
+        metas[c.name] = meta
+        return df
+
+    def after(c: Chunk, df):
+        write_series_meta(NAME, metas.pop(c.name))
+        log.info("CMEMS %s %d: %s rows, %d series", c.item, c.start.year, f"{len(df):,}", df["series_id"].nunique())
+
+    return run_chunks(NAME, plan(product, opts), fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)

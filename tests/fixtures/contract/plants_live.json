@@ -1,0 +1,6 @@
+{
+  "commands": [
+    "plants_live"
+  ],
+  "skip": "a poller: nothing is planned; the names of its day tables are checked in tests/test_plants_live.py"
+}

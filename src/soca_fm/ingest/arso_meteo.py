@@ -30,7 +30,6 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
-import os
 import re
 import threading
 import time
@@ -38,9 +37,14 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pandas as pd
 
+from . import chunks
 from ._arso_net import arso_session, backfill, long_sleep, turn
-from .common import (pending_requests, restore_requests, source_dir, already_done, mark_empty, parse_date,
-                     save_frame, write_series_meta, yesterday)
+from .chunks import Chunk
+from .common import mark_empty, pending_requests, restore_requests, save_frame, source_dir, write_series_meta
+from .contract import Alias, Connector, Opt, Options, Product
+from .meta import SeriesMeta
+from .textutil import to_number
+from .timeutil import cet_to_utc, local_day_label
 
 NAME = "arso_meteo"
 DOMAIN = "meteo"
@@ -82,18 +86,6 @@ log = logging.getLogger(__name__)
 
 
 # --------------------------------------------------------------------------- #
-def _open_marker(name: str):
-    return source_dir(NAME) / "_empty_open" / name
-
-
-def recently_empty(name: str) -> bool:
-    """The year is not over, but it had no data when asked less than RECHECK_DAYS ago."""
-    try:
-        return time.time() - _open_marker(name).stat().st_mtime < RECHECK_DAYS * 86400
-    except OSError:
-        return False
-
-
 def js_literal_to_obj(text: str):
     """Parse the ``AcademaPUJS.set({...})`` JS object literal into Python."""
     m = re.search(r"AcademaPUJS\.set\(\s*(\{.*\})\s*\)", text, re.S)
@@ -136,35 +128,25 @@ def stations(sess, d1: dt.date, d2: dt.date, types: str, timeout: float = 120) -
     r.encoding = "utf-8"
     pts = js_literal_to_obj(r.text).get("points", {})
     df = pd.DataFrame([{"id": k.lstrip("_"), **v} for k, v in pts.items()])
-    try:  # station ids for progress() (the dashboard), so it need not ask the slow WebMet backend
+    try:  # station ids for plan() (the dashboard), so it need not ask the slow WebMet backend
         f = _station_cache(d1, d2, types)
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps(sorted(df["id"].astype(str))) if len(df) else "[]")
-    except Exception:
-        pass
+    except OSError as e:      # the list is a convenience for the dashboard
+        log.warning("station list not kept: %s", e)
     return df
 
 
 def station_ids_cached(d1: dt.date, d2: dt.date, types: str, dataset: str = "*") -> list[str]:
-    """Station ids without waiting on WebMet: the cached list, else the ids already archived.
-    A stale or missing cache is refreshed in the background (one request, no retries)."""
-    import threading
-    import time
+    """Station ids without asking WebMet: the list kept by the last run with these arguments, else
+    the ids already in the archive. (A run asks WebMet and renews the list.)"""
     f = _station_cache(d1, d2, types)
-    if not f.exists() or time.time() - f.stat().st_mtime > 86400:
-        def refresh():
-            try:
-                stations(arso_session(), d1, d2, types, timeout=60)
-            except Exception as e:
-                log.debug("station list refresh failed: %s", e)
-        threading.Thread(target=refresh, daemon=True).start()
     if f.exists():
         return json.loads(f.read_text())
     d = source_dir(NAME)
-    if not d.exists():
-        return []
-    seen = {p.stem.split("_")[1] for p in d.glob(f"{dataset}_*_*.parquet")}
+    seen = {p.name.split(".")[0].split("_")[1] for p in d.glob(f"{dataset}_*_*.*")}
     seen |= {p.name.split("_")[1] for p in (d / "_empty").glob(f"{dataset}_*_*")}
+    seen |= {p.name.split("_")[1] for p in (d / "_empty_open").glob(f"{dataset}_*_*")}
     return sorted(seen)
 
 
@@ -182,10 +164,10 @@ def parse_data(obj: dict, dataset: str) -> pd.DataFrame:
         return pd.DataFrame()
     df = pd.DataFrame(rows, columns=["station", "minutes", "var", "value"])
     local_cet = EPOCH + pd.to_timedelta(df["minutes"], unit="min")
-    if dataset == "halfhourly":  # instantaneous → true UTC
-        df["timestamp"] = (local_cet - pd.Timedelta(hours=1)).dt.tz_localize("UTC")
+    if dataset == "halfhourly":  # instantaneous → true UTC (fixed CET all year, D-004)
+        df["timestamp"] = cet_to_utc(local_cet)
     else:  # daily/monthly: period label (local calendar day/month)
-        df["timestamp"] = local_cet.dt.normalize().dt.tz_localize("UTC")
+        df["timestamp"] = local_day_label(local_cet)
     df["series_id"] = f"arso:meteo:{dataset}:" + df["station"] + ":" + df["var"]
     return df[["series_id", "timestamp", "value"]]
 
@@ -236,34 +218,77 @@ def fetch(sess, lim, dataset: str, vars_: str, station: str, a: dt.date, b: dt.d
 
 
 # --------------------------------------------------------------------------- #
-def add_arguments(p):
-    p.add_argument("--dataset", default="halfhourly", choices=list(DATASETS))
-    p.add_argument("--start", default=None, help="default: dataset start (see module doc)")
-    p.add_argument("--end", default=None, help="default: yesterday")
-    p.add_argument("--stations", default="all", help="'all' or comma-separated WebMet ids")
-    p.add_argument("--station-types", default=None, help="override, e.g. '3' for main stations")
-    p.add_argument("--vars", default=None, help="override var pids, comma-separated")
-    p.add_argument("--chunk-days", type=int, default=None)
-    p.add_argument("--workers", type=int, default=1,
-                   help="parallel stations; requests stay serialised, so >1 only overlaps parsing")
-    p.add_argument("--pause", type=float, default=15.0, help="seconds to wait after each response")
-    p.add_argument("--force", action="store_true")
-    p.add_argument("--list-stations", action="store_true")
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE, lane="arso",
+    products=[Product(d, mode="backfill") for d in DATASETS],
+    default=("halfhourly",),
+    options=[Opt("--stations", default="all", help="'all' or comma-separated WebMet ids"),
+             Opt("--station-types", help="override, e.g. '3' for main stations"),
+             Opt("--vars", help="override var pids, comma-separated"),
+             Opt("--chunk-days", type=int),
+             Opt("--workers", type=int, default=1,
+                 help="parallel stations; requests stay serialised, so >1 only overlaps parsing"),
+             Opt("--pause", type=float, default=15.0, help="seconds to wait after each response"),
+             Opt("--list-stations", action="store_true")],
+    aliases=[Alias("--dataset", to="product")],
+)
+RECHECK = dt.timedelta(days=RECHECK_DAYS)
+PERIOD = {"halfhourly": None, "daily": "1 day", "monthly": "1 month"}            # halfhourly: 30 min, 10 min from 2021
+TIME_LABEL = {"halfhourly": None, "daily": "local_day", "monthly": "period_start"}
+FREQ = {"halfhourly": "10min (2021→) / 30min", "daily": "1D", "monthly": "1M"}
 
 
-def run(args):
+def _span(product: str, opts: Options) -> tuple[dt.date, dt.date, str]:
+    """(first day, last day, station types) of a run."""
+    _, _, types, _, dstart = DATASETS[product]
+    return opts.start or dt.date.fromisoformat(dstart), opts.end_or_yesterday(), opts.get("station_types") or types
+
+
+def _blocks(product: str, ids: list[str], start: dt.date, end: dt.date, today: dt.date) -> list[list[Chunk]]:
+    """One block per station and BLOCK_YEARS years (one request series), one chunk (file) per year:
+    newest years first, for all stations, then back in time.
+
+    A year is open while it ends less than 30 days before yesterday. An open year on disk is not
+    fetched again; one that had no data is asked again after RECHECK_DAYS."""
+    size = BLOCK_YEARS[product]
+    cutoff = today - dt.timedelta(days=31)
+    out = []
+    for y1 in range(end.year, start.year - 1, -size):
+        y0 = max(y1 - size + 1, start.year)
+        for sid in ids:
+            out.append([Chunk(f"{product}_{sid}_{y}", max(start, dt.date(y, 1, 1)), min(end, dt.date(y, 12, 31)),
+                              min(end, dt.date(y, 12, 31)) >= cutoff, (sid, y)) for y in range(y0, y1 + 1)])
+    return out
+
+
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """The files of a run, from the station list of the last run (or the stations in the archive)."""
+    start, end, types = _span(product, opts)
+    ids = station_ids_cached(start, end, types, product)
+    if opts.get("stations", "all") != "all":
+        ids = [i for i in ids if i in opts.stations.split(",")]
+    return [c for block in _blocks(product, ids, start, end, opts.today) for c in block]
+
+
+def _todo(cs: list[Chunk], opts: Options) -> list[Chunk]:
+    return chunks.todo(NAME, cs, force=opts.force, refresh_open_after=chunks.NEVER, recheck_empty_after=RECHECK)
+
+
+def run(product: str, opts: Options) -> list[str] | None:
+    if opts.dry_run:
+        return [c.name for c in _todo(plan(product, opts), opts)]
     with backfill(NAME):
-        _run(args)
+        return _run(product, opts)
 
 
-def _run(args):
-    group, vars_, types, chunk, dstart = DATASETS[args.dataset]
-    vars_ = args.vars or vars_
-    types = args.station_types or types
-    chunk = args.chunk_days or chunk
-    start, end = parse_date(args.start or dstart), parse_date(args.end, yesterday())
-    sess = arso_session(wait=True, pause=args.pause)   # shared gate, atena fallback, daily limit
-    lim = Pacer(args.pause)
+def _run(product: str, opts: Options) -> list[str] | None:
+    group, vars_, _, chunk, _ = DATASETS[product]
+    vars_ = opts.get("vars") or vars_
+    chunk = opts.get("chunk_days") or chunk
+    start, end, types = _span(product, opts)
+    pause = opts.get("pause", 15.0)
+    sess = arso_session(wait=True, pause=pause)   # shared gate, atena fallback, daily limit
+    lim = Pacer(pause)
     wait = OUTAGE_PAUSE_MIN
 
     while True:   # the station list comes from WebMet too: wait out an outage
@@ -275,23 +300,28 @@ def _run(args):
             log.warning("WebMet station list unavailable (%s); retrying in %d min", str(e)[:120], wait)
             long_sleep(wait * 60, "WebMet station list unavailable")
             wait = min(wait * 2, OUTAGE_PAUSE_MAX_MIN)
-    if args.list_stations:
+    if opts.get("list_stations"):
         print(st.to_string())
-        return
-    if args.stations != "all":
-        st = st[st["id"].isin(args.stations.split(","))]
+        return None
+    if opts.get("stations", "all") != "all":
+        st = st[st["id"].isin(opts.stations.split(","))]
     log.info("%d stations, %s → %s", len(st), start, end)
     write_series_meta(NAME, [])  # ensure file exists
+    rows = {str(r["id"]): r for _, r in st.iterrows()}
+    blocks = _blocks(product, list(rows), start, end, opts.today)
+    left = {c.name for c in _todo([c for b in blocks for c in b], opts)}       # one look at the disk for all
+    written: list[str] = []
+    failed_blocks = [0]
+    meta_lock = threading.Lock()
 
-    def do_block(job):
+    def do_block(block: list[Chunk]):
         """One station, years y0..y1: fetch what is missing, save one file per year."""
-        row, y0, y1 = job
-        sid, meta = row["id"], {}
-        years = [y for y in range(y0, y1 + 1)
-                 if args.force or not (already_done(NAME, f"{args.dataset}_{sid}_{y}")
-                                       or recently_empty(f"{args.dataset}_{sid}_{y}"))]
-        if not years:
+        todo = [c for c in block if c.name in left]
+        if not todo:
             return
+        sid, meta = block[0].item[0], {}
+        row = rows[sid]
+        years = [c.item[1] for c in todo]
         with turn(NAME, yield_after=True):
             cur, last = max(start, dt.date(years[0], 1, 1)), min(end, dt.date(years[-1], 12, 31))
             parts, failed = [], 0
@@ -299,7 +329,7 @@ def _run(args):
                 nxt = min(cur + dt.timedelta(days=chunk - 1), last)
                 for attempt in range(1, ATTEMPTS + 1):
                     try:
-                        obj, df = fetch(sess, lim, args.dataset, vars_, sid, cur, nxt)
+                        obj, df = fetch(sess, lim, product, vars_, sid, cur, nxt)
                         break
                     except Exception as e:
                         log.error("station %s %s..%s (attempt %d/%d): %s", sid, cur, nxt, attempt, ATTEMPTS, e)
@@ -309,70 +339,41 @@ def _run(args):
                 if not df.empty:
                     parts.append(df)
                     for p in obj.get("params", {}).values():
-                        meta[f"arso:meteo:{args.dataset}:{sid}:{p['name']}"] = (p.get("unit"), p.get("l"), p.get("pid"))
+                        meta[f"arso:meteo:{product}:{sid}:{p['name']}"] = (p.get("unit"), p.get("l"), p.get("pid"))
                 cur = nxt + dt.timedelta(days=1)
             if failed:   # incomplete: keep nothing, the next run refetches the block
                 log.warning("station %s %d-%d: %d chunk(s) failed — not saved, will retry", sid, years[0], years[-1], failed)
+                failed_blocks[0] += 1
                 return
             df = pd.concat(parts) if parts else pd.DataFrame()
             reqs = pending_requests()   # the same requests belong to every year of the block
-            for y in years:
+            for c in todo:
+                y = c.item[1]
                 # a one-year block is kept whole: its first hour (CET) is the previous year in UTC
-                part = df if df.empty or y0 == y1 else df[df["timestamp"].dt.year == y]
+                part = df if df.empty or len(block) == 1 else df[df["timestamp"].dt.year == y]
                 restore_requests(reqs)
                 if not part.empty:
-                    save_frame(part, NAME, f"{args.dataset}_{sid}_{y}")
-                elif min(end, dt.date(y, 12, 31)) < yesterday() - dt.timedelta(days=30):
-                    mark_empty(NAME, f"{args.dataset}_{sid}_{y}")  # don't re-query closed years without data
+                    save_frame(part, NAME, c.name)
+                    written.append(c.name)
+                elif not c.open:
+                    mark_empty(NAME, c.name)  # don't re-query closed years without data
                 else:
-                    f = _open_marker(f"{args.dataset}_{sid}_{y}")
-                    f.parent.mkdir(exist_ok=True)
-                    f.touch()
+                    chunks.mark_open_empty(NAME, c.name)
             restore_requests([])
             if meta:
                 with meta_lock:
                     write_series_meta(NAME, [
-                        {"series_id": k, "domain": DOMAIN, "dataset": args.dataset, "station_id": sid,
-                         "station_name": row.get("name"), "station_type": STATION_TYPES.get(str(row.get("type"))),
-                         "lat": row.get("lat"), "lon": row.get("lon"), "elevation": row.get("alt"),
-                         "unit": u, "description": l, "pid": pid,
-                         "freq": {"halfhourly": "10min (2021→) / 30min", "daily": "1D", "monthly": "1M"}[args.dataset]}
+                        SeriesMeta(k, domain=DOMAIN, station_id=sid, station_name=row.get("name"),
+                                   lat=to_number(row.get("lat")), lon=to_number(row.get("lon")), unit=u,
+                                   period=PERIOD[product], time_label=TIME_LABEL[product], time_source="feed",
+                                   extra={"dataset": product, "station_type": STATION_TYPES.get(str(row.get("type"))),
+                                          "elevation": row.get("alt"), "description": l, "pid": pid,
+                                          "freq": FREQ[product]})
                         for k, (u, l, pid) in meta.items()])
 
-    meta_lock = threading.Lock()
-    size = BLOCK_YEARS[args.dataset]
-    rows = [r for _, r in st.iterrows()]
-    jobs = [(r, max(y1 - size + 1, start.year), y1)          # newest years first, all stations, then back
-            for y1 in range(end.year, start.year - 1, -size) for r in rows]
-    with ThreadPoolExecutor(max_workers=args.workers) as ex:
-        for _ in ex.map(do_block, jobs):
+    with ThreadPoolExecutor(max_workers=opts.get("workers", 1)) as ex:
+        for _ in ex.map(do_block, blocks):
             pass
-
-
-def progress(args) -> tuple[int, int]:
-    """(chunks done, chunks planned) for a run with these arguments — read by the dashboard.
-    Mirrors the chunk naming of run(); touches only the local archive (plus one station-list request)."""
-    from .common import out_path
-    group, vars_, types, chunk, dstart = DATASETS[args.dataset]
-    types = args.station_types or types
-    start, end = parse_date(args.start or dstart), parse_date(args.end, yesterday())
-    ids = station_ids_cached(start, end, types, args.dataset)
-    if args.stations != "all":
-        ids = [i for i in ids if i in args.stations.split(",")]
-    # a year ending within 30 days is still open: run() fetches it again later and never marks it empty
-    cutoff = yesterday() - dt.timedelta(days=30)
-    # one listing per folder: asking the disk about each of ~100,000 chunks takes minutes
-    def listed(d):
-        return {e.name for e in os.scandir(d)} if d.is_dir() else set()
-    root = source_dir(NAME)
-    files, empty, asked = listed(root), listed(root / "_empty"), listed(root / "_empty_open")
-    suffix = out_path(NAME, "x").name[1:]
-    done = opn = 0
-    for sid in ids:
-        for y in range(start.year, end.year + 1):
-            name = f"{args.dataset}_{sid}_{y}"
-            if name + suffix in files or name in empty or (name in asked and recently_empty(name)):
-                done += 1
-            elif min(end, dt.date(y, 12, 31)) >= cutoff:
-                opn += 1
-    return done, len(ids) * (end.year - start.year + 1), opn
+    if failed_blocks[0] and not written:
+        raise RuntimeError(f"[{NAME}] {failed_blocks[0]} block(s) failed and nothing was written")
+    return written

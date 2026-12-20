@@ -1,0 +1,9 @@
+{
+  "commands": [
+    "entsoe",
+    "entsoe --queries generation_forecast_da,wind_solar_forecast_id,wind_solar_forecast_current,net_position_da,ntc,outages,balancing,reserves",
+    "entsoe --queries gen_units",
+    "entsoe --queries all"
+  ],
+  "legacy": []
+}

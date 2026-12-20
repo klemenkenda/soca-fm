@@ -1,0 +1,11 @@
+aq_20261218.parquet
+aq_20261218T0148.parquet
+aq_20261219.parquet
+aq_daily_20261218.parquet
+aq_daily_20261219.parquet
+hydro_20261218.parquet
+hydro_20261218T0148.parquet
+hydro_20261219.parquet
+meteo_20261218.parquet
+meteo_20261218T0148.parquet
+meteo_20261219.parquet

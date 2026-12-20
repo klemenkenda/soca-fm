@@ -15,8 +15,11 @@ import logging
 
 import pandas as pd
 
-from .common import (RateLimiter, already_done, chunk_dates, get_session, parse_date,
-                     save_frame, write_series_meta, yesterday)
+from .chunks import Chunk, plan_days, run_chunks
+from .common import RateLimiter, get_session, parse_date, write_series_meta
+from .contract import Alias, Connector, Opt, Options, Product
+from .meta import SeriesMeta
+from .textutil import slug
 
 NAME = "energy_charts"
 DOMAIN = "energy"
@@ -42,9 +45,14 @@ ENDPOINTS = {
 }
 log = logging.getLogger(__name__)
 
-
-def _slug(s: str) -> str:
-    return "".join(c.lower() if c.isalnum() else "_" for c in s).strip("_")
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[Product("archive", mode="backfill")],
+    options=[Opt("--chunk-days", type=int, default=31, help="days per request")],
+    aliases=[Alias("--kinds", to="only")],
+)
+START = dt.date(2015, 1, 1)
+REFRESH_OPEN = dt.timedelta(hours=20)      # the running chunk is asked again once a day
 
 
 def parse(kind: str, js: dict) -> pd.DataFrame:
@@ -56,40 +64,55 @@ def parse(kind: str, js: dict) -> pd.DataFrame:
     else:
         key = "production_types" if kind == "public_power" else "countries"
         for s in js.get(key, []):
-            sid = f"ec:si:{kind}:{_slug(s['name'])}"
+            sid = f"ec:si:{kind}:{slug(s['name'], letters="unicode", collapse=False)}"
             frames.append(pd.DataFrame({"series_id": sid, "timestamp": ts, "value": s["data"]}))
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
 
-def add_arguments(p):
-    p.add_argument("--start", default="2015-01-01")
-    p.add_argument("--end", default=None, help="default: yesterday")
-    p.add_argument("--kinds", default="public_power,price,cbpf")
-    p.add_argument("--chunk-days", type=int, default=31)
-    p.add_argument("--force", action="store_true", help="re-download existing chunks")
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """Chunks of ``--chunk-days`` days counted from the start, per kind. A finished chunk keeps the
+    name ``<kind>_<first>_<last>``; the running one is ``<kind>_<first>`` until it is full."""
+    start, end = opts.start or START, opts.end_or_yesterday()
+    days = opts.get("chunk_days", 31)
+    out = []
+    for kind in opts.items(ENDPOINTS):
+        if kind not in ENDPOINTS:
+            raise SystemExit(f"energy_charts: unknown kind {kind!r} (known: {', '.join(ENDPOINTS)})")
+        for c in plan_days(start, end, days, today=opts.today, item=kind,
+                           name=lambda a, b, is_open, k=kind: f"{k}_{a:%Y%m%d}" if is_open
+                           else f"{k}_{a:%Y%m%d}_{b:%Y%m%d}"):
+            # files of this window written while it was running: under its start alone, or (by the
+            # older code) with the last day of that run in the name
+            partial = tuple(f"{kind}_{c.start:%Y%m%d}_{c.start + dt.timedelta(days=i):%Y%m%d}"
+                            for i in range((c.end - c.start).days + (1 if c.open else 0)))
+            out.append(Chunk(c.name, c.start, c.end, c.open, kind,
+                             supersedes=partial if c.open else (f"{kind}_{c.start:%Y%m%d}",) + partial))
+    return out
 
 
-def run(args):
-    start, end = parse_date(args.start), parse_date(args.end, yesterday())
+def run(product: str, opts: Options) -> list[str]:
     sess, lim = get_session(), RateLimiter(1.0)
-    meta = {}
-    for kind in args.kinds.split(","):
-        path, params, unit = ENDPOINTS[kind]
-        for a, b in chunk_dates(start, end, args.chunk_days):
-            name = f"{kind}_{a:%Y%m%d}_{b:%Y%m%d}"
-            if already_done(NAME, name) and not args.force:
-                continue
-            with lim:
-                r = sess.get(f"{BASE}/{path}", params={**params, "start": a.isoformat(),
-                                                        "end": b.isoformat()}, timeout=120)
-            if r.status_code == 404:
-                log.warning("%s %s: 404 (no data)", kind, a)
-                continue
-            r.raise_for_status()
-            df = parse(kind, r.json())
-            save_frame(df, NAME, name)
-            for sid in df["series_id"].unique() if not df.empty else []:
-                meta[sid] = {"series_id": sid, "domain": DOMAIN, "unit": unit,
-                             "variable": sid.split(":")[-1], "region": "SI",
-                             "covariate_type": "target_or_past"}
-    write_series_meta(NAME, meta.values())
+    meta: dict[str, SeriesMeta] = {}
+
+    def fetch_one(c: Chunk):
+        path, params, _ = ENDPOINTS[c.item]
+        with lim:
+            r = sess.get(f"{BASE}/{path}", params={**params, "start": c.start.isoformat(),
+                                                    "end": c.end.isoformat()}, timeout=120)
+        if r.status_code == 404:
+            log.warning("%s %s: 404 (no data)", c.item, c.start)
+            return None
+        r.raise_for_status()
+        return parse(c.item, r.json())
+
+    def after(c: Chunk, df):
+        unit = ENDPOINTS[c.item][2]
+        for sid in df["series_id"].unique():
+            meta[sid] = SeriesMeta(sid, domain=DOMAIN, unit=unit, variable=sid.split(":")[-1], time_source="feed",
+                                   extra={"region": "SI", "covariate_type": "target_or_past"})
+
+    try:
+        return run_chunks(NAME, plan(product, opts), fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)
+    finally:
+        if meta:
+            write_series_meta(NAME, meta.values())

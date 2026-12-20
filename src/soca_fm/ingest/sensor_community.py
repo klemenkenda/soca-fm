@@ -16,14 +16,15 @@ import gzip
 import io
 import json
 import logging
-import time
 
 import pandas as pd
-import requests
 
-from .common import (RateLimiter, already_done, get_session, mark_empty, parse_date, save_frame, source_dir,
-                     write_series_meta, yesterday)
+from .chunks import Chunk, run_chunks
+from .common import RateLimiter, get_session, source_dir, write_series_meta
+from .contract import Connector, Options, Product
 from .geo import TOWNS
+from .http import fetch
+from .meta import SeriesMeta, period
 
 NAME = "sensor_community"
 DOMAIN = "aq"
@@ -74,14 +75,32 @@ def parse_day(text: str, sensor: int) -> pd.DataFrame:
     return pd.concat(out, ignore_index=True) if out else pd.DataFrame(columns=["series_id", "timestamp", "value"])
 
 
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[Product("archive", mode="periodic", every=dt.timedelta(days=1), job="sensor_community",
+                      title="Sensor.Community citizen sensors", timeout=dt.timedelta(minutes=2880),
+                      late=dt.timedelta(minutes=4500),
+                      )],     # planned from the sensors of the last run (sensors.json)
+)
+REFRESH_OPEN = dt.timedelta(hours=20)     # a month still being written is asked again once a day
+EMPTY_MONTHS = 12                         # this many empty months in a row: the sensor did not exist before
+
+
+def known_sensors() -> dict[int, dict]:
+    """The sensors seen in an earlier run (the cache beside the data); nothing is asked of the provider."""
+    path = source_dir(NAME) / "sensors.json"
+    return {int(k): v for k, v in json.loads(path.read_text("utf-8")).items()} if path.exists() else {}
+
+
 class Archive:
-    def __init__(self):
+    def __init__(self, today: dt.date | None = None):
         self.sess, self.lim = get_session(), RateLimiter(0.5)
+        self.today = today or dt.date.today()
 
     def sensors(self) -> dict[int, dict]:
         """Sensors seen now or in an earlier run."""
         path = source_dir(NAME) / "sensors.json"
-        known = {int(k): v for k, v in json.loads(path.read_text("utf-8")).items()} if path.exists() else {}
+        known = known_sensors()
         with self.lim:
             r = self.sess.get(LIVE, timeout=60)
         r.raise_for_status()
@@ -96,20 +115,13 @@ class Archive:
         return known
 
     def _get(self, url: str):
-        for attempt in range(6):   # the archive sometimes cuts a file short
-            try:
-                with self.lim:
-                    return self.sess.get(url, timeout=60)
-            except (requests.exceptions.ChunkedEncodingError, requests.exceptions.ConnectionError) as e:
-                if attempt == 5:
-                    raise
-                log.warning("%s: %s, retrying", url.rsplit("/", 1)[-1], type(e).__name__)
-                time.sleep(10 * (attempt + 1))
+        # the archive sometimes cuts a file short: six tries, 10 s longer each time; a status is no reason to retry
+        return fetch(self.sess, url, attempts=6, backoff=10, retry_on=(), limiter=self.lim, timeout=60)
 
     def day(self, sid: int, kind: str, day: dt.date) -> str | None:
         f = f"{day}_{kind.lower()}_sensor_{sid}.csv"
         # finished years are moved into a folder of their own, most of them gzipped
-        urls = [f"{ARCHIVE}/{day}/{f}"] if day.year == dt.date.today().year else [
+        urls = [f"{ARCHIVE}/{day}/{f}"] if day.year == self.today.year else [
             f"{ARCHIVE}/{day.year}/{day}/{f}.gz", f"{ARCHIVE}/{day.year}/{day}/{f}", f"{ARCHIVE}/{day}/{f}"]
         for u in urls:
             r = self._get(u)
@@ -132,42 +144,66 @@ class Archive:
         return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
 
-def add_arguments(p):
-    p.add_argument("--start", default=FIRST.isoformat())
-    p.add_argument("--force", action="store_true")
+def plan(product: str, opts: Options, sensors: dict[int, dict] | None = None) -> list[Chunk]:
+    """Per sensor and month ``<sensor>_<yyyy-mm>``, newest month first. The sensors are those in the
+    cache (``sensors.json``); a run refreshes it first. A month that ends within three days of the
+    end is open."""
+    sensors = known_sensors() if sensors is None else sensors
+    end = opts.end_or_yesterday()
+    start = max(opts.start or FIRST, FIRST)
+    months = list(pd.period_range(start, end, freq="M"))[::-1]
+    out = []
+    for sid, s in sensors.items():
+        for m in months:
+            last = m.end_time.date()
+            out.append(Chunk(f"{sid}_{m}", m.start_time.date(), min(last, end), last >= end - dt.timedelta(days=3),
+                             item=(sid, s["type"])))
+    return out
 
 
-def run(args):
-    arc, end = Archive(), yesterday()
+def meta_of(sid: int, s: dict, series: set[str]) -> list[SeriesMeta]:
+    return [SeriesMeta(f"{NAME}:{sid}:{var}", domain=DOMAIN, station_id=str(s["location"]),
+                       station_name=place_name(s["location"], s["lat"], s["lon"]), variable=var, unit=unit,
+                       period=period("15min"), statistic="mean", time_label="period_start", time_source="feed",
+                       lat=s["lat"], lon=s["lon"], coord_source="Sensor.Community, rounded by the project",
+                       extra={"freq": "15min", "label": f"{label}, citizen sensor {sid}",
+                              "elevation": s["elevation"], "sensor_type": s["type"], "region": "SI",
+                              "covariate_type": "past", "timestamp_note": "UTC start of the 15-min interval",
+                              "provenance": f"Sensor.Community, {ARCHIVE}"})
+            for var, unit, _, label in VARS.values() if f"{NAME}:{sid}:{var}" in series]
+
+
+def run(product: str, opts: Options) -> list[str]:
+    if opts.dry_run:
+        return run_chunks(NAME, plan(product, opts), None, opts, refresh_open_after=REFRESH_OPEN)
+    arc = Archive(opts.today)
     sensors = arc.sensors()
     log.info("%s: %d sensors", NAME, len(sensors))
-    months = list(pd.period_range(max(parse_date(args.start), FIRST), end, freq="M"))[::-1]
-    for sid, s in sensors.items():
-        seen, gap = set(), 0
-        for i, m in enumerate(months):   # newest first; 12 empty months in a row = before the sensor existed
-            name, last = f"{sid}_{m}", m.end_time.date()
-            refresh = last >= end - dt.timedelta(days=3)
-            if already_done(NAME, name) and not refresh and not args.force:
-                continue
-            days = [d.date() for d in pd.date_range(m.start_time, min(last, end))]
-            df = arc.month(sid, s["type"], days, probe=gap > 0)
-            if df.empty:
-                gap += 1
-                if not refresh:
-                    mark_empty(NAME, name)
-                if gap >= 12:
-                    for rest in months[i + 1:]:
-                        mark_empty(NAME, f"{sid}_{rest}")
-                    break
-                continue
-            gap = 0
-            seen |= set(df["series_id"])
-            save_frame(df, NAME, name)
-        write_series_meta(NAME, [
-            {"series_id": f"{NAME}:{sid}:{var}", "domain": DOMAIN, "freq": "15min", "unit": unit, "variable": var,
-             "label": f"{label}, citizen sensor {sid}", "station_id": str(s["location"]),
-             "station_name": place_name(s["location"], s["lat"], s["lon"]), "lat": s["lat"], "lon": s["lon"],
-             "elevation": s["elevation"], "sensor_type": s["type"], "region": "SI", "covariate_type": "past",
-             "statistic": "mean", "timestamp_note": "UTC start of the 15-min interval",
-             "provenance": f"Sensor.Community, {ARCHIVE}"}
-            for var, unit, _, label in VARS.values() if f"{NAME}:{sid}:{var}" in seen])
+    gap: dict[int, int] = {}                # per sensor: empty months in a row (newest first)
+    seen: dict[int, set[str]] = {}          # per sensor: series stored in this run, for its metadata
+
+    def flush(only_others_than: int | None = None):
+        for sid in [k for k in seen if k != only_others_than]:
+            write_series_meta(NAME, meta_of(sid, sensors[sid], seen.pop(sid)))
+
+    def fetch_one(c: Chunk):
+        sid, kind = c.item
+        if gap.get(sid, 0) >= EMPTY_MONTHS:     # before the sensor existed: marked empty without asking
+            return None
+        days = [d.date() for d in pd.date_range(c.start, c.end)]
+        df = arc.month(sid, kind, days, probe=gap.get(sid, 0) > 0)
+        if df.empty:
+            gap[sid] = gap.get(sid, 0) + 1
+            return None
+        gap[sid] = 0
+        seen.setdefault(sid, set()).update(df["series_id"])
+        return df
+
+    def after(c: Chunk, df):
+        flush(only_others_than=c.item[0])       # the sensors before this one are finished
+
+    try:
+        return run_chunks(NAME, plan(product, opts, sensors), fetch_one, opts, refresh_open_after=REFRESH_OPEN,
+                          after=after)
+    finally:
+        flush()

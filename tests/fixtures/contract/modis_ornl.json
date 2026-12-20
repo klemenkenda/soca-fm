@@ -1,0 +1,11 @@
+{
+  "commands": [
+    "modis_ornl --points towns,regions"
+  ],
+  "legacy": [
+    [
+      "^MOD16A2GF_ljubljana_partial$",
+      "left behind by a run that failed part-way (ORNL refused bulk requests on 2026-12-18); the partial file is kept, the module does not plan it"
+    ]
+  ]
+}

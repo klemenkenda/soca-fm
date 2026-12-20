@@ -13,18 +13,22 @@ def test_storage_and_lng_rows():
     assert dict(zip(d["series_id"], d["value"])) == {"gie:alsi:IT:inventory_gwh": 7.0, "gie:alsi:IT:sendOut": 3.0}
 
 
-def test_key_is_never_in_errors(monkeypatch):
+def test_key_is_never_in_errors(caplog):
     class R:
+        ok, status_code = True, 200
         raise_for_status = staticmethod(lambda: None)
         json = staticmethod(lambda: {"error": "Try/Catch error SECRET", "message": "(API key: SECRET)"})
 
     class S:
-        get = staticmethod(lambda *a, **k: R)
+        request = staticmethod(lambda *a, **k: R)
 
-    monkeypatch.setattr(gie.time, "sleep", lambda s: None)
+    tries = []
     try:
-        gie.fetch(S, gie.RateLimiter(0), "SECRET", "agsi", "AT", pd.Timestamp("2020-01-01"), pd.Timestamp("2020-01-02"))
+        gie.fetch(S, gie.RateLimiter(0), "SECRET", "agsi", "AT", pd.Timestamp("2020-01-01"), pd.Timestamp("2020-01-02"),
+                  sleep=tries.append)
     except RuntimeError as e:
         assert "SECRET" not in str(e)
     else:
         raise AssertionError("expected an error")
+    assert tries == [15, 30, 45, 60, 75]       # six tries, 15 s longer each time
+    assert "SECRET" not in caplog.text

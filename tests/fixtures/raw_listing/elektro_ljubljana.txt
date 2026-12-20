@@ -1,0 +1,2 @@
+groups_2024.parquet
+supply_2024.parquet

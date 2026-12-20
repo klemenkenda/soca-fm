@@ -11,9 +11,11 @@ import datetime as dt
 
 import pandas as pd
 
-from .common import (current_end, RateLimiter, already_done, get_session, parse_date, save_frame,
-                     write_series_meta, yesterday)
+from .chunks import Chunk, run_chunks
+from .common import RateLimiter, get_session, write_series_meta
+from .contract import Connector, Opt, Options, Product
 from .geo import resolve_points
+from .meta import SeriesMeta
 
 NAME = "nasa_power"
 DOMAIN = "meteo"
@@ -38,26 +40,43 @@ API = "https://power.larc.nasa.gov/api/temporal/daily/point"
 PARAMS = "T2M,T2M_MAX,T2M_MIN,PRECTOTCORR,RH2M,WS2M,PS,ALLSKY_SFC_SW_DWN,CLRSKY_SFC_SW_DWN,GWETROOT,GWETTOP,EVPTRNS"
 
 
-def add_arguments(p):
-    p.add_argument("--points", default="towns,regions")
-    p.add_argument("--start", default="1981-01-01")
-    p.add_argument("--end", default=None)
-    p.add_argument("--params", default=PARAMS)
-    p.add_argument("--force", action="store_true")
+START = dt.date(1981, 1, 1)
+REFRESH_OPEN = dt.timedelta(days=30)     # the whole-history file is downloaded again about every 30 days
+
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[Product("daily", mode="backfill")],
+    options=[Opt("--points", default="towns,regions", help="towns | regions | grid:0.25 | all (comma-combinable)"),
+             Opt("--params", default=PARAMS, help="comma list of POWER parameters (at most 20)")],
+)
 
 
-def run(args):
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """One whole-history file per point. Without ``--end`` the history runs to yesterday and the file
+    is open: ``daily_<point>_<start>``, replacing the files an older run named with the end date it
+    had (``daily_<point>_<start>_<end>``). With ``--end`` it is closed and keeps the end in its name."""
+    start = opts.start or START
+    out = []
+    for pt in resolve_points(opts.get("points", "towns,regions")):
+        if opts.end is None:
+            out.append(Chunk(f"daily_{pt.id}_{start:%Y%m%d}", start, opts.end_or_yesterday(), True, pt,
+                             supersedes=(f"daily_{pt.id}_{start:%Y%m%d}_????????",)))
+        else:
+            out.append(Chunk(f"daily_{pt.id}_{start:%Y%m%d}_{opts.end:%Y%m%d}", start, opts.end, False, pt))
+    return out
+
+
+def run(product: str, opts: Options) -> list[str]:
     sess, lim = get_session(), RateLimiter(1.0)
-    start, end = parse_date(args.start), parse_date(args.end, yesterday())
-    end = end if args.end else current_end(NAME, "daily_", end)
-    for pt in resolve_points(args.points):
-        name = f"daily_{pt.id}_{start:%Y%m%d}_{end:%Y%m%d}"
-        if already_done(NAME, name) and not args.force:
-            continue
+    params = opts.get("params", PARAMS)
+    units: dict[str, dict] = {}
+
+    def fetch_one(c: Chunk):
+        pt = c.item
         with lim:
-            r = sess.get(API, params={"parameters": args.params, "community": "AG",
+            r = sess.get(API, params={"parameters": params, "community": "AG",
                                       "longitude": pt.lon, "latitude": pt.lat,
-                                      "start": f"{start:%Y%m%d}", "end": f"{end:%Y%m%d}",
+                                      "start": f"{c.start:%Y%m%d}", "end": f"{c.end:%Y%m%d}",
                                       "format": "JSON"}, timeout=300)
         r.raise_for_status()
         js = r.json()
@@ -65,20 +84,16 @@ def run(args):
         for var, series in js["properties"]["parameter"].items():
             for k, v in series.items():
                 rows.append((f"power:{pt.id}:{var}", pd.Timestamp(k), None if v == -999 else v))
-        df = pd.DataFrame(rows, columns=["series_id", "timestamp", "value"])
-        save_frame(df, NAME, name)
-        units = {k: v.get("units") for k, v in js.get("parameters", {}).items()}
+        units[c.name] = {k: v.get("units") for k, v in js.get("parameters", {}).items()}
+        return pd.DataFrame(rows, columns=["series_id", "timestamp", "value"])
+
+    def after(c: Chunk, df):
+        pt, unit = c.item, units.pop(c.name, {})
         write_series_meta(NAME, [
-            {"series_id": sid, "domain": DOMAIN, "point_id": pt.id, "point_name": pt.name,
-             "lat": pt.lat, "lon": pt.lon, "variable": sid.split(":")[-1],
-             "unit": units.get(sid.split(":")[-1]), "freq": "1D"} for sid in df["series_id"].unique()])
+            SeriesMeta(sid, domain=DOMAIN, station_id=pt.id, station_name=pt.name, lat=pt.lat, lon=pt.lon,
+                       variable=sid.split(":")[-1], unit=unit.get(sid.split(":")[-1]), period="1 day",
+                       time_source="feed", aliases={"point_id": "station_id", "point_name": "station_name"},
+                       extra={"freq": "1D"})
+            for sid in df["series_id"].unique()])
 
-
-def progress(args) -> tuple[int, int]:
-    """(chunks done, chunks planned) for a run with these arguments — read by the dashboard.
-    Mirrors the chunk naming of run(); touches only the local archive."""
-    from .common import already_done as _done
-    start, end = parse_date(args.start), parse_date(args.end, yesterday())
-    end = end if args.end else current_end(NAME, "daily_", end)
-    names = [f"daily_{pt.id}_{start:%Y%m%d}_{end:%Y%m%d}" for pt in resolve_points(args.points)]
-    return sum(_done(NAME, n) for n in names), len(names)
+    return run_chunks(NAME, plan(product, opts), fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)

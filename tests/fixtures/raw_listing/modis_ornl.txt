@@ -1,0 +1,1 @@
+MOD16A2GF_ljubljana_partial.parquet

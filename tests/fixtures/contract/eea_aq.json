@@ -1,0 +1,4 @@
+{
+  "commands": [],
+  "skip": "the chunks are the parquet files the EEA download service lists (<dataset>_<sampling point>_<pollutant>_<code>): the plan asks the service, so it cannot be made offline"
+}

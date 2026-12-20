@@ -1,0 +1,11 @@
+{
+  "commands": [
+    "ecmwf_opendata --hours 0 --params 2t,tp,10u,10v,msl,ssrd,tcc --steps 0,6,12,18,24,30,36,42,48,54,60,66,72,84,96,120,144,168,192,216,240"
+  ],
+  "legacy": [
+    [
+      "^run_\\d{10}_partial$",
+      "left behind by a run in which some steps failed; the run is not marked done and is fetched again, then written under its own name (the _partial file stays; a known defect, not fixed here)"
+    ]
+  ]
+}

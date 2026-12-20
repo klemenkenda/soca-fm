@@ -213,10 +213,11 @@ def test_meteo_blocks_newest_first_one_file_per_year(tmp_path, monkeypatch):
         return ({"params": {"p": {"name": "t", "unit": "C"}}},
                 pd.DataFrame({"series_id": f"arso:meteo:daily:{sid}:t", "timestamp": days, "value": 1.0}))
     monkeypatch.setattr(am, "fetch", fake)
-    p = argparse.ArgumentParser()
-    am.add_arguments(p)
-    args = p.parse_args(["--dataset", "daily", "--start", "2008-01-01", "--end", "2019-12-31", "--pause", "0"])
-    am.run(args)
+    from soca_fm.ingest import cli
+    (product,), opts = cli.parse_command(am, ["--dataset", "daily", "--start", "2008-01-01", "--end", "2019-12-31",
+                                              "--pause", "0"])
+    assert product == "daily"
+    am.run(product, opts)
     assert asked == [("1", 2015, 2019), ("2", 2015, 2019), ("1", 2010, 2014), ("2", 2010, 2014),
                      ("1", 2008, 2009), ("2", 2008, 2009)]   # one request per block
     files = sorted(f.name.split(".")[0] for f in (tmp_path / "raw/arso_meteo").glob("daily_1_*"))
@@ -224,7 +225,7 @@ def test_meteo_blocks_newest_first_one_file_per_year(tmp_path, monkeypatch):
     assert (tmp_path / "raw/arso_meteo/_empty/daily_1_2012").exists()
     recs = [json.loads(x) for f in (tmp_path / "provenance").rglob("*.jsonl") for x in f.read_text().splitlines()]
     assert len(recs) == 24 and all(len(r["requests"]) == 1 for r in recs)
-    am.run(args)
+    assert am.run(product, opts) == []
     assert len(asked) == 6                                   # nothing is asked twice
 
 
@@ -242,14 +243,17 @@ def test_meteo_closed_station_is_not_asked_again_for_the_open_year(tmp_path, mon
     monkeypatch.setattr(am, "station_ids_cached", lambda *a, **k: ["1"])
     asked = []
     monkeypatch.setattr(am, "fetch", lambda *a: asked.append(a[4:]) or ({}, pd.DataFrame()))
-    p = argparse.ArgumentParser()
-    am.add_arguments(p)
-    args = p.parse_args(["--dataset", "daily", "--start", f"{am.yesterday().year}-01-01", "--pause", "0"])
-    am.run(args)
-    am.run(args)
-    name = f"daily_1_{am.yesterday().year}"
-    assert len(asked) == 1 and am.progress(args) == (1, 1, 0)
+    import datetime as dt
+    from soca_fm.ingest import chunks, cli
+    year = (dt.date.today() - dt.timedelta(days=1)).year
+    command = ["daily", "--start", f"{year}-01-01", "--pause", "0"]
+    (product,), opts = cli.parse_command(am, command)
+    am.run(product, opts)
+    am.run(product, opts)
+    name = f"daily_1_{year}"
+    assert len(asked) == 1 and cli.progress_of("arso_meteo " + " ".join(command)) == (1, 1, 0)
+    marker = tmp_path / "raw/arso_meteo/_empty_open" / name
     old = time.time() - (am.RECHECK_DAYS + 1) * 86400
-    os.utime(am._open_marker(name), (old, old))      # a month later: ask again
-    am.run(args)
+    os.utime(marker, (old, old))      # a month later: ask again
+    am.run(product, opts)
     assert len(asked) == 2

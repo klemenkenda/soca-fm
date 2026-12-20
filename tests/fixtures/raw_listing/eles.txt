@@ -1,0 +1,17 @@
+grid_hourly_2014.parquet
+grid_hourly_2015.parquet
+grid_hourly_2016.parquet
+grid_hourly_2017.parquet
+grid_hourly_2018.parquet
+grid_hourly_2019.parquet
+grid_hourly_2020.parquet
+grid_hourly_2021.parquet
+grid_hourly_2022.parquet
+grid_hourly_2023.parquet
+grid_hourly_2024.parquet
+grid_hourly_2025.parquet
+grid_hourly_2026.parquet
+lines_hourly_2014.parquet
+lines_hourly_2015.parquet
+lines_hourly_2016.parquet
+lines_hourly_2017.parquet

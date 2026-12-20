@@ -41,9 +41,11 @@ import time
 
 import pandas as pd
 
-from .common import (already_done, chunk_dates, get_secret, mark_empty, note_request, parse_date, save_frame,
-                     write_series_meta, yesterday)
+from .chunks import Chunk, StopRun, run_chunks
+from .common import chunk_dates, get_secret, note_request, parse_date, write_series_meta
+from .contract import Alias, Connector, Opt, Options, Product
 from .geo import SI_BBOX, TOWNS, nuts3_regions, region_geojson
+from .meta import SeriesMeta
 
 NAME = "gee"
 DOMAIN = "earth_observation"
@@ -190,7 +192,7 @@ def chunk_frame(ee, key: str, a: dt.date, b: dt.date, fc) -> pd.DataFrame:
     return g[["series_id", "timestamp", "value", "n_pixels"]]
 
 
-def meta_for(key: str) -> list[dict]:
+def series_meta(key: str) -> list[SeriesMeta]:
     coll_id, bands, native_m, kind, _, mask = PRODUCTS[key]
     zs = []
     if kind in ("regions", "both"):
@@ -203,66 +205,106 @@ def meta_for(key: str) -> list[dict]:
         for p in passes:
             for zid, ztype, zname in zs:
                 sid = f"gee:{key}:{SHORT.get(band, band)}{p}:{zid}"
-                out.append({"series_id": sid, "domain": DOMAIN, "product": key, "collection": coll_id, "band": band,
-                            "unit": unit, "zone": zid, "zone_type": ztype, "zone_name": zname,
-                            "scale_m": native_m, "region": zid if ztype == "region" else "SI",
-                            "covariate_type": "past"})
+                out.append(SeriesMeta(
+                    sid, domain=DOMAIN, station_id=zid, station_name=zname, variable=band, unit=unit,
+                    time_source="feed", aliases={"zone": "station_id", "zone_name": "station_name", "band": "variable"},
+                    extra={"product": key, "collection": coll_id, "zone_type": ztype, "scale_m": native_m,
+                           "region": zid if ztype == "region" else "SI", "covariate_type": "past"}))
     return out
 
 
-def add_arguments(p):
-    p.add_argument("--products", default=",".join(PRODUCTS), help=f"comma list of {', '.join(PRODUCTS)}")
-    p.add_argument("--start", default=None, help="default: start of each product")
-    p.add_argument("--end", default=None)
-    p.add_argument("--chunk-days", type=int, default=31)
-    p.add_argument("--force", action="store_true")
+def meta_for(key: str) -> list[dict]:
+    return [m.record() for m in series_meta(key)]
 
 
-def run(args):
-    ee = init_ee()
-    end = parse_date(args.end, yesterday())
-    for key in [k.strip() for k in args.products.split(",") if k.strip()]:
-        coll_id, bands, native_m, kind, p_start, _ = PRODUCTS[key]
-        start = max(parse_date(args.start or p_start), parse_date(p_start))
-        fc = zones(ee, kind, native_m)
-        write_series_meta(NAME, meta_for(key))
-        for a, b in chunk_dates(start, end, args.chunk_days):
-            name = f"{key}_{a:%Y%m%d}_{b:%Y%m%d}"
-            open_chunk = b >= end - dt.timedelta(days=10)   # recent data may still arrive
-            if already_done(NAME, name) and not args.force and not open_chunk:
-                continue
-            note_request({"api": "earthengine", "url": "https://earthengine-highvolume.googleapis.com",
-                          "collection": coll_id, "bands": list(bands), "start": str(a), "end": str(b),
-                          "zones": kind, "scale_m": native_m})
-            for attempt in range(1, 6):
-                try:
-                    t0 = time.time()
-                    df = chunk_frame(ee, key, a, b, fc)
-                    break
-                except Exception as e:  # EE throttling ("Too many concurrent aggregations", 429) → back off
-                    log.warning("[gee] %s attempt %d: %s", name, attempt, str(e)[:200])
-                    if attempt == 5:
-                        raise
-                    time.sleep(30 * attempt)
-            if df.empty:
-                if not open_chunk:
-                    mark_empty(NAME, name)
-                continue
-            save_frame(df, NAME, name)
-            log.debug("[gee] %s in %.0f s", name, time.time() - t0)
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[Product("zonal", mode="backfill")],
+    options=[Opt("--chunk-days", type=int, default=31, help="days per Earth Engine request")],
+    aliases=[Alias("--products", to="only")],      # the Earth Engine products: mod13q1, s1, s5p_no2, ...
+)
+REFRESH_OPEN = dt.timedelta(hours=20)      # an open chunk is asked again once a day at most
+OPEN_DAYS = 10        # the last days of the plan may still change (composites not out yet)
+ATTEMPTS = 5
 
 
-def progress(args) -> tuple[int, int]:
-    """(chunks done, chunks planned) for a run with these arguments — read by the dashboard.
-    Mirrors the chunk naming of run(); touches only the local archive."""
-    from .common import already_done as _done
-    end = parse_date(args.end, yesterday())
-    names = []
-    for key in [k.strip() for k in args.products.split(",") if k.strip()]:
-        p_start = PRODUCTS[key][4]
-        start = max(parse_date(args.start or p_start), parse_date(p_start))
-        names += [(f"{key}_{a:%Y%m%d}_{b:%Y%m%d}", b >= end - dt.timedelta(days=10))
-                  for a, b in chunk_dates(start, end, args.chunk_days)]
-    done = sum(_done(NAME, n) for n, _ in names)
-    opn = sum(1 for n, o in names if o and not _done(NAME, n))   # recent window: composites not out yet
-    return done, len(names), opn
+class GaveUp(StopRun):
+    """Earth Engine still refused after the last try: the run ends here (the quota may be used up)."""
+
+
+def init_ee_lazily(state: dict):
+    if "ee" not in state:
+        state["ee"] = init_ee()
+    return state["ee"]
+
+
+def with_retries(name: str, call):
+    """``call()`` up to ``ATTEMPTS`` times; Earth Engine throttles ("Too many concurrent aggregations",
+    429), so the wait grows (30 s, 60 s, ...). Raises ``GaveUp`` after the last try."""
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            return call()
+        except Exception as e:  # EE raises many kinds of errors for throttling
+            log.warning("[%s] %s attempt %d: %s", NAME, name, attempt, str(e)[:200])
+            if attempt == ATTEMPTS:
+                raise GaveUp(f"{name}: {type(e).__name__}: {str(e)[:200]}") from e
+            time.sleep(30 * attempt)
+
+
+def finish(written: list[str], gave_up: list[str]) -> list[str]:
+    """The run stopped at a chunk Earth Engine refused: say so (a failed run), as an exception did before."""
+    if gave_up:
+        raise RuntimeError(f"[{NAME}] stopped: {gave_up[0]} ({len(written)} chunk(s) written before)")
+    return written
+
+
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """Windows of ``--chunk-days`` days per product. A window that is still running (it ends where the
+    plan ends) is named by its start alone, ``<key>_<first>``, and gets ``<key>_<first>_<last>`` when
+    it is full. The last days (``OPEN_DAYS``) may still change: those chunks are fetched again every run."""
+    end, days = opts.end_or_yesterday(), opts.get("chunk_days", 31)
+    out = []
+    for key in opts.items(PRODUCTS):
+        if key not in PRODUCTS:
+            raise SystemExit(f"gee: unknown product {key!r} (known: {', '.join(PRODUCTS)})")
+        p_start = parse_date(PRODUCTS[key][4])
+        start = max(opts.start or p_start, p_start)
+        for a, b in chunk_dates(start, end, days):
+            # names a window of this length has while it is running: its start, or its start and the
+            # last day of a run that ended short of its full length
+            def ran(n):
+                return tuple(f"{key}_{a:%Y%m%d}_{a + dt.timedelta(days=i):%Y%m%d}" for i in range(n))
+            if (b - a).days + 1 < days:       # still running: the end moves with every run
+                out.append(Chunk(f"{key}_{a:%Y%m%d}", a, b, True, key, supersedes=ran((b - a).days + 1)))
+            else:
+                out.append(Chunk(f"{key}_{a:%Y%m%d}_{b:%Y%m%d}", a, b, b >= end - dt.timedelta(days=OPEN_DAYS), key,
+                                 supersedes=(f"{key}_{a:%Y%m%d}",) + ran(days - 1)))
+    return out
+
+
+def run(product: str, opts: Options) -> list[str]:
+    chunks = plan(product, opts)
+    if not opts.dry_run:
+        for key in opts.items(PRODUCTS):
+            write_series_meta(NAME, series_meta(key))
+    state: dict = {}
+    zone_fc: dict = {}
+    gave_up: list[str] = []
+
+    def fetch_one(c: Chunk):
+        ee = init_ee_lazily(state)
+        coll_id, bands, native_m, kind, _, _ = PRODUCTS[c.item]
+        if c.item not in zone_fc:
+            zone_fc[c.item] = zones(ee, kind, native_m)
+        note_request({"api": "earthengine", "url": "https://earthengine-highvolume.googleapis.com",
+                      "collection": coll_id, "bands": list(bands), "start": str(c.start), "end": str(c.end),
+                      "zones": kind, "scale_m": native_m})
+        try:
+            return with_retries(c.name, lambda: chunk_frame(ee, c.item, c.start, c.end, zone_fc[c.item]))
+        except GaveUp as e:
+            gave_up.append(str(e))
+            log.error("[%s] %s", NAME, e)
+            raise
+
+    written = run_chunks(NAME, chunks, fetch_one, opts, refresh_open_after=REFRESH_OPEN)
+    return finish(written, gave_up)

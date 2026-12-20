@@ -1,0 +1,7 @@
+{
+  "commands": [
+    "nib_buoy",
+    "nib_buoy --start-year 2026"
+  ],
+  "legacy": []
+}

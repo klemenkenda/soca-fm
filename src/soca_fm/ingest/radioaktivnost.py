@@ -11,9 +11,9 @@ A chart query takes the server about 10 s whatever its length, so history is rea
 at a time. The current year is read again on every run. Timestamps carry an offset and are stored in UTC as
 labelled by the source; whether a label marks the start or the end of the interval is not documented.
 
-  --latest   the last hours of dose rate at all known stations in one request (~10 s), for the warnings on the
-             sensor map; every 30 min. Kept for two days in _polls/live/latest.parquet; the daily run
-             writes the same readings to the archive.
+  latest     (product; the old ``--latest``) the last hours of dose rate at all known stations in one request
+             (~10 s), for the warnings on the sensor map; every 30 min. Kept for two days in
+             _polls/live/latest.parquet; the daily run writes the same readings to the archive.
 """
 from __future__ import annotations
 
@@ -26,8 +26,10 @@ import time
 
 import pandas as pd
 
-from .common import (RateLimiter, already_done, get_session, mark_empty, parse_date, record_retrieval, save_frame,
-                     source_dir, write_series_meta)
+from .chunks import Chunk, run_chunks
+from .common import RateLimiter, get_session, mark_empty, record_retrieval, source_dir, write_series_meta
+from .contract import Alias, Connector, Options, Product
+from .meta import SeriesMeta
 
 NAME = "radioaktivnost"
 DOMAIN = "environment"
@@ -48,7 +50,24 @@ PROVENANCE = dict(
 VIEW = "F4677099-DC58-44BB-A40D-3B5CFB9ACCB0"   # report view behind the station charts
 VARS = {"DoseRate": ("nSv/h", "Ambient gamma dose rate"), "PrecipSum": ("mm", "Precipitation")}
 POLL_H, KEEP_H = 6, 48
+START = dt.date(2004, 1, 1)
+REFRESH_OPEN = dt.timedelta(hours=1)    # an open year is read again by every run of the job (daily)
 log = logging.getLogger(__name__)
+
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[
+        # one file per station and year; the stations come from the site's map (or, offline, from series.jsonl)
+        Product("archive", mode="periodic", every=dt.timedelta(days=1), job="radioaktivnost",
+                title="Radiation monitoring network", timeout=dt.timedelta(minutes=2880),
+                late=dt.timedelta(minutes=4500)),   # planned from the stations of the last run
+        Product("latest", mode="periodic", every=dt.timedelta(minutes=30), job="radioaktivnost_live", args="latest",
+                title="Radiation: latest readings for the warnings", timeout=dt.timedelta(minutes=15),
+                chunked=False),
+    ],
+    default=("archive",),
+    aliases=[Alias("--latest", to="product", value="latest", takes_value=False)],
+)
 
 
 def _form(obj, prefix="") -> list[tuple]:
@@ -168,42 +187,68 @@ def poll_latest(site: Site, now: dt.datetime) -> int:
     return len(new)
 
 
-def add_arguments(p):
-    p.add_argument("--latest", action="store_true", help="only the last hours at all stations, in one request")
-    p.add_argument("--start", default="2004-01-01")
-    p.add_argument("--force", action="store_true")
+def cached_stations() -> list[dict]:
+    """The stations of the last run, from series.jsonl: {"id", "cols"}. Empty before the first run."""
+    path = source_dir(NAME) / "series.jsonl"
+    cols: dict[int, set] = {}
+    if path.exists():
+        with path.open(encoding="utf-8") as f:
+            for line in f:
+                m = json.loads(line) if line.strip() else {}
+                if m.get("variable") in VARS and m.get("station_id"):
+                    cols.setdefault(int(m["station_id"]), set()).add(m["variable"])
+    return [{"id": i, "cols": [c for c in VARS if c in cs]} for i, cs in sorted(cols.items())]
 
 
-def run(args):
-    site, now = Site(), dt.datetime.now(dt.timezone.utc)
-    if args.latest:
-        poll_latest(site, now)
-        return
+def chunks_of(stations: list[dict], opts: Options) -> list[Chunk]:
+    """One file per station and year, newest year first, so that every station has recent data early in the
+    first long run. The current year is open; so is the previous one until 8 January."""
+    open_from = opts.today.year - (opts.today.month == 1 and opts.today.day < 8)
+    first, last = (opts.start or START).year, (opts.end or opts.today).year
+    return [Chunk(f"{s['id']}_{y}", dt.date(y, 1, 1), dt.date(y, 12, 31), y >= open_from, s)
+            for y in range(last, first - 1, -1) for s in stations]
+
+
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """The archive of the stations of the last run (offline: they are read from series.jsonl)."""
+    return chunks_of(cached_stations(), opts)
+
+
+def run(product: str, opts: Options) -> list[str] | None:
+    if product == "latest":
+        if not opts.dry_run:
+            poll_latest(Site(), dt.datetime.now(dt.timezone.utc))
+        return [] if opts.dry_run else None
+    if opts.dry_run:
+        return run_chunks(NAME, plan(product, opts), None, opts, refresh_open_after=REFRESH_OPEN)
+    site = Site()
     stations = site.stations()
     log.info("%s: %d stations", NAME, len(stations))
     write_series_meta(NAME, [
-        {"series_id": f"{NAME}:{s['id']}:{c}", "domain": DOMAIN, "freq": "10-30min", "unit": VARS[c][0], "variable": c,
-         "label": f"{VARS[c][1]}, {s['name']}", "station_id": str(s["id"]), "station_name": s["name"],
-         "lat": s["lat"], "lon": s["lon"], "region": "SI", "covariate_type": "past",
-         "timestamp_note": "UTC, as labelled by the source", "provenance": f"URSJV, {SITE}RVO/Map"}
+        SeriesMeta(f"{NAME}:{s['id']}:{c}", domain=DOMAIN, station_id=str(s["id"]), station_name=s["name"],
+                   variable=c, unit=VARS[c][0], lat=s["lat"], lon=s["lon"], time_source="feed",
+                   extra={"freq": "10-30min", "label": f"{VARS[c][1]}, {s['name']}", "region": "SI",
+                          "covariate_type": "past", "timestamp_note": "UTC, as labelled by the source",
+                          "provenance": f"URSJV, {SITE}RVO/Map"})
         for s in stations for c in s["cols"]])
-    # newest first, so that every station has recent data early in the first long run
-    for year in range(now.year, parse_date(args.start).year - 1, -1):
-        for s in stations:
-            name = f"{s['id']}_{year}"
-            closed = year < now.year - (now.month == 1 and now.day < 8)
-            if closed and already_done(NAME, name) and not args.force:
-                continue
-            if "first" not in s:
-                s["first"] = site.first_year(s)
-            if s["first"] is None or year < s["first"]:
-                continue
-            try:
-                df = parse(site.values(s, dt.datetime(year, 1, 1), dt.datetime(year, 12, 31, 23, 59, 59)), s)
-            except Exception as e:   # one bad station must not stop the rest; retried on the next run
-                log.warning("%s %s: %s", NAME, name, e)
-                continue
-            if not df.empty:
-                save_frame(df, NAME, name)
-            elif closed:
-                mark_empty(NAME, name)
+
+    def fetch_one(c: Chunk):
+        s, year = c.item, c.start.year
+        if "first" not in s:
+            s["first"] = site.first_year(s)
+            if s["first"] is None:
+                log.warning("%s station %s: no first measurement date, skipped", NAME, s["id"])
+        if s["first"] is None:
+            return None
+        if year < s["first"]:
+            if not c.open:
+                mark_empty(NAME, c.name)        # before the station existed
+            return None
+        df = parse(site.values(s, dt.datetime(year, 1, 1), dt.datetime(year, 12, 31, 23, 59, 59)), s)
+        if df.empty and not c.open:
+            mark_empty(NAME, c.name)
+        return df
+
+    # the open years are read again on every scheduled run; a failed station-year is logged and read again next run
+    return run_chunks(NAME, chunks_of(stations, opts), fetch_one, opts, refresh_open_after=REFRESH_OPEN,
+                      mark_empty=False)

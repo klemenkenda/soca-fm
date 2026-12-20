@@ -1,0 +1,11 @@
+{
+  "commands": [
+    "energy_charts"
+  ],
+  "legacy": [
+    [
+      "^(public_power|price|cbpf)_20261119_20261217$",
+      "the running chunk as the older code named it (last day of that run in the name); replaced by <kind>_20261119 at the next run"
+    ]
+  ]
+}

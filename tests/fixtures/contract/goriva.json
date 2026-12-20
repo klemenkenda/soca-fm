@@ -1,0 +1,12 @@
+{
+  "commands": [
+    "goriva --what history,wob,snapshot",
+    "goriva --what history,snapshot"
+  ],
+  "legacy": [
+    [
+      "^snapshot_\\d{8}T\\d{4}$",
+      "a snapshot of the current prices is named by the minute it was fetched; the snapshot product is not made of planned chunks"
+    ]
+  ]
+}

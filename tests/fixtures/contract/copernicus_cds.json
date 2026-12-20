@@ -1,0 +1,16 @@
+{
+  "commands": [
+    "copernicus_cds --product era5land_ts --points towns,regions",
+    "copernicus_cds --product era5_ts --points towns,regions",
+    "copernicus_cds --product cams_solar_ts --points towns,regions",
+    "copernicus_cds --product glofas_historical",
+    "copernicus_cds --product efas_historical",
+    "copernicus_cds --product efas_forecast",
+    "copernicus_cds --product cams_eu_forecast",
+    "copernicus_cds --product era5land_ts --points towns,regions --end 2026-12-10",
+    "copernicus_cds --product era5land_ts --points towns,regions --end 2026-12-11",
+    "copernicus_cds --product era5_ts --points towns,regions --end 2026-12-10",
+    "copernicus_cds --product cams_solar_ts --points towns,regions --end 2026-12-10"
+  ],
+  "legacy": []
+}

@@ -65,10 +65,14 @@ def test_recent_days_are_provisional():
     assert f.loc["", "max"] < pd.Timestamp("2025-02-01", tz="UTC")
 
 
-def test_which_years(monkeypatch):
-    monkeypatch.setattr(s, "already_done", lambda src, name: True)
-    assert s.wanted_years(2005, 2026, dt.date(2026, 12, 19)) == [2026]
-    assert s.wanted_years(2005, 2027, dt.date(2027, 2, 1)) == [2026, 2027]
+def test_which_years():
+    """The current year is open, last year's until June, the others are read once."""
+    from soca_fm.ingest.contract import Options
+    plan = lambda today: [(c.start.year, c.open) for c in s.plan("archive", Options(today=today))]
+    p = plan(dt.date(2026, 12, 19))
+    assert [y for y, o in p if o] == [2026] and p[0] == (2005, False) and p[-1] == (2026, True)
+    assert [y for y, o in plan(dt.date(2027, 2, 1)) if o] == [2026, 2027]
+    assert [y for y, o in plan(dt.date(2027, 7, 1)) if o] == [2027]
 
 
 def live(start, reported=None, name="Požari", kind="Požar, eksplozija", town="Kranj"):
@@ -106,3 +110,13 @@ def test_every_series_has_its_own_name():
     for keys in (SITE_KEYS, NAME_KEYS):                    # per place in the sensor view, per row in the catalogue
         names = [(first(m, keys), semantics.lookup("sos112", m)["long_name"]) for m in meta.values()]
         assert len(set(names)) == len(names)
+
+
+def test_aggregate_leaves_the_module_tables_alone():
+    before = dict(s.GROUPS), dict(s.TYPES)
+    df, meta = s.aggregate([row("2025-01-01T10:00:00", group=770000, sub=770100)], 2025, dt.date(2025, 1, 1), REG)
+    assert (dict(s.GROUPS), dict(s.TYPES)) == before and 770000 not in s.GROUPS
+    assert "spin:si:x:incidents" in set(df.series_id)              # the unknown group, named from the rows
+    df, _ = s.aggregate([row("2025-01-01T10:00:00", group=770000, sub=770100)], 2025, dt.date(2025, 1, 1), REG,
+                        groups={770000: ("mine", "Mine")}, types={})
+    assert "spin:si:mine:incidents" in set(df.series_id)

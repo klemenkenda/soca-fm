@@ -1,10 +1,10 @@
 """Offline tests for the ARSO earthquake feed parser and archive merge."""
-import argparse
 import json
 
 import pandas as pd
 
 from soca_fm.ingest import arso_potresi as ap
+from soca_fm.ingest.contract import default_options
 
 T0 = pd.Timestamp("2026-12-19T10:00:00Z")
 
@@ -103,10 +103,10 @@ def test_run_twice_is_idempotent(monkeypatch):
     monkeypatch.setattr(ap, "get_session", lambda: _Sess(feed))
     for i, r in enumerate(feed):
         r["OBJECTID"] = 10 + i
-    args = argparse.Namespace(window_days=28)
-    ap.run(args)
+    opts = default_options(ap.SPEC)
+    assert ap.run("feed", opts) == ["daily"]
     first = ap.read_events()
-    ap.run(args)
+    ap.run("feed", opts)
     ev = ap.read_events()
     assert len(ev) == 3 and ev.withdrawn_at.isna().all()
     assert (ev.sort_values("event_id").first_seen.values == first.sort_values("event_id").first_seen.values).all()

@@ -31,7 +31,9 @@ DAYS = 14                 # how far back holes are looked for
 KEEP_DAYS = 30            # the backup deletes its files after this
 REMOTE = "cd soca-fm && .venv/bin/python -X utf8 -m soca_fm.jobs.pull_backup --list"
 GLOBS = ["nap/_polls/*/*.parquet", "nap/files/*/*.gz", "traffic/nap_*.parquet", "traffic/files/nap/*/*.gz",
-         "arso_live/_polls/*/*.parquet", "arso_live/files/*/*/*.gz", "plants_live/*_????????.parquet"]
+         "arso_live/_polls/*/*.parquet", "arso_live/files/*/*/*.gz",
+         # plants_live: single polls (plan 09), and the day tables a machine on the older code still appends to
+         "plants_live/_polls/*/*.parquet", "plants_live/*_????????.parquet"]
 _DAY_HMS = re.compile(r"^(.*/)(\d{8})/(.+)_(\d{6})\.parquet$")            # nap/_polls/20261219/fcd_103000.parquet
 _STAMP = re.compile(r"^(.*?)(?:\d{8}/)?([^/]+)_(\d{8}T\d{4,6})\.[\w.]+$")   # .../fcd_20261219T103000.gz
 log = logging.getLogger("soca_fm.jobs.pull_backup")
@@ -142,25 +144,35 @@ def fetch(paths: list[str]):
                     yield m.name, tar.extractfile(m).read()
 
 
+def _plants_day_table(path: str) -> bool:
+    return path.startswith("plants_live/") and "/_polls/" not in path
+
+
 def fill_plants(paths: list[str], now: float) -> int:
-    """plants_live appends its polls to one table per day: take the rows that fall into our holes."""
+    """Day tables of plants_live on a backup that still runs the older code (it appended its polls to
+    one table per day): the rows that fall into our holes are staged as polls of ours, and merged
+    with the others. A backup on the poller code is handled like every other feed, file by file."""
     import pandas as pd
     from ..ingest import plants_live as P
-    n = 0
-    for path, blob in fetch([p for p in paths if p.startswith("plants_live/")]):
+    poller, n = P.Plants(), 0
+    for path, blob in fetch([p for p in paths if _plants_day_table(p)]):
         what, day = Path(path).stem.rsplit("_", 1)
         theirs = pd.read_parquet(io.BytesIO(blob))
         ours: list[float] = []
         d = dt.datetime.strptime(day, "%Y%m%d")
         for x in (d - dt.timedelta(days=1), d, d + dt.timedelta(days=1)):
-            f = ingest.out_path(P.NAME, f"{what}_{x:%Y%m%d}")
-            if f.exists():
-                ours += [t.timestamp() for t in pd.read_parquet(f, columns=["timestamp"])["timestamp"].unique().tolist()]
+            mine = [ingest.out_path(P.NAME, f"{what}_{x:%Y%m%d}"), *(poller.root / f"{x:%Y%m%d}").glob(f"{what}_*.parquet")]
+            for f in mine:
+                if f.exists():
+                    ours += [t.timestamp() for t in pd.read_parquet(f, columns=["timestamp"])["timestamp"].unique().tolist()]
         stamps = theirs["timestamp"].map(lambda t: t.timestamp())
         want = set(missing(ours, sorted(stamps.unique()), 900, now)) - set(ours)
-        if want:
-            P._append(theirs[stamps.isin(want)], what)
-            n += len(want)
+        for t, rows in theirs[stamps.isin(want)].groupby("timestamp"):
+            if "fetched" not in rows.columns or rows["fetched"].isna().all():
+                rows = rows.assign(fetched=t)       # the older code kept no time of the request
+            if not (poller.root / f"{t:%Y%m%d}" / f"{what}_{t.strftime(poller.stamp)}.parquet").exists():
+                poller._stage(what, rows, t)
+                n += 1
     return n
 
 
@@ -176,8 +188,8 @@ def main() -> int:
     state = {"peer_at": now if up else old.get("peer_at"), "peer_jobs": remote["jobs"], "pulled": old.get("pulled", 0),
              "pulled_at": old.get("pulled_at")}
     C.write_json(C.JOBS / "backup.json", state)
-    # plants_live files are day tables, not polls: handled apart
-    want = choose([p for p in remote["files"] if not p.startswith("plants_live/")], files(ingest.RAW_DIR), now)
+    # day tables of plants_live are not polls: handled apart
+    want = choose([p for p in remote["files"] if not _plants_day_table(p)], files(ingest.RAW_DIR), now)
     n = 0
     for path, blob in fetch(want):
         out = ingest.RAW_DIR / path
@@ -191,7 +203,7 @@ def main() -> int:
                                 imported_from=HOST.split("@")[-1])
         n += 1
     recent = {f"{dt.datetime.fromtimestamp(now - k * 86400, dt.timezone.utc):%Y%m%d}" for k in range(3)}
-    holes = [p for p in remote["files"] if p.startswith("plants_live/") and Path(p).stem[-8:] in recent]
+    holes = [p for p in remote["files"] if _plants_day_table(p) and Path(p).stem[-8:] in recent]
     n += fill_plants(holes, now)
     if n:
         state.update(pulled=state["pulled"] + n, pulled_at=now)

@@ -18,12 +18,16 @@ from __future__ import annotations
 
 import fnmatch
 import hashlib
+import json
 import logging
 
-import json
-
-from .common import (PROVENANCE_DIR, get_session, record_retrieval, source_dir, utcnow_iso,
-                     write_series_meta)
+from .chunks import Chunk, run_chunks
+from .common import PROVENANCE_DIR, get_session, record_retrieval, source_dir, utcnow_iso, write_series_meta
+from .contract import Alias, Connector, Opt, Options, Product
+from .meta import SeriesMeta
+from .meta import period as meta_period
+from .textutil import slug
+from .timeutil import local_to_utc
 
 NAME = "published"
 DOMAIN = "mixed"
@@ -82,6 +86,18 @@ DATASETS = {
                                   note="eo-learn EOPatches Slovenia 2019 sample (10 GB; full set 375 GB in bucket)"),
 }
 log = logging.getLogger(__name__)
+
+# ``download`` keeps the files of the repositories under raw/published/files/<key>/ (an identical copy is not
+# fetched again, so a run goes on where the last one stopped); ``convert`` turns them into tidy series,
+# one frame per dataset (``--force`` converts again).
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[Product("download", mode="backfill", chunked=False), Product("convert", mode="import")],
+    options=[Opt("--list", action="store_true", help="download: list the datasets and their files/sizes")],
+    aliases=[Alias("--datasets", to="only"),         # core | all | comma-separated keys (default core)
+             Alias("--convert", to="product", value="convert", takes_value=False)],
+    default=("download",),
+)
 
 
 def doi_of(ds: dict) -> str | None:
@@ -216,29 +232,40 @@ def _md5(path) -> str:
     return h.hexdigest()
 
 
-def add_arguments(p):
-    p.add_argument("--datasets", default="core", help="core | all | comma-separated keys")
-    p.add_argument("--list", action="store_true", help="list datasets and their files/sizes")
-    p.add_argument("--convert", action="store_true", help="convert downloaded files to tidy series (no download)")
+def dataset_keys(opts: Options) -> list[str]:
+    """The datasets asked for: ``--only`` (``--datasets``) as keys, ``core`` (default) and ``all`` as groups."""
+    keys: list[str] = []
+    for k in opts.items(["core"]):
+        keys += [x for x, d in DATASETS.items() if d["core"]] if k == "core" else list(DATASETS) if k == "all" else [k]
+    return list(dict.fromkeys(keys))
 
 
-def run(args):
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """``convert``: one frame per dataset that has a converter, named by its key."""
+    return [Chunk(k, item=k) for k in dataset_keys(opts) if k in CONVERTERS]
+
+
+def run(product: str, opts: Options) -> list[str]:
+    keys = dataset_keys(opts)
+    if product == "convert":
+        return _convert(opts)
+    unknown = [k for k in keys if k not in DATASETS]
+    if unknown:
+        raise KeyError(f"published: unknown dataset(s) {unknown}; known: {', '.join(DATASETS)}")
+    if opts.dry_run:
+        return [f"files/{k}" for k in keys]
     sess = get_session()
-    keys0 = ([k for k, d in DATASETS.items() if d["core"]] if args.datasets == "core" else
-            list(DATASETS) if args.datasets == "all" else args.datasets.split(","))
-    keys = keys0
-    if args.convert:
-        convert(keys)
-        return
+    failed = written = 0
     for key in keys:
         ds = DATASETS[key]
         try:
             meta, files = repository_record(sess, ds)
-        except Exception as e:
+        except Exception as e:      # the repository of one dataset may be down; the others go on
+            failed += 1
             log.error("%s: listing failed: %s", key, e)
             continue
         files = select(files, ds)
-        if args.list:
+        if opts.get("list"):
             tot = sum(f["size"] or 0 for f in files)
             print(f"{key:<26} {ds['repo']}:{ds.get('id', '')} {ds['lic']:<14} {tot / 1e9:7.2f} GB  {ds['note']}")
             for f in files:
@@ -251,9 +278,14 @@ def run(args):
             try:
                 local[f["name"]] = download(sess, f, d / f["name"].replace("/", "_"), key)
             except Exception as e:
+                failed += 1
                 log.error("%s/%s: %s", key, f["name"], e)
                 local[f["name"]] = {"present": False, "error": str(e)[:200]}
         write_dataset_record(key, ds, meta, files, local)
+        written += 1
+    if failed and not written:
+        raise RuntimeError(f"published: {failed} listing(s) or file(s) failed and nothing was written")
+    return [f"files/{k}" for k in keys] if written else []
 
 
 # --------------------------------------------------------------------------- #
@@ -265,21 +297,21 @@ import zipfile as _zip
 
 import pandas as _pd
 
-from .common import save_frame as _save, source_dir as _sdir
+from .common import source_dir as _sdir
 
 
 def _slug(s) -> str:
-    return _re.sub(r"[^0-9a-zA-Zčšžćđ]+", "_", str(s).strip().lower()).strip("_")
+    return slug(s, letters="sl")
 
 
 def _local(ts: _pd.Series, fmt: str | None = None) -> _pd.Series:
-    """Local Slovenian wall-clock time → UTC (DST-ambiguous hours become NaT)."""
+    """Local Slovenian wall-clock time → UTC. The repeated autumn hour and the skipped spring hour become NaT."""
     if fmt is None:
         iso = ts.astype(str).str.match(r"^\d{4}-\d{2}-\d{2}").all()
         t = _pd.to_datetime(ts, format="ISO8601" if iso else None, dayfirst=not iso, errors="coerce")
     else:
         t = _pd.to_datetime(ts, format=fmt, errors="coerce")
-    return t.dt.tz_localize("Europe/Ljubljana", ambiguous="NaT", nonexistent="NaT").dt.tz_convert("UTC")
+    return local_to_utc(t, ambiguous="NaT", nonexistent="NaT")
 
 
 def conv_gw_ljubljana(d):
@@ -295,8 +327,10 @@ def conv_gw_ljubljana(d):
             frames.append(_pd.DataFrame({"series_id": sid,
                                          "timestamp": _pd.to_datetime(df["date"], format="%d.%m.%Y %H:%M:%S", errors="coerce"),
                                          "value": df[col]}))
-            meta.append({"series_id": sid, "domain": "hydro", "dataset": "gw_ljubljana", "aquifer": area,
-                         "site": site, "unit": "m a.s.l.", "freq": "1D", "licence": "CC-BY-4.0"})
+            meta.append(SeriesMeta(sid, domain="hydro", station_name=site, aliases={"site": "station_name"},
+                                   unit="m a.s.l.", period=meta_period("1D"), time_source="feed",
+                                   extra={"dataset": "gw_ljubljana", "aquifer": area, "freq": "1D",
+                                          "licence": "CC-BY-4.0"}))
     return _pd.concat(frames), meta
 
 
@@ -310,8 +344,9 @@ def conv_energy_ljubljana(d):
     out = _pd.concat([out, _pd.DataFrame({"series_id": "published:energy_ljubljana:pv_plant_900kw:energy_kwh",
                                           "timestamp": _local(pv["timestamp"]), "value": pv.iloc[:, 1]})])
     units = e.drop_duplicates("series_id").set_index("series_id")["UNIT_OF_MEASURE"].to_dict()
-    meta = [{"series_id": s, "domain": "energy", "dataset": "energy_ljubljana", "unit": units.get(s, "kWh"),
-             "freq": "1h", "licence": "CC-BY-4.0", "time_note": "local time → UTC (hour label as published)"}
+    meta = [SeriesMeta(s, domain="energy", unit=units.get(s, "kWh"), period=meta_period("1h"), time_source="feed",
+                       extra={"dataset": "energy_ljubljana", "freq": "1h", "licence": "CC-BY-4.0",
+                              "time_note": "local time → UTC (hour label as published)"})
             for s in out["series_id"].unique()]
     return out, meta
 
@@ -325,9 +360,10 @@ def conv_stream_transformers(d):
         long["timestamp"] = _pd.to_datetime(long["timestamp"], utc=True)
         frames.append(long[["series_id", "timestamp", "value"]])
     out = _pd.concat(frames)
-    meta = [{"series_id": s, "domain": "energy", "dataset": "stream_transformers", "transformer": s.split(":")[2],
-             "variable": "active power" if s.endswith(":P") else "reactive power", "freq": "15min",
-             "licence": "CC-BY-4.0"} for s in out["series_id"].unique()]
+    meta = [SeriesMeta(s, domain="energy", variable="active power" if s.endswith(":P") else "reactive power",
+                       period=meta_period("15min"), time_source="feed",
+                       extra={"dataset": "stream_transformers", "transformer": s.split(":")[2], "freq": "15min",
+                              "licence": "CC-BY-4.0"}) for s in out["series_id"].unique()]
     return out, meta
 
 
@@ -340,8 +376,9 @@ def conv_household_load(d):
                 frames.append(_pd.DataFrame({"series_id": "published:household_load:h1:energy_a_plus_kwh",
                                              "timestamp": _pd.to_datetime(df["Timestamp"], utc=True),
                                              "value": df["Energy_A_plus"]}))
-    return _pd.concat(frames), [{"series_id": "published:household_load:h1:energy_a_plus_kwh", "domain": "energy",
-                                 "dataset": "household_load", "unit": "kWh", "freq": "15min", "licence": "CC-BY-4.0"}]
+    return _pd.concat(frames), [SeriesMeta(
+        "published:household_load:h1:energy_a_plus_kwh", domain="energy", unit="kWh", period=meta_period("15min"),
+        time_source="feed", extra={"dataset": "household_load", "freq": "15min", "licence": "CC-BY-4.0"})]
 
 
 _TELRAAM_COLS = {"Pedestrian Total": "pedestrian", "Bike Total": "bike", "Car Total": "car",
@@ -365,12 +402,13 @@ def _telraam(zpath, key, time_col_options):
                     sid = f"published:{key}:{seg}:{v}"
                     frames.append(_pd.DataFrame({"series_id": sid, "timestamp": ts, "value": df[c],
                                                  "quality_flag": df["Uptime"].astype(str) if "Uptime" in df else None}))
-                    meta.append({"series_id": sid, "domain": "mobility", "dataset": key, "segment": seg,
-                                 "street": df["Street"].iloc[0] if "Street" in df else None,
-                                 "city": df["City"].iloc[0] if "City" in df else None,
-                                 "variable": v, "licence": "CC-BY-4.0", "quality_flag": "Telraam uptime"})
+                    meta.append(SeriesMeta(sid, domain="mobility", variable=v, time_source="feed",
+                                           extra={"dataset": key, "segment": seg,
+                                                  "street": df["Street"].iloc[0] if "Street" in df else None,
+                                                  "city": df["City"].iloc[0] if "City" in df else None,
+                                                  "licence": "CC-BY-4.0", "quality_flag": "Telraam uptime"}))
     out = _pd.concat(frames).drop_duplicates(["series_id", "timestamp"])
-    return out, list({m["series_id"]: m for m in meta}.values())
+    return out, list({m.series_id: m for m in meta}.values())
 
 
 def conv_telraam_ljubljana(d):
@@ -386,8 +424,9 @@ def conv_hydro_inflows(d):
     df = df[df["country"].astype(str).isin(["Slovenia", "SI"])].copy()
     df["series_id"] = "published:hydro_inflows:si:" + df["rcp"].astype(str) + ":" + df["model"].astype(str).map(_slug)
     out = _pd.DataFrame({"series_id": df["series_id"], "timestamp": _pd.to_datetime(df["DateTime"]), "value": df["value"]})
-    meta = [{"series_id": s, "domain": "energy", "dataset": "hydro_inflows", "unit": "MWh/day", "freq": "1D",
-             "kind": "climate scenario projection (not observation)", "licence": "CC-BY-4.0"}
+    meta = [SeriesMeta(s, domain="energy", unit="MWh/day", period=meta_period("1D"), time_source="feed",
+                       extra={"dataset": "hydro_inflows", "freq": "1D",
+                              "kind": "climate scenario projection (not observation)", "licence": "CC-BY-4.0"})
             for s in out["series_id"].unique()]
     return out, meta
 
@@ -414,25 +453,32 @@ def conv_sloclim_v2(d, points="towns,regions,grid:0.1"):
             sid = f"published:sloclim_v2:{p.id}:{var}"
             frames.append(_pd.DataFrame({"series_id": sid, "timestamp": _pd.to_datetime(sel[tname].values),
                                          "value": sel.isel(pt=i).values}))
-            meta.append({"series_id": sid, "domain": "meteo", "dataset": "sloclim_v2", "point_id": p.id,
-                         "point_name": p.name, "lat": p.lat, "lon": p.lon, "variable": var,
-                         "unit": str(ds[dv].attrs.get("units", "")), "freq": "1D", "licence": "CC-BY-4.0"})
+            meta.append(SeriesMeta(sid, domain="meteo", station_id=p.id, station_name=p.name,
+                                   aliases={"point_id": "station_id", "point_name": "station_name"},
+                                   lat=p.lat, lon=p.lon, variable=var, unit=str(ds[dv].attrs.get("units", "")),
+                                   period=meta_period("1D"), time_source="feed",
+                                   extra={"dataset": "sloclim_v2", "freq": "1D", "licence": "CC-BY-4.0"}))
     return _pd.concat(frames), meta
 
 
 CONVERTERS = {k[5:]: v for k, v in dict(globals()).items() if k.startswith("conv_")}
 
 
-def convert(keys):
-    for key in keys:
-        fn = CONVERTERS.get(key)
-        d = _sdir(NAME) / "files" / key
-        if fn is None or not d.exists():
-            continue
-        try:
-            df, meta = fn(d)
-        except Exception as e:
-            log.error("convert %s: %s", key, e)
-            continue
-        _save(df, NAME, key)
-        write_series_meta(NAME, meta)
+def _convert(opts: Options) -> list[str]:
+    """Convert the downloaded files of each dataset that has a converter. A dataset whose frame is on disk is
+    not converted again unless ``--force`` says so (a changed converter); one not downloaded yet is skipped."""
+    found: dict[str, list] = {}
+
+    def fetch_one(c: Chunk):
+        d = _sdir(NAME) / "files" / c.item
+        if not d.exists():
+            log.info("convert %s: nothing downloaded yet", c.item)
+            return None
+        df, found[c.name] = CONVERTERS[c.item](d)
+        return df
+
+    def after(c: Chunk, df) -> None:
+        write_series_meta(NAME, found.pop(c.name))
+
+    return run_chunks(NAME, plan("convert", opts), fetch_one, opts,
+                      mark_empty=False, after=after)

@@ -36,8 +36,11 @@ from urllib.parse import urljoin
 
 import pandas as pd
 
+from . import timeutil
 from ._arso_net import arso_session as get_session, turn
 from .common import save_frame, save_raw, source_dir, write_series_meta
+from .contract import Connector, Opt, Options, Product
+from .meta import SeriesMeta, period
 
 NAME = "arso_potresi"
 DOMAIN = "geo"
@@ -69,6 +72,14 @@ EVENT_COLS = ["event_id", "time", "lat", "lon", "depth_km", "magnitude", "n_stat
 TIME_COLS = ["time", "updated", "first_seen", "last_seen", "withdrawn_at"]
 log = logging.getLogger(__name__)
 
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[Product("feed", mode="periodic", every=dt.timedelta(days=1), job="arso_potresi",
+                      title="ARSO earthquakes (last 30 days)", timeout=dt.timedelta(minutes=60), chunked=False)],
+    options=[Opt("--window-days", type=int, default=WINDOW_DAYS,
+                 help="days before each fetch counted as fully covered by the feed")],
+)
+
 
 def parse_time(s: pd.Series, naive_tz: str) -> pd.Series:
     """Feed times -> UTC. Since 2025 they carry an offset; the 2023–2024 feed wrote
@@ -85,7 +96,8 @@ def parse_time(s: pd.Series, naive_tz: str) -> pd.Series:
         dmy = v.str.match(r"\d{2}\.\d{2}\.\d{4}")
         t = pd.to_datetime(v.where(~dmy), format="ISO8601", errors="coerce")
         t = t.fillna(pd.to_datetime(v.where(dmy), format="%d.%m.%Y %H:%M:%S", errors="coerce"))
-        out[naive] = t.dt.tz_localize(naive_tz, ambiguous="NaT", nonexistent="NaT").dt.tz_convert("UTC")
+        # the repeated autumn hour and the skipped spring hour of a local zone give no time
+        out[naive] = timeutil.local_to_utc(t, ambiguous="NaT", nonexistent="NaT", tz=naive_tz)
     return out
 
 
@@ -106,7 +118,7 @@ def parse_feed(js: list[dict], fetched: pd.Timestamp) -> pd.DataFrame:
         "n_stations": count("NSTA"), "location": col("GEOLOC"),
         "felt": count("FELT"), "felt_reports": count("ZAZNALI", "ODZIVI"),  # ODZIVI until 2024
         "intensity": col("INTENZITETA"), "ems": num("EMS_NUM"), "revision": count("REVISION"),
-        "updated": parse_time(col("VPIS"), "Europe/Ljubljana"), "orid": count("ORID"),
+        "updated": parse_time(col("VPIS"), timeutil.LOCAL), "orid": count("ORID"),
         "url_seismogram": col("URL_SEIZMOGRAM").map(url), "url_intensity": col("URL_INTENZITETA").map(url),
     })
     out["first_seen"] = out["last_seen"] = fetched
@@ -182,12 +194,24 @@ def read_coverage() -> list[list[str]]:
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else []
 
 
-def add_arguments(p):
-    p.add_argument("--window-days", type=int, default=WINDOW_DAYS,
-                   help="days before each fetch counted as fully covered by the feed")
+def _meta() -> list[SeriesMeta]:
+    def one(var, unit, statistic, text):
+        return SeriesMeta(f"arso:potresi:{var}", domain=DOMAIN, variable=var, unit=unit, period=period("1D"),
+                          statistic=statistic, time_label="period_start", time_source="feed",
+                          extra={"freq": "1D", "description": text, "covariate_type": "past"})
+    return [
+        one("event_count", "events", "sum", "earthquakes located by ARSO per UTC day; 0 = covered day without "
+            "events, missing = day not covered by the archive"),
+        one("felt_count", "events", "sum", "ARSO earthquakes marked as felt per UTC day"),
+        one("max_magnitude", "ML", "max", "largest ARSO local magnitude per UTC day (days with events only)")]
 
 
-def run(args):
+def run(product: str, opts: Options) -> list[str]:
+    """Fetch the feed, merge it into the archive, rebuild the daily series. Returns the file it writes.
+    Not made of chunks: every run rewrites ``daily`` from the whole archive (the feed has no history)."""
+    if opts.dry_run:
+        return ["daily"]
+    window_days = opts.get("window_days", WINDOW_DAYS)
     sess = get_session()
     fetched = pd.Timestamp.now(tz="UTC").floor("s")
     with turn(NAME):
@@ -201,13 +225,13 @@ def run(args):
     old = read_events()
     if not old.empty:
         gap = fetched - old["last_seen"].max()
-        if gap > pd.Timedelta(days=args.window_days):
+        if gap > pd.Timedelta(days=window_days):
             log.warning("[%s] last run was %s ago: events from that gap may be missing", NAME, gap)
     ev = merge_events(old, new, fetched)
     save_raw(ev.to_csv(index=False, date_format="%Y-%m-%dT%H:%M:%SZ"), NAME, "events.csv")
 
     coverage = read_coverage()
-    span = covered_days(fetched, args.window_days)
+    span = covered_days(fetched, window_days)
     if span:
         coverage = merge_intervals(coverage + [list(span)])
     save_raw(json.dumps(coverage), NAME, "coverage.json")
@@ -216,12 +240,5 @@ def run(args):
     log.info("[%s] feed: %d events (%s → %s), %d new; archive: %d events, coverage %s",
              NAME, len(new), new["time"].min(), new["time"].max(), n_new, len(ev), coverage)
     save_frame(daily_series(ev, coverage), NAME, "daily")
-    write_series_meta(NAME, [
-        {"series_id": "arso:potresi:event_count", "domain": DOMAIN, "freq": "1D", "unit": "events",
-         "description": "earthquakes located by ARSO per UTC day; 0 = covered day without events, "
-                        "missing = day not covered by the archive", "covariate_type": "past"},
-        {"series_id": "arso:potresi:felt_count", "domain": DOMAIN, "freq": "1D", "unit": "events",
-         "description": "ARSO earthquakes marked as felt per UTC day", "covariate_type": "past"},
-        {"series_id": "arso:potresi:max_magnitude", "domain": DOMAIN, "freq": "1D", "unit": "ML",
-         "description": "largest ARSO local magnitude per UTC day (days with events only)",
-         "covariate_type": "past"}])
+    write_series_meta(NAME, _meta())
+    return ["daily"]

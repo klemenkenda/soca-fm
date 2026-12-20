@@ -12,12 +12,16 @@ meter are estimated. Values are kept as published; some feed-in values are clear
 """
 from __future__ import annotations
 
+import datetime as dt
 import io
 import re
 
 import pandas as pd
 
-from .common import RateLimiter, already_done, get_session, save_frame, write_series_meta
+from .chunks import Chunk, run_chunks
+from .common import RateLimiter, get_session, write_series_meta
+from .contract import Connector, Options, Product
+from .meta import SeriesMeta
 
 NAME = "elektro_ljubljana"
 DOMAIN = "energy"
@@ -38,6 +42,14 @@ PROVENANCE = dict(
     checked="2026-12-19",
 )
 
+STATION = "Elektro Ljubljana distribution network"
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    # the files are the resources the catalogue lists: the plan asks it (one request)
+    products=[Product("load", mode="periodic", every=dt.timedelta(minutes=10080), job="elektro_ljubljana",
+                      title="Elektro Ljubljana load", timeout=dt.timedelta(minutes=1440), plan_needs_network=True)],
+)   # --only picks supply, groups
+
 GROUPS = {"A1": "customers without generation", "A2": "customers with their own plant (PS2)",
           "A3": "customers with a self-supply plant", "B": "generators connected directly to the grid"}
 SUPPLY = {"a_pos": ("supply_import", "kWh", "Energy taken from the transmission grid"),
@@ -48,7 +60,7 @@ GROUP_VARS = {"a_pos": ("group_consumption", "kWh", "Energy taken from the grid"
               "a_neg": ("group_feed_in", "kWh", "Energy fed into the grid")}
 
 
-def parse(text: str) -> tuple[pd.DataFrame, list[dict]]:
+def parse(text: str) -> tuple[pd.DataFrame, list[SeriesMeta]]:
     df = pd.read_csv(io.StringIO(text), sep=";", decimal=",")
     ts = pd.to_datetime(df["datumcas_meritve"], utc=True) - pd.Timedelta(minutes=15)
     grouped = "klas" in df.columns
@@ -61,39 +73,50 @@ def parse(text: str) -> tuple[pd.DataFrame, list[dict]]:
             m = code == g
             sid = f"{NAME}:{var}" + (f":{g}" if g else "")
             frames.append(pd.DataFrame({"series_id": sid, "timestamp": ts[m], "value": df.loc[m, c]}))
-            meta.append({"series_id": sid, "domain": DOMAIN, "freq": "15min", "unit": unit, "variable": var,
-                         "label": label + (f", {GROUPS[g]}" if g else ""), "customer_group": g or None,
-                         "dataset": "groups" if grouped else "supply", "region": "SI",
-                         "site_name": "Elektro Ljubljana distribution network", "covariate_type": "past",
-                         "timestamp_note": "UTC start of the quarter hour",
-                         "provenance": f"Elektro Ljubljana, {LANDING}"})
+            meta.append(SeriesMeta(
+                sid, domain=DOMAIN, station_name=STATION, variable=var, unit=unit, period="15 minutes",
+                statistic="sum", time_label="period_start", time_source="feed", aliases={"site_name": "station_name"},
+                extra={"freq": "15min", "label": label + (f", {GROUPS[g]}" if g else ""),
+                       "customer_group": g or None, "dataset": "groups" if grouped else "supply", "region": "SI",
+                       "covariate_type": "past", "timestamp_note": "UTC start of the quarter hour",
+                       "provenance": f"Elektro Ljubljana, {LANDING}"}))
     return pd.concat(frames, ignore_index=True).dropna(subset=["value"]), meta
 
 
-def add_arguments(p):
-    p.add_argument("--force", action="store_true")
-
-
-def run(args):
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """One file per yearly edition and kind, named ``<kind>_<year>`` (``item`` is its url). The list of
+    editions is the provider's catalogue: asking for it is the one request a plan makes. An edition
+    on disk is not asked again (``--force`` does)."""
     sess, lim = get_session(), RateLimiter(1)
     with lim:
         r = sess.get(API, params={"q": "Elektra Ljubljana", "rows": 50}, timeout=60)
     r.raise_for_status()
-    found = 0
+    found, out = 0, {}
     for pkg in r.json()["result"]["results"]:
         for res in pkg["resources"]:
             f = re.search(r"/(prevzemeeizprenosa|porabaeenamm)\w*?(20\d\d)\w*\.csv$", res["url"].lower())
             if not f:
                 continue
             found += 1
-            name = ("supply" if f.group(1).startswith("prevzem") else "groups") + f"_{f.group(2)}"
-            if already_done(NAME, name) and not args.force:
-                continue
-            with lim:
-                r = sess.get(res["url"], timeout=180)
-            r.raise_for_status()
-            df, meta = parse(r.content.decode("utf-8-sig"))
-            save_frame(df, NAME, name)
-            write_series_meta(NAME, meta)
+            kind = "supply" if f.group(1).startswith("prevzem") else "groups"
+            name, year = f"{kind}_{f.group(2)}", int(f.group(2))
+            if opts.wants(kind) and name not in out:      # the first resource of a name is the one used
+                out[name] = Chunk(name, dt.date(year, 1, 1), dt.date(year, 12, 31), False, res["url"])
     if not found:
         raise RuntimeError("Elektro Ljubljana dataset not found on podatki.gov.si")
+    return list(out.values())
+
+
+def run(product: str, opts: Options) -> list[str]:
+    sess, lim = get_session(), RateLimiter(1)
+    meta: dict[str, list[SeriesMeta]] = {}
+
+    def fetch_one(c: Chunk):
+        with lim:
+            r = sess.get(c.item, timeout=180)
+        r.raise_for_status()
+        df, meta[c.name] = parse(r.content.decode("utf-8-sig"))
+        return df
+
+    return run_chunks(NAME, plan(product, opts), fetch_one, opts,
+                      after=lambda c, df: write_series_meta(NAME, meta.pop(c.name)))

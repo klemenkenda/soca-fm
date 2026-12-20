@@ -11,8 +11,9 @@ from soca_fm.ingest.common import chunk_dates, jsonstat_frame, parse_period, tid
 def test_all_sources_register():
     mods = cli.discover()
     for name, m in mods.items():
-        for attr in ("NAME", "DOMAIN", "DESCRIPTION", "AUTH", "add_arguments", "run"):
+        for attr in ("NAME", "DOMAIN", "DESCRIPTION", "AUTH", "run"):
             assert hasattr(m, attr), f"{name} lacks {attr}"
+        assert hasattr(m, "SPEC") or hasattr(m, "add_arguments"), f"{name}: neither SPEC nor add_arguments"
     assert {"arso_meteo", "arso_hydro", "eea_aq", "open_meteo", "calendar"} <= set(mods)
 
 
@@ -266,7 +267,7 @@ def test_nib_buoy_parse_local_time_and_flags():
     assert wd.index[0] == pd.Timestamp("2024-01-15 11:00", tz="UTC")
     assert wd.index[1] == pd.Timestamp("2024-07-15 10:00", tz="UTC")
     assert wd["quality_flag"].tolist() == [None, "suspect", None]   # 655.35 sentinel
-    assert {m["unit"] for m in meta if m["variable"].startswith("current")} == {"cm/s"}
+    assert {m.unit for m in meta if m.variable.startswith("current")} == {"cm/s"}
 
 
 def test_nib_buoy_drops_ambiguous_autumn_hour():
@@ -345,9 +346,9 @@ def test_arso_meteo_failed_chunk_not_saved_or_marked_empty(tmp_path, monkeypatch
                            "value": [1.0]})
         return {"params": {}}, df
     monkeypatch.setattr(am, "fetch", fake_fetch)
-    p = argparse.ArgumentParser()
-    am.add_arguments(p)
-    am.run(p.parse_args(["--dataset", "halfhourly", "--start", "2019-01-01", "--end", "2020-12-31", "--pause", "0"]))
+    (product,), opts = cli.parse_command(am, ["--dataset", "halfhourly", "--start", "2019-01-01", "--end",
+                                              "2020-12-31", "--pause", "0"])
+    assert am.run(product, opts) == ["halfhourly_1_2020"]
     assert not common.already_done("arso_meteo", "halfhourly_1_2019")     # failed chunk: retried next run
     assert common.already_done("arso_meteo", "halfhourly_1_2020")
     assert not (tmp_path / "arso_meteo" / "_empty" / "halfhourly_1_2019").exists()
@@ -399,9 +400,11 @@ def test_arso_hydro_stops_when_refused(tmp_path, monkeypatch):
     st = pd.DataFrame([{"sifra": str(i), "kind": "surface"} for i in range(20)])
     monkeypatch.setattr(ah, "_station_table", lambda *a, **k: st)
     monkeypatch.setattr(ah, "fetch_archive", refused)
-    p = argparse.ArgumentParser()
-    ah.add_arguments(p)
-    ah.run(p.parse_args([]))
+    monkeypatch.setattr(ah, "arso_session", lambda **k: None)
+    (product,), opts = cli.parse_command(ah, [])
+    assert product == "archive"
+    with pytest.raises(RuntimeError):            # nothing written: the scheduler sees a failed run
+        ah.run(product, opts)
     assert len(calls) == ah.MAX_FAILS
 
 
@@ -642,3 +645,15 @@ def test_tile_cache_trim(tmp_path, monkeypatch):
     assert tiles.trim(max_mb=0.0025) == 2                    # 4 kB -> under 2.5 kB: the two oldest detailed tiles go
     assert sorted(int(p.parent.parent.name) for p in tmp_path.rglob("*.jpg")) == [10, 16]
     assert tiles.trim(max_mb=0) == 1 and (tmp_path / "gurs-topo" / "10" / "1" / "1.jpg").exists()   # the country stays
+
+
+def test_arso_hydro_hourly_groundwater_is_relative_to_the_surface():
+    """The recent page of a well gives cm relative to the surface, not metres above sea level."""
+    from soca_fm.ingest import arso_hydro as ah
+    t = pd.DataFrame({"Datum": ["20.12.2026 10:00"], "Nivo [cm]": ["-512"], "Temperatura vode [°C]": ["11,4"]})
+    df = ah.recent_frame(t, "ground", "0270")
+    assert set(df["series_id"]) == {"arso:hydro:ground:0270:gw_level_rel_surface_cm:hourly",
+                                    "arso:hydro:ground:0270:water_temp_c:hourly"}
+    assert ah.UNITS["gw_level_rel_surface_cm"] == "cm"
+    assert df["timestamp"].iloc[0] == pd.Timestamp("2026-12-20 09:00", tz="UTC")
+    assert ah._var("Nivo [m n.v.]") == "gw_level_m_asl"          # the archive keeps its name
