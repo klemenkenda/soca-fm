@@ -24,7 +24,11 @@ import time
 
 import pandas as pd
 
-from .common import already_done, get_session, save_frame, write_series_meta
+from . import http
+from .chunks import Chunk, plan_years, run_chunks
+from .common import get_session, write_series_meta
+from .contract import Alias, Connector, Options, Product
+from .meta import SeriesMeta
 
 NAME = "entsog"
 DOMAIN = "energy"
@@ -56,16 +60,15 @@ log = logging.getLogger(__name__)
 def fetch(sess, indicator: str, a: dt.date, b: dt.date) -> list[dict]:
     params = {"operatorKey": OPERATOR, "indicator": indicator, "periodType": "day",
               "from": a.isoformat(), "to": b.isoformat(), "limit": -1}
-    for attempt in range(8):
-        r = sess.get(API, params=params, timeout=300)
-        if r.status_code == 503:   # "Too many exports are running. Retry later."
-            time.sleep(15 * (attempt + 1))
-            continue
-        if r.status_code == 404:   # no data in the window
-            return []
-        r.raise_for_status()
-        return r.json().get("operationaldatas", [])
-    raise RuntimeError(f"ENTSOG still busy after retries ({a}..{b})")
+    # 503 "Too many exports are running. Retry later.": eight tries, 15 s longer each time
+    r = http.fetch(sess, API, params=params, timeout=300, attempts=8, backoff=lambda n: 15 * (n + 1),
+                   retry_on=(503,))
+    if r.status_code == 503:
+        raise RuntimeError(f"ENTSOG still busy after retries ({a}..{b})")
+    if r.status_code == 404:   # no data in the window
+        return []
+    r.raise_for_status()
+    return r.json().get("operationaldatas", [])
 
 
 def parse(rows: list[dict]) -> pd.DataFrame:
@@ -80,56 +83,70 @@ def parse(rows: list[dict]) -> pd.DataFrame:
     }).dropna(subset=["value"])
 
 
-def add_arguments(p):
-    p.add_argument("--start", default=None,
-                   help=f"first day (default: {WINDOW_YEARS} years ago, the live API window)")
-    p.add_argument("--force", action="store_true")
-    p.add_argument("--loop-minutes", type=float, default=None, help="repeat every N minutes (e.g. 1440)")
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[Product("flows", mode="periodic", every=dt.timedelta(minutes=1440), job="entsog", title="Gas flows")],
+    aliases=[Alias("--loop-minutes", to="every")],
+)
+REFRESH_OPEN = dt.timedelta(hours=1)      # the open years are asked again on every run (the service runs daily)
 
 
-def run(args):
-    while True:
-        try:
-            run_once(args)
-        except Exception as e:
-            log.error("entsog failed: %s", e)
-            if not args.loop_minutes:
-                raise
-        if not args.loop_minutes:
-            break
-        log.info("entsog: next run in %.0f min", args.loop_minutes)
-        time.sleep(args.loop_minutes * 60)
+def _start(opts: Options) -> dt.date:
+    today = opts.today
+    # the live API window; NB: raises on 29 February (known defect, kept as it was: its own commit)
+    return opts.start or today.replace(year=today.year - WINDOW_YEARS) + dt.timedelta(days=2)
 
 
-def run_once(args):
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """One file per year, ``physical_flow_<year>``, up to today; the last two years are open
+    (provisional values become confirmed)."""
+    return plan_years(_start(opts), opts.end or opts.today, open_last=REFRESH_CHUNKS, today=opts.today,
+                      name=lambda a, b, is_open: f"physical_flow_{a.year}")
+
+
+def run(product: str, opts: Options) -> list[str]:
+    if not opts.dry_run and opts.every:      # --loop-minutes: repeat, a failed round is logged and tried again
+        while True:
+            try:
+                run_once(product, opts)
+            except Exception as e:
+                log.error("entsog failed: %s", e)
+            log.info("entsog: next run in %.0f min", opts.every.total_seconds() / 60)
+            time.sleep(opts.every.total_seconds())
+    return run_once(product, opts)
+
+
+def run_once(product: str, opts: Options) -> list[str]:
     sess = get_session()
-    today = dt.date.today()
-    start = (dt.date.fromisoformat(args.start) if args.start
-             else today.replace(year=today.year - WINDOW_YEARS) + dt.timedelta(days=2))
-    years = list(range(start.year, today.year + 1))
-    meta = {}
-    for i, y in enumerate(years):
-        name = f"physical_flow_{y}"
-        if already_done(NAME, name) and not args.force and i < len(years) - REFRESH_CHUNKS:
-            continue
-        a, b = max(start, dt.date(y, 1, 1)), min(today, dt.date(y, 12, 31))
-        rows = fetch(sess, "Physical Flow", a, b)
+    rows_of: dict[str, list[dict]] = {}
+    meta: dict[str, SeriesMeta] = {}
+
+    def fetch_one(c: Chunk):
+        rows = fetch(sess, "Physical Flow", c.start, c.end)
         df = parse(rows)
         if df.empty:
-            log.warning("entsog %d: no data", y)
-            continue
-        save_frame(df.drop_duplicates(["series_id", "timestamp"], keep="last"), NAME, name)
-        for r in rows:
+            return None
+        rows_of[c.name] = rows
+        return df.drop_duplicates(["series_id", "timestamp"], keep="last")
+
+    def after(c: Chunk, df):
+        for r in rows_of.pop(c.name):
             sid = f"entsog:si:{r['pointKey']}:{r['directionKey']}"
-            meta[sid] = {"series_id": sid, "domain": DOMAIN, "freq": "1D", "unit": r["unit"],
-                         "variable": f"gas_flow_{r['directionKey']}", "point_key": r["pointKey"],
-                         "station_id": r["pointKey"], "station_name": r["pointLabel"],
-                         "point_type": r.get("pointType"), "direction": r["directionKey"],
-                         "operator": r["operatorLabel"], "dataset": "physical_flow",
-                         "region": "SI", "covariate_type": "past",
-                         **({"lat": COORDS[r["pointKey"]][0], "lon": COORDS[r["pointKey"]][1],
-                             "coords_note": "approximate (town of the border station)"}
-                            if r["pointKey"] in COORDS else {}),
-                         "timestamp_note": "UTC start of the gas day (06:00 local)",
-                         "provenance": "ENTSOG Transparency Platform (operationaldatas, Physical Flow)"}
-    write_series_meta(NAME, meta.values())
+            xy = COORDS.get(r["pointKey"])
+            meta[sid] = SeriesMeta(
+                sid, domain=DOMAIN, unit=r["unit"], variable=f"gas_flow_{r['directionKey']}",
+                station_id=r["pointKey"], station_name=r["pointLabel"], period="1 day", time_label="period_start",
+                time_source="feed", lat=xy[0] if xy else None, lon=xy[1] if xy else None,
+                coord_source="approximate (town of the border station)" if xy else None,
+                extra={"freq": "1D", "point_key": r["pointKey"], "point_type": r.get("pointType"),
+                       "direction": r["directionKey"], "operator": r["operatorLabel"], "dataset": "physical_flow",
+                       "region": "SI", "covariate_type": "past",
+                       **({"coords_note": "approximate (town of the border station)"} if xy else {}),
+                       "timestamp_note": "UTC start of the gas day (06:00 local)",
+                       "provenance": "ENTSOG Transparency Platform (operationaldatas, Physical Flow)"})
+
+    try:
+        return run_chunks(NAME, plan(product, opts), fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)
+    finally:
+        if meta:
+            write_series_meta(NAME, meta.values())
