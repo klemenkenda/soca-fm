@@ -2,6 +2,8 @@
 
 **Phase 2.** Depends on 04, 05; uses the loader's file-notice path from 06.
 
+**State, 2026-12-20:** written and tested against a local database, not deployed: steps 1 to 8 (types, the importers for earthquakes, lightning, police accidents, NAP road events and roadworks, 112 interventions, grid outages), 10 (the loader's dispatch and the notices for raw files), 11 (`python -m soca_fm.events backfill`) and the list part of 12 (`GET /events`, `/events/types`, `/events/{id}`, GeoJSON). Open: step 9 (official warnings: the feed is still to verify), the tiles of step 12, step 13 (the heatmaps; `heatmap_sources._reported` stays where it is until then), step 14 (derived counts), linking events to municipalities, road segments, plants and lines (plan 12 brings those entities), and every acceptance check that needs sentinel's data in the database. Where the build differs from this text is in D-036.
+
 **Suggested model:** Sonnet. Each importer is a contained parser with clear input and output. Use Opus for the privacy review of the 112 importer (step 7) and for the official-warnings connector (step 9) if the feed format needs investigation.
 
 ## Goal

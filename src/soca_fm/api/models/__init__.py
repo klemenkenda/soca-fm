@@ -26,6 +26,7 @@ from .auth import (
 )
 from .common import Credit, Health, Problem, Ready
 from .data import DataQuery, DataSeries, LatestItem, LatestPage, QueryData, SeriesData
+from .events import Event, EventDetail, EventPage, EventType, EventTypeList
 from .ops import OpsIngest, OpsJobs, OpsLog
 from .registry import (
     Entity,
@@ -51,6 +52,11 @@ __all__ = [
     "Entity",
     "EntityDetail",
     "EntityPage",
+    "Event",
+    "EventDetail",
+    "EventPage",
+    "EventType",
+    "EventTypeList",
     "FeatureCollection",
     "Grant",
     "GrantChange",

@@ -200,7 +200,7 @@ flowchart LR
   p09["🟠 <b>09</b> Connector contract<br/><i>phase 2, any time after 02</i>"]:::doing
   ready(["series in one place,<br/>read one way"]):::gate
   p08["⚪ <b>08</b> API<br/><i>phase 1</i>"]:::todo
-  p10["⚪ <b>10</b> Events<br/><i>phase 2</i>"]:::todo
+  p10["🟠 <b>10</b> Events<br/><i>phase 2</i>"]:::doing
   p12["⚪ <b>12</b> Entities and infrastructure<br/><i>phases 2 and 4</i>"]:::todo
   p11["⚪ <b>11</b> Rules and alerts<br/><i>phase 2</i>"]:::todo
   p13["⚪ <b>13</b> Forecasting<br/><i>phase 3</i>"]:::todo
@@ -258,7 +258,7 @@ The reasoning is in [plan/00 §6](plan/00-conventions-and-hints.md): Fable for d
 | 07 Lake | 🟢 | Sonnet | Opus if the read function leaks backend details | Well specified |
 | 08 API | ⚪ | Sonnet | Opus for caching and for moving the old pages over | Regular endpoints; the switch is the risky part |
 | 09 Connector contract | 🟠 | Opus (framework, live pollers); Sonnet (other connectors, one by one); Haiku (argument aliases) | – | A naming mistake re-downloads an archive; a poller mistake loses data |
-| 10 Events | ⚪ | Sonnet | Opus for the 112 privacy review and the official-warnings feed | Contained parsers |
+| 10 Events | 🟠 | Sonnet | Opus for the 112 privacy review and the official-warnings feed | Contained parsers |
 | 11 Rules and alerts | ⚪ | Opus | Fable: evaluation semantics before alerts go to outside recipients | State machines; a wrong alert costs trust |
 | 12 Entities and infrastructure | ⚪ | Opus; Sonnet for simple registers and tiles | **Fable: the dependency model** | What may honestly be inferred from public data |
 | 13 Forecasting | ⚪ | Opus; Sonnet for baselines, endpoints, panels | **Fable: evaluation design and leakage review** | Silent errors invalidate every number after |

@@ -7,4 +7,5 @@ required argument and put its condition into the SQL (plans 08 and 17; ``access.
     system    what the database is; the loader's state; who to credit
     registry  sources, quantities, entities, relations, series
     latest    the newest value of a quantity at every entity
+    events    what happened: accidents, interventions, earthquakes, road events, outages
 """

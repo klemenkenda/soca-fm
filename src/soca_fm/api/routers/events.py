@@ -1,0 +1,156 @@
+"""Events: accidents, interventions, earthquakes, lightning, road events, outages (plan 10)."""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import datetime as dt
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, Query, Request
+from starlette.responses import Response
+
+from soca_fm.store.queries import events as queries
+
+from .. import cache, models, shape
+from ..deps import Caller, Database, Lang, box, credits, named, utc
+from ..errors import Problem, not_found
+from ..models.common import ERRORS, NOT_FOUND
+
+router = APIRouter(tags=["events"], responses=ERRORS)
+
+JSON_MAX = 1000  # events in one page of JSON
+GEOJSON_MAX = 5000  # features in one answer
+
+
+def _cursor(row: dict[str, Any]) -> str:
+    text = f"{row['t_start'].isoformat()}|{row['event_id']}"
+    return base64.urlsafe_b64encode(text.encode()).decode().rstrip("=")
+
+
+def _before(cursor: str | None) -> tuple[dt.datetime, int] | None:
+    if cursor is None:
+        return None
+    try:
+        when, _, last = base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)).decode().partition("|")
+        return dt.datetime.fromisoformat(when), int(last)
+    except (ValueError, binascii.Error, UnicodeDecodeError):
+        raise Problem(400, "The cursor is not one this API gave out.") from None
+
+
+def _event(row: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in row.items() if k not in ("source_id", "geometry")}
+
+
+@router.get("/events/types", response_model=models.EventTypeList, summary="The types of events")
+def event_types(request: Request, db: Database, access: Caller, lang: Lang) -> Response:
+    """Every type with the type it is a kind of and with what its severity means."""
+
+    def build() -> tuple[Any, list[int]]:
+        return {"items": [{**r, "name": named(r, lang)} for r in queries.types(db.conn)]}, []
+
+    return cache.respond(request, access, ttl=cache.TTL_LIST, build=build, extra=(lang,))
+
+
+@router.get(
+    "/events",
+    response_model=models.EventPage,
+    summary="Events by type, time and place",
+    responses={
+        **NOT_FOUND,
+        200: {"content": {"application/geo+json": {"schema": models.FeatureCollection.model_json_schema()}}},
+    },
+)
+def events(
+    request: Request,
+    db: Database,
+    access: Caller,
+    type: Annotated[
+        list[str] | None,
+        Query(description="Event types; a type stands for the types below it too. May be repeated."),
+    ] = None,
+    start: Annotated[dt.datetime | None, Query(description="Events that began at or after this time.")] = None,
+    end: Annotated[dt.datetime | None, Query(description="Events that began before this time.")] = None,
+    bbox: Annotated[
+        str | None, Query(description="`west,south,east,north` in degrees.", examples=["13.3,45.4,16.6,46.9"])
+    ] = None,
+    source: Annotated[str | None, Query(description="Name of a source.", examples=["police_accidents"])] = None,
+    entity: Annotated[int | None, Query(description="Id of the entity the events are tied to.")] = None,
+    min_severity: Annotated[int | None, Query(ge=0, le=4, description="At least this severity.")] = None,
+    open: Annotated[
+        bool | None, Query(description="Road events only: still listed by the road operators (or no longer).")
+    ] = None,
+    limit: Annotated[
+        int, Query(ge=1, le=GEOJSON_MAX, description="Items per page: up to 1000, as GeoJSON up to 5000.")
+    ] = 100,
+    cursor: Annotated[str | None, Query(description="`next` of the page before; leave out for the first.")] = None,
+    format: Annotated[Literal["json", "geojson"], Query(description="`geojson`: a FeatureCollection.")] = "json",
+) -> Response:
+    """Events in the order of their start, the newest first. An event without a place (a 112
+    intervention known by municipality only, a grid outage) has no `lon` and `lat` and, as GeoJSON,
+    no geometry. What a caller may not see is left out without a word."""
+    geo = format == "geojson"
+    if limit > JSON_MAX and not geo:
+        raise Problem(422, f"limit may exceed {JSON_MAX} only with format=geojson.")
+    area, before = box(bbox), _before(cursor)
+
+    def build() -> tuple[Any, set[int]]:
+        kinds = None
+        if type:
+            kinds = queries.with_children(db.conn, type)
+            if kinds is None:
+                raise not_found("event type")
+        rows = queries.events(
+            db.conn,
+            access,
+            types=kinds,
+            start=utc(start),
+            end=utc(end),
+            bbox=area,
+            source=source,
+            entity=entity,
+            min_severity=min_severity,
+            open=open,
+            before=before,
+            limit=limit + 1,
+            geometry=geo,
+        )
+        following = _cursor(rows[limit - 1]) if len(rows) > limit else None
+        rows = rows[:limit]
+        sources = {r["source_id"] for r in rows}
+        credit = credits(request, db, sources)
+        if not geo:
+            return {"items": [_event(r) for r in rows], "next": following, "attribution": credit}, sources
+        features = [
+            {
+                "type": "Feature",
+                "id": r["event_id"],
+                "geometry": shape.geometry(r["geometry"]),
+                "properties": {k: v for k, v in _event(r).items() if k != "event_id"},
+            }
+            for r in rows
+        ]
+        return {
+            "type": "FeatureCollection",
+            "features": features,
+            "next": following,
+            "truncated": following is not None and limit >= GEOJSON_MAX,
+            "attribution": credit,
+        }, sources
+
+    media_type = "application/geo+json" if geo else cache.JSON
+    return cache.respond(request, access, ttl=cache.TTL_LATEST, live=True, build=build, media_type=media_type)
+
+
+@router.get("/events/{event_id}", response_model=models.EventDetail, summary="One event", responses=NOT_FOUND)
+def event(event_id: int, request: Request, db: Database, access: Caller) -> Response:
+    """The event with its geometry."""
+
+    def build() -> tuple[Any, set[int]]:
+        found = queries.event(db.conn, access, event_id)
+        if found is None:
+            raise not_found("event")
+        sources = {found["source_id"]}
+        return {**_event(found), "geometry": shape.geometry(found["geometry"]), "attribution": credits(request, db, sources)}, sources  # fmt: skip
+
+    return cache.respond(request, access, ttl=cache.TTL_LATEST, live=True, build=build)

@@ -1,0 +1,38 @@
+code,parent,name_en,name_sl,severity_scale
+traffic_accident,,Traffic accident (police record),Prometna nesreča (policijska evidenca),"police classification: 1 material damage, 2 minor injury, 3 serious injury, 4 death"
+road_event,,Road event,Dogodek na cesti,"what the road operator states: 1 low, 2 medium, 3 high, 4 highest; none when it says unknown"
+reported_accident,road_event,Accident reported by a road operator,Nesreča po obvestilu upravljavca ceste,as road_event
+congestion,road_event,Congestion,Zastoj,as road_event
+closure,road_event,Road closure,Zapora ceste,as road_event
+restriction,road_event,Traffic restriction,Omejitev prometa,as road_event
+obstacle,road_event,Obstacle on the road,Ovira na cesti,as road_event
+weather_condition,road_event,Road conditions from weather,Vremenske razmere na cesti,as road_event
+road_event_other,road_event,Other road event,Drug dogodek na cesti,as road_event
+roadworks,,Roadworks,Delo na cesti,as road_event
+intervention,,Emergency intervention (112),Intervencija (112),"units sent to the incident: 0 one, 1 two, 2 three or four, 3 five to nine, 4 ten or more; none on the live list, which does not name the units"
+intervention_natural,intervention,Natural disaster,Naravna nesreča,as intervention
+intervention_rescue,intervention,Rescue and other accident,Reševanje in druga nesreča,as intervention
+intervention_medical,intervention,Help with an ill person,Pomoč obolelemu,as intervention; never with a position
+intervention_transport,intervention,Transport accident,Nesreča v prometu,as intervention
+intervention_fire,intervention,Fire or explosion,Požar ali eksplozija,as intervention
+intervention_hazmat,intervention,Pollution or hazardous substance,Onesnaženje ali nevarna snov,as intervention
+intervention_nuclear_other,intervention,Nuclear and other event,Jedrski in drug dogodek,as intervention
+intervention_ordnance_supply,intervention,"Unexploded ordnance, supply failure, damaged building","Neeksplodirano sredstvo, motnja oskrbe, poškodovan objekt",as intervention
+intervention_assistance,intervention,Technical and other assistance,Tehnična in druga pomoč,as intervention
+intervention_false_alarm,intervention,False alarm,Lažna prijava,as intervention
+intervention_other,intervention,Intervention of another or no type,Intervencija druge vrste ali brez vrste,as intervention
+earthquake,,Earthquake,Potres,"magnitude: 0 below 2, 1 from 2, 2 from 3, 3 from 4, 4 from 5"
+lightning,,Lightning flash,Strela,none: a flash has no scale; magnitude is its number of light pulses (groups)
+grid_outage,,Grid outage,Izpad v omrežju,"generation units by the largest power unavailable: 0 below 10 MW, 1 from 10, 2 from 50, 3 from 150, 4 from 400; none for lines"
+grid_outage_planned,grid_outage,Planned outage,Načrtovan izklop,as grid_outage
+grid_outage_forced,grid_outage,Forced outage,Nenačrtovan izpad,as grid_outage
+official_warning,,Official warning,Uradno opozorilo,"colour of the warning: 0 green, 1 yellow, 2 orange, 3 red"
+warning_wind,official_warning,Wind warning,Opozorilo za veter,as official_warning
+warning_rain,official_warning,Rain warning,Opozorilo za dež,as official_warning
+warning_snow,official_warning,Snow and ice warning,Opozorilo za sneg in led,as official_warning
+warning_thunderstorm,official_warning,Thunderstorm warning,Opozorilo za nevihte,as official_warning
+warning_flood,official_warning,Flood warning,Opozorilo za poplave,as official_warning
+warning_heat,official_warning,Heat warning,Opozorilo za vročino,as official_warning
+warning_cold,official_warning,Cold warning,Opozorilo za mraz,as official_warning
+warning_other,official_warning,Other warning,Drugo opozorilo,as official_warning
+threshold_exceedance,,Threshold exceedance,Preseganje praga,"the level of the alert that closed: 1 info, 2 warning, 3 alarm (written by the rules engine)"

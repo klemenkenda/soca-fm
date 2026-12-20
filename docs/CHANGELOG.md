@@ -4,6 +4,24 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 10, events (code only; nothing is deployed)
+
+On sentinel only reading: the raw files of events were counted and looked at (lightning: 298, 379 and 430 thousand flashes in 2024, 2025 and 2026). Nothing was written or restarted there or on atena.
+
+### In the repository
+
+- `src/soca_fm/events/`: the event types (`event_types.csv`), one upsert, the importers for earthquakes (ARSO, EMSC), lightning, police accidents, NAP road events and roadworks, 112 interventions (report and live list) and grid outages; `python -m soca_fm.events` (`types`, `backfill`, `reconcile`, `status`). D-036.
+- Migration `0010`: `event_type.severity_scale`, an index on `event (source_id, t_start)`.
+- The loader reads raw files of events and, after an outage table, the outages. `ingest/common.save_raw` writes a notice for raw files of events; `sos112` for its live list.
+- `GET /events`, `/events/{id}`, `/events/types`; `docs/openapi.json` regenerated.
+- CI: the database job also runs `tests/test_events.py`.
+
+### To deploy (after plans 05 and 06 are deployed; DEPLOYMENT.md §3.12)
+
+1. `alembic upgrade head` (0010) **before** the loader runs this code: without it the first event file fails.
+2. Pull. The loader then reads event files it is told of. The pollers and jobs write those notices only after their next start (`nap`: restart it alone, when convenient; the periodic jobs pick the code up by themselves).
+3. `python -m soca_fm.events backfill --kind …`, one kind at a time; then the acceptance checks of plan 10.
+
 ## 2026-12-20: Plan 05 checked on the live database (16:02, read only)
 
 - The acceptance checks of plan 05 were repeated on `twin` with the read-only role; the numbers are in `plan/05-registry.md`. Every key of the 39 metadata files has its row (170,431), the five named stations are one entity each, and a forced `registry sync --dry-run` (it rolls back) found nothing to change.

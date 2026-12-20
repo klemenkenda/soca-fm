@@ -48,7 +48,7 @@ import sys
 import time
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import psycopg
 import psycopg_pool
@@ -494,6 +494,10 @@ def load_file(
     res = LoadResult(rel, source, "skipped")
     m = TABLE.match(rel)
     if not m:
+        from soca_fm.events import files as event_files  # events import the store: not at the top
+
+        if event_files.kind_of(rel) is not None:  # a raw file of events (plan 10): its own reader
+            return cast(LoadResult, event_files.load_file(rel, source, conn=conn, known_sha=known_sha))
         res.reason = "not a table of the raw layout"
         return res
     if is_lake(source):
@@ -560,10 +564,27 @@ def load_file(
         )
         if res.status == "loaded":
             c.execute("SELECT pg_notify('obs_loaded', %s)", [source])
+            _events_of_table(c, rel, source)
         if fault:
             fault("loaded")
     res.seconds = time.monotonic() - t0
     return res
+
+
+def _events_of_table(conn: Conn, rel: str, source: str) -> None:
+    """Events that are read from tidy tables (ENTSO-E outages, plan 10), in a transaction of their
+    own inside the file's: a table whose events cannot be read is still loaded, and a person hears of it."""
+    from soca_fm.events import files as event_files
+
+    if event_files.kind_of(rel) is None:
+        return
+    try:
+        with conn.transaction():
+            event_files.after_table(conn, rel, source)
+    except Exception as e:
+        if _transient(e):
+            raise
+        log.error("[%s] events of %s not read: %s: %s", source, rel, type(e).__name__, str(e).splitlines()[0][:300])
 
 
 def _store_parts(parts: list[Any], overwrite: bool) -> tuple[int, int]:
@@ -998,6 +1019,10 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if a.cmd == "reconcile":
             rec = reconcile(a.source)
+            if not a.source:  # and the raw files of events, for the kinds a backfill has reached
+                from soca_fm.events import files as event_files
+
+                rec["events"] = event_files.reconcile()
             print(json.dumps(rec, default=str))
             if rec["lost"] > MISSING_OK:
                 log.error(

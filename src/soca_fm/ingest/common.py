@@ -361,6 +361,28 @@ def write_notice(source: str, file: str, sha256: str | None, rows: int | None, k
         return None
 
 
+# Files that are not tidy tables but hold events (plan 10): the loader hears of these too. The readers
+# are in soca_fm.events.files (KINDS); a test keeps the two lists the same.
+EVENT_FILES = re.compile(
+    r"^raw/(?:arso_potresi/files/events\.csv|seismic/files/events_\d{4}\.csv|lightning/files/flashes_\d{4}-\d{2}\.csv"
+    r"|police_accidents/files/pn\d{4}\.zip|nap/files/\d{8}/(?:events_tisa|events|roadworks)_\d{8}T\d{6}\.gz"
+    r"|sos112/files/interventions_\d{4}\.json\.gz|sos112/files/live_events\.parquet)$")
+
+
+def note_events_file(source: str, path: Path | str, content: bytes | None = None) -> Path | None:
+    """A notice for the loader if ``path`` is a file of events; never raises."""
+    try:
+        p = Path(path)
+        rel = p.resolve().relative_to(DATA_DIR.resolve()).as_posix()
+        if not EVENT_FILES.match(rel):
+            return None
+        sha = hashlib.sha256(content).hexdigest() if content is not None else sha256_file(p)
+        return write_notice(source, rel, sha, None, "events")
+    except (OSError, ValueError) as e:
+        log.warning("[%s] notice for the events of %s not written: %s", source, path, e)
+        return None
+
+
 def record_retrieval(source: str, path: Path | str | None = None, *, chunk: str | None = None,
                      df: pd.DataFrame | None = None, content: bytes | None = None,
                      kind: str = "download", request: dict | str | None = None, **extra) -> None:
@@ -524,6 +546,7 @@ def save_raw(content: bytes | str, source: str, name: str) -> Path:
     tmp.write_bytes(data)
     tmp.replace(p)
     record_retrieval(source, p, chunk=name, content=data)
+    note_events_file(source, p, data)
     return p
 
 
