@@ -14,7 +14,9 @@ One rule for all connectors (``todo``):
 
     closed chunk on disk or marked empty   skip
     open chunk on disk                     fetch again when the file is older than ``refresh_open_after``
-    open chunk marked empty                fetch again (the marker of an open chunk means nothing)
+    open chunk that had nothing            ask again ``recheck_empty_after`` after it was last asked
+                                           (remembered in ``_empty_open/``; an ``_empty`` marker of an
+                                           open chunk means nothing)
     ``force``                              fetch everything
 
 A chunk is *open* while the provider may still add to it or change it. Its name must not contain
@@ -25,6 +27,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import os
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable
@@ -97,39 +100,94 @@ def plan_days(start: dt.date, end: dt.date, days: int, *, name: Namer, open_last
     return _build(w, end, name, open_last, today, item)
 
 
-def _age(source: str, name: str) -> dt.timedelta | None:
-    p = common.out_path(source, name)
-    try:
-        return dt.timedelta(seconds=max(0.0, time.time() - p.stat().st_mtime))
-    except OSError:
-        return None
+NEVER = dt.timedelta(days=365000)      # refresh_open_after: an open chunk on disk is not fetched again
 
 
-def is_done(source: str, chunk: Chunk, *, refresh_open_after: dt.timedelta) -> bool:
+class Archive:
+    """What a source has on disk, from one listing per folder (asking the disk about each of
+    100,000 chunks takes minutes)."""
+
+    def __init__(self, source: str):
+        root = common.source_dir(source)
+        self.suffix = common.out_path(source, "x").name[1:]
+        self.files = self._listed(root)
+        self.empty = self._listed(root / "_empty")
+        self.open_empty = self._listed(root / "_empty_open")
+        self.now = time.time()
+
+    @staticmethod
+    def _listed(d) -> dict[str, float]:
+        try:
+            return {e.name: e.stat().st_mtime for e in os.scandir(d) if e.is_file()}
+        except OSError:
+            return {}
+
+    @staticmethod
+    def _safe(name: str) -> str:
+        return "".join(c if c.isalnum() or c in "-_.=" else "_" for c in name)     # as common.out_path
+
+    def age(self, name: str) -> dt.timedelta | None:
+        t = self.files.get(self._safe(name) + self.suffix)
+        return None if t is None else dt.timedelta(seconds=max(0.0, self.now - t))
+
+    def on_disk(self, name: str) -> bool:
+        return self._safe(name) + self.suffix in self.files
+
+    def is_done(self, chunk: Chunk, refresh_open_after: dt.timedelta, recheck_empty_after: dt.timedelta) -> bool:
+        if not chunk.open:
+            return self.on_disk(chunk.name) or chunk.name in self.empty
+        age = self.age(chunk.name)
+        if age is not None:
+            return age < refresh_open_after
+        asked = self.open_empty.get(chunk.name)
+        return asked is not None and self.now - asked < recheck_empty_after.total_seconds()
+
+
+def is_done(source: str, chunk: Chunk, *, refresh_open_after: dt.timedelta,
+            recheck_empty_after: dt.timedelta | None = None) -> bool:
     """The rule of this module's text for one chunk."""
-    if not chunk.open:
-        return common.already_done(source, chunk.name)
-    age = _age(source, chunk.name)
-    return age is not None and age < refresh_open_after
+    return Archive(source).is_done(chunk, refresh_open_after, recheck_empty_after or refresh_open_after)
+
+
+def mark_open_empty(source: str, name: str) -> None:
+    """Remember when an open chunk was asked and had nothing, so it is not asked at every run."""
+    d = common.source_dir(source) / "_empty_open"
+    d.mkdir(exist_ok=True)
+    (d / name).touch()
 
 
 def todo(source: str, chunks: Iterable[Chunk], *, force: bool = False,
-         refresh_open_after: dt.timedelta = dt.timedelta(hours=20)) -> list[Chunk]:
-    """The chunks that have to be fetched now, in the order given."""
+         refresh_open_after: dt.timedelta = dt.timedelta(hours=20),
+         recheck_empty_after: dt.timedelta | None = None) -> list[Chunk]:
+    """The chunks that have to be fetched now, in the order given.
+
+    ``recheck_empty_after``: an open chunk that had nothing when last asked is asked again after
+    this long (default: ``refresh_open_after``)."""
     chunks = list(chunks)
-    names = [c.name for c in chunks]
-    if len(set(names)) != len(names):
-        dup = sorted({n for n in names if names.count(n) > 1})[:5]
+    seen: set[str] = set()
+    dup = sorted({c.name for c in chunks if c.name in seen or seen.add(c.name)})[:5]
+    if dup:
         raise ValueError(f"[{source}] chunk names are not unique: {dup}")
     if force:
         return chunks
-    return [c for c in chunks if not is_done(source, c, refresh_open_after=refresh_open_after)]
+    arch = Archive(source)
+    recheck = recheck_empty_after or refresh_open_after
+    return [c for c in chunks if not arch.is_done(c, refresh_open_after, recheck)]
 
 
-def progress(source: str, chunks: Iterable[Chunk]) -> tuple[int, int]:
-    """(chunks on disk or marked empty, chunks planned): what the dashboard and the scheduler show."""
+def progress(source: str, chunks: Iterable[Chunk], *, refresh_open_after: dt.timedelta = NEVER,
+             recheck_empty_after: dt.timedelta = dt.timedelta(days=30)) -> tuple[int, int, int]:
+    """(chunks done, chunks planned, open chunks not done): what the dashboard and the scheduler show.
+    An open chunk on disk counts as done; one that is not shows as still open, not as missing."""
     chunks = list(chunks)
-    return sum(common.already_done(source, c.name) for c in chunks), len(chunks)
+    arch = Archive(source)
+    done = still_open = 0
+    for c in chunks:
+        if arch.is_done(c, refresh_open_after, recheck_empty_after):
+            done += 1
+        elif c.open:
+            still_open += 1
+    return done, len(chunks), still_open
 
 
 def _remove_superseded(source: str, chunk: Chunk) -> None:
@@ -152,7 +210,8 @@ def _remove_superseded(source: str, chunk: Chunk) -> None:
 
 
 def run_chunks(source: str, chunks: Iterable[Chunk], fetch_one: Callable[[Chunk], Any], opts=None, *,
-               refresh_open_after: dt.timedelta = dt.timedelta(hours=20), mark_empty: bool = True,
+               refresh_open_after: dt.timedelta = dt.timedelta(hours=20),
+               recheck_empty_after: dt.timedelta | None = None, mark_empty: bool = True,
                after: Callable[[Chunk, pd.DataFrame | None], None] | None = None) -> list[str]:
     """Fetch and store what ``todo`` leaves. Returns the names written (in a dry run: the names it would write).
 
@@ -165,7 +224,8 @@ def run_chunks(source: str, chunks: Iterable[Chunk], fetch_one: Callable[[Chunk]
     If a chunk failed and nothing at all was written, the run ends with ``RuntimeError`` so the
     scheduler sees a failed run."""
     force = bool(getattr(opts, "force", False))
-    left = todo(source, chunks, force=force, refresh_open_after=refresh_open_after)
+    left = todo(source, chunks, force=force, refresh_open_after=refresh_open_after,
+                recheck_empty_after=recheck_empty_after)
     if getattr(opts, "dry_run", False):
         return [c.name for c in left]
     written, failed = [], 0
@@ -182,10 +242,13 @@ def run_chunks(source: str, chunks: Iterable[Chunk], fetch_one: Callable[[Chunk]
         if out is SAVED:
             frame = None
         elif out is None or (isinstance(out, pd.DataFrame) and out.empty):
-            if mark_empty and not c.open:
-                common.mark_empty(source, c.name)
-            else:
+            if not mark_empty:
+                log.info("[%s] %s: nothing there", source, c.name)
+            elif c.open:
+                mark_open_empty(source, c.name)
                 log.info("[%s] %s: nothing yet", source, c.name)
+            else:
+                common.mark_empty(source, c.name)
             continue
         else:
             frame = out

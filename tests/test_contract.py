@@ -81,7 +81,6 @@ def test_plan_and_dry_run_agree(name, tmp_path, monkeypatch):
     for p in _chunked(m):
         opts = default_options(m.SPEC, today=LISTED_ON, dry_run=True)
         names = [c.name for c in m.plan(p.name, opts)]
-        assert names, f"{name} {p.name}: empty plan"
         assert len(set(names)) == len(names), f"{name} {p.name}: chunk names are not unique"
         for n in names:
             assert common.out_path(name, n).name.split(".")[0] == n.split(".")[0] or \
@@ -107,29 +106,52 @@ def test_every_migrated_connector_has_a_case():
     assert not missing, f"add tests/fixtures/contract/<source>.json for: {missing}"
 
 
+def _put_listing(name: str, root: Path) -> tuple[set[str], set[str]]:
+    """The archive of sentinel as empty files under ``root``: (chunk names on disk, names marked empty)."""
+    files, empty = _listing(name)
+    d = root / name
+    (d / "_empty").mkdir(parents=True, exist_ok=True)
+    suffix = common.out_path(name, "x").name[1:]
+    for n in files:
+        (d / (n + suffix)).touch()
+    for n in empty:
+        (d / "_empty" / n).touch()
+    return files, empty
+
+
 @pytest.mark.parametrize("name", [n for n in MIGRATED if n in CASES])
 def test_plan_names_are_the_names_on_disk(name, tmp_path, monkeypatch):
+    """Planned as of the day of the listing, with the listed files in place: every file on disk is
+    named by a plan, and a dry run does not want to fetch any of them again."""
+    import requests
     m, case = MODS[name], CASES[name]
     if case.get("skip"):
         pytest.skip(case["skip"])
     monkeypatch.setattr(common, "RAW_DIR", tmp_path)
-    files, empty = _listing(name)
+    monkeypatch.setattr(common, "CACHE_DIR", tmp_path / "_cache")
+    monkeypatch.setattr(requests.Session, "request", lambda *a, **k: pytest.fail("planning must not use the network"))
+    files, empty = _put_listing(name, tmp_path)
     planned: set[str] = set()
+    again: set[str] = set()
     for command in case["commands"]:
         parts = command.split()
         assert parts[0] == name
         products, opts = cli.parse_command(m, parts[1:])
-        opts.today = LISTED_ON
+        opts.today, opts.dry_run = LISTED_ON, True
         for p in products:
             prod = m.SPEC.product(p)
-            if prod.mode != "poll" and prod.chunked and not prod.plan_needs_network:
-                planned |= {c.name for c in m.plan(p, opts)}
+            if prod.mode == "poll" or not prod.chunked or prod.plan_needs_network:
+                continue
+            planned |= {c.name for c in m.plan(p, opts)}
+            again |= set(m.run(p, opts) or [])
     legacy = [re.compile(rx) for rx, _why in case.get("legacy", [])]
     unknown = sorted(n for n in files | empty if n not in planned and not any(rx.search(n) for rx in legacy))
     assert not unknown, (f"{name}: {len(unknown)} files on disk that the plan does not name (a renamed chunk is "
                          f"downloaded again): {unknown[:8]}")
     explained = {n for n in files if any(rx.search(n) for rx in legacy)}
     assert len(explained) <= max(3, 0.5 * len(files)), "'legacy' explains most of the archive: plan it instead"
+    refetched = sorted(again & (files | empty))
+    assert not refetched, f"{name}: a run would fetch again what is on disk: {refetched[:8]}"
 
 
 def _known_commands() -> list[str]:

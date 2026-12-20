@@ -182,9 +182,8 @@ def progress_of(command: str) -> tuple[int, int, int] | None:
             continue
         plan = module.plan(name, opts)
         planned = True
-        d, t = chunks.progress(module.NAME, plan)
-        done, total = done + d, total + t
-        still_open += sum(1 for c in plan if c.open and not chunks.common.already_done(module.NAME, c.name))
+        d, t, o = chunks.progress(module.NAME, plan)
+        done, total, still_open = done + d, total + t, still_open + o
     return (done, total, still_open) if planned else None
 
 

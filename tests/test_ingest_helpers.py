@@ -188,7 +188,16 @@ def test_todo_rule(tmp_path, monkeypatch):
     assert chunks.todo("s", allc, force=True, refresh_open_after=dt.timedelta(days=1)) == allc
     with pytest.raises(ValueError):
         chunks.todo("s", [closed, Chunk("c1")])
-    assert chunks.progress("s", allc) == (5, 6)
+    assert chunks.progress("s", allc) == (4, 6, 1)        # o3 had nothing and was never asked as an open chunk
+    # an open chunk that had nothing is asked again only after recheck_empty_after
+    chunks.mark_open_empty("s", "o3")
+    assert [c.name for c in chunks.todo("s", allc, refresh_open_after=dt.timedelta(days=1))] == ["c3", "o2"]
+    os.utime(tmp_path / "s" / "_empty_open" / "o3", (old, old))
+    assert "o3" in [c.name for c in chunks.todo("s", allc, refresh_open_after=dt.timedelta(days=1))]
+    assert "o3" not in [c.name for c in chunks.todo("s", allc, refresh_open_after=dt.timedelta(days=1),
+                                                    recheck_empty_after=dt.timedelta(days=30))]
+    # NEVER: an open chunk on disk is left alone however old
+    assert "o2" not in [c.name for c in chunks.todo("s", allc, refresh_open_after=chunks.NEVER)]
 
 
 def test_run_chunks(tmp_path, monkeypatch, caplog):
@@ -215,10 +224,11 @@ def test_run_chunks(tmp_path, monkeypatch, caplog):
     assert written == ["ok", "new_name", "self"] and seen == written
     assert any("boom failed" in r.getMessage() for r in caplog.records)
     assert (tmp_path / "s" / "_empty" / "empty").exists()                 # closed and empty: not asked again
-    assert not (tmp_path / "s" / "_empty" / "open_empty").exists()        # open and empty: asked again
+    assert not (tmp_path / "s" / "_empty" / "open_empty").exists()        # open and empty: asked again later
+    assert (tmp_path / "s" / "_empty_open" / "open_empty").exists()
     assert not common.out_path("s", "old_name").exists() and common.out_path("s", "new_name").exists()
     # second run: only the failed and the open-and-empty chunk are left (the open one on disk is fresh)
-    assert chunks.run_chunks("s", plan, fetch_one, Options(dry_run=True)) == ["boom", "open_empty"]
+    assert chunks.run_chunks("s", plan, fetch_one, Options(dry_run=True)) == ["boom"]
     # a failure with nothing written fails the run; StopRun ends it quietly
     with pytest.raises(RuntimeError):
         chunks.run_chunks("s", [Chunk("boom")], fetch_one, Options())
