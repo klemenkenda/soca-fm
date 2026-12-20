@@ -916,7 +916,6 @@ They say three things. For rivers the stronger naive forecast is persistence, no
 3. The ECMWF runs were loaded the same night, after this part was written. Covariates, the nearest-point selection and the leak test with the `oracle` label are therefore the next step, no longer blocked.
 4. Whether the forecasts run straight from the scheduler (a job every few minutes that issues what is due) or through the `job` queue as PLAN.md §3.2 says. The first is less machinery while a cycle takes seconds on the CPU; the queue earns its place when the GPU is shared.
 
-
 ## D-058: The catalogue as a graph, and Parquet downloads for people of IJS (2026-12-20)
 
 **Context.** The owner asked for the catalogue to work as the old one did: from a theme to a source with pictures on the way. They also asked that IJS users may download the data as Parquet, with a group made if needed. The old catalogue read files on disk and went with the old site (D-050).
@@ -959,3 +958,20 @@ They say three things. For rivers the stronger naive forecast is persistence, no
 - **Room:** larger margins and gaps, taller table rows and controls; the tokens keep their names so every page follows.
 
 **Consequences.** The palette lives in `web/src/tokens.css`; a page that needs a colour takes a token, never a literal. A new domain belongs in a family in `components/catalogue/fields.ts`; otherwise it shows as "other".
+
+## D-061: Notifications of alerts; the radiation rules judged as the network judges itself (2026-12-20)
+
+**Context.** Plan 11, part C and step 4. The replay of 2025 (D-056) showed that the radiation thresholds as ported from the old pages would have sent 117 alerts in a year, none of them a hazard: the yearly test of each probe with a source, one meter at a time for half an hour, and radon washed down by rain.
+
+**Decision.**
+
+- **Two conditions more for a threshold**, as columns of `rules.csv` and keys of `rule.params` (no migration): `hold`, how long a reading must stay above (a silence longer than that begins the count again), and `together`, how many series of the rule must be above at once (each within an hour). The dose-rate warning holds for an hour; the alarm needs three meters, as the network's own alarm does.
+- **The worker of the queue `notify` sends; subscriptions say to whom.** A subscription names classes (default hazard), a least level (default warning), optionally quantities, a language (default Slovenian) and quiet hours. Area filters wait for `located_in` (plan 12). A Slovenian message names the quantity in English where the registry has no Slovenian name yet.
+- **One message per change of an alert and recipient** (the unique index of `notification`); a job that is tried again sends only what failed. **At most 10 messages an hour to one recipient**, then one digest. **A reminder once a day** for an alarm that stays open and that nobody acknowledged; acknowledging stops it and leaves the alert open.
+- **Quiet hours let alarms through and drop the rest.** What falls into them is not sent later: the alert page has it, and a morning burst of stale warnings would teach people to ignore the mail.
+- **Hazard alerts go to subscriptions marked `team` only, until `SOCA_FM_RULES_OUTBOUND` is set** (PLAN.md O-5). Every hazard message says that the operation is a test.
+- **The scheduler's problems stand in the alert table as system alerts but are not notified**: the scheduler mails them itself, and must go on doing so when the database is away (step 4). A state file older than five minutes ends nothing: the scheduler is then down, and atena says so.
+- **A webhook's secret is kept in its subscription's filter** and printed once when the subscription is made; it signs the body (HMAC-SHA256, header `X-Soca-Signature`). SMS is an interface without a provider.
+- **The notifier runs as a job now; the engine stays `--quiet`.** Without jobs on the queue and without subscriptions the worker sends nothing. Telling begins when `--quiet` is taken from the job `rules` and somebody has subscribed: a decision of the team, not of a deployment.
+
+**Consequences.** The acknowledgement is a command now and becomes `POST /alerts/{id}/ack` with part E. Notifications outside the team need `SOCA_FM_RULES_OUTBOUND=1`, after the alerts have been watched by the team for a while.

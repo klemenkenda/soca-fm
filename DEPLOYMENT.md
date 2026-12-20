@@ -363,10 +363,16 @@ The rules are the file `src/soca_fm/rules/rules.csv`; the table `rule` is its co
 | See what a pass over everything would open, **without keeping anything** | `python -m soca_fm.rules check` (`--now 2026-12-16T12:00` judges as of that time; `--examples 20` prints more) |
 | Run the rules of the file over a stretch of the past, **without touching the real tables** | `python -m soca_fm.rules replay --start 2026-12-11 --end 2026-12-20 --out report.md` (`--rules a,b`, `--step 3h`, `--daily-means` for years with daily river values only) |
 | See the open alerts per rule | `python -m soca_fm.rules status` |
+| Add a recipient of notifications | `python -m soca_fm.rules subscribe --to ADDRESS --team` (`--classes hazard,system`, `--min-level alarm`, `--quantities pm10,dose_rate`, `--lang en`, `--quiet 22:00-07:00`; `--channel webhook --to URL` prints the secret its messages are signed with, once) |
+| List them, switch one off | `python -m soca_fm.rules subscriptions`, `python -m soca_fm.rules unsubscribe ID` |
+| Say that somebody has seen an alert (its daily reminders stop; it stays open) | `python -m soca_fm.rules ack ID --by NAME --note TEXT` |
 
 - **First deployment:** `python -m soca_fm.rules sync` once, before or after the supervisor has started the job; without rules in the table a pass does nothing. No migration is needed (the tables are of plan 04).
 - **Changing `rules.csv`:** replay the change first, read the report, then deploy and `rules sync`. Alerts that are open under a changed rule go on under the new numbers.
 - `check` and `replay` read the file, not the table. Both work from a separate worktree (§3.7) with `SOCA_FM_DATABASE_URL` in the environment. A replay takes about a second per pass; a step of 3 hours loses no value for rules on readings (they look 6 hours back).
+- **Notifications** (the job `notify`): the engine queues a job for every alert that opens, rises a level or ends; the worker sends it to the subscriptions that want it, one message per change and recipient, at most 10 an hour to one recipient and then one digest, a reminder once a day for an alarm nobody acknowledged. Quiet hours let only alarms through. Recipients' addresses live only in the table `subscription`, never in the repository.
+- **Hazard alerts go to subscriptions marked `--team` only**, until `SOCA_FM_RULES_OUTBOUND=1` is set in `configs\secrets.env` (PLAN.md O-5). System and data alerts go to whoever subscribed to them. The scheduler's own problems stand in the alert table as system alerts, but the worker does not mail them: the scheduler does that itself.
+- **Nothing is told while the job `rules` runs with `--quiet`** (as in `services.py` now): the worker then has nothing to send. To switch telling on, remove `--quiet` from the job `rules` in `services.py` and deploy.
 - The job reports a `heartbeat` after every pass; the scheduler warns when there was none for 10 minutes. With the database away the job waits and tries again; the first pass after that judges everything.
 
 ### 3.13 Web application (plan 15)
@@ -530,6 +536,7 @@ Credentials are only in `configs/secrets.env` on sentinel, with the small subset
 | Setting | Meaning |
 |---|---|
 | `SOCA_FM_ALERT_TO` | Address for alerts; empty means no mail |
+| `SOCA_FM_RULES_OUTBOUND` | `1`: hazard alerts may go to subscriptions outside the team (plan 11). Empty: to the team only |
 | `SOCA_FM_SMTP` | Mail server, default `mail.ijs.si` |
 | `SOCA_FM_ROLE` | `sentinel` (default) or `atena` |
 | `SOCA_FM_DATA_DIR` | Data folder, default `data` in the repository |
