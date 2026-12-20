@@ -9,6 +9,7 @@ import psycopg_pool
 from fastapi import APIRouter
 from starlette.responses import Response
 
+from soca_fm.jobs import report
 from soca_fm.store import db as store_db
 from soca_fm.store.queries import system
 
@@ -32,9 +33,14 @@ def health() -> Response:
 )
 def ready() -> Response:
     """Readiness, for the scheduler's check of the web service: the database answers, the revision
-    of its schema, and when the loader last finished a file. The revision is null where the API's
+    of its schema, when the loader last finished a file, and how long ago the scheduler gave a sign
+    of life. The revision is null where the API's
     role may not read it; that does not make the service unready."""
     body = {"status": "ok", "database": True, "schema_revision": None, "last_loaded": None, "loader_lag_s": None}
+    try:  # the second machine watches the scheduler through this; it must not depend on the database
+        body["supervisor_age_s"] = report.age()
+    except (OSError, ValueError, TypeError, KeyError):
+        body["supervisor_age_s"] = None
     try:
         with store_db.connect() as conn:
             body["schema_revision"] = system.revision(conn)

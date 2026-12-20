@@ -767,3 +767,15 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 - **Nothing is enabled before the evaluation** of plan 21 part E: injected faults, a one-year replay against a budget of alerts, and known days.
 
 **Open, for the owner:** the first set of quantities, the budgets of alerts, and whether *unusual* may ever be more than `info`.
+
+## D-051: Plan 08 is closed; the edge goes to plan 18, interchange to plan 11, the watchdog reads `/ready` (2026-12-20)
+
+**Context.** With its five acceptance checks ticked (D-050), plan 08 still listed three things that were never checks: Caddy in front (step 10), the interchange formats (step F, "after phase 2, listed here for completeness"), and a home for the supervisor's sign of life that atena's watchdog read from the old site (D-035, D-046).
+
+**Decision.**
+
+- **Caddy is plan 18's.** Its step 5 (the Caddyfile) and step 26 (the edge) already describe it, on a machine that plan decides; plan 17 moved its own edge step there for the same reason. On sentinel the old web server stands in (D-040, D-047). Step 10 of plan 08 is struck with a pointer.
+- **Interchange is plan 11's**, in its part "Presentation and exchange": CAP 1.2 was already there, the SensorThings facade is listed beside it without a check of its own.
+- **`/ready` carries `supervisor_age_s`**: seconds since the scheduler of the machine wrote its state, null when it never did. It is public, like the `age_s` of the old `/api/jobs`, and says nothing else about the jobs. It is given also with status 503, since the watchdog must tell "the database is down" from "the supervisor is down". It is read from the supervisor's state file, not from the database.
+- **atena's watchdog asks `/api/v1/ready` first** and the old `/api/jobs` when the API does not answer, answers 404 or 502, or does not carry the field. So the order of deploying the two machines does not matter, and the old address may go when the old site goes.
+- Plan 08 is done. New endpoints belong to the plans that need them.

@@ -66,6 +66,11 @@ class Ready(Model):
     schema_revision: str | None = Field(None, description="Revision of the database schema.", examples=["0008"])
     last_loaded: dt.datetime | None = Field(None, description="When the loader last finished a file.")
     loader_lag_s: float | None = Field(None, description="Seconds since then.")
+    supervisor_age_s: float | None = Field(
+        None,
+        description="Seconds since the scheduler of this machine last gave a sign of life; null: never, or it "
+        "cannot be told. Given also when the database does not answer.",
+    )
 
 
 #: the answers every endpoint may give beside its own

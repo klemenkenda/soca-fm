@@ -282,6 +282,14 @@ def ok(response, model=None):
 def test_ready_reports_the_schema_and_the_loader(client):
     body = ok(client.get(f"{V1}/ready"), models.Ready)
     assert body["status"] == "ok" and body["schema_revision"] and body["loader_lag_s"] >= 0
+    assert "supervisor_age_s" in body  # null where no scheduler has written
+
+
+def test_ready_says_how_old_the_schedulers_sign_of_life_is_also_without_a_database(bare, scheduler):
+    """The second machine watches the first through this, without logging in."""
+    r = bare.get(f"{V1}/ready")
+    assert r.status_code == 503 and r.json()["database"] is False
+    assert 0 <= models.Ready.model_validate(r.json()).supervisor_age_s < 600
 
 
 def test_ready_does_not_need_the_right_to_read_the_revision(client, db_schema, caplog):

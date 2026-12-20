@@ -80,6 +80,8 @@ Levels: `info`, `warning`, `alarm`. The words "critical", "limit" and "alert_sou
 17. API (plan 08): `/alerts` with filters and the incident roll-up; `/series/{id}` lists the rules that apply with their values (replaces the threshold lines' data in `thresholds.js`; the drawing code stays in the front end, but texts such as "mean of the last 24 h" come from the API in both languages).
 18. Official warnings (plan 12 step 14) appear in `/alerts` as class `hazard`, `evidence.official = true`, and are listed first.
 19. **CAP 1.2** export for hazard alerts of level warning and above (`/cap/…`): `identifier`, `sender`, `sent`, `status` (`Test` until outbound is approved), `msgType` (`Alert`/`Update`/`Cancel` from the transitions), `info` in both languages with `event`, `urgency`, `severity`, `certainty`, `area` polygon from the entity or its municipality. Validate against the CAP schema in tests.
+
+    Also exchange, though not about alerts, and moved here from plan 08 step 16 (D-051), to be done after this plan's own steps: a read-only **OGC SensorThings** facade under `/sta/v1.1/` mapping Thing = entity, Datastream = series, ObservedProperty = quantity, Observation = obs; only `$filter` on time and ids, `$top`, `$skip`, `$expand` one level. *Check the current standard text before starting.* It has no acceptance check here; who starts it writes one.
 20. Remove `SensorIndex.warnings`, `thresholds.evaluate` callers in the dashboard, and the banner's separate `/api/alerts` once the pages read `/api/v1/alerts`.
 
 ## Acceptance checks

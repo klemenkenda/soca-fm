@@ -1,4 +1,6 @@
 """Job scheduler: when things run, what counts as a problem, what is mailed, which holes the backup fills."""
+import json
+import urllib.error
 import time
 
 import pytest
@@ -223,6 +225,55 @@ def test_atena_takes_over_when_sentinel_is_silent(jobdir, monkeypatch):
     assert sup.waits_for_peer(arso)                                  # a short hiccup is no outage
     sup.ask_sentinel(1000.0)
     assert not sup.waits_for_peer(arso) and "sentinel is down" == sup.surroundings(1001.0)["peer"]["title"]
+
+
+def test_atena_asks_the_api_for_sentinels_sign_of_life_and_the_old_site_if_it_must(monkeypatch):
+    import http.server
+    import threading
+
+    answers = {}
+
+    class Site(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            status, body = answers.get(self.path, (404, {}))
+            raw = json.dumps(body).encode()
+            self.send_response(status)
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def log_message(self, *a):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    site = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        answers.update({"/api/v1/ready": (200, {"status": "ok", "supervisor_age_s": 12.5}), "/api/jobs": (200, {"age_s": 99})})
+        assert S.sentinel_age(site) == 12.5
+        # the database is down: the API still says how the supervisor is, with status 503
+        answers["/api/v1/ready"] = (503, {"status": "unavailable", "supervisor_age_s": 700})
+        assert S.sentinel_age(site) == 700
+        answers["/api/v1/ready"] = (200, {"status": "ok", "supervisor_age_s": None})
+        assert S.sentinel_age(site) is None                      # the API knows of no supervisor: that is the answer
+        # an API that does not say it yet, none at all, or one the site cannot reach: the old address
+        for old in ((200, {"status": "ok"}), (404, {}), (502, {})):
+            answers["/api/v1/ready"] = old
+            assert S.sentinel_age(site) == 99
+        del answers["/api/jobs"]
+        with pytest.raises(urllib.error.HTTPError):
+            S.sentinel_age(site)
+        monkeypatch.setattr(S, "SITE", site)
+        answers.update({"/api/v1/ready": (200, {"supervisor_age_s": 5})})
+        sup = S.Supervisor("atena")
+        sup.ask_sentinel(1000.0)
+        assert sup.peer["ok"] and sup.peer["why"] is None and sup.peer["seen"] == 1000.0
+        answers["/api/v1/ready"] = (200, {"supervisor_age_s": 601})
+        sup.ask_sentinel(1100.0)
+        assert "supervisor has stopped" in sup.peer["why"] and sup.peer["fails"] == 1
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 def test_clock_problem():

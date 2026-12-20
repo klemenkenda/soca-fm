@@ -143,7 +143,7 @@ One supervisor runs every live source, the unfinished one-off downloads and the 
   .venv\Scripts\python.exe -X utf8 -m soca_fm.dashboard.acme_cert --domain sentinel.ijs.si
   ```
 - HTTP only redirects to HTTPS, except for certificate challenges and requests from sentinel itself (the supervisor asks `http://127.0.0.1`). Browsers that have visited the site insist on HTTPS for a year, so the certificate must stay valid.
-- What visitors without the operators' token do not see: processes, log lines, error texts, the text of alerts (only their number and worst level) and the Jobs page. `/api/jobs` tells them only whether the scheduler is alive; atena's watchdog reads that.
+- What visitors without the operators' token do not see: processes, log lines, error texts, the text of alerts (only their number and worst level) and the Jobs page. `/api/jobs` tells them only whether the scheduler is alive; atena's watchdog reads that. Since D-051 atena asks `/api/v1/ready` first (`supervisor_age_s`, given also with status 503) and `/api/jobs` only when the API does not say it.
 - New sources appear within 15 minutes, or at once after "rescan now" on the first page (a POST to `/api/rescan`, operators only).
 
 ### 3.6 Install from scratch

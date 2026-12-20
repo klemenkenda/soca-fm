@@ -2571,6 +2571,18 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "supervisor_age_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seconds since the scheduler of this machine last gave a sign of life; null: never, or it cannot be told. Given also when the database does not answer.",
+            "title": "Supervisor Age S"
           }
         },
         "required": [
@@ -7408,7 +7420,7 @@
     },
     "/api/v1/ready": {
       "get": {
-        "description": "Readiness, for the scheduler's check of the web service: the database answers, the revision\nof its schema, and when the loader last finished a file. The revision is null where the API's\nrole may not read it; that does not make the service unready.",
+        "description": "Readiness, for the scheduler's check of the web service: the database answers, the revision\nof its schema, when the loader last finished a file, and how long ago the scheduler gave a sign\nof life. The revision is null where the API's\nrole may not read it; that does not make the service unready.",
         "operationId": "ready_api_v1_ready_get",
         "responses": {
           "200": {

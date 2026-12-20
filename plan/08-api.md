@@ -4,7 +4,7 @@
 
 **Suggested model:** Sonnet for the endpoints, models and tests (regular, well-specified work). Opus for step D (moving the old pages onto the API without breaking them) and for the caching layer. Authentication is specified in plan 17 and should be implemented or at least reviewed by Opus.
 
-**State, 2026-12-20:** steps A, B, C and E are done for the registry and the values (`health`, `ready`, `sources`, `quantities`, `entities`, `series`, `series/data`, `data/query`, `latest`), with `/auth/*` (plan 17), `/events` (plan 10), `/ops/jobs`, `/ops/jobs/{name}/log`, `/ops/ingest`, a fuzz test and `scripts/api_latency.py`. The API runs on sentinel as the job `api` on `127.0.0.1:8001`, not open to the internet; the old web site passes `/api/v1` on to it (D-040). The history of observations is loaded, compressed and aggregated there, and the latency runs held every budget (numbers at the checks below). **Step D is reduced to its first step (D-046):** the old pages are not moved onto the API; the web application of plan 15 is built on `/api/v1` and the old site is retired with it. **All five acceptance checks hold** (below, with their numbers). Open, as work and not as checks: Caddy (step 10), step F (after phase 2), the supervisor's age for atena's watchdog (D-046), and the endpoints of plans 11 to 15, which come with those plans. Where the code differs from the steps below is said in `docs/DECISIONS.md` D-034, D-035, D-037, D-041, D-046 and D-050.
+**State, 2026-12-20: done.** `/api/v1` serves the registry and the values (`health`, `ready`, `sources`, `quantities`, `entities`, `series`, `series/data`, `data/query`, `latest`), with `/auth/*` (plan 17), `/events` (plan 10) and `/ops/*`, documented in `docs/openapi.json` and `docs/API.md`, with a fuzz test and `scripts/api_latency.py`. It runs on sentinel as the job `api` on `127.0.0.1:8001`; the old web site passes `/api/v1` on to it (D-040). All five acceptance checks hold, with their numbers below. What this plan once held and does not do, each with the plan that does (D-046, D-050, D-051): the move of the old pages (dropped; plan 15 replaces them), Caddy in front (plan 18), the budget for `alerts` and the CAP feed and the SensorThings facade (plan 11), and the endpoints of plans 11 to 15, which come with those plans. Where the code differs from the steps below is said in `docs/DECISIONS.md` D-034, D-035, D-037, D-041, D-046, D-050 and D-051.
 
 ## Goal
 
@@ -94,9 +94,9 @@ Everything a page, a dashboard, a model or another institution's system needs is
 
 *Reduced by D-046 (2026-12-20). This step once moved the four old pages onto the API one call at a time behind a `useV1` switch (steps 11 to 13). The owner decided to retire the old site instead: warnings, the file catalogue, the heat maps and the public jobs view would each have needed an endpoint built only for a page that is going away. The pages of plan 15 read `/api/v1` from the start. Steps 11 to 13 are removed; their numbers are not reused.*
 
-10. Caddy routes `/api/v1/*` to the API and everything else to the pages (the old dashboard until plan 15's application replaces it), so both live under one origin. *Not started. Until Caddy is in, the old web site passes `/api/v1` on to the API (D-040).*
+10. ~~Caddy routes `/api/v1/*` to the API and everything else to the pages, so both live under one origin.~~ *Moved to plan 18 (its step 5, the Caddyfile, and step 26, the edge), where the machine it stands on is decided (D-051). Until then the old web site passes `/api/v1` on to the API (D-040) and serves the new application on port 8443 (D-047); one origin already holds for the API and the old pages.*
 
-Before the old site is switched off (plan 15), one thing it serves needs a new home here: the age of the supervisor's last sign of life, which atena's watchdog reads from the old `/api/jobs` without logging in (D-035). The likely place is `/ready`.
+The age of the supervisor's last sign of life, which atena's watchdog read from the old `/api/jobs`, is in `/ready` as `supervisor_age_s`, without logging in and also when the database is down; the watchdog asks there first and the old address only if it must (D-051). The old site can so be switched off without blinding the watchdog.
 
 ### E. Documentation and clients
 
@@ -105,10 +105,9 @@ Before the old site is switched off (plan 15), one thing it serves needs a new h
 14. OpenAPI at `/api/v1/openapi.json`, human docs at `/api/v1/docs`. Every endpoint has a summary, a description, examples and declared error responses. Add a CI check that the committed `docs/openapi.json` equals the generated one (so API changes show up in review).
 15. A short `docs/API.md`: authentication, paging, time conventions, attribution, three worked examples with `curl` and with pandas.
 
-### F. Interchange (after phase 2, listed here for completeness)
+### F. Interchange
 
-16. Read-only **OGC SensorThings** facade under `/sta/v1.1/` mapping Thing = entity, Datastream = series, ObservedProperty = quantity, Observation = obs. Implement only `$filter` on time and ids, `$top`, `$skip`, `$expand` one level. *Check the current standard text before starting.*
-17. **CAP 1.2** feed of open hazard alerts at `/cap/alerts.atom` and `/cap/alerts/{id}.xml` (plan 11).
+*Moved to plan 11 part E, "Presentation and exchange" (D-051): the CAP 1.2 feed was already its step 19, and the read-only OGC SensorThings facade (once step 16 here) is listed beside it. Both come after phase 2 and neither was ever a condition of this plan.*
 
 ## Acceptance checks
 
