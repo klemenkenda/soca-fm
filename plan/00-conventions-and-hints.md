@@ -66,7 +66,7 @@ Environment:
 - **Processes on Windows** started from an ssh session die with it. Long jobs belong in the scheduler.
 - **pandas 3 / pyarrow 26** on sentinel: timestamps default to nanoseconds; casting to microseconds raises when data would be lost (this already broke a series-store build). Floor to microseconds explicitly: `ts.dt.floor("us")`, then cast.
 - **Docker Desktop and WSL on sentinel stop when nobody is logged in.** Anything that must survive a reboot runs as a Windows service or under the scheduler until the Linux host exists.
-- **atena has Python 3.8 and no root.** Plan 01 installs a private Python with `uv`; until then nothing under `ingest/`, `jobs/` may use syntax newer than 3.8 (`match`, `X | Y` in runtime annotations without `from __future__ import annotations`, `str.removeprefix`).
+- **atena has no root; its system Python is 3.8.** Since 2026-12-19 the collector there runs on its own Python 3.12 (`.venv312`, installed with `uv`), so `ingest/` and `jobs/` may use Python 3.12 syntax. Still nothing may need root or a system package there.
 - **Clocks**: both machines had clock errors on 2026-12-19. Measure before assuming (`w32tm /query /status`, `timedatectl`); never design anything that needs the two clocks to agree to better than a minute.
 - **GPU on sentinel** (RTX 2080 Ti, 11 GB): use `fp16`, not `bf16`. The driver spills into main memory silently when the card is full (D-013); watch peak allocation.
 

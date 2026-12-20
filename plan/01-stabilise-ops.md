@@ -59,15 +59,36 @@ Nothing collected so far can be lost by a disk failure, a mistaken delete or a r
 
 16. Add a `clock` check to `Supervisor.surroundings`: once an hour compare local time with the `Date` header of an HTTPS HEAD request to a reliable host; open a warning above 30 s offset, critical above 120 s. Do not try to set the clock.
 
+## Status of the steps (2026-12-20)
+
+Details and times are in `docs/CHANGELOG.md`.
+
+| Step | State | Note |
+|---|---|---|
+| 1 Local second copy | Done | Written in Python (`src/soca_fm/jobs/backup.py`), not as a robocopy script. It never deletes at the target, so there is no `/MIR` risk |
+| 2 Weekly history | Done | `E:\Backup\soca-fm\weekly\2026-W51`, 8 weeks kept |
+| 3 Off-machine copy | Done | To atena, `~/soca-fm-backup/`, without `data\private`. A share in another building is still an open question for the owner |
+| 4 Schedule it | Done | Service `backup`, first run 2026-12-19 21:10 to 21:46, exit 0 |
+| 5 Rehearse a restore | Partly | `raw\sos112` restored from E: and read back; hashes of four folders compared. Not yet rehearsed from atena |
+| 6 Database backups | Plan 04 | |
+| 7 "By hand" downloads | Open | Four were still running and were left to finish |
+| 8 Remove the disabled task | Open | Needs the owner's yes |
+| 9 to 11 Reboot test, Windows Update | Open | Waits for the owner |
+| 12 `uv` and Python 3.12 on atena | Done | In `.venv312` beside the old `.venv`, which running processes were still using; `setup.sh` installs the package list, not the project's extras |
+| 13 Restart atena's supervisor | Done | Under Python 3.12 since 21:00 UTC; `nap` and `traffic_nap` restarted one at a time; `pull_backup` on sentinel ran without errors afterwards |
+| 14 Remove "must work with Python 3.8" | Done | DEPLOYMENT.md and plan 00 §4 |
+| 15 Daily commit comparison | Open | Not built |
+| 16 Clock check | Done | Hourly; offset measured 0.2 s |
+
 ## Acceptance checks
 
-- [ ] `E:\Backup\soca-fm\data\raw` file count and bytes equal the source's (minus exclusions); log shows a run under the scheduler.
-- [ ] atena holds last night's copy of the irreplaceable parts.
-- [ ] Restore rehearsal: hashes equal; procedure written down.
-- [ ] `jobs status` shows no `by hand` line.
-- [ ] Reboot test done; all services back without a login; time to recovery recorded.
-- [ ] atena: `python --version` in the venv ≥ 3.12, same commit as sentinel, services `ok`.
-- [ ] A deliberately wrong clock offset in a unit test opens the alert.
+- [x] `E:\Backup\soca-fm\data\raw` file count and bytes equal the source's (minus exclusions); log shows a run under the scheduler. *(2026-12-19: 23,246 files, 85.3 GB, none skipped, run by the scheduler. Hashes compared for four folders, not for all.)*
+- [x] atena holds last night's copy of the irreplaceable parts. *(2026-12-19: 7,591 files, 908 MB in `~/soca-fm-backup`.)*
+- [x] Restore rehearsal: hashes equal; procedure written down. *(2026-12-19: `raw\sos112` restored to a scratch folder and read back; procedure in DEPLOYMENT.md 3.3.1.)*
+- [ ] `jobs status` shows no `by hand` line. *(Open: four downloads were still running by hand on 2026-12-19 and were left to finish.)*
+- [ ] Reboot test done; all services back without a login; time to recovery recorded. *(Open: waits for the owner.)*
+- [x] atena: `python --version` in the venv ≥ 3.12, same commit as sentinel, services `ok`. *(2026-12-19: Python 3.12.16 in `.venv312`, commit `e91bb21` on both.)*
+- [x] A deliberately wrong clock offset in a unit test opens the alert. *(`test_clock_problem` in `tests/test_jobs.py`.)*
 
 ## Pitfalls
 
