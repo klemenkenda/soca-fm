@@ -76,6 +76,19 @@ def is_ambiguous(t, tz: str = LOCAL):
     return pd.Series(out, index=t.index, name=t.name) if isinstance(t, pd.Series) else out
 
 
+def local_to_utc_near(t, near, tz: str = LOCAL, slack: dt.timedelta = dt.timedelta(minutes=5)):
+    """Local wall-clock time of a live reading -> UTC, when we know roughly when it was read.
+
+    In the repeated autumn hour the reading is the later of the two instants that is not after
+    ``near`` (the time of our request, with ``slack`` for clocks that differ); the earlier one if
+    both would lie in the future. Outside that hour this is ``local_to_utc``."""
+    first, second = local_to_utc(t, ambiguous="first", tz=tz), local_to_utc(t, ambiguous="second", tz=tz)
+    limit = pd.Timestamp(near) + slack
+    if _is_scalar(t):
+        return second if pd.isna(second) or second <= limit else first
+    return first.where(second > limit, second)
+
+
 def cet_to_utc(t):
     """Naive time in fixed CET (UTC+1, no summer time; ARSO pages, D-004) -> UTC."""
     idx = _index(t)

@@ -30,11 +30,14 @@ GAP = 1.6                 # a hole: two polls further apart than this many perio
 DAYS = 14                 # how far back holes are looked for
 KEEP_DAYS = 30            # the backup deletes its files after this
 REMOTE = "cd soca-fm && .venv/bin/python -X utf8 -m soca_fm.jobs.pull_backup --list"
-GLOBS = ["nap/_polls/*/*.parquet", "nap/files/*/*.gz", "traffic/nap_*.parquet", "traffic/files/nap/*/*.gz",
+GLOBS = ["nap/_polls/*/*.parquet", "nap/files/*/*.gz", "traffic/files/nap/*/*.gz",
+         # the counters: single polls (plan 09), and the one-file-per-poll tables of a machine on the older code
+         "traffic/_polls/*/*.parquet", "traffic/nap_????????T????.parquet",
          "arso_live/_polls/*/*.parquet", "arso_live/files/*/*/*.gz",
          # plants_live: single polls (plan 09), and the day tables a machine on the older code still appends to
          "plants_live/_polls/*/*.parquet", "plants_live/*_????????.parquet"]
 _DAY_HMS = re.compile(r"^(.*/)(\d{8})/(.+)_(\d{6})\.parquet$")            # nap/_polls/20261219/fcd_103000.parquet
+SAME_FEED = {"traffic/nap": "traffic/_polls/nap"}       # older layout of a feed -> the key its polls have now
 _STAMP = re.compile(r"^(.*?)(?:\d{8}/)?([^/]+)_(\d{8}T\d{4,6})\.[\w.]+$")   # .../fcd_20261219T103000.gz
 log = logging.getLogger("soca_fm.jobs.pull_backup")
 
@@ -109,12 +112,14 @@ def choose(theirs: list[str], ours: list[str], now: float) -> list[str]:
     """Paths on the backup that fill our holes."""
     have: dict[str, set] = {}
     for p in filter(None, map(parse, ours)):
-        have.setdefault(p[0], set()).add(p[1])
+        have.setdefault(SAME_FEED.get(p[0], p[0]), set()).add(p[1])
     cand: dict[str, dict] = {}
     for path in theirs:
         p = parse(path)
-        if p:
-            cand.setdefault(p[0], {})[p[1]] = path
+        if p:      # a poll the backup holds in both layouts is taken in the new one
+            byt = cand.setdefault(SAME_FEED.get(p[0], p[0]), {})
+            if p[1] not in byt or "/_polls/" in path:
+                byt[p[1]] = path
     out = []
     for key, byt in cand.items():
         folder, _, feed = key.partition("/_polls/")
