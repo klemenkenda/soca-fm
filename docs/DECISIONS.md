@@ -912,7 +912,7 @@ They say three things. For rivers the stronger naive forecast is persistence, no
 **Open, for the owner.**
 
 1. What is kept of a run, and how often rivers and air are issued (the table above). Candidates: six-hourly as now; hourly with a shorter horizon; only gauges that have high-water levels; the outer quantiles only for short leads.
-2. Whether the first groups may start running on sentinel (a service, migration 0013), baselines only, so that scoring has something to score by the time better models come.
+2. Whether the first groups may start running on sentinel (a service, migration 0013), baselines only, so that scoring has something to score by the time better models come. **Answered 2026-12-20:** there is plenty of history, and models are to learn and be tested on it, not on the live feeds alone. So the archives became groups of their own (below), and live runs are not needed for the models to have something to stand on; when they start is still to be said.
 3. The ECMWF runs were loaded the same night, after this part was written. Covariates, the nearest-point selection and the leak test with the `oracle` label are therefore the next step, no longer blocked.
-4. Whether the forecasts run straight from the scheduler (a job every few minutes that issues what is due) or through the `job` queue as PLAN.md §3.2 says. The first is less machinery while a cycle takes seconds on the CPU; the queue earns its place when the GPU is shared.
+4. Whether the forecasts run straight from the scheduler (a job every few minutes that issues what is due) or through the `job` queue as PLAN.md §3.2 says. The first is less machinery while a cycle takes seconds on the CPU; the queue earns its place when the GPU is shared. **Decided by the owner, 2026-12-20: through the `job` queue**, as PLAN.md §3.2 has it. The scheduler puts a job in for every group that is due, a worker takes it; `forecast run --due` stays as the way to do the same by hand.
 
