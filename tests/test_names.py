@@ -1,5 +1,4 @@
 from soca_fm import semantics
-from soca_fm.dashboard.sensors import site_key
 
 
 def named(*metas, source="x", name="Name"):
@@ -29,11 +28,6 @@ def test_two_differences_are_combined_and_names_are_always_unique():
     assert len(set(out)) == 3 and out[0].startswith("Name · TE 1")
     same = [{"series_id": "a:b"}, {"series_id": "a:b:b"}, {"series_id": "b:a"}]
     assert len(set(named(*same))) == 3
-
-
-def test_stations_of_two_networks_with_the_same_number_are_two_places():
-    a, b = ({"station_id": "101", "dataset": d} for d in ("weather_dars", "weather_drsi2"))
-    assert site_key("nap", a) != site_key("nap", b)
 
 
 def test_dataset_patterns():

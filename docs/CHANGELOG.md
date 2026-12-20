@@ -4,11 +4,6 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
-## 2026-12-20: Plan 08's acceptance checks measured on sentinel (documentation only)
-
-- Latency within every budget, also across a poll of `nap`; nobody sees an internal series. Numbers in `plan/08-api.md`; all five checks ticked.
-- The budget for `alerts?state=open` is now a check of plan 11, which builds that endpoint (D-050).
-- On sentinel only reading: HTTP requests to the API and two read-only questions to the database.
 ## 2026-12-20: Plan 21 written: anomaly detection (documentation only)
 
 Nothing was changed on the machines and no code was written.
@@ -38,6 +33,13 @@ On sentinel only reading (which codes the registry and the 112 events carry). Th
 - `registry/entity_types.csv`: the types of plan 12, part A. The registry's sync keeps `attrs.register`.
 - Events: an importer may name the entity by one of its codes (`entity_key`); 112 interventions name their municipality.
 - To deploy: DEPLOYMENT.md §3.14.
+## 2026-12-20: The web application is the site; the old pages are removed (D-050)
+
+- `soca_fm.dashboard` serves `web/dist` at `/` on ports 443 and 80. Kept: redirect to HTTPS, certificate renewal, `/api/v1` passed on to the API, `/tiles/`, `/api/jobs` and `/api/alerts` in their public form (atena and the supervisor ask them).
+- Removed: `dashboard/static` (four pages), their endpoints, the inventory scan, the series store, profiles, the sensor index, heatmaps, the operators' token; 11 modules and the tests of them. Port 8443, `--app-port` and `/to-app` of the entry below are gone before they were used on a machine.
+- Not shown any more for now: sensor map, heatmaps, "still to download", growth chart.
+- On sentinel: see the entry of the deployment below, when it is made.
+
 ## 2026-12-20: Plan 15 step B: catalogue, entity panel, operations; the application on port 8443 (code only)
 
 Nothing was changed on sentinel or atena. The pages were looked at on a laptop with requests passed on to the public API on sentinel, as nobody.

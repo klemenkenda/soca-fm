@@ -378,26 +378,6 @@ def test_reading_again_changes_nothing_and_an_older_file_never_wins(store):
             event_store.upsert(conn, "seismic", event_store.Parsed(frame({"ext_id": "d", "type": "flying_saucer"})), t2)
 
 
-def test_places_of_the_police_come_out_where_the_heatmap_puts_them(store, data):
-    """D-024: D48/GK up to 2014, D96/TM from 2015, with the national shift, transformed in the database."""
-    from soca_fm.dashboard.heatmap_sources import grid_to_wgs84
-
-    spots = [(60644, 437494), (101000, 462000), (155000, 550000)]
-    for year in (2014, 2015):
-        rows = [(i + 1, "Z MATERIALNO ŠKODO", f"01.03.{year}", 12, n, e, 1) for i, (n, e) in enumerate(spots)]
-        path = put(data, f"raw/police_accidents/files/pn{year}.zip", police_zip(year, rows))
-        assert event_files.load_file(path, "police_accidents").rows_new == 3
-    found = {r[0]: (r[5], r[4]) for r in events(store, "police_accidents")}
-    for year in (2014, 2015):
-        for i, (n, e) in enumerate(spots):
-            lat, lon = (float(np.ravel(v)[0]) for v in grid_to_wgs84(np.array([n]), np.array([e]), old=year < 2015))
-            got = found[f"{year}-{i + 1}"]
-            metres = np.hypot((got[0] - lat) * 111_200, (got[1] - lon) * 111_200 * np.cos(np.radians(lat)))
-            assert metres < 0.5, (year, n, e, metres)
-    d48, d96 = found["2014-1"], found["2015-1"]                    # the same numbers in the two grids: some 500 m apart
-    assert 300 < np.hypot((d48[0] - d96[0]) * 111_200, (d48[1] - d96[1]) * 77_000) < 700
-
-
 def test_the_same_earthquake_of_two_providers_is_linked(store, data):
     assert event_files.load_file(put(data, "raw/seismic/files/events_2026.csv", EMSC_CSV), "seismic").rows_new == 3
     r = event_files.load_file(put(data, "raw/arso_potresi/files/events.csv", ARSO_CSV), "arso_potresi")
