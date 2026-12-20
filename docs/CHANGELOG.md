@@ -4,6 +4,15 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 12, the river network on sentinel (22:58 to 23:05)
+
+With the owner's go, in the live checkout:
+
+- `git pull` to b07762f (only the river network was new), `alembic upgrade head`: revision **0012**.
+- `python -m soca_fm.ingest drsv_hidro --layers lines`: `lines_20261214.zip`, 170 MB.
+- `python -m soca_fm.infra rivers`: 406,871 segments, 4,875 watercourses created, 398 of 640 gauges placed (210 by their settlement), 5,244 relations. A second run wrote nothing.
+- Nothing was restarted. `infra downstream "Radovljica I"` gives the Sava's gauges in order down to Jesenice na Dolenjskem, 172 km.
+
 ## 2026-12-20: Plan 12, the river network (code only; nothing is deployed)
 
 On sentinel only reading (the river gauges, their positions and how well these are known). The register was downloaded to a laptop and imported into a local database for the trial.

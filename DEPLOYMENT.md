@@ -397,7 +397,7 @@ Outlines and official codes of municipalities, administrative units and settleme
 - Order at the first deployment: `registry sync` (it writes the new entity types and the source `gurs_rpe`), the download, `infra units`, then the interventions again. No migration is needed.
 - Run `infra units` after a `--force` download. An entity that the new download no longer has is left as it is and counted as `missing` in the output.
 
-**River network** (D-055; **not deployed yet**): the watercourses of the DRSV hydrography as a graph, and the river gauges on it.
+**River network** (D-055; deployed on 2026-12-20): the watercourses of the DRSV hydrography as a graph, and the river gauges on it.
 
 | To | Run |
 |---|---|
