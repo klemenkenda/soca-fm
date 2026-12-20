@@ -50,3 +50,25 @@ class EventPage(Model):
 class EventDetail(Event):
     geometry: dict[str, Any] | None = Field(None, description="GeoJSON geometry.")
     attribution: list[Credit] = []
+
+
+class EventHour(Model):
+    type: str
+    hour: dt.datetime = Field(description="The start of the hour, UTC.")
+    n: int
+
+
+class EventCell(Model):
+    type: str
+    lon: float = Field(description="West edge of the cell.")
+    lat: float = Field(description="South edge of the cell.")
+    n: int
+
+
+class EventSummary(Model):
+    start: dt.datetime
+    end: dt.datetime
+    cell_deg: float = Field(description="Size of a cell in degrees, both ways.")
+    by_hour: list[EventHour]
+    cells: list[EventCell]
+    attribution: list[Credit] = []

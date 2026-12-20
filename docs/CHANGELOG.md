@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: the overview and the map page (code, D-062)
+
+- 2026-12-20, night: PR #80 (the new look, D-060) deployed on sentinel: pull and build of `web/`, no restart.
+- New: the overview as the first page, the map page, `GET /map/base`, `GET /map/sites`, `GET /events/summary`; the site's policy allows tiles from Esri and OpenStreetMap.
+- Read-only trials on sentinel: the sites in 0.17 s, the base map in 2.5 s (then cached six hours), the summary in 0.02 s.
+- To deploy: pull, `jobs restart api` and `jobs restart dashboard` (the policy is in the web server), build `web/`.
+
 ## 2026-12-20, night: the application redesigned (code, D-060)
 
 - Light analytical look, Public Sans, one teal accent, a sidebar with the person's menu (language, theme, logout), fields coloured by family in the catalogue.

@@ -35,6 +35,13 @@
   --field-earth: #008a17;
   --field-mobility: #6a4ce2;
   --field-other: #8a98a4;
+  /* ramps for maps and heatmaps: sequential (one hue, light to dark), diverging (cold, grey, warm), heat */
+  --seq-1: #d6e6f8; --seq-2: #a9cbf1; --seq-3: #74a9e8; --seq-4: #3f86dc; --seq-5: #2263b4; --seq-6: #134383;
+  --div-1: #1f5fae; --div-2: #5a92dc; --div-3: #a8c6ec; --div-4: #d5dade; --div-5: #f3b4a3; --div-6: #e5725a; --div-7: #b8382a;
+  --heat-1: #fde3cf; --heat-2: #f9c19c; --heat-3: #f59a63; --heat-4: #ea7232; --heat-5: #c9541a; --heat-6: #963c10;
+  /* categorical slots in fixed order (dataviz reference): event layers of the map */
+  --cat-1: #257de0; --cat-2: #f47230; --cat-3: #00b894; --cat-4: #f2a600; --cat-5: #ee7fac; --cat-6: #008a17; --cat-7: #6a4ce2; --cat-8: #ec4647;
+  --map-land: #ffffff; --map-line: #dfe5ea; --map-edge: #9aa8b4; --map-river: #9cc6f2;
   --sans: 'Public Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   --radius: 10px;
@@ -73,6 +80,11 @@
   --field-earth: #0aac23;
   --field-mobility: #9887ef;
   --field-other: #75858f;
+  --seq-1: #1d3550; --seq-2: #224b78; --seq-3: #2a67a6; --seq-4: #3a86d4; --seq-5: #6ea8ea; --seq-6: #a9cdf5;
+  --div-1: #a6cbf7; --div-2: #5f9ae2; --div-3: #2f5f95; --div-4: #4b5662; --div-5: #9c4c3c; --div-6: #e3694f; --div-7: #f7ab97;
+  --heat-1: #4a2a16; --heat-2: #7a3a14; --heat-3: #b04f17; --heat-4: #e06a26; --heat-5: #f59457; --heat-6: #fbc29a;
+  --cat-1: #338ced; --cat-2: #e76624; --cat-3: #00a888; --cat-4: #d28e05; --cat-5: #e24d8b; --cat-6: #0aac23; --cat-7: #9887ef; --cat-8: #eb6263;
+  --map-land: #16222c; --map-line: #24333f; --map-edge: #4e606e; --map-river: #2a5a8c;
   color-scheme: dark;
 }
 

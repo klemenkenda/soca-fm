@@ -395,6 +395,32 @@ def test_parquet_downloads_are_for_people_of_ijs_and_hold_what_they_see(app, cli
     assert ijs.get(f"{V1}/download", params={"source": "sunseed"}).status_code == 404  # not theirs to see
 
 
+def test_the_event_summary_counts_by_hour_and_cell(client):
+    body = ok(client.get(f"{V1}/events/summary", params={"days": 2}), models.EventSummary)
+    assert body["cell_deg"] > 0
+    for row in body["by_hour"]:
+        assert row["n"] > 0 and row["hour"] >= body["start"]
+    assert sum(r["n"] for r in body["cells"]) <= sum(r["n"] for r in body["by_hour"])
+    assert client.get(f"{V1}/events/summary", params={"days": 400}).status_code == 422
+
+
+def test_map_sites_put_places_apart_from_the_unplaced(client):
+    body = ok(client.get(f"{V1}/map/sites"), models.MapSites)
+    for site in body["sites"]:
+        assert site["lon"] is not None and site["lat"] is not None
+        assert site["n_series"] == sum(g["n"] for g in site["groups"])
+    for site in body["unplaced"]:
+        assert site["lon"] is None and site["type"] != "road_segment"
+
+
+def test_the_base_map_holds_outlines_only(client):
+    body = ok(client.get(f"{V1}/map/base"), models.MapBase)
+    assert isinstance(body["municipalities"], list) and isinstance(body["rivers"], list)
+    for shape in body["municipalities"] + body["rivers"]:
+        assert shape["geometry"]["type"] in {"Polygon", "MultiPolygon", "LineString", "MultiLineString"}
+    assert body["country"] is None or body["country"]["type"] in {"Polygon", "MultiPolygon", "GeometryCollection"}
+
+
 def test_quantities_in_the_language_asked_for(client):
     body = ok(client.get(f"{V1}/quantities"), models.QuantityPage)
     by_code = {q["code"]: q for q in body["items"]}

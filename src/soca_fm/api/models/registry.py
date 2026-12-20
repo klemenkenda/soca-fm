@@ -65,6 +65,46 @@ class CatalogueVariable(Model):
     last_ts: dt.datetime | None = None
 
 
+class MapShape(Model):
+    entity_id: int
+    name: str
+    geometry: dict[str, Any] = Field(description="GeoJSON geometry, simplified.")
+
+
+class MapBand(Model):
+    km: int
+    geometry: dict[str, Any]
+
+
+class MapBase(Model):
+    country: dict[str, Any] | None = Field(None, description="The outline of the country, GeoJSON, simplified.")
+    municipalities: list[MapShape]
+    rivers: list[MapShape] = Field(description="Watercourses longer than 40 km.")
+    bands: list[MapBand] = Field([], description="Rounded buffers around the country, for a veil that fades outward.")
+
+
+class MapGroup(Model):
+    kind: str = Field(description="measured, forecast, model, satellite, statistic, derived or metadata.")
+    source: str
+    n: int
+
+
+class MapSite(Model):
+    entity_id: int
+    name: str
+    type: str
+    lon: float | None = None
+    lat: float | None = None
+    n_series: int
+    last_ts: dt.datetime | None = Field(None, description="The newest end of its series (forecasts at most 3 h ahead).")
+    groups: list[MapGroup]
+
+
+class MapSites(Model):
+    sites: list[MapSite] = Field(description="Places with a position.")
+    unplaced: list[MapSite] = Field(description="Places without one, road stretches left out.")
+
+
 class Catalogue(Model):
     groups: list[CatalogueGroup] = Field(
         description="The series the caller sees, counted by domain, quantity and source, that match `q`."

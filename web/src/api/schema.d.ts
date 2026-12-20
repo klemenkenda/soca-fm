@@ -529,6 +529,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How many events, by hour and by place
+         * @description Counts of the events that began in the last ``days`` days, per type and hour and per type and
+         *     cell of a grid: what a heatmap of activity needs, without the events themselves.
+         */
+        get: operations["event_summary_api_v1_events_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events/types": {
         parameters: {
             query?: never;
@@ -603,6 +624,48 @@ export interface paths {
          *     the official one is taken, else the freshest.
          */
         get: operations["latest_api_v1_latest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/map/base": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The country, its municipalities and larger rivers
+         * @description Outlines for a map of Slovenia drawn without tiles: the country, the 212 municipalities and
+         *     the watercourses longer than 40 km, simplified to a few thousand points (about 300 m).
+         */
+        get: operations["map_base_api_v1_map_base_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/map/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every place with series, for the map
+         * @description The places the caller may see series of, with their position and their series counted by
+         *     kind and source: what the map's tree of layers and its markers need in one answer.
+         */
+        get: operations["map_sites_api_v1_map_sites_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1298,6 +1361,23 @@ export interface components {
              */
             type: string;
         };
+        /** EventCell */
+        EventCell: {
+            /**
+             * Lat
+             * @description South edge of the cell.
+             */
+            lat: number;
+            /**
+             * Lon
+             * @description West edge of the cell.
+             */
+            lon: number;
+            /** N */
+            n: number;
+            /** Type */
+            type: string;
+        };
         /** EventDetail */
         EventDetail: {
             /**
@@ -1383,6 +1463,19 @@ export interface components {
              */
             type: string;
         };
+        /** EventHour */
+        EventHour: {
+            /**
+             * Hour
+             * Format: date-time
+             * @description The start of the hour, UTC.
+             */
+            hour: string;
+            /** N */
+            n: number;
+            /** Type */
+            type: string;
+        };
         /** EventPage */
         EventPage: {
             /**
@@ -1394,6 +1487,33 @@ export interface components {
             items: components["schemas"]["Event"][];
             /** Next */
             next?: string | null;
+        };
+        /** EventSummary */
+        EventSummary: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** By Hour */
+            by_hour: components["schemas"]["EventHour"][];
+            /**
+             * Cell Deg
+             * @description Size of a cell in degrees, both ways.
+             */
+            cell_deg: number;
+            /** Cells */
+            cells: components["schemas"]["EventCell"][];
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
         };
         /** EventType */
         EventType: {
@@ -1721,6 +1841,99 @@ export interface components {
              * @description The processes holding the most memory, by name.
              */
             top: components["schemas"]["TopProcess"][];
+        };
+        /** MapBand */
+        MapBand: {
+            /** Geometry */
+            geometry: {
+                [key: string]: unknown;
+            };
+            /** Km */
+            km: number;
+        };
+        /** MapBase */
+        MapBase: {
+            /**
+             * Bands
+             * @description Rounded buffers around the country, for a veil that fades outward.
+             * @default []
+             */
+            bands: components["schemas"]["MapBand"][];
+            /**
+             * Country
+             * @description The outline of the country, GeoJSON, simplified.
+             */
+            country?: {
+                [key: string]: unknown;
+            } | null;
+            /** Municipalities */
+            municipalities: components["schemas"]["MapShape"][];
+            /**
+             * Rivers
+             * @description Watercourses longer than 40 km.
+             */
+            rivers: components["schemas"]["MapShape"][];
+        };
+        /** MapGroup */
+        MapGroup: {
+            /**
+             * Kind
+             * @description measured, forecast, model, satellite, statistic, derived or metadata.
+             */
+            kind: string;
+            /** N */
+            n: number;
+            /** Source */
+            source: string;
+        };
+        /** MapShape */
+        MapShape: {
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * Geometry
+             * @description GeoJSON geometry, simplified.
+             */
+            geometry: {
+                [key: string]: unknown;
+            };
+            /** Name */
+            name: string;
+        };
+        /** MapSite */
+        MapSite: {
+            /** Entity Id */
+            entity_id: number;
+            /** Groups */
+            groups: components["schemas"]["MapGroup"][];
+            /**
+             * Last Ts
+             * @description The newest end of its series (forecasts at most 3 h ahead).
+             */
+            last_ts?: string | null;
+            /** Lat */
+            lat?: number | null;
+            /** Lon */
+            lon?: number | null;
+            /** N Series */
+            n_series: number;
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+        };
+        /** MapSites */
+        MapSites: {
+            /**
+             * Sites
+             * @description Places with a position.
+             */
+            sites: components["schemas"]["MapSite"][];
+            /**
+             * Unplaced
+             * @description Places without one, road stretches left out.
+             */
+            unplaced: components["schemas"]["MapSite"][];
         };
         /**
          * Me
@@ -4580,6 +4793,56 @@ export interface operations {
             };
         };
     };
+    event_summary_api_v1_events_summary_get: {
+        parameters: {
+            query?: {
+                /** @description The days up to now. */
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventSummary"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     event_types_api_v1_events_types_get: {
         parameters: {
             query?: {
@@ -4740,6 +5003,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    map_base_api_v1_map_base_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapBase"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    map_sites_api_v1_map_sites_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapSites"];
                 };
             };
             /** @description An argument cannot be used. */

@@ -85,11 +85,18 @@ export function withGaps(
   if (ts.length < 3) return { ts, columns };
   let step = stepS ?? 0;
   if (!step) {
-    const gaps = ts.slice(1).map((t, i) => t - ts[i]!).sort((a, b) => a - b);
+    const gaps = ts
+      .slice(1)
+      .map((t, i) => t - ts[i]!)
+      .sort((a, b) => a - b);
     step = gaps[Math.floor(gaps.length / 2)] ?? 0;
   }
   // a bucketed answer is coarser than the series' own period: the data's own step counts then
-  const seen = ts.slice(1).map((t, i) => t - ts[i]!).sort((a, b) => a - b)[Math.floor((ts.length - 1) / 2)] ?? step;
+  const seen =
+    ts
+      .slice(1)
+      .map((t, i) => t - ts[i]!)
+      .sort((a, b) => a - b)[Math.floor((ts.length - 1) / 2)] ?? step;
   step = Math.max(step, seen);
   if (step <= 0) return { ts, columns };
   const outTs: number[] = [];
@@ -112,7 +119,24 @@ export function formatBytes(bytes: number, lang: string): string {
   return `${formatNumber(bytes / 1e6, lang, 0)} MB`;
 }
 
-/** A count in few characters: 1.2 M, 34 k (1,2 mio, 34 tisoč in Slovenian). */
+/** A count in few characters: 1.1B, 902.9M, 34K (1,1 mrd., 902,9 mio., 34 tis. in Slovenian). The
+ * suffixes are fixed here rather than left to the browser, which writes "bn" or "mrd" as it likes. */
+const COMPACT: Record<string, [number, string][]> = {
+  en: [
+    [1e9, 'B'],
+    [1e6, 'M'],
+    [1e3, 'K'],
+  ],
+  sl: [
+    [1e9, '\u00a0mrd.'],
+    [1e6, '\u00a0mio.'],
+    [1e3, '\u00a0tis.'],
+  ],
+};
 export function formatCompact(value: number, lang: string): string {
-  return new Intl.NumberFormat(locale(lang), { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+  for (const [size, suffix] of COMPACT[lang] ?? COMPACT.en!) {
+    // 999,950 rounds to 1,000.0K: such a value takes the next suffix up
+    if (Math.abs(value) >= size * 0.99995) return `${formatNumber(value / size, lang, 1)}${suffix}`;
+  }
+  return formatNumber(value, lang, 0);
 }
