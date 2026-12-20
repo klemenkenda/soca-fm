@@ -25,7 +25,7 @@ from typing import Any
 
 import pandas as pd
 
-from soca_fm.ingest import sos112
+from soca_fm.ingest import sos112, textutil
 
 from .store import Parsed
 
@@ -94,6 +94,8 @@ def parse_archive(path: Path) -> Parsed:
             ).to_numpy(),
             "t_start": sos112._utc(inc["nastanekCas"]).to_numpy(),
             "geom_quality": "unknown",
+            # the municipality by the identifier of the report (MID): an entity once the register is in
+            "entity_key": [f"gurs_obcina_mid:{m}" if pd.notna(m) else None for m in inc["obcinaMID"]],
             "severity": [sum(1 for e in UNITS if n >= e) for n in inc["units"]],
             "magnitude": inc["cost"].round(2).where(inc["cost"] > 0).to_numpy(),
             "attrs": attrs,
@@ -132,6 +134,10 @@ def parse_live(path: Path) -> Parsed:
             "y": d["lat"].where(placed).to_numpy(),
             "srid": 4326,
             "geom_quality": ["approximate" if p else "unknown" for p in placed],
+            # the live list has the name only: the code under which the 112 series know the municipality
+            "entity_key": [
+                f"obcina:{textutil.slug(m)}" if isinstance(m, str) and m.strip() else None for m in d["municipality"]
+            ],
             "attrs": attrs,
         }
     )

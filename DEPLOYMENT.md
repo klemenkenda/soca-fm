@@ -365,6 +365,21 @@ The new application is served at `https://<the site's address>:8443/` by the job
 - **Logging in** starts in the application and ends at the main address, because the provider returns there; the old site's `/to-app/<page>` then leads back to port 8443. The session holds on both ports.
 - atena does not run the job `dashboard`, so nothing of this exists there.
 
+### 3.14 Registers (plan 12)
+
+Outlines and official codes of municipalities, administrative units and settlements, from the GURS register of spatial units (D-048). **Not deployed yet.**
+
+| To | Run |
+|---|---|
+| Download the register (four layers, 19 MB, half a minute) | `python -m soca_fm.ingest gurs_rpe` (by hand: it is not in the scheduler's download queue) |
+| Download it anew after GURS changed outlines | `python -m soca_fm.ingest gurs_rpe --force` |
+| Write the units into the database | `python -m soca_fm.infra units` (half a minute; a second run changes nothing) |
+| See the numbers of the acceptance check | `python -m soca_fm.infra check` |
+| Give the stored 112 interventions their municipality | `python -m soca_fm.events backfill --kind interventions --again` |
+
+- Order at the first deployment: `registry sync` (it writes the new entity types and the source `gurs_rpe`), the download, `infra units`, then the interventions again. No migration is needed.
+- Run `infra units` after a `--force` download. An entity that the new download no longer has is left as it is and counted as `missing` in the output.
+
 ## 4. atena
 
 Ubuntu 20.04, 16 cores, 125 GB RAM, no NVIDIA driver, clock in UTC. We have no root there, and the system's Python is 3.8. The collector therefore runs on its own **Python 3.12** in `~/soca-fm/.venv312`, installed by `uv` in the user's home (`~/.local/bin/uv`); the same version as on sentinel. `.venv` (Python 3.8) is the old environment, used only if `.venv312` is missing.

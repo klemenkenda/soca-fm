@@ -57,7 +57,8 @@ SAME_NAME_KINDS = frozenset({"meteo", "hydro", "groundwater", "air_quality", "se
 # the national network before the European copy.
 PRIORITY = ("arso_hydro", "arso_meteo", "arso_aq", "nib_buoy", "arso_live_meteo", "eea_station")
 _QUALITY = {"exact": 0, "approximate": 1, "settlement": 2, "unknown": 3}
-KEPT_ATTRS = ("locked", "note", "merged_into")  # set by hand or by an earlier merge: a sync leaves them
+# set by hand, by an earlier merge or by an importer of a register (soca_fm.infra): a sync leaves them
+KEPT_ATTRS = ("locked", "note", "merged_into", "register")
 
 
 def distance_m(a: Place, b: Place) -> float:
