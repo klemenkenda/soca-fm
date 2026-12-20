@@ -350,6 +350,19 @@ Accidents, interventions, earthquakes, lightning, road events and grid outages a
 - 112 interventions, NAP road events, ARSO's earthquake list and ENTSO-E outages are `restricted`: a caller sees them only with a grant on the source (§3.10).
 - Reading a file again changes nothing, so every command here may be repeated. `--again` of a polled feed (`road`) reads all its polls in their order, which takes as long as the first time.
 
+### 3.12a Rules and alerts (plan 11)
+
+The rules are the file `src/soca_fm/rules/rules.csv`; the table `rule` is its copy. The engine is **not a service yet** (plan 11, state): until it is, nothing opens an alert by itself.
+
+| To | Run |
+|---|---|
+| Write the file into the database (a rule that left the file is switched off, never deleted) | `python -m soca_fm.rules sync` |
+| See what a pass over everything would open, **without keeping anything** | `python -m soca_fm.rules check` (`--now 2026-12-16T12:00` judges as of that time; `--examples 20` prints more) |
+| See the open alerts per rule | `python -m soca_fm.rules status` |
+
+- `check` writes the rules of the file and the alerts of one pass inside one transaction and takes it back, so it is the way to try a change of `rules.csv` (also from a separate worktree, §3.7: it needs `SOCA_FM_DATABASE_URL` in the environment there). A first pass over everything takes about 15 s.
+- `python -m soca_fm.rules run` is the service loop: a pass after every load, and every minute. Do not start it by hand; it goes into `services.py` with the replay of part D.
+
 ### 3.13 Web application (plan 15)
 
 The application under `web/` is the site: the job `dashboard` serves its built files on ports 443 and 80 (D-050). It shows what the API gives the visitor: public data to anybody, the rest after a login.

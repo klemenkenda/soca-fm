@@ -2,6 +2,14 @@
 
 **Phase 2.** Depends on 04–06; forecast rules need 13; rules on what is unusual need 21.
 
+**State, 2026-12-20:** parts A (steps 1 to 3) and B (steps 5 to 8) are written and tested (`src/soca_fm/rules/`, `tests/test_rules.py`); nothing of it runs as a service yet. Decisions in D-051.
+
+- **Written:** `rules.csv` (the 19 old thresholds, and the data rules `range`, `flatline`, `stale`), `rules sync`, the evaluation ported from `thresholds.py` with its tests, the life of an alert (`evaluate.step`), the transitions under a lock per rule and subject, the pass over what the loader brought, the service loop (`rules run`), and `rules check`: one pass over everything inside a transaction that is taken back.
+- **Dry run on sentinel's live database** (`rules check`, 2026-12-20 20:19 UTC, 15 s for a first pass over 2,255 series, nothing kept): 11 gauges above their first high-water level and 2 above the second (Soča and Sava Bohinjka basins, after rain); the PM2.5 information threshold at 7 stations on 16 December, each as one alert with a beginning and an end; 19 silent series (10 of them Kredarica). What it taught: `flatline` on rivers is wrong (44 alerts on calm rivers; rivers are out of the rule now), the source `radioaktivnost` has series read once a day (their own rule `stale_daily`), and `range` found 282 values that are faults of the semantic table, not of sensors: 247 "wind sensor height" of the road-weather stations, 30 fuel prices of 0.001 (a placeholder of the provider), 3 counts of charging points. These belong to the registry (plan 05), not to this plan.
+- **Not written:** step 4 (the scheduler's problems as system alerts), the `threshold_exceedance` events of step 8 (an event needs a source row; none exists for the engine yet), step 9 (the roll-up needs `located_in`, plan 12), parts C, D and E. The kinds `spike`, `gap`, `neighbour` wait for the replay.
+- **The service is not in `services.py` on purpose:** step 15 asks for a replay before rules are enabled, and nobody reads the `notify` queue yet. With part D the service goes in.
+- **Different from the text below** (D-051): the three high-water levels come from the series' own metadata (`series_meta:high_water.N`), not from the entity; every step of a family keeps its own alert, the lower one is not closed into the higher; a threshold of level `info` opens no alert at all; `flatline` and `stale` are narrower than "all series".
+
 **Suggested model:** Opus. Alert life cycles, deduplication, hysteresis and replay need careful state reasoning, and a wrong alert sent to people costs trust. Sonnet for the notification channels, the CAP export and the rule-table import. Ask Fable to review the evaluation semantics (part B) once before the first rule goes live for outside recipients.
 
 ## Goal
