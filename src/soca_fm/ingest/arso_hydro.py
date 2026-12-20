@@ -44,6 +44,7 @@ import time
 import pandas as pd
 from bs4 import BeautifulSoup
 
+from . import limits
 from .xmlsafe import fromstring as xml_fromstring
 
 from ._arso_net import arso_session, backfill, long_sleep, turn
@@ -208,7 +209,7 @@ def inspire_stations(sess, kind: str) -> pd.DataFrame:
         for n in z.namelist():
             if not n.lower().endswith(".gml"):
                 continue
-            root = xml_fromstring(z.read(n))
+            root = xml_fromstring(limits.member(z, n))
             for fac in root.iter():
                 if not fac.tag.endswith("EnvironmentalMonitoringFacility"):
                     continue

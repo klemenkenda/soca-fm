@@ -63,7 +63,7 @@ State of each control: **have** (in the code or on the machines today), **part 1
 
 | Path | Control | State |
 |---|---|---|
-| XML entity expansion, archive bombs, oversized answers | `defusedxml`; caps on size before and after unpacking | XML: part 2 (`ingest/xmlsafe.py`, a test forbids the standard parser). Size caps: planned, not done |
+| XML entity expansion, archive bombs, oversized answers | `defusedxml`; caps on size before and after unpacking | part 2: `ingest/xmlsafe.py`, `ingest/limits.py` (unpacking stops at a limit); tests forbid the standard parser. The size of a plain answer is bounded by time only |
 | Content that is executed or unpickled | No `eval` of provider content; no pickle read from the data folder | have, except the old series store, which goes with plan 06 F |
 | File names chosen by the provider | The path sanitiser of the ingest layer | have |
 | Wrong values that look right | Flags kept, valid ranges, data-quality rules; alerts name their evidence | have (flags, ranges); planned 11 |
@@ -101,7 +101,6 @@ State of each control: **have** (in the code or on the machines today), **part 1
 - **The key of the second factor is stored unencrypted** in a table the read-only role cannot read. Who reads that table holds the database, and with it what the second factor guards; a stolen dump of the database would give the keys away, so dumps that leave the machine are to be encrypted (step 26).
 - **No recovery codes.** A lost phone needs an admin or the command line.
 - **A machine without `defusedxml` parses XML with the standard parser** and warns, rather than stop collecting (D-038).
-- **Answers are made by `orjson`, which has four open advisories** (two in writing answers). The API is not started anywhere; plan 08 replaces the package before it is (D-037).
 - **Google's ID token is not checked by signature.** It reaches us directly from Google's token endpoint over TLS in exchange for a code and our client secret; OpenID Connect allows the TLS check to stand in for the signature in exactly this case. If tokens are ever accepted from anywhere else, the signature check becomes necessary.
 - **Limits per address are kept in the memory of one process.** Enough for one API process; they need a shared store when there is more than one.
 - **Nobody outside the team has reviewed this.** An independent human review is required before the phase 5 gate (plan 18 part G).

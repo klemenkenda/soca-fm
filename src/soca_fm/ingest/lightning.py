@@ -26,6 +26,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import pandas as pd
 
+from . import limits
 from . import _eumetsat_auth as auth
 from .chunks import SAVED, Chunk, plan_months, run_chunks
 from .common import get_session, out_path, save_frame, save_raw, source_dir, write_series_meta
@@ -97,7 +98,7 @@ def parse(content: bytes, slot: pd.Timestamp) -> tuple[pd.DataFrame, bool]:
     body = [n for n in z.namelist() if "CHK-BODY" in n and n.endswith(".nc")]
     if not body:
         raise ValueError("no flash file in the product")
-    raw = z.read(body[0])
+    raw = limits.member(z, body[0])
     with _nc_lock, netCDF4.Dataset("lfl.nc", memory=raw) as d:
         warn = any(int(np.ma.filled(d[k][...], 0)) for k in WARNINGS if k in d.variables)
 

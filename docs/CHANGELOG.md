@@ -20,12 +20,13 @@ Nothing was read or changed on sentinel or atena.
 
 1. On sentinel **and atena**: install the packages (DEPLOYMENT.md §3.6) before pulling. If this is forgotten the XML connectors keep working and warn in their logs.
 2. `alembic upgrade head` on sentinel (0011 adds three empty columns; nothing is rewritten).
-3. Nothing to restart for the login parts: the API is not started anywhere yet.
+3. `jobs restart dashboard` and the pollers that read XML (`arso_live`, `nap`, `traffic_nap`), each right after one of its polls (§2).
+4. Nothing to restart for the login parts: the API is not started anywhere yet.
 
-### Found on the way
-
-- `pip-audit` reports four advisories against `orjson` 3.13.0, the newest release, none fixed. Told to the session of plan 08, which replaces it (D-037). The API runs nowhere yet.
-- The CI step `pip-audit` is not added yet: it would fail until `orjson` is gone.
+- **Unpacking limits** (`ingest/limits.py`) in `arso_hydro`, `entsoe`, `lightning`, `police_accidents`, `copernicus_cds`, `nap`, `sensor_community` and the accident events; **the old dashboard's cache files** are read through `dashboard/plainpickle.py` (same files, nothing to rebuild).
+- **CI**: `pip-audit` on the installed packages (it found the four `orjson` advisories that plan 08 then removed, D-037); `.github/dependabot.yml`, which will open pull requests for updates weekly.
+- `python -m soca_fm.auth digest`: refusals, tokens from new addresses and changes of the last week.
+- What concerns production (readings by people, outside review, edge, host, backups) moved from plan 17 to plan 18 part G.
 
 ## 2026-12-20: The API without orjson (code only)
 

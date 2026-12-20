@@ -71,3 +71,34 @@ def recent(
     )
     with conn.cursor(row_factory=dict_row) as cur:
         return cur.execute(query, params).fetchall()
+
+
+# what a week of the log is read for: actions that should be rare
+WATCHED = ("login.refused", "second_factor.refused", "token.new_ip")
+CHANGES = ("user.create", "user.update", "grant.give", "grant.take", "second_factor.reset", "token.create")
+
+
+def digest(conn: Conn, by: Access, days: int = 7) -> dict[str, Any]:
+    """What was unusual in the last ``days`` days (plan 17 step 29): refusals by address and by
+    account, tokens used from new addresses, and every change of accounts, grants and tokens.
+    For an admin; plan 11 sends it to the team as a system alert once there is a channel."""
+    if not by.has_role("admin"):
+        raise Forbidden("Only an admin reads the audit log.")
+    since = "a.at > now() - make_interval(days => %(days)s)"
+    with conn.cursor(row_factory=dict_row) as cur:
+        counts = cur.execute(
+            f"SELECT a.action, count(*) AS n FROM audit_log a WHERE {since} GROUP BY 1 ORDER BY 1", {"days": days}
+        ).fetchall()
+        refused = cur.execute(
+            f"SELECT a.action, host(a.ip) AS ip, u.login, count(*) AS n, max(a.at) AS last "
+            f"FROM audit_log a LEFT JOIN app_user u ON u.user_id = a.user_id "
+            f"WHERE {since} AND a.action = ANY(%(watched)s) GROUP BY 1, 2, 3 ORDER BY n DESC, last DESC LIMIT 20",
+            {"days": days, "watched": list(WATCHED)},
+        ).fetchall()
+        changes = cur.execute(
+            f"SELECT a.at, u.login, a.action, a.object, a.detail FROM audit_log a "
+            f"LEFT JOIN app_user u ON u.user_id = a.user_id "
+            f"WHERE {since} AND a.action = ANY(%(changes)s) ORDER BY a.at DESC LIMIT 200",
+            {"days": days, "changes": list(CHANGES)},
+        ).fetchall()
+    return {"days": days, "counts": {r["action"]: r["n"] for r in counts}, "refused": refused, "changes": changes}

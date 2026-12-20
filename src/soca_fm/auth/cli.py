@@ -9,6 +9,7 @@
     python -m soca_fm.auth revoke SOURCE (--user LOGIN | --org ORG)
     python -m soca_fm.auth review [--days 90]                accounts nobody used for so long (every 6 months)
     python -m soca_fm.auth audit [--action login.] [-n 50]   the newest rows of the audit log
+    python -m soca_fm.auth digest [--days 7]                 what was unusual: refusals, new addresses, changes
     python -m soca_fm.auth logout-all                        end every session and revoke every token
 
 Whoever can run this can read the database's password, so it acts as the system and needs no login.
@@ -98,6 +99,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("audit")
     p.add_argument("--action", help="an action, or its beginning with a dot at the end: login.")
     p.add_argument("-n", type=int, default=50)
+    sub.add_parser("digest").add_argument("--days", type=int, default=7)
     sub.add_parser("logout-all")
     args = parser.parse_args(argv)
 
@@ -153,6 +155,24 @@ def main(argv: list[str] | None = None) -> int:
                 who = row["login"] or "-"
                 print(
                     f"{row['at']:%Y-%m-%d %H:%M:%S}  {who:<16} {row['action']:<18} {row['object'] or '':<12} {row['detail'] or ''}"
+                )
+        elif args.command == "digest":
+            week = audit.digest(conn, SYSTEM, args.days)
+            print(
+                f"The last {week['days']} days: "
+                + (", ".join(f"{n} {a}" for a, n in week["counts"].items()) or "nothing")
+            )
+            if week["refused"]:
+                print("Refused, and tokens from new addresses (most first):")
+            for r in week["refused"]:
+                print(
+                    f"  {r['n']:>4} {r['action']:<22} {r['ip'] or '-':<18} {r['login'] or '-':<16} last {r['last']:%Y-%m-%d %H:%M}"
+                )
+            if week["changes"]:
+                print("Changes of accounts, grants and tokens:")
+            for r in week["changes"]:
+                print(
+                    f"  {r['at']:%Y-%m-%d %H:%M} {r['login'] or '-':<16} {r['action']:<20} {r['object'] or '':<12} {r['detail'] or ''}"
                 )
         elif args.command == "logout-all":
             n_sessions = sessions.end_all(conn)

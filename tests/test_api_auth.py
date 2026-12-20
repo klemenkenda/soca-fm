@@ -360,6 +360,11 @@ def test_an_admin_reads_the_audit_log_and_the_review_names_the_unused(world, cap
     out = capsys.readouterr().out
     assert "ana" in out and "last login: never" in out and "1 enabled accounts unused for 90 days" in out
     assert "login.ok" in out and "user.create" not in out
+    assert browser(world).get(f"{V1}/callback/github", params={"code": "x", "state": "y"}).status_code == 403
+    assert cli.main(["digest"]) == 0
+    out = capsys.readouterr().out
+    assert "The last 7 days:" in out and "1 login.refused" in out and "Refused, and tokens from new addresses" in out
+    assert "user.create" in out and "invitation.create" in out and "Changes of accounts" in out
 
 
 def test_an_admin_is_an_analyst_until_the_second_factor_is_given(world):

@@ -27,6 +27,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from . import plainpickle
 from ..ingest.common import DATA_DIR, PROJECT_ROOT, SECRETS_FILE
 
 RAW = DATA_DIR / "raw"
@@ -70,7 +71,7 @@ class Inventory:
         self.cache: dict[str, tuple] = {}
         if self.cache_path.exists():
             try:
-                self.cache = pickle.loads(self.cache_path.read_bytes())
+                self.cache = plainpickle.loads(self.cache_path.read_bytes())
             except Exception:
                 self.cache = {}
         self.snapshot: dict | None = None

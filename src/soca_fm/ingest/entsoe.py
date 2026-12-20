@@ -53,6 +53,7 @@ import zipfile
 
 import pandas as pd
 
+from . import limits
 from .xmlsafe import fromstring as xml_fromstring
 
 from . import http
@@ -137,7 +138,7 @@ def payloads(content: bytes) -> list[str]:
     """Response body -> XML documents (unzipped if the API sent a zip)."""
     if content[:2] == b"PK":
         z = zipfile.ZipFile(io.BytesIO(content))
-        return [z.read(n).decode("utf-8") for n in sorted(z.namelist())]
+        return [limits.member(z, n).decode("utf-8") for n in sorted(z.namelist())]
     return [content.decode("utf-8")]
 
 

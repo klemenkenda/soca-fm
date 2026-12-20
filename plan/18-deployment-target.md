@@ -87,7 +87,7 @@ Moved here from plan 17 (owner, 2026-12-20): these concern production, not the c
 27. Secrets readable by the service account only; provider credentials that were ever copied between projects are changed; the service account is no administrator; database and Grafana on localhost; the firewall lets 80 and 443 through and nothing else (17: 24, 25).
 28. Backups hold restricted data and keys: the folders are restricted and the copy that leaves the machine is encrypted (17: 26). It then also holds the keys of the second factor.
 29. Letters to the publishers whose terms are open (`docs/LICENCES.md`, column "To settle"); answers recorded as decisions (17: 32).
-30. One login with a real Google account and one with a real GitHub account, and the second factor with a real authenticator app: plan 17's tests play all three.
+30. The login clients at Google and GitHub, `bootstrap-admin`, then one login with a real account of each and the second factor with a real authenticator app: plan 17's tests play all three (DEPLOYMENT.md §3.10).
 
 ## Acceptance checks
 

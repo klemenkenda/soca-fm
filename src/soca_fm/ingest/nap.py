@@ -36,7 +36,6 @@ profile (granted 2026-12-18 until 2029-12-18). See DATA-CATALOGUE.md §7b.
 from __future__ import annotations
 
 import datetime as dt
-import gzip
 import json
 import logging
 import re
@@ -45,6 +44,7 @@ from xml.etree import ElementTree as ET
 
 import pandas as pd
 
+from . import limits
 from .xmlsafe import fromstring as xml_fromstring
 
 from . import timeutil
@@ -108,7 +108,7 @@ def _tag(e) -> str:
 
 def _xml(payload: bytes) -> ET.Element:
     if payload[:2] == b"\x1f\x8b":          # some feeds are served gzip-compressed
-        payload = gzip.decompress(payload)
+        payload = limits.gunzip(payload)
     # sipark declares utf-16 but sends utf-8: drop the declaration
     payload = re.sub(rb"^\s*<\?xml[^>]*\?>", b"", payload, count=1)
     return xml_fromstring(payload)

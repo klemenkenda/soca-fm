@@ -302,6 +302,7 @@ Once per installation:
 | Take that back | `python -m soca_fm.auth revoke <source> (--user <login> \| --org "...")` |
 | A lost phone: let the person set the second factor up again | `python -m soca_fm.auth user set <login> --reset-second-factor` |
 | Every six months: accounts nobody used for 90 days | `python -m soca_fm.auth review [--days 90]` |
+| Once a week: what was unusual (refusals, tokens from new addresses, changes) | `python -m soca_fm.auth digest [--days 7]` |
 | Read the audit log | `python -m soca_fm.auth audit [--action login.] [-n 50]`; as an admin also `GET /api/v1/auth/audit`, with `format=csv` for a spreadsheet |
 | **Incident: cut all access now** | `python -m soca_fm.auth logout-all` (ends every session, revokes every API token). The whole procedure: `docs/INCIDENT.md` |
 

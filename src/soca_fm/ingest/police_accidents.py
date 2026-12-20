@@ -17,6 +17,7 @@ import zipfile
 
 import pandas as pd
 
+from . import limits
 from .chunks import Chunk, run_chunks
 from .common import RateLimiter, get_session, save_raw, write_series_meta
 from .contract import Alias, Connector, Download, Options, Product
@@ -62,7 +63,7 @@ def _slug(s) -> str:
 def parse_year(content: bytes) -> pd.DataFrame:
     with zipfile.ZipFile(io.BytesIO(content)) as z:
         n = next(x for x in z.namelist() if x.lower().endswith(".csv"))
-        b = z.read(n)
+        b = limits.member(z, n)
     try:
         text = b.decode("utf-8-sig")
     except UnicodeDecodeError:

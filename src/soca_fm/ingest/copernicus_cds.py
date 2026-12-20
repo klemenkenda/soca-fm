@@ -29,6 +29,7 @@ import zipfile
 
 import pandas as pd
 
+from . import limits
 from .chunks import SAVED, Chunk, run_chunks
 from .common import (chunk_dates, get_secret, note_request, out_path, parse_date, record_retrieval, source_dir,
                      write_series_meta)
@@ -223,7 +224,7 @@ def parse_point_csv(content: bytes, product: str, point) -> pd.DataFrame:
     """Timeseries datasets return CSV (sometimes zipped: one CSV per variable)."""
     if content[:2] == b"PK":
         with zipfile.ZipFile(io.BytesIO(content)) as z:
-            blobs = [z.read(n) for n in z.namelist() if n.endswith(".csv")]
+            blobs = [limits.member(z, n) for n in z.namelist() if n.endswith(".csv")]
     else:
         blobs = [content]
     frames = []

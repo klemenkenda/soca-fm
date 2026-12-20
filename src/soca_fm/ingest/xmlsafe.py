@@ -15,20 +15,30 @@ import logging
 from collections.abc import Callable
 from xml.etree.ElementTree import Element
 
+from . import limits
+
 log = logging.getLogger(__name__)
 
-fromstring: Callable[[bytes | str], Element]
+_parse: Callable[[bytes | str], Element]
 try:
-    from defusedxml.ElementTree import fromstring
+    from defusedxml.ElementTree import fromstring as _parse
 
     DEFUSED = True
 except ImportError:  # pragma: no cover - the tests run with the package
-    from xml.etree.ElementTree import fromstring
+    from xml.etree.ElementTree import fromstring as _parse
 
     DEFUSED = False
     log.warning(
         "defusedxml is not installed: XML feeds are parsed by the standard parser. "
         "Install the packages of pyproject.toml (DEPLOYMENT.md, Deploy a change)."
     )
+
+
+def fromstring(text: bytes | str) -> Element:
+    """The root of a document a provider sent. Refuses entity declarations and documents too
+    large to be a feed (``limits.MAX_PARSED``)."""
+    limits.check(text, "XML document")
+    return _parse(text)
+
 
 __all__ = ["DEFUSED", "Element", "fromstring"]
