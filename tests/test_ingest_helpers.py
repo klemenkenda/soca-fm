@@ -281,3 +281,15 @@ def test_write_series_meta_takes_both_forms(tmp_path, monkeypatch, caplog):
     warnings = [r.getMessage() for r in caplog.records if "names outside the fixed set" in r.getMessage()]
     assert len(warnings) == 1 and "odd_name" in warnings[0]                   # once per source
     assert common.write_series_meta("s", [meta.SeriesMeta("new", unit="m", lat=46.0, lon=14.0)]) == p
+
+
+def test_superseded_by_pattern(tmp_path, monkeypatch):
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    monkeypatch.setattr(common, "PROVENANCE_DIR", tmp_path / "prov")
+    df = pd.DataFrame({"series_id": ["a"], "timestamp": [pd.Timestamp("2024-01-01", tz="UTC")], "value": [1.0]})
+    for n in ("daily_p1_19810101_20261201", "daily_p1_19810101_20261218", "daily_p2_19810101_20261218"):
+        common.save_frame(df, "s", n)
+    c = Chunk("daily_p1_19810101", open=True, supersedes=("daily_p1_19810101_????????", "daily_p1_19810101*"))
+    assert chunks.run_chunks("s", [c], lambda c: df, Options()) == ["daily_p1_19810101"]
+    left = sorted(f.name.split(".")[0] for f in (tmp_path / "s").glob("daily_*"))
+    assert left == ["daily_p1_19810101", "daily_p2_19810101_20261218"]       # its own file and the other point stay

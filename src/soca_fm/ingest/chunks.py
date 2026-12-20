@@ -45,7 +45,7 @@ class Chunk:
     end: dt.date | None = None              # inclusive
     open: bool = False                      # may still change at the provider
     item: Any = field(default=None, compare=False)        # what the connector needs to fetch it (kind, station, ...)
-    supersedes: tuple[str, ...] = field(default=(), compare=False)   # chunk names this one replaces once written
+    supersedes: tuple[str, ...] = field(default=(), compare=False)   # chunk names (or patterns) it replaces once written
 
 
 class StopRun(Exception):
@@ -133,11 +133,17 @@ def progress(source: str, chunks: Iterable[Chunk]) -> tuple[int, int]:
 
 
 def _remove_superseded(source: str, chunk: Chunk) -> None:
+    """Remove the files ``chunk`` replaces. An entry is a chunk name, or a pattern with ``*`` / ``?``
+    for names with a date that moved (``daily_p1_19810101_????????``)."""
+    own = common.out_path(source, chunk.name)
     for old in chunk.supersedes:
-        if old == chunk.name:
-            continue
-        p = common.out_path(source, old)
-        if p.exists():
+        if any(ch in old for ch in "*?["):
+            paths = sorted(own.parent.glob(common.out_path(source, "x").name.replace("x", old, 1)))
+        else:
+            paths = [common.out_path(source, old)]
+        for p in paths:
+            if p == own or not p.is_file():
+                continue
             try:
                 p.unlink()
                 log.info("[%s] %s replaced by %s", source, p.name, chunk.name)
