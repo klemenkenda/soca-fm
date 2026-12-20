@@ -203,3 +203,34 @@ def resolve_points(spec: str) -> list[Point]:
         else:
             raise ValueError(f"unknown point set {part!r} (towns|regions|grid[:step]|all|<town id>|<NUTS3 id>)")
     return out
+
+
+def grid_to_wgs84(north, east, old: bool):
+    """Slovenian national grid -> lat, lon. ``old``: D48/GK (EPSG:3912), else D96/TM (EPSG:3794)."""
+    import numpy as np
+
+    a, f = (6377397.155, 1 / 299.1528128) if old else (6378137.0, 1 / 298.257222101)
+    e2 = f * (2 - f); ep = e2 / (1 - e2)
+    x, m = (np.asarray(east, float) - 5e5) / .9999, (np.asarray(north, float) + 5e6) / .9999
+    mu = m / (a * (1 - e2 / 4 - 3 * e2 ** 2 / 64 - 5 * e2 ** 3 / 256))
+    e1 = (1 - (1 - e2) ** .5) / (1 + (1 - e2) ** .5)
+    p = (mu + (1.5 * e1 - 27 * e1 ** 3 / 32) * np.sin(2 * mu) + (21 * e1 ** 2 / 16 - 55 * e1 ** 4 / 32) * np.sin(4 * mu)
+         + 151 * e1 ** 3 / 96 * np.sin(6 * mu))
+    s, c, t = np.sin(p), np.cos(p), np.tan(p)
+    n, r = a / np.sqrt(1 - e2 * s * s), a * (1 - e2) / (1 - e2 * s * s) ** 1.5
+    T, C, D = t * t, ep * c * c, x / n
+    la = p - n * t / r * (D ** 2 / 2 - (5 + 3 * T + 10 * C - 4 * C * C - 9 * ep) * D ** 4 / 24)
+    lo = np.radians(15) + (D - (1 + 2 * T + C) * D ** 3 / 6) / c
+    if not old:                                                # D96 is ETRS89: same as GPS for a map
+        return np.degrees(la), np.degrees(lo)
+    n = a / np.sqrt(1 - e2 * np.sin(la) ** 2)                  # to geocentric, seven-parameter shift, and back
+    g = np.array([n * np.cos(la) * np.cos(lo), n * np.cos(la) * np.sin(lo), n * (1 - e2) * np.sin(la)])
+    rx, ry, rz = np.radians(np.array([3.085957, 5.469110, -11.020289]) / 3600)
+    X, Y, Z = (np.array([[409.545], [72.164], [486.872]])
+               + (1 + 17.919665e-6) * np.array([[1, -rz, ry], [rz, 1, -rx], [-ry, rx, 1]]) @ g.reshape(3, -1))
+    a, f = 6378137.0, 1 / 298.257223563
+    e2 = f * (2 - f); h = np.hypot(X, Y)
+    la = np.arctan2(Z, h * (1 - e2))
+    for _ in range(3):
+        la = np.arctan2(Z + e2 * a / np.sqrt(1 - e2 * np.sin(la) ** 2) * np.sin(la), h)
+    return np.degrees(la), np.degrees(np.arctan2(Y, X))

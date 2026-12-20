@@ -98,13 +98,3 @@ def test_registry_links_resolve():
     bad = {u: v for u, v in res.items() if (not v.get("status") or v["status"] >= 400)
            and not any(k in u for k in known)}
     assert not bad, bad
-
-
-def test_catalogue_shows_provenance():
-    """The catalogue serves publisher, licence and retrieval summary of every source, as plain JSON."""
-    from soca_fm.dashboard import catalogue
-    for name in provenance.sources():
-        short, full = catalogue.provenance_short(name), catalogue.provenance_full(name)
-        assert short["publisher"] and short["licence"], name
-        assert full["licence_url"] and "files" in full["retrieval"], name
-        json.dumps(full)

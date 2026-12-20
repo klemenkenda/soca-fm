@@ -1,13 +1,8 @@
-"""Collect the dashboard's numbers: data inventory (incremental) and live job status.
+"""What the download plan (progress.py, schedule.py) reads of the machine: running ingest
+processes, the ends of logs, disk space, which credentials are configured (names only, never values).
 
-Inventory: every tidy table under data/raw/<source>/ (top-level *.parquet / *.csv.gz)
-is read once for (rows, first, last, series ids); results are cached by
-(path, size, mtime) in data/dashboard/filecache.pkl so a rescan only reads new or
-changed files. Each scan appends per-source totals to data/dashboard/history.jsonl
-(growth chart) and writes data/dashboard/inventory.json.
-
-Live status (cheap, refreshed on request): running ingest processes, recent logs,
-disk space, which credentials are configured (names only, never values).
+The inventory scan of the old pages (filecache.pkl, inventory.json, history.jsonl) was removed on
+2026-12-20 (D-050): the registry in the database says what data there is.
 """
 from __future__ import annotations
 
@@ -27,7 +22,6 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import plainpickle
 from ..ingest.common import DATA_DIR, PROJECT_ROOT, SECRETS_FILE
 
 RAW = DATA_DIR / "raw"
@@ -46,165 +40,6 @@ def _sanitize(s: str) -> str:
 
 
 # --------------------------------------------------------------------------- source metadata
-def source_info() -> dict[str, dict]:
-    import soca_fm.ingest as pkg
-    out = {}
-    for m in pkgutil.iter_modules(pkg.__path__):
-        if m.name.startswith("_") or m.name in ("cli", "common", "geo"):
-            continue                     # __main__ would run the ingest CLI on import
-        try:
-            mod = importlib.import_module(f"soca_fm.ingest.{m.name}")
-        except Exception:  # optional dependency missing
-            continue
-        name = getattr(mod, "NAME", None)
-        if name:
-            out[name] = {"module": m.name, "description": getattr(mod, "DESCRIPTION", ""),
-                         "domain": getattr(mod, "DOMAIN", ""), "auth": getattr(mod, "AUTH", "") or ""}
-    return out
-
-
-# --------------------------------------------------------------------------- inventory
-class Inventory:
-    def __init__(self):
-        OUT.mkdir(parents=True, exist_ok=True)
-        self.cache_path = OUT / "filecache.pkl"
-        self.cache: dict[str, tuple] = {}
-        if self.cache_path.exists():
-            try:
-                self.cache = plainpickle.loads(self.cache_path.read_bytes())
-            except Exception:
-                self.cache = {}
-        self.snapshot: dict | None = None
-        p = OUT / "inventory.json"
-        if p.exists():
-            try:
-                self.snapshot = json.loads(p.read_text(encoding="utf-8"))
-            except Exception:
-                pass
-        self.scanning = False
-        self.progress = ""
-        self.lock = threading.Lock()
-
-    @staticmethod
-    def _read(path: Path):
-        if path.suffix == ".parquet":
-            import pyarrow as pa
-            import pyarrow.compute as pc
-            import pyarrow.parquet as pq
-            pf = pq.ParquetFile(path)
-            md, schema = pf.metadata, pf.schema_arrow
-            span = None
-            if pa.types.is_timestamp(schema.field("timestamp").type):
-                # rows and time span from the footer; only the ids are read
-                col = schema.get_field_index("timestamp")
-                stats = [md.row_group(i).column(col).statistics for i in range(md.num_row_groups)]
-                if stats and all(s is not None and s.has_min_max for s in stats):
-                    span = (pd.Timestamp(min(s.min for s in stats)), pd.Timestamp(max(s.max for s in stats)))
-                    span = tuple(t.tz_localize("UTC") if t.tzinfo is None else t.tz_convert("UTC") for t in span)
-            if span is not None:
-                ids = pc.unique(pf.read(columns=["series_id"]).column("series_id")).to_pylist()
-                return md.num_rows, span[0], span[1], frozenset(str(s) for s in ids if s is not None)
-            df = pf.read(columns=["series_id", "timestamp"]).to_pandas()
-        else:
-            df = pd.read_csv(path, usecols=["series_id", "timestamp"])
-        ts = pd.to_datetime(df["timestamp"], utc=True, errors="coerce")
-        return (len(df), ts.min() if len(ts) else None, ts.max() if len(ts) else None,
-                frozenset(df["series_id"].astype(str).unique()))
-
-    def scan(self) -> dict:
-        with self.lock:
-            if self.scanning:
-                return self.snapshot or {}
-            self.scanning = True
-        try:
-            t0 = time.time()
-            info = source_info()
-            sources, seen = [], set()
-            dirs = sorted(p for p in RAW.glob("*") if p.is_dir() and not p.name.startswith("_"))
-            for i, sdir in enumerate(dirs):
-                self.progress = f"{sdir.name} ({i + 1}/{len(dirs)})"
-                tables = list(sdir.glob("*.parquet")) + list(sdir.glob("*.csv.gz"))
-                # pollers (nap, arso_live) stage snapshots in _polls/<day>/ until the daily merge
-                staged = set(sdir.glob("_polls/*/*.parquet"))
-                tables += sorted(staged)
-                n_rows, tmin, tmax, sids, newest = 0, None, None, set(), 0.0
-                staged_rows, staged_files = 0, 0
-                for t in tables:
-                    try:
-                        st = t.stat()
-                    except FileNotFoundError:
-                        continue
-                    key = str(t)
-                    seen.add(key)
-                    c = self.cache.get(key)
-                    if c is None or c[0] != st.st_size or c[1] != st.st_mtime:
-                        try:
-                            rows, a, b, s = self._read(t)
-                        except Exception as e:  # partial / corrupt file
-                            log.debug("skip %s: %s", t, e)
-                            continue
-                        c = (st.st_size, st.st_mtime, rows, a, b, s)
-                        self.cache[key] = c
-                    newest = max(newest, c[1])
-                    n_rows += c[2]
-                    if t in staged:
-                        staged_rows += c[2]
-                        staged_files += 1
-                    if c[3] is not None and not pd.isna(c[3]):
-                        tmin = c[3] if tmin is None else min(tmin, c[3])
-                        tmax = c[4] if tmax is None else max(tmax, c[4])
-                    sids |= c[5]
-                size, n_files = 0, 0
-                for f in sdir.rglob("*"):
-                    if f.is_file():
-                        try:
-                            size += f.stat().st_size
-                            n_files += 1
-                            newest = max(newest, f.stat().st_mtime)
-                        except FileNotFoundError:
-                            pass
-                meta = info.get(sdir.name, {})
-                sources.append({
-                    "source": sdir.name, "domain": meta.get("domain", ""),
-                    "description": meta.get("description", ""), "auth": meta.get("auth", ""),
-                    "tables": len(tables), "files": n_files, "size_bytes": size,
-                    "series": len(sids), "rows": n_rows, "staged_rows": staged_rows, "staged_files": staged_files,
-                    "first": tmin.isoformat()[:10] if tmin is not None else None,
-                    "last": tmax.isoformat()[:10] if tmax is not None else None,
-                    "last_write": dt.datetime.fromtimestamp(newest).isoformat(timespec="seconds") if newest else None,
-                })
-            self.cache = {k: v for k, v in self.cache.items() if k in seen}
-            tmp = self.cache_path.with_suffix(".tmp")
-            tmp.write_bytes(pickle.dumps(self.cache))
-            tmp.replace(self.cache_path)
-            snap = {"generated": dt.datetime.now().isoformat(timespec="seconds"),
-                    "scan_seconds": round(time.time() - t0, 1), "sources": sources,
-                    "totals": {"rows": sum(s["rows"] for s in sources), "series": sum(s["series"] for s in sources),
-                               "size_bytes": sum(s["size_bytes"] for s in sources),
-                               "files": sum(s["files"] for s in sources), "sources": len(sources)}}
-            (OUT / "inventory.json").write_text(json.dumps(snap), encoding="utf-8")
-            with (OUT / "history.jsonl").open("a", encoding="utf-8") as f:
-                f.write(json.dumps({"t": snap["generated"], **snap["totals"],
-                                    "by_source": {s["source"]: [s["rows"], s["series"], s["size_bytes"]]
-                                                  for s in sources}}) + "\n")
-            self.snapshot = snap
-            log.info("inventory scan done in %.0f s", time.time() - t0)
-            return snap
-        finally:
-            self.scanning = False
-            self.progress = ""
-
-
-def history(max_points: int = 500) -> list[dict]:
-    p = OUT / "history.jsonl"
-    if not p.exists():
-        return []
-    lines = p.read_text(encoding="utf-8").splitlines()
-    step = max(1, len(lines) // max_points)
-    return [json.loads(x) for x in lines[::step] + lines[-1:] if x.strip()]
-
-
-# --------------------------------------------------------------------------- live status
 def processes() -> list[dict]:
     """Running `soca_fm.ingest` processes (Windows: CIM; elsewhere: ps)."""
     out = []

@@ -7,14 +7,22 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-20: Plan 08 closed; the supervisor's sign of life in `/ready` (code and documentation)
 
 - `/api/v1/ready` has `supervisor_age_s`, also when the database is down. atena's watchdog (`jobs/supervisor.py`, `sentinel_age`) reads it there and falls back to the old `/api/jobs`.
-- Plan 08 is done (D-051): Caddy is plan 18's, the CAP feed and the SensorThings facade are plan 11's.
+- Plan 08 is done (D-053): Caddy is plan 18's, the CAP feed and the SensorThings facade are plan 11's.
 - To deploy: pull on sentinel and `jobs restart api`; pull on atena (its supervisor reloads itself). Either order.
 
 ## 2026-12-20: Plan 08's acceptance checks measured on sentinel (documentation only)
 
 - Latency within every budget, also across a poll of `nap`; nobody sees an internal series. Numbers in `plan/08-api.md`; all five checks ticked.
-- The budget for `alerts?state=open` is now a check of plan 11, which builds that endpoint (D-050).
+- The budget for `alerts?state=open` is now a check of plan 11, which builds that endpoint (D-052).
 - On sentinel only reading: HTTP requests to the API and two read-only questions to the database.
+
+## 2026-12-20: Plan 09, the cases left by the second pass (code only; nothing restarted)
+
+- The owner decided the eight cases (`plan/09-connector-contract.md`, part D): five accepted as exceptions, two done here, one (`arso_meteo` retries) waits for its archive download.
+- `traffic`: the counters' poller describes its series from the feed at each poll (station, road, lane, direction, speed limit, position converted from the old national grid). If the description fails, the values are stored all the same. Takes effect at the next restart of `traffic_nap` on each machine.
+- `ecmwf_opendata`: a run that is still not in the bucket 7 days after its day is marked empty and not asked again; until then it is asked at every run, as before. The first scheduled run after this is deployed asks once more for every old missing run and marks them.
+- `geo.grid_to_wgs84` (national grid to latitude and longitude) now lives in the connectors' geography helpers, with its test; the old dashboard file that held it is gone.
+
 ## 2026-12-20: Plan 21 written: anomaly detection (documentation only)
 
 Nothing was changed on the machines and no code was written.
@@ -44,6 +52,13 @@ On sentinel only reading (which codes the registry and the 112 events carry). Th
 - `registry/entity_types.csv`: the types of plan 12, part A. The registry's sync keeps `attrs.register`.
 - Events: an importer may name the entity by one of its codes (`entity_key`); 112 interventions name their municipality.
 - To deploy: DEPLOYMENT.md §3.14.
+## 2026-12-20: The web application is the site; the old pages are removed (D-050)
+
+- `soca_fm.dashboard` serves `web/dist` at `/` on ports 443 and 80. Kept: redirect to HTTPS, certificate renewal, `/api/v1` passed on to the API, `/tiles/`, `/api/jobs` and `/api/alerts` in their public form (atena and the supervisor ask them).
+- Removed: `dashboard/static` (four pages), their endpoints, the inventory scan, the series store, profiles, the sensor index, heatmaps, the operators' token; 11 modules and the tests of them. Port 8443, `--app-port` and `/to-app` of the entry below are gone before they were used on a machine.
+- Not shown any more for now: sensor map, heatmaps, "still to download", growth chart.
+- On sentinel, 21:20: `main` pulled to `11d46b8`, `web/` built there (`npm ci`, `npm run build`), `jobs restart dashboard`. Checked afterwards: the process listens on 80 and 443 only; `/` and `/catalogue` give the application, `/api/v1/sources` answers through it, `/api/jobs` and `/api/alerts` answer the machines, `/api/status` is 404. Between the pull and the restart (about two minutes) the old process had lost its page files. Nothing under `data\dashboard` was deleted.
+
 ## 2026-12-20: Plan 15 step B: catalogue, entity panel, operations; the application on port 8443 (code only)
 
 Nothing was changed on sentinel or atena. The pages were looked at on a laptop with requests passed on to the public API on sentinel, as nobody.

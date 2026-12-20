@@ -46,6 +46,8 @@ All third-party code is bundled (no CDN), so the site works in closed networks a
 
 *State, 2026-12-20 (D-047): the catalogue (8), the entity panel (7) and the operations page (10) are built on what the API serves today. Still open in them: threshold lines, alert state and forecast bands in the entity panel (the API has none yet: plans 11 and 13); the entity panel opens from the catalogue's search, not from a map; names of quantities come in English where the registry has no Slovenian name. The situation page (6) and the alerts page (9) wait for tiles and for plan 11. No old page is deleted yet (11).*
 
+*State, later on 2026-12-20 (D-050): by the owner's instruction the application is served at `/` on ports 443 and 80 and the old pages are removed (11), before the map exists. Port 8443 was never taken into use.*
+
 6. **Situation** (`/`): the map, alert list, and a "now" strip (open alarms, warnings, official warnings, feeds in trouble). This replaces `/sensors/` as the landing page.
 7. **Entity panel**: opens from the map or a link; name, type, position quality, the entity's series grouped by quantity with latest value, age and alert state; charts with threshold lines (texts from the API), range selector, forecast band when available, gaps drawn as gaps; relations (upstream, downstream, supplies) as links; events nearby.
 8. **Catalogue** (`/catalogue`): sources with licence and coverage; search over series and entities; series page with metadata, provenance summary and download (CSV, with a row cap and the attribution text).
@@ -93,6 +95,20 @@ All third-party code is bundled (no CDN), so the site works in closed networks a
 
 - [ ] The four old pages are gone and their functions are reachable in the app; a checklist of every old feature (taken from the old JS) is ticked or explicitly dropped with the owner's agreement.
   - *With the old pages goes what only they use (owner, 2026-12-20: the old site is retired as a whole, its pages are not moved onto `/api/v1` first; the list is kept in plan 06, part F, steps 17 and 18): remove `dashboard/series_store.py`, `collect.Inventory`, the builds of `profile.py`, the threads `store_keeper`, `profile_keeper` and `scanner`, and `filecache.pkl`; delete `data\dashboard\series_store` (19.5 GB) and the pickles on sentinel, with the owner's yes at that moment; generate `docs/INVENTORY.md` from the database.*
+  - *State, 2026-12-20 (D-050): the pages and what only they used are removed from the code. Still to do from the list above: delete the directories on sentinel (owner's yes), `docs/INVENTORY.md` from the database. The old features:*
+
+    | Old feature | Now |
+    |---|---|
+    | Catalogue: sources, series search, metadata, CSV | in the application (catalogue, series page) |
+    | Chart of a series | in the application (series page, entity panel) |
+    | Jobs, alerts, log tails | in the application (Operations, role operator) |
+    | Sensor map, site panel | dropped for now; returns with step C |
+    | Warnings above thresholds on the map | dropped for now; plan 11 and step C |
+    | Heatmaps (ten layers, D-024) | dropped; no plan brings them back as they were (owner to say) |
+    | "Still to download": progress, rates, limits per command | dropped from view; the code is kept (`dashboard/progress.py`), to return through `/api/v1/ops` or go |
+    | Growth of the collection over time, disk, versions | dropped; data health is plan 14 (Grafana) |
+    | Catalogue: coverage picture and value profiles per source | dropped; plan 16 |
+    | "Rescan now" | gone with the inventory scan; the registry job replaces it |
 - [ ] All user-visible strings come from the locale files (lint rule: no string literals in JSX outside tests); switching language changes every label, number and date format.
 - [ ] A new dashboard with five widgets can be created in the editor and reloaded without code changes.
 - [ ] Playwright paths pass: open situation → click station → see chart with threshold; search catalogue → download CSV; acknowledge an alert; run a saved scenario and open its result; switch language.

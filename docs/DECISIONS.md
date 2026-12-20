@@ -725,6 +725,8 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 - **"Events nearby" is a box of about 8 km around the entity**, the ten newest.
 - **The operations page reads the supervisor's record as it is** (`/ops/jobs`), whose shape the API does not type; the page names the few fields it uses.
 
+*Replaced by D-050 the same day: the application is on 443 and port 8443 was never taken into use.*
+
 **Consequences.** Port 8443 must be open in the firewall of sentinel and reachable from where people sit; from outside the institute it may not be. With plan 18 the edge serves the application under the main address and this port, `/to-app` and the handler go.
 
 ## D-048: Spatial units from the GURS register; how an event names its entity (2026-12-20)
@@ -744,15 +746,6 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 
 **Not decided here.** Police accidents and road events get no `entity_id` yet: an accident belongs to a municipality and to a road segment, and `event` has one column. With the outlines in, the municipality of any event with a place is a spatial join.
 
-## D-050: Plan 08's checks are closed on brief runs; the alerts budget goes to plan 11 (2026-12-20)
-
-**Context.** Plan 08's latency check named five budgets; the fifth, `alerts?state=open` under 50 ms, is for an endpoint that plan 11 builds. The other checks asked for a run during a poll and for the access rules on sentinel.
-
-**Decision** (the owner's rule: what a plan cannot measure and a later plan can moves to the later plan).
-
-- The alerts budget is an acceptance check of plan 11. `scripts/api_latency.py` gets the fifth question there.
-- The four other budgets, the run across a poll and the access check were measured on sentinel on 2026-12-20 and are ticked with their numbers in plan 08. They are brief runs (three requests per question; six minutes across a poll), as the owner decided for all plans; a day of measuring is a candidate of plan 20.
-- Limits said beside the ticks, not hidden by them: the access check on sentinel was made as nobody, since no logged-in account without a grant exists there yet (the tests cover that case); `sunseed` has no values loaded; the API runs as one worker.
 ## D-049: Anomaly detection is a plan of its own (21), tied to the rules engine as forecasting is (2026-12-20, draft)
 
 **Context.** Anomaly detection existed only as an optional last part of plan 13 (`off_forecast`: a value outside the forecast's interval) and as one row in plan 19. The data-quality kinds of plan 11 (`stale`, `range`, `flatline`, `spike`, `gap`, `neighbour`) need no idea of what is usual, so a drifting sensor, or a quiet motorway on a working morning, passes all of them. The owner asked for a plan, linked to plan 11 the way forecasting is.
@@ -768,14 +761,62 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 
 **Open, for the owner:** the first set of quantities, the budgets of alerts, and whether *unusual* may ever be more than `info`.
 
-## D-051: Plan 08 is closed; the edge goes to plan 18, interchange to plan 11, the watchdog reads `/ready` (2026-12-20)
+## D-050: The web application takes ports 443 and 80; the old pages are removed (2026-12-20)
 
-**Context.** With its five acceptance checks ticked (D-050), plan 08 still listed three things that were never checks: Caddy in front (step 10), the interchange formats (step F, "after phase 2, listed here for completeness"), and a home for the supervisor's sign of life that atena's watchdog read from the old site (D-035, D-046).
+**Context.** D-046 said the old site goes as a whole when the application replaces it, and D-047 put the application on port 8443 meanwhile. The owner then asked for the application on the default ports and for the old pages to be removed now, before the application has a map.
 
 **Decision.**
 
-- **Caddy is plan 18's.** Its step 5 (the Caddyfile) and step 26 (the edge) already describe it, on a machine that plan decides; plan 17 moved its own edge step there for the same reason. On sentinel the old web server stands in (D-040, D-047). Step 10 of plan 08 is struck with a pointer.
+- **The process of the job `dashboard` serves the application at `/`** on 443, with 80 redirecting, and keeps what is not a page: the redirect and HSTS, the certificate and its renewal, the forwarder of `/api/v1` (D-040), the tile proxy for the map to come, and the two answers the machines ask for (`/api/jobs` for atena's watchdog, `/api/alerts` for the supervisor's check of its own site). Port 8443, `--app-port`, `/to-app` and the build setting `SOCA_DT_LOGIN_RETURN` go: a login returns straight to the page.
+- **Removed from the code**: the four pages (`dashboard/static`), their endpoints (`/api/status`, `/api/progress`, `/api/history`, `/api/rescan`, `/api/sensors/*`, `/api/heatmaps*`, `/api/catalogue/*`, `/api/jobs/log`, `/ops-login`), the threads that fed them (inventory scan, series store and profile builds, sensor index, tile prefetch, download planner) and the modules only they used: `sensors`, `catalogue`, `heatmaps`, `heatmap_sources`, `grids`, `climate_grids`, `road_net`, `road_segments`, `series_store`, `profile`, `plainpickle`, and the class `collect.Inventory`.
+- **The operators' token of the old site goes with it** (`SOCA_FM_OPS_TOKEN`, `SOCA_FM_OPS_NETWORKS`). Operators' data is behind the login and the role operator, through `/api/v1/ops`.
+- **Kept though no page uses it now**: `dashboard/progress.py` (the scheduler's job `plan` calls its `plan()`), with `schedule.py`, `dashboard/jobs.py` and the rest of `collect.py`, which make the table "still to download". Whether that table returns through the API or the code goes is decided with the operations page.
+- **Dropped from view by the owner's instruction, not replaced yet**: the sensor map with warnings above thresholds, the ten heatmaps (D-024), the download progress table and the growth chart, the old catalogue's coverage and profile views, "rescan now". Plan 15 lists them under its first acceptance check with the plan that brings each back, or none.
+
+**Consequences.** Until plan 15 step C there is no map on the site. The process no longer reads `data/raw` or builds anything, so it starts in a second and holds little memory; nothing writes `data/dashboard/series_store`, `filecache.pkl`, `inventory.json`, `history.jsonl`, `profiles` or `heatmaps` any more, and they stay on sentinel until the owner says to delete them. An old address of a page (`/sensors/`, `/jobs/`) now shows the application's "not found" page; an old `/api/...` address answers 404.
+
+## D-051: Rules engine: what an alert is, and where the plan's text was changed (2026-12-20)
+
+**Context.** Plan 11, parts A and B. The plan fixed the vocabulary and the state transitions; writing them showed four places where its text could not be followed as written, and several choices it left open.
+
+**Decision.**
+
+- **Every step of a family has its own alert.** The plan said that a higher rule of the same family closes the lower alert into itself, and its acceptance check asks for exactly one alert per gauge and level with a correct start and end. On a falling river the two contradict each other: either the second level gets a second alert on the way down, or the third stays open while the river is at the first. So the alerts are nested: the first level from its first value above to its end, the second and third inside it. The news follows the top step: `opened`, then `escalated` (with `evidence.escalated_from`); a step that opens or ends under an open higher one says nothing; the end of the top step names the step that goes on (`still_open`).
+- **The time of an alert is the time of the data.** `opened_at` is the first value at which the rule fires (for "three days in a row" that is the third day), `closed_at` the first value of the stay below. An alert ends when the values stayed below `value - hysteresis` (5 % unless the rule says otherwise) for one period of the rule, at least 30 minutes. Without fresh values it is kept and marked (`evidence.stale_since`) and ends after four times the rule's `max_age` with the reason `no data`.
+- **What began and ended before a pass saw it is history, not news**: it is written as a closed alert and nobody is told.
+- **A threshold of level `info` opens no alert.** It is a line in a chart (the daily limits and the ozone target), as `limit` was.
+- **High-water levels come from the series, not from the entity** (`value_from = series_meta:high_water.N`). ARSO publishes them for the station's leading quantity only, and the registry keeps them where the feed has them, in the series' record. An entity attribute would not say whether the numbers are a discharge or a level. `entity_attr:<name>` is implemented for values that do belong to a thing.
+- **A daily value ages from the end of its day**: 32 hours after it, which is the old 56 hours from the label.
+- **A suspect sensor announces nothing.** While a `range` or `flatline` alert is open on a series, its values take no part in hazard rules; a hazard alert that began inside the suspect values ends at once (reason `suspect data`), an older one waits for values that can be trusted. The data alert lists the rules it holds back (`evidence.suppresses`).
+- **`range` and `stale` are judged from `series_latest` alone**, one statement each, whatever the number of series; `flatline` and the thresholds read the values of the series that changed, one statement per family. Only a fresh value opens a `range` alert.
+- **Many silent series of one source are one alert about the source** (a fifth of its live series, at least ten: subject `source:<name>`), and no new alerts about its series meanwhile. This holds whether or not the scheduler's "feed silent" is in the table yet. A series silent for more than seven days is given up: nobody waits for it.
+- **`flatline` only for official air and radiation series; `stale` only for the sources that publish current data.** Both from the dry run on the live database (state in plan 11): a calm river is flat for hours, and an archive is "stale" by nature.
+- **Two evaluators take turns per rule and subject** (an advisory lock inside the transaction); the unique index of plan 04 stays as the guard behind it. A message is a job in the queue `notify` with the key `alert:<id>:<what>`.
+
+**Not done here.** The `threshold_exceedance` event of step 8 and the area roll-up of step 9 wait for a source row of the engine and for `located_in` (plan 12). The old `thresholds.py` and `thresholds.csv` stay until the API serves the rules of a series (step 17); a test keeps the two tables equal until then.
+
+**Consequences.** One pass over everything takes 15 s on sentinel; a pass over what one load brought reads a few hundred series. The engine is not a service yet: the plan asks for a replay over history first (part D), and nobody reads the queue `notify` before part C.
+
+## D-052: Plan 08's checks are closed on brief runs; the alerts budget goes to plan 11 (2026-12-20)
+
+**Context.** Plan 08's latency check named five budgets; the fifth, `alerts?state=open` under 50 ms, is for an endpoint that plan 11 builds. The other checks asked for a run during a poll and for the access rules on sentinel.
+
+**Decision** (the owner's rule: what a plan cannot measure and a later plan can moves to the later plan).
+
+- The alerts budget is an acceptance check of plan 11. `scripts/api_latency.py` gets the fifth question there.
+- The four other budgets, the run across a poll and the access check were measured on sentinel on 2026-12-20 and are ticked with their numbers in plan 08. They are brief runs (three requests per question; six minutes across a poll), as the owner decided for all plans; a day of measuring is a candidate of plan 20.
+- Limits said beside the ticks, not hidden by them: the access check on sentinel was made as nobody, since no logged-in account without a grant exists there yet (the tests cover that case); `sunseed` has no values loaded; the API runs as one worker.
+
+*This decision was first merged as D-050 (pull request 61) and was lost from this file, with the ticks it explains, when a later change was merged over it; it is restored here under a free number.*
+
+## D-053: Plan 08 is closed; the edge goes to plan 18, interchange to plan 11, the watchdog reads `/ready` (2026-12-20)
+
+**Context.** With its five acceptance checks ticked (D-052), plan 08 still listed three things that were never checks: Caddy in front (step 10), the interchange formats (step F, "after phase 2, listed here for completeness"), and a home for the supervisor's sign of life that atena's watchdog read from the old site (D-035, D-046).
+
+**Decision.**
+
+- **Caddy is plan 18's.** Its step 5 (the Caddyfile) and step 26 (the edge) already describe it, on a machine that plan decides; plan 17 moved its own edge step there for the same reason. On sentinel the web server of the job `dashboard` stands in (D-040, D-050). Step 10 of plan 08 is struck with a pointer.
 - **Interchange is plan 11's**, in its part "Presentation and exchange": CAP 1.2 was already there, the SensorThings facade is listed beside it without a check of its own.
 - **`/ready` carries `supervisor_age_s`**: seconds since the scheduler of the machine wrote its state, null when it never did. It is public, like the `age_s` of the old `/api/jobs`, and says nothing else about the jobs. It is given also with status 503, since the watchdog must tell "the database is down" from "the supervisor is down". It is read from the supervisor's state file, not from the database.
-- **atena's watchdog asks `/api/v1/ready` first** and the old `/api/jobs` when the API does not answer, answers 404 or 502, or does not carry the field. So the order of deploying the two machines does not matter, and the old address may go when the old site goes.
+- **atena's watchdog asks `/api/v1/ready` first** and the old `/api/jobs` when the API does not answer, answers 404 or 502, or does not carry the field. So the order of deploying the two machines does not matter, and the old address may go when nothing asks it any more.
 - Plan 08 is done. New endpoints belong to the plans that need them.

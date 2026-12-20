@@ -1,0 +1,701 @@
+"""Rules and alerts (plan 11): the table of rules, what values say about a rule, the life of an alert,
+and the engine on a database.
+
+The threshold cases are those of ``test_thresholds.py``, said in the words of the registry
+(quantity, statistic, period, time label). The tests with ``store`` need a database (see conftest).
+"""
+
+from __future__ import annotations
+
+import csv
+import datetime as dt
+import json
+import threading
+
+import pandas as pd
+import pytest
+
+from soca_fm import thresholds as old
+from soca_fm.registry import quantities
+from soca_fm.rules import alerts, evaluate, table
+from soca_fm.rules.evaluate import Episode, Samples, Series, step
+
+NOW = pd.Timestamp("2026-12-19T12:30Z")
+RULES = table.read()
+BY_CODE = {r.code: r for r in RULES}
+H = pd.Timedelta(hours=1)
+MIN = pd.Timedelta(minutes=1)
+
+
+def frame(values, end, hours):
+    """values oldest first, spaced by hours, the last one at end"""
+    t = [pd.Timestamp(end) - pd.Timedelta(hours=hours * i) for i in range(len(values))][::-1]
+    return pd.DataFrame({"ts": t, "value": [float(v) for v in values]})
+
+
+def series(quantity, **kw):
+    kw.setdefault("official", True)
+    return Series(series_id=1, key=f"x:{quantity}", source="arso_live", quantity=quantity, **kw)
+
+
+HOURLY = {"statistic": "mean", "period": dt.timedelta(hours=1), "time_label": "period_end"}
+DAILY = {"statistic": "mean", "period": dt.timedelta(days=1), "time_label": "local_day"}
+READING = {"statistic": "instant"}
+
+
+def daily_max(detail):
+    return {"statistic": "max", "period": dt.timedelta(days=1), "time_label": "local_day", "detail": detail}
+
+
+def verdict(s: Series, df, now=NOW):
+    """(level, threshold) of the highest rule that fires at the newest value, as the old ``evaluate`` said it."""
+    best = None
+    for rule in RULES:
+        if rule.kind != "threshold" or not evaluate.applies(rule, s) or not evaluate.may_alert(rule, s):
+            continue
+        got = evaluate.threshold(df, rule, s, now)
+        if got is None or not got.t or got.last_t is None or now - got.last_t > got.fresh_for:
+            continue
+        if got.fire[-1] and got.t[-1] == got.last_t and (best is None or rule.rank > best[0]):
+            best = (rule.rank, (rule.level, got.evidence["threshold"]))
+    return best and best[1]
+
+
+# ------------------------------------------------------------------ the table
+def test_the_table_reads_and_names_what_exists():
+    known = {q["code"] for q in quantities.read()}
+    for r in RULES:
+        assert set(r.quantities) <= known | {"*"}, r.code
+        assert r.max_age is not None and r.label_en and r.label_sl and r.basis
+        if r.cls == "hazard":
+            assert r.basis_url.startswith("http") and r.official_only, r.code
+    assert {r.kind for r in RULES} == {"threshold", "range", "flatline", "stale"}
+    # the words that went away with the old table
+    text = table.TABLE.read_text(encoding="utf-8")
+    assert "critical" not in text and "alert_sources" not in text and ",limit," not in text
+
+
+def test_every_old_threshold_is_a_rule():
+    """Same numbers, periods and persistence as thresholds.csv; limits became level info."""
+    quantity = {"pm10": "pm10", "pm2.5": "pm2_5", "no2": "no2", "so2": "so2", "o3": "o3", "co": "co", "DoseRate": "dose_rate",
+                "discharge_m3s": "discharge|water_level"}  # fmt: skip
+    new = {}
+    for r in RULES:
+        if r.kind == "threshold":
+            value = r.value if r.value_from == "constant" else "meta:" + r.value_from.rsplit(".", 1)[1]
+            new["|".join(r.quantities), r.period or "reading", r.level, value, r.persist] = r
+    with old.TABLE.open(encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    for row in rows:
+        level = "info" if row["level"] == "limit" else row["level"]
+        value = row["value"] if row["value"].startswith("meta:") else float(row["value"])
+        r = new.pop((quantity[row["variables"].split("|")[0]], row["period"], level, value, int(row["persist"])))
+        assert r.basis == row["basis"] and r.basis_url == row["url"] and r.label_en == row["label"]
+        assert r.max_age == dt.timedelta(hours=float(row["max_age_h"]))
+    assert not new and len(rows) == 19
+
+
+def test_a_wrong_row_is_named(tmp_path):
+    rows = list(csv.DictReader(table.TABLE.open(encoding="utf-8", newline="")))
+
+    def written(**change):
+        path = tmp_path / "rules.csv"
+        with path.open("w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, table.COLUMNS)
+            w.writeheader()
+            w.writerows([{**rows[1], **change}, rows[2]])
+        return path
+
+    assert len(table.read(written())) == 2
+    for change, word in (
+        ({"level": "critical"}, "level"),
+        ({"value": "", "value_from": "constant"}, "value"),
+        ({"period": "2h"}, "period"),
+        ({"basis_url": ""}, "basis_url"),
+        ({"hysteresis": "a bit"}, "hysteresis"),
+        ({"code": rows[2]["code"]}, "twice"),
+        ({"max_age": "soon"}, "time span"),
+    ):
+        with pytest.raises(ValueError, match=word):
+            table.read(written(**change))
+
+
+def test_steps_of_a_family_are_ordered():
+    ranks = [BY_CODE[c].rank for c in ("high_water_1", "high_water_2", "high_water_3")]
+    assert ranks == sorted(ranks) and len({BY_CODE[c].family for c in ("high_water_1", "high_water_3")}) == 1
+    assert BY_CODE["pm10_1d_warning"].rank < BY_CODE["pm10_1d_alarm"].rank
+    assert not BY_CODE["pm10_1d_info"].alerts and BY_CODE["pm10_1d_warning"].alerts
+    assert BY_CODE["dose_rate_warning"].below(250) == 237.5
+
+
+# ------------------------------------------------------------------ thresholds, as they were
+def test_one_high_hour_of_pm_is_no_warning():
+    assert verdict(series("pm10", **HOURLY), frame([20] * 23 + [300], NOW, 1)) is None
+    assert verdict(series("pm2_5", **HOURLY), frame([60] * 24, NOW, 1)) == ("warning", 50)
+    assert verdict(series("pm2_5", **HOURLY), frame([60] * 10, NOW, 1)) is None  # too few hours for a mean
+    assert verdict(series("pm2_5", **HOURLY), frame([60] * 72, NOW, 1)) == ("alarm", 50)
+
+
+def test_daily_pm_alarm_needs_three_days():
+    day = "2026-12-18T00:00Z"
+    s = series("pm2_5", **DAILY)
+    assert verdict(s, frame([40, 55, 60], day, 24)) == ("warning", 50)
+    assert verdict(s, frame([51, 55, 60], day, 24)) == ("alarm", 50)
+    assert verdict(s, frame([51, 55, 50], day, 24)) is None  # equal is not above
+    assert verdict(s, frame([99, 99, 99], "2026-12-15T00:00Z", 24)) is None  # old
+
+
+def test_a_daily_value_ages_from_the_end_of_its_day():
+    """The label is the start of the day: 32 h after its end is 56 h after the label."""
+    s, df = series("pm2_5", **DAILY), frame([60], "2026-12-18T00:00Z", 24)
+    assert verdict(s, df, pd.Timestamp("2026-12-20T07:59Z")) == ("warning", 50)
+    assert verdict(s, df, pd.Timestamp("2026-12-20T08:01Z")) is None
+
+
+def test_gases():
+    no2 = series("no2", **HOURLY)
+    assert verdict(no2, frame([100, 210, 220], NOW, 1)) == ("warning", 150)
+    assert verdict(no2, frame([205, 210, 220], NOW, 1)) == ("alarm", 200)
+    gap = frame([205, 210, 220], NOW, 1)
+    gap.loc[0, "ts"] -= pd.Timedelta(hours=3)
+    assert verdict(no2, gap) == ("warning", 150)  # not consecutive
+    assert verdict(series("o3", **HOURLY), frame([241], NOW, 1)) == ("alarm", 240)
+    day = "2026-12-18T00:00Z"
+    assert verdict(series("o3", **daily_max("max8h")), frame([300], day, 24)) is None  # only the target value: a line
+    assert evaluate.how(BY_CODE["o3_8h_info"], series("o3", **daily_max("max8h"))) == "max"
+    assert evaluate.how(BY_CODE["o3_1h_alarm"], series("o3", **daily_max("max8h"))) is None
+    # a daily maximum of hourly means shows one hour above, never three on end
+    assert verdict(series("no2", **daily_max("max1h")), frame([300] * 3, day, 24)) == ("warning", 150)
+
+
+def test_citizen_sensors_and_models_raise_nothing():
+    for kw in (
+        {"official": False, **HOURLY},
+        {"official": False, "statistic": "instant", "period": dt.timedelta(hours=1)},
+    ):
+        s = series("pm2_5", **kw)
+        assert evaluate.applies(BY_CODE["pm2_5_1d_warning"], s)  # the line is theirs too
+        assert verdict(s, frame([500] * 72, NOW, 1)) is None
+
+
+def test_a_series_in_another_unit_is_not_judged():
+    s = series("co", unit="ug/m3", quantity_unit="mg/m3", **HOURLY)
+    assert not evaluate.may_alert(BY_CODE["no2_1h_alarm"], s)
+    assert evaluate.may_alert(BY_CODE["no2_1h_alarm"], series("no2", unit="ug/m3", quantity_unit="ug/m3", **HOURLY))
+
+
+def test_radiation():
+    s = series("dose_rate", **READING)
+    assert verdict(s, frame([90, 251], NOW, 0.5)) == ("warning", 250)
+    assert verdict(s, frame([90, 501], NOW, 0.5)) == ("alarm", 500)
+    assert verdict(s, frame([501, 90], NOW, 0.5)) is None  # over again
+    assert verdict(s, frame([90, 501], NOW - 7 * H, 0.5)) is None  # old
+
+
+def test_a_corrected_value_replaces_the_first_one():
+    s = series("dose_rate", **READING)
+    first = frame([90] * 10 + [600], NOW, 0.5)
+    fixed = pd.concat([first, frame([95], NOW, 0.5)], ignore_index=True)
+    assert verdict(s, first) == ("alarm", 500) and verdict(s, fixed) is None
+
+
+def test_river_thresholds_come_from_the_series():
+    with_levels = series("discharge", meta={"high_water": [600.0, 905.0, 1180.0]}, **READING)
+    assert verdict(with_levels, frame([950], NOW, 1)) == ("warning", 905)
+    assert verdict(with_levels, frame([1200], NOW, 1)) == ("alarm", 1180)
+    assert verdict(series("water_level", **READING), frame([9999], NOW, 1)) is None  # the station publishes none for it
+    assert evaluate.threshold_of(BY_CODE["high_water_2"], series("discharge", meta={"high_water": [600.0]})) is None
+
+
+def test_implausible_values_take_no_part():
+    s = series("dose_rate", valid_min=0, valid_max=2000, **READING)
+    assert verdict(s, frame([90, 99999], NOW, 0.5)) is None  # the newest plausible value is the one before
+    # judged alone, the value before still stands; the engine holds such a series as suspect (see below)
+    assert verdict(s, frame([501, 99999], NOW, 0.5)) == ("alarm", 500)
+
+
+def test_period_start_hours_are_aligned_by_their_end():
+    """EEA labels an hour by its start, ARSO by its end (D-004): the same hours give the same mean."""
+    arso = frame([60] * 24, NOW, 1)
+    eea = arso.assign(ts=arso["ts"] - H)
+    by_end = evaluate.threshold(arso, BY_CODE["pm2_5_1d_warning"], series("pm2_5", **HOURLY), NOW)
+    by_start = evaluate.threshold(
+        eea, BY_CODE["pm2_5_1d_warning"], series("pm2_5", **{**HOURLY, "time_label": "period_start"}), NOW
+    )
+    assert by_end.t == by_start.t and by_end.fire == by_start.fire and by_end.fire[-1]
+
+
+# ------------------------------------------------------------------ the life of an alert
+def samples(points, clear_after=30 * MIN, fresh_for=6 * H, start=NOW, every=30 * MIN):
+    """points: values against the threshold 250 with 5 % hysteresis, one every half hour."""
+    s = Samples(fresh_for=fresh_for, clear_after=clear_after, evidence={"threshold": 250.0})
+    for i, x in enumerate(points):
+        s.add(start + i * every, float(x), x > 250, x < 237.5)
+    s.last_t = s.t[-1] if s.t else None
+    return s
+
+
+def test_a_value_around_the_threshold_is_one_alert():
+    s = samples([240, 251, 249, 252, 248, 251, 245, 253])  # never below 237.5
+    (e,) = step(None, None, s, s.t[-1])
+    assert e.opened_at == NOW + 30 * MIN and e.closed_at is None and e.peak_value == 253 and e.last_value == 253
+    assert e.evidence == {"threshold": 250.0}
+
+
+def test_an_alert_ends_after_staying_below():
+    s = samples([260, 230, 255, 230, 231, 100])
+    (e,) = step(None, None, s, s.t[-1])
+    assert e.opened_at == NOW and e.closed_at == NOW + 90 * MIN  # the first value of the stay below
+    assert e.reason == "cleared" and e.peak_value == 260
+    # one value below is not a stay; the clock ends it when the value is still fresh
+    one = samples([260, 230])
+    (e,) = step(None, None, one, one.t[-1])
+    assert e.closed_at is None and e.below_since == NOW + 30 * MIN
+    (e,) = step(None, None, one, one.t[-1] + 31 * MIN)
+    assert e.closed_at == NOW + 30 * MIN
+
+
+def test_pass_by_pass_gives_what_one_pass_gives():
+    points = [240, 260, 270, 230, 255, 230, 229, 228, 300, 100, 100]
+    whole = step(None, None, samples(points), NOW + 5 * H)
+    assert [(e.opened_at, e.closed_at) for e in whole] == [
+        (NOW + 30 * MIN, NOW + 150 * MIN),
+        (NOW + 4 * H, NOW + 270 * MIN),
+    ]
+    done, cur, after = [], None, None
+    for n in range(1, len(points) + 1):
+        s = samples(points[:n])
+        got = step(cur, after, s, s.t[-1])
+        for e in got:
+            e.alert_id = e.alert_id or 1 + len(done)  # as if written
+        done += [e for e in got if e.closed_at is not None]
+        cur = got[-1] if got and got[-1].closed_at is None else None
+        after = done[-1].closed_at if done else None
+    assert [(e.opened_at, e.closed_at, e.peak_value) for e in done] == [
+        (e.opened_at, e.closed_at, e.peak_value) for e in whole
+    ]
+
+
+def test_without_fresh_values_an_alert_waits_and_then_ends():
+    s = samples([260])
+    (e,) = step(None, None, s, NOW + 7 * H)  # max_age is 6 h
+    assert e.closed_at is None and e.stale_since == NOW
+    (e,) = step(e, None, Samples(fresh_for=6 * H), NOW + 25 * H)
+    assert e.closed_at == NOW + 24 * H and e.reason == "no data"
+    # values again: the mark goes
+    e = Episode(opened_at=NOW, last_ts=NOW, last_value=260, peak_value=260, peak_ts=NOW, stale_since=NOW, alert_id=7)
+    (e,) = step(e, None, samples([270], start=NOW + 8 * H), NOW + 8 * H)
+    assert e.stale_since is None and e.last_value == 270 and e.alert_id == 7
+
+
+def test_what_was_judged_is_not_judged_again():
+    s = samples([260, 230, 230, 300])
+    first, second = step(None, None, s, s.t[-1])
+    assert first.closed_at == NOW + 30 * MIN and second.opened_at == NOW + 90 * MIN
+    (again,) = step(None, first.closed_at, s, s.t[-1])  # the first one is in the table
+    assert again.opened_at == second.opened_at
+    assert step(second, None, s, s.t[-1]) == [second]  # nothing new: nothing changes
+
+
+def test_the_newest_value_is_judged_again_for_it_may_be_corrected():
+    (e,) = step(None, None, samples([90, 600]), NOW + 30 * MIN)
+    e.alert_id = 1
+    (e,) = step(e, None, samples([90, 95]), NOW + 30 * MIN)
+    assert e.below_since == NOW + 30 * MIN and e.closed_at is None and e.peak_value == 600
+    (e,) = step(e, None, samples([90, 95, 96]), NOW + 60 * MIN)
+    assert e.closed_at == NOW + 30 * MIN
+
+
+def test_flatline():
+    rule = BY_CODE["flatline"]  # 12 equal values over at least 6 h
+    s = series("dose_rate", **READING)
+    values = [90, 91, 92] + [600] * 14 + [95]
+    got = evaluate.flatline(frame(values, NOW, 0.5), rule, s, NOW)
+    first = got.fire.index(True)
+    assert got.t[first] == NOW - H  # the 13th equal value: 12 are not yet 6 h
+    assert got.notes[got.t[first]]["run_start"] == (NOW - 7 * H).isoformat()
+    (e,) = step(None, None, got, NOW)
+    assert e.closed_at == NOW and e.evidence["value"] == 600  # ends with the first other value
+    quick = evaluate.flatline(frame([5] * 30, NOW, 0.1), rule, s, NOW)  # 30 equal values in 3 h
+    assert not any(quick.fire)
+
+
+def test_range_and_stale():
+    rule = BY_CODE["range"]
+    out = evaluate.out_of_range(NOW, -3.0, 0.0, 2000.0, rule)
+    assert out.fire == [True] and evaluate.out_of_range(NOW, 3.0, 0.0, None, rule).fire == [False]
+    stale = BY_CODE["stale"]  # silent for 3 periods, at least 6 h
+    assert evaluate.stale_limit(stale, dt.timedelta(hours=1)) == 6 * H
+    assert evaluate.stale_limit(stale, dt.timedelta(days=1)) == 72 * H and evaluate.stale_limit(stale, None) == 6 * H
+    (e,) = step(None, None, evaluate.stale(NOW - 7 * H, 6 * H, NOW), NOW)
+    assert e.opened_at == NOW - H and e.closed_at is None
+    e.alert_id = 1
+    assert step(e, None, evaluate.stale(NOW - 7 * H, 6 * H, NOW + H), NOW + H) == [e]  # still silent: nothing to write
+    (e2,) = step(e, None, evaluate.stale(NOW + H, 6 * H, NOW + H), NOW + H)
+    assert e2.closed_at == NOW + H and e2.reason == "cleared"
+    (e3,) = step(e, None, evaluate.stale(NOW - 7 * H, 6 * H, NOW + pd.Timedelta(days=8)), NOW + pd.Timedelta(days=8))
+    assert e3.reason == "given up" and e3.closed_at == NOW - 7 * H + evaluate.FORGET
+    assert not any(evaluate.stale(NOW - pd.Timedelta(days=30), 6 * H, NOW).fire)  # ended long ago: nobody waits
+
+
+# ------------------------------------------------------------------ on a database
+T0 = pd.Timestamp("2026-12-19T10:00Z")
+
+
+class Store:
+    """A schema with a few sources, quantities and series, and a way to add values as the loader does."""
+
+    def __init__(self, schema):
+        self.schema = schema
+        self.conn = schema.connect(autocommit=True)
+        self.ids: dict[str, int] = {}
+        c = self.conn
+        for name in ("arso_live", "radioaktivnost", "sensor_community"):
+            c.execute("INSERT INTO source (name, title, domain) VALUES (%s, %s, 'x')", [name, name])
+        for q in quantities.read():
+            if q["code"] in ("pm2_5", "dose_rate", "discharge", "water_level", "air_temperature"):
+                c.execute(
+                    "INSERT INTO quantity (code, name_en, unit, valid_min, valid_max) VALUES (%s, %s, %s, %s, %s)",
+                    [q["code"], q["name_en"], q["unit"], float(q["valid_min"]), float(q["valid_max"])],
+                )
+        c.execute(
+            "INSERT INTO entity_type (code, name_en, geom_kind) VALUES ('monitoring_station', 'Station', 'point')"
+        )
+        table.sync(c)
+
+    def series(self, key, source, quantity, official=True, period=None, statistic="instant", label="instant", raw=None):
+        c = self.conn
+        entity = c.execute("INSERT INTO entity (type, name) VALUES ('monitoring_station', %s) RETURNING entity_id", [f"Station {key}"]).fetchone()[0]  # fmt: skip
+        sid = c.execute(
+            """INSERT INTO series (key, source_id, entity_id, quantity_id, unit, statistic, period, time_label, official, meta)
+               SELECT %s, so.source_id, %s, q.quantity_id, q.unit, %s, %s, %s, %s, %s
+                 FROM source so, quantity q WHERE so.name = %s AND q.code = %s RETURNING series_id""",
+            [key, entity, statistic, period, label, official, json.dumps({"raw": raw or {}}), source, quantity],
+        ).fetchone()[0]
+        self.ids[key] = sid
+        return sid
+
+    def put(self, key, points, flag=0):
+        """points: (minutes after T0, value)."""
+        sid = self.ids[key]
+        rows = [(sid, (T0 + m * MIN).to_pydatetime(), float(v), flag) for m, v in points]
+        self.conn.cursor().executemany(
+            "INSERT INTO obs (series_id, ts, value, flag) VALUES (%s, %s, %s, %s) "
+            "ON CONFLICT (series_id, ts) DO UPDATE SET value = EXCLUDED.value, flag = EXCLUDED.flag", rows)  # fmt: skip
+        self.conn.execute(
+            """INSERT INTO series_latest (series_id, ts, value, flag)
+               SELECT series_id, ts, value, flag FROM obs WHERE series_id = %s ORDER BY ts DESC LIMIT 1
+               ON CONFLICT (series_id) DO UPDATE SET ts = EXCLUDED.ts, value = EXCLUDED.value, flag = EXCLUDED.flag, updated_at = now()""",
+            [sid],
+        )
+
+    def run(self, minutes, conn=None, **kw):
+        from soca_fm.rules import engine
+
+        return engine.run_pass(conn or self.conn, now=T0 + minutes * MIN, **kw)
+
+    def alerts(self, where="true"):
+        q = f"""SELECT r.code, a.state, a.opened_at, a.closed_at, a.peak_value, a.last_value, a.evidence, a.subject, a.title, a.class, a.level
+                  FROM alert a JOIN rule r USING (rule_id) WHERE {where} ORDER BY a.opened_at, r.rule_id"""
+        cols = (
+            "rule",
+            "state",
+            "opened_at",
+            "closed_at",
+            "peak",
+            "last",
+            "evidence",
+            "subject",
+            "title",
+            "class",
+            "level",
+        )
+        return [dict(zip(cols, row, strict=True)) for row in self.conn.execute(q)]
+
+    def told(self):
+        return [
+            (r[0], r[1]["alert_id"])
+            for r in self.conn.execute("SELECT kind, payload FROM job WHERE queue = 'notify' ORDER BY job_id")
+        ]
+
+
+@pytest.fixture
+def store(db_schema):
+    s = Store(db_schema)
+    try:
+        yield s
+    finally:
+        s.conn.close()
+
+
+def test_sync_switches_off_and_never_deletes(store, tmp_path):
+    c = store.conn
+    assert c.execute("SELECT count(*) FROM rule WHERE enabled").fetchone()[0] == len(RULES)
+    assert table.sync(c) == {"rules": len(RULES), "written": 0, "disabled": 0}
+    loaded = {r.code: r for r in table.load(c)}
+    for r in RULES:  # what the table holds is what the file says
+        assert dataclass_without_id(loaded[r.code]) == dataclass_without_id(r)
+    rows = [r for r in csv.DictReader(table.TABLE.open(encoding="utf-8", newline="")) if r["code"] != "dose_rate_alarm"]
+    rows[0]["value"] = "45"
+    path = tmp_path / "rules.csv"
+    with path.open("w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, table.COLUMNS)
+        w.writeheader()
+        w.writerows(rows)
+    c.execute(
+        "INSERT INTO rule (code, class, kind, level, selector, params) VALUES ('job_late', 'system', 'custom', 'warning', '{}', '{}')"
+    )
+    assert table.sync(c, path) == {"rules": len(RULES) - 1, "written": 1, "disabled": 1}
+    assert c.execute("SELECT enabled FROM rule WHERE code = 'dose_rate_alarm'").fetchone()[0] is False
+    assert c.execute("SELECT enabled FROM rule WHERE code = 'job_late'").fetchone()[0] is True  # not this file's
+    assert table.sync(c)["written"] == 2  # back again: the value, and the rule switched on
+
+
+def dataclass_without_id(rule):
+    import dataclasses
+
+    return dataclasses.replace(rule, rule_id=None)
+
+
+def test_from_a_value_to_an_alert_and_its_end(store):
+    store.series("rad:1", "radioaktivnost", "dose_rate")
+    store.put("rad:1", [(0, 90), (30, 300), (60, 310)])
+    stats = store.run(61)
+    (a,) = store.alerts()
+    assert (a["rule"], a["state"], a["class"], a["level"]) == ("dose_rate_warning", "open", "hazard", "warning")
+    assert a["opened_at"] == T0 + 30 * MIN and a["peak"] == 310  # the time of the data, not of the pass
+    assert a["evidence"]["threshold"] == 250 and a["evidence"]["rule"] == "dose_rate_warning"
+    assert (
+        a["title"] == "Station rad:1: Dose rate above the warning level"
+        and a["subject"] == f"series:{store.ids['rad:1']}"
+    )
+    assert stats.n["opened"] == 1 and store.told() == [("alert_opened", 1)]
+    assert store.run(62).n["opened"] == 0 and store.run(62, since=stats.started).n["updated"] == 0  # nothing new
+
+    store.put("rad:1", [(90, 240)])  # in the band below the threshold: it stays
+    store.run(91)
+    assert store.alerts()[0]["state"] == "open" and store.alerts()[0]["last"] == 240
+    store.put("rad:1", [(120, 100), (150, 101)])
+    store.run(151)
+    (a,) = store.alerts()
+    assert a["state"] == "closed" and a["closed_at"] == T0 + 120 * MIN and a["evidence"]["closed_reason"] == "cleared"
+    assert store.told() == [("alert_opened", 1), ("alert_closed", 1)]
+    store.run(152)
+    assert len(store.alerts()) == 1 and len(store.told()) == 2
+
+
+def test_what_ended_before_anybody_looked_is_history_not_news(store):
+    store.series("rad:1", "radioaktivnost", "dose_rate")
+    store.put("rad:1", [(0, 300), (30, 90), (60, 91), (90, 92)])
+    assert store.run(91).n["past"] == 1
+    (a,) = store.alerts()
+    assert a["state"] == "closed" and (a["opened_at"], a["closed_at"]) == (T0, T0 + 30 * MIN)
+    assert store.told() == [] and store.run(92).n["past"] == 0 and len(store.alerts()) == 1
+
+
+def test_a_river_climbs_its_ladder_one_alert_per_level(store):
+    sid = store.series("hydro:7:discharge", "arso_live", "discharge", raw={"high_water": [100.0, 200.0, 300.0]})
+    store.series("hydro:7:level", "arso_live", "water_level")  # the station's other quantity has no levels
+    store.put("hydro:7:level", [(0, 2500)])
+    climb = [
+        (0, 50),
+        (30, 150),
+        (60, 250),
+        (90, 350),
+        (120, 310),
+        (150, 240),
+        (180, 230),
+        (210, 120),
+        (240, 60),
+        (270, 55),
+    ]
+    for minute, value in climb:
+        store.put("hydro:7:discharge", [(minute, value)])
+        store.run(minute + 1)
+    got = {a["rule"]: a for a in store.alerts()}
+    assert set(got) == {"high_water_1", "high_water_2", "high_water_3"} and len(store.alerts()) == 3
+    assert all(a["state"] == "closed" and a["subject"] == f"series:{sid}" for a in got.values())
+    span = {k: ((a["opened_at"] - T0) / MIN, (a["closed_at"] - T0) / MIN) for k, a in got.items()}
+    # each level from its first value above to its first value of the stay below (5 % under the level)
+    assert span == {"high_water_1": (30, 240), "high_water_2": (60, 210), "high_water_3": (90, 150)}
+    assert got["high_water_3"]["peak"] == 350 and got["high_water_1"]["peak"] == 350
+    assert (
+        got["high_water_2"]["evidence"]["escalated_from"] == 1
+        and got["high_water_3"]["evidence"]["escalated_from"] == 2
+    )
+    # the news follows the top step: up, up, up, down from the top (the second goes on), and the end
+    told = store.told()
+    assert told[:3] == [("alert_opened", 1), ("alert_escalated", 2), ("alert_escalated", 3)]
+    assert sorted(told[3:]) == [("alert_closed", 1), ("alert_closed", 2), ("alert_closed", 3)]
+    still = [
+        r[0]
+        for r in store.conn.execute("SELECT payload->'still_open' FROM job WHERE kind = 'alert_closed' ORDER BY job_id")
+    ]
+    assert still == [2, 1, None]
+
+
+def test_a_flood_seen_at_once_tells_of_its_top_step_only(store):
+    store.series("hydro:7:discharge", "arso_live", "discharge", raw={"high_water": [100.0, 200.0, 300.0]})
+    store.put("hydro:7:discharge", [(0, 50), (30, 350)])
+    store.run(31)
+    assert [a["rule"] for a in store.alerts()] == ["high_water_1", "high_water_2", "high_water_3"]
+    top = store.conn.execute(
+        "SELECT alert_id FROM alert a JOIN rule r USING (rule_id) WHERE r.code = 'high_water_3'"
+    ).fetchone()[0]
+    assert store.told() == [("alert_opened", top)]
+
+
+def test_a_flat_lined_sensor_above_a_threshold_is_a_data_alert_and_no_hazard(store):
+    store.series("rad:1", "radioaktivnost", "dose_rate")
+    store.put("rad:1", [(0, 90), (30, 95)] + [(60 + 30 * i, 600) for i in range(14)])  # stuck for 6.5 h
+    store.run(60 + 30 * 13 + 1)
+    (a,) = store.alerts("a.state <> 'closed'")
+    assert (a["rule"], a["class"]) == ("flatline", "data") and a["evidence"]["suppresses"] == [
+        "dose_rate_alarm",
+        "dose_rate_warning",
+    ]
+    assert not store.alerts("a.class = 'hazard'") and store.told() == [("alert_opened", 1)]
+
+
+def test_a_hazard_alert_raised_by_a_stuck_sensor_ends_when_the_sensor_is_found_out(store):
+    store.series("rad:1", "radioaktivnost", "dose_rate")
+    store.put("rad:1", [(-60, 300), (-30, 310), (0, 600)])
+    store.run(1)
+    assert [(a["rule"], a["state"]) for a in store.alerts()] == [
+        ("dose_rate_warning", "open"),
+        ("dose_rate_alarm", "open"),
+    ]
+    for i in range(1, 14):
+        store.put("rad:1", [(30 * i, 600)])
+        store.run(30 * i + 1)
+    by = {a["rule"]: a for a in store.alerts()}
+    assert by["flatline"]["state"] == "open" and by["flatline"]["evidence"]["run_start"] == T0.isoformat()
+    # the alarm began with the stuck value: it ends. The warning is older: it waits for values it can trust
+    assert (
+        by["dose_rate_alarm"]["state"] == "closed"
+        and by["dose_rate_alarm"]["evidence"]["closed_reason"] == "suspect data"
+    )
+    assert by["dose_rate_warning"]["state"] == "open" and "stale_since" in by["dose_rate_warning"]["evidence"]
+    store.put("rad:1", [(30 * 14, 95)])  # it moves again
+    store.run(30 * 14 + 1)
+    by = {a["rule"]: a for a in store.alerts()}
+    assert by["flatline"]["state"] == "closed" and by["dose_rate_warning"]["state"] == "open"
+    store.put("rad:1", [(30 * 15, 96)])
+    store.run(30 * 15 + 1)
+    assert {a["rule"]: a["state"] for a in store.alerts()}["dose_rate_warning"] == "closed"
+
+
+def test_an_implausible_or_masked_value_is_a_data_alert_at_most(store):
+    store.series("rad:1", "radioaktivnost", "dose_rate")
+    store.series("rad:2", "radioaktivnost", "dose_rate")
+    store.put("rad:1", [(0, 90), (30, 99999)])  # outside 0 to 2000
+    store.put("rad:2", [(0, 90)])
+    store.put("rad:2", [(30, 700)], flag=4)  # the provider says: invalid
+    store.run(31)
+    (a,) = store.alerts()
+    assert (a["rule"], a["class"], a["subject"]) == ("range", "data", f"series:{store.ids['rad:1']}")
+    assert a["evidence"]["suppresses"] == ["dose_rate_alarm", "dose_rate_warning"]
+    store.put("rad:1", [(60, 95)])
+    store.run(61)
+    assert [a["state"] for a in store.alerts()] == ["closed"]
+
+
+def test_only_official_series_raise_hazard_alerts(store):
+    store.series(
+        "citizen:1",
+        "sensor_community",
+        "pm2_5",
+        official=False,
+        period=dt.timedelta(hours=1),
+        statistic="mean",
+        label="period_start",
+    )
+    store.put("citizen:1", [(60 * i, 500) for i in range(-80, 1)])
+    store.run(1)
+    assert store.alerts() == []
+
+
+def test_two_evaluators_make_one_alert_and_tell_once(store):
+    for i in range(20):
+        store.series(f"rad:{i}", "radioaktivnost", "dose_rate")
+        store.put(f"rad:{i}", [(0, 90), (30, 600)])
+    conns = [store.schema.connect(autocommit=True) for _ in range(3)]
+    errors = []
+
+    def work(conn):
+        try:
+            store.run(31, conn=conn)
+        except Exception as exc:  # the test fails below with what it was
+            errors.append(exc)
+
+    threads = [threading.Thread(target=work, args=(c,)) for c in conns]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    for c in conns:
+        c.close()
+    assert not errors
+    got = store.alerts()
+    assert len(got) == 40 and len({(a["rule"], a["subject"]) for a in got}) == 40
+    assert len(store.told()) == 20 and {k for k, _ in store.told()} == {"alert_opened"}  # of the top step each
+
+
+def test_silence_of_a_series_and_of_a_whole_source(store):
+    for i in range(12):
+        store.series(f"t:{i}", "arso_live", "air_temperature", period=dt.timedelta(minutes=30))
+        store.put(f"t:{i}", [(0, 5.0)])
+    store.run(60)
+    assert store.alerts() == []
+    store.put("t:0", [(30 * i, 5.0 + i) for i in range(1, 30)])  # one goes on; the others fall silent, 6 h count
+    for i in range(1, 12):
+        store.put(f"t:{i}", [(30, 5.5)] if i < 3 else [(30 * k, 5.0 + k) for k in range(1, 30)])
+    store.run(30 * 29)  # t:1 and t:2 silent since minute 30
+    got = store.alerts()
+    assert [(a["rule"], a["class"], a["opened_at"]) for a in got] == [("stale", "data", T0 + 390 * MIN)] * 2
+    assert got[0]["title"] == "Station t:1: Air temperature: no new values"
+    # ten more of the twelve fall silent together: that is the source, not the sensors
+    store.put("t:0", [(30 * 60, 1.0)])
+    store.put("t:1", [(30 * 60, 1.0)])
+    stats = store.run(30 * 60 + 1)
+    got = {a["subject"]: a for a in store.alerts("a.state <> 'closed'")}
+    assert set(got) == {"source:arso_live", f"series:{store.ids['t:2']}"} and stats.n["stale_under_source"] == 9
+    assert got["source:arso_live"]["title"] == "arso_live: 10 of 12 series without new values"
+    assert [a["state"] for a in store.alerts(f"a.subject = 'series:{store.ids['t:1']}'")] == [
+        "closed"
+    ]  # its value came
+    for i in range(12):
+        store.put(f"t:{i}", [(30 * 61, 2.0)])
+    store.run(30 * 61 + 1)
+    assert store.alerts("a.state <> 'closed'") == []
+
+
+def test_check_keeps_nothing(store, monkeypatch, capsys):
+    from soca_fm import config
+    from soca_fm.rules import cli
+
+    store.series("rad:1", "radioaktivnost", "dose_rate")
+    store.put("rad:1", [(0, 90), (30, 300)])
+    store.conn.execute("DELETE FROM rule")
+    url = store.schema.url
+    monkeypatch.setenv(
+        "SOCA_FM_DATABASE_URL", f"{url}{'&' if '?' in url else '?'}options=-csearch_path%3D{store.schema.name},public"
+    )
+    config.reload()
+    try:
+        assert cli.main(["check", "--now", (T0 + 31 * MIN).isoformat()]) == 0
+    finally:
+        monkeypatch.undo()
+        config.reload()
+    out = capsys.readouterr().out
+    assert '"opened": 1' in out and "Dose rate above the warning level" in out
+    assert store.conn.execute(
+        "SELECT (SELECT count(*) FROM rule), (SELECT count(*) FROM alert), (SELECT count(*) FROM job)"
+    ).fetchone() == (0, 0, 0)
+
+
+def test_worth_a_look_spares_the_transaction(store):
+    s = Samples(fresh_for=6 * H)
+    assert not alerts.worth_a_look(None, s, NOW)
+    s.add(NOW, 300.0, True, False)
+    assert alerts.worth_a_look(None, s, NOW)

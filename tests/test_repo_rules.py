@@ -88,13 +88,13 @@ def test_ingest_module_is_complete(name):
 def test_settings_do_not_print_secrets(monkeypatch):
     from soca_fm import config
 
-    monkeypatch.setenv("SOCA_FM_OPS_TOKEN", "s3cret-token")
+    monkeypatch.setenv("SOCA_FM_DATABASE_URL", "postgresql://u:s3cret-token@h/d")
     monkeypatch.setenv("SOCA_FM_ALERT_TO", "someone@example.org")
     monkeypatch.setenv("SOCA_FM_ATENA_HOST", "")
     try:
         s = config.reload()
-        assert s.ops_token == "s3cret-token" and s.peer_host == ""  # set but empty counts as set
-        assert "s3cret" not in repr(s) and "example.org" not in repr(s) and "ops_token" in repr(s)
+        assert "s3cret-token" in s.database_url and s.peer_host == ""  # set but empty counts as set
+        assert "s3cret" not in repr(s) and "example.org" not in repr(s) and "site_url" in repr(s)
     finally:
         monkeypatch.undo()
         config.reload()

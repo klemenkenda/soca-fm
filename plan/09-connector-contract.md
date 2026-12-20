@@ -133,12 +133,12 @@ Every connector declares what it is and how it runs in one form, uses the same h
 ## D. Migrating the other connectors (checklist per module)
 
 - [x] `SPEC` with products; `run(product, opts)`; old flags aliased. (All 42; `tests/test_contract.py` checks each and every command the scheduler starts.)
-- [ ] Chunking through `chunks.plan_*` and `todo`; delete the module's own open-chunk logic and its `progress()` (the dashboard and scheduler use `plan()`).
+- [x] Chunking through `chunks.plan_*` and `todo`; delete the module's own open-chunk logic and its `progress()` (the dashboard and scheduler use `plan()`). (Two accepted exceptions keep their own loop: `arso_meteo`, `atena`; cases 1 and 2 below.)
 - [x] Time conversion through `timeutil`, with the DST choice stated. (No other conversion is left in `ingest/`; the choices that differ from the default are the table in D-029.)
-- [ ] Retries through `http.fetch`; delete the local loop.
-- [ ] Metadata through `SeriesMeta`; units and period filled; coordinates numeric.
+- [ ] Retries through `http.fetch`; delete the local loop. (Open only for `arso_meteo`, case 3 below; `gee` and `cdse_stats` are accepted exceptions.)
+- [x] Metadata through `SeriesMeta`; units and period filled; coordinates numeric. (`static_layers` has no series: case 6 below.)
 - [x] No swallowed exceptions; failed chunks are logged as errors and the run exits non-zero if any chunk failed and nothing was written. (Second pass: through `run_chunks` wherever it runs; `arso_meteo`, `arso_potresi`, `atena` read one by one.)
-- [ ] Empty answers for closed chunks are marked empty (today `cdse_stats`, `open_meteo`, `sistat`, `eurostat` ask again every run).
+- [x] Empty answers for closed chunks are marked empty (today `cdse_stats`, `open_meteo`, `sistat`, `eurostat` ask again every run). (Second pass; `ecmwf_opendata` after 7 days, case 8 below.)
 
 **Second pass, 2026-12-20 (evening).** The connectors the first audit named were gone through one by one.
 
@@ -156,18 +156,18 @@ Changed in the second pass:
 
 Read and found to hold, nothing changed: `arso_potresi` (declared `chunked=False`: one table rebuilt at every run; a failed request ends the run with an error), `arso_meteo` and `atena` (errors are logged and counted, a run in which everything failed ends non-zero, empty closed chunks are marked, metadata goes through `SeriesMeta`).
 
-Left as cases for the owner, one by one:
+The eight cases that were left, as the owner decided them on 2026-12-20 (the suggestions as a whole):
 
-| # | Box | Connector | What differs | Suggestion |
+| # | Box | Connector | What differs | Decision |
 |---|---|---|---|---|
-| 1 | Chunking | `arso_meteo` | one request covers several years of a station (a block of chunks), under the ARSO gate; it plans with `Chunk` and `todo` but has its own loop | accept: `run_chunks` fetches one chunk at a time, and more requests to ARSO is what the rules forbid |
-| 2 | Chunking | `atena` | an import, not a download: one extract fills many chunks and chunks overlap at their edges | accept: it runs once per archive and is done |
-| 3 | Retries | `arso_meteo` | three attempts per block in its own loop | change after its archive download has finished, tested against the listing first |
-| 4 | Retries | `gee` | the Earth Engine client raises its own errors; `http.fetch` does not apply | accept |
-| 5 | Retries | `cdse_stats` | one retry with a new token after 401 | accept |
-| 6 | Metadata | `static_layers` | files of other formats (borders, elevation), no series | accept: there is nothing to describe |
-| 7 | Metadata | `traffic` (product `nap`) | the counters' poller writes no series records at all | add them (position, road, lane are in the feed); needs one restart of `traffic_nap` per machine |
-| 8 | Empty marked | `ecmwf_opendata` | a run that is not in the bucket is not marked, because it may still come; but the plan starts in 2023 and the bucket keeps a few days, so every run asks the listing for each old missing run again | mark a run empty once it is older than the bucket keeps |
+| 1 | Chunking | `arso_meteo` | one request covers several years of a station (a block of chunks), under the ARSO gate; it plans with `Chunk` and `todo` but has its own loop | **accepted**: `run_chunks` fetches one chunk at a time, and more requests to ARSO is what the rules forbid |
+| 2 | Chunking | `atena` | an import, not a download: one extract fills many chunks and chunks overlap at their edges | **accepted**: it runs once per archive |
+| 3 | Retries | `arso_meteo` | three attempts per block in its own loop | **open**: to change after its archive download has finished, tested against the listing first |
+| 4 | Retries | `gee` | the Earth Engine client raises its own errors; `http.fetch` does not apply | **accepted** |
+| 5 | Retries | `cdse_stats` | one retry with a new token after 401 | **accepted** |
+| 6 | Metadata | `static_layers` | files of other formats (borders, elevation), no series | **accepted**: there is nothing to describe |
+| 7 | Metadata | `traffic` (product `nap`) | the counters' poller wrote no series records | **done**: each poll describes the counters from the feed (station, road, lane, direction, speed limit; position converted from EPSG:3912). Takes effect at the next restart of `traffic_nap` on each machine |
+| 8 | Empty marked | `ecmwf_opendata` | a run that is not in the bucket was never marked, so every run asked the listing for each old missing run since 2023 | **done**: a run still missing after 7 days is marked empty; a newer one is asked again |
 
 - [x] Contract test passes; module's existing tests pass unchanged. (Tests were changed only where they called a function the migration removed, such as `nap.compact`; what they assert is the same.)
 
