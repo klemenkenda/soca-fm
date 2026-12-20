@@ -92,6 +92,7 @@ Levels: `info`, `warning`, `alarm`. The words "critical", "limit" and "alert_sou
 - [ ] A flat-lined sensor above a threshold raises a `data` alert and no `hazard` alert.
 - [ ] CAP files validate; the test-status flag is on.
 - [ ] No page computes a threshold verdict any more (`grep` for `evaluate(` outside `rules/`).
+- [ ] `GET /api/v1/alerts?state=open` answers in under 50 ms on sentinel from localhost, warm and cold alike (`scripts/api_latency.py`, which gets this fifth question when the endpoint exists). *Moved here from plan 08, which could not measure an endpoint this plan builds (D-050).*
 
 ## Pitfalls
 

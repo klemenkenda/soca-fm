@@ -744,6 +744,15 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 
 **Not decided here.** Police accidents and road events get no `entity_id` yet: an accident belongs to a municipality and to a road segment, and `event` has one column. With the outlines in, the municipality of any event with a place is a spatial join.
 
+## D-050: Plan 08's checks are closed on brief runs; the alerts budget goes to plan 11 (2026-12-20)
+
+**Context.** Plan 08's latency check named five budgets; the fifth, `alerts?state=open` under 50 ms, is for an endpoint that plan 11 builds. The other checks asked for a run during a poll and for the access rules on sentinel.
+
+**Decision** (the owner's rule: what a plan cannot measure and a later plan can moves to the later plan).
+
+- The alerts budget is an acceptance check of plan 11. `scripts/api_latency.py` gets the fifth question there.
+- The four other budgets, the run across a poll and the access check were measured on sentinel on 2026-12-20 and are ticked with their numbers in plan 08. They are brief runs (three requests per question; six minutes across a poll), as the owner decided for all plans; a day of measuring is a candidate of plan 20.
+- Limits said beside the ticks, not hidden by them: the access check on sentinel was made as nobody, since no logged-in account without a grant exists there yet (the tests cover that case); `sunseed` has no values loaded; the API runs as one worker.
 ## D-049: Anomaly detection is a plan of its own (21), tied to the rules engine as forecasting is (2026-12-20, draft)
 
 **Context.** Anomaly detection existed only as an optional last part of plan 13 (`off_forecast`: a value outside the forecast's interval) and as one row in plan 19. The data-quality kinds of plan 11 (`stale`, `range`, `flatline`, `spike`, `gap`, `neighbour`) need no idea of what is usual, so a drifting sensor, or a quiet motorway on a working morning, passes all of them. The owner asked for a plan, linked to plan 11 the way forecasting is.

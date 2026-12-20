@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 08's acceptance checks measured on sentinel (documentation only)
+
+- Latency within every budget, also across a poll of `nap`; nobody sees an internal series. Numbers in `plan/08-api.md`; all five checks ticked.
+- The budget for `alerts?state=open` is now a check of plan 11, which builds that endpoint (D-050).
+- On sentinel only reading: HTTP requests to the API and two read-only questions to the database.
 ## 2026-12-20: Plan 21 written: anomaly detection (documentation only)
 
 Nothing was changed on the machines and no code was written.
