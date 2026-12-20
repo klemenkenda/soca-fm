@@ -1,0 +1,274 @@
+// The map page's map: background tiles, a veil over everything outside Slovenia, the places as
+// dots in their field's colour, and event layers as grids, each in its own colour. Leaflet is
+// driven from here; React only hands it the data.
+import 'leaflet/dist/leaflet.css';
+
+import L from 'leaflet';
+import { useEffect, useRef } from 'react';
+
+import type { MapBase } from '../../api/queries';
+import css from './map.module.css';
+
+export const BASEMAPS = {
+  muted: {
+    url: (dark: boolean) =>
+      `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${dark ? 'Dark' : 'Light'}_Gray_Base/MapServer/tile/{z}/{y}/{x}`,
+    attribution: 'Tiles &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
+    maxZoom: 16,
+  },
+  terrain: {
+    url: () => 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+    attribution: 'Tiles &copy; Esri, HERE, Garmin, FAO, NOAA, USGS, &copy; OpenStreetMap contributors',
+    maxZoom: 18,
+  },
+  imagery: {
+    url: () => 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    attribution: 'Tiles &copy; Esri, Maxar, Earthstar Geographics',
+    maxZoom: 18,
+  },
+  osm: {
+    url: () => 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    maxZoom: 19,
+  },
+} as const;
+export type Basemap = keyof typeof BASEMAPS;
+
+export interface Dot {
+  id: number;
+  lon: number;
+  lat: number;
+  colour: string;
+  /** lines of the hover, the first in bold; plain text, never HTML */
+  tip: string[];
+}
+
+export interface HeatCell {
+  lon: number;
+  lat: number;
+  colour: string;
+  /** 0 to 1 */
+  strength: number;
+  tip: string[];
+}
+
+const SI = L.latLngBounds([45.42, 13.37], [46.88, 16.61]);
+const WORLD: L.LatLngExpression[] = [
+  [89, -179],
+  [89, 179],
+  [-89, 179],
+  [-89, -179],
+];
+
+/** A hover from lines of text: names come from data, so they go in as text, never as HTML. */
+function tipOf(lines: string[]): HTMLElement {
+  const el = document.createElement('div');
+  lines.forEach((line, i) => {
+    const row = document.createElement(i === 0 ? 'b' : 'div');
+    row.textContent = line;
+    el.appendChild(row);
+  });
+  return el;
+}
+
+/** A CSS colour token as the browser resolves it: Leaflet's canvas needs real colours. */
+function resolve(colour: string, el: Element): string {
+  const m = /^var\((--[\w-]+)\)$/.exec(colour);
+  return m ? getComputedStyle(el).getPropertyValue(m[1]!).trim() || '#888' : colour;
+}
+
+function rings(geometry: { [key: string]: unknown } | null | undefined): L.LatLngExpression[][] {
+  if (!geometry) return [];
+  const polys =
+    geometry.type === 'Polygon'
+      ? [geometry.coordinates as number[][][]]
+      : geometry.type === 'MultiPolygon'
+        ? (geometry.coordinates as number[][][][])
+        : [];
+  return polys.map((p) => p[0]!.map(([x, y]) => [y!, x!] as L.LatLngTuple));
+}
+
+interface Props {
+  base: MapBase | undefined;
+  dots: Dot[];
+  cells: HeatCell[];
+  cellDeg: number;
+  selected: number | null;
+  basemap: Basemap;
+  dark: boolean;
+  onPick: (id: number) => void;
+  label: string;
+}
+
+export function LeafletMap({ base, dots, cells, cellDeg, selected, basemap, dark, onPick, label }: Props) {
+  const box = useRef<HTMLDivElement>(null);
+  const map = useRef<L.Map | null>(null);
+  const tiles = useRef<L.TileLayer | null>(null);
+  const veil = useRef<L.LayerGroup | null>(null);
+  const dotLayer = useRef<L.LayerGroup | null>(null);
+  const heatLayer = useRef<L.LayerGroup | null>(null);
+  const pick = useRef(onPick);
+  useEffect(() => {
+    pick.current = onPick;
+  }, [onPick]);
+
+  // the map itself, once
+  useEffect(() => {
+    if (!box.current) return;
+    const m = L.map(box.current, {
+      zoomSnap: 0.25,
+      preferCanvas: true,
+      maxBounds: SI.pad(0.6),
+      attributionControl: true,
+    });
+    m.attributionControl.setPrefix(false);
+    // a map without size (hidden, or in tests) cannot fit anything: it starts on the centre instead
+    if (box.current.clientWidth > 0) m.fitBounds(SI, { padding: [12, 12] });
+    else m.setView(SI.getCenter(), 8);
+    m.setMinZoom(m.getZoom() - 1); // one level beyond the whole country
+    m.createPane('veil').style.zIndex = '350'; // above the tiles, below the data
+    veil.current = L.layerGroup().addTo(m);
+    heatLayer.current = L.layerGroup().addTo(m);
+    dotLayer.current = L.layerGroup().addTo(m);
+    map.current = m;
+    // while nobody has zoomed or panned, a change of size (the side panel opening) fits the country again
+    let fitted = true;
+    m.on('zoomstart movestart', (e) => {
+      if ((e as L.LeafletEvent & { hard?: boolean }).hard !== true && userMoving) fitted = false;
+    });
+    let userMoving = false;
+    const el = box.current;
+    const mark = () => (userMoving = true);
+    const unmark = () => (userMoving = false);
+    el.addEventListener('pointerdown', mark);
+    el.addEventListener('wheel', mark, { passive: true });
+    el.addEventListener('keydown', mark);
+    m.on('moveend zoomend', unmark);
+    const seen =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            m.invalidateSize({ pan: false });
+            if (fitted && el.clientWidth > 0) {
+              m.setMinZoom(0);
+              m.fitBounds(SI, { padding: [12, 12], animate: false });
+              m.setMinZoom(m.getZoom() - 1);
+            }
+          });
+    seen?.observe(box.current);
+    return () => {
+      el.removeEventListener('pointerdown', mark);
+      el.removeEventListener('wheel', mark);
+      el.removeEventListener('keydown', mark);
+      seen?.disconnect();
+      m.remove();
+      map.current = null;
+    };
+  }, []);
+
+  // background tiles
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    tiles.current?.remove();
+    const b = BASEMAPS[basemap];
+    tiles.current = L.tileLayer(b.url(dark), {
+      attribution: b.attribution,
+      maxZoom: b.maxZoom,
+      // OpenStreetMap refuses tiles without a Referer; this site sends none elsewhere, so the tiles alone carry the origin
+      referrerPolicy: 'strict-origin-when-cross-origin',
+    } as L.TileLayerOptions).addTo(m);
+  }, [basemap, dark]);
+
+  // the veil outside the country, as in the old app: rounded bands from 10 to 70 km out, each adding
+  // a little, so the country stands out and the neighbours fade away (1 - (1 - a)^n after n bands)
+  useEffect(() => {
+    const group = veil.current;
+    if (!group || !box.current) return;
+    group.clearLayers();
+    const country = rings(base?.country);
+    const bands = base?.bands ?? [];
+    if (country.length === 0) return;
+    const renderer = L.svg({ pane: 'veil' });
+    const fill = dark ? '#0c141b' : '#ffffff';
+    const target = dark ? 0.8 : 0.9;
+    const layers = bands.length ? bands.map((b) => rings(b.geometry)) : [country];
+    const alpha = 1 - (1 - target) ** (1 / layers.length);
+    for (const hole of layers)
+      L.polygon([WORLD, ...hole], {
+        renderer,
+        pane: 'veil',
+        stroke: false,
+        fillColor: fill,
+        fillOpacity: alpha,
+        interactive: false,
+      }).addTo(group);
+    L.polygon(country, {
+      renderer,
+      pane: 'veil',
+      fill: false,
+      color: resolve('var(--map-edge)', box.current),
+      weight: 1.2,
+      opacity: 0.7,
+      interactive: false,
+    }).addTo(group);
+  }, [base, dark]);
+
+  // event grids
+  useEffect(() => {
+    const group = heatLayer.current;
+    if (!group || !box.current) return;
+    group.clearLayers();
+    for (const c of cells) {
+      L.rectangle(
+        [
+          [c.lat, c.lon],
+          [c.lat + cellDeg, c.lon + cellDeg],
+        ],
+        {
+          stroke: false,
+          fillColor: resolve(c.colour, box.current),
+          fillOpacity: 0.18 + 0.62 * c.strength,
+        },
+      )
+        .bindTooltip(tipOf(c.tip), { sticky: true, className: css.leafTip })
+        .addTo(group);
+    }
+  }, [cells, cellDeg]);
+
+  // the places
+  useEffect(() => {
+    const group = dotLayer.current;
+    if (!group || !box.current) return;
+    group.clearLayers();
+    const ring = dark ? '#131e27' : '#ffffff';
+    const sel = dots.find((d) => d.id === selected);
+    for (const d of dots) {
+      if (d.id === selected) continue;
+      L.circleMarker([d.lat, d.lon], {
+        radius: 5,
+        color: ring,
+        weight: 1.5,
+        fillColor: resolve(d.colour, box.current),
+        fillOpacity: 1,
+      })
+        .bindTooltip(tipOf(d.tip), { direction: 'top', offset: [0, -6], className: css.leafTip })
+        .on('click', () => pick.current(d.id))
+        .addTo(group);
+    }
+    if (sel)
+      L.circleMarker([sel.lat, sel.lon], {
+        radius: 9,
+        color: resolve('var(--fg)', box.current),
+        weight: 2.5,
+        fillColor: resolve(sel.colour, box.current),
+        fillOpacity: 1,
+      })
+        .bindTooltip(tipOf(sel.tip), { direction: 'top', offset: [0, -10], className: css.leafTip })
+        .addTo(group);
+    const m = map.current;
+    if (sel && m && !m.getBounds().pad(-0.1).contains([sel.lat, sel.lon])) m.panTo([sel.lat, sel.lon]);
+  }, [dots, selected, dark]);
+
+  return <div ref={box} className={css.leaflet} role="region" aria-label={label} />;
+}

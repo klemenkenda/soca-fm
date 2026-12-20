@@ -1056,6 +1056,37 @@
         "title": "Event",
         "type": "object"
       },
+      "EventCell": {
+        "additionalProperties": false,
+        "properties": {
+          "lat": {
+            "description": "South edge of the cell.",
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "description": "West edge of the cell.",
+            "title": "Lon",
+            "type": "number"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "lon",
+          "lat",
+          "n"
+        ],
+        "title": "EventCell",
+        "type": "object"
+      },
       "EventDetail": {
         "additionalProperties": false,
         "properties": {
@@ -1224,6 +1255,32 @@
         "title": "EventDetail",
         "type": "object"
       },
+      "EventHour": {
+        "additionalProperties": false,
+        "properties": {
+          "hour": {
+            "description": "The start of the hour, UTC.",
+            "format": "date-time",
+            "title": "Hour",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "hour",
+          "n"
+        ],
+        "title": "EventHour",
+        "type": "object"
+      },
       "EventPage": {
         "additionalProperties": false,
         "properties": {
@@ -1258,6 +1315,57 @@
           "items"
         ],
         "title": "EventPage",
+        "type": "object"
+      },
+      "EventSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "by_hour": {
+            "items": {
+              "$ref": "#/components/schemas/EventHour"
+            },
+            "title": "By Hour",
+            "type": "array"
+          },
+          "cell_deg": {
+            "description": "Size of a cell in degrees, both ways.",
+            "title": "Cell Deg",
+            "type": "number"
+          },
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/EventCell"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "cell_deg",
+          "by_hour",
+          "cells"
+        ],
+        "title": "EventSummary",
         "type": "object"
       },
       "EventType": {
@@ -2144,6 +2252,224 @@
           "top"
         ],
         "title": "MachineSample",
+        "type": "object"
+      },
+      "MapBand": {
+        "additionalProperties": false,
+        "properties": {
+          "geometry": {
+            "additionalProperties": true,
+            "title": "Geometry",
+            "type": "object"
+          },
+          "km": {
+            "title": "Km",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "km",
+          "geometry"
+        ],
+        "title": "MapBand",
+        "type": "object"
+      },
+      "MapBase": {
+        "additionalProperties": false,
+        "properties": {
+          "bands": {
+            "default": [],
+            "description": "Rounded buffers around the country, for a veil that fades outward.",
+            "items": {
+              "$ref": "#/components/schemas/MapBand"
+            },
+            "title": "Bands",
+            "type": "array"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The outline of the country, GeoJSON, simplified.",
+            "title": "Country"
+          },
+          "municipalities": {
+            "items": {
+              "$ref": "#/components/schemas/MapShape"
+            },
+            "title": "Municipalities",
+            "type": "array"
+          },
+          "rivers": {
+            "description": "Watercourses longer than 40 km.",
+            "items": {
+              "$ref": "#/components/schemas/MapShape"
+            },
+            "title": "Rivers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "municipalities",
+          "rivers"
+        ],
+        "title": "MapBase",
+        "type": "object"
+      },
+      "MapGroup": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "description": "measured, forecast, model, satellite, statistic, derived or metadata.",
+            "title": "Kind",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "source",
+          "n"
+        ],
+        "title": "MapGroup",
+        "type": "object"
+      },
+      "MapShape": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "geometry": {
+            "additionalProperties": true,
+            "description": "GeoJSON geometry, simplified.",
+            "title": "Geometry",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "geometry"
+        ],
+        "title": "MapShape",
+        "type": "object"
+      },
+      "MapSite": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/MapGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "last_ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest end of its series (forecasts at most 3 h ahead).",
+            "title": "Last Ts"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "n_series": {
+            "title": "N Series",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "type",
+          "n_series",
+          "groups"
+        ],
+        "title": "MapSite",
+        "type": "object"
+      },
+      "MapSites": {
+        "additionalProperties": false,
+        "properties": {
+          "sites": {
+            "description": "Places with a position.",
+            "items": {
+              "$ref": "#/components/schemas/MapSite"
+            },
+            "title": "Sites",
+            "type": "array"
+          },
+          "unplaced": {
+            "description": "Places without one, road stretches left out.",
+            "items": {
+              "$ref": "#/components/schemas/MapSite"
+            },
+            "title": "Unplaced",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sites",
+          "unplaced"
+        ],
+        "title": "MapSites",
         "type": "object"
       },
       "Me": {
@@ -7971,6 +8297,74 @@
         ]
       }
     },
+    "/api/v1/events/summary": {
+      "get": {
+        "description": "Counts of the events that began in the last ``days`` days, per type and hour and per type and\ncell of a grid: what a heatmap of activity needs, without the events themselves.",
+        "operationId": "event_summary_api_v1_events_summary_get",
+        "parameters": [
+          {
+            "description": "The days up to now.",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The days up to now.",
+              "maximum": 31,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "How many events, by hour and by place",
+        "tags": [
+          "events"
+        ]
+      }
+    },
     "/api/v1/events/types": {
       "get": {
         "description": "Every type with the type it is a kind of and with what its severity means.",
@@ -8256,6 +8650,110 @@
         "summary": "The latest value of a quantity at every entity",
         "tags": [
           "data"
+        ]
+      }
+    },
+    "/api/v1/map/base": {
+      "get": {
+        "description": "Outlines for a map of Slovenia drawn without tiles: the country, the 212 municipalities and\nthe watercourses longer than 40 km, simplified to a few thousand points (about 300 m).",
+        "operationId": "map_base_api_v1_map_base_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapBase"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The country, its municipalities and larger rivers",
+        "tags": [
+          "map"
+        ]
+      }
+    },
+    "/api/v1/map/sites": {
+      "get": {
+        "description": "The places the caller may see series of, with their position and their series counted by\nkind and source: what the map's tree of layers and its markers need in one answer.",
+        "operationId": "map_sites_api_v1_map_sites_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapSites"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Every place with series, for the map",
+        "tags": [
+          "map"
         ]
       }
     },

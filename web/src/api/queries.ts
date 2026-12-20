@@ -191,14 +191,22 @@ export function useEventsNear(bbox: string | undefined) {
 
 // ---------------------------------------------------------------- operations (operators only)
 export function useOpsJobs() {
-  return useQuery({ queryKey: ['ops-jobs'], queryFn: () => unwrap(api.GET('/api/v1/ops/jobs')), refetchInterval: 30_000 });
+  return useQuery({
+    queryKey: ['ops-jobs'],
+    queryFn: () => unwrap(api.GET('/api/v1/ops/jobs')),
+    refetchInterval: 30_000,
+  });
 }
 
 export type OpsMachines = Schemas['OpsMachines'];
 export type OpsMachine = Schemas['OpsMachine'];
 
 export function useOpsMachines() {
-  return useQuery({ queryKey: ['ops-machines'], queryFn: () => unwrap(api.GET('/api/v1/ops/machines')), refetchInterval: 30_000 });
+  return useQuery({
+    queryKey: ['ops-machines'],
+    queryFn: () => unwrap(api.GET('/api/v1/ops/machines')),
+    refetchInterval: 30_000,
+  });
 }
 
 export function useOpsIngest() {
@@ -212,8 +220,74 @@ export function useOpsIngest() {
 export function useOpsLog(name: string | undefined) {
   return useQuery({
     queryKey: ['ops-log', name],
-    queryFn: () => unwrap(api.GET('/api/v1/ops/jobs/{name}/log', { params: { path: { name: name! }, query: { lines: 80 } } })),
+    queryFn: () =>
+      unwrap(api.GET('/api/v1/ops/jobs/{name}/log', { params: { path: { name: name! }, query: { lines: 80 } } })),
     enabled: !!name,
     refetchInterval: 15_000,
   });
+}
+
+// ---------------------------------------------------------------- the overview
+export type MapBase = Schemas['MapBase'];
+export type LatestItem = Schemas['LatestItem'];
+export type EventSummary = Schemas['EventSummary'];
+export type EventItem = Schemas['Event'];
+
+/** Outlines of the country, its municipalities and its larger rivers: they hardly ever change. */
+export function useMapBase() {
+  return useQuery({
+    queryKey: ['map-base'],
+    queryFn: () => unwrap(api.GET('/api/v1/map/base')),
+    staleTime: Infinity,
+    gcTime: Infinity,
+  });
+}
+
+/** The newest value of a quantity at every place that measures it. */
+export function useLatest(quantity: string | undefined) {
+  return useQuery({
+    queryKey: ['latest', quantity],
+    queryFn: () => unwrap(api.GET('/api/v1/latest', { params: { query: { quantity: quantity! } } })),
+    enabled: !!quantity,
+    refetchInterval: 120_000,
+    placeholderData: (before, query) => (query?.queryKey[1] === quantity ? before : undefined),
+  });
+}
+
+/** Counts of events by type and hour and by type and grid cell, over the last days. */
+export function useEventSummary(days: number) {
+  return useQuery({
+    queryKey: ['event-summary', days],
+    queryFn: () => unwrap(api.GET('/api/v1/events/summary', { params: { query: { days } } })),
+    refetchInterval: 300_000,
+  });
+}
+
+/** The vocabulary of event types in the reader's language, by code. */
+export function useEventTypes(lang: string) {
+  return useQuery({
+    queryKey: ['event-types', lang],
+    queryFn: () =>
+      unwrap(api.GET('/api/v1/events/types', { params: { query: { lang: lang === 'sl' ? 'sl' : 'en' } } })),
+    staleTime: 3_600_000,
+    select: (page) => new Map(page.items.map((type) => [type.code, type])),
+  });
+}
+
+/** The newest events since a time. */
+export function useRecentEvents(start: string) {
+  return useQuery({
+    queryKey: ['events-recent', start],
+    queryFn: () =>
+      unwrap(api.GET('/api/v1/events', { params: { query: { start, limit: 200 } } })) as Promise<Schemas['EventPage']>,
+    refetchInterval: 120_000,
+  });
+}
+
+export type MapSites = Schemas['MapSites'];
+export type MapSite = Schemas['MapSite'];
+
+/** Every place with series the caller may see, for the map page. */
+export function useMapSites() {
+  return useQuery({ queryKey: ['map-sites'], queryFn: () => unwrap(api.GET('/api/v1/map/sites')), staleTime: 300_000 });
 }

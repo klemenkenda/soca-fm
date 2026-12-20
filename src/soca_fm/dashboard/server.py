@@ -69,7 +69,9 @@ def _static_body(f: Path, st, ctype: str, accepts_gzip: bool) -> tuple[bytes, bo
 
 
 APP_DIST = Path(__file__).resolve().parents[3] / "web" / "dist"
-APP_POLICY = ("default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+# the map page's background tiles come from Esri and OpenStreetMap; nothing else is loaded from elsewhere
+TILE_HOSTS = "https://server.arcgisonline.com https://tile.openstreetmap.org"
+APP_POLICY = (f"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {TILE_HOSTS}; "
               "frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
 
 

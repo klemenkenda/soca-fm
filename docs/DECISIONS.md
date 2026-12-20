@@ -986,3 +986,17 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 - **The notifier runs as a job now; the engine stays `--quiet`.** Without jobs on the queue and without subscriptions the worker sends nothing. Telling begins when `--quiet` is taken from the job `rules` and somebody has subscribed: a decision of the team, not of a deployment.
 
 **Consequences.** The acknowledgement is a command now and becomes `POST /alerts/{id}/ack` with part E. Notifications outside the team need `SOCA_FM_RULES_OUTBOUND=1`, after the alerts have been watched by the team for a while.
+
+## D-062: The overview and the map: drawn by the browser from three small answers; tiles from Esri and OpenStreetMap (2026-12-21)
+
+**Context.** The owner asked for an overview of what the twin knows now (sensors, heatmaps, events) and for the map page of the old site back: a tree of layers, search, "live only", a place's series and chart beside the map, heatmaps, and a fading veil outside Slovenia over OpenStreetMap.
+
+**Decision.**
+
+- **The overview is the first page.** Under the store's counts, a map of Slovenia drawn as SVG from outlines (no tiles), with one layer at a time: stations by their newest value (only those measured in the last day; classes by quantiles in one hue, temperatures in seven classes around 0 °C, cold to warm with a grey middle), or the last day's events per cell of a 0.05° grid. Beside it the last 24 hours by kind of event and the latest events (lightning counted, not listed); below, a week of events by hour as a heatmap. Every colour has a legend, a hover tells the number, and the stations can be shown as a table.
+- **The map page** keeps the old page's way of working: a tree of kind of data (measured, satellite, models and forecasts, statistics), field and source with checkboxes, saved in the browser; measured places only until someone chooses. A search, "live only" (a value in the last 48 hours), the places without a position listed below, event layers over 24 hours or 7 days each in its own colour of the categorical palette, and a place's series with a chart beside the map. Leaflet draws it and is fetched only with this page.
+- **Background maps:** OpenStreetMap by default, Esri's muted grey, terrain and imagery as choices; no keys. The site's policy now allows images from these two hosts and no others. OpenStreetMap's tiles alone carry the site's origin as Referer, as its rules ask.
+- **Three answers of the API:** `GET /map/base` (the country, municipalities, rivers over 40 km and nine rounded bands from 10 to 70 km outside the border, simplified; cached six hours), `GET /map/sites` (every place with series the caller may see, counted by kind and source; road stretches without a position left out) and `GET /events/summary` (counts by type and hour and by type and cell). All three follow the caller's access like every other answer.
+- **Large counts** read 1.1B, 902.9M, 34.2K (1,1 mrd., 902,9 mio., 34,2 tis.); the suffixes are fixed in the code, not left to the browser.
+
+**Consequences.** The rule alerts are not on the overview yet: the alert table holds none. A new event type with no parent of its own needs a place in the map's list of event layers to be offered there.

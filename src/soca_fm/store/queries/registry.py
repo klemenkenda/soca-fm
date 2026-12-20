@@ -286,6 +286,100 @@ def variables(
     )
 
 
+# ------------------------------------------------------------------ the base map
+VEIL_KM = (10, 13, 17, 22, 28, 35, 44, 55, 70)
+
+
+def map_base(conn: Conn, access: Access, *, tolerance: float = 0.003) -> dict[str, Any]:
+    """What the overview map draws beneath the data, simplified to a few thousand points: the
+    country's outline (the union of the municipalities), the municipalities and the larger rivers
+    (over 40 km). Geometries as GeoJSON text with five decimals (about a metre)."""
+    clause = access.clause("e.access_class")
+    country = _rows(
+        conn,
+        f"""
+        SELECT ST_AsGeoJSON(ST_SimplifyPreserveTopology(ST_Union(e.geom), %(tol)s), 5) AS geometry
+        FROM entity e WHERE e.type = 'municipality' AND {clause}
+        """,
+        {"tol": tolerance / 2},
+    )
+    municipalities = _rows(
+        conn,
+        f"""
+        SELECT e.entity_id, e.name, ST_AsGeoJSON(ST_SimplifyPreserveTopology(e.geom, %(tol)s), 5) AS geometry
+        FROM entity e WHERE e.type = 'municipality' AND {clause} ORDER BY e.entity_id
+        """,
+        {"tol": tolerance},
+    )
+    rivers = _rows(
+        conn,
+        f"""
+        SELECT e.entity_id, e.name, ST_AsGeoJSON(ST_Simplify(e.geom, %(tol)s), 5) AS geometry
+        FROM entity e WHERE e.type = 'watercourse' AND {clause} AND ST_Length(e.geom::geography) > 40000
+        ORDER BY e.entity_id
+        """,
+        {"tol": tolerance},
+    )
+    # rounded bands outside the border for the map's veil, which fades in with each band (as in the old app);
+    # buffered in metres in the Slovenian grid (D96/TM, EPSG:3794), from a simplified outline: 2.5 s, not 9
+    bands = _rows(
+        conn,
+        f"""
+        WITH c AS (
+            SELECT ST_Transform(ST_SimplifyPreserveTopology(ST_Union(e.geom), %(tol)s), 3794) AS g
+            FROM entity e WHERE e.type = 'municipality' AND {clause}
+        )
+        SELECT d.km, ST_AsGeoJSON(ST_SimplifyPreserveTopology(
+                   ST_Transform(ST_Buffer(c.g, d.km * 1000, 'quad_segs=12'), 4326), %(tol)s), 4) AS geometry
+        FROM c, unnest(%(km)s::int[]) AS d(km) WHERE c.g IS NOT NULL ORDER BY d.km
+        """,
+        {"tol": tolerance, "km": list(VEIL_KM)},
+    )
+    return {
+        "country": country[0]["geometry"] if country and country[0]["geometry"] else None,
+        "municipalities": municipalities,
+        "rivers": rivers,
+        "bands": bands,
+    }
+
+
+UNPLACED_SKIP = ("road_segment",)  # a hundred thousand road stretches named only by number: too many to list
+UNPLACED_MAX = 5000
+
+
+def map_sites(conn: Conn, access: Access) -> dict[str, list[Row]]:
+    """Every place with series the caller may see: where it is (a point on a polygon's surface) and
+    its series counted by kind and source, with the newest end of any of them. Places without a
+    position come apart, all but the road stretches, up to ``UNPLACED_MAX``."""
+    seen = f"{access.clause('e.access_class')} AND {access.clause('s.access_class', 's.source_id')}"
+    grouped = f"""
+        SELECT e.entity_id, s.kind, so.name AS source, count(*) AS n,
+               max(s.last_ts) FILTER (WHERE s.last_ts < now() + interval '3 hours') AS last_ts
+        FROM entity e JOIN series s ON s.entity_id = e.entity_id JOIN source so ON so.source_id = s.source_id
+        WHERE {seen} AND %(placed)s = (e.geom IS NOT NULL)
+          AND (e.geom IS NOT NULL OR NOT e.type = ANY(%(skip)s))
+        GROUP BY 1, 2, 3
+    """
+    query = f"""
+        WITH g AS ({grouped})
+        SELECT e.entity_id, e.name, e.type,
+               ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat,
+               sum(g.n)::int AS n_series, max(g.last_ts) AS last_ts,
+               json_agg(json_build_object('kind', g.kind, 'source', g.source, 'n', g.n) ORDER BY g.n DESC) AS groups
+        FROM g JOIN entity e ON e.entity_id = g.entity_id
+        CROSS JOIN LATERAL (
+            SELECT CASE WHEN e.geom IS NULL THEN NULL
+                        WHEN GeometryType(e.geom) = 'POINT' THEN e.geom ELSE ST_PointOnSurface(e.geom) END AS pt
+        ) p
+        GROUP BY e.entity_id, p.pt
+        ORDER BY e.entity_id
+        LIMIT %(limit)s
+    """
+    sites = _rows(conn, query, {"placed": True, "skip": list(UNPLACED_SKIP), "limit": 1_000_000})
+    unplaced = _rows(conn, query, {"placed": False, "skip": list(UNPLACED_SKIP), "limit": UNPLACED_MAX})
+    return {"sites": sites, "unplaced": unplaced}
+
+
 def series(
     conn: Conn,
     access: Access,
@@ -364,6 +458,8 @@ __all__ = [
     "entities",
     "entity",
     "like",
+    "map_base",
+    "map_sites",
     "quantities",
     "quantity_id",
     "related",

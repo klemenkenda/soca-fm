@@ -12,12 +12,105 @@ import { render } from '@testing-library/react';
 const READY = { status: 'ok', database: true, loader_lag_s: 12, last_loaded: new Date().toISOString() };
 const SOURCES = {
   items: [
-    { name: 'arso_live', title: 'ARSO live', domain: 'weather', access_class: 'public', n_series: 12000, n_obs: 3000000 },
+    {
+      name: 'arso_live',
+      title: 'ARSO live',
+      domain: 'weather',
+      access_class: 'public',
+      n_series: 12000,
+      n_obs: 3000000,
+    },
     { name: 'nap', title: 'NAP', domain: 'traffic', access_class: 'public', n_series: 340, n_obs: 400000 },
   ],
   total: { sources: 5, series: 98765, observations: 9876543210 },
 };
+const HOUR = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000);
+const SUMMARY = {
+  start: new Date(HOUR.getTime() - 86_400_000).toISOString(),
+  end: new Date(HOUR.getTime() + 3_600_000).toISOString(),
+  cell_deg: 0.05,
+  by_hour: [
+    { type: 'lightning', hour: HOUR.toISOString(), n: 40 },
+    { type: 'intervention_fire', hour: HOUR.toISOString(), n: 3 },
+  ],
+  cells: [{ type: 'intervention_fire', lon: 14.5, lat: 46.05, n: 3 }],
+};
+const OVERVIEW = {
+  'GET /api/v1/map/base': { body: { country: null, municipalities: [], rivers: [] } },
+  'GET /api/v1/quantities': { body: { items: [{ code: 'air_temperature', name: 'Air temperature', unit: 'Cel' }] } },
+  'GET /api/v1/latest': {
+    body: {
+      quantity: 'air_temperature',
+      truncated: false,
+      attribution: [],
+      items: [
+        {
+          entity_id: 1,
+          name: 'Ljubljana',
+          type: 'monitoring_station',
+          lon: 14.51,
+          lat: 46.07,
+          series_id: 7,
+          unit: 'Cel',
+          official: true,
+          ts: HOUR.toISOString(),
+          value: -2.5,
+          alert_level: null,
+          age_s: 600,
+        },
+        {
+          entity_id: 2,
+          name: 'Koper',
+          type: 'monitoring_station',
+          lon: 13.73,
+          lat: 45.55,
+          series_id: 8,
+          unit: 'Cel',
+          official: true,
+          ts: HOUR.toISOString(),
+          value: 6.2,
+          alert_level: null,
+          age_s: 900,
+        },
+        {
+          entity_id: 3,
+          name: 'Old gauge',
+          type: 'monitoring_station',
+          lon: 15.0,
+          lat: 46.0,
+          series_id: 9,
+          unit: 'Cel',
+          official: true,
+          ts: '1999-01-01T00:00:00Z',
+          value: 1,
+          alert_level: null,
+          age_s: 9e8,
+        },
+      ],
+    },
+  },
+  'GET /api/v1/events/summary': { body: SUMMARY },
+  'GET /api/v1/events/types': {
+    body: {
+      items: [
+        { code: 'intervention', parent: null, name: 'Intervention' },
+        { code: 'intervention_fire', parent: 'intervention', name: 'Fire' },
+        { code: 'lightning', parent: null, name: 'Lightning' },
+      ],
+    },
+  },
+  'GET /api/v1/events': {
+    body: {
+      items: [
+        { event_id: 1, type: 'lightning', source: 'lightning', t_start: HOUR.toISOString(), severity: null },
+        { event_id: 2, type: 'intervention_fire', source: 'sos112', t_start: HOUR.toISOString(), severity: 4 },
+      ],
+      attribution: [],
+    },
+  },
+};
 const PUBLIC = {
+  ...OVERVIEW,
   'GET /api/v1/ready': { body: READY },
   'GET /api/v1/sources': { body: SOURCES },
   'GET /api/v1/auth/providers': { body: { providers: ['github'] } },
@@ -41,6 +134,28 @@ test('nobody sees the public page, with unit and time beside every number', asyn
   expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login?next=%2F');
 });
 
+test('the overview maps the stations measured lately, counts the last day and lists what happened', async () => {
+  stubApi({ ...PUBLIC, 'GET /api/v1/auth/me': { body: ANONYMOUS } });
+  await renderApp('/');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
+  // two stations are fresh, the old gauge is left out
+  expect(await screen.findByText('2 stations, measured in the last day')).toBeInTheDocument();
+  expect(
+    screen.getByRole('img', { name: 'Map of Slovenia: Air temperature' }).querySelectorAll('circle[r="6.5"]'),
+  ).toHaveLength(2);
+  const table = screen.getByText('Show as a table').closest('details')!;
+  expect(within(table).getByRole('link', { name: 'Koper' })).toHaveAttribute('href', '/series/8');
+  expect(within(table).queryByText('Old gauge')).not.toBeInTheDocument();
+  // the last day by kind: fires count as interventions; the list leaves lightning out
+  const day = screen.getByRole('region', { name: 'Last 24 hours' });
+  expect(within(day).getByText('Intervention')).toBeInTheDocument();
+  expect(within(day).getByText('Fire')).toBeInTheDocument();
+  expect(within(day).getByText('severity 4')).toBeInTheDocument();
+  // the events layer draws the grid
+  await userEvent.click(screen.getByRole('button', { name: 'Events' }));
+  expect(screen.getByRole('img', { name: 'Map of Slovenia: Events' }).querySelectorAll('rect')).toHaveLength(1);
+});
+
 test('switching the language changes labels, number format and the language of the page and of requests', async () => {
   const calls = stubApi({ ...PUBLIC, 'GET /api/v1/auth/me': { body: ANONYMOUS } });
   await renderApp('/');
@@ -48,7 +163,7 @@ test('switching the language changes labels, number format and the language of t
   await userEvent.click(screen.getByRole('button', { name: 'Language and theme' })); // the language is in a menu
   await userEvent.click(screen.getByRole('button', { name: 'Slovensko' }));
   expect(await screen.findByText('12.340')).toBeInTheDocument();
-  expect(screen.getByRole('heading', { level: 1, name: 'Stanje' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: 'Pregled' })).toBeInTheDocument();
   expect(document.documentElement.lang).toBe('sl');
   expect(calls.at(-1)!.headers.get('Accept-Language')).toBe('sl');
 });
@@ -132,9 +247,9 @@ test('roles are ordered; the way back after a login never leaves the site', () =
   for (const bad of ['//evil.example', 'https://evil.example', '/\\evil.example', '', null]) {
     expect(safeNext(bad)).toBe('/');
   }
-  expect(new ApiError(404, { title: 'Not Found', status: 404, type: 'about:blank', detail: 'No such series.' }).message).toBe(
-    'No such series.',
-  );
+  expect(
+    new ApiError(404, { title: 'Not Found', status: 404, type: 'about:blank', detail: 'No such series.' }).message,
+  ).toBe('No such series.');
 });
 
 test('a value without a number says so; an old one is marked; credits name the source', () => {
@@ -145,7 +260,13 @@ test('a value without a number says so; an old one is marked; credits name the s
       <Value label="Level" value={212.4} unit="cm" time={old} staleAfterS={600} />
       <Attribution
         credits={[
-          { source: 'arso_live', title: 'ARSO live', attribution: 'ARSO', licence: 'CC BY 4.0', licence_url: 'https://example.org/l' },
+          {
+            source: 'arso_live',
+            title: 'ARSO live',
+            attribution: 'ARSO',
+            licence: 'CC BY 4.0',
+            licence_url: 'https://example.org/l',
+          },
           { source: 'x', title: 'Other', licence: 'own', licence_url: 'javascript:alert(1)' },
         ]}
       />

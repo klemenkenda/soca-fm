@@ -1,8 +1,9 @@
 // The pages of the application: one table gives the routes and the navigation.
 // Dashboards will be added to it from GET /dashboards once the API has that endpoint.
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 
 import type { Role } from './api/queries';
+import { Loading } from './components/states';
 import { Catalogue } from './pages/Catalogue';
 import { EntityPage } from './pages/EntityPage';
 import { OpsJobs } from './pages/ops/Jobs';
@@ -10,9 +11,12 @@ import { OpsLive } from './pages/ops/Live';
 import { OpsLoader } from './pages/ops/Loader';
 import { OpsOverview } from './pages/ops/Overview';
 import { OpsProcesses } from './pages/ops/Processes';
+import { Overview } from './pages/Overview';
 import { SeriesPage } from './pages/SeriesPage';
-import { Situation } from './pages/Situation';
 import { Source } from './pages/Source';
+
+// the map brings Leaflet along: it is fetched when the page is opened, not with every page
+const MapPage = lazy(() => import('./pages/MapPage').then((m) => ({ default: m.MapPage })));
 
 export interface Page {
   /** Path under the application's address; '' is the first page. */
@@ -27,7 +31,17 @@ export interface Page {
 }
 
 export const PAGES: Page[] = [
-  { path: '', label: 'nav.situation', icon: 'situation', element: <Situation /> },
+  { path: '', label: 'nav.situation', icon: 'situation', element: <Overview /> },
+  {
+    path: 'map',
+    label: 'nav.map',
+    icon: 'map',
+    element: (
+      <Suspense fallback={<Loading />}>
+        <MapPage />
+      </Suspense>
+    ),
+  },
   { path: 'catalogue', label: 'nav.catalogue', icon: 'catalogue', element: <Catalogue /> },
   { path: 'catalogue/sources/:name', element: <Source /> },
   { path: 'series/:id', element: <SeriesPage /> },
