@@ -303,3 +303,16 @@ def test_superseded_by_pattern(tmp_path, monkeypatch):
     assert chunks.run_chunks("s", [c], lambda c: df, Options()) == ["daily_p1_19810101"]
     left = sorted(f.name.split(".")[0] for f in (tmp_path / "s").glob("daily_*"))
     assert left == ["daily_p1_19810101", "daily_p2_19810101_20261218"]       # its own file and the other point stay
+
+
+def test_local_time_of_a_live_reading_in_the_repeated_hour():
+    from soca_fm.ingest import timeutil as tu
+    t = pd.Timestamp("2026-10-25 02:15")                      # twice that night: 00:15 and 01:15 UTC
+    utc = lambda x: pd.Timestamp(x, tz="UTC")
+    assert tu.local_to_utc_near(t, utc("2026-10-25 00:20")) == utc("2026-10-25 00:15")     # first pass
+    assert tu.local_to_utc_near(t, utc("2026-10-25 01:20")) == utc("2026-10-25 01:15")     # second pass
+    assert tu.local_to_utc_near(t, utc("2026-10-25 01:13")) == utc("2026-10-25 01:15")     # our clock a little behind
+    assert tu.local_to_utc_near(pd.Timestamp("2026-07-01 12:00"), utc("2026-07-01 10:05")) == utc("2026-07-01 10:00")
+    s = pd.Series(pd.to_datetime(["2026-10-25 02:15", "2026-10-25 01:59", None]))
+    got = tu.local_to_utc_near(s, utc("2026-10-25 00:20"))
+    assert list(got[:2]) == [utc("2026-10-25 00:15"), utc("2026-10-24 23:59")] and pd.isna(got[2])
