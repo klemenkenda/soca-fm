@@ -166,7 +166,7 @@ Before any of this is redistributed or shown to third parties, the licence list 
 
 Durations are rough and assume one maintainer with coding agents; phases 2 and 3 overlap.
 
-**State, 2026-12-20:** 🟢 done · 🟠 being worked on · ⚪ not started. Phase 0 is closed except for the reboot test, which moved to the phase 1 gate; plans 02 and 03 are done. Phase 1 has begun: plan 04 is done (the database runs on sentinel in Docker, its data in a Docker volume, its dumps on E:; it does not come back by itself after a reboot, which the phase 1 gate will show). Plan 05 is done: the job `registry` filled the live database on 2026-12-20 (170,431 series) and its checks passed there. Plan 06 is written and tested against a local database; its checks on sentinel and the backfill are still to come. Plan 07 is written and its checks passed on sentinel in a test schema and a scratch folder; it turns green when it is deployed and the job `lake` has built the sources against the live registry. What was done on which day is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
+**State, 2026-12-20:** 🟢 done · 🟠 being worked on · ⚪ not started. Phase 0 is closed except for the reboot test, which moved to the phase 1 gate; plans 02 and 03 are done. Phase 1 has begun: plan 04 is done (the database runs on sentinel in Docker, its data in a Docker volume, its dumps on E:; it does not come back by itself after a reboot, which the phase 1 gate will show). Plan 05 is done: the job `registry` filled the live database on 2026-12-20 (170,431 series) and its checks passed there. Plan 06 is written and tested against a local database; its checks on sentinel and the backfill are still to come. Plan 07 is done: deployed, and the job `lake` has built the twelve sources against the live registry. What was done on which day is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 | Phase | Outcome | Plans | Rough size | Gate to pass |
 |---|---|---|---|---|
@@ -196,7 +196,7 @@ flowchart LR
   p04["🟢 <b>04</b> Database<br/><i>phase 1</i>"]:::done
   p05["🟢 <b>05</b> Registry<br/><i>phase 1</i>"]:::done
   p06["🟠 <b>06</b> Loader and backfill<br/><i>phase 1</i>"]:::doing
-  p07["🟠 <b>07</b> Lake<br/><i>phase 1</i>"]:::doing
+  p07["🟢 <b>07</b> Lake<br/><i>phase 1</i>"]:::done
   p09["🟠 <b>09</b> Connector contract<br/><i>phase 2, any time after 02</i>"]:::doing
   ready(["series in one place,<br/>read one way"]):::gate
   p08["⚪ <b>08</b> API<br/><i>phase 1</i>"]:::todo
@@ -255,7 +255,7 @@ The reasoning is in [plan/00 §6](plan/00-conventions-and-hints.md): Fable for d
 | 04 Database | 🟢 | Sonnet (migrations, access layer); Opus (installation, backup rehearsal) | Fable or Opus: one schema review before first use | DDL is given; the schema is costly to change later |
 | 05 Registry | 🟢 | Opus | Fable: entity-matching rules before the first full run | Judgement on messy metadata |
 | 06 Loader and backfill | 🟠 | Opus | – | Exactly-once loading of 400 M rows beside live collection |
-| 07 Lake | 🟠 | Sonnet | Opus if the read function leaks backend details | Well specified |
+| 07 Lake | 🟢 | Sonnet | Opus if the read function leaks backend details | Well specified |
 | 08 API | ⚪ | Sonnet | Opus for caching and for moving the old pages over | Regular endpoints; the switch is the risky part |
 | 09 Connector contract | 🟠 | Opus (framework, live pollers); Sonnet (other connectors, one by one); Haiku (argument aliases) | – | A naming mistake re-downloads an archive; a poller mistake loses data |
 | 10 Events | ⚪ | Sonnet | Opus for the 112 privacy review and the official-warnings feed | Contained parsers |
