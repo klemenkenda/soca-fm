@@ -47,6 +47,34 @@ class SourceDetail(Source):
     pass
 
 
+class CatalogueGroup(Model):
+    domain: str = Field(examples=["hydro"])
+    quantity: str = Field(description="A quantity code; `-` for series of no quantity.", examples=["discharge"])
+    source: str = Field(examples=["arso_hydro"])
+    n_series: int
+    n_obs: int = Field(description="Values in those series.")
+
+
+class CatalogueVariable(Model):
+    variable: str = Field(description="The provider's variable; `-` where it has none.", examples=["Q"])
+    quantity: str = Field(examples=["discharge"])
+    unit: str | None = None
+    n_series: int
+    n_obs: int
+    first_ts: dt.datetime | None = None
+    last_ts: dt.datetime | None = None
+
+
+class Catalogue(Model):
+    groups: list[CatalogueGroup] = Field(
+        description="The series the caller sees, counted by domain, quantity and source, that match `q`."
+    )
+    variables: list[CatalogueVariable] | None = Field(
+        None, description="With `source`: its variables, the most series first, at most 200."
+    )
+    n_variables: int | None = Field(None, description="With `source`: all its variables that match.")
+
+
 class Quantity(Model):
     code: str = Field(examples=["air_temperature"])
     name: str | None = Field(None, description="In the language asked for.", examples=["Air temperature"])

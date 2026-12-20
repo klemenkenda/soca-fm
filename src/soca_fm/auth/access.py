@@ -40,6 +40,8 @@ ROLES = ("viewer", "analyst", "operator", "admin")  # each may do what those bef
 CLASSES = ("public", "restricted", "internal")
 # scope -> the lowest role that may hold it
 SCOPES = {"read": "viewer", "read:restricted": "viewer", "write:scenarios": "analyst", "ops": "operator"}
+# institutions whose people may download values in bulk, as Parquet (D-058); compared in upper case
+DOWNLOAD_ORGS = frozenset({"IJS", "JSI"})
 
 _COLUMN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?")
 
@@ -87,6 +89,14 @@ class Access:
     @property
     def is_anonymous(self) -> bool:
         return self.user_id is None and self.via != "system"
+
+    @property
+    def may_download(self) -> bool:
+        """Values in bulk as Parquet: an admin, or a person of an institution in ``DOWNLOAD_ORGS``.
+        What is in a download is still only what the caller may see."""
+        if self.everything:
+            return True
+        return self.user_id is not None and (self.org or "").strip().upper() in DOWNLOAD_ORGS
 
     def has_role(self, least: str) -> bool:
         """True for this role and every role above it."""

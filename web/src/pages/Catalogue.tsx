@@ -1,119 +1,311 @@
-// The catalogue: what data there is and whose it is, and a search over stations and series.
-import { useState, type FormEvent } from 'react';
-import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router';
+// The catalogue: what data there is, followed from a field through a quantity and a source to the
+// variables, with the series that match and, for those who may, the download of them as Parquet.
+import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Link, useSearchParams } from "react-router";
 
-import { useEntitySearch, useSeriesList, useSources } from '../api/queries';
-import { SeriesTable } from '../components/SeriesTable';
-import { Answer } from '../components/states';
-import { formatDay, formatNumber, plainCode } from '../format';
-import css from './page.module.css';
+import {
+  downloadUrl,
+  useCatalogue,
+  useEntitySearch,
+  useMe,
+  useQuantities,
+  useSeriesList,
+  useSources,
+} from "../api/queries";
+import { Flow, type Dim, type Selection } from "../components/catalogue/Flow";
+import flow from "../components/catalogue/catalogue.module.css";
+import { SeriesTable } from "../components/SeriesTable";
+import { Answer } from "../components/states";
+import { formatCompact, formatDay, formatNumber, plainCode } from "../format";
+import css from "./page.module.css";
+
+const DIMS: Dim[] = ["domain", "quantity", "source", "variable"];
 
 export function Catalogue() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const [params, setParams] = useSearchParams();
-  const q = (params.get('q') ?? '').trim();
+  const q = (params.get("q") ?? "").trim();
+  const selection: Selection = Object.fromEntries(
+    DIMS.flatMap((d) => (params.get(d) ? [[d, params.get(d)!]] : [])),
+  );
   const [typed, setTyped] = useState(q);
-  const sources = useSources(lang);
   const searching = q.length >= 2;
-  const entities = useEntitySearch(q, lang);
-  const series = useSeriesList({ q }, searching);
 
-  const search = (event: FormEvent) => {
-    event.preventDefault();
-    setParams(typed.trim() ? { q: typed.trim() } : {});
+  const catalogue = useCatalogue({
+    q: searching ? q : undefined,
+    source: selection.source,
+    quantity: selection.source ? selection.quantity : undefined,
+  });
+  const sources = useSources(lang);
+  const quantities = useQuantities(lang);
+  const me = useMe();
+  const entities = useEntitySearch(q, lang);
+  const filter = { ...selection, q: searching ? q : undefined };
+  const chosen = searching || Object.keys(selection).length > 0;
+  const series = useSeriesList(filter, chosen);
+
+  // the search follows typing after a short pause, and keeps the choices made in the graph
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      const next = typed.trim();
+      if (next === q) return;
+      setParams(
+        (before) => {
+          const p = new URLSearchParams(before);
+          if (next) p.set("q", next);
+          else p.delete("q");
+          return p;
+        },
+        { replace: true },
+      );
+    }, 300);
+    return () => window.clearTimeout(id);
+  }, [typed, q, setParams]);
+
+  const label = useCallback(
+    (dim: Dim, key: string): string => {
+      if (dim === "domain")
+        return t(`domain.${key}`, { defaultValue: plainCode(key) });
+      if (dim === "quantity")
+        return key === "-"
+          ? t("catalogue.noQuantity")
+          : (quantities.data?.get(key)?.name ?? plainCode(key));
+      if (dim === "source")
+        return sources.data?.items.find((s) => s.name === key)?.title ?? key;
+      return key === "-" ? t("catalogue.noVariable") : key;
+    },
+    [t, quantities.data, sources.data],
+  );
+
+  const pick = (dim: Dim, key: string) =>
+    setParams((before) => {
+      const p = new URLSearchParams(before);
+      if (p.get(dim) === key) p.delete(dim);
+      else p.set(dim, key);
+      if (dim === "source" && p.get("source") !== key) p.delete("variable"); // a variable belongs to its source
+      if (dim === "source" && p.get("source") === key) p.delete("variable");
+      return p;
+    });
+
+  const clear = () => {
+    setTyped("");
+    setParams({});
   };
+
+  const groups = catalogue.data?.groups ?? [];
+  const inSelection = groups.filter((g) =>
+    (["domain", "quantity", "source"] as const).every(
+      (d) => !selection[d] || g[d] === selection[d],
+    ),
+  );
+  const variable = selection.variable
+    ? catalogue.data?.variables?.find((v) => v.variable === selection.variable)
+    : undefined;
+  const nSeries = variable
+    ? variable.n_series
+    : inSelection.reduce((sum, g) => sum + g.n_series, 0);
+  const nObs = variable
+    ? variable.n_obs
+    : inSelection.reduce((sum, g) => sum + g.n_obs, 0);
+  const nSources = new Set(inSelection.map((g) => g.source)).size;
+  const nQuantities = new Set(inSelection.map((g) => g.quantity)).size;
 
   return (
     <>
-      <h1>{t('catalogue.title')}</h1>
-      <p className={css.lead}>{t('catalogue.lead')}</p>
-      <form className={css.search} role="search" onSubmit={search}>
+      <h1>{t("catalogue.title")}</h1>
+      <p className={css.lead}>{t("catalogue.lead")}</p>
+
+      <div className={flow.top}>
         <input
           type="search"
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
-          aria-label={t('catalogue.searchLabel')}
-          placeholder={t('catalogue.searchHint')}
+          aria-label={t("catalogue.searchLabel")}
+          placeholder={t("catalogue.searchHint")}
         />
-        <button type="submit" className={css.button}>
-          {t('catalogue.search')}
-        </button>
-      </form>
-      {q.length === 1 && <p className={css.hint}>{t('catalogue.tooShort')}</p>}
+        <div className={flow.chips} aria-label={t("catalogue.choices")}>
+          {DIMS.filter((d) => selection[d]).map((d) => (
+            <button
+              key={d}
+              type="button"
+              className={flow.chip}
+              onClick={() => pick(d, selection[d]!)}
+              title={t("catalogue.remove")}
+            >
+              <b>{t(`catalogue.dim.${d}`)}</b> {label(d, selection[d]!)}{" "}
+              <span aria-hidden="true">×</span>
+            </button>
+          ))}
+          {chosen && (
+            <button type="button" className={flow.chip} onClick={clear}>
+              {t("catalogue.clear")}
+            </button>
+          )}
+        </div>
+      </div>
+      {q.length === 1 && <p className={css.hint}>{t("catalogue.tooShort")}</p>}
 
-      {searching ? (
+      <dl className={flow.tiles}>
+        <div className={flow.tile}>
+          <dt>{t("catalogue.tile.series")}</dt>
+          <dd>{formatNumber(nSeries, lang)}</dd>
+        </div>
+        <div className={flow.tile}>
+          <dt>{t("catalogue.tile.values")}</dt>
+          <dd title={formatNumber(nObs, lang)}>{formatCompact(nObs, lang)}</dd>
+        </div>
+        <div className={flow.tile}>
+          <dt>{t("catalogue.tile.quantities")}</dt>
+          <dd>{formatNumber(nQuantities, lang)}</dd>
+        </div>
+        <div className={flow.tile}>
+          <dt>{t("catalogue.tile.sources")}</dt>
+          <dd>{formatNumber(nSources, lang)}</dd>
+        </div>
+      </dl>
+
+      <Answer query={catalogue} isEmpty={(data) => data.groups.length === 0}>
+        {(data) => (
+          <div className={flow.wrap}>
+            <Flow
+              groups={data.groups}
+              variables={selection.source ? data.variables : null}
+              nVariables={data.n_variables}
+              selection={selection}
+              label={label}
+              onPick={pick}
+            />
+          </div>
+        )}
+      </Answer>
+
+      {chosen && (
         <>
-          <section className={css.section}>
-            <h2>{t('catalogue.places')}</h2>
-            <Answer query={entities} isEmpty={(page) => page.items.length === 0}>
-              {(page) => (
-                <div className={css.scroll}>
-                  <table className={css.table}>
-                    <thead>
-                      <tr>
-                        <th>{t('entity.name')}</th>
-                        <th>{t('entity.type')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {page.items.map((entity) => (
-                        <tr key={entity.entity_id}>
-                          <td>
-                            <Link to={`/entities/${entity.entity_id}`}>{entity.name}</Link>
-                          </td>
-                          <td>{t(`entityType.${entity.type}`, { defaultValue: plainCode(entity.type) })}</td>
+          <div className={flow.actions}>
+            <h2>{t("catalogue.matching")}</h2>
+            {me.data?.may_download && nSeries > 0 && (
+              <a className={flow.download} href={downloadUrl(filter)} download>
+                {t("catalogue.download")}{" "}
+                <small>
+                  {t("catalogue.downloadSize", {
+                    series: formatNumber(nSeries, lang),
+                    values: formatCompact(nObs, lang),
+                  })}
+                </small>
+              </a>
+            )}
+          </div>
+          <SeriesTable list={series} />
+          {searching && (
+            <section className={css.section}>
+              <h2>{t("catalogue.places")}</h2>
+              <Answer
+                query={entities}
+                isEmpty={(page) => page.items.length === 0}
+              >
+                {(page) => (
+                  <div className={css.scroll}>
+                    <table className={css.table}>
+                      <thead>
+                        <tr>
+                          <th>{t("entity.name")}</th>
+                          <th>{t("entity.type")}</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </Answer>
-          </section>
-          <section className={css.section}>
-            <h2>{t('catalogue.seriesByKey')}</h2>
-            <SeriesTable list={series} />
-          </section>
+                      </thead>
+                      <tbody>
+                        {page.items.map((entity) => (
+                          <tr key={entity.entity_id}>
+                            <td>
+                              <Link to={`/entities/${entity.entity_id}`}>
+                                {entity.name}
+                              </Link>
+                            </td>
+                            <td>
+                              {t(`entityType.${entity.type}`, {
+                                defaultValue: plainCode(entity.type),
+                              })}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Answer>
+            </section>
+          )}
         </>
-      ) : (
+      )}
+
+      {!chosen && (
         <section className={css.section}>
-          <h2>{t('catalogue.sources')}</h2>
+          <h2>{t("catalogue.sources")}</h2>
           <Answer query={sources} isEmpty={(page) => page.items.length === 0}>
             {(page) => (
               <div className={css.scroll}>
                 <table className={css.table}>
                   <thead>
                     <tr>
-                      <th>{t('source.title')}</th>
-                      <th>{t('source.domain')}</th>
-                      <th>{t('source.coverage')}</th>
-                      <th className={css.num}>{t('source.series')}</th>
+                      <th>{t("source.title")}</th>
+                      <th>{t("source.domain")}</th>
+                      <th>{t("source.licence")}</th>
+                      <th>{t("source.coverage")}</th>
+                      <th className={css.num}>{t("source.series")}</th>
+                      <th className={css.num}>{t("series.values")}</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {page.items.map((source) => (
-                      <tr key={source.name}>
-                        <td>
-                          <Link to={`/catalogue/sources/${encodeURIComponent(source.name)}`}>{source.title}</Link>
-                          <span className={css.sub}>{source.publisher}</span>
-                        </td>
-                        <td>{t(`domain.${source.domain}`, { defaultValue: plainCode(source.domain) })}</td>
-                        <td>
-                          {source.first_ts && source.last_ts
-                            ? `${formatDay(source.first_ts, lang)} – ${formatDay(source.last_ts, lang)}`
-                            : t('state.noData')}
-                        </td>
-                        <td className={css.num}>{formatNumber(source.n_series, lang)}</td>
-                      </tr>
-                    ))}
+                    {[...page.items]
+                      .sort((a, b) => b.n_obs - a.n_obs)
+                      .map((source) => (
+                        <tr key={source.name}>
+                          <td>
+                            <Link
+                              to={`/catalogue/sources/${encodeURIComponent(source.name)}`}
+                            >
+                              {source.title}
+                            </Link>
+                            <span className={css.sub}>{source.publisher}</span>
+                          </td>
+                          <td>
+                            {t(`domain.${source.domain}`, {
+                              defaultValue: plainCode(source.domain),
+                            })}
+                          </td>
+                          <td>{source.licence ?? t("source.noLicence")}</td>
+                          <td>
+                            {source.first_ts && source.last_ts
+                              ? `${formatDay(source.first_ts, lang)} – ${formatDay(source.last_ts, lang)}`
+                              : t("state.noData")}
+                          </td>
+                          <td className={css.num}>
+                            {formatNumber(source.n_series, lang)}
+                          </td>
+                          <td className={css.num}>
+                            {formatCompact(source.n_obs, lang)}
+                          </td>
+                        </tr>
+                      ))}
                   </tbody>
                 </table>
               </div>
             )}
           </Answer>
         </section>
+      )}
+
+      {selection.source && (
+        <p className={css.more}>
+          <Link
+            to={`/catalogue/sources/${encodeURIComponent(selection.source)}`}
+          >
+            {t("catalogue.toSource", {
+              source: label("source", selection.source),
+            })}
+          </Link>
+        </p>
       )}
     </>
   );

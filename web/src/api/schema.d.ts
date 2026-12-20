@@ -378,6 +378,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What there is, by domain, quantity and source
+         * @description The series the caller sees counted along the catalogue's paths, and with `source` that
+         *     source's variables with the time they cover.
+         */
+        get: operations["catalogue_api_v1_catalogue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/data/query": {
         parameters: {
             query?: never;
@@ -394,6 +415,29 @@ export interface paths {
          *     the series does not exist or is not the caller's to see.
          */
         post: operations["data_query_api_v1_data_query_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The values of the selected series as Parquet
+         * @description The values as stored, one row per value: `series_id`, `key`, `ts` (UTC), `value`; flagged
+         *     values are left out. The file's metadata holds each series' unit and how to credit the sources.
+         *     Only for accounts that may download (`may_download` in `/auth/me`), and only the series they see.
+         *     At most 5,000 series and 100 million values in one file.
+         */
+        get: operations["download_api_v1_download_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -872,6 +916,74 @@ export interface components {
             code: string;
             /** Next */
             next?: string | null;
+        };
+        /** Catalogue */
+        Catalogue: {
+            /**
+             * Groups
+             * @description The series the caller sees, counted by domain, quantity and source, that match `q`.
+             */
+            groups: components["schemas"]["CatalogueGroup"][];
+            /**
+             * N Variables
+             * @description With `source`: all its variables that match.
+             */
+            n_variables?: number | null;
+            /**
+             * Variables
+             * @description With `source`: its variables, the most series first, at most 200.
+             */
+            variables?: components["schemas"]["CatalogueVariable"][] | null;
+        };
+        /** CatalogueGroup */
+        CatalogueGroup: {
+            /**
+             * Domain
+             * @example hydro
+             */
+            domain: string;
+            /**
+             * N Obs
+             * @description Values in those series.
+             */
+            n_obs: number;
+            /** N Series */
+            n_series: number;
+            /**
+             * Quantity
+             * @description A quantity code; `-` for series of no quantity.
+             * @example discharge
+             */
+            quantity: string;
+            /**
+             * Source
+             * @example arso_hydro
+             */
+            source: string;
+        };
+        /** CatalogueVariable */
+        CatalogueVariable: {
+            /** First Ts */
+            first_ts?: string | null;
+            /** Last Ts */
+            last_ts?: string | null;
+            /** N Obs */
+            n_obs: number;
+            /** N Series */
+            n_series: number;
+            /**
+             * Quantity
+             * @example discharge
+             */
+            quantity: string;
+            /** Unit */
+            unit?: string | null;
+            /**
+             * Variable
+             * @description The provider's variable; `-` where it has none.
+             * @example Q
+             */
+            variable: string;
         };
         /**
          * Credit
@@ -1619,6 +1731,12 @@ export interface components {
             anonymous: boolean;
             /** Login */
             login?: string | null;
+            /**
+             * May Download
+             * @description May download values in bulk as Parquet (`/download`).
+             * @default false
+             */
+            may_download: boolean;
             /** Org */
             org?: string | null;
             /**
@@ -3891,6 +4009,60 @@ export interface operations {
             };
         };
     };
+    catalogue_api_v1_catalogue_get: {
+        parameters: {
+            query?: {
+                /** @description Words of the key, variable, quantity or place. */
+                q?: string | null;
+                /** @description A source name. */
+                source?: string | null;
+                /** @description A quantity code; `-`: no quantity. */
+                quantity?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Catalogue"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     data_query_api_v1_data_query_post: {
         parameters: {
             query?: never;
@@ -3920,6 +4092,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    download_api_v1_download_get: {
+        parameters: {
+            query?: {
+                /** @description Words of the key, variable, quantity or place. */
+                q?: string | null;
+                /** @description A domain of sources. */
+                domain?: string | null;
+                /** @description A source name. */
+                source?: string | null;
+                /** @description A quantity code; `-`: no quantity. */
+                quantity?: string | null;
+                /** @description The provider's variable. */
+                variable?: string | null;
+                /** @description Series ids, instead of a selection. */
+                series?: number[] | null;
+                /** @description Inclusive. Default: from the first value. */
+                start?: string | null;
+                /** @description Exclusive. Default: up to now. */
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/vnd.apache.parquet": string;
                 };
             };
             /** @description An argument cannot be used. */
@@ -4905,8 +5142,12 @@ export interface operations {
                 kind?: string | null;
                 /** @description Measured by the responsible authority. */
                 official?: boolean | null;
-                /** @description Part of the key. */
+                /** @description Part of the key, the variable, the quantity or the place. */
                 q?: string | null;
+                /** @description A domain of sources. */
+                domain?: string | null;
+                /** @description The provider's variable. */
+                variable?: string | null;
                 /** @description Items per page. */
                 limit?: number;
                 /** @description `next` of the page before; leave out for the first. */
