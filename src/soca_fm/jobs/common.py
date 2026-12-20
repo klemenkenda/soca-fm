@@ -23,7 +23,9 @@ _SECRET = re.compile(r"(?i)(token|key|secret|password|apikey|securityToken)=([^&
 
 def setting(name: str, default: str = "") -> str:
     """A setting from the environment or the secrets file (see soca_fm.config)."""
-    return os.environ.get(name) or _load_secrets_file().get(name) or default
+    if name in os.environ:           # also when empty: "SOCA_FM_ATENA_HOST=" means "none", whatever the file says
+        return os.environ[name] or default
+    return _load_secrets_file().get(name) or default
 
 
 def role() -> str:

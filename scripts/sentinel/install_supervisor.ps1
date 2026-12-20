@@ -2,7 +2,7 @@
 # The task "SOCA-FM supervisor" starts at boot, whether or not anyone is logged on (S4U, no stored
 # password), and is started again every 5 minutes if it is not running. Safe to run again.
 $ErrorActionPreference = 'Stop'
-$root = 'D:\Users\Klemen\soca-fm'
+$root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path      # the checkout this script is in
 $name = 'SOCA-FM supervisor'
 
 $action = New-ScheduledTaskAction -Execute 'cmd.exe' -WorkingDirectory $root -Argument (

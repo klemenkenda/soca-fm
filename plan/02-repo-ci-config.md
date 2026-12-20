@@ -72,6 +72,8 @@ One trunk, automatic tests on every push, one way to read settings, no personal 
 
 ## Status of the steps (2026-12-20)
 
+**All steps and all acceptance checks are done.** One thing remains by date: delete the old branches `worktree-slovenia-ts-downloaders` and `phase-0` on GitHub after 2026-12-27.
+
 🟢 done · 🟠 partly done or being worked on · ⚪ open. Details in `docs/CHANGELOG.md`.
 
 | Step | State | Note |
@@ -79,13 +81,13 @@ One trunk, automatic tests on every push, one way to read settings, no personal 
 | 1 Merge `main` into the branch, fast-forward `main` | 🟢 | 2026-12-20 |
 | 2 Switch both servers to `main` | 🟢 | atena first, then sentinel; no file changed, no job restarted |
 | 3 Scripts and documents name `main` | 🟢 | `scripts/atena/setup.sh`, DEPLOYMENT.md, plan 00 |
-| 4 Protect `main` on GitHub | ⚪ | Not set: with "pull requests only" every deployment needs a pull request first. Owner's decision |
-| 5 `pyproject.toml`: extras, ruff, mypy | 🟢 | `dev` extra, ruff and mypy configured, `requires-python = ">=3.12"`. Deliberately narrow for now: ruff checks real mistakes only (no style rules yet), mypy checks `soca_fm.config` |
+| 4 Protect `main` on GitHub | 🟢 | 2026-12-20: pull requests only (no approval needed, there is one maintainer), the three CI jobs must pass, administrators included, no force pushes, no deletion. A direct push was tried and refused |
+| 5 `pyproject.toml`: extras, ruff, mypy | 🟢 | `dev` extra, `requires-python = ">=3.12"`. ruff with the plan's rule set (`E,F,W,I,B,UP,SIM,RUF`); existing files are exempt from the style families by name and checked for real mistakes only; new files get everything, and `ruff format --check`. mypy is strict for `soca_fm.config`. A new package is covered by not adding it to the exemptions |
 | 6 CI workflow | 🟢 | Linux and Windows, Python 3.12: ruff, mypy, tests with coverage; about 1.5 minutes |
 | 7 pre-commit and secret scan | 🟢 | gitleaks runs in CI; `.pre-commit-config.yaml` (ruff, gitleaks) is optional for people |
-| 8 `tests/test_repo_rules.py` | 🟢 | Nothing personal in `src/`, `tests/`, `configs/`, `scripts/atena`; sources complete and importable. `scripts/sentinel` is excluded: it still holds that machine's paths |
+| 8 `tests/test_repo_rules.py` | 🟢 | Nothing personal in `src/`, `tests/`, `configs/`, `scripts/`; sources complete and importable |
 | 9, 10 `soca_fm/config.py` | 🟢 | Standard library only |
-| 11 Replace the readers, remove personal defaults | 🟢 | `ingest.common`, `_arso_net`, `atena`, `sunseed`, the supervisor's site address. `jobs.common.setting` kept its own reading order |
+| 11 Replace the readers, remove personal defaults | 🟢 | `ingest.common`, `_arso_net`, `atena`, `sunseed`, the supervisor's site address, and sentinel's scripts (they find the checkout from their own place and read the second machine's address from the settings). `jobs.common.setting` reads in the same order as `config.value` |
 | 12 `configs/secrets.env.example` | 🟢 | A test checks that it names every setting the code reads |
 | 13 `README.md` | 🟢 | |
 | 14 `CONTRIBUTING.md` | 🟢 | |
