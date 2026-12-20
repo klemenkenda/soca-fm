@@ -1000,3 +1000,18 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 - **Large counts** read 1.1B, 902.9M, 34.2K (1,1 mrd., 902,9 mio., 34,2 tis.); the suffixes are fixed in the code, not left to the browser.
 
 **Consequences.** The rule alerts are not on the overview yet: the alert table holds none. A new event type with no parent of its own needs a place in the map's list of event layers to be offered there.
+
+## D-063: Who sees which alert; CAP while the alerts are a test (2026-12-21)
+
+**Context.** Plan 11, part E: the API of alerts and the CAP export. The owner gave no answer to who may see which alert, nor to whether CAP is public while the alerts are a test; these are the defaults taken, to be changed if wanted.
+
+**Decision.**
+
+- **Hazard alerts are for everybody who may see the series they are about**, as the old site's banner of alerts was. An alert on a restricted series is as restricted as its values; a caller who may not see an alert is told it does not exist (404).
+- **System and data alerts are for callers with the scope `ops`** (operators): a silent feed or a sensor out of range is a matter of operation, and their titles name sources and stations of every class.
+- **Acknowledging** (`POST /alerts/{id}/ack`) needs the scope `ops`, and from a browser session the header of our own page; it is written to the audit log. It stops the reminders and leaves the alert open.
+- **Answers for operators are not cached**; the others are, for ten seconds (an anonymous answer and an operator's never share an entry).
+- **CAP is public, with `status` Test** and a note that the operation is a test, until `SOCA_FM_RULES_OUTBOUND` is set; then `Actual`. Only hazard alerts of level warning and above have a CAP message. The area is a circle of 5 km round the station until municipalities are tied to stations (`located_in`, plan 12). The tests validate every message against the OASIS schema (CAP-v1.2.xsd, kept in `tests/fixtures/cap`).
+- **`/series/{id}/rules` lists every threshold that holds for a series**, with `alerts` false for a line that opens no alert there: a limit of level info, or an official limit on a series that is not official. A citizen's sensor is drawn against the same lines and alarms nobody.
+
+**Consequences.** The old pages' threshold code (`thresholds.py`, used by `semantics.py` and the old dashboard) stays until the new site draws its lines from `/series/{id}/rules`: step 20 of plan 11 is the work of the site (plan 15). Official warnings as hazard alerts (step 18) wait for plan 12 step 14.
