@@ -61,6 +61,7 @@
     "lag": "Loader lag",
     "sources": "Sources",
     "series": "Time series",
+    "values": "Measurements",
     "partPublic": "You see the data that is open to everybody. Log in to see the rest.",
     "partRole": "You see the part of the data your account is allowed to see.",
     "notReady": "The database does not answer."

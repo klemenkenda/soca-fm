@@ -12,10 +12,10 @@ import { render } from '@testing-library/react';
 const READY = { status: 'ok', database: true, loader_lag_s: 12, last_loaded: new Date().toISOString() };
 const SOURCES = {
   items: [
-    { name: 'arso_live', title: 'ARSO live', domain: 'weather', access_class: 'public', n_series: 12000 },
-    { name: 'nap', title: 'NAP', domain: 'traffic', access_class: 'public', n_series: 340 },
+    { name: 'arso_live', title: 'ARSO live', domain: 'weather', access_class: 'public', n_series: 12000, n_obs: 3000000 },
+    { name: 'nap', title: 'NAP', domain: 'traffic', access_class: 'public', n_series: 340, n_obs: 400000 },
   ],
-  total: { sources: 5, series: 98765 },
+  total: { sources: 5, series: 98765, observations: 9876543210 },
 };
 const PUBLIC = {
   'GET /api/v1/ready': { body: READY },
@@ -33,6 +33,8 @@ test('nobody sees the public page, with unit and time beside every number', asyn
   expect(lag.querySelector('time')).toHaveAttribute('datetime', READY.last_loaded);
   expect(await screen.findByText('12,340')).toBeInTheDocument(); // series of the two sources
   expect(screen.getByText('of 98,765')).toBeInTheDocument(); // and all there is
+  expect(screen.getByText('3,400,000')).toBeInTheDocument(); // measurements the caller sees
+  expect(screen.getByText('of 9,876,543,210')).toBeInTheDocument();
   expect(screen.getByText(/open to everybody/)).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login?next=%2F');
 });
