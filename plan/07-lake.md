@@ -61,7 +61,7 @@ data/lake/<source>/v<stamp>/_manifest.json         {"version", "built_at", "file
 
 ## Acceptance checks
 
-Measured on sentinel on 2026-12-20 from a separate worktree: the real `data\raw` read only, the registry filled into a schema of `twin_test` (169,507 series in 27 s), the lake written to a scratch folder. Schema and folder were removed afterwards.
+Measured on sentinel on 2026-12-20 from a separate worktree: the real `data\raw` read only, the registry filled into a schema of `twin_test` (169,507 series in 27 s), the lake written to a scratch folder. Schema and folder were removed afterwards. The whole run was made twice, the second time with the code as merged on top of plan 06: the same row counts for every source, the same times within a few per cent.
 
 - [x] Reading one ERA5-Land point series for one year takes under 0.3 s warm, a full 75-year hourly series under 2 s (measure on sentinel). *(`cds:era5land_ts:ljubljana:sde`, 674,472 rows, 1950–2026. One year (8,784 rows): 0.10 s the first time, 0.022 s warm (median of six). All 77 years: 0.155 s warm. The year as daily buckets: 0.034 s; all years as daily buckets: 0.18 s. A series in the last part: 0.020 s. Twenty series of three sources for one year: 0.074 s.)*
 - [x] Peak memory of `build copernicus_cds` under 20 GB; wall time recorded. *(Peak working set 4.8 GB, peak commit 5.3 GB; 236 s for 820,379,904 rows in 128 files (9.5 GB), at below-normal priority with 4 threads beside the live pollers. All twelve sources one after the other: under 7 minutes.)*
