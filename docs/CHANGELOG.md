@@ -38,7 +38,7 @@ Live collection ran throughout. No poller was restarted and no machine rebooted.
 - **After a reboot the database stays down until Docker Desktop is started in the owner's session** (D-027). The reboot test of the phase 1 gate will show it.
 - Whether the antivirus scans Docker's disk image was not checked.
 
-## 2026-12-20: Plan 03 step 6 finished (in effect after the next deployment)
+## 2026-12-20: Plan 03 step 6 finished (in effect since 06:36, when the dashboard was restarted)
 
 - Until then visitors without the operators' token could read log lines, process numbers and error texts in the download plan of `/api/status` and `/api/progress`, and everything in `/api/jobs` and `/api/alerts`. Now: the plan without those, the number and worst level of alerts, and only whether the scheduler is alive (atena's watchdog needs that).
 - HTTP redirects to HTTPS, except for certificate challenges and the machine itself; `Strict-Transport-Security`, `Referrer-Policy`.
