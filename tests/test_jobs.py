@@ -36,7 +36,7 @@ def test_the_connectors_declare_what_ran_before_plan_09():
     import json
     from pathlib import Path
     before = json.loads((Path(__file__).parent / "fixtures" / "scheduler_before_plan09.json").read_text(encoding="utf-8"))
-    now = {s.name: dataclasses.asdict(s) for s in SERVICES if s.name not in ("registry", "loader", "loader_reconcile")}   # new with plans 05 and 06
+    now = {s.name: dataclasses.asdict(s) for s in SERVICES if s.name not in ("registry", "loader", "loader_reconcile", "lake")}   # new with plans 05, 06 and 07
     assert now == {s["name"]: s for s in before["services"]}
     queues = lanes()
     assert {k: sorted(v) for k, v in queues.items()} == {k: sorted(v) for k, v in before["lanes"].items()}
@@ -235,7 +235,7 @@ def test_backup_mirror_and_weekly(tmp_path):
     from soca_fm.jobs import backup as K
     src, dst = tmp_path / "data", tmp_path / "bk"
     for rel, text in {"raw/nap/a.parquet": "1", "raw/nap/_polls/x.part": "tmp", "dashboard/series_store/big": "x" * 9,
-                      "_cache/c": "c", "raw/eobs/huge.nc": "22", "jobs/state.json": "{}", "private/map.csv": "p"}.items():
+                      "_cache/c": "c", "lake/eobs/v1/part-0000.parquet": "L", "raw/eobs/huge.nc": "22", "jobs/state.json": "{}", "private/map.csv": "p"}.items():
         (src / rel).parent.mkdir(parents=True, exist_ok=True)
         (src / rel).write_text(text)
     n = K.mirror(src, dst / "data")

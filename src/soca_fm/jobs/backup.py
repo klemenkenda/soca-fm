@@ -2,7 +2,7 @@
 
 Three copies, none of which ever deletes anything at its target:
 
-  mirror    data/ -> <backup>/data, without what can be rebuilt (series store, tiles, caches)
+  mirror    data/ -> <backup>/data, without what can be rebuilt (series store, lake, tiles, caches)
             configs/secrets.env -> <backup>/secrets/
   weekly    the parts that cannot be downloaded again -> <backup>/weekly/<year>-W<week>/, 8 weeks kept;
             protects against a file that was overwritten with something wrong
@@ -34,7 +34,7 @@ from pathlib import Path
 from . import common as C
 
 # relative to data/: never copied (rebuilt from the rest, or scratch)
-SKIP = ("dashboard/series_store", "dashboard/tiles", "_cache")
+SKIP = ("dashboard/series_store", "dashboard/tiles", "_cache", "lake")
 # relative to data/: live feeds and short-lived provider archives, plus our own records
 PRECIOUS = ("raw/nap", "raw/traffic", "raw/plants_live", "raw/arso_live", "raw/arso_hydro", "raw/arso_potresi",
             "raw/sos112", "raw/radioaktivnost", "raw/goriva", "raw/ecmwf_opendata", "raw/lightning",
