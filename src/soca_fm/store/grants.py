@@ -1,0 +1,51 @@
+"""Rights of the two roles that are not the owner. Idempotent: it looks at the tables that exist now.
+
+    application role   SELECT, INSERT, UPDATE, DELETE on every table, no DDL
+    read-only role     SELECT on every table that is not in PRIVATE (Grafana, analysts)
+
+The roles are those of the settings (``admin.ROLES``); where a role does not exist (a developer's
+throw-away database) its part is skipped. The Alembic version table belongs to the owner alone.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+APP_ROLE = "twin_app"
+RO_ROLE = "twin_ro"
+# accounts, tokens, who did what, and who is told about alerts
+PRIVATE = ("app_user", "api_token", "audit_log", "subscription", "notification")
+
+_SQL = """
+DO $do$
+DECLARE
+  s text := current_schema();
+  t text;
+  app boolean := EXISTS (SELECT FROM pg_roles WHERE rolname = '{app}');
+  ro  boolean := EXISTS (SELECT FROM pg_roles WHERE rolname = '{ro}');
+BEGIN
+  IF app THEN EXECUTE format('GRANT USAGE ON SCHEMA %I TO {app}', s); END IF;
+  IF ro  THEN EXECUTE format('GRANT USAGE ON SCHEMA %I TO {ro}', s); END IF;
+  FOR t IN
+    SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = s AND c.relkind IN ('r', 'p', 'v', 'm') AND c.relname <> 'alembic_version'
+      AND pg_get_userbyid(c.relowner) = current_user
+  LOOP
+    IF app THEN EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I.%I TO {app}', s, t); END IF;
+    IF ro AND t = ANY ({private}) THEN EXECUTE format('REVOKE ALL ON %I.%I FROM {ro}', s, t);
+    ELSIF ro THEN EXECUTE format('GRANT SELECT ON %I.%I TO {ro}', s, t);
+    END IF;
+  END LOOP;
+END
+$do$;
+"""
+
+
+def statement() -> str:
+    private = "ARRAY[" + ", ".join(f"'{t}'" for t in PRIVATE) + "]"
+    return _SQL.format(app=APP_ROLE, ro=RO_ROLE, private=private).replace("%", "%%")
+
+
+def apply(bind: Any) -> None:
+    """Grant on everything the current role owns in the current schema. ``bind``: a SQLAlchemy connection."""
+    bind.exec_driver_sql(statement())

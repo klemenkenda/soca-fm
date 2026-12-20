@@ -1,0 +1,39 @@
+# The database alone: PostgreSQL 17 with TimescaleDB and PostGIS, reachable from this machine only.
+# The same file serves a developer's machine, sentinel (with compose.sentinel.yml on top) and later
+# the production host. Settings come from configs/secrets.env; run from the checkout:
+#
+#   python -m soca_fm.store.admin secrets          passwords, once
+#   python -m soca_fm.store.admin compose up -d    this file, with the settings below from configs/secrets.env
+#   python -m soca_fm.store.admin bootstrap        roles, databases, extensions
+#   alembic upgrade head                           the schema
+#
+# SOCA_FM_DB_ADMIN_PASSWORD   password of the superuser "postgres"
+# SOCA_FM_DB_PORT             port on this machine, default 5432
+# SOCA_FM_DB_DATA             a folder for the data; empty: a Docker volume (on Windows always use the
+#                             volume: a Windows folder is about 80 times slower, see D-027)
+# SOCA_FM_DB_PROFILE          adds compose.<name>.yml, e.g. sentinel
+name: soca-fm-twin
+
+services:
+  db:
+    image: timescale/timescaledb-ha:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${SOCA_FM_DB_ADMIN_PASSWORD:?run "python -m soca_fm.store.admin secrets" first}
+      TZ: UTC
+    ports:
+      - "127.0.0.1:${SOCA_FM_DB_PORT:-5432}:5432"      # never 0.0.0.0: the database is not for the network
+    volumes:
+      - ${SOCA_FM_DB_DATA:-pgdata}:/home/postgres/pgdata
+    shm_size: 1gb
+    stop_grace_period: 2m                              # time to write everything down before it is killed
+    command: ["postgres", "-c", "timezone=UTC", "-c", "log_min_duration_statement=500ms"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+
+volumes:
+  pgdata:

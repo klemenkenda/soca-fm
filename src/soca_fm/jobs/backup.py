@@ -7,9 +7,12 @@ Three copies, none of which ever deletes anything at its target:
   weekly    the parts that cannot be downloaded again -> <backup>/weekly/<year>-W<week>/, 8 weeks kept;
             protects against a file that was overwritten with something wrong
   offsite   the same parts, without data/private and the TLS keys -> the backup machine over ssh
+  database  pg_dump of the store -> <backup>/db/<name>-<date>.dump, 14 kept; one a week also goes
+            to the backup machine, 4 kept there. Only where a database is set up.
 
 Settings: SOCA_FM_BACKUP_DIR (empty = nothing is backed up, which counts as a failure),
-SOCA_FM_ATENA_HOST (empty = no off-site copy).
+SOCA_FM_ATENA_HOST (empty = no off-site copy), SOCA_FM_DATABASE_OWNER_URL (empty = no database),
+SOCA_FM_PG_DUMP (how pg_dump is called; default "pg_dump").
 
   python -m soca_fm.jobs.backup [--dry-run] [--no-offsite]
 """
@@ -25,6 +28,7 @@ import subprocess
 import sys
 import tarfile
 import time
+import urllib.parse
 from pathlib import Path
 
 from . import common as C
@@ -39,6 +43,9 @@ LOCAL_ONLY = ("private",)                 # weekly copy on this machine, never s
 WEEKS = 8
 BATCH_BYTES = 150e6                       # one tar stream to the backup machine
 REMOTE_DIR = "soca-fm-backup/data"
+DB_KEEP = 14                              # nightly dumps kept on this machine
+DB_REMOTE_DIR = "soca-fm-backup/db"
+DB_REMOTE_KEEP = 4                        # weekly dumps kept on the backup machine
 log = logging.getLogger("soca_fm.jobs.backup")
 
 
@@ -133,10 +140,11 @@ def weekly(src: Path, backup: Path, today: dt.date, dry: bool = False) -> dict |
     return n
 
 
-def ssh(command: str, data: bytes | None = None, timeout: float = 1800) -> bytes:
+def ssh(command: str, data: bytes | None = None, timeout: float = 1800, stdin=None) -> bytes:
+    """Run a command on the backup machine; ``data`` (bytes) or ``stdin`` (an open file) is its input."""
     from ..ingest._arso_net import HOST, SSH
     r = subprocess.run([SSH, "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", HOST, command],
-                       input=data, stdin=None if data is not None else subprocess.DEVNULL,
+                       input=data, stdin=None if data is not None else stdin or subprocess.DEVNULL,
                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout,
                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if r.returncode:
@@ -189,6 +197,65 @@ def offsite(src: Path, dry: bool = False) -> dict:
     return n
 
 
+def dump_command(url: str, program: str = "pg_dump") -> tuple[list[str], dict[str, str], str]:
+    """(command, environment, database name) of a dump of the database at ``url``.
+
+    The password goes through the environment, never on the command line. ``program`` may be more
+    than a name, e.g. ``docker exec -e PGPASSWORD -i <container> pg_dump`` where PostgreSQL runs in
+    a container: host and port then mean the database as seen from inside it.
+    """
+    u = urllib.parse.urlsplit(url)
+    name = u.path.lstrip("/")
+    if not (u.hostname and u.username and name):
+        raise ValueError("the database address must name a host, a user and a database")
+    cmd = [*shlex.split(program), "-h", u.hostname, "-p", str(u.port or 5432), "-U", urllib.parse.unquote(u.username),
+           "--no-password", "-Fc", "-Z", "6", name]
+    return cmd, {"PGPASSWORD": urllib.parse.unquote(u.password or "")}, name
+
+
+def database(url: str, backup: Path, today: dt.date, program: str = "pg_dump", keep: int = DB_KEEP) -> Path:
+    """Dump the database into <backup>/db and keep the newest ``keep`` dumps. Returns today's file."""
+    cmd, env, name = dump_command(url, program)
+    out = backup / "db" / f"{name}-{today:%Y-%m-%d}.dump"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_name(out.name + ".part")
+    try:
+        with tmp.open("wb") as f:
+            r = subprocess.run(cmd, stdout=f, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, timeout=6 * 3600,
+                               env={**os.environ, **env}, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if r.returncode or not tmp.stat().st_size:
+            raise RuntimeError(f"pg_dump exit {r.returncode}: {r.stderr.decode('utf-8', 'replace').strip()[-300:]}")
+        tmp.replace(out)
+    finally:
+        tmp.unlink(missing_ok=True)
+    for old in dumps(backup, name)[:-keep]:
+        old.unlink()
+        log.info("database dump %s removed", old.name)
+    return out
+
+
+def dumps(backup: Path, name: str) -> list[Path]:
+    """Our dumps of this database, oldest first."""
+    return sorted(p for p in (backup / "db").glob(f"{name}-20??-??-??.dump"))
+
+
+def offsite_database(dump: Path, today: dt.date, keep: int = DB_REMOTE_KEEP) -> bool:
+    """Once per ISO week send a dump to the backup machine. True if one was sent."""
+    q = shlex.quote(DB_REMOTE_DIR)
+    name = dump.name.rsplit("-", 3)[0]
+    target = f"{name}-{week(today)}.dump"
+    have = ssh(f"mkdir -p {q} && ls -1 {q}").decode("utf-8").split()
+    if target in have:
+        return False
+    t = shlex.quote(f"{DB_REMOTE_DIR}/{target}")
+    with dump.open("rb") as f:
+        ssh(f"cat > {t}.part && mv {t}.part {t}", stdin=f, timeout=6 * 3600)
+    old = sorted(x for x in have if x.startswith(f"{name}-20") and x.endswith(".dump") and "-W" in x)
+    for x in (old + [target])[:-keep]:
+        ssh("rm -f " + shlex.quote(f"{DB_REMOTE_DIR}/{x}"))
+    return True
+
+
 def _say(what: str, n: dict, t0: float) -> None:
     log.info("%s: %d files, %d copied (%.1f MB), %d not copied, %.0f s", what, n["files"], n["copied"],
              n["bytes"] / 1e6, n["failed"], time.time() - t0)
@@ -219,11 +286,22 @@ def main(argv: list[str] | None = None) -> int:
     w = weekly(data, backup, dt.date.today(), dry)
     if w:
         _say("weekly copy " + week(dt.date.today()), w, t0)
+    owner, dump = C.setting("SOCA_FM_DATABASE_OWNER_URL"), None
+    if owner and not dry:
+        t0 = time.time()
+        try:
+            dump = database(owner, backup, dt.date.today(), C.setting("SOCA_FM_PG_DUMP", "pg_dump"))
+            log.info("database: %s, %.1f MB, %.0f s", dump.name, dump.stat().st_size / 1e6, time.time() - t0)
+        except Exception as e:
+            log.error("database dump failed: %s", C.clean(f"{type(e).__name__}: {e}"))
+            bad += 1
     from ..ingest._arso_net import HOST
     if HOST and "--no-offsite" not in argv:
         t0 = time.time()
         try:
             _say("off-site copy on " + HOST.split("@")[-1], offsite(data, dry), t0)
+            if dump and offsite_database(dump, dt.date.today()):
+                log.info("database: this week's dump sent to %s", HOST.split("@")[-1])
         except Exception as e:
             log.error("off-site copy failed: %s", C.clean(f"{type(e).__name__}: {e}"))
             bad += 1

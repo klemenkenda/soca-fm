@@ -54,3 +54,16 @@ that. The longer version, with hints for each component, is in
 No network, no credentials, nothing from `data/`. Recorded provider answers are small and live
 under `tests/fixtures/`. Tests that need the network are marked `network` and run only with
 `pytest --network`.
+
+Tests that need the database take the fixture `db` (a connection into a fresh schema with all
+migrations applied, dropped afterwards). They are skipped where `SOCA_FM_TEST_DATABASE_URL` is not
+set and run in CI's `database` job.
+
+## Database
+
+- SQL that reads for somebody else is a function in `src/soca_fm/store/queries/`; values are
+  parameters, never formatted into the statement.
+- A change of the schema is a new Alembic revision in `migrations/versions/`, plain SQL, with a
+  `downgrade`. It names no schema, marks TimescaleDB statements with `-- timescale`, and ends with
+  `grants.apply(op.get_bind())` when it creates a table. Never edit a revision that has been applied.
+- Migrations run by hand as a step of a deployment (`alembic upgrade head`), never when a program starts.

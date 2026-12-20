@@ -2,7 +2,7 @@
 
 Where SOČA-FM runs, how to change it, and what to do when something breaks.
 
-*Checked against the machines on 2026-12-19, except e3black (see §5).* This repository is **public**: never put passwords, tokens, the alert address or other people's accounts in this file.
+*Checked against the machines on 2026-12-19 (the database, §3.8: 2026-12-20), except e3black (see §5).* This repository is **public**: never put passwords, tokens, the alert address or other people's accounts in this file.
 
 Related: [DATA-CATALOGUE.md](DATA-CATALOGUE.md) (sources, credentials in §10), [docs/DECISIONS.md](docs/DECISIONS.md) (why; D-011, D-013 and D-023 cover infrastructure), [PROPOSAL.md](PROPOSAL.md) §7 (compute plan).
 
@@ -40,6 +40,8 @@ laptop ── git push ──> GitHub ── git pull ──> sentinel ── ht
    | A source that runs periodically | Nothing: the next run uses the new code |
    | A source that stays running (`kind="loop"` in `services.py`: `nap`, `traffic_nap`, `arso_live`) | `jobs restart <name>` |
    | `pyproject.toml` | Install the packages, see §3.6 |
+| `migrations/` | `alembic upgrade head` on sentinel, see §3.8. Never part of a start |
+| `deploy/compose*.yml` | `python -m soca_fm.store.admin compose up -d` (recreates the container; the data stays in its volume) |
 
 4. If the change touches `jobs/` or a source that atena polls, update atena as well (§4).
 5. Check `jobs status` and the website.
@@ -99,6 +101,7 @@ The job `backup` runs once a day under the supervisor (`python -m soca_fm.jobs.b
 | Mirror | `E:\Backup\soca-fm\data\` (the RAID disk) | All of `data\` except what can be built again (`dashboard\series_store`, `dashboard\tiles`, `_cache`) | Latest state. New and changed files are copied; nothing is ever deleted there |
 | Weekly | `E:\Backup\soca-fm\weekly\<year>-W<week>\` | What cannot be downloaded again (live feeds, job history, retrieval records) and `data\private` | 8 weeks |
 | Off-site | atena, `~/soca-fm-backup/data/` | The same without `data\private` and without keys | Latest state |
+| Database | `E:\Backup\soca-fm\db\twin-<date>.dump` | `pg_dump` of the store (§3.8) | 14 days; one a week also on atena (`~/soca-fm-backup/db/`), 4 kept |
 
 `configs\secrets.env` is copied to `E:\Backup\soca-fm\secrets\`, a folder only the account, SYSTEM and administrators can read. It never leaves the machine.
 
@@ -148,7 +151,7 @@ cd D:\Users\Klemen
 git clone https://github.com/klemenkenda/soca-fm.git
 cd soca-fm
 uv venv --python 3.12 .venv
-uv pip install --python .venv\Scripts\python.exe -e ".[all,dashboard,test]"
+uv pip install --python .venv\Scripts\python.exe -e ".[all,dashboard,db,test]"
 # only for GPU work:
 uv pip install --python .venv\Scripts\python.exe torch --index-url https://download.pytorch.org/whl/cu128
 uv pip install --python .venv\Scripts\python.exe chronos-forecasting
@@ -156,7 +159,7 @@ mkdir data\logs, configs          # then create configs\secrets.env, see §7
 .\scripts\sentinel\install_supervisor.ps1
 ```
 
-Also needed: the two firewall rules, an Earth Engine login in `~\.config\earthengine`, and an ssh key accepted by atena. The `.venv` has no `pip`; use `uv pip` as above.
+Then the database, §3.8. Also needed: the two firewall rules, an Earth Engine login in `~\.config\earthengine`, and an ssh key accepted by atena. The `.venv` has no `pip`; use `uv pip` as above.
 
 ### 3.7 Trying unmerged code
 
@@ -171,6 +174,58 @@ D:\Users\Klemen\soca-fm\.venv\Scripts\python.exe -X utf8 -m soca_fm.ingest …
 ```
 
 This writes to the real data. Credentials are read from the worktree's own `configs\secrets.env`.
+
+### 3.8 Database
+
+PostgreSQL 17 with TimescaleDB and PostGIS, in one Docker container (D-027). Nothing collects through it: when it is down, files are still written and only loading waits.
+
+| | |
+|---|---|
+| Container | `soca-fm-twin-db-1`, image `timescale/timescaledb-ha:pg17`, restart policy `unless-stopped` |
+| Address | `127.0.0.1:5432`, this machine only; not in the firewall |
+| Data | Docker volume `soca-fm-twin_pgdata` (inside Docker's disk image, on C:) |
+| Databases | `twin` (the store), `twin_test` (the tests make and drop schemas in it) |
+| Roles | `twin_owner` (tables, migrations, dump), `twin_app` (reads and writes data), `twin_ro` (reads what is not private); `postgres` is the superuser |
+| Settings | `deploy/compose.dev.yml` and `deploy/compose.sentinel.yml`; addresses and passwords in `configs\secrets.env` (§7) |
+| Schema | `migrations/`, one Alembic revision per group of tables, plain SQL |
+
+In `D:\Users\Klemen\soca-fm`, with `python` short for `.venv\Scripts\python.exe -X utf8`:
+
+| To | Run |
+|---|---|
+| See what is there | `python -m soca_fm.store.admin check` |
+| Start, stop, recreate the container | `python -m soca_fm.store.admin compose up -d` (also `… compose ps`, `… compose stop`, `… compose logs --tail 50`) |
+| Bring the schema up to date | `python -m alembic upgrade head` |
+| Open a prompt | `docker exec -it soca-fm-twin-db-1 psql -U postgres -d twin` |
+| Run the database tests | set `SOCA_FM_TEST_DATABASE_URL` from `configs\secrets.env`, then `python -m pytest tests/test_schema.py tests/test_store.py` |
+
+**Setting it up from nothing** (done on 2026-12-20):
+
+```powershell
+python -m soca_fm.store.admin secrets          # passwords, written to configs\secrets.env, never shown
+# add by hand:  SOCA_FM_DB_PROFILE=sentinel
+#               SOCA_FM_PG_DUMP=docker exec -e PGPASSWORD -i soca-fm-twin-db-1 pg_dump
+python -m soca_fm.store.admin compose up -d    # the container
+python -m soca_fm.store.admin bootstrap        # roles, databases, extensions; safe to repeat
+python -m alembic upgrade head                 # the schema
+python -m soca_fm.store.admin check
+```
+
+**After a reboot the database is down** until Docker Desktop runs: it lives in the owner's session and does not start by itself. Log in, start Docker Desktop, and the container comes back (`unless-stopped`). The scheduler asks the database once a minute and opens the critical problem "The database does not answer" after three silent minutes. Starting Docker also starts containers of other projects that open ports to the network; stop those that are not needed.
+
+**Over ssh** `docker pull` fails ("A specified logon session does not exist"): Docker's credential store needs the owner's session. For public images point `DOCKER_CONFIG` at a folder whose `config.json` holds one made-up entry under `auths`, which keeps Docker away from the store; `D:\Users\Klemen\soca-fm-scratch\docker-anon` is such a folder. Starting and stopping containers works without it.
+
+**Backup and restore.** The daily `backup` job writes `E:\Backup\soca-fm\db\twin-<date>.dump` (§3.3.1). The observations can also be loaded again from the files; alerts, scenarios, users and hand-made registry edits cannot. To restore into a new database (rehearsed on 2026-12-20: 2 million rows back in 8 s, identical):
+
+```powershell
+$c = 'soca-fm-twin-db-1'
+docker exec $c createdb -U postgres -O twin_owner twin_restored
+docker exec $c psql -U postgres -d twin_restored -c "CREATE EXTENSION IF NOT EXISTS timescaledb; SELECT timescaledb_pre_restore()"
+cmd /c "docker exec -i $c pg_restore -U postgres -d twin_restored < E:\Backup\soca-fm\db\twin-<date>.dump"
+docker exec $c psql -U postgres -d twin_restored -c "SELECT timescaledb_post_restore()"
+```
+
+Compare a few counts with the original, then either point the three addresses in `configs\secrets.env` at the new database or rename it into place (`ALTER DATABASE … RENAME`, with nothing connected). If the whole container was lost, set it up from nothing first; `bootstrap` gives the roles the passwords of `configs\secrets.env`, which is itself in the backup.
 
 ## 4. atena
 
@@ -232,6 +287,7 @@ uv pip install --python .venv\Scripts\python.exe -e ".[all,dashboard,test]"
 ```
 
 - The tests need no credentials or downloaded data; some are skipped without them. The run takes about a minute.
+- The database tests are skipped without a database. With Docker on the laptop: put `SOCA_FM_DB_ADMIN_PASSWORD=<anything>` in `configs\secrets.env` (and `SOCA_FM_DB_PORT` if 5432 is taken), add `db` to the extras above, then `python -m soca_fm.store.admin compose up -d`, and set `SOCA_FM_TEST_DATABASE_URL=postgresql://postgres:<the password>@127.0.0.1:<port>/postgres`. Write `127.0.0.1`, not `localhost`: on Windows every connection to `localhost` waits two seconds first. CI runs these tests in its own job (`database`).
 - To see the website with whatever data is in `data\`:
   ```powershell
   .venv\Scripts\python.exe -X utf8 -m soca_fm.dashboard --port 8080 --https-port 0
@@ -264,6 +320,11 @@ Credentials are only in `configs/secrets.env` on sentinel, with the small subset
 | `SOCA_FM_ATENA_HOST` | `user@host` of the second machine, for the ARSO tunnel, the pull of missed polls and the off-site backup. No default: empty or unset turns all three off |
 | `SOCA_FM_SITE_URL` | Address of the public site. No default: without it atena does not watch sentinel and mails carry no link |
 | `SOCA_FM_BACKUP_DIR` | Target of the daily backup (3.3.1) |
+| `SOCA_FM_DATABASE_URL`, `SOCA_FM_DATABASE_OWNER_URL`, `SOCA_FM_DATABASE_RO_URL` | Addresses of the store for the application, the owner of the tables (migrations, dump) and the read-only role (§3.8). All empty: no database, files only. With the first one set, the scheduler watches the database |
+| `SOCA_FM_TEST_DATABASE_URL` | A database in which the tests may make and drop schemas; empty: those tests are skipped |
+| `SOCA_FM_DB_ADMIN_PASSWORD`, `SOCA_FM_DB_PORT`, `SOCA_FM_DB_PROFILE`, `SOCA_FM_DB_DATA` | For the container: the superuser's password, the port (default 5432), the machine's file of settings (`sentinel`), a data folder instead of the Docker volume (not on Windows, D-027) |
+| `SOCA_FM_DATABASE_ADMIN_URL` | The superuser's address where it is not `postgres` on this machine (CI) |
+| `SOCA_FM_PG_DUMP` | How the backup calls `pg_dump`; on sentinel through `docker exec` |
 | `SOCA_FM_OPS_TOKEN`, `SOCA_FM_OPS_NETWORKS` | Who may see the operators' parts of the site: running processes, log lines, which credentials are set, jobs, alert texts, `/api/rescan`. A token (header `X-Ops-Token`, or once to `/ops-login?token=`) and/or a list of networks. Both empty: everybody. On sentinel since 2026-12-20: a token; the machine itself and the owner's VPN range need none (the ranges are only in the secrets file, and a change takes effect at once). To see those parts from elsewhere open `/ops-login?token=<the token>` once; it leaves a cookie for 30 days. The token is in `configs\secrets.env` on sentinel |
 | `SOCA_FM_TILE_CACHE_MB` | Size limit of the map tile cache, default 4000 |
 | `SOCA_FM_SSH` | ssh program to use |
@@ -284,6 +345,7 @@ $f='D:\Users\Klemen\soca-fm\configs\secrets.env'; $v=Read-Host 'NAME'
 |---|---|
 | Website does not answer | `jobs status`; `jobs restart dashboard`; then read `data\logs\dashboard.log` |
 | `supervisor SILENT` | It should return within 5 minutes. Otherwise run `Start-ScheduledTask 'SOCA-FM supervisor'` and read `data\logs\supervisor.log` |
+| Alert "The database does not answer" | `python -m soca_fm.store.admin compose ps`. No answer from Docker: start Docker Desktop in the owner's session (§3.8). Container stopped: `… compose up -d`, then `… compose logs --tail 50`. Collection is not affected |
 | One source fails | Read `data\logs\<job>.log`. Failed runs repeat after 5, 15 and then 60 minutes |
 | ARSO does not answer | Usually nothing: requests go through atena. ARSO blocks frequent callers, so do not raise the rates in `ingest/_arso_net.py`. After an outage, `scripts\sentinel\resume_arso.ps1` skips the wait |
 | A download stops on a quota (Copernicus, Open-Meteo) | Nothing: it retries after 1 to 72 hours |
