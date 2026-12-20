@@ -395,15 +395,47 @@ def test_backfill_reconcile_and_verify(store, data, monkeypatch):
     write("arso_hydro", "recent_2", df)
     with store.connect() as conn:
         conn.execute("UPDATE series SET n_obs = 1 WHERE key = %s", [keys[2]])
-    rec = loader.reconcile()
+    rec = loader.reconcile(min_free_gb=0)
     assert rec["sources"]["arso_hydro"] == {"missing": 2, "lost": 1, "loaded": 2, "failed": 0, "rows": 2, "series_corrected": 2}
     assert q(store, "SELECT n_obs FROM series WHERE key = ANY(%s) ORDER BY key", [keys[:3]]) == [(7,), (6,), (6,)]
     assert obs(store, keys[1])[-1][2] == -1.0
     assert q(store, "SELECT status, count(*) FROM ingest_file GROUP BY 1 ORDER BY 1") == [("loaded", 4), ("superseded", 1)]
-    assert loader.reconcile()["sources"]["arso_hydro"]["missing"] == 0
+    assert loader.reconcile(min_free_gb=0)["sources"]["arso_hydro"]["missing"] == 0
     assert loader.main(["verify", "--sample", "8"]) == 1          # the value changed by hand is still found
     st = loader.status()
     assert st["waiting"] == 0 and {(x["status"], x["files"]) for x in st["ledger"]} == {("loaded", 4), ("superseded", 1)}
+
+
+def test_the_night_leaves_a_source_alone_until_its_history_is_loaded(store, data, monkeypatch):
+    """The service loads new files of every source from the first day. That must not make the
+    nightly reconcile load the history (arso_meteo: two hundred million rows) by itself."""
+    from soca_fm.registry import sources
+    from soca_fm.store import loader
+
+    old = write("arso_meteo", "halfhourly_1991", frame([("arso:meteo:1:t", -100000, 1.0)]))
+    os.utime(old, (old.stat().st_atime, old.stat().st_mtime - 86400))
+    old = write("arso_meteo", "halfhourly_1990", frame([("arso:meteo:1:t", -200000, 0.5)]))
+    os.utime(old, (old.stat().st_atime, old.stat().st_mtime - 90000))
+    common.save_frame(frame([("arso:meteo:1:t", 0, 2.0)]), "arso_meteo", "halfhourly_2026")
+    assert loader.drain() == (1, 1) and loader.backfilled_sources() == []
+    assert loader.reconcile(min_free_gb=0)["sources"] == {} and len(obs(store)) == 1
+    assert loader.verify()["series"] == 0
+    assert loader.backfill("arso_meteo", limit=1)["loaded"] == 1 and loader.backfilled_sources() == []   # not finished
+    assert loader.backfill("arso_meteo")["loaded"] == 1 and loader.backfilled_sources() == ["arso_meteo"]
+    with store.connect() as conn:                                 # the registry's own run keeps the mark
+        sources.sync(conn, {"arso_meteo": __import__("soca_fm.ingest.arso_meteo", fromlist=["x"])})
+        sources.sync(conn, {"arso_meteo": __import__("soca_fm.ingest.arso_meteo", fromlist=["x"])})
+    assert loader.backfilled_sources() == ["arso_meteo"]
+    late = write("arso_meteo", "halfhourly_1992", frame([("arso:meteo:1:t", -50000, 3.0)]))
+    os.utime(late, (late.stat().st_atime, late.stat().st_mtime - 3600))
+    monkeypatch.setattr(loader.shutil, "disk_usage", lambda path: type("U", (), {"free": 50e9})())
+    with pytest.raises(SystemExit, match="less than 100 GB free"):            # the night keeps the disk limit
+        loader.reconcile()
+    monkeypatch.undo()
+    for name, sub in (("DATA_DIR", ""), ("RAW_DIR", "raw"), ("PROVENANCE_DIR", "provenance"), ("OUTBOX_DIR", "outbox")):
+        monkeypatch.setattr(common, name, data / sub if sub else data)
+    monkeypatch.setenv("SOCA_FM_DATABASE_URL", f"{store.url}{'&' if '?' in store.url else '?'}options=-csearch_path%3D{store.name},public")
+    assert loader.reconcile(min_free_gb=0)["sources"]["arso_meteo"]["loaded"] == 1 and len(obs(store)) == 4
 
 
 def test_compression_and_aggregates_after_the_backfill(store):

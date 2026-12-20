@@ -109,7 +109,8 @@ def modules() -> dict[str, Any]:
 def sync(conn: psycopg.Connection[Any], mods: dict[str, Any] | None = None) -> int:
     """Every ingest module -> ``source``. Returns the number of rows written or changed.
 
-    What the registry itself keeps in ``meta`` (key ``registry``) is left as it is."""
+    What the registry itself keeps in ``meta`` (key ``registry``) and what the loader keeps there
+    (key ``loader``: when the history of the source was loaded) is left as it is."""
     n = 0
     for name, module in sorted((mods if mods is not None else modules()).items()):
         row = describe(name, module)
@@ -123,9 +124,10 @@ def sync(conn: psycopg.Connection[Any], mods: dict[str, Any] | None = None) -> i
                SET title = EXCLUDED.title, domain = EXCLUDED.domain, publisher = EXCLUDED.publisher,
                    landing_url = EXCLUDED.landing_url, licence = EXCLUDED.licence, licence_url = EXCLUDED.licence_url,
                    attribution = EXCLUDED.attribution, access_class = EXCLUDED.access_class, watch = EXCLUDED.watch,
-                   meta = EXCLUDED.meta || jsonb_strip_nulls(jsonb_build_object('registry', s.meta->'registry'))
+                   meta = EXCLUDED.meta || jsonb_strip_nulls(jsonb_build_object('registry', s.meta->'registry',
+                                                                                'loader', s.meta->'loader'))
              WHERE (s.title, s.domain, s.publisher, s.landing_url, s.licence, s.licence_url, s.attribution,
-                    s.access_class, s.watch, s.meta - 'registry')
+                    s.access_class, s.watch, s.meta - 'registry' - 'loader')
                    IS DISTINCT FROM (EXCLUDED.title, EXCLUDED.domain, EXCLUDED.publisher, EXCLUDED.landing_url,
                                      EXCLUDED.licence, EXCLUDED.licence_url, EXCLUDED.attribution,
                                      EXCLUDED.access_class, EXCLUDED.watch, EXCLUDED.meta)
