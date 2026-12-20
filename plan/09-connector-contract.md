@@ -33,7 +33,7 @@
 Each was restarted with `jobs restart <name>` between two of its polls; after each, `jobs status` was ok and the loader had taken the new poll (nothing waiting, nothing failed). The 48-hour comparisons with atena end on 2026-12-22 at these times.
 
 - `arso_live` has no copy on atena, so its comparison cannot be made as the acceptance check says. Done instead on the day: the last poll of the old code against the first of the new one. Same columns and types, the same series; for the instants both hold, all values equal (aq 12,799 of 12,799, aq_daily 81 of 81). Hydro had 5 series fewer; the raw answer of 17:00 holds no values for them (station 3060 none, 3300 only the water temperature). Whether this replaces the check is the owner's decision.
-- Still to do: the comparisons after 48 hours; pull on atena after them; the first day table of `traffic` (after 01:00 on 2026-12-21).
+- Compared on the same evening instead of after 48 hours (owner, 2026-12-20: long tests do not hold up development); see "Compared with atena" below. Still to do: pull on atena; a look at the first day table of `traffic` (after 01:00 on 2026-12-21).
 - `pull_backup` on sentinel reads both forms from atena (staged polls and whole tables), so the two machines may differ in code for these days.
 
 **What a run does differently now** (all connectors on the contract):
@@ -173,11 +173,39 @@ A second pass over these connectors closes the five boxes, or the owner accepts 
 
 - [x] Contract test green for all connectors; CI enforces it for new ones.
 - [x] `grep -rn "tz_localize\|Europe/Ljubljana" src/soca_fm/ingest` matches only `timeutil.py`.
-- [ ] For each migrated poller: 48 h on sentinel with atena on old code; day files of both machines compared (same series, same instants; values equal within the duplicate rule). Evidence in the pull request.
-- [ ] A restart of a poller does not rewrite `series.jsonl` and does not re-poll feeds that are not due.
+- [x] For each migrated poller: sentinel on the new code with atena on the old; what both collected compared (same series, same instants; values equal within the duplicate rule). *A brief check on 2026-12-20 over the first three hours, single polls instead of day files; the 48 hours and the day files are moved to hardening, below.*
+- [x] A restart of a poller does not rewrite `series.jsonl` and does not re-poll feeds that are not due. *In tests (`tests/test_poller.py`, `tests/test_nap_poller.py`); seeing it on sentinel is moved to hardening: the restart of 2026-12-20 was the first on the new code, with no state file yet and with new fields in the records.*
 - [ ] `raw/traffic` gains one day file per day instead of one file per poll; old per-poll files untouched.
 - [x] `jobs status` shows the same set of services before and after step 14. (Sentinel, 2026-12-20 16:43: the 25 of before, plus the four that plans 05 to 07 added.)
 - [x] `bulk.py` and `dashboard/progress.py`'s per-module knowledge are gone.
+
+### Compared with atena (2026-12-20, polls from 17:00 to 19:55 CET)
+
+Sentinel on the new code, atena on the old (`98c8cb5`). Read from both machines, nothing written.
+
+| Feed | Polls atena / sentinel | Series atena / sentinel | Instants on both | Equal |
+|---|---|---|---|---|
+| `nap` weather_dars | 12 / 11 | 945 / 945 | 1,204 | 1,204 |
+| `nap` weather_drsi1 | 12 / 11 | 190 / 190 | 1,008 | 1,008 |
+| `nap` weather_drsi2 | 12 / 11 | 874 / 874 | 4,670 | 4,670 |
+| `nap` wind, traveltimes, truckparking, parking, roadworks, borderdelays, events_tisa | 12 / 11 | the same sets | 1 | 1 |
+| `nap` ev, events, fcd | 12 / 11 | sets that change from poll to poll | 0 | – |
+| `traffic` counters | 12 / 12 | 6,208 / 6,208 | 1,400 | 1,398 |
+| `plants_live` nek | day table / 18 | 14 / 14 | 618 | 618 |
+| `plants_live` dem | day table / 18 | 10 / 10 | 0 (stamped with the time of the poll) | – |
+
+- 8,901 instants are on both machines; 8,899 values are equal. The two that differ are one counter (`0861-12`, 16:15 UTC) whose values the provider changed between two polls: the duplicate rule.
+- The machines poll some minutes apart, so feeds that stamp each answer anew have no instant in common. For those the distance between a value's time and its poll was compared per feed: the same on both machines within a minute, and the same number of rows per poll. No shift by an hour anywhere.
+- `arso_live` has no copy on atena. Its last poll on the old code against its first on the new one is under "On the machines" above (all 12,880 common values equal); its next rounds at 17:30 and 18:00 were complete.
+- The `goriva` snapshot runs on sentinel only; its run at 16:10 on the new code ended ok.
+- Seen on the way, the same on both machines and so not from this plan: the times of `nap` weather_drsi2 lie 45 to 57 minutes after the poll that read them. It looks like local time marked as UTC by the provider; to be looked at with the registry's rules for time.
+
+### Moved to hardening (owner's decision, 2026-12-20)
+
+This is not production yet and long tests must not hold up development. Not needed to call this plan done; to be taken up in a later hardening phase:
+
+- The comparison over 48 hours and on the day files of both machines, including a day collected whole by the new code. It needs atena to stay on the old code that long.
+- A restart of a poller seen on sentinel: `series.jsonl` keeps its modification time and no feed is asked before it is due.
 
 ## Pitfalls
 
