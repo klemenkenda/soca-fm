@@ -163,7 +163,7 @@ def how(rule: Rule, series: Series) -> str | None:
     if series.statistic in ("max", "min", "sum", "count", "median"):
         return None  # an extreme or a total of something unnamed is no mean and no reading
     if not rule.period:
-        return "direct"
+        return "direct" if series.statistic == "instant" else None  # a reading is compared with readings
     if series.period is not None and series.period >= DAY:
         return "direct" if rule.period == "1d" and series.period == DAY else None
     return "direct" if rule.period == "1h" else "mean"
@@ -209,10 +209,13 @@ def end_times(ts: pd.Series, series: Series) -> pd.Series:
     return ts
 
 
-def clean(df: pd.DataFrame, series: Series, now: pd.Timestamp) -> pd.DataFrame:
-    """``ts`` and ``value`` without missing, future and implausible values; one row per time, the later wins."""
+def clean(df: pd.DataFrame, series: Series, now: pd.Timestamp, ahead: pd.Timedelta = HOUR) -> pd.DataFrame:
+    """``ts`` and ``value`` without missing, future and implausible values; one row per time, the later wins.
+
+    Future: the period of the value ends after ``now + ahead``. The service allows an hour for clocks
+    that disagree; a replay allows nothing, or a daily mean would be known on the morning of its day."""
     df = df.dropna(subset=["value"])
-    df = df[df["ts"] <= now + HOUR]
+    df = df[end_times(df["ts"], series) <= now + ahead]
     if series.valid_min is not None:
         df = df[df["value"] >= series.valid_min]
     if series.valid_max is not None:
@@ -239,7 +242,9 @@ def _span(text: str) -> pd.Timedelta:
     return pd.Timedelta(t)
 
 
-def threshold(df: pd.DataFrame, rule: Rule, series: Series, now: pd.Timestamp) -> Samples | None:
+def threshold(
+    df: pd.DataFrame, rule: Rule, series: Series, now: pd.Timestamp, ahead: pd.Timedelta = HOUR
+) -> Samples | None:
     """Samples of a threshold rule; None when the rule does not hold for the series.
 
     ``df``: columns ``ts`` (UTC) and ``value``, already without masked values.
@@ -256,7 +261,7 @@ def threshold(df: pd.DataFrame, rule: Rule, series: Series, now: pd.Timestamp) -
         clear_after=max(pd.Timedelta(period) if period else MIN_CLEAR, MIN_CLEAR),
         evidence={"threshold": value, "how": h, "period": rule.period or "reading", "persist": rule.persist},
     )
-    df = clean(df, series, now)
+    df = clean(df, series, now, ahead)
     if df.empty:
         return s
     times = pd.DatetimeIndex(end_times(df["ts"], series))
@@ -310,7 +315,7 @@ def _means(
 
 
 # ------------------------------------------------------------------ data rules
-def flatline(df: pd.DataFrame, rule: Rule, series: Series, now: pd.Timestamp) -> Samples:
+def flatline(df: pd.DataFrame, rule: Rule, series: Series, now: pd.Timestamp, ahead: pd.Timedelta = HOUR) -> Samples:
     """The same value ``persist`` times on end, over at least the rule's period.
 
     The alert carries where the run began (``evidence.run_start``): values from there on are suspect.
@@ -318,7 +323,7 @@ def flatline(df: pd.DataFrame, rule: Rule, series: Series, now: pd.Timestamp) ->
     assert rule.max_age is not None
     s = Samples(fresh_for=pd.Timedelta(rule.max_age))
     df = df.dropna(subset=["value"])
-    df = df[df["ts"] <= now + HOUR].drop_duplicates("ts", keep="last").sort_values("ts")
+    df = df[df["ts"] <= now + ahead].drop_duplicates("ts", keep="last").sort_values("ts")
     if df.empty:
         return s
     times = pd.DatetimeIndex(df["ts"])
