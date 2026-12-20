@@ -21,15 +21,17 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
-import threading
 import re
-import time
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 import pandas as pd
 
-from .common import (RateLimiter, already_done, get_session, parse_date, save_frame, source_dir,
-                     write_series_meta, yesterday)
+from .chunks import Chunk, todo
+from .common import RateLimiter, get_session, save_frame, source_dir
+from .contract import Connector, Opt, Options, Product
 from .geo import SI_BBOX
+from .http import fetch as http_fetch
 
 NAME = "ecmwf_opendata"
 DOMAIN = "nwp"
@@ -50,7 +52,26 @@ PROVENANCE = dict(
 BUCKET = "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com"
 DEFAULT_PARAMS = "2t,2d,tp,10u,10v,msl,sp,tcc,ssrd,sd"
 DEFAULT_STEPS = ",".join(str(s) for s in list(range(0, 145, 6)) + list(range(150, 241, 6)))
+START = dt.date(2023, 1, 18)
 log = logging.getLogger(__name__)
+
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    # one product: the archive since 2023 and the scheduled run are the same command; a run that is on
+    # disk is not fetched again, so the scheduled run only takes what has been issued since
+    products=[Product("runs", mode="periodic", every=dt.timedelta(minutes=720), job="ecmwf_opendata",
+                      title="ECMWF open forecasts (kept for a few days)", timeout=dt.timedelta(minutes=360),
+                      args="--hours 0 --params 2t,tp,10u,10v,msl,ssrd,tcc --steps "
+                           "0,6,12,18,24,30,36,42,48,54,60,66,72,84,96,120,144,168,192,216,240")],
+    options=[Opt("--hours", default="0,12", help="run hours (00/06/12/18; 06/18 are shorter)"),
+             Opt("--model", default="auto", help="auto (best IFS layout per run) | ifs/0p25 | aifs-single/0p25 ..."),
+             Opt("--stream", default="oper"),
+             Opt("--params", default=DEFAULT_PARAMS),
+             Opt("--steps", default=DEFAULT_STEPS),
+             Opt("--keep-grib", action="store_true", help="also keep raw global GRIB2 fields"),
+             Opt("--workers", type=int, default=6,
+                 help="runs fetched in parallel (S3 handles it; SlowDown -> backoff)")],
+)
 
 
 # bucket layout changed over time: 0p4-beta/ (2023) → ifs/0p4-beta/ → ifs/0p25/ (2024-02→)
@@ -58,14 +79,11 @@ LAYOUT_PREFERENCE = ["ifs/0p25", "ifs/0p4-beta", "0p4-beta"]
 
 
 def get(sess, lim, url, **kw):
-    """GET with S3 'SlowDown' (503) backoff."""
-    for attempt in range(8):
-        with lim:
-            r = sess.get(url, timeout=120, **kw)
-        if r.status_code != 503:
-            return r
-        time.sleep(min(60, 2 ** attempt))
-    r.raise_for_status()
+    """GET with S3 'SlowDown' (503) backoff: eight tries, 1, 2, 4 ... 60 s apart."""
+    r = http_fetch(sess, url, attempts=8, backoff=lambda n: min(60, 2 ** n), retry_on=(503,), limiter=lim,
+                   timeout=120, **kw)
+    if r.status_code == 503:
+        r.raise_for_status()
     return r
 
 
@@ -153,20 +171,6 @@ def fetch_fields(sess, lim, url: str, entries: list[dict]) -> bytes:
     return bytes(out)
 
 
-def add_arguments(p):
-    p.add_argument("--start", default="2023-01-18")
-    p.add_argument("--end", default=None)
-    p.add_argument("--hours", default="0,12", help="run hours (00/06/12/18; 06/18 are shorter)")
-    p.add_argument("--model", default="auto",
-                   help="auto (best IFS layout per run) | ifs/0p25 | aifs-single/0p25 ...")
-    p.add_argument("--stream", default="oper")
-    p.add_argument("--params", default=DEFAULT_PARAMS)
-    p.add_argument("--steps", default=DEFAULT_STEPS)
-    p.add_argument("--keep-grib", action="store_true", help="also keep raw global GRIB2 fields")
-    p.add_argument("--workers", type=int, default=6, help="runs fetched in parallel (S3 handles it; SlowDown → backoff)")
-    p.add_argument("--force", action="store_true")
-
-
 _GRIB_LOCK = threading.Lock()  # ecCodes decoding is serialised (cheap) to stay thread-safe
 _TLS = threading.local()
 
@@ -177,23 +181,22 @@ def _session():
     return _TLS.sess
 
 
-def process_run(day: dt.date, hour: int, args, params, steps, lim) -> None:
+def process_run(day: dt.date, hour: int, opts, params, steps, lim) -> str | None:
+    """Fetch one run. Returns the name it was stored under, or None when the bucket has nothing for it yet.
+    A failed listing, or a run in which every step failed, raises."""
     sess = _session()
     name = f"run_{day:%Y%m%d}{hour:02d}"
-    if already_done(NAME, name) and not args.force:
-        return
     try:
-        model = detect_model_path(sess, lim, day, hour, args.model)
+        model = detect_model_path(sess, lim, day, hour, opts.model)
     except Exception as e:
-        log.error("run %s %02dz: listing failed (%s)", day, hour, e)
-        return
+        raise RuntimeError(f"run {day} {hour:02d}z: listing failed ({e})") from e
     if model is None:
         log.warning("run %s %02dz: no IFS data in bucket", day, hour)
-        return
-    pref = run_prefix(day, hour, model, args.stream)
+        return None
+    pref = run_prefix(day, hour, model, opts.stream)
     parts, n_err = [], 0
     for step in steps:
-        stem = file_stem(day, hour, step, args.stream)
+        stem = file_stem(day, hour, step, opts.stream)
         try:
             ri = get(sess, lim, f"{BUCKET}/{pref}{stem}.index")
             if ri.status_code in (403, 404):
@@ -203,7 +206,7 @@ def process_run(day: dt.date, hour: int, args, params, steps, lim) -> None:
             if not sel:
                 continue
             blob = fetch_fields(sess, lim, f"{BUCKET}/{pref}{stem}.grib2", sel)
-            if args.keep_grib:
+            if opts.keep_grib:
                 d = source_dir(NAME) / "files" / name / model.replace("/", "_")
                 d.mkdir(parents=True, exist_ok=True)
                 (d / f"{stem}.grib2").write_bytes(blob)
@@ -215,28 +218,51 @@ def process_run(day: dt.date, hour: int, args, params, steps, lim) -> None:
     if not parts or n_err:
         log.warning("run %s %02dz: %d steps ok, %d errors — not marked done", day, hour, len(parts), n_err)
         if not parts:
-            return
+            if n_err:
+                raise RuntimeError(f"run {day} {hour:02d}z: all {n_err} steps failed")
+            return None
     df = pd.concat(parts, ignore_index=True)
     df["series_id"] = ("ecmwf:" + df["lat"].map("{:.2f}".format) + "_" + df["lon"].map("{:.2f}".format)
                        + ":" + df["param"])
     df["model"] = model
+    stored = name if not n_err else name + "_partial"
     save_frame(df[["series_id", "timestamp", "value", "issue_time", "lat", "lon", "param", "units", "model"]],
-               NAME, name if not n_err else name + "_partial")
+               NAME, stored)
     log.info("run %s %02dz (%s): %d steps, %d rows", day, hour, model, len(parts), len(df))
+    return stored
 
 
-def run(args):
-    from concurrent.futures import ThreadPoolExecutor
-
-    lim = RateLimiter(0.05)
-    start, end = parse_date(args.start), parse_date(args.end, yesterday())
-    params = set(args.params.split(","))
-    steps = [int(s) for s in args.steps.split(",")]
-    jobs = []
-    day = start
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """One chunk per run (day and hour): ``run_<YYYYMMDD><HH>``. A run is stored as issued and never
+    changes, so every chunk is closed."""
+    start, end = opts.start or START, opts.end_or_yesterday()
+    hours = [int(h) for h in opts.hours.split(",")]
+    out, day = [], start
     while day <= end:
-        jobs += [(day, int(h)) for h in args.hours.split(",")]
+        out += [Chunk(f"run_{day:%Y%m%d}{h:02d}", day, day, False, (day, h)) for h in hours]
         day += dt.timedelta(days=1)
-    with ThreadPoolExecutor(max_workers=args.workers) as ex:
-        for f in [ex.submit(process_run, d, h, args, params, steps, lim) for d, h in jobs]:
-            f.result()
+    return out
+
+
+def run(product: str, opts: Options) -> list[str]:
+    left = todo(NAME, plan(product, opts), force=opts.force)
+    if opts.dry_run:
+        return [c.name for c in left]
+    lim = RateLimiter(0.05)
+    params = set(opts.params.split(","))
+    steps = [int(s) for s in opts.steps.split(",")]
+    written, failed = [], 0
+    with ThreadPoolExecutor(max_workers=opts.workers) as ex:
+        futures = [(c, ex.submit(process_run, *c.item, opts, params, steps, lim)) for c in left]
+        for c, f in futures:
+            try:
+                stored = f.result()
+            except Exception as e:      # one run must not end the others; the error is counted
+                failed += 1
+                log.error("[%s] %s failed: %s: %s", NAME, c.name, type(e).__name__, e)
+                continue
+            if stored:
+                written.append(stored)
+    if failed and not written:
+        raise RuntimeError(f"[{NAME}] {failed} run(s) failed and nothing was written")
+    return written
