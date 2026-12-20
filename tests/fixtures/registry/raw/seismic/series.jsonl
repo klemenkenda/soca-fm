@@ -1,0 +1,2 @@
+{"source": "seismic", "series_id": "emsc:si:event_count", "domain": "geo", "freq": "1D", "unit": "events", "description": "EMSC events in box {'minlat': 45.2, 'maxlat': 47.1, 'minlon': 13.0, 'maxlon': 16.9}; missing day = 0"}
+{"source": "seismic", "series_id": "emsc:si:max_magnitude", "domain": "geo", "freq": "1D", "unit": "M"}

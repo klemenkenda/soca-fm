@@ -401,3 +401,33 @@ A Windows folder reaches a Linux container through a file-sharing layer; Postgre
 The default is: repeated hour → no time, skipped hour → moved forward. `gie` (06:00), `borzen` forecasts and `calendar` (00:00, 12:00) convert times that are never repeated or skipped. `arso_meteo`, `arso_hydro` and the ARSO pages of 2020 in `atena` are winter time all year (`cet_to_utc`, D-004), so no rule applies. The other live pollers are added when they are migrated.
 
 **Names on disk.** `tests/fixtures/raw_listing/` holds the file names of `data/raw` on sentinel on 2026-12-20. The contract test plans every migrated connector as of that day and fails if a file on disk is not named by the plan.
+
+## D-030: The registry: what is one station, one quantity, one unit (2026-12-20)
+
+**Context.** Plan 05 fills `source`, `quantity`, `entity_type`, `entity`, `entity_xref` and `series` from the connectors' descriptions, the semantic table and the `series.jsonl` files (167,212 series in 39 files on sentinel). The plan left the matching rules and several tables to be settled on the real metadata.
+
+**Decision.**
+
+- **A code belongs to the provider's list, not to the source** (`entity_xref.scheme`): `arso_hydro` for ARSO's hydrological stations whether the archive or the live feed reports them, `arso_meteo` (archive numbers), `arso_live_meteo` (the live feed's own names), `arso_aq`, `eea_station`, `nib_buoy`, `nap_<dataset>`, `drsi_counter`, `nap_counter`, `point` (the named model points shared by ERA5, E-OBS, Open-Meteo, NASA POWER, …), `nuts`, `iso3166`, and so on. The list is the table in `registry/normalise.py: place_of`.
+- **Which codes are one station** (`registry/entities.py`), only ever within one kind of station, and only between positions that are exact:
+  1. an ARSO live weather station is the nearest archive station within 500 m (103 of 104; all within 28 m);
+  2. an EEA station is the nearest ARSO air-quality station within 300 m, or within 500 m when the names agree (20 merged, the farthest at 428 m; Murska Sobota-Rakičan at 418 m with another name stays apart, as do the old stations 600 m and more away);
+  3. two stations of one kind and one name within 500 m are one (33 cases: the classic and the automatic station of one place, a station that was moved);
+  4. road-weather stations of DARS and DRSI are never merged;
+  5. `registry/overrides.csv` merges or splits by hand (the buoy Vida is ARSO station 9400).
+  A weather station and an air-quality station at one address stay two entities. Every merge is written to `attrs.merged_from` with its rule and distance, listed by `registry review`, and undone by a `split` row. Stations whose position is a settlement centre are never merged by distance.
+- **A sync never deletes and never renumbers.** An entity keeps its id through merges and splits; one that loses all its codes stays, with `attrs.merged_into`. A series that leaves the metadata keeps its row. A row with `meta.locked` is not touched (`registry lock KEY`).
+- **Quantities.** `semantics.csv` has a new column `quantity_code`; `registry/quantities.csv` (132 rows) is written from it by `registry quantities` and carries the unit, the setting and the widest valid range. A range narrower than the quantity's is kept on the series (`meta.valid_min/max`). `sistat` and `eurostat` have no quantity: their 25,283 series are statistical tables with a unit per table, and get one when a dashboard needs them.
+- **Units** in one spelling, UCUM where it has one (`Cel`, `ug/m3`, `deg`, `{count}`); the vocabulary is `normalise.UNITS`. The unit of a series is the one of the semantic table; what the connector wrote stays in `meta.raw`.
+- **Hourly groundwater** of ARSO (CURRENT_ARCHITECTURE §8.6) is registered as `groundwater_level_rel_surface` in cm, the quantity the semantic table already had for the corrected key, not as a new `groundwater_depth`: the values are negative below the surface, so "depth" would have the wrong sign.
+- **Sea gauges.** The stations whose water body is the sea (Koper 9350, the buoy 9400) get `sea_level` and `sea_temperature` instead of `water_level` and `water_temperature`, under the old column names and the new ones.
+- **Access class** per source is the table `registry/sources.py: ACCESS`, one line of reason each: `public` for an open licence with nothing left to settle, `internal` for `sunseed` and `atena`, `restricted` otherwise (130,755 of the series, most of them NAP road segments). It is the owner's to review (PLAN.md O-4).
+- **Official** (measured by the responsible authority) is the table `normalise.OFFICIAL`. `alert_sources` in `thresholds.csv` stays until the rules of plan 11 read `series.official`; the old pages still use it.
+- **Two entity types added** to the plan's list: `street_light` (the lamps of the Miren pilot) and `land_patch` (the satellite sample sites).
+- **Cheap when nothing changed.** A source's series are written only when its `series.jsonl` (size and time) or the rules (the package, its flat files, the semantic table) changed since they were last written; the signature is in `source.meta.registry`. With nothing changed a run reads no file (0.05 s on sentinel); a full run takes 27 s.
+- **The application role may create temporary tables** (`store.admin bootstrap` grants it): the registry stages its rows in them, and the loader will. Found on sentinel, where the first run as `twin_app` was refused.
+
+**Rules that follow for later plans.**
+- A new connector needs a line in `ACCESS`, a rule in `place_of` if its series have a place, and `quantity_code` in its semantic rows; the tests fail without the first, `registry review` lists the others.
+- The loader (plan 06) calls `registry.series.ensure(conn, source, keys)` for keys it meets without metadata; they are registered from the pattern table `normalise._KEY_PATTERNS` and marked for review.
+- Old and new names of one variable are two series of one entity and one quantity; the old one names the new one in `meta.same_as` when both exist with the same ending.

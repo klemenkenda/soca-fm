@@ -4,6 +4,18 @@
 
 **Suggested model:** Opus for the importers and matching rules (many judgement calls on messy metadata); Sonnet for the mechanical parts (source and quantity import, tests, the review CLI). Have Fable review the entity-matching rules once before the first full run.
 
+## State (2026-12-20)
+
+Written and checked on sentinel against the real metadata, in a throw-away schema of `twin_test`. **Not deployed:** the live `twin` is filled by the job `registry` after the next deployment, which needs one run of `store.admin bootstrap` first (docs/CHANGELOG.md). What differs from the text below, with the reasons in D-030:
+
+- **Merging rules** as settled on the data: within one kind of station only, between exact positions only; EEA stations by distance (their metadata has no ARSO code); the 500 m rule for stations of one name.
+- **Step 11:** `series.official` is filled; `alert_sources` in `thresholds.csv` stays until plan 11 reads it.
+- **Step 13:** two more entity types, `street_light` and `land_patch`.
+- **Step 22:** a run is skipped per source by the size and time of `series.jsonl` and by a hash of the rules, so that an edited semantic table takes effect by itself. The call from the loader is plan 06; `series.ensure` is ready for it.
+- **Pitfall "groundwater":** the quantity is `groundwater_level_rel_surface` (cm), which the semantic table already had, not a new `groundwater_depth`.
+- **Also there:** `registry lock KEY [--unlock]` and `registry quantities` (writes `quantities.csv` from the semantic table).
+- **Left for the owner:** the access classes (`registry/sources.py`, PLAN.md O-4) and the Slovenian names of the quantities.
+
 ## Goal
 
 Every series that exists in `data/raw` has one row in `series`, tied to a source, a quantity and, where it is measured somewhere, an entity. One physical station is one entity, however many sources report it. The registry is the only place that answers "what is this series".
@@ -67,12 +79,13 @@ One function `normalise(source, record) -> NormalRecord` that reads a `series.js
 
 ## Acceptance checks
 
-- [ ] `SELECT count(*) FROM series` ≥ the number of distinct keys in all `series.jsonl` (172k today), and every key in a sample of 1,000 random rows of raw data resolves.
-- [ ] Koper tide gauge, Vida buoy, one Sava gauge, Ljubljana Bežigrad (meteo and air quality) each resolve to **one** entity with series from every source that reports them. Write these five as tests against a fixture.
-- [ ] Number of `monitoring_station` entities is within 5 % of the old site list's merged site count for the same categories (3,530 sites in all today); differences explained in the pull request.
-- [ ] `needs_review` share under 2 % of series outside `sistat`, `eurostat` and `nap` segment series; the rest is listed by the review tool.
-- [ ] Running `sync` twice changes no row (`xmin` unchanged for a sample).
-- [ ] No series has a unit outside the vocabulary without `needs_review`.
+- [x] `SELECT count(*) FROM series` ≥ the number of distinct keys in all `series.jsonl` (172k today), and every key in a sample of 1,000 random rows of raw data resolves. *(2026-12-20 on sentinel: 167,212 distinct keys in 39 files, 167,212 rows, none missing. Of 1,000 random rows from 41 sources, 917 had a registered key; the other 83 (54 keys: ECMWF forecasts, NAP counters, one MODIS and one border-delay series) have no metadata record anywhere and were registered by `series.ensure`, as the loader will do: all 54 got an entity, 53 a quantity, all are marked for review. None left unresolved.)*
+- [x] Koper tide gauge, Vida buoy, one Sava gauge, Ljubljana Bežigrad (meteo and air quality) each resolve to **one** entity with series from every source that reports them. Write these five as tests against a fixture. *(On sentinel: Koper `arso_hydro:9350`, 4 archive and 2 live series; Vida `arso_hydro:9400` + `nib_buoy:vida`, 1 + 1 + 56; Čatež I `arso_hydro:3850`, 6 + 3; Ljubljana Bežigrad weather `arso_meteo:1895` + `1828` + the live code, 20 + 12; LJ Bežigrad air quality `arso_aq:E403` + `eea_station:SI0003A`, 13 + 11. In `tests/test_registry.py` as rules and against the database.)*
+- [x] Number of `monitoring_station` entities is within 5 % of the old site list's merged site count for the same categories (3,530 sites in all today); differences explained in the pull request. *(Old list, stations of the same kinds: 1,209 (hydrology 890, weather 189, air quality 45, radiation 73, citizen sensors 11, buoy 1). Registry, with a position: 1,175 (−2.8 %): weather 159, because 30 classic and automatic stations of one place are now one; hydrology 886; air quality 46. The registry also has 390 hydrological stations without a position, which the old list, made for the map, leaves out, and 279 road-weather stations, which the old list counts among 296 NAP sites. 1,844 in all.)*
+- [x] `needs_review` share under 2 % of series outside `sistat`, `eurostat` and `nap` segment series; the rest is listed by the review tool. *(2 of 41,409: two fuel stations whose position is 0, 0. 0.005 %.)*
+- [x] Running `sync` twice changes no row (`xmin` unchanged for a sample). *(On sentinel: the second run finds nothing changed and reads nothing (0.05 s); a third, forced one compares everything (16 s) and writes nothing; `xmin` unchanged on all 167,212 series, 107,256 entities, 42 sources, 132 quantities and 20 entity types. The first run takes 27 s.)*
+- [x] No series has a unit outside the vocabulary without `needs_review`. *(0; the review lists no unit outside the vocabulary.)*
+- [ ] Definition of done (plan 00 §5), the part that needs the deployment: `twin` on sentinel filled by the job `registry`, `jobs status` ok on both machines.
 
 ## Pitfalls
 

@@ -41,6 +41,7 @@ laptop ── git push ──> GitHub ── git pull ──> sentinel ── ht
    | A source that stays running (a product with `mode="poll"`: `nap`, `traffic_nap`, `arso_live`) | `jobs restart <name>`, right after one of its polls, one job at a time |
    | `pyproject.toml` | Install the packages, see §3.6 |
 | `migrations/` | `alembic upgrade head` on sentinel, see §3.8. Never part of a start |
+| `src/soca_fm/registry/`, `semantics.csv` | Nothing: the job `registry` sees that the rules changed and writes what differs, within 30 minutes (§3.8) |
 | `deploy/compose*.yml` | `python -m soca_fm.store.admin compose up -d` (recreates the container; the data stays in its volume) |
 
 4. If the change touches `jobs/` or a source that atena polls, update atena as well (§4).
@@ -125,7 +126,7 @@ One supervisor runs every live source, the unfinished one-off downloads and the 
 | `jobs reload` | Reload the supervisor |
 | `jobs test-mail` | Send a test alert |
 
-- **What runs and how often** is declared by each connector in its `SPEC` (`src/soca_fm/ingest/<name>.py`): a product with a `job` is a service, `downloads` are the commands of the download queue. `src/soca_fm/jobs/services.py` builds the list from them and adds the three services of the system. A connector that cannot be imported raises a critical alert.
+- **What runs and how often** is declared by each connector in its `SPEC` (`src/soca_fm/ingest/<name>.py`): a product with a `job` is a service, `downloads` are the commands of the download queue. `src/soca_fm/jobs/services.py` builds the list from them and adds the four services of the system (`dashboard`, `pull_backup`, `registry`, `backup`). A connector that cannot be imported raises a critical alert.
 - **Start:** the Windows task `SOCA-FM supervisor` starts at boot without a login, and checks every 5 minutes. Install or repair it with `scripts\sentinel\install_supervisor.ps1`. The older task `SOCA-FM arso_potresi` is disabled and no longer needed.
 - **Tested:** after killing all processes, everything was back in 133 s. A real reboot has not been tested.
 - **Alerts** go by e-mail (`mail.ijs.si`, STARTTLS) to `SOCA_FM_ALERT_TO`, and appear on every dashboard page and at `/jobs/`.
@@ -197,7 +198,11 @@ In `D:\Users\Klemen\soca-fm`, with `python` short for `.venv\Scripts\python.exe 
 | Start, stop, recreate the container | `python -m soca_fm.store.admin compose up -d` (also `… compose ps`, `… compose stop`, `… compose logs --tail 50`) |
 | Bring the schema up to date | `python -m alembic upgrade head` |
 | Open a prompt | `docker exec -it soca-fm-twin-db-1 psql -U postgres -d twin` |
-| Run the database tests | set `SOCA_FM_TEST_DATABASE_URL` from `configs\secrets.env`, then `python -m pytest tests/test_schema.py tests/test_store.py` |
+| Run the database tests | set `SOCA_FM_TEST_DATABASE_URL` from `configs\secrets.env`, then `python -m pytest tests/test_schema.py tests/test_store.py tests/test_registry.py` |
+| Bring the registry in line with the files | `python -m soca_fm.registry sync` (the job `registry` does this every 30 minutes; `--dry-run` rolls back, `--source X` limits the series, `--force` also writes sources whose file did not change) |
+| See what in the registry needs a person | `python -m soca_fm.registry review` |
+
+**The registry** (plan 05, D-030) is the tables `source`, `quantity`, `entity_type`, `entity`, `entity_xref`, `series`. It is filled from the connectors' descriptions, `semantics.csv` and `data\raw\<source>\series.jsonl`, and from nothing else: to change what a series is, change the semantic table or the flat files in `src/soca_fm/registry/` (`overrides.csv` merges or splits stations), not the rows. A row edited by hand is overwritten by the next run unless it is locked (`python -m soca_fm.registry lock KEY`). A run never deletes. The job needs the right to create temporary tables, which `store.admin bootstrap` gives the application role; without it the job fails and says so.
 
 **Setting it up from nothing** (done on 2026-12-20):
 

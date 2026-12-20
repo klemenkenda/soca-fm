@@ -146,6 +146,8 @@ def bootstrap(url: str | None = None, databases: tuple[str, ...] = (DATABASE, TE
             d = sql.Identifier(database)
             conn.execute(sql.SQL("REVOKE ALL ON DATABASE {} FROM PUBLIC").format(d))
             conn.execute(sql.SQL("GRANT CONNECT ON DATABASE {} TO {}, {}").format(d, *map(sql.Identifier, (app, ro))))
+            # the registry and the loader stage their rows in temporary tables (D-030)
+            conn.execute(sql.SQL("GRANT TEMPORARY ON DATABASE {} TO {}").format(d, sql.Identifier(app)))
     for database in databases:
         with _in_database(url, database) as conn:
             for ext in EXTENSIONS:

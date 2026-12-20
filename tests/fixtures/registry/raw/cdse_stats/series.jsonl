@@ -1,0 +1,2 @@
+{"source": "cdse_stats", "series_id": "cdse:s2_ndvi:SI031:ndvi:mean", "domain": "satellite", "product": "s2_ndvi", "region": "SI031", "region_name": "Pomurska", "statistic": "mean", "freq": "P10D"}
+{"source": "cdse_stats", "series_id": "cdse:s2_ndvi:SI031:ndvi:stDev", "domain": "satellite", "product": "s2_ndvi", "region": "SI031", "region_name": "Pomurska", "statistic": "stDev", "freq": "P10D"}

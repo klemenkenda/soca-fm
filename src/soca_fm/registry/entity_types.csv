@@ -1,0 +1,21 @@
+code,name_en,name_sl,geom_kind,critical
+monitoring_station,Monitoring station,Merilna postaja,point,false
+traffic_counter,Traffic counter,Števec prometa,point,false
+road_segment,Road segment,Cestni odsek,line,false
+car_park,Car park,Parkirišče,point,false
+charging_site,Charging site,Polnilno mesto,point,false
+border_crossing,Border crossing,Mejni prehod,point,false
+power_plant,Power plant,Elektrarna,point,true
+substation,Substation,Transformatorska postaja,point,true
+power_line,Power line,Daljnovod,line,true
+gas_point,Gas network point,Točka plinovodnega omrežja,point,true
+fuel_station,Fuel station,Bencinski servis,point,false
+smart_meter,Smart meter,Pametni števec,point,false
+street_light,Street light,Ulična svetilka,point,false
+grid_point,Model point,Točka modela,point,false
+land_patch,Land-use patch,Zaplata rabe tal,polygon,false
+municipality,Municipality,Občina,polygon,false
+admin_unit,Administrative unit,Upravna enota,polygon,false
+statistical_region,Statistical region,Statistična regija,polygon,false
+country,Country,Država,polygon,false
+bidding_zone,Bidding zone,Trgovalno območje,polygon,false

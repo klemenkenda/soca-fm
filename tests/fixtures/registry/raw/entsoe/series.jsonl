@@ -1,0 +1,4 @@
+{"source": "entsoe", "series_id": "entsoe:si:flow_si_to_HR", "domain": "energy", "unit": "MW", "region": "SI", "covariate_type": "past", "dataset": "flow_si_to_HR"}
+{"source": "entsoe", "series_id": "entsoe:at:price_day_ahead", "domain": "energy", "unit": "EUR/MWh", "region": "AT", "covariate_type": "past", "dataset": "price_day_ahead_neighbours"}
+{"source": "entsoe", "series_id": "entsoe:si:gen_units:28W-G-0000000130", "domain": "energy", "unit": "MW", "region": "SI", "covariate_type": "target", "dataset": "gen_units", "unit_eic": "28W-G-0000000130", "unit_name": "Plinski blok Brestanica 4", "production_type": "gas"}
+{"source": "entsoe", "series_id": "entsoe:si:outage_line:10T-AT-CH-00002V:planned", "domain": "energy", "unit": "0/1", "region": "SI", "covariate_type": "past", "dataset": "outage_line", "unit_eic": "10T-AT-CH-00002V", "unit_name": "Westtirol-Pradella (Inn Sued)", "outage_type": "planned"}

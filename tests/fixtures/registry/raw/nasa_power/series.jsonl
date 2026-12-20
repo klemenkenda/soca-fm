@@ -1,0 +1,2 @@
+{"source": "nasa_power", "series_id": "power:ljubljana:T2M", "domain": "meteo", "point_id": "ljubljana", "point_name": "Ljubljana", "lat": 46.056, "lon": 14.508, "variable": "T2M", "unit": "C", "freq": "1D"}
+{"source": "nasa_power", "series_id": "power:ljubljana:T2M_MAX", "domain": "meteo", "point_id": "ljubljana", "point_name": "Ljubljana", "lat": 46.056, "lon": 14.508, "variable": "T2M_MAX", "unit": "C", "freq": "1D"}

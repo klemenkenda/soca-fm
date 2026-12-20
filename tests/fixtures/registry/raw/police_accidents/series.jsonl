@@ -1,0 +1,2 @@
+{"source": "police_accidents", "series_id": "police:si:accidents:s_hudo_telesno_poskodbo", "domain": "mobility", "freq": "1D", "unit": "accidents/day", "region": "SI"}
+{"source": "police_accidents", "series_id": "police:ue:ajdovscina:accidents:total", "domain": "mobility", "freq": "1D", "unit": "accidents/day", "region": "ajdovscina"}
