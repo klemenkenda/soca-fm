@@ -20,7 +20,6 @@ import datetime as dt
 import io
 import logging
 import threading
-import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 
@@ -28,7 +27,12 @@ import numpy as np
 import pandas as pd
 
 from . import _eumetsat_auth as auth
+from .chunks import SAVED, Chunk, plan_months, run_chunks
 from .common import get_session, out_path, save_frame, save_raw, source_dir, write_series_meta
+from .contract import Connector, Opt, Options, Product
+from .http import FetchError
+from .http import fetch as http_fetch
+from .meta import SeriesMeta, period
 
 NAME = "lightning"
 DOMAIN = "meteo"
@@ -57,6 +61,15 @@ WARNINGS = ("l1b_missing_warning", "l1b_geolocation_warning", "l1b_radiometric_w
 log = logging.getLogger(__name__)
 _token_lock = threading.Lock()
 _nc_lock = threading.Lock()         # the netCDF library crashes when threads share it
+
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[Product("flashes", mode="periodic", every=dt.timedelta(minutes=60), job="lightning",
+                      title="Lightning over Slovenia (EUMETSAT satellite)",
+                      timeout=dt.timedelta(minutes=2880), late=dt.timedelta(minutes=4500))],
+    options=[Opt("--workers", type=int, default=4, help="parallel downloads (EUMETSAT allows 15)")],
+)
+RECENT_MONTHS = 2          # the current and the previous month are completed at every run
 
 
 def _headers() -> dict:
@@ -101,20 +114,30 @@ def parse(content: bytes, slot: pd.Timestamp) -> tuple[pd.DataFrame, bool]:
 
 
 def fetch(sess, slot: pd.Timestamp, url: str):
-    """(slot, flashes, warning), or None if the file cannot be had now; the next run asks again."""
-    for attempt in range(3):
+    """(slot, flashes, warning), or None if the file cannot be had now; the next run asks again.
+    Three tries, 5 and 10 s apart: a bad status (not 404) and a file that cannot be read are tried again."""
+    got: dict = {}
+
+    def check(r):
+        if r.status_code == 404:
+            return False
+        if r.status_code != 200:
+            return f"HTTP {r.status_code}"
         try:
-            r = sess.get(url, headers=_headers(), timeout=180)
-            if r.status_code == 200:
-                return (slot, *parse(r.content, slot))
-            log.warning("[%s] %s: HTTP %d", NAME, slot, r.status_code)
-            if r.status_code == 404:
-                return None
-        except auth.LoginNeeded:
-            raise
+            got["res"] = (slot, *parse(r.content, slot))
         except (OSError, ValueError, zipfile.BadZipFile) as e:
-            log.warning("[%s] %s: %s", NAME, slot, type(e).__name__)
-        time.sleep(5 * (attempt + 1))
+            return type(e).__name__
+        return False
+
+    try:
+        r = http_fetch(sess, url, attempts=3, backoff=lambda n: 5 * (n + 1), retry_if=check,
+                       headers=_headers(), timeout=180)
+    except FetchError as e:
+        log.warning("[%s] %s: %s", NAME, slot, e)
+        return None
+    if "res" in got:
+        return got["res"]
+    log.warning("[%s] %s: no usable answer (HTTP %d)", NAME, slot, r.status_code)
     return None
 
 
@@ -178,18 +201,21 @@ def save_month(month: str, flashes: pd.DataFrame, slots: dict[pd.Timestamp, bool
     save_frame(counts(flashes, slots), NAME, f"lfl_{month}")
 
 
-def run_month(sess, first: dt.date, start: dt.date, workers: int) -> int:
-    """Fetch what is missing of one month; returns the number of new files."""
+def _month(sess, first: dt.date, start: dt.date, workers: int,
+           end: dt.date | None = None) -> tuple[int, int, int]:
+    """Fetch what is missing of one month: (new files, files listed by the provider, listed but not fetched)."""
     month = f"{first:%Y-%m}"
     flashes, slots = load_month(month)
-    day, stop = max(first, start), min((first + dt.timedelta(days=32)).replace(day=1),
-                                       dt.datetime.now(dt.timezone.utc).date() + dt.timedelta(days=1))
-    parts, new = [flashes] if len(flashes) else [], 0
+    last = end or dt.datetime.now(dt.timezone.utc).date()
+    day, stop = max(first, start), min((first + dt.timedelta(days=32)).replace(day=1), last + dt.timedelta(days=1))
+    parts, new, listed, failed = [flashes] if len(flashes) else [], 0, 0, 0
     with ThreadPoolExecutor(workers) as pool:
         while day < stop:
             expected = pd.date_range(pd.Timestamp(day, tz="UTC"), periods=144, freq=STEP)
             if any(t not in slots for t in expected):
-                todo = {t: u for t, u in list_day(sess, day).items() if t not in slots}
+                everything = list_day(sess, day)
+                listed += len(everything)
+                todo = {t: u for t, u in everything.items() if t not in slots}
                 for res in pool.map(lambda kv: fetch(sess, *kv), todo.items()):
                     if res:
                         slot, df, warn = res
@@ -197,39 +223,58 @@ def run_month(sess, first: dt.date, start: dt.date, workers: int) -> int:
                         new += 1
                         if len(df):
                             parts.append(df)
+                    else:
+                        failed += 1
             day += dt.timedelta(days=1)
     if new:
         save_month(month, pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=COLS), slots)
     log.info("[%s] %s: %d new files, %d intervals", NAME, month, new, len(slots))
-    return new
+    return new, listed, failed
+
+
+def run_month(sess, first: dt.date, start: dt.date, workers: int, end: dt.date | None = None) -> int:
+    """Fetch what is missing of one month; returns the number of new files."""
+    return _month(sess, first, start, workers, end)[0]
 
 
 def write_meta() -> None:
     from .geo import nuts3_regions, region_centroids
     sites = [("SI", "Slovenia", 46.12, 14.82)] + [(p.id, nuts3_regions()[p.id]["name"], p.lat, p.lon)
                                                    for p in region_centroids()]
-    write_series_meta(NAME, [{
-        "series_id": f"{NAME}:{rid}:flash_count", "domain": DOMAIN, "freq": "10min", "unit": "flashes/10min",
-        "region": rid, "region_name": f"Lightning – {name}", "lat": lat, "lon": lon,
-        "coord_source": "approximate (centre of the area)", "variable": "flash_count",
-        "description": "Flashes seen by the MTG Lightning Imager, cloud-to-ground and in-cloud together; "
-                       "0 = none seen, missing = no satellite data",
-        "timestamp_note": "start of the 10-minute interval, UTC", "covariate_type": "past"}
+    write_series_meta(NAME, [SeriesMeta(
+        f"{NAME}:{rid}:flash_count", domain=DOMAIN, station_id=rid, station_name=f"Lightning \u2013 {name}",
+        variable="flash_count", unit="flashes/10min", period=period("10min"), time_label="period_start",
+        time_source="feed", lat=lat, lon=lon, coord_source="approximate (centre of the area)",
+        aliases={"region": "station_id", "region_name": "station_name"},
+        extra={"freq": "10min",
+               "description": "Flashes seen by the MTG Lightning Imager, cloud-to-ground and in-cloud together; "
+                              "0 = none seen, missing = no satellite data",
+               "timestamp_note": "start of the 10-minute interval, UTC", "covariate_type": "past"})
         for rid, name, lat, lon in sites])
 
 
-def add_arguments(p):
-    p.add_argument("--start", type=dt.date.fromisoformat, default=START, help="first day (default 2024-07-04)")
-    p.add_argument("--workers", type=int, default=4, help="parallel downloads (EUMETSAT allows 15)")
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """One chunk per calendar month from ``--start`` to today, named ``lfl_YYYY-MM``. The current and the
+    previous month are open: they are completed at every run; older months are fetched once."""
+    return plan_months(opts.start or START, opts.end or opts.today, open_last=RECENT_MONTHS, today=opts.today,
+                       name=lambda a, b, is_open: f"lfl_{a:%Y-%m}")
 
 
-def run(args):
-    sess = get_session()
-    auth.access_token()          # fail at once, with a clear message, if a login is needed
-    write_meta()
-    first = dt.datetime.now(dt.timezone.utc).date().replace(day=1)
-    recent = {first, (first - dt.timedelta(days=1)).replace(day=1)}
-    while first >= args.start.replace(day=1):
-        if first in recent or not out_path(NAME, f"lfl_{first:%Y-%m}").exists():   # older months: once
-            run_month(sess, first, args.start, args.workers)
-        first = (first - dt.timedelta(days=1)).replace(day=1)
+def run(product: str, opts: Options) -> list[str]:
+    chunks = plan(product, opts)
+    sess = None
+    if not opts.dry_run:
+        sess = get_session()
+        auth.access_token()          # fail at once, with a clear message, if a login is needed
+        write_meta()
+
+    def fetch_one(c: Chunk):
+        new, listed, failed = _month(sess, c.start.replace(day=1), c.start, opts.workers, c.end)
+        if new:
+            return SAVED             # save_month stored both files
+        if failed and not c.open:    # not empty: the provider lists files that could not be fetched
+            raise RuntimeError(f"{failed} of {listed} files could not be fetched")
+        return None                  # nothing (yet): a closed month is marked empty
+
+    # the recent months are completed at every run (hourly): half an hour is "fresh", an hour is not
+    return run_chunks(NAME, chunks, fetch_one, opts, refresh_open_after=dt.timedelta(minutes=30))
