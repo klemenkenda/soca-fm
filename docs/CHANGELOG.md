@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 09, the pollers on the new code (sentinel, 16:55 to 17:01)
+
+- Restarted through the scheduler, one after another, each between two of its polls: `traffic_nap` 16:55:49, `nap` 16:57:36, `arso_live` 17:00:02. No poll was missed; each made a good poll within a minute of its start. `arso_live` was restarted two minutes before a due poll, so ARSO got no extra round of requests.
+- No pull and no migration in this step (sentinel was on `d9946b8`). Nothing on atena: it stays on `98c8cb5` for the comparisons, which end on 2026-12-22.
+- New on disk: `raw/traffic/_polls/` (staged polls and `state.json`; one day table per day from now on, the per-poll files stay), `raw/nap/_polls/state.json`, `raw/arso_live/_polls/state.json`.
+- Two warnings at the first start (`metadata: names outside the fixed set`: `datex_type` in `nap`, `day` in `arso_live`) were wrong reports, not faults in the data; fixed in the code.
+- Details and the evidence for `arso_live`: `plan/09-connector-contract.md`, "On the machines".
+
 ## 2026-12-20: The API without orjson (code only)
 
 - `orjson` has four open advisories with no fixed release, two of them in the function that wrote every answer (D-037). The API now writes JSON with the standard library; `orjson` is removed from the extra `api`.
