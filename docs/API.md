@@ -1,0 +1,120 @@
+# The API
+
+One HTTP interface for pages, dashboards, models and other institutions' systems: `/api/v1`.
+The full reference is generated: `/api/v1/docs` (to read) and `/api/v1/openapi.json` (for tools); a copy of the
+latter is committed as `docs/openapi.json`, so a change of the interface shows in review.
+
+`$API` below stands for the address of the installation followed by `/api/v1`.
+
+## Conventions
+
+| | |
+|---|---|
+| Versions | Additions do not change the path. A change that breaks callers becomes `/api/v2`. |
+| Identifiers | Series and entities have numeric ids. A series also has a stable text `key` (`/series/by-key?key=…`). |
+| Time | ISO 8601 in UTC with `Z`, in and out. A time without a zone is read as UTC. A range has `start` inclusive and `end` exclusive. |
+| Lists | `limit` (default 100, at most 1000) and `cursor`. The answer is `{"items": […], "next": "…"}`; pass `next` as `cursor` to get the following page; `null` means the end. |
+| Language | `?lang=sl` or `?lang=en`, else `Accept-Language`, else English. A name that exists in one language only comes in that one. |
+| Errors | Problem JSON (RFC 9457): `{"type", "title", "status", "detail", "instance"}`, `Content-Type: application/problem+json`. |
+| Attribution | Answers carry `attribution`: the sources they were made from, with licence. Show it wherever the data is shown. |
+| Caching | Answers carry `ETag` and `Cache-Control`. Send `If-None-Match` to get `304` when nothing changed. |
+| Limits | 60 requests a minute without logging in, 600 with. Beyond that `429` with `Retry-After`. |
+
+## Who may see what
+
+Without logging in a caller sees public data. A script shows an API token (`Authorization: Bearer <token>`) and
+sees what its owner has been granted. The endpoints for logging in from a browser (`/auth/*`) are not in yet. Something the caller may not see answers exactly like something that does not exist: `404`. Lists
+simply leave it out.
+
+## Endpoints
+
+| | |
+|---|---|
+| `GET /health`, `GET /ready` | The process answers; the database answers and how far behind the loader is. |
+| `GET /sources`, `GET /sources/{name}` | Where the data comes from: licence, attribution, number and time span of series. |
+| `GET /quantities` | What is measured: code, name, canonical unit, plausible range. |
+| `GET /entities` | Stations, rivers, municipalities, …: by `type`, `bbox`, `q` (name), `within` (an entity id), `has_quantity`. `format=geojson` for a FeatureCollection (up to 5000 features). |
+| `GET /entities/{id}` | One entity: geometry, providers' identifiers, relations, its series with their latest values. |
+| `GET /entities/{id}/related` | The entities reached along relations: `type`, `depth` (1 to 5), `direction`. |
+| `GET /series` | Series by `source`, `quantity`, `entity`, `kind`, `official`, `q` (key). |
+| `GET /series/{id}`, `GET /series/by-key` | One series with its latest value. |
+| `GET /series/{id}/data` | Its values: `start`, `end`, `resolution` (`auto`, `raw`, `1h`, `1d`), `max_points`, `format=csv`. |
+| `POST /data/query` | The values of up to 50 series over one range. |
+| `GET /latest` | The newest value of a `quantity` at every entity, with `bbox` and `type`: what a map draws. |
+
+Events, alerts, forecasts, scenarios, layers, tiles, dashboards and the operators' endpoints are added by the
+plans that build them (10 to 15).
+
+## Values come as columns
+
+`/series/{id}/data` answers arrays of equal length, not one object per value:
+
+```json
+{"series_id": 412, "unit": "m3/s", "resolution": "1h",
+ "start": "2026-01-01T00:00:00Z", "end": "2026-01-08T00:00:00Z",
+ "ts": ["2026-01-01T00:00:00Z", "2026-01-01T01:00:00Z"],
+ "value": [12.4, 12.9], "min": [12.1, 12.6], "max": [12.8, 13.3],
+ "attribution": [{"source": "arso_live", "title": "…", "attribution": "…", "licence": "…", "licence_url": null}]}
+```
+
+- `resolution=auto` (the default) picks the finest of raw, hourly and daily that keeps the series under
+  `max_points` (default 2000). The answer says which was used.
+- With `1h` or `1d`, `ts` is the start of each bucket (UTC), `value` its mean, and `min` and `max` are added.
+- A value the provider flagged as invalid is `null` in raw data and is left out of the buckets.
+- Without `start` the range is the seven days before `end`; without `end` it ends now.
+- One answer carries at most a million values; ask for a shorter range or a coarser resolution.
+
+## Three examples
+
+The newest air temperatures in a box, for a map:
+
+```sh
+curl "$API/latest?quantity=air_temperature&bbox=13.3,45.4,16.6,46.9"
+```
+
+```python
+import pandas as pd, requests
+latest = pd.DataFrame(requests.get(f"{API}/latest", params={"quantity": "air_temperature"}).json()["items"])
+```
+
+Find a station and read a month of one of its series:
+
+```sh
+curl "$API/entities?type=station&q=Ljubljana"
+curl "$API/entities/1234"                                   # its series, each with series_id
+curl "$API/series/412/data?start=2026-11-01T00:00:00Z&end=2026-12-01T00:00:00Z"
+```
+
+```python
+d = requests.get(f"{API}/series/412/data",
+                 params={"start": "2026-11-01T00:00:00Z", "end": "2026-12-01T00:00:00Z"}).json()
+s = pd.Series(d["value"], index=pd.to_datetime(d["ts"]), name=d["unit"])
+```
+
+Several series at once, or everything as CSV:
+
+```sh
+curl -X POST "$API/data/query" -H "Content-Type: application/json" \
+     -d '{"series": [412, 413], "start": "2026-12-01T00:00:00Z", "resolution": "1h"}'
+curl -o series-412.csv "$API/series/412/data?start=2020-01-01T00:00:00Z&resolution=1d&format=csv"
+```
+
+```python
+all_series = []
+params = {"source": "arso_live", "limit": 1000}
+while True:                                                 # every page of a list
+    page = requests.get(f"{API}/series", params=params).json()
+    all_series += page["items"]
+    if not page["next"]:
+        break
+    params["cursor"] = page["next"]
+```
+
+## For who changes the API
+
+- A handler holds no SQL and no rule: it checks arguments, calls functions of `soca_fm.store` and serialises
+  (`src/soca_fm/api/routers/`). Queries live in `src/soca_fm/store/queries/` and take the caller's `Access`.
+- After any change of an endpoint or a model: `python -m soca_fm.api openapi --write`, and commit
+  `docs/openapi.json`. A test fails when the committed file is not the generated one.
+- The tests run against a small invented twin, `tests/fixtures/twin_small.sql`, and hold every answer against
+  its model: a field that is in an answer and not in the document fails.

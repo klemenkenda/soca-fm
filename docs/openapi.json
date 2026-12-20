@@ -1,0 +1,3746 @@
+{
+  "components": {
+    "schemas": {
+      "Credit": {
+        "additionalProperties": false,
+        "description": "A source to name wherever the data of an answer is shown.",
+        "properties": {
+          "attribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "Slovenian Environment Agency (ARSO)"
+            ],
+            "title": "Attribution"
+          },
+          "licence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "CC BY 4.0"
+            ],
+            "title": "Licence"
+          },
+          "licence_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence Url"
+          },
+          "source": {
+            "examples": [
+              "arso_live"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "examples": [
+              "ARSO live measurements"
+            ],
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "title"
+        ],
+        "title": "Credit",
+        "type": "object"
+      },
+      "DataQuery": {
+        "additionalProperties": false,
+        "description": "Several series over one range, in one call.",
+        "properties": {
+          "end": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Exclusive. Default: now.",
+            "title": "End"
+          },
+          "max_points": {
+            "default": 2000,
+            "description": "Per series, for `auto`.",
+            "maximum": 100000.0,
+            "minimum": 10.0,
+            "title": "Max Points",
+            "type": "integer"
+          },
+          "resolution": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "raw",
+              "1h",
+              "1d"
+            ],
+            "title": "Resolution",
+            "type": "string"
+          },
+          "series": {
+            "description": "Series ids.",
+            "examples": [
+              [
+                412,
+                413
+              ]
+            ],
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Series",
+            "type": "array"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Inclusive. Default: seven days before `end`.",
+            "title": "Start"
+          }
+        },
+        "required": [
+          "series"
+        ],
+        "title": "DataQuery",
+        "type": "object"
+      },
+      "DataSeries": {
+        "additionalProperties": false,
+        "properties": {
+          "max": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With a resolution only.",
+            "title": "Max"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With a resolution only.",
+            "title": "Min"
+          },
+          "series_id": {
+            "title": "Series Id",
+            "type": "integer"
+          },
+          "ts": {
+            "description": "Times in UTC; with a resolution the start of each bucket.",
+            "items": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "title": "Ts",
+            "type": "array"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "value": {
+            "description": "The values; with a resolution the mean of each bucket.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Value",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ts",
+          "value",
+          "series_id"
+        ],
+        "title": "DataSeries",
+        "type": "object"
+      },
+      "Edge": {
+        "additionalProperties": false,
+        "properties": {
+          "dst_id": {
+            "title": "Dst Id",
+            "type": "integer"
+          },
+          "src_id": {
+            "title": "Src Id",
+            "type": "integer"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight"
+          }
+        },
+        "required": [
+          "src_id",
+          "dst_id",
+          "type"
+        ],
+        "title": "Edge",
+        "type": "object"
+      },
+      "Entity": {
+        "additionalProperties": false,
+        "properties": {
+          "elevation_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elevation M"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "geom_quality": {
+            "enum": [
+              "exact",
+              "approximate",
+              "settlement",
+              "unknown"
+            ],
+            "title": "Geom Quality",
+            "type": "string"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of the point, or of a point on the line or in the area.",
+            "title": "Lon"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "type": {
+            "examples": [
+              "station"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity_id",
+          "type",
+          "name",
+          "geom_quality"
+        ],
+        "title": "Entity",
+        "type": "object"
+      },
+      "EntityDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "access_class": {
+            "enum": [
+              "public",
+              "restricted",
+              "internal"
+            ],
+            "title": "Access Class",
+            "type": "string"
+          },
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "attrs": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Attrs",
+            "type": "object"
+          },
+          "elevation_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elevation M"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "geom_quality": {
+            "enum": [
+              "exact",
+              "approximate",
+              "settlement",
+              "unknown"
+            ],
+            "title": "Geom Quality",
+            "type": "string"
+          },
+          "geometry": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "GeoJSON geometry.",
+            "title": "Geometry"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of the point, or of a point on the line or in the area.",
+            "title": "Lon"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "relations": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RelationTo"
+            },
+            "title": "Relations",
+            "type": "array"
+          },
+          "series": {
+            "default": [],
+            "description": "Its series, each with the latest value.",
+            "items": {
+              "$ref": "#/components/schemas/SeriesWithLatest"
+            },
+            "title": "Series",
+            "type": "array"
+          },
+          "type": {
+            "examples": [
+              "station"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "valid_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid From"
+          },
+          "valid_to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid To"
+          },
+          "xrefs": {
+            "default": [],
+            "description": "The entity under its providers' identifiers.",
+            "items": {
+              "$ref": "#/components/schemas/Xref"
+            },
+            "title": "Xrefs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "entity_id",
+          "type",
+          "name",
+          "geom_quality",
+          "access_class"
+        ],
+        "title": "EntityDetail",
+        "type": "object"
+      },
+      "EntityPage": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Entity"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "EntityPage",
+        "type": "object"
+      },
+      "Health": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "examples": [
+              "ok"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Health",
+        "type": "object"
+      },
+      "Latest": {
+        "additionalProperties": false,
+        "properties": {
+          "prev_ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prev Ts"
+          },
+          "prev_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prev Value"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the value is flagged as invalid.",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "ts"
+        ],
+        "title": "Latest",
+        "type": "object"
+      },
+      "LatestItem": {
+        "additionalProperties": false,
+        "properties": {
+          "age_s": {
+            "description": "Seconds between the value's time and the making of this answer.",
+            "title": "Age S",
+            "type": "number"
+          },
+          "alert_level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "info",
+                  "warning",
+                  "alarm"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The highest level of the alerts open on the series.",
+            "title": "Alert Level"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "official": {
+            "title": "Official",
+            "type": "boolean"
+          },
+          "series_id": {
+            "title": "Series Id",
+            "type": "integer"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the value is flagged as invalid.",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "type",
+          "series_id",
+          "ts",
+          "official",
+          "age_s"
+        ],
+        "title": "LatestItem",
+        "type": "object"
+      },
+      "LatestPage": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LatestItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "truncated": {
+            "default": false,
+            "description": "More entities than one answer carries: narrow the bbox.",
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quantity",
+          "items"
+        ],
+        "title": "LatestPage",
+        "type": "object"
+      },
+      "Neighbourhood": {
+        "additionalProperties": false,
+        "properties": {
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/Edge"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/Node"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "truncated": {
+            "default": false,
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "nodes",
+          "edges"
+        ],
+        "title": "Neighbourhood",
+        "type": "object"
+      },
+      "Node": {
+        "additionalProperties": false,
+        "properties": {
+          "depth": {
+            "description": "Steps from the entity asked for.",
+            "title": "Depth",
+            "type": "integer"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity_id",
+          "type",
+          "name",
+          "depth"
+        ],
+        "title": "Node",
+        "type": "object"
+      },
+      "Problem": {
+        "additionalProperties": true,
+        "description": "A failure, as RFC 9457 problem JSON (`application/problem+json`).",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "No such series."
+            ],
+            "title": "Detail"
+          },
+          "instance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "/api/v1/series/0"
+            ],
+            "title": "Instance"
+          },
+          "status": {
+            "examples": [
+              404
+            ],
+            "title": "Status",
+            "type": "integer"
+          },
+          "title": {
+            "examples": [
+              "Not Found"
+            ],
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "default": "about:blank",
+            "examples": [
+              "about:blank"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "status"
+        ],
+        "title": "Problem",
+        "type": "object"
+      },
+      "Quantity": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "examples": [
+              "air_temperature"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In the language asked for.",
+            "examples": [
+              "Air temperature"
+            ],
+            "title": "Name"
+          },
+          "setting": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "air"
+            ],
+            "title": "Setting"
+          },
+          "unit": {
+            "description": "The canonical unit.",
+            "examples": [
+              "Cel"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "valid_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Max"
+          },
+          "valid_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plausible range for Slovenia.",
+            "title": "Valid Min"
+          }
+        },
+        "required": [
+          "code",
+          "unit"
+        ],
+        "title": "Quantity",
+        "type": "object"
+      },
+      "QuantityPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Quantity"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "QuantityPage",
+        "type": "object"
+      },
+      "QueryData": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "resolution": {
+            "enum": [
+              "raw",
+              "1h",
+              "1d"
+            ],
+            "title": "Resolution",
+            "type": "string"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/DataSeries"
+            },
+            "title": "Series",
+            "type": "array"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "resolution",
+          "series"
+        ],
+        "title": "QueryData",
+        "type": "object"
+      },
+      "Ready": {
+        "additionalProperties": false,
+        "properties": {
+          "database": {
+            "description": "The database answered.",
+            "title": "Database",
+            "type": "boolean"
+          },
+          "last_loaded": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the loader last finished a file.",
+            "title": "Last Loaded"
+          },
+          "loader_lag_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seconds since then.",
+            "title": "Loader Lag S"
+          },
+          "schema_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Revision of the database schema.",
+            "examples": [
+              "0008"
+            ],
+            "title": "Schema Revision"
+          },
+          "status": {
+            "description": "`ok`, or `unavailable` with status 503.",
+            "examples": [
+              "ok"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "database"
+        ],
+        "title": "Ready",
+        "type": "object"
+      },
+      "RelationTo": {
+        "additionalProperties": false,
+        "properties": {
+          "direction": {
+            "description": "`out`: from this entity to the other.",
+            "enum": [
+              "out",
+              "in"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "entity_type": {
+            "title": "Entity Type",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "type": {
+            "examples": [
+              "upstream_of"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight"
+          }
+        },
+        "required": [
+          "type",
+          "direction",
+          "entity_id",
+          "name",
+          "entity_type"
+        ],
+        "title": "RelationTo",
+        "type": "object"
+      },
+      "Series": {
+        "additionalProperties": false,
+        "properties": {
+          "access_class": {
+            "enum": [
+              "public",
+              "restricted",
+              "internal"
+            ],
+            "title": "Access Class",
+            "type": "string"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Id"
+          },
+          "first_ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Ts"
+          },
+          "key": {
+            "description": "The stable text identifier.",
+            "examples": [
+              "arso_live:1234:t"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "examples": [
+              "measured"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Ts"
+          },
+          "n_obs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N Obs"
+          },
+          "official": {
+            "title": "Official",
+            "type": "boolean"
+          },
+          "period_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seconds between values; null: irregular.",
+            "title": "Period S"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "air_temperature"
+            ],
+            "title": "Quantity"
+          },
+          "series_id": {
+            "title": "Series Id",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "statistic": {
+            "examples": [
+              "instant"
+            ],
+            "title": "Statistic",
+            "type": "string"
+          },
+          "time_label": {
+            "enum": [
+              "instant",
+              "period_start",
+              "period_end",
+              "local_day"
+            ],
+            "title": "Time Label",
+            "type": "string"
+          },
+          "time_source": {
+            "enum": [
+              "feed",
+              "fetch"
+            ],
+            "title": "Time Source",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "variable": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The provider's own name of the variable.",
+            "title": "Variable"
+          }
+        },
+        "required": [
+          "series_id",
+          "key",
+          "source",
+          "statistic",
+          "time_label",
+          "time_source",
+          "kind",
+          "official",
+          "access_class"
+        ],
+        "title": "Series",
+        "type": "object"
+      },
+      "SeriesData": {
+        "additionalProperties": false,
+        "description": "Columns, not rows: `ts[i]` goes with `value[i]`.",
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "end": {
+            "description": "Exclusive.",
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With a resolution only.",
+            "title": "Max"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With a resolution only.",
+            "title": "Min"
+          },
+          "resolution": {
+            "description": "What was used: the values as stored, or buckets of an hour or a day.",
+            "enum": [
+              "raw",
+              "1h",
+              "1d"
+            ],
+            "title": "Resolution",
+            "type": "string"
+          },
+          "series_id": {
+            "title": "Series Id",
+            "type": "integer"
+          },
+          "start": {
+            "description": "Inclusive.",
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "ts": {
+            "description": "Times in UTC; with a resolution the start of each bucket.",
+            "items": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "title": "Ts",
+            "type": "array"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "value": {
+            "description": "The values; with a resolution the mean of each bucket.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Value",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ts",
+          "value",
+          "series_id",
+          "start",
+          "end",
+          "resolution"
+        ],
+        "title": "SeriesData",
+        "type": "object"
+      },
+      "SeriesDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "access_class": {
+            "enum": [
+              "public",
+              "restricted",
+              "internal"
+            ],
+            "title": "Access Class",
+            "type": "string"
+          },
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Id"
+          },
+          "first_ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Ts"
+          },
+          "key": {
+            "description": "The stable text identifier.",
+            "examples": [
+              "arso_live:1234:t"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "examples": [
+              "measured"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Ts"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Latest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "additionalProperties": true,
+            "default": {},
+            "description": "What the provider says beside the values; public series only.",
+            "title": "Meta",
+            "type": "object"
+          },
+          "n_obs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N Obs"
+          },
+          "official": {
+            "title": "Official",
+            "type": "boolean"
+          },
+          "period_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seconds between values; null: irregular.",
+            "title": "Period S"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "air_temperature"
+            ],
+            "title": "Quantity"
+          },
+          "series_id": {
+            "title": "Series Id",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "statistic": {
+            "examples": [
+              "instant"
+            ],
+            "title": "Statistic",
+            "type": "string"
+          },
+          "time_label": {
+            "enum": [
+              "instant",
+              "period_start",
+              "period_end",
+              "local_day"
+            ],
+            "title": "Time Label",
+            "type": "string"
+          },
+          "time_source": {
+            "enum": [
+              "feed",
+              "fetch"
+            ],
+            "title": "Time Source",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "variable": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The provider's own name of the variable.",
+            "title": "Variable"
+          }
+        },
+        "required": [
+          "series_id",
+          "key",
+          "source",
+          "statistic",
+          "time_label",
+          "time_source",
+          "kind",
+          "official",
+          "access_class"
+        ],
+        "title": "SeriesDetail",
+        "type": "object"
+      },
+      "SeriesPage": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Series"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SeriesPage",
+        "type": "object"
+      },
+      "SeriesWithLatest": {
+        "additionalProperties": false,
+        "properties": {
+          "access_class": {
+            "enum": [
+              "public",
+              "restricted",
+              "internal"
+            ],
+            "title": "Access Class",
+            "type": "string"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Id"
+          },
+          "first_ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Ts"
+          },
+          "key": {
+            "description": "The stable text identifier.",
+            "examples": [
+              "arso_live:1234:t"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "examples": [
+              "measured"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Ts"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Latest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "n_obs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N Obs"
+          },
+          "official": {
+            "title": "Official",
+            "type": "boolean"
+          },
+          "period_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seconds between values; null: irregular.",
+            "title": "Period S"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "air_temperature"
+            ],
+            "title": "Quantity"
+          },
+          "series_id": {
+            "title": "Series Id",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "statistic": {
+            "examples": [
+              "instant"
+            ],
+            "title": "Statistic",
+            "type": "string"
+          },
+          "time_label": {
+            "enum": [
+              "instant",
+              "period_start",
+              "period_end",
+              "local_day"
+            ],
+            "title": "Time Label",
+            "type": "string"
+          },
+          "time_source": {
+            "enum": [
+              "feed",
+              "fetch"
+            ],
+            "title": "Time Source",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "variable": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The provider's own name of the variable.",
+            "title": "Variable"
+          }
+        },
+        "required": [
+          "series_id",
+          "key",
+          "source",
+          "statistic",
+          "time_label",
+          "time_source",
+          "kind",
+          "official",
+          "access_class"
+        ],
+        "title": "SeriesWithLatest",
+        "type": "object"
+      },
+      "Source": {
+        "additionalProperties": false,
+        "properties": {
+          "access_class": {
+            "enum": [
+              "public",
+              "restricted",
+              "internal"
+            ],
+            "title": "Access Class",
+            "type": "string"
+          },
+          "attribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution"
+          },
+          "domain": {
+            "examples": [
+              "meteo"
+            ],
+            "title": "Domain",
+            "type": "string"
+          },
+          "first_ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The earliest value of those series.",
+            "title": "First Ts"
+          },
+          "landing_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landing Url"
+          },
+          "last_ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest value of those series.",
+            "title": "Last Ts"
+          },
+          "licence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "CC BY 4.0"
+            ],
+            "title": "Licence"
+          },
+          "licence_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence Url"
+          },
+          "n_series": {
+            "description": "Series of this source that the caller may see.",
+            "title": "N Series",
+            "type": "integer"
+          },
+          "name": {
+            "description": "The identifier of the source.",
+            "examples": [
+              "arso_live"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
+          },
+          "title": {
+            "examples": [
+              "ARSO live measurements"
+            ],
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "domain",
+          "access_class",
+          "n_series"
+        ],
+        "title": "Source",
+        "type": "object"
+      },
+      "SourceDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "access_class": {
+            "enum": [
+              "public",
+              "restricted",
+              "internal"
+            ],
+            "title": "Access Class",
+            "type": "string"
+          },
+          "attribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution"
+          },
+          "domain": {
+            "examples": [
+              "meteo"
+            ],
+            "title": "Domain",
+            "type": "string"
+          },
+          "first_ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The earliest value of those series.",
+            "title": "First Ts"
+          },
+          "landing_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landing Url"
+          },
+          "last_ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest value of those series.",
+            "title": "Last Ts"
+          },
+          "licence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "CC BY 4.0"
+            ],
+            "title": "Licence"
+          },
+          "licence_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence Url"
+          },
+          "n_series": {
+            "description": "Series of this source that the caller may see.",
+            "title": "N Series",
+            "type": "integer"
+          },
+          "name": {
+            "description": "The identifier of the source.",
+            "examples": [
+              "arso_live"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
+          },
+          "title": {
+            "examples": [
+              "ARSO live measurements"
+            ],
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "domain",
+          "access_class",
+          "n_series"
+        ],
+        "title": "SourceDetail",
+        "type": "object"
+      },
+      "SourcePage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SourcePage",
+        "type": "object"
+      },
+      "Xref": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "scheme": {
+            "examples": [
+              "arso_hydro"
+            ],
+            "title": "Scheme",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scheme",
+          "code"
+        ],
+        "title": "Xref",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "\nSources, entities, series and their values from the SOCA-DT store.\n\n- **Time** is ISO 8601 in UTC with `Z`, in and out. A range has `start` inclusive and `end` exclusive.\n- **Lists** take `limit` and `cursor` and answer `{\"items\": [...], \"next\": \"...\"}`; pass `next` as the\n  `cursor` of the following page.\n- **Errors** are problem JSON (RFC 9457).\n- **Names** come in the language of `Accept-Language` or `?lang=sl|en`.\n- **Attribution**: answers name the sources they were made from; show it with the data.\n- What a caller may not see answers exactly as what does not exist: 404.\n",
+    "title": "SOCA-DT API",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/data/query": {
+      "post": {
+        "description": "For a chart with many lines: up to 50 series over one range at one resolution. With `auto`\nthe resolution is the finest that keeps every series under `max_points`. Not found if any of\nthe series does not exist or is not the caller's to see.",
+        "operationId": "data_query_api_v1_data_query_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DataQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryData"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The values of several series in one call",
+        "tags": [
+          "data"
+        ]
+      }
+    },
+    "/api/v1/entities": {
+      "get": {
+        "description": "Entities in the order of their id. As GeoJSON each feature carries its full geometry; an answer\nholds at most 5000 features and says `truncated` when there are more: draw those from the tiles.",
+        "operationId": "entities_api_v1_entities_get",
+        "parameters": [
+          {
+            "description": "An entity type.",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An entity type.",
+              "examples": [
+                "station"
+              ],
+              "title": "Type"
+            }
+          },
+          {
+            "description": "`west,south,east,north` in degrees.",
+            "in": "query",
+            "name": "bbox",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`west,south,east,north` in degrees.",
+              "examples": [
+                "13.3,45.4,16.6,46.9"
+              ],
+              "title": "Bbox"
+            }
+          },
+          {
+            "description": "Part of the name.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "minLength": 2,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Part of the name.",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "Id of an entity whose geometry they must touch.",
+            "in": "query",
+            "name": "within",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of an entity whose geometry they must touch.",
+              "title": "Within"
+            }
+          },
+          {
+            "description": "A quantity code: entities that measure it.",
+            "in": "query",
+            "name": "has_quantity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A quantity code: entities that measure it.",
+              "title": "Has Quantity"
+            }
+          },
+          {
+            "description": "`geojson`: a FeatureCollection.",
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "description": "`geojson`: a FeatureCollection.",
+              "enum": [
+                "json",
+                "geojson"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Items per page: up to 1000, as GeoJSON up to 5000.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "description": "Items per page: up to 1000, as GeoJSON up to 5000.",
+              "maximum": 5000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next` of the page before; leave out for the first.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next` of the page before; leave out for the first.",
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/geo+json": {
+                "schema": {
+                  "$defs": {
+                    "Credit": {
+                      "additionalProperties": false,
+                      "description": "A source to name wherever the data of an answer is shown.",
+                      "properties": {
+                        "attribution": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "examples": [
+                            "Slovenian Environment Agency (ARSO)"
+                          ],
+                          "title": "Attribution"
+                        },
+                        "licence": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "examples": [
+                            "CC BY 4.0"
+                          ],
+                          "title": "Licence"
+                        },
+                        "licence_url": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "title": "Licence Url"
+                        },
+                        "source": {
+                          "examples": [
+                            "arso_live"
+                          ],
+                          "title": "Source",
+                          "type": "string"
+                        },
+                        "title": {
+                          "examples": [
+                            "ARSO live measurements"
+                          ],
+                          "title": "Title",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "title"
+                      ],
+                      "title": "Credit",
+                      "type": "object"
+                    },
+                    "Feature": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "geometry": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": true,
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "title": "Geometry"
+                        },
+                        "id": {
+                          "title": "Id",
+                          "type": "integer"
+                        },
+                        "properties": {
+                          "additionalProperties": true,
+                          "title": "Properties",
+                          "type": "object"
+                        },
+                        "type": {
+                          "const": "Feature",
+                          "default": "Feature",
+                          "title": "Type",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "geometry",
+                        "properties"
+                      ],
+                      "title": "Feature",
+                      "type": "object"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "description": "GeoJSON (RFC 7946), with the page's `next` beside the features.",
+                  "properties": {
+                    "attribution": {
+                      "default": [],
+                      "items": {
+                        "$ref": "#/$defs/Credit"
+                      },
+                      "title": "Attribution",
+                      "type": "array"
+                    },
+                    "features": {
+                      "items": {
+                        "$ref": "#/$defs/Feature"
+                      },
+                      "title": "Features",
+                      "type": "array"
+                    },
+                    "next": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "title": "Next"
+                    },
+                    "truncated": {
+                      "default": false,
+                      "description": "There are more entities than one answer carries: use the tiles.",
+                      "title": "Truncated",
+                      "type": "boolean"
+                    },
+                    "type": {
+                      "const": "FeatureCollection",
+                      "default": "FeatureCollection",
+                      "title": "Type",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "features"
+                  ],
+                  "title": "FeatureCollection",
+                  "type": "object"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Entities by type, place and name",
+        "tags": [
+          "entities"
+        ]
+      }
+    },
+    "/api/v1/entities/{entity_id}": {
+      "get": {
+        "description": "The entity, its geometry, its providers' identifiers, the entities it relates to, and its\nseries, each with the latest value.",
+        "operationId": "entity_api_v1_entities__entity_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "title": "Entity Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "One entity with its relations and series",
+        "tags": [
+          "entities"
+        ]
+      }
+    },
+    "/api/v1/entities/{entity_id}/related": {
+      "get": {
+        "description": "The neighbourhood of an entity in the graph of relations: the entities at most `depth` steps\naway (`nodes`, the entity itself at depth 0) and the relations among them (`edges`).",
+        "operationId": "related_api_v1_entities__entity_id__related_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "title": "Entity Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Follow only this relation.",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Follow only this relation.",
+              "examples": [
+                "upstream_of"
+              ],
+              "title": "Type"
+            }
+          },
+          {
+            "description": "Steps to follow.",
+            "in": "query",
+            "name": "depth",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "Steps to follow.",
+              "maximum": 5,
+              "minimum": 1,
+              "title": "Depth",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`out`: along the relations; `in`: against them.",
+            "in": "query",
+            "name": "direction",
+            "required": false,
+            "schema": {
+              "default": "out",
+              "description": "`out`: along the relations; `in`: against them.",
+              "enum": [
+                "out",
+                "in"
+              ],
+              "title": "Direction",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Neighbourhood"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The entities reached along relations",
+        "tags": [
+          "entities"
+        ]
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "description": "Liveness: the process is up. It does not ask the database.",
+        "operationId": "health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "The process answers",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/v1/latest": {
+      "get": {
+        "description": "One item per entity that measures the quantity: its newest value, when it was measured, how\nold that is, and the level of an open alert. Where an entity has several series of the quantity,\nthe official one is taken, else the freshest.",
+        "operationId": "latest_api_v1_latest_get",
+        "parameters": [
+          {
+            "description": "A quantity code.",
+            "in": "query",
+            "name": "quantity",
+            "required": true,
+            "schema": {
+              "description": "A quantity code.",
+              "examples": [
+                "air_temperature"
+              ],
+              "title": "Quantity",
+              "type": "string"
+            }
+          },
+          {
+            "description": "`west,south,east,north` in degrees.",
+            "in": "query",
+            "name": "bbox",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`west,south,east,north` in degrees.",
+              "title": "Bbox"
+            }
+          },
+          {
+            "description": "An entity type.",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An entity type.",
+              "examples": [
+                "station"
+              ],
+              "title": "Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LatestPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The latest value of a quantity at every entity",
+        "tags": [
+          "data"
+        ]
+      }
+    },
+    "/api/v1/quantities": {
+      "get": {
+        "description": "Every quantity with its canonical unit and its plausible range. `code` is what the other\nendpoints take as `quantity`. The list comes whole: `next` is always null.",
+        "operationId": "quantities_api_v1_quantities_get",
+        "parameters": [
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuantityPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The quantities",
+        "tags": [
+          "quantities"
+        ]
+      }
+    },
+    "/api/v1/ready": {
+      "get": {
+        "description": "Readiness, for the scheduler's check of the web service: the database answers, the revision\nof its schema, and when the loader last finished a file.",
+        "operationId": "ready_api_v1_ready_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ready"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ready"
+                }
+              }
+            },
+            "description": "The database does not answer."
+          }
+        },
+        "summary": "The database answers; how far behind the loader is",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/v1/series": {
+      "get": {
+        "description": "Series in the order of their id, without values.",
+        "operationId": "series_api_v1_series_get",
+        "parameters": [
+          {
+            "description": "A source name.",
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A source name.",
+              "examples": [
+                "arso_live"
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "description": "A quantity code.",
+            "in": "query",
+            "name": "quantity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A quantity code.",
+              "examples": [
+                "discharge"
+              ],
+              "title": "Quantity"
+            }
+          },
+          {
+            "description": "An entity id.",
+            "in": "query",
+            "name": "entity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An entity id.",
+              "title": "Entity"
+            }
+          },
+          {
+            "description": "measured, model, forecast, satellite, derived or statistic.",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "measured, model, forecast, satellite, derived or statistic.",
+              "title": "Kind"
+            }
+          },
+          {
+            "description": "Measured by the responsible authority.",
+            "in": "query",
+            "name": "official",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Measured by the responsible authority.",
+              "title": "Official"
+            }
+          },
+          {
+            "description": "Part of the key.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "minLength": 2,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Part of the key.",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "Items per page.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "description": "Items per page.",
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next` of the page before; leave out for the first.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next` of the page before; leave out for the first.",
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Series by source, quantity, entity",
+        "tags": [
+          "series"
+        ]
+      }
+    },
+    "/api/v1/series/by-key": {
+      "get": {
+        "description": "The same as `/series/{series_id}`, for who knows the series by its key.",
+        "operationId": "series_by_key_api_v1_series_by_key_get",
+        "parameters": [
+          {
+            "description": "The text identifier of the series.",
+            "in": "query",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The text identifier of the series.",
+              "maxLength": 500,
+              "minLength": 1,
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "One series by its key",
+        "tags": [
+          "series"
+        ]
+      }
+    },
+    "/api/v1/series/{series_id}": {
+      "get": {
+        "description": "What the series is, its latest value and the one before it.",
+        "operationId": "series_one_api_v1_series__series_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "series_id",
+            "required": true,
+            "schema": {
+              "title": "Series Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "One series with its latest value",
+        "tags": [
+          "series"
+        ]
+      }
+    },
+    "/api/v1/series/{series_id}/data": {
+      "get": {
+        "description": "Values between `start` and `end` as arrays of equal length. With a resolution of `1h` or `1d`\neach value is the mean of its bucket, beside the bucket's `min` and `max`. Values flagged as\ninvalid are null, and are left out of the buckets. At most a million values per answer.",
+        "operationId": "series_data_api_v1_series__series_id__data_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "series_id",
+            "required": true,
+            "schema": {
+              "title": "Series Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Inclusive. Default: seven days before `end`.",
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive. Default: seven days before `end`.",
+              "title": "Start"
+            }
+          },
+          {
+            "description": "Exclusive. Default: now.",
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exclusive. Default: now.",
+              "title": "End"
+            }
+          },
+          {
+            "description": "For `resolution=auto`.",
+            "in": "query",
+            "name": "max_points",
+            "required": false,
+            "schema": {
+              "default": 2000,
+              "description": "For `resolution=auto`.",
+              "maximum": 100000,
+              "minimum": 10,
+              "title": "Max Points",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`auto`: the finest that stays under `max_points`; `raw`: as stored.",
+            "in": "query",
+            "name": "resolution",
+            "required": false,
+            "schema": {
+              "default": "auto",
+              "description": "`auto`: the finest that stays under `max_points`; `raw`: as stored.",
+              "enum": [
+                "auto",
+                "raw",
+                "1h",
+                "1d"
+              ],
+              "title": "Resolution",
+              "type": "string"
+            }
+          },
+          {
+            "description": "`csv`: lines of `ts,value`.",
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "description": "`csv`: lines of `ts,value`.",
+              "pattern": "^(json|csv)$",
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesData"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The values of a series",
+        "tags": [
+          "data"
+        ]
+      }
+    },
+    "/api/v1/sources": {
+      "get": {
+        "description": "Every source the caller may see, with its licence, how to credit it, and the number and the\ntime span of its series. The list is short and comes whole: `next` is always null.",
+        "operationId": "sources_api_v1_sources_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The sources",
+        "tags": [
+          "sources"
+        ]
+      }
+    },
+    "/api/v1/sources/{name}": {
+      "get": {
+        "description": "One source by its name, as in the list.",
+        "operationId": "source_api_v1_sources__name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "One source",
+        "tags": [
+          "sources"
+        ]
+      }
+    }
+  }
+}

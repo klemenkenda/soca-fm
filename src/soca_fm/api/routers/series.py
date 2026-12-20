@@ -1,0 +1,99 @@
+"""Series: one quantity measured at one place by one source. Their values are in ``data``."""
+
+from __future__ import annotations
+
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Query, Request
+from starlette.responses import Response
+
+from soca_fm.store.queries import registry
+
+from .. import cache, models, shape
+from ..deps import Caller, Database, Db, Paging, credits
+from ..errors import not_found
+from ..models.common import ERRORS, NOT_FOUND
+
+router = APIRouter(tags=["series"], responses=ERRORS)
+
+
+@router.get("/series", response_model=models.SeriesPage, summary="Series by source, quantity, entity")
+def series(
+    request: Request,
+    db: Database,
+    access: Caller,
+    page: Paging,
+    source: Annotated[str | None, Query(description="A source name.", examples=["arso_live"])] = None,
+    quantity: Annotated[str | None, Query(description="A quantity code.", examples=["discharge"])] = None,
+    entity: Annotated[int | None, Query(description="An entity id.")] = None,
+    kind: Annotated[
+        str | None, Query(description="measured, model, forecast, satellite, derived or statistic.")
+    ] = None,
+    official: Annotated[bool | None, Query(description="Measured by the responsible authority.")] = None,
+    q: Annotated[str | None, Query(min_length=2, max_length=100, description="Part of the key.")] = None,
+) -> Response:
+    """Series in the order of their id, without values."""
+
+    def build() -> tuple[Any, list[int]]:
+        rows = registry.series(
+            db.conn,
+            access,
+            source=source,
+            quantity=quantity,
+            entity=entity,
+            kind=kind,
+            official=official,
+            q=q,
+            after=page.after,
+            limit=page.limit + 1,
+        )
+        rows, following = page.cut(rows, "series_id")
+        body = {
+            "items": [shape.series(r) for r in rows],
+            "next": following,
+            "attribution": credits(request, db, {r["source_id"] for r in rows}),
+        }
+        return body, []
+
+    return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
+
+
+def _one(request: Request, db: Db, access: Any, **by: Any) -> tuple[Any, list[int]]:
+    row = registry.series_one(db.conn, access, **by)
+    if row is None:
+        raise not_found("series")
+    body = shape.series(row, latest=True)
+    body["meta"] = shape.meta(row)
+    body["attribution"] = credits(request, db, [row["source_id"]])
+    return body, [row["source_id"]]
+
+
+@router.get(
+    "/series/by-key",
+    response_model=models.SeriesDetail,
+    summary="One series by its key",
+    responses=NOT_FOUND,
+)
+def series_by_key(
+    request: Request,
+    db: Database,
+    access: Caller,
+    key: Annotated[str, Query(min_length=1, max_length=500, description="The text identifier of the series.")],
+) -> Response:
+    """The same as `/series/{series_id}`, for who knows the series by its key."""
+    return cache.respond(
+        request, access, ttl=cache.TTL_LATEST, live=True, build=lambda: _one(request, db, access, key=key)
+    )
+
+
+@router.get(
+    "/series/{series_id}",
+    response_model=models.SeriesDetail,
+    summary="One series with its latest value",
+    responses=NOT_FOUND,
+)
+def series_one(series_id: int, request: Request, db: Database, access: Caller) -> Response:
+    """What the series is, its latest value and the one before it."""
+    return cache.respond(
+        request, access, ttl=cache.TTL_LATEST, live=True, build=lambda: _one(request, db, access, series_id=series_id)
+    )

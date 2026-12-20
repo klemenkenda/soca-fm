@@ -30,12 +30,13 @@ from __future__ import annotations
 
 import datetime as dt
 from collections.abc import Iterable, Sequence
-from typing import Any, Protocol
+from typing import Any
 
 import pandas as pd
 import psycopg
 
 from . import db
+from .queries.access import Access
 
 # name -> (interval for SQL, width, the continuous aggregate of plan 06)
 RESOLUTIONS: dict[str, tuple[str, dt.timedelta, str]] = {
@@ -48,12 +49,6 @@ _EPOCH = dt.datetime(2000, 1, 3, tzinfo=dt.UTC)  # where the buckets of Timescal
 _US = dt.timedelta(microseconds=1)
 
 type When = dt.datetime | dt.date | str | None  # a pandas Timestamp is a datetime
-
-
-class Access(Protocol):
-    """What this module needs of ``soca_fm.auth.Access``; ``store`` imports nothing from ``auth``."""
-
-    def clause(self, class_column: str, source_column: str | None = None) -> str: ...
 
 
 def _utc(when: When) -> dt.datetime | None:

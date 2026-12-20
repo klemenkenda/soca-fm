@@ -20,6 +20,7 @@ gee = ["earthengine-api>=1.0"]
 dashboard = ["cryptography>=41", "acme>=2.0", "shapely>=2"]
 db = ["psycopg[binary,pool]>=3.2", "alembic>=1.13", "sqlalchemy>=2"]
 lake = ["duckdb>=1.1", "pyarrow>=14"]
+api = ["fastapi>=0.115", "uvicorn>=0.30", "orjson", "python-multipart", "httpx>=0.27"]
 test = ["pytest>=8"]
 dev = ["pytest>=8", "pytest-cov", "ruff", "mypy"]
 all = ["pyarrow>=14", "dask", "eccodes>=2.37", "cdsapi>=0.7.2", "xarray", "netCDF4", "copernicusmarine>=2", "openpyxl", "earthengine-api>=1.0"]
@@ -70,12 +71,13 @@ ignore = ["E501"]
 "src/soca_fm/config.py" = []
 "src/soca_fm/ingest/{chunks,contract,http,meta,poller,textutil,timeutil}.py" = []
 "tests/test_repo_rules.py" = []
+"src/soca_fm/api/models/*" = ["RUF012"]         # pydantic copies a default list for every object
 
 [tool.mypy]
 python_version = "3.12"
 ignore_missing_imports = true
 follow_imports = "silent"
-files = ["src/soca_fm/config.py", "src/soca_fm/store", "src/soca_fm/registry", "src/soca_fm/auth"]
+files = ["src/soca_fm/config.py", "src/soca_fm/store", "src/soca_fm/registry", "src/soca_fm/auth", "src/soca_fm/api"]
 
 [[tool.mypy.overrides]]
 module = ["soca_fm.config", "soca_fm.store.*", "soca_fm.auth", "soca_fm.auth.*"]

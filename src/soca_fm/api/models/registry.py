@@ -1,0 +1,176 @@
+"""Sources, quantities, entities, series."""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Any, Literal
+
+from pydantic import Field
+
+from .common import Credit, Model
+
+AccessClass = Literal["public", "restricted", "internal"]
+
+
+# ------------------------------------------------------------------ sources, quantities
+class Source(Model):
+    name: str = Field(description="The identifier of the source.", examples=["arso_live"])
+    title: str = Field(examples=["ARSO live measurements"])
+    domain: str = Field(examples=["meteo"])
+    publisher: str | None = None
+    landing_url: str | None = None
+    licence: str | None = Field(None, examples=["CC BY 4.0"])
+    licence_url: str | None = None
+    attribution: str | None = None
+    access_class: AccessClass
+    n_series: int = Field(description="Series of this source that the caller may see.")
+    first_ts: dt.datetime | None = Field(None, description="The earliest value of those series.")
+    last_ts: dt.datetime | None = Field(None, description="The latest value of those series.")
+
+
+class SourcePage(Model):
+    items: list[Source]
+    next: str | None = None
+
+
+class SourceDetail(Source):
+    pass
+
+
+class Quantity(Model):
+    code: str = Field(examples=["air_temperature"])
+    name: str | None = Field(None, description="In the language asked for.", examples=["Air temperature"])
+    unit: str = Field(description="The canonical unit.", examples=["Cel"])
+    setting: str | None = Field(None, examples=["air"])
+    valid_min: float | None = Field(None, description="The plausible range for Slovenia.")
+    valid_max: float | None = None
+
+
+class QuantityPage(Model):
+    items: list[Quantity]
+    next: str | None = None
+
+
+# ------------------------------------------------------------------ entities
+class Entity(Model):
+    entity_id: int
+    type: str = Field(examples=["station"])
+    name: str
+    lon: float | None = Field(None, description="Of the point, or of a point on the line or in the area.")
+    lat: float | None = None
+    geom_quality: Literal["exact", "approximate", "settlement", "unknown"]
+    elevation_m: float | None = None
+    parent_id: int | None = None
+
+
+class EntityPage(Model):
+    items: list[Entity]
+    next: str | None = None
+    attribution: list[Credit] = []
+
+
+class Feature(Model):
+    type: Literal["Feature"] = "Feature"
+    id: int
+    geometry: dict[str, Any] | None
+    properties: dict[str, Any]
+
+
+class FeatureCollection(Model):
+    """GeoJSON (RFC 7946), with the page's `next` beside the features."""
+
+    type: Literal["FeatureCollection"] = "FeatureCollection"
+    features: list[Feature]
+    next: str | None = None
+    truncated: bool = Field(False, description="There are more entities than one answer carries: use the tiles.")
+    attribution: list[Credit] = []
+
+
+class Xref(Model):
+    scheme: str = Field(examples=["arso_hydro"])
+    code: str
+
+
+class RelationTo(Model):
+    type: str = Field(examples=["upstream_of"])
+    direction: Literal["out", "in"] = Field(description="`out`: from this entity to the other.")
+    entity_id: int
+    name: str
+    entity_type: str
+    weight: float | None = None
+
+
+class Series(Model):
+    series_id: int
+    key: str = Field(description="The stable text identifier.", examples=["arso_live:1234:t"])
+    source: str
+    entity_id: int | None = None
+    quantity: str | None = Field(None, examples=["air_temperature"])
+    variable: str | None = Field(None, description="The provider's own name of the variable.")
+    unit: str | None = None
+    statistic: str = Field(examples=["instant"])
+    period_s: float | None = Field(None, description="Seconds between values; null: irregular.")
+    time_label: Literal["instant", "period_start", "period_end", "local_day"]
+    time_source: Literal["feed", "fetch"]
+    kind: str = Field(examples=["measured"])
+    official: bool
+    access_class: AccessClass
+    first_ts: dt.datetime | None = None
+    last_ts: dt.datetime | None = None
+    n_obs: int | None = None
+
+
+class Latest(Model):
+    ts: dt.datetime
+    value: float | None = Field(None, description="Null when the value is flagged as invalid.")
+    prev_ts: dt.datetime | None = None
+    prev_value: float | None = None
+
+
+class SeriesWithLatest(Series):
+    latest: Latest | None = None
+
+
+class SeriesPage(Model):
+    items: list[Series]
+    next: str | None = None
+    attribution: list[Credit] = []
+
+
+class SeriesDetail(SeriesWithLatest):
+    meta: dict[str, Any] = Field({}, description="What the provider says beside the values; public series only.")
+    attribution: list[Credit] = []
+
+
+class EntityDetail(Entity):
+    valid_from: dt.date | None = None
+    valid_to: dt.date | None = None
+    access_class: AccessClass
+    attrs: dict[str, Any] = {}
+    geometry: dict[str, Any] | None = Field(None, description="GeoJSON geometry.")
+    xrefs: list[Xref] = Field([], description="The entity under its providers' identifiers.")
+    relations: list[RelationTo] = []
+    series: list[SeriesWithLatest] = Field([], description="Its series, each with the latest value.")
+    attribution: list[Credit] = []
+
+
+class Node(Model):
+    entity_id: int
+    type: str
+    name: str
+    lon: float | None = None
+    lat: float | None = None
+    depth: int = Field(description="Steps from the entity asked for.")
+
+
+class Edge(Model):
+    src_id: int
+    dst_id: int
+    type: str
+    weight: float | None = None
+
+
+class Neighbourhood(Model):
+    nodes: list[Node]
+    edges: list[Edge]
+    truncated: bool = False

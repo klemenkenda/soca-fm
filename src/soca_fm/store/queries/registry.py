@@ -1,0 +1,283 @@
+"""The registry as somebody outside reads it: sources, quantities, entities, relations, series.
+
+Every function takes the caller's ``Access`` and filters by it in SQL. Lists are in the order of
+their numeric id and continue after an id (``after``), so that a page costs the same wherever it is.
+A row that the caller may not see and a row that does not exist give the same answer: nothing.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+import psycopg
+from psycopg.rows import dict_row
+
+from .access import Access
+
+Conn = psycopg.Connection[Any]
+Row = dict[str, Any]
+Box = tuple[float, float, float, float]  # west, south, east, north in degrees
+
+RELATED_MAX = 2000  # entities in one neighbourhood
+
+
+def _rows(conn: Conn, query: str, params: Mapping[str, Any] | Sequence[Any] | None = None) -> list[Row]:
+    with conn.cursor(row_factory=dict_row) as cur:
+        return cur.execute(query, params).fetchall()
+
+
+def like(text: str) -> str:
+    """A search word as an ILIKE pattern that matches it anywhere, with its own % and _ taken literally."""
+    return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
+# a point for every geometry: the point itself, else one that lies on the line or inside the area
+_POINT = "CASE WHEN GeometryType({g}) = 'POINT' THEN {g} ELSE ST_PointOnSurface({g}) END"
+
+
+# ------------------------------------------------------------------ sources, quantities
+def sources(conn: Conn, access: Access, *, name: str | None = None) -> list[Row]:
+    """The sources the caller sees, or has a series of, each with its visible series counted."""
+    query = f"""
+        SELECT so.source_id, so.name, so.title, so.domain, so.publisher, so.landing_url, so.licence,
+               so.licence_url, so.attribution, so.access_class,
+               coalesce(n.n_series, 0) AS n_series, n.first_ts, n.last_ts
+        FROM source so
+        LEFT JOIN (SELECT s.source_id, count(*) AS n_series, min(s.first_ts) AS first_ts, max(s.last_ts) AS last_ts
+                   FROM series s WHERE {access.clause("s.access_class", "s.source_id")}
+                   GROUP BY s.source_id) n ON n.source_id = so.source_id
+        WHERE ({access.clause("so.access_class", "so.source_id")} OR n.n_series > 0)
+          {"AND so.name = %(name)s" if name is not None else ""}
+        ORDER BY so.name
+    """
+    return _rows(conn, query, {"name": name})
+
+
+def quantities(conn: Conn) -> list[Row]:
+    """The vocabulary of what is measured. It has no class: everybody may read it."""
+    return _rows(
+        conn,
+        "SELECT quantity_id, code, name_en, name_sl, unit, setting, valid_min, valid_max FROM quantity ORDER BY code",
+    )
+
+
+def quantity_id(conn: Conn, code: str) -> int | None:
+    row = conn.execute("SELECT quantity_id FROM quantity WHERE code = %s", [code]).fetchone()
+    return int(row[0]) if row else None
+
+
+# ------------------------------------------------------------------ entities
+def entities(
+    conn: Conn,
+    access: Access,
+    *,
+    type: str | None = None,
+    bbox: Box | None = None,
+    q: str | None = None,
+    within: int | None = None,
+    has_quantity: str | None = None,
+    after: int = 0,
+    limit: int = 100,
+    geometry: bool = False,
+) -> list[Row]:
+    """Entities by type, place, name and what is measured at them. ``within``: those that touch the
+    geometry of that entity. ``geometry``: also the geometry as GeoJSON text."""
+    where = [access.clause("e.access_class"), "e.entity_id > %(after)s"]
+    params: dict[str, Any] = {"after": after, "limit": limit}
+    if type is not None:
+        where.append("e.type = %(type)s")
+        params["type"] = type
+    if bbox is not None:
+        where.append("e.geom && ST_MakeEnvelope(%(w)s, %(s)s, %(e)s, %(n)s, 4326)")
+        params.update(zip("wsen", bbox, strict=True))
+    if q:
+        where.append("e.name ILIKE %(q)s")
+        params["q"] = like(q)
+    if within is not None:
+        where.append(
+            "e.entity_id <> %(within)s AND ST_Intersects(e.geom, (SELECT o.geom FROM entity o "
+            f"WHERE o.entity_id = %(within)s AND {access.clause('o.access_class')}))"
+        )
+        params["within"] = within
+    if has_quantity is not None:
+        where.append(
+            "EXISTS (SELECT FROM series s JOIN quantity qn ON qn.quantity_id = s.quantity_id "
+            "WHERE s.entity_id = e.entity_id AND qn.code = %(has_quantity)s "
+            f"AND {access.clause('s.access_class', 's.source_id')})"
+        )
+        params["has_quantity"] = has_quantity
+    query = f"""
+        SELECT e.entity_id, e.type, e.name, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat, e.geom_quality,
+               e.elevation_m, e.parent_id{", ST_AsGeoJSON(e.geom, 6) AS geometry" if geometry else ""}
+        FROM entity e CROSS JOIN LATERAL (SELECT {_POINT.format(g="e.geom")} AS pt) p
+        WHERE {" AND ".join(where)}
+        ORDER BY e.entity_id LIMIT %(limit)s
+    """
+    return _rows(conn, query, params)
+
+
+def entity(conn: Conn, access: Access, entity_id: int) -> Row | None:
+    """One entity with its attributes, its providers' identifiers and its relations in both directions."""
+    found = _rows(
+        conn,
+        f"""
+        SELECT e.entity_id, e.type, e.name, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat, e.geom_quality, e.elevation_m,
+               e.parent_id, e.valid_from, e.valid_to, e.access_class, e.attrs, ST_AsGeoJSON(e.geom, 6) AS geometry
+        FROM entity e CROSS JOIN LATERAL (SELECT {_POINT.format(g="e.geom")} AS pt) p
+        WHERE e.entity_id = %(id)s AND {access.clause("e.access_class")}
+        """,
+        {"id": entity_id},
+    )
+    if not found:
+        return None
+    out = found[0]
+    out["xrefs"] = _rows(
+        conn, "SELECT scheme, code FROM entity_xref WHERE entity_id = %(id)s ORDER BY scheme, code", {"id": entity_id}
+    )
+    seen = f"{access.clause('r.access_class')} AND {access.clause('o.access_class')}"
+    out["relations"] = _rows(
+        conn,
+        f"""
+        SELECT r.type, 'out' AS direction, o.entity_id, o.name, o.type AS entity_type, r.weight
+        FROM relation r JOIN entity o ON o.entity_id = r.dst_id WHERE r.src_id = %(id)s AND {seen}
+        UNION ALL
+        SELECT r.type, 'in', o.entity_id, o.name, o.type, r.weight
+        FROM relation r JOIN entity o ON o.entity_id = r.src_id WHERE r.dst_id = %(id)s AND {seen}
+        ORDER BY 1, 2, 3 LIMIT 500
+        """,
+        {"id": entity_id},
+    )
+    return out
+
+
+def related(
+    conn: Conn, access: Access, entity_id: int, *, type: str | None = None, depth: int = 1, inward: bool = False
+) -> dict[str, list[Row]] | None:
+    """The entities reached from one along its relations, at most ``depth`` steps away, and the
+    relations among them. ``inward``: follow the relations against their direction."""
+    here, there = ("dst_id", "src_id") if inward else ("src_id", "dst_id")
+    typed = "AND r.type = %(type)s" if type is not None else ""
+    params = {"id": entity_id, "type": type, "depth": depth, "max": RELATED_MAX}
+    nodes = _rows(
+        conn,
+        f"""
+        WITH RECURSIVE walk (entity_id, depth) AS (
+            SELECT e.entity_id, 0 FROM entity e
+            WHERE e.entity_id = %(id)s AND {access.clause("e.access_class")}
+          UNION
+            SELECT r.{there}, w.depth + 1
+            FROM walk w JOIN relation r ON r.{here} = w.entity_id JOIN entity o ON o.entity_id = r.{there}
+            WHERE w.depth < %(depth)s {typed}
+              AND {access.clause("r.access_class")} AND {access.clause("o.access_class")}
+        )
+        SELECT e.entity_id, e.type, e.name, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat, n.depth
+        FROM (SELECT entity_id, min(depth) AS depth FROM walk GROUP BY entity_id) n
+        JOIN entity e ON e.entity_id = n.entity_id
+        CROSS JOIN LATERAL (SELECT {_POINT.format(g="e.geom")} AS pt) p
+        ORDER BY n.depth, e.entity_id LIMIT %(max)s
+        """,
+        params,
+    )
+    if not nodes:
+        return None
+    edges = _rows(
+        conn,
+        f"""
+        SELECT r.src_id, r.dst_id, r.type, r.weight FROM relation r
+        WHERE r.src_id = ANY(%(ids)s) AND r.dst_id = ANY(%(ids)s) {typed} AND {access.clause("r.access_class")}
+        ORDER BY r.src_id, r.dst_id, r.type
+        """,
+        {"ids": [n["entity_id"] for n in nodes], "type": type},
+    )
+    return {"nodes": nodes, "edges": edges}
+
+
+# ------------------------------------------------------------------ series
+_SERIES = """
+    SELECT s.series_id, s.key, s.source_id, so.name AS source, s.entity_id, qn.code AS quantity, s.variable,
+           s.unit, s.statistic, EXTRACT(epoch FROM s.period)::float8 AS period_s, s.time_label, s.time_source,
+           s.kind, s.official, s.access_class, s.first_ts, s.last_ts, s.n_obs{more}
+    FROM series s JOIN source so ON so.source_id = s.source_id
+    LEFT JOIN quantity qn ON qn.quantity_id = s.quantity_id{joins}
+"""
+# the latest value of a series; a value whose flag masks is left out, its time stays
+_LATEST_COLUMNS = """,
+           l.ts AS latest_ts, CASE WHEN f.masks THEN NULL ELSE l.value END AS latest_value,
+           l.prev_ts, l.prev_value"""
+_LATEST_JOINS = """
+    LEFT JOIN series_latest l ON l.series_id = s.series_id LEFT JOIN flag f ON f.flag_id = l.flag"""
+
+
+def series(
+    conn: Conn,
+    access: Access,
+    *,
+    source: str | None = None,
+    quantity: str | None = None,
+    entity: int | None = None,
+    kind: str | None = None,
+    official: bool | None = None,
+    q: str | None = None,
+    after: int = 0,
+    limit: int = 100,
+    latest: bool = False,
+) -> list[Row]:
+    """Series by source, quantity, entity, kind and words of their key. ``latest``: with the latest value."""
+    where = [access.clause("s.access_class", "s.source_id"), "s.series_id > %(after)s"]
+    params: dict[str, Any] = {"after": after, "limit": limit}
+    for column, value in (("so.name", source), ("qn.code", quantity), ("s.entity_id", entity), ("s.kind", kind)):
+        if value is not None:
+            name = column.split(".")[1] + "_"
+            where.append(f"{column} = %({name})s")
+            params[name] = value
+    if official is not None:
+        where.append("s.official" if official else "NOT s.official")
+    if q:
+        where.append("s.key ILIKE %(q)s")
+        params["q"] = like(q)
+    query = _SERIES.format(more=_LATEST_COLUMNS if latest else "", joins=_LATEST_JOINS if latest else "")
+    return _rows(conn, f"{query} WHERE {' AND '.join(where)} ORDER BY s.series_id LIMIT %(limit)s", params)
+
+
+def series_one(conn: Conn, access: Access, *, series_id: int | None = None, key: str | None = None) -> Row | None:
+    """One series by its id or its key, with its latest value and what the registry kept beside it."""
+    if (series_id is None) == (key is None):
+        raise ValueError("name the series by its id or by its key, not both")
+    by = "s.series_id = %(id)s" if series_id is not None else "s.key = %(key)s"
+    query = _SERIES.format(more=_LATEST_COLUMNS + ", s.meta", joins=_LATEST_JOINS)
+    found = _rows(
+        conn,
+        f"{query} WHERE {by} AND {access.clause('s.access_class', 's.source_id')}",
+        {"id": series_id, "key": key},
+    )
+    return found[0] if found else None
+
+
+def visible_series(conn: Conn, access: Access, series_ids: Sequence[int]) -> list[Row]:
+    """Of these ids, the series the caller may read, with what a reader of their values needs.
+    Whoever reads values for somebody else (``store.read``) passes only the ids this gives."""
+    return _rows(
+        conn,
+        f"""
+        SELECT s.series_id, s.key, s.source_id, s.unit, s.period, s.first_ts, s.last_ts, s.n_obs
+        FROM series s WHERE s.series_id = ANY(%(ids)s) AND {access.clause("s.access_class", "s.source_id")}
+        ORDER BY s.series_id
+        """,
+        {"ids": sorted({int(i) for i in series_ids})},
+    )
+
+
+__all__ = [
+    "RELATED_MAX",
+    "entities",
+    "entity",
+    "like",
+    "quantities",
+    "quantity_id",
+    "related",
+    "series",
+    "series_one",
+    "sources",
+    "visible_series",
+]

@@ -31,6 +31,24 @@ def revision(conn: psycopg.Connection[Any] | None = None) -> str | None:
     return row[0] if row else None
 
 
+def loader_state(conn: psycopg.Connection[Any] | None = None) -> dict[str, Any]:
+    """When the loader last finished a file and how many seconds ago that was; both None before the first."""
+    query = """
+        SELECT max(loaded_at) AS last_loaded, EXTRACT(epoch FROM now() - max(loaded_at))::float8 AS lag_s
+        FROM ingest_file
+    """
+    with db.use(conn) as c, c.cursor(row_factory=dict_row) as cur:
+        return cur.execute(query).fetchone() or {"last_loaded": None, "lag_s": None}
+
+
+def source_credits(conn: psycopg.Connection[Any] | None = None) -> dict[int, dict[str, Any]]:
+    """{source_id: who to credit}, for the attribution that goes with every answer. Not a listing of
+    sources: an answer credits only the sources of rows its caller was already allowed to read."""
+    query = "SELECT source_id, name, title, attribution, licence, licence_url FROM source"
+    with db.use(conn) as c, c.cursor(row_factory=dict_row) as cur:
+        return {int(r.pop("source_id")): r for r in cur.execute(query).fetchall()}
+
+
 def tables(conn: psycopg.Connection[Any] | None = None) -> list[dict[str, Any]]:
     """Our tables in the current schema: name, estimated rows, total size in bytes, hypertable or not."""
     query = """

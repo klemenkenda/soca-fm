@@ -1,0 +1,551 @@
+"""The HTTP interface (plan 08): every endpoint against a small twin in a throw-away schema."""
+
+import gzip
+import json
+import logging
+import os
+import time
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("fastapi")
+pytest.importorskip("psycopg")
+
+from fastapi.testclient import TestClient
+
+from soca_fm.api import __main__ as api_main
+from soca_fm.api import cache, deps, limits, models
+from soca_fm.api.access import Access
+from soca_fm.api.app import create_app
+
+V1 = "/api/v1"
+TWIN = Path(__file__).parent / "fixtures" / "twin_small.sql"
+DAY1, DAY2, DAY3 = "2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z", "2026-01-03T00:00:00Z"
+
+
+# ------------------------------------------------------------------ without a database
+@pytest.fixture
+def bare(monkeypatch):
+    """The application with no database named."""
+    from soca_fm import config
+    from soca_fm.store import db as store_db
+
+    monkeypatch.setenv("SOCA_FM_DATABASE_URL", "")
+    config.reload()
+    store_db.close()
+    try:
+        yield TestClient(create_app(listen=False), raise_server_exceptions=False)
+    finally:
+        monkeypatch.undo()
+        config.reload()
+
+
+def test_health_needs_no_database_and_ready_says_when_there_is_none(bare):
+    r = bare.get(f"{V1}/health")
+    assert r.status_code == 200 and r.json() == {"status": "ok"}
+    r = bare.get(f"{V1}/ready")
+    assert r.status_code == 503 and r.json()["database"] is False
+    models.Ready.model_validate(r.json())
+
+
+def test_failures_are_problem_json_and_never_say_what_broke(bare, monkeypatch):
+    r = bare.get(f"{V1}/nothing-here")
+    assert r.status_code == 404 and r.headers["content-type"] == "application/problem+json"
+    assert r.json() == {
+        "type": "about:blank",
+        "title": "Not Found",
+        "status": 404,
+        "detail": None,
+        "instance": f"{V1}/nothing-here",
+    }
+    r = bare.get(f"{V1}/series", params={"limit": 0, "q": "x"})
+    assert r.status_code == 422 and r.headers["content-type"] == "application/problem+json"
+    assert {e["field"] for e in r.json()["errors"]} == {"query.limit", "query.q"}
+    assert bare.post(f"{V1}/health").status_code == 405
+    # no database: 503, and nothing of the reason
+    r = bare.get(f"{V1}/sources")
+    assert r.status_code == 503 and "SOCA_FM" not in r.text
+    # a mistake of ours: 500, and nothing of the exception
+    from soca_fm.store.queries import registry
+
+    def broken(*a, **k):
+        raise ValueError("a secret detail")
+
+    monkeypatch.setattr(registry, "quantities", broken)
+    monkeypatch.setattr(deps.Db, "conn", property(lambda self: None))
+    r = bare.get(f"{V1}/quantities")
+    assert r.status_code == 500 and "secret" not in r.text and r.json()["title"] == "Internal Server Error"
+
+
+def test_the_committed_openapi_document_is_the_generated_one():
+    assert api_main.OPENAPI_FILE.read_text(encoding="utf-8") == api_main.openapi_text(), (
+        "docs/openapi.json is out of date: run python -m soca_fm.api openapi --write"
+    )
+    doc = json.loads(api_main.openapi_text())
+    assert doc["info"]["title"] == "SOCA-DT API"
+    for path, methods in doc["paths"].items():
+        assert path.startswith(V1)
+        for method, op in methods.items():
+            assert op.get("summary") and op.get("description"), f"{method} {path} is not described"
+            assert "200" in op["responses"]
+
+
+def test_the_bucket_gives_a_minute_at_once_and_earns_it_back_evenly():
+    b = limits.Buckets()
+    assert [b.take("a", 3, now=0.0) for _ in range(3)] == [0.0, 0.0, 0.0]
+    assert b.take("a", 3, now=0.0) == pytest.approx(20.0)  # one request per 20 s
+    assert b.take("b", 3, now=0.0) == 0.0  # somebody else is not held back
+    assert b.take("a", 3, now=20.5) == 0.0
+    assert b.take("a", 3, now=20.5) > 0
+
+
+def test_the_cache_keeps_compressed_bodies_and_drops_live_ones_by_source():
+    c = cache.Cache(max_bytes=100_000, max_entries=3)
+    big = cache.dumps({"values": list(range(2000))})
+    c.put("big", cache.entry(big, 60, live=True, sources=[1]))
+    found = c.get("big")
+    assert found.compressed and found.plain() == big and len(found.body) < len(big)
+    c.put("small", cache.entry(b"{}", 60, live=True, sources=[2]))
+    c.put("list", cache.entry(b"[]", 60, sources=[1]))
+    assert not c.get("small").compressed
+    assert c.invalidate(1) == 1 and c.get("big") is None and c.get("list") is not None  # only the live one
+    assert c.invalidate() == 1 and c.get("small") is None
+    c.put("gone", cache.entry(b"{}", -1))
+    assert c.get("gone") is None  # past its time
+    for i in range(5):
+        c.put(i, cache.entry(b"{}", 60))
+    assert len(c) == 3 and c.get(0) is None and c.get(4) is not None  # the oldest go first
+    c.put("huge", cache.entry(os.urandom(20_000), 60))
+    assert c.get("huge") is None  # one answer may not take the room of all others
+
+
+def test_json_times_are_utc_with_z_and_nan_is_null():
+    import datetime as dt
+
+    import numpy as np
+
+    out = json.loads(
+        cache.dumps(
+            {
+                "aware": dt.datetime(2026, 1, 1, 13, tzinfo=dt.timezone(dt.timedelta(hours=1))),
+                "utc": dt.datetime(2026, 1, 1, 12, tzinfo=dt.UTC),
+                "ts": np.array(["2026-01-01T12:00:00"], dtype="datetime64[us]"),
+                "value": np.array([1.5, np.nan]),
+            }
+        )
+    )
+    assert out["utc"] == "2026-01-01T12:00:00Z" and out["ts"] == ["2026-01-01T12:00:00Z"]
+    assert out["aware"] == "2026-01-01T13:00:00+01:00"  # the same instant; the store is asked for UTC
+    assert out["value"] == [1.5, None]
+
+
+def test_language_from_the_argument_then_the_header():
+    class Request:
+        def __init__(self, header):
+            self.headers = {"accept-language": header} if header else {}
+
+    assert deps.get_lang(Request("sl-SI,sl;q=0.9,en;q=0.8"), None) == "sl"
+    assert deps.get_lang(Request("de,en;q=0.5,sl;q=0.7"), None) == "sl"
+    assert deps.get_lang(Request("de"), None) == "en" and deps.get_lang(Request(None), None) == "en"
+    assert deps.get_lang(Request("sl"), "en") == "en"
+
+
+# ------------------------------------------------------------------ with the small twin
+@pytest.fixture
+def twin(db_schema, monkeypatch):
+    """The pool of the process talks to a schema that holds the small twin."""
+    from soca_fm import config
+    from soca_fm.store import db as store_db
+
+    with db_schema.connect() as conn:
+        conn.execute(TWIN.read_text(encoding="utf-8"))
+    sep = "&" if "?" in db_schema.url else "?"
+    monkeypatch.setenv("SOCA_FM_DATABASE_URL", f"{db_schema.url}{sep}options=-csearch_path%3D{db_schema.name},public")
+    monkeypatch.setenv("PGTZ", "Europe/Ljubljana")  # a server or client in local time must not show in answers
+    config.reload()
+    store_db.close()
+    try:
+        yield db_schema
+    finally:
+        store_db.close()
+        monkeypatch.undo()
+        config.reload()
+
+
+@pytest.fixture
+def app(twin):
+    return create_app(listen=False)
+
+
+@pytest.fixture
+def client(app):
+    return TestClient(app)
+
+
+INSIDER = Access(
+    user_id=7,
+    login="insider",
+    role="operator",
+    via="token",
+    classes=frozenset({"public", "restricted", "internal"}),
+    restricted_sources=frozenset({3}),
+    internal_sources=frozenset({3}),
+)
+
+
+@pytest.fixture
+def insider(app, monkeypatch):
+    """A client whose token belongs to somebody with a grant on the smart meters."""
+
+    def resolve(conn, session_cookie=None, bearer=None, ip=None):
+        assert bearer == "good"
+        return INSIDER
+
+    monkeypatch.setattr(deps, "resolve", resolve)
+    return TestClient(app, headers={"Authorization": "Bearer good"})
+
+
+def ok(response, model=None):
+    assert response.status_code == 200, response.text
+    body = response.json()
+    if model is not None:
+        model.model_validate(body)  # no field missing, none that the document does not name
+    return body
+
+
+def test_ready_reports_the_schema_and_the_loader(client):
+    body = ok(client.get(f"{V1}/ready"), models.Ready)
+    assert body["status"] == "ok" and body["schema_revision"] and body["loader_lag_s"] >= 0
+
+
+def test_sources_with_their_visible_series(client):
+    body = ok(client.get(f"{V1}/sources"), models.SourcePage)
+    assert [s["name"] for s in body["items"]] == ["arso_live", "eea_aq"] and body["next"] is None
+    arso = body["items"][0]
+    assert arso["n_series"] == 12 and arso["licence"] == "CC BY 4.0"
+    assert arso["first_ts"] == DAY1 and arso["last_ts"] == "2026-01-02T23:59:00Z"
+    one = ok(client.get(f"{V1}/sources/eea_aq"), models.SourceDetail)
+    assert one["attribution"] == "European Environment Agency"
+    assert client.get(f"{V1}/sources/nothing").status_code == 404
+
+
+def test_quantities_in_the_language_asked_for(client):
+    body = ok(client.get(f"{V1}/quantities"), models.QuantityPage)
+    by_code = {q["code"]: q for q in body["items"]}
+    assert by_code["discharge"]["name"] == "Discharge" and by_code["discharge"]["unit"] == "m3/s"
+    sl = ok(client.get(f"{V1}/quantities", headers={"Accept-Language": "sl"}))
+    names = {q["code"]: q["name"] for q in sl["items"]}
+    assert names["discharge"] == "Pretok" and names["pm10"] == "PM10"  # no Slovenian name: the English one
+    assert ok(client.get(f"{V1}/quantities", params={"lang": "sl"})) == sl
+
+
+def test_entities_by_type_place_name_and_what_they_measure(client):
+    def ids(**params):
+        return [e["entity_id"] for e in ok(client.get(f"{V1}/entities", params=params), models.EntityPage)["items"]]
+
+    assert ids() == [1, 2, 3, 4, 5, 6, 7, 8]  # the two meters are internal
+    assert ids(type="municipality") == [7]
+    assert ids(bbox="14.05,46.0,14.24,46.2") == [1, 2, 8]  # the river's box overlaps
+    assert ids(q="ation 3") == [3] and ids(q="OBČINA") == [7]
+    assert ids(q="100%") == [] and ids(q="St_tion") == []  # a search word is not a pattern
+    assert ids(within=7) == [3, 4, 5, 6, 8] and ids(within=9) == []
+    assert ids(has_quantity="pm10", type="station") == [1, 2, 3, 4, 5, 6] and ids(has_quantity="active_power") == []
+    first = ok(client.get(f"{V1}/entities", params={"limit": 3}))
+    assert [e["entity_id"] for e in first["items"]] == [1, 2, 3] and first["next"]
+    second = ok(client.get(f"{V1}/entities", params={"limit": 3, "cursor": first["next"]}))
+    assert [e["entity_id"] for e in second["items"]] == [4, 5, 6]
+    last = ok(client.get(f"{V1}/entities", params={"limit": 3, "cursor": second["next"]}))
+    assert [e["entity_id"] for e in last["items"]] == [7, 8] and last["next"] is None
+    assert first["items"][0] | {"lon": 14.1, "lat": 46.05, "elevation_m": 310.0} == first["items"][0]
+    assert client.get(f"{V1}/entities", params={"cursor": "!!"}).status_code == 400
+    assert client.get(f"{V1}/entities", params={"bbox": "1,2,3"}).status_code == 422
+    assert client.get(f"{V1}/entities", params={"limit": 2000}).status_code == 422
+
+
+def test_entities_as_geojson(client):
+    r = client.get(f"{V1}/entities", params={"format": "geojson", "type": "municipality", "limit": 5000})
+    body = ok(r, models.FeatureCollection)
+    assert r.headers["content-type"] == "application/geo+json"
+    (feature,) = body["features"]
+    assert feature["id"] == 7 and feature["geometry"]["type"] == "Polygon"
+    assert feature["properties"]["name"] == "Velika Občina" and not body["truncated"]
+    assert 14.25 < feature["properties"]["lon"] < 14.65  # a point inside the area
+
+
+def test_an_entity_with_its_relations_and_series(client):
+    body = ok(client.get(f"{V1}/entities/1"), models.EntityDetail)
+    assert body["name"] == "Station 1" and body["geometry"] == {"type": "Point", "coordinates": [14.1, 46.05]}
+    assert body["xrefs"] == [{"scheme": "arso_hydro", "code": "1001"}, {"scheme": "arso_meteo", "code": "A1"}]
+    # the meter that supplies it is internal: neither the relation nor the meter shows
+    assert [(r["type"], r["direction"], r["entity_id"]) for r in body["relations"]] == [("upstream_of", "out", 2)]
+    assert [s["series_id"] for s in body["series"]] == [1, 7, 13, 19]
+    assert body["series"][0]["latest"] == {
+        "ts": "2026-01-02T23:00:00Z",
+        "value": 24.5,
+        "prev_ts": "2026-01-02T22:00:00Z",
+        "prev_value": 24.0,
+    }
+    assert [c["source"] for c in body["attribution"]] == ["arso_live", "eea_aq"]
+    three = ok(client.get(f"{V1}/entities/3"))
+    assert [(r["type"], r["direction"], r["entity_id"]) for r in three["relations"]] == [
+        ("located_in", "out", 7),
+        ("upstream_of", "in", 2),
+        ("upstream_of", "out", 4),
+    ]
+    assert three["series"][0]["latest"]["value"] is None  # its newest value is flagged as wrong
+    hidden, missing = client.get(f"{V1}/entities/9"), client.get(f"{V1}/entities/999")
+    assert hidden.status_code == missing.status_code == 404
+    assert {**hidden.json(), "instance": ""} == {**missing.json(), "instance": ""}
+
+
+def test_the_neighbourhood_along_relations(client):
+    def nodes(entity, **params):
+        body = ok(client.get(f"{V1}/entities/{entity}/related", params=params), models.Neighbourhood)
+        return [(n["entity_id"], n["depth"]) for n in body["nodes"]], [
+            (e["src_id"], e["dst_id"]) for e in body["edges"]
+        ]
+
+    assert nodes(1, type="upstream_of", depth=3) == ([(1, 0), (2, 1), (3, 2), (4, 3)], [(1, 2), (2, 3), (3, 4)])
+    assert nodes(1, type="upstream_of") == ([(1, 0), (2, 1)], [(1, 2)])
+    assert nodes(3, depth=1)[0] == [(3, 0), (4, 1), (7, 1)]
+    assert nodes(3, type="upstream_of", depth=5, direction="in")[0] == [(3, 0), (2, 1), (1, 2)]
+    assert nodes(1, depth=1, direction="in")[0] == [(1, 0)]  # what supplies it is internal
+    assert client.get(f"{V1}/entities/9/related").status_code == 404
+    assert client.get(f"{V1}/entities/1/related", params={"depth": 9}).status_code == 422
+
+
+def test_series_by_source_quantity_entity_and_key(client):
+    def ids(**params):
+        return [s["series_id"] for s in ok(client.get(f"{V1}/series", params=params), models.SeriesPage)["items"]]
+
+    assert ids(limit=1000) == list(range(1, 25))  # the meters' six are internal
+    assert ids(source="eea_aq") == list(range(13, 25)) and ids(source="sunseed") == []
+    assert ids(quantity="air_temperature", official=True) == [1, 2, 3, 4, 5, 6]
+    assert ids(quantity="air_temperature", official=False) == [19, 20, 21, 22, 23, 24]
+    assert ids(entity=2) == [2, 8, 14, 20] and ids(kind="forecast") == []
+    assert ids(q="S3:") == [3, 9, 15, 21] and ids(q="sunseed") == []
+    page = ok(client.get(f"{V1}/series", params={"limit": 20}))
+    assert len(page["items"]) == 20 and ids(limit=20, cursor=page["next"]) == [21, 22, 23, 24]
+    assert [c["source"] for c in page["attribution"]] == ["arso_live", "eea_aq"]
+    item = page["items"][6]
+    assert item["key"] == "arso_live:S1:q" and item["period_s"] == 60.0 and item["n_obs"] == 2880
+    assert item["source"] == "arso_live" and item["quantity"] == "discharge" and "meta" not in item
+
+    one = ok(client.get(f"{V1}/series/1"), models.SeriesDetail)
+    assert one["key"] == "arso_live:S1:t" and one["latest"]["value"] == 24.5
+    assert one["meta"] == {"station": "S"}  # never the provider's raw record
+    assert one["first_ts"] == DAY1  # UTC, whatever zone the connection would use
+    assert ok(client.get(f"{V1}/series/by-key", params={"key": "arso_live:S1:t"})) == one
+    for url in (f"{V1}/series/25", f"{V1}/series/999", f"{V1}/series/by-key?key=sunseed:M1:p1", f"{V1}/series/25/data"):
+        assert client.get(url).status_code == 404, url
+
+
+def test_the_values_of_a_series_as_columns(client):
+    def data(series, **params):
+        return ok(client.get(f"{V1}/series/{series}/data", params=params), models.SeriesData)
+
+    day = data(1, start=DAY1, end=DAY2, resolution="raw")
+    assert day["resolution"] == "raw" and day["unit"] == "Cel" and (day["start"], day["end"]) == (DAY1, DAY2)
+    assert len(day["ts"]) == len(day["value"]) == 24 and "min" not in day  # the end is exclusive
+    assert day["ts"][0] == DAY1 and day["ts"][-1] == "2026-01-01T23:00:00Z"
+    assert day["value"][:6] == [1.0, 1.5, 2.0, 2.5, 3.0, None]  # the flagged value is hidden, its time stays
+    assert day["attribution"][0]["source"] == "arso_live"
+    assert data(1, start="2026-01-01T01:00:00+01:00", end="2026-01-01T02:00:00+01:00")["ts"] == [DAY1]
+
+    # 2880 values a minute apart are more than 2000 points: hours
+    auto = data(7, start=DAY1, end=DAY3)
+    assert auto["resolution"] == "1h" and len(auto["ts"]) == 48
+    assert (auto["value"][0], auto["min"][0], auto["max"][0]) == (29.5, 0.0, 59.0)
+    assert data(7, start=DAY1, end=DAY3, max_points=5000)["resolution"] == "raw"
+    assert data(7, start=DAY1, end=DAY3, max_points=10)["resolution"] == "1d"
+    days = data(7, start=DAY1, end=DAY3, resolution="1d")
+    assert days["ts"] == [DAY1, DAY2] and days["value"] == [719.5, 2159.5]
+    hours = data(1, start=DAY1, end=DAY2, resolution="1h")
+    assert len(hours["ts"]) == 23 and "2026-01-01T05:00:00Z" not in hours["ts"]  # no bucket of flagged values only
+    assert data(1, start="2030-01-01T00:00:00Z", end="2030-01-02T00:00:00Z")["ts"] == []
+    assert data(1)["ts"] == []  # the last seven days: the twin's data are older
+
+    r = client.get(f"{V1}/series/1/data", params={"start": DAY1, "end": DAY2, "resolution": "raw", "format": "csv"})
+    lines = r.text.splitlines()
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
+    assert lines[:2] == ["ts,value", "2026-01-01T00:00:00Z,1.0"] and len(lines) == 25 and lines[6].endswith(",")
+    assert client.get(f"{V1}/series/1/data", params={"start": DAY2, "end": DAY1}).status_code == 422
+    assert client.get(f"{V1}/series/1/data", params={"resolution": "5m"}).status_code == 422
+
+
+def test_more_than_a_million_values_are_refused(client, monkeypatch):
+    from soca_fm.api.routers import data as data_router
+
+    monkeypatch.setattr(data_router, "MAX_ROWS", 1000)
+    params = {"start": DAY1, "end": DAY3, "resolution": "raw"}
+    r = client.get(f"{V1}/series/7/data", params=params)
+    assert r.status_code == 422 and "resolution" in r.json()["detail"]
+    assert client.get(f"{V1}/series/1/data", params=params).status_code == 200  # 48 values
+
+
+def test_several_series_in_one_call(client):
+    r = client.post(f"{V1}/data/query", json={"series": [2, 1, 13], "start": DAY1, "end": DAY2, "resolution": "raw"})
+    body = ok(r, models.QueryData)
+    assert [s["series_id"] for s in body["series"]] == [1, 2, 13] and body["resolution"] == "raw"
+    assert [len(s["ts"]) for s in body["series"]] == [24, 24, 24]
+    assert body["series"][1]["value"][:2] == [2.0, 2.5] and body["series"][2]["unit"] == "ug/m3"
+    assert [c["source"] for c in body["attribution"]] == ["arso_live", "eea_aq"]
+    auto = ok(client.post(f"{V1}/data/query", json={"series": [7, 1], "start": DAY1, "end": DAY3, "max_points": 100}))
+    assert auto["resolution"] == "1h" and [len(s["ts"]) for s in auto["series"]] == [47, 48]
+    assert "min" in auto["series"][0]
+    for body in ({"series": [1, 25]}, {"series": [1, 999]}):
+        assert client.post(f"{V1}/data/query", json=body).status_code == 404
+    for body in ({"series": []}, {"series": [1], "more": 1}, {"series": list(range(60))}):
+        assert client.post(f"{V1}/data/query", json=body).status_code == 422
+
+
+def test_the_latest_value_of_a_quantity_at_every_entity(client):
+    body = ok(client.get(f"{V1}/latest", params={"quantity": "air_temperature"}), models.LatestPage)
+    items = body["items"]
+    assert [i["entity_id"] for i in items] == [1, 2, 3, 4, 5, 6]
+    assert [i["series_id"] for i in items] == [1, 2, 3, 4, 5, 6]  # the official series, not the daily maximum
+    assert all(i["ts"] == "2026-01-02T23:00:00Z" and i["age_s"] > 0 for i in items)
+    assert items[0] | {"name": "Station 1", "lon": 14.1, "lat": 46.05, "value": 24.5, "unit": "Cel"} == items[0]
+    assert [i["alert_level"] for i in items] == [None, "warning", None, None, None, None]
+    assert items[2]["value"] is None  # flagged as wrong
+    assert [c["source"] for c in body["attribution"]] == ["arso_live"] and not body["truncated"]
+    part = ok(client.get(f"{V1}/latest", params={"quantity": "pm10", "bbox": "14.05,46.0,14.24,46.2"}))
+    assert [i["entity_id"] for i in part["items"]] == [1, 2]
+    assert ok(client.get(f"{V1}/latest", params={"quantity": "pm10", "type": "river"}))["items"] == []
+    assert ok(client.get(f"{V1}/latest", params={"quantity": "active_power"}))["items"] == []
+    assert client.get(f"{V1}/latest", params={"quantity": "nothing"}).status_code == 404
+    assert client.get(f"{V1}/latest").status_code == 422
+
+
+def test_who_may_see_internal_data_sees_it_and_nobody_else_does(client, insider):
+    # the anonymous caller asks first, so that a cached answer of the insider would show up as a leak
+    for who, seen in ((client, False), (insider, True), (client, False)):
+        sources = [s["name"] for s in ok(who.get(f"{V1}/sources"))["items"]]
+        assert ("sunseed" in sources) is seen
+        assert (len(ok(who.get(f"{V1}/series", params={"limit": 1000}))["items"]) == 30) is seen
+        assert (len(ok(who.get(f"{V1}/entities"))["items"]) == 10) is seen
+        assert (who.get(f"{V1}/series/25").status_code == 200) is seen
+        assert (who.get(f"{V1}/entities/9").status_code == 200) is seen
+        assert (who.get(f"{V1}/series/25/data", params={"start": DAY1, "end": DAY2}).status_code == 200) is seen
+        assert (who.post(f"{V1}/data/query", json={"series": [25], "start": DAY1}).status_code == 200) is seen
+        assert (len(ok(who.get(f"{V1}/latest", params={"quantity": "active_power"}))["items"]) == 2) is seen
+        relations = ok(who.get(f"{V1}/entities/1"))["relations"]
+        assert (("supplies", "in", 9) in [(r["type"], r["direction"], r["entity_id"]) for r in relations]) is seen
+    meter = ok(insider.get(f"{V1}/series/25"), models.SeriesDetail)
+    assert meter["meta"] == {} and meter["access_class"] == "internal"  # who owns the meter stays in the store
+    assert insider.get(f"{V1}/sources").headers["cache-control"].startswith("private")
+    assert client.get(f"{V1}/sources").headers["cache-control"].startswith("public")
+
+
+def test_a_bad_token_is_401_and_a_dead_session_is_taken_back(client, monkeypatch):
+    from soca_fm.api.access import SESSION_COOKIE, AuthError
+
+    def refuse(conn, session_cookie=None, bearer=None, ip=None):
+        if bearer:
+            raise AuthError("no such token")
+        return Access.anonymous(clear_cookie=True)
+
+    monkeypatch.setattr(deps, "resolve", refuse)
+    r = client.get(f"{V1}/sources", headers={"Authorization": "Bearer bad"})
+    assert r.status_code == 401 and r.headers["www-authenticate"] == "Bearer" and "no such" not in r.text
+    r = client.get(f"{V1}/quantities", cookies={SESSION_COOKIE: "old"})
+    assert r.status_code == 200 and r.headers["set-cookie"].startswith(f"{SESSION_COOKIE}=; Max-Age=0")
+    assert "set-cookie" not in client.get(f"{V1}/quantities").headers
+
+
+def test_roles_guard_what_only_some_may_do(app, client, insider):
+    from fastapi import Depends
+
+    @app.get("/operators-only")
+    def guarded(access=Depends(deps.require_role("operator"))):
+        return {"login": access.login}
+
+    @app.get("/admins-only")
+    def stricter(access=Depends(deps.require_role("admin"))):
+        return {}
+
+    assert client.get("/operators-only").status_code == 401
+    assert insider.get("/operators-only").json() == {"login": "insider"}
+    assert insider.get("/admins-only").status_code == 403
+
+
+def test_answers_are_cached_compressed_and_revalidated(app, client, monkeypatch):
+    url, params = f"{V1}/series", {"limit": 1000}
+    first = client.get(url, params=params)
+    assert first.headers["x-cache"] == "miss" and first.headers["content-encoding"] == "gzip"
+    assert first.headers["cache-control"] == f"public, max-age={cache.TTL_LIST}"
+    assert "Cookie" in first.headers["vary"] and "Accept-Encoding" in first.headers["vary"]
+
+    from soca_fm.store import db as store_db
+
+    def no_database():
+        raise AssertionError("a cached answer must not need the database")
+
+    monkeypatch.setattr(store_db, "connect", no_database)
+    again = client.get(url, params=params)
+    assert again.headers["x-cache"] == "hit" and again.json() == first.json()
+    assert again.headers["etag"] == first.headers["etag"]
+    plain = client.get(url, params=params, headers={"Accept-Encoding": "identity"})
+    assert "content-encoding" not in plain.headers and plain.json() == first.json()
+    same = client.get(url, params=params, headers={"If-None-Match": first.headers["etag"]})
+    assert same.status_code == 304 and same.content == b""
+    assert len(gzip.compress(first.content)) < len(first.content)  # and it was worth compressing
+    monkeypatch.undo()
+    assert client.get(url, params={"limit": 999}).headers["x-cache"] == "miss"  # another question
+
+
+def test_new_values_of_a_source_drop_what_was_made_from_it(app, client):
+    latest, lists = f"{V1}/latest?quantity=air_temperature", f"{V1}/series"
+    pm10 = f"{V1}/latest?quantity=pm10"
+    for url in (latest, pm10, lists, f"{V1}/series/1/data", f"{V1}/series/1/data?start={DAY1}&end={DAY2}"):
+        assert client.get(url).headers["x-cache"] == "miss"
+    assert client.get(latest).headers["cache-control"] == f"public, max-age={cache.TTL_LATEST}"
+    assert app.state.cache.invalidate(1) == 2  # arso_live: its latest values and its open-ended range
+    assert client.get(latest).headers["x-cache"] == "miss"
+    assert client.get(f"{V1}/series/1/data").headers["x-cache"] == "miss"
+    for url in (pm10, lists, f"{V1}/series/1/data?start={DAY1}&end={DAY2}"):  # another source; not live; the past
+        assert client.get(url).headers["x-cache"] == "hit", url
+
+
+def test_the_listener_hears_the_loader(twin):
+    c = cache.Cache()
+    from soca_fm.config import get_settings
+
+    listener = cache.Listener(c, get_settings().database_url, retry_s=0.2)
+    listener.start()
+    try:
+        assert listener.ready.wait(10)
+        c.put("arso", cache.entry(b"{}", 60, live=True, sources=[1]))
+        c.put("eea", cache.entry(b"{}", 60, live=True, sources=[2]))
+        with twin.connect() as conn:
+            conn.execute("SELECT pg_notify('obs_loaded', 'arso_live')")
+        deadline = time.monotonic() + 10
+        while c.get("arso") is not None and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert c.get("arso") is None and c.get("eea") is not None
+    finally:
+        listener.stop()
+        listener.join(5)
+    assert not listener.is_alive()
+
+
+def test_too_many_requests_are_told_to_wait(app, client, insider):
+    app.state.anonymous_per_minute = 3
+    codes = [client.get(f"{V1}/quantities").status_code for _ in range(4)]
+    assert codes == [200, 200, 200, 429]
+    r = client.get(f"{V1}/quantities")
+    assert r.headers["content-type"] == "application/problem+json" and int(r.headers["retry-after"]) >= 1
+    assert client.get(f"{V1}/health").status_code == 200  # the health check is never counted
+    assert insider.get(f"{V1}/quantities").status_code == 200  # somebody logged in has an allowance of their own
+
+
+def test_one_log_line_per_request_with_the_path_template(client, insider, caplog):
+    caplog.set_level(logging.INFO, logger="soca_fm.api.request")
+    client.get(f"{V1}/series/1")
+    insider.get(f"{V1}/series/999")
+    client.get(f"{V1}/nothing-here?token=abc")
+    lines = [r.getMessage() for r in caplog.records if r.name == "soca_fm.api.request"]
+    assert lines[0].startswith("GET /api/v1/series/{series_id} 200 ") and "user=- bytes=" in lines[0]
+    assert lines[1].startswith("GET /api/v1/series/{series_id} 404 ") and "user=7 " in lines[1]
+    assert lines[2].startswith("GET (no route) 404 ") and "abc" not in lines[2]
