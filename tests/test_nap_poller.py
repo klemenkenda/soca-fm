@@ -1,4 +1,4 @@
-"""nap on the poller base: names on disk, first poll wins, raw copies, metadata, the repeated hour
+"""nap on the poller base: names on disk, latest poll wins, raw copies, metadata, the repeated hour
 (offline)."""
 import gzip
 import json
@@ -65,12 +65,12 @@ def test_spec_is_the_service_of_today():
     assert prod.job == "nap" and prod.critical and prod.hosts == ("sentinel", "atena")
     assert {k: v.total_seconds() / 60 for k, v in prod.feeds.items()} == service.feeds
     p = nap.Nap()
-    assert set(p.feeds) == set(nap.DATASETS) and all(f.keep == "first" for f in p.feeds.values())
+    assert set(p.feeds) == set(nap.DATASETS) and all(f.keep == "last" for f in p.feeds.values())
     assert not p.feeds["vms"].parsed and p.feeds["vms"].raw_every == 4 and p.feeds["fcd"].raw_every == 0
     assert p.feeds["ev"].time == "fetch" and p.feeds["wind"].time == "feed"
 
 
-def test_names_on_disk_stay_and_the_first_poll_of_a_measurement_wins(raw):
+def test_names_on_disk_stay_and_the_latest_poll_of_a_measurement_wins(raw):
     days = {n.split(".")[0] for n in LISTED if n.endswith(".parquet")}
     assert days and all(re.fullmatch(r"[a-z_0-9]+_\d{8}", n) for n in days)
     assert {n.rsplit("_", 1)[0] for n in days} <= set(nap.DATASETS)
@@ -87,7 +87,7 @@ def test_names_on_disk_stay_and_the_first_poll_of_a_measurement_wins(raw):
     poller("2026-12-20 00:00:10", weather(-3.0, "2026-12-20T00:00:00Z")).run(["weather_dars"], once=True)
     day = pd.read_parquet(common.out_path("nap", "weather_dars_20261219"))
     assert "weather_dars_20261219" in days and not (raw / "_polls" / "20261219").exists()
-    assert list(day["value"]) == [-2.5] and day["fetched"].iloc[0] == pd.Timestamp("2026-12-19 10:15:03", tz="UTC")
+    assert list(day["value"]) == [-9.9] and day["fetched"].iloc[0] == pd.Timestamp("2026-12-19 10:30:04", tz="UTC")
 
 
 def test_raw_only_feed_keeps_every_fourth_answer(raw):

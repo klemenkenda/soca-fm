@@ -377,6 +377,8 @@ A Windows folder reaches a Linux container through a file-sharing layer; Postgre
 - **Import errors.** `python -m soca_fm.ingest <name>` imports only that connector; if it cannot be imported the run fails. Listing all connectors logs each broken one as an error.
 - **Pull requests.** Plan 00 asks for one branch and one pull request per plan, plan 09 for one per connector. Taken: one commit per connector; one pull request for the framework and the connectors that are only downloaded on request or on a timetable; one pull request per live poller, because each needs 48 hours on sentinel before atena follows; one for the scheduler.
 
+- **One rule for a measurement seen in two polls: the latest poll wins** (owner, 2026-12-20, PLAN.md O-7). `nap` kept the first until then; no poller sets `keep="first"` any more. Day tables already on disk are not rewritten. While sentinel runs the new `nap` and atena the old, their day tables may differ exactly where the provider changed a value between two polls.
+
 **Connectors whose rule for the repeated hour is not the default**
 
 | Connector | Rule kept | Why |
