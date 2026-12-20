@@ -54,6 +54,10 @@
     try {
       a = await fetch("/api/alerts").then((r) => r.json());
     } catch { return; }
+    if (a.restricted) {          // not an operator: how many and how bad, no more
+      badge(Array.from({ length: a.count }, () => ({ level: a.worst, title: "Open problem" })).slice(0, 99));
+      return;
+    }
     badge(a.open); show(a.open); notify(a.open);
   }
   tick();

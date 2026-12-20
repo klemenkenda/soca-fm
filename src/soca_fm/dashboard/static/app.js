@@ -286,7 +286,7 @@ function logsTable(logs) {
 const REM_STATES = ["limited", "running", "queued", "waiting", "incomplete", "live", "failed", "complete", "finished", "not run"];
 const expanded = new Set();
 const hhmm = (sec) => new Date(sec * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-const waitText = (w) => w.why + (w.until ? ` · next try ${hhmm(w.until)}` : "");
+const waitText = (w) => (w.why || w.state) + (w.until ? ` · next try ${hhmm(w.until)}` : "");
 const LIMIT_LABEL = { quota: "quota hit", rate: "rate limited", server: "server errors", auth: "auth failed" };
 const REM_COLOR = () => ({ limited: theme() === "light" ? "#d97706" : "#fbbf24", running: STATUS.Downloading, live: STATUS.Live, queued: STATUS.Idle, waiting: STATUS.Idle,
   incomplete: theme() === "light" ? "#d97706" : "#fbbf24", failed: STATUS.Empty, complete: STATUS.Updated,
@@ -410,14 +410,14 @@ function detailRow(i) {
       document.createTextNode(`Since ${hhmm(L.at)} · ` +
         (!i.pid ? "the job has stopped; re-run it once the limit is lifted"
          : L.resume_at ? `the downloader waits and resumes around ${hhmm(L.resume_at)}` : "the downloader keeps retrying") +
-        `. Last message: ${L.message}`));
+        (L.message ? `. Last message: ${L.message}` : ".")));
     td.append(box);
   }
   const dl = el("dl", { class: "det" });
   const add = (k, v, cls) => { const d = el("div"); d.append(el("dt", {}, k), el("dd", cls ? { class: cls } : {}, v ?? "—")); dl.append(d); };
   add("Command", "python -m soca_fm.ingest " + i.command, "mono");
   add("Lane", i.lane ? `${i.profile} / ${i.lane}` : "started on its own");
-  add("Process", i.pid ? `PID ${i.pid} · since ${String(i.started).replace("T", " ").slice(0, 16)}` : i.task ? `Windows scheduled task “${i.task}”` : "not running");
+  add("Process", i.pid === true ? "running" : i.pid ? `PID ${i.pid} · since ${String(i.started).replace("T", " ").slice(0, 16)}` : i.task ? `Windows scheduled task “${i.task}”` : "not running");
   if (i.schedule) {
     const c = i.schedule;
     add("Last run finished", c.last ? `${dayTime(c.last)}${c.errors ? " · with errors" : ""}` : "not yet");
@@ -432,7 +432,7 @@ function detailRow(i) {
   }
   if (i.exit != null) add("Last exit code", String(i.exit));
   if (i.error) add("Planning error", i.error);
-  add("Log", i.log ? "data/logs/" + i.log : "—", "mono");
+  if (i.log) add("Log", "data/logs/" + i.log, "mono");
   td.append(dl);
   if (i.recent?.length) td.append(el("pre", { class: "loglines" }, i.recent.join("\n")));
   return tr;
@@ -532,7 +532,7 @@ $("#theme").addEventListener("click", () => {
   PALETTE = PALETTES[next]; STATUS = STATUSES[next];
   if (state) render(state.s, state.h);
 });
-$("#rescan").addEventListener("click", (e) => { e.preventDefault(); fetch("/api/rescan").then(load); });
+$("#rescan").addEventListener("click", (e) => { e.preventDefault(); fetch("/api/rescan", { method: "POST" }).then(load); });
 const tabs = document.querySelectorAll(".tabs a");
 const sections = [...tabs].map((a) => document.querySelector(a.getAttribute("href")));
 addEventListener("scroll", () => {
