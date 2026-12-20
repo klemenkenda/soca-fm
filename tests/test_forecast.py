@@ -467,6 +467,9 @@ def test_a_backtest_reads_only_and_scores_like_the_live_path(db, tmp_path):
     assert naive["skill_mae"].abs().max() < 1e-9 and (naive["n"] == naive["n_all"]).all()
     # no forecast used a value from after its issue time: the newest value a context could hold is older
     assert (result.forecasts["e"] > result.forecasts["issue_time"]).all()
+    lean = backtest.run_backtest(g, t, "2026-12-01", "2026-12-08", every="12h", conn=db, keep_forecasts=False)
+    assert lean.forecasts.empty
+    pd.testing.assert_frame_equal(lean.scores, result.scores)  # scored issue by issue: the same table
     out = backtest.save(result, tmp_path / "bt")
     assert {p.name for p in out.iterdir()} == {
         "forecasts.parquet",
