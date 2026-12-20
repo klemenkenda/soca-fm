@@ -4,6 +4,19 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 08, operators' endpoints, fuzz test, latency script (code only)
+
+Nothing was deployed and nothing on sentinel or atena was touched.
+
+### In the repository
+
+- `/api/v1/ops/jobs`, `/ops/jobs/{name}/log`, `/ops/ingest` (scope `ops`): `src/soca_fm/api/routers/ops.py`, `store/queries/ingest.py`.
+- `src/soca_fm/jobs/report.py`: the reader of the supervisor's record, moved out of `dashboard/jobs.py` (which still offers the same names to the old pages).
+- `tests/test_api_fuzz.py` (schemathesis, new in the `dev` extra); CI runs it in the `database` job.
+- `scripts/api_latency.py` and `scripts/api_bench_twin.py` (DEPLOYMENT.md 3.11).
+- Settings `SOCA_FM_API_RATE_ANONYMOUS`, `SOCA_FM_API_RATE_AUTHENTICATED` (optional) in `configs/secrets.env.example`.
+- Decisions: `docs/DECISIONS.md` D-035.
+
 ## 2026-12-20: Plan 17, the /auth endpoints (code only; nothing is deployed)
 
 Nothing was done on sentinel or atena.
