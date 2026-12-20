@@ -77,6 +77,19 @@ def test_a_step_with_too_few_values_is_missing_and_values_out_of_range_do_not_co
     assert np.isnan(dataset.to_grid(r, [summed], H, ends)).all()  # a sum of three quarters is not the hour's sum
 
 
+def test_a_local_day_is_known_from_the_next_midnight_and_stands_on_its_own_date():
+    D = pd.Timedelta("1D")
+    s = SeriesInfo(1, "a", "src", statistic="mean", period=dt.timedelta(days=1), time_label="local_day")
+    assert targets.check(s, D) is None and dataset.label_offset(s, D) == D
+    days = pd.date_range(T0, periods=30, freq=D)  # the value of a day is its number
+    data = rows(1, days, np.arange(30.0))
+    g = group(step=D, context=20, min_context=5, horizon=3, season=7, every=D, offset=pd.Timedelta("6h"))
+    ctx = dataset.build_context(g, [s], T0 + pd.Timedelta("25D 6h"), reader=dataset.frame_reader(data), lags=None)
+    assert ctx.index[-1] == T0 + 25 * D and ctx.y[0, -1] == 24.0  # day 24 ended at midnight; day 25 is still running
+    assert ctx.future_index[0] == T0 + 26 * D  # the step that ends there is day 25: stored under its own date
+    assert ctx.future_index[0] - dataset.label_offset(s, D) == T0 + 25 * D
+
+
 def test_daily_series_are_refused_for_an_hourly_grid():
     assert "local day" in targets.check(
         SeriesInfo(1, "a", "src", time_label="local_day", period=dt.timedelta(days=1)), H

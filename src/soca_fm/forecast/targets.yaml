@@ -115,6 +115,64 @@ groups:
         quantity: [sea_level, sea_temperature]
     history: [arso_hydro]
 
+  # ---- Groups on the archives. They are never run on a schedule (the archives end in the past or
+  # arrive late); they exist so that models can be tested, and later trained, on years of history
+  # instead of the few weeks the live feeds have (D-057). A back-test of them asks what a model
+  # would have done had each value arrived an hour after its time.
+  air_history:
+    title: Air quality, hourly archive of the EEA (PM10, PM2.5, NO2, O3)
+    enabled: false
+    step: 1h
+    horizon: 72
+    context: 672
+    min_context: 336
+    max_stale: 6
+    season: 24
+    every: 6h
+    offset: 20min
+    models: [persistence, seasonal_naive]
+    select:
+      - source: eea_aq
+        quantity: [pm10, pm2_5, no2, o3]
+        statistic: mean
+        period: 1h
+
+  rivers_daily:
+    title: River discharge and water level, daily archive of ARSO (to the end of 2024)
+    enabled: false
+    step: 1D
+    horizon: 10
+    context: 730
+    min_context: 365
+    max_stale: 3
+    season: 365          # the same day a year earlier: a weak reference for a river, kept for the record
+    every: 1D
+    offset: 6h
+    models: [persistence, seasonal_naive]
+    select:
+      - source: arso_hydro
+        quantity: [discharge, water_level]
+        statistic: mean
+        period: 1D
+
+  groundwater_daily:
+    title: Groundwater level, daily archive of ARSO (to the end of 2025)
+    enabled: false
+    step: 1D
+    horizon: 90          # drought is a matter of weeks and months (PROPOSAL 2.1)
+    context: 1095
+    min_context: 365
+    max_stale: 7
+    season: 365
+    every: 7D
+    offset: 6h
+    models: [persistence, seasonal_naive]
+    select:
+      - source: arso_hydro
+        quantity: [groundwater_level]
+        statistic: mean
+        period: 1D
+
   traffic:
     title: Traffic flow at road counters
     # Off: the counters have been collected since 2026-12-18 only, and 1,552 of them every hour

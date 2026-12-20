@@ -14,7 +14,8 @@ In both, a value is used only if the time it describes ended at or before the is
 
 **The grid.** A grid point ``e`` stands for the step ``(e - step, e]``. A value belongs to the step
 in which the time it describes ends: an instant at its time stamp, a mean labelled by the start of
-its period at ``ts + period``, one labelled by the end at ``ts``. How the values of a step become
+its period at ``ts + period``, one labelled by the end at ``ts``. A daily value labelled by its local day belongs to a grid of
+whole days only, and counts as known from the following midnight UTC. How the values of a step become
 one number follows the series' statistic: the last one for instants, the mean for means, the sum
 for sums and counts. A step with too few values of a regular series is missing, not estimated, and
 nothing is interpolated.
@@ -40,6 +41,11 @@ from .targets import Group
 
 MIN_COVERAGE = {"mean": 0.75, "median": 0.75, "min": 0.75, "max": 0.75, "sum": 1.0, "count": 1.0}
 _RULE = {"instant": "last", "mean": "mean", "median": "mean", "sum": "sum", "count": "sum", "min": "min", "max": "max"}
+
+# Labels that name the start of what a value describes. A local day is stored as 00:00 UTC of its
+# date (D-004) and ends an hour or two before the next 00:00 UTC; it is taken to end there, which
+# is later than the truth and so can let nothing in early.
+STARTS = ("period_start", "local_day")
 
 # start and end (both inclusive) -> series_id, ts, value
 Reader = Callable[[Sequence[int], pd.Timestamp, pd.Timestamp], pd.DataFrame]
@@ -79,7 +85,7 @@ def frame_reader(rows: pd.DataFrame) -> Reader:
 
 def label_offset(info: SeriesInfo, step: pd.Timedelta) -> pd.Timedelta:
     """From a grid point (the end of a step) back to the time stamp the series itself would carry."""
-    return step if info.time_label == "period_start" else pd.Timedelta(0)
+    return step if info.time_label in STARTS else pd.Timedelta(0)
 
 
 def to_grid(
@@ -111,7 +117,7 @@ def to_grid(
         table = {i: f(s) for i, s in by_id.items()}
         return np.asarray(pd.Series(ids).map(table))
 
-    shift = per_series(lambda s: pd.Timedelta(s.period) if s.time_label == "period_start" and s.period else zero)
+    shift = per_series(lambda s: pd.Timedelta(s.period) if s.time_label in STARTS and s.period else zero)
     end = pd.DatetimeIndex(rows["ts"]) + pd.to_timedelta(shift)
     value = rows["value"].to_numpy(dtype="float64")
     lo = per_series(lambda s: -np.inf if s.valid_min is None else s.valid_min).astype("float64")
