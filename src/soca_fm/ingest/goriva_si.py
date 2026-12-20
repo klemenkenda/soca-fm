@@ -4,7 +4,7 @@
             goriva.si itself serves only current prices. The history comes from
             the community git-scraper https://github.com/stefanb/goriva-data
             (hourly snapshots since 2020-10-01, rebuilt as ``history/daily/<year>.csv``
-            change events = price in effect at 03:00 Europe/Ljubljana). We forward-fill
+            change events = price in effect at 03:00 local time). We forward-fill
             the events to one row per station/fuel/day until the station disappears,
             and add a national daily median per fuel. NB: that repo has NO licence file;
             fine for internal research, ask the author (stefanb) before redistributing.
@@ -39,13 +39,15 @@ import gzip
 import io
 import json
 import logging
-import time
 
 import numpy as np
 import pandas as pd
 
-from .common import (cached_download, get_session, save_frame, save_raw, source_dir,
-                     write_series_meta)
+from . import timeutil
+from .chunks import Chunk, todo
+from .common import cached_download, get_session, save_frame, save_raw, source_dir, write_series_meta
+from .contract import Alias, Connector, Options, Product
+from .meta import SeriesMeta, period
 
 NAME = "goriva"
 DOMAIN = "energy"
@@ -84,7 +86,24 @@ WOB_URL = ("https://energy.ec.europa.eu/document/download/906e60ca-8b6a-44e7-858
 WOB_FUELS = {"euro95": "95", "diesel": "dizel", "heating_oil": "KOEL", "LPG": "avtoplin-lpg"}
 PER_KG = {"cng", "lng"}
 PLAUSIBLE = (0.3, 5.0)  # EUR/L (or /kg); outside = source typo
+DAY = dt.timedelta(days=1)
+REFRESH_OPEN = dt.timedelta(hours=1)
 log = logging.getLogger(__name__)
+
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[
+        # the scheduler's one job ``goriva`` runs the three products together (history, wob, snapshot)
+        Product("history", mode="periodic", every=DAY),
+        Product("wob", mode="periodic", every=DAY),
+        Product("snapshot", mode="periodic", every=DAY, job="goriva", args="history,wob,snapshot", title="Fuel prices",
+                timeout=dt.timedelta(minutes=360), chunked=False),
+    ],
+    default=("history", "wob"),
+    aliases=[Alias("--what", to="product"),
+             Alias("--start-year", to="start", year=True),       # history: first year to write (default 2019)
+             Alias("--loop-minutes", to="--repeat-minutes")],    # repeat the whole run every N minutes
+)
 
 
 def _unit(fuel: str) -> str:
@@ -94,6 +113,29 @@ def _unit(fuel: str) -> str:
 def _flag(values: pd.Series) -> pd.Series:
     ok = values.between(*PLAUSIBLE)
     return pd.Series(np.where(ok, None, "suspect"), index=values.index, dtype=object)
+
+
+TIMESTAMP_NOTE = f"local date; price in effect at 03:00 {timeutil.LOCAL}"
+_FIXED = ("series_id", "domain", "station_id", "station_name", "variable", "unit", "lat", "lon")
+
+
+def _number(x):
+    return None if x is None or pd.isna(x) else float(x)
+
+
+def _series_meta(rec: dict, **fixed) -> SeriesMeta:
+    """A record as the module always wrote it -> SeriesMeta: names that are fixed fields go there, every other
+    name (``freq`` in its old spelling too) is written as before. ``fixed``: what else the module knows."""
+    main = {k: rec[k] for k in _FIXED if k in rec}
+    for c in ("lat", "lon"):
+        if c in main:
+            main[c] = _number(main[c])
+    return SeriesMeta(**main, **fixed, extra={k: v for k, v in rec.items() if k not in main})
+
+
+def _daily(rec: dict) -> SeriesMeta:
+    """A daily series of the history: the label is the local date (D-004), the date comes from the data."""
+    return _series_meta(rec, period=period(rec["freq"]), time_label="local_day", time_source="feed")
 
 
 # --------------------------------------------------------------------------- #
@@ -167,7 +209,9 @@ def merge_legacy(events: pd.DataFrame, end_dates: pd.Series, legacy: pd.DataFram
     return out, end_dates, hist_start
 
 
-def run_history(sess, start_year: int):
+def run_history(sess, start_year: int) -> list[str]:
+    """Writes ``stations_daily_<year>`` for each year, ``national_daily`` and the metadata; returns the names written."""
+    written: list[str] = []
     today = pd.Timestamp(dt.date.today())
     stations = _hist_csv(sess, "stations.csv", 0.5)
     stations["pk"] = stations["pk"].astype(str)
@@ -184,7 +228,7 @@ def run_history(sess, start_year: int):
     log.info("history: %d change events, %d stations", len(events), events["station_pk"].nunique())
 
     last_seen = pd.to_datetime(stations.set_index("pk")["last_seen"], utc=True)
-    last_seen = last_seen.dt.tz_convert("Europe/Ljubljana").dt.tz_localize(None).dt.normalize()
+    last_seen = timeutil.utc_to_local(last_seen).dt.normalize()
     end_dates = last_seen.fillna(today)
 
     legacy = load_legacy()
@@ -217,14 +261,16 @@ def run_history(sess, start_year: int):
             "series_id": "goriva:" + part["station_pk"].astype(str) + ":" + part["fuel"],
             "timestamp": part["date"], "value": part["price"],
             "quality_flag": part["quality_flag"]})
-        save_frame(out, NAME, f"stations_daily_{y}")
+        if save_frame(out, NAME, f"stations_daily_{y}") is not None:
+            written.append(f"stations_daily_{y}")
     nat_long = pd.concat([
         pd.DataFrame({"series_id": "goriva:si:median:" + nat["fuel"], "timestamp": nat["date"],
                       "value": nat["median"]}),
         pd.DataFrame({"series_id": "goriva:si:n_stations:" + nat["fuel"], "timestamp": nat["date"],
                       "value": nat["count"]}),
     ])
-    save_frame(nat_long, NAME, "national_daily")
+    if save_frame(nat_long, NAME, "national_daily") is not None:
+        written.append("national_daily")
 
     meta = []
     st = stations.set_index("pk")
@@ -233,7 +279,7 @@ def run_history(sess, start_year: int):
     for (pk, fuel) in daily[["station_pk", "fuel"]].drop_duplicates().itertuples(index=False):
         s = st.loc[pk] if pk in st.index else None
         ls = leg_st.loc[pk] if s is None and pk in leg_st.index else None
-        meta.append({
+        meta.append(_daily({
             "series_id": f"goriva:{pk}:{fuel}", "domain": DOMAIN, "freq": "1D",
             "unit": _unit(fuel), "variable": f"price_{fuel}", "fuel": fuel,
             "fuel_name": fuels.get(fuel), "station_pk": int(pk) if str(pk).isdigit() else pk,
@@ -248,22 +294,25 @@ def run_history(sess, start_year: int):
                 "station_name": ls["place_name"], "address": ls["place_address"],
                 "zip_code": str(ls["address"]).split(" ")[0], "franchise": ls["franchise"],
                 "last_seen": str(gap[0].date())}),
-            "timestamp_note": "local date; price in effect at 03:00 Europe/Ljubljana",
+            "timestamp_note": TIMESTAMP_NOTE,
             "provenance": ("goriva.si: IJS crawl 2019-01-29..2020-09-16 (atena) + "
                            "github.com/stefanb/goriva-data (no licence file)" if pk in in_legacy else
                            "goriva.si via github.com/stefanb/goriva-data (no licence file)"),
-            "covariate_type": "past"})
+            "covariate_type": "past"}))
     for fuel in nat["fuel"].unique():
-        meta.append({"series_id": f"goriva:si:median:{fuel}", "domain": DOMAIN, "freq": "1D",
-                     "unit": _unit(fuel), "variable": f"price_{fuel}", "fuel": fuel,
-                     "fuel_name": fuels.get(fuel), "region": "SI", "aggregation": "median",
-                     "dataset": "national",
-                     "covariate_type": "past"})
-        meta.append({"series_id": f"goriva:si:n_stations:{fuel}", "domain": DOMAIN, "freq": "1D",
-                     "unit": "stations", "variable": f"n_stations_{fuel}", "fuel": fuel,
-                     "dataset": "national",
-                     "region": "SI", "covariate_type": "past"})
+        meta.append(_daily({
+            "series_id": f"goriva:si:median:{fuel}", "domain": DOMAIN, "freq": "1D",
+            "unit": _unit(fuel), "variable": f"price_{fuel}", "fuel": fuel,
+            "fuel_name": fuels.get(fuel), "region": "SI", "aggregation": "median",
+            "dataset": "national",
+            "covariate_type": "past"}))
+        meta.append(_daily({
+            "series_id": f"goriva:si:n_stations:{fuel}", "domain": DOMAIN, "freq": "1D",
+            "unit": "stations", "variable": f"n_stations_{fuel}", "fuel": fuel,
+            "dataset": "national",
+            "region": "SI", "covariate_type": "past"}))
     write_series_meta(NAME, meta)
+    return written
 
 
 # --------------------------------------------------------------------------- #
@@ -333,43 +382,49 @@ def parse_wob(xlsx: bytes | str) -> pd.DataFrame:
     return out.drop_duplicates(["series_id", "timestamp"])
 
 
-def run_wob(sess):
+def run_wob(sess) -> list[str]:
     path = cached_download(WOB_URL, "weekly_oil_bulletin_history.xlsx", sess, max_age_days=1)
     df = parse_wob(str(path))
-    save_frame(df, NAME, "wob_si_weekly")
+    written = ["wob_si_weekly"] if save_frame(df, NAME, "wob_si_weekly") is not None else []
     write_series_meta(NAME, [
-        {"series_id": sid, "domain": DOMAIN, "freq": "1W", "unit": "EUR/L",
-         "fuel": sid.split(":")[2], "variable": "price_" + sid.split(":")[3], "region": "SI",
-         "dataset": "wob",
-         "timestamp_note": "Monday of the reporting week",
-         "provenance": "European Commission, Weekly Oil Bulletin (price history file)",
-         "covariate_type": "past"}
+        SeriesMeta(sid, domain=DOMAIN, variable="price_" + sid.split(":")[3], unit="EUR/L", period=period("1W"),
+                   time_source="feed",
+                   extra={"freq": "1W", "fuel": sid.split(":")[2], "region": "SI", "dataset": "wob",
+                          "timestamp_note": "Monday of the reporting week",
+                          "provenance": "European Commission, Weekly Oil Bulletin (price history file)",
+                          "covariate_type": "past"})
         for sid in df["series_id"].unique()])
+    return written
 
 
 # --------------------------------------------------------------------------- #
-def add_arguments(p):
-    p.add_argument("--what", default="history,wob", help="comma list of history, snapshot, wob")
-    p.add_argument("--start-year", type=int, default=LEGACY_START_YEAR,
-                   help="history: first year to write (default 2019; 2019-20 needs `atena --what goriva`)")
-    p.add_argument("--loop-minutes", type=float, default=None,
-                   help="repeat the whole run every N minutes (e.g. 1440 = daily refresh)")
+def _start_year(opts: Options) -> int:
+    return opts.start.year if opts.start else LEGACY_START_YEAR
 
 
-def run(args):
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """What a run writes. Both products write their files again every time (the history is rebuilt from the
+    change events up to today), so all of it counts as open."""
+    if product == "wob":
+        return [Chunk("wob_si_weekly", open=True)]
+    # the 2019-20 crawl of ``atena --what goriva`` adds 2019 when it is on disk
+    legacy = (source_dir(NAME) / "files" / LEGACY_EVENTS).exists()
+    first = max(_start_year(opts), LEGACY_START_YEAR if legacy else HIST_START_YEAR)
+    return ([Chunk(f"stations_daily_{y}", dt.date(y, 1, 1), dt.date(y, 12, 31), True)
+             for y in range(first, opts.today.year + 1)] + [Chunk("national_daily", open=True)])
+
+
+def run(product: str, opts: Options) -> list[str] | None:
+    if product == "snapshot":
+        if not opts.dry_run:
+            run_snapshot(get_session())
+        return [] if opts.dry_run else None
+    # history and wob are rebuilt whole: the files go through the rule for open chunks (read again when older
+    # than REFRESH_OPEN; the job runs once a day), and one stale file means one rebuild of all
+    left = todo(NAME, plan(product, opts), force=opts.force, refresh_open_after=REFRESH_OPEN)
+    if opts.dry_run:
+        return [c.name for c in left]
+    if not left:
+        return []
     sess = get_session()
-    steps = {"history": lambda: run_history(sess, args.start_year),
-             "snapshot": lambda: run_snapshot(sess),
-             "wob": lambda: run_wob(sess)}
-    while True:
-        for what in args.what.split(","):
-            try:
-                steps[what.strip()]()
-            except Exception as e:  # keep looping
-                log.error("goriva %s failed: %s", what, e)
-                if not args.loop_minutes:
-                    raise
-        if not args.loop_minutes:
-            break
-        log.info("goriva: next run in %.0f min", args.loop_minutes)
-        time.sleep(args.loop_minutes * 60)
+    return run_history(sess, _start_year(opts)) if product == "history" else run_wob(sess)
