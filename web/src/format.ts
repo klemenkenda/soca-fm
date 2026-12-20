@@ -111,3 +111,8 @@ export function formatBytes(bytes: number, lang: string): string {
   if (bytes >= 1e9) return `${formatNumber(bytes / 1e9, lang, bytes >= 1e11 ? 0 : 1)} GB`;
   return `${formatNumber(bytes / 1e6, lang, 0)} MB`;
 }
+
+/** A count in few characters: 1.2 M, 34 k (1,2 mio, 34 tisoč in Slovenian). */
+export function formatCompact(value: number, lang: string): string {
+  return new Intl.NumberFormat(locale(lang), { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+}

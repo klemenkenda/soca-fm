@@ -31,6 +31,7 @@ from .data import DataQuery, DataSeries, LatestItem, LatestPage, QueryData, Seri
 from .events import Event, EventDetail, EventPage, EventType, EventTypeList
 from .ops import OpsIngest, OpsJobs, OpsLog, OpsMachines
 from .registry import (
+    Catalogue,
     Entity,
     EntityDetail,
     EntityPage,
@@ -49,6 +50,7 @@ from .registry import (
 __all__ = [
     "AuditEvent",
     "AuditPage",
+    "Catalogue",
     "Credit",
     "DataQuery",
     "DataSeries",

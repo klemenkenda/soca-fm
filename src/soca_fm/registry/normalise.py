@@ -459,11 +459,17 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
         a = tuple(sorted((k, v) for k, v in attrs.items() if v not in (None, "")))
         return Place(type_, scheme, str(code_), nm, kind, lat, lon, quality, elev, access, a), problem
 
-    if source in ("arso_hydro", "arso_live") and (source == "arso_hydro" or domain == "hydro") and code:
+    amp2020 = source == "atena" and dataset.startswith("arso_amp_2020")  # the crawl of ARSO's station pages (D-026)
+    if (source in ("arso_hydro", "arso_live") and (source == "arso_hydro" or domain == "hydro") and code) or amp2020:
         sea = "morje" in str(m.get("water_body") or "").lower()
         ground = m.get("kind") == "ground" or ":ground:" in key
         kind = "sea" if sea else "groundwater" if ground else "hydro"
-        return at("monitoring_station", "arso_hydro", code, kind=kind, water_body=m.get("water_body"))
+        if not amp2020:
+            return at("monitoring_station", "arso_hydro", code, kind=kind, water_body=m.get("water_body"))
+        if m.get("arso_sifra") not in (None, ""):
+            return at("monitoring_station", "arso_hydro", m["arso_sifra"], kind=kind, water_body=m.get("water_body"))
+        if code:  # four wells whose ARSO code is not known keep a code of the crawl
+            return at("monitoring_station", "atena_amp", code, kind=kind, water_body=m.get("water_body"))
     if source == "arso_live" and code:
         if domain == "aq":
             return at("monitoring_station", "arso_aq", code, kind="air_quality")

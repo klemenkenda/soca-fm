@@ -46,6 +46,10 @@ All third-party code is bundled (no CDN), so the site works in closed networks a
 
 *State, 2026-12-20 (D-047): the catalogue (8), the entity panel (7) and the operations page (10) are built on what the API serves today. Still open in them: threshold lines, alert state and forecast bands in the entity panel (the API has none yet: plans 11 and 13); the entity panel opens from the catalogue's search, not from a map; names of quantities come in English where the registry has no Slovenian name. The situation page (6) and the alerts page (9) wait for tiles and for plan 11. No old page is deleted yet (11).*
 
+*State, 2026-12-20, later at night (D-060): the whole application has a new look: light and analytical, a sidebar, the language and theme in the person's menu, fields coloured by family.*
+
+*State, 2026-12-20, night (D-058): the catalogue (8) is a graph from field to quantity to source to variable, with the matching series, the sources and a picture of each source's variables over time. People of IJS download Parquet of what they select.*
+
 *State, 2026-12-20, late (D-054): the operations page (10) became five pages: both machines with hardware and a day of use, the live services of both machines side by side, the processes, the jobs with their logs and downloads, the loader.*
 
 *State, later on 2026-12-20 (D-050): by the owner's instruction the application is served at `/` on ports 443 and 80 and the old pages are removed (11), before the map exists. Port 8443 was never taken into use.*

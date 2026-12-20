@@ -300,7 +300,8 @@ Once per installation:
 | Make an account for a named person | `python -m soca_fm.auth user add <login> --name "..." --org "..." [--role viewer]` |
 | Give that person the one-time link (7 days, shown once) | `python -m soca_fm.auth invite <login>`; send the link to the person directly |
 | See all accounts, how they log in, when they last did | `python -m soca_fm.auth user list` |
-| Change a role, the ceiling for things without a source, or switch an account off | `python -m soca_fm.auth user set <login> [--role R] [--data-class C] [--disable]` |
+| Change a role, the ceiling for things without a source, the institution, or switch an account off | `python -m soca_fm.auth user set <login> [--role R] [--data-class C] [--org "..."] [--disable]` |
+| Let a person download Parquet in the catalogue | their institution is `IJS` (`--org IJS` when made, or `user set <login> --org IJS`); admins may always (D-058) |
 | Let a person or an institution see a source that is not public | `python -m soca_fm.auth grant <source> (--user <login> \| --org "...") [--internal]` |
 | Take that back | `python -m soca_fm.auth revoke <source> (--user <login> \| --org "...")` |
 | A lost phone: let the person set the second factor up again | `python -m soca_fm.auth user set <login> --reset-second-factor` |
@@ -362,10 +363,16 @@ The rules are the file `src/soca_fm/rules/rules.csv`; the table `rule` is its co
 | See what a pass over everything would open, **without keeping anything** | `python -m soca_fm.rules check` (`--now 2026-12-16T12:00` judges as of that time; `--examples 20` prints more) |
 | Run the rules of the file over a stretch of the past, **without touching the real tables** | `python -m soca_fm.rules replay --start 2026-12-11 --end 2026-12-20 --out report.md` (`--rules a,b`, `--step 3h`, `--daily-means` for years with daily river values only) |
 | See the open alerts per rule | `python -m soca_fm.rules status` |
+| Add a recipient of notifications | `python -m soca_fm.rules subscribe --to ADDRESS --team` (`--classes hazard,system`, `--min-level alarm`, `--quantities pm10,dose_rate`, `--lang en`, `--quiet 22:00-07:00`; `--channel webhook --to URL` prints the secret its messages are signed with, once) |
+| List them, switch one off | `python -m soca_fm.rules subscriptions`, `python -m soca_fm.rules unsubscribe ID` |
+| Say that somebody has seen an alert (its daily reminders stop; it stays open) | `python -m soca_fm.rules ack ID --by NAME --note TEXT` |
 
 - **First deployment:** `python -m soca_fm.rules sync` once, before or after the supervisor has started the job; without rules in the table a pass does nothing. No migration is needed (the tables are of plan 04).
 - **Changing `rules.csv`:** replay the change first, read the report, then deploy and `rules sync`. Alerts that are open under a changed rule go on under the new numbers.
 - `check` and `replay` read the file, not the table. Both work from a separate worktree (§3.7) with `SOCA_FM_DATABASE_URL` in the environment. A replay takes about a second per pass; a step of 3 hours loses no value for rules on readings (they look 6 hours back).
+- **Notifications** (the job `notify`): the engine queues a job for every alert that opens, rises a level or ends; the worker sends it to the subscriptions that want it, one message per change and recipient, at most 10 an hour to one recipient and then one digest, a reminder once a day for an alarm nobody acknowledged. Quiet hours let only alarms through. Recipients' addresses live only in the table `subscription`, never in the repository.
+- **Hazard alerts go to subscriptions marked `--team` only**, until `SOCA_FM_RULES_OUTBOUND=1` is set in `configs\secrets.env` (PLAN.md O-5). System and data alerts go to whoever subscribed to them. The scheduler's own problems stand in the alert table as system alerts, but the worker does not mail them: the scheduler does that itself.
+- **Nothing is told while the job `rules` runs with `--quiet`** (as in `services.py` now): the worker then has nothing to send. To switch telling on, remove `--quiet` from the job `rules` in `services.py` and deploy.
 - The job reports a `heartbeat` after every pass; the scheduler warns when there was none for 10 minutes. With the database away the job waits and tries again; the first pass after that judges everything.
 
 ### 3.13 Web application (plan 15)
@@ -412,6 +419,18 @@ Outlines and official codes of municipalities, administrative units and settleme
 - Order at the first deployment: `alembic upgrade head` (revision 0012: the tables `river_edge` and `register_import`), the download, `infra rivers`. The command writes the entity type `watercourse` itself.
 - Run `infra rivers` again when the gauges' positions change in the registry (277 gauges carry only their settlement's position until ARSO's map service answers), and after a newer download.
 - `river_edge` takes about 290 MB in the database.
+
+**Road network** (D-059; **not deployed yet**): the public roads of the GURS cadastre of public infrastructure as a graph, and the bridges and tunnels on them.
+
+| To | Run |
+|---|---|
+| Download the cadastre's roads (100 MB, a minute) | `python -m soca_fm.ingest gurs_kgi` (by hand; GURS prepares the file about weekly, a version on disk is not fetched again) |
+| Write the network, the bridges and the tunnels | `python -m soca_fm.infra roads` (under a minute; the file the table holds is skipped) |
+| The shortest way between two points on the public roads | `python -m soca_fm.infra route 14.506 46.051 15.646 46.558` (longitude, latitude of each) |
+| See the numbers of the acceptance checks | `python -m soca_fm.infra check` |
+
+- Order at the first deployment: `alembic upgrade head` (revision 0014: the table `road_edge`), the download, `infra roads`.
+- Bridges and tunnels are entities; a later file that lacks one leaves its entity and counts it as `missing`.
 ### 3.15 Forecasts (plan 13)
 
 The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a file in `src/soca_fm/models/`. **Nothing of it is a service yet**, and migration 0013 (`forecast_score`) is applied with the pull request that makes it one (D-057).
@@ -517,6 +536,7 @@ Credentials are only in `configs/secrets.env` on sentinel, with the small subset
 | Setting | Meaning |
 |---|---|
 | `SOCA_FM_ALERT_TO` | Address for alerts; empty means no mail |
+| `SOCA_FM_RULES_OUTBOUND` | `1`: hazard alerts may go to subscriptions outside the team (plan 11). Empty: to the team only |
 | `SOCA_FM_SMTP` | Mail server, default `mail.ijs.si` |
 | `SOCA_FM_ROLE` | `sentinel` (default) or `atena` |
 | `SOCA_FM_DATA_DIR` | Data folder, default `data` in the repository |

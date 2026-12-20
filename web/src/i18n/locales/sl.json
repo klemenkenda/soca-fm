@@ -23,7 +23,9 @@
       "analyst": "analitik",
       "operator": "operater",
       "admin": "skrbnik"
-    }
+    },
+    "menu": "Meni za {{login}}",
+    "settings": "Jezik in tema"
   },
   "secondFactor": {
     "notice": "Vloga {{role}} zahteva drugi faktor. Dokler ne vpišete kode, delate kot analitik.",
@@ -74,14 +76,43 @@
   },
   "catalogue": {
     "title": "Katalog",
-    "lead": "Viri podatkov z licencami ter iskanje po postajah in časovnih vrstah.",
-    "search": "Išči",
-    "searchLabel": "Iskanje po postajah in časovnih vrstah",
-    "searchHint": "Ime postaje ali del ključa časovne vrste",
+    "lead": "Vse, kar hrani dvojček, od področja prek veličine in vira do spremenljivk. Klik izbor zoži, ponoven klik ga sprosti.",
+    "searchLabel": "Iskanje po vseh podatkih",
+    "searchHint": "Postaja, kraj, veličina, spremenljivka ali ključ",
     "tooShort": "Vpišite vsaj dve črki.",
     "places": "Postaje in drugi kraji",
-    "seriesByKey": "Časovne vrste po ključu",
-    "sources": "Viri"
+    "choices": "Izbire",
+    "remove": "Odstrani izbiro",
+    "clear": "Počisti vse",
+    "dim": {
+      "domain": "Področje",
+      "quantity": "Veličina",
+      "source": "Vir",
+      "variable": "Spremenljivka"
+    },
+    "tile": {
+      "series": "Časovne vrste",
+      "values": "Meritve",
+      "quantities": "Veličine",
+      "sources": "Viri"
+    },
+    "nodeTitle_one": "{{label}}: {{n}} časovna vrsta",
+    "nodeTitle_two": "{{label}}: {{n}} časovni vrsti",
+    "nodeTitle_few": "{{label}}: {{n}} časovne vrste",
+    "nodeTitle_other": "{{label}}: {{n}} časovnih vrst",
+    "moreNodes_one": "in še {{n}}: zožite z iskanjem",
+    "moreNodes_two": "in še {{n}}: zožite z iskanjem",
+    "moreNodes_few": "in še {{n}}: zožite z iskanjem",
+    "moreNodes_other": "in še {{n}}: zožite z iskanjem",
+    "flowHint": "Izberite področje, veličino ali vir, da zožite katalog.",
+    "noQuantity": "nerazvrščeno",
+    "noVariable": "brez imena",
+    "matching": "Ustrezne časovne vrste",
+    "download": "Prenesi Parquet",
+    "downloadSize": "{{series}} časovnih vrst, {{values}} vrednosti",
+    "toSource": "O viru {{source}}: licenca, spremenljivke, obdobje",
+    "sources": "Vsi viri",
+    "legend": "Področja po barvah"
   },
   "source": {
     "title": "Vir",
@@ -95,7 +126,13 @@
     "attribution": "Navedba vira",
     "access": "Dostop",
     "origin": "Izvor",
-    "itsSeries": "Časovne vrste tega vira"
+    "itsSeries": "Časovne vrste tega vira",
+    "variables": "Spremenljivke skozi čas",
+    "coverageSummary_one": "Ena spremenljivka, od {{from}} do {{to}}",
+    "coverageSummary_two": "Dve spremenljivki, od {{from}} do {{to}}",
+    "coverageSummary_few": "{{count}} spremenljivke, od {{from}} do {{to}}",
+    "coverageSummary_other": "{{count}} spremenljivk, od {{from}} do {{to}}",
+    "coverageRow": "{{name}}: {{from}} – {{to}}, {{series}} časovnih vrst, {{values}} vrednosti"
   },
   "access": {
     "public": "javno",
@@ -212,7 +249,17 @@
     "seismic": "potresi",
     "aq": "kakovost zraka",
     "satellite": "sateliti",
-    "marine": "morje"
+    "marine": "morje",
+    "nwp": "vremenske napovedi",
+    "socio": "družba in statistika",
+    "mixed": "mešano",
+    "geo": "geopodatki",
+    "earth_observation": "opazovanje Zemlje",
+    "calendar": "koledar",
+    "environment": "okolje",
+    "mobility": "mobilnost",
+    "safety": "varnost",
+    "climate": "podnebje"
   },
   "ops": {
     "title": "Obratovanje",
@@ -368,5 +415,15 @@
       "command": "Ukaz",
       "name": "Program"
     }
+  },
+  "field": {
+    "water": "Voda",
+    "weather": "Vreme",
+    "air": "Zrak",
+    "energy": "Energija",
+    "mobility": "Promet in varnost",
+    "earth": "Opazovanje Zemlje",
+    "society": "Družba",
+    "other": "Drugo"
   }
 }

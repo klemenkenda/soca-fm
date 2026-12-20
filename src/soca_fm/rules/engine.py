@@ -33,6 +33,7 @@ from psycopg.rows import dict_row
 
 from soca_fm.config import get_settings
 from soca_fm.ingest import common as ingest
+from soca_fm.jobs import common as scheduler
 from soca_fm.store import flags
 
 from . import alerts, evaluate, table
@@ -180,6 +181,8 @@ def run_pass(
     stats.n["series_changed"] = len(cat) if changed is None else len(changed)
     open_ = alerts.open_alerts(conn, rules)  # read once: ``alerts.apply`` reads again under its lock
 
+    if history is None:
+        _scheduler(conn, [r for r in rules if r.kind == "scheduler"], open_, now, stats)
     for rule in rules:
         if rule.kind == "range" and history is None:
             _range(conn, rule, now, stats, notify)
@@ -227,11 +230,30 @@ def _thresholds(
     by_id = {r.rule_id: r for r in family if r.rule_id is not None}
     named = {i for i, s in cat.items() if any(evaluate.applies(r, s) and evaluate.may_alert(r, s) for r in family)}
     todo = _todo(set(by_id), open_, named, changed) | (named & set(suspect))
+    # a rule that needs several series above together judges all of them when one changed
+    crowd = {r.code: {i for i in named if evaluate.applies(r, cat[i]) and evaluate.may_alert(r, cat[i])}
+             for r in family if r.together > 1}  # fmt: skip
+    for ids in crowd.values():
+        if todo & ids:
+            todo |= ids
     if not todo:
         return
     back = max(evaluate.window(r) for r in family) + _label_lag(cat, todo)
     frames = values(conn, sorted(todo), back, now, ahead)
     stats.n["series_judged"] += len(todo)
+    judged: dict[tuple[str, int], Samples | None] = {}
+    for rule in family:
+        meters = crowd.get(rule.code)
+        if not meters or not todo & meters:
+            continue
+        each = {
+            sid: s
+            for sid in sorted(meters - set(suspect))
+            if (s := evaluate.threshold(frames.get(sid, _empty()), rule, cat[sid], now, ahead)) is not None
+        }
+        near = max(pd.Timedelta(rule.hold or 0), evaluate.HOUR)
+        for sid, s in evaluate.together(each, rule.together, near).items():
+            judged[(rule.code, sid)] = s
     for sid in sorted(todo):
         series = cat.get(sid)
         if series is None:  # an open alert on a series that left the registry: nothing to judge it by
@@ -246,7 +268,10 @@ def _thresholds(
                 continue
             s = None
             if doubt is None and rule in rules_here:
-                s = evaluate.threshold(frames.get(sid, _empty()), rule, series, now, ahead)
+                if (rule.code, sid) in judged:
+                    s = judged[(rule.code, sid)]
+                else:
+                    s = evaluate.threshold(frames.get(sid, _empty()), rule, series, now, ahead)
             if s is None:  # suspect values, or the rule holds no more: nothing fresh to judge by
                 s = Samples(fresh_for=pd.Timedelta(rule.max_age or 0))
                 if doubt is not None and row is not None:
@@ -414,6 +439,52 @@ def _stale(conn: Conn, rule: Rule, now: pd.Timestamp, stats: Stats, notify: bool
             title = f"{r['place'] or r['key']}: {r['quantity_name'] or 'series'}: {rule.label_en}"
             who = Subject(subject, title, f"Newest value: {ts:%Y-%m-%d %H:%M} UTC.", r["series_id"], r["entity_id"])
             stats.add(rule, alerts.apply(conn, rule, who, s, now, None, notify))
+
+
+def _scheduler(
+    conn: Conn,
+    rules: list[Rule],
+    open_: dict[tuple[int, str], dict[str, Any]],
+    now: pd.Timestamp,
+    stats: Stats,
+) -> None:
+    """The problems the scheduler lists in its state file, as system alerts (step 4 of plan 11).
+
+    The scheduler finds them without the database and mails them itself; here they are only copied,
+    so that they stand beside the other alerts, and nobody is told of them a second time. A state file that is missing or old says nothing:
+    what is open stays open (the scheduler is down, and that is not for this table to say).
+    """
+    if not rules:
+        return
+    state = scheduler.read_json(scheduler.STATE, None)
+    wall = pd.Timestamp.now(tz="UTC")
+    limit = min(pd.Timedelta(r.max_age) for r in rules if r.max_age is not None)
+    if not isinstance(state, dict) or wall - pd.Timestamp(state.get("at", 0), unit="s", tz="UTC") > limit:
+        stats.n["scheduler_silent"] += 1
+        return
+    by_level = {r.level: r for r in rules}
+    found: dict[tuple[int, str], tuple[Rule, dict[str, Any]]] = {}
+    for key, p in ((state.get("alerts") or {}).get("open") or {}).items():
+        rule = by_level.get("alarm" if p.get("level") == "critical" else "warning")
+        if rule is not None:
+            found[(rule.rule_id or 0, f"scheduler:{key}")] = (rule, p)
+    for (rule_id, subject), (rule, p) in found.items():
+        if (rule_id, subject) in open_:
+            continue
+        since = min(pd.Timestamp(p.get("since") or wall.timestamp(), unit="s", tz="UTC"), now)
+        s = Samples()
+        s.add(since, 1.0, True, False, {"job": p.get("job"), "host": state.get("host")})
+        s.add(now, 1.0, True, False)
+        who = Subject(subject, str(p.get("title") or subject)[:300], str(p.get("text") or "")[:2000])
+        stats.add(rule, alerts.apply(conn, rule, who, s, now, None, False))
+    mine = {r.rule_id for r in rules}
+    for (rule_id, subject), row in open_.items():
+        if (
+            rule_id in mine
+            and (rule_id, subject) not in found
+            and alerts.close(conn, row["alert_id"], now, "solved", False)
+        ):
+            stats.n["closed"] += 1
 
 
 # ------------------------------------------------------------------ the service

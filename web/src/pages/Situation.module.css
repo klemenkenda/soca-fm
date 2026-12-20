@@ -1,9 +1,5 @@
-.strip {
-  padding: 18px 20px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-.stripTitle { margin: 0 0 14px; font-size: 14px; font-weight: 600; color: var(--muted); }
-.cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px 32px; align-items: start; }
-.note { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 14px; }
+.strip { padding: 26px 28px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.stripTitle { margin: 0 0 22px; font-size: 15px; font-weight: 650; }
+.cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 28px 40px; align-items: start; }
+.cells > * + * { padding-left: 0; }
+.note { grid-column: 1 / -1; margin: 0; padding-top: 18px; color: var(--muted); font-size: 13.5px; border-top: 1px solid var(--line); }

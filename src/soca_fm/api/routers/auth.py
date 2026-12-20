@@ -440,6 +440,7 @@ def me(access: Caller) -> Response:
             "via": access.via,
             "scopes": sorted(access.scopes),
             "sees_everything": access.everything,
+            "may_download": access.may_download,
             "pending_role": access.pending_role,
         }
     )

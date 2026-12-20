@@ -25,8 +25,9 @@ REMIND_S = 86400
 log = logging.getLogger("soca_fm.jobs.alerts")
 
 
-def send(subject: str, body: str) -> bool:
-    to = C.setting("SOCA_FM_ALERT_TO")
+def send(subject: str, body: str, to: str | None = None) -> bool:
+    """One mail, to ``to`` or else to SOCA_FM_ALERT_TO. False: no address, nothing sent."""
+    to = to or C.setting("SOCA_FM_ALERT_TO")
     if not to:
         return False
     host = socket.getfqdn()

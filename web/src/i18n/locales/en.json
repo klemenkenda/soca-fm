@@ -23,7 +23,9 @@
       "analyst": "analyst",
       "operator": "operator",
       "admin": "admin"
-    }
+    },
+    "menu": "Menu of {{login}}",
+    "settings": "Language and theme"
   },
   "secondFactor": {
     "notice": "The role {{role}} needs a second factor. Until you enter the code you work as an analyst.",
@@ -74,14 +76,39 @@
   },
   "catalogue": {
     "title": "Catalogue",
-    "lead": "The sources of the data, with their licences, and a search over stations and series.",
-    "search": "Search",
-    "searchLabel": "Search stations and series",
-    "searchHint": "A station's name, or part of a series key",
+    "lead": "Everything the twin holds, followed from a field through a quantity and a source to the variables. Click to narrow down, click again to let go.",
+    "searchLabel": "Search all data",
+    "searchHint": "Station, place, quantity, variable or key",
     "tooShort": "Type at least two letters.",
     "places": "Stations and other places",
-    "seriesByKey": "Series by key",
-    "sources": "Sources"
+    "choices": "Choices made",
+    "remove": "Remove this choice",
+    "clear": "Clear all",
+    "dim": {
+      "domain": "Field",
+      "quantity": "Quantity",
+      "source": "Source",
+      "variable": "Variable"
+    },
+    "tile": {
+      "series": "Series",
+      "values": "Measurements",
+      "quantities": "Quantities",
+      "sources": "Sources"
+    },
+    "nodeTitle_one": "{{label}}: {{n}} series",
+    "nodeTitle_other": "{{label}}: {{n}} series",
+    "moreNodes_one": "and {{n}} more: search to narrow down",
+    "moreNodes_other": "and {{n}} more: search to narrow down",
+    "flowHint": "Choose a field, a quantity or a source to narrow the catalogue.",
+    "noQuantity": "not classified",
+    "noVariable": "without a name",
+    "matching": "Matching series",
+    "download": "Download Parquet",
+    "downloadSize": "{{series}} series, {{values}} values",
+    "toSource": "About the source {{source}}: licence, variables, coverage",
+    "sources": "All sources",
+    "legend": "Fields by colour"
   },
   "source": {
     "title": "Source",
@@ -95,7 +122,11 @@
     "attribution": "To be credited as",
     "access": "Access",
     "origin": "Where it is from",
-    "itsSeries": "Series of this source"
+    "itsSeries": "Series of this source",
+    "variables": "Variables over time",
+    "coverageSummary_one": "One variable, from {{from}} to {{to}}",
+    "coverageSummary_other": "{{count}} variables, from {{from}} to {{to}}",
+    "coverageRow": "{{name}}: {{from}} – {{to}}, {{series}} series, {{values}} values"
   },
   "access": {
     "public": "public",
@@ -210,7 +241,17 @@
     "seismic": "earthquakes",
     "aq": "air quality",
     "satellite": "satellite",
-    "marine": "sea"
+    "marine": "sea",
+    "nwp": "weather forecasts",
+    "socio": "society and statistics",
+    "mixed": "mixed",
+    "geo": "geodata",
+    "earth_observation": "earth observation",
+    "calendar": "calendar",
+    "environment": "environment",
+    "mobility": "mobility",
+    "safety": "safety",
+    "climate": "climate"
   },
   "ops": {
     "title": "Operations",
@@ -358,5 +399,15 @@
       "command": "Command",
       "name": "Program"
     }
+  },
+  "field": {
+    "water": "Water",
+    "weather": "Weather",
+    "air": "Air",
+    "energy": "Energy",
+    "mobility": "Mobility and safety",
+    "earth": "Earth observation",
+    "society": "Society",
+    "other": "Other"
   }
 }

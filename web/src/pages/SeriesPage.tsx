@@ -2,7 +2,8 @@
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 
-import { useQuantities, useSeries } from '../api/queries';
+import { downloadUrl, useMe, useQuantities, useSeries } from '../api/queries';
+import flow from '../components/catalogue/catalogue.module.css';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
 import { Value } from '../components/Value';
@@ -15,6 +16,7 @@ export function SeriesPage() {
   const id = Number(useParams().id);
   const series = useSeries(id);
   const quantities = useQuantities(lang);
+  const me = useMe();
 
   return (
     <>
@@ -38,6 +40,11 @@ export function SeriesPage() {
                     timeLabel={data.time_label}
                     maxDigits={3}
                   />
+                  {me.data?.may_download && (
+                    <a className={flow.download} href={downloadUrl({ series: [data.series_id] })} download>
+                      {t('catalogue.download')}
+                    </a>
+                  )}
                 </div>
                 <SeriesChart series={data} label={name} />
               </div>
@@ -60,12 +67,16 @@ export function SeriesPage() {
                   )}
                   <dt>{t('series.kind')}</dt>
                   <dd>
-                    {t(`kind.${data.kind}`, { defaultValue: plainCode(data.kind) })}
+                    {t(`kind.${data.kind}`, {
+                      defaultValue: plainCode(data.kind),
+                    })}
                     {data.official && `, ${t('series.official')}`}
                   </dd>
                   <dt>{t('series.statistic')}</dt>
                   <dd>
-                    {t(`statistic.${data.statistic}`, { defaultValue: plainCode(data.statistic) })}
+                    {t(`statistic.${data.statistic}`, {
+                      defaultValue: plainCode(data.statistic),
+                    })}
                     {data.period_s ? `, ${formatPeriod(data.period_s)}` : ''}
                   </dd>
                   <dt>{t('series.stamp')}</dt>

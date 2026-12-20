@@ -307,6 +307,42 @@ def test_places_use_the_providers_scheme_not_the_source(by_key):
     assert by_key["published:gw_ljubljana:ljbarje:g_12:gw_level_m_asl"].place.kind == "groundwater"
 
 
+def test_the_2020_crawl_of_arso_pages_belongs_to_the_arso_gauges():
+    """D-026: the crawl stays a source of its own, yet its gauges and wells are ARSO's, by ARSO's code."""
+    base = {"domain": "hydro", "dataset": "arso_amp_2020_surface", "station_name": "Bača pri Modreju"}
+    river = {
+        **base,
+        "series_id": "atena:arso_amp:surface:8500:discharge_m3s",
+        "station_id": "arso_amp-surface-8500",
+        "arso_sifra": "8500",
+        "water_body": "Bača",
+        "variable": "discharge_m3s",
+        "unit": "m3/s",
+        "kind": "surface water",
+    }
+    n = normalise.normalise("atena", river)
+    assert n.place.xref == ("arso_hydro", "8500") and n.place.kind == "hydro" and n.quantity_code == "discharge"
+    assert not n.needs_review, n.review
+    well = {
+        **base,
+        "dataset": "arso_amp_2020_ground",
+        "series_id": "atena:arso_amp:ground:01094:gw_level_rel_surface_cm",
+        "station_id": "arso_amp-ground-01094",
+        "arso_sifra": "01094",
+        "variable": "gw_level_rel_surface_cm",
+        "unit": "cm",
+        "kind": "ground water",
+    }
+    n = normalise.normalise("atena", well)
+    assert n.place.xref == ("arso_hydro", "01094") and n.place.kind == "groundwater"
+    assert n.quantity_code == "groundwater_level_rel_surface"
+    unknown = {**well, "series_id": "atena:arso_amp:ground:amp-x:water_temp_c", "arso_sifra": None}
+    unknown.update(station_id="arso_amp-ground-amp-x", variable="water_temp_c", unit="°C")
+    assert normalise.normalise("atena", unknown).place.xref == ("atena_amp", "arso_amp-ground-amp-x")
+    lamp = {"series_id": "atena:miren_lamp:1:power_measured_w", "dataset": "miren_lamps", "station_id": "miren_lamp-1"}
+    assert normalise.normalise("atena", {**lamp, "variable": "power_measured_w"}).place.xref == ("atena_lamp", "1")
+
+
 def test_series_met_in_data_without_metadata():
     n = normalise.from_key("ecmwf_opendata", "ecmwf:46.0_14.5:2t")
     assert (n.quantity_code, n.unit, n.kind, n.backend) == ("air_temperature", "K", "forecast", "forecast")

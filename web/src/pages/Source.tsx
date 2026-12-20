@@ -2,10 +2,13 @@
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 
-import { useSeriesList, useSource } from '../api/queries';
+import { downloadUrl, useCatalogue, useMe, useQuantities, useSeriesList, useSource } from '../api/queries';
+import { Coverage } from '../components/catalogue/Coverage';
+import { colourOf, familyOf } from '../components/catalogue/fields';
+import flow from '../components/catalogue/catalogue.module.css';
 import { SeriesTable } from '../components/SeriesTable';
 import { Answer } from '../components/states';
-import { formatDay, formatNumber, plainCode } from '../format';
+import { formatCompact, formatDay, formatNumber, plainCode } from '../format';
 import css from './page.module.css';
 
 const web = (url: string | null | undefined) => (url && /^https?:\/\//i.test(url) ? url : undefined);
@@ -16,6 +19,9 @@ export function Source() {
   const { name = '' } = useParams();
   const source = useSource(name);
   const series = useSeriesList({ source: name });
+  const catalogue = useCatalogue({ source: name });
+  const quantities = useQuantities(lang);
+  const me = useMe();
 
   return (
     <>
@@ -30,7 +36,11 @@ export function Source() {
               <dt>{t('source.publisher')}</dt>
               <dd>{data.publisher ?? t('state.noData')}</dd>
               <dt>{t('source.domain')}</dt>
-              <dd>{t(`domain.${data.domain}`, { defaultValue: plainCode(data.domain) })}</dd>
+              <dd>
+                {t(`domain.${data.domain}`, {
+                  defaultValue: plainCode(data.domain),
+                })}
+              </dd>
               <dt>{t('source.licence')}</dt>
               <dd>
                 {data.licence ?? t('source.noLicence')}
@@ -71,9 +81,41 @@ export function Source() {
               )}
             </dl>
             <section className={css.section}>
-              <h2>{t('source.itsSeries')}</h2>
-              <SeriesTable list={series} />
+              <h2>{t('source.variables')}</h2>
+              <Answer query={catalogue} isEmpty={(c) => !c.variables?.length}>
+                {(c) => (
+                  <div className={css.card}>
+                    <Coverage
+                      variables={c.variables ?? []}
+                      colour={colourOf(familyOf(data.domain))}
+                      more={(c.n_variables ?? 0) - (c.variables?.length ?? 0)}
+                      label={(v) =>
+                        v.variable !== '-'
+                          ? v.variable
+                          : v.quantity !== '-'
+                            ? (quantities.data?.get(v.quantity)?.name ?? plainCode(v.quantity))
+                            : t('catalogue.noVariable')
+                      }
+                    />
+                  </div>
+                )}
+              </Answer>
             </section>
+            <div className={flow.actions}>
+              <h2>{t('source.itsSeries')}</h2>
+              {me.data?.may_download && data.n_series > 0 && (
+                <a className={flow.download} href={downloadUrl({ source: name })} download>
+                  {t('catalogue.download')}{' '}
+                  <small>
+                    {t('catalogue.downloadSize', {
+                      series: formatNumber(data.n_series, lang),
+                      values: formatCompact(data.n_obs, lang),
+                    })}
+                  </small>
+                </a>
+              )}
+            </div>
+            <SeriesTable list={series} />
           </>
         )}
       </Answer>

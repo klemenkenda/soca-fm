@@ -1,12 +1,11 @@
 /* The operations pages: machines side by side, meters, day curves, the board of live services. */
-.tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: -4px 0 22px; padding: 4px; width: fit-content; max-width: 100%;
-  background: var(--chip); border: 1px solid var(--line); border-radius: 10px; }
-.tabs a { padding: 6px 12px; font-size: 14px; color: var(--muted); border-radius: 7px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 4px 0 32px; border-bottom: 1px solid var(--line); }
+.tabs a { margin-bottom: -1px; padding: 10px 2px 12px; font-size: 14px; font-weight: 500; color: var(--muted); border-bottom: 2px solid transparent; }
 .tabs a:hover { color: var(--fg); text-decoration: none; }
-.tabs a[aria-current='page'] { color: var(--fg); background: var(--panel-solid); box-shadow: 0 0 0 1px var(--line-strong); }
+.tabs a[aria-current='page'] { color: var(--fg); border-bottom-color: var(--accent); }
 
-.machines { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 16px; }
-.machine { display: grid; gap: 18px; align-content: start; padding: 18px 20px; background: var(--panel);
+.machines { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 20px; }
+.machine { display: grid; gap: 22px; align-content: start; padding: 24px 26px; background: var(--panel);
   border: 1px solid var(--line); border-radius: var(--radius); }
 .machineHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; }
 .machineHead h2 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -0.01em; }

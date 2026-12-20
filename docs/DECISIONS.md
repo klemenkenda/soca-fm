@@ -927,3 +927,62 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 3. The ECMWF runs were loaded the same night, after this part was written. Covariates, the nearest-point selection and the leak test with the `oracle` label are therefore the next step, no longer blocked.
 4. Whether the forecasts run straight from the scheduler (a job every few minutes that issues what is due) or through the `job` queue as PLAN.md §3.2 says. The first is less machinery while a cycle takes seconds on the CPU; the queue earns its place when the GPU is shared. **Decided by the owner, 2026-12-20: through the `job` queue**, as PLAN.md §3.2 has it. The scheduler puts a job in for every group that is due, a worker takes it; `forecast run --due` stays as the way to do the same by hand.
 
+## D-058: The catalogue as a graph, and Parquet downloads for people of IJS (2026-12-20)
+
+**Context.** The owner asked for the catalogue to work as the old one did: from a theme to a source with pictures on the way. They also asked that IJS users may download the data as Parquet, with a group made if needed. The old catalogue read files on disk and went with the old site (D-050).
+
+**Decision.**
+
+- **`GET /api/v1/catalogue`** counts the series the caller sees by domain, quantity and source: a few hundred rows, made in well under a second from the registry. With `source`, it also lists that source's variables with their series, values and time span, at most 200. `q` searches the key, the provider's variable, the quantity's names and the place's name. `/series` accepts the same search and the filters `domain` and `variable`.
+- **The page:** a graph of columns (field → quantity → source → variable) with bands for the paths the series take, counts on every node, and the choices in the address. Below it are the matching series, and while nothing is chosen, all sources with licence and coverage. A source's page shows its variables over time.
+- **Who may download:** a person whose account has the institution `IJS` (or `JSI`), and every admin. No new group: the institution is already on every account, and grants by institution already exist (D-033). The list is `DOWNLOAD_ORGS` in `auth/access.py`. `/auth/me` says `may_download`.
+- **`GET /api/v1/download`** writes the selected series (by the same filters, or by ids) as one Parquet file: `series_id`, `key`, `ts` (UTC), `value`, zstd. Flagged values are left out. The file's metadata holds the units and the attribution. It is limited to 5,000 series and 100 million values (by the registry's counts). It reads 200 series at a time into a spooled file. Only what the caller sees is in it. `pyarrow` becomes a dependency of the base install.
+
+**Consequences.** A large download holds one API worker while it is written. The limits keep that to minutes; a queue of exports is for later, if people need more. The value profiles of the old catalogue (histograms per source) are not back yet. They stay with plan 16.
+
+## D-059: The road network from the cadastre of public infrastructure, fetched through JGP (2026-12-20)
+
+**Context.** Plan 12 step 5 named the NAP segment geometry (`road_net.py`), DRSI road sections and OpenStreetMap. `road_net.py` went with the old pages; the 105 thousand FCD segments in the registry have no geometry. DRSI's digital axis of state roads is on OPSI as "not publicly accessible, reuse for research only". OpenStreetMap is share-alike. GURS's cadastre of public infrastructure (ZK GJI, CC BY 4.0) holds every public road as lines reported by its managers, with the road's category and section, and the structures on them. Its WFS refuses whole-country requests and points to GURS's download application JGP, where the file of the whole country is prepared about weekly (100 MB).
+
+**Decision.**
+
+- **Source: the cadastre's roads, through JGP**, connector `gurs_kgi`. The application's own interface is used the way the application uses it (`result` names the prepared file and its date, `file` gives a short-lived address). A file is kept under the date in its name, so a newer one never overwrites an older one. Fetched by hand.
+- **Road axes are rows of `road_edge`** (migration 0014), with the node at each end; two lines share a node when their ends are equal to the centimetre, as for the rivers (D-055). Not directed: the cadastre does not say what is one-way, and motorways are drawn per carriageway. All axes are kept, forest roads and paths too; `public_road` marks the categorised public roads (classes 1 to 13), and the graph's checks are on those.
+- **Bridges and tunnels are entities** (types `bridge`, `tunnel`, code `gurs_gji:<EID>`), from the structures of the same file: bridge, overpass, viaduct, road on piers, footbridge; tunnel, gallery, cut-and-cover. Underpasses and railways over a road are not entities of the road. This is register B9, without deriving anything.
+- **No travel times yet.** A free-flow time would be a speed assumed per class; the live FCD travel times come when the FCD segments get a geometry. The graph answers distances, reachability and single points of access.
+- **No routing extension in the database.** A shortest path is a Dijkstra in Python over the 135 thousand public edges (0.3 s); pgRouting can come when the scenario worker needs many paths.
+- **The reference of the check** is the car route between Prešernov trg in Ljubljana and Glavni trg in Maribor on the OSRM demo server (OpenStreetMap), 125.7 km, asked once on 2026-12-20 and written into the code; the check does not ask it again.
+
+**Consequences.** On the file of 2026-12-19: 155,691 road axes (62,590 km), of them 135,333 public (39,997 km); the largest connected part holds 98.41 % of the public length (957 parts; most others are short pieces whose ends miss by under a metre: at 0.5 m it would be 99.1 %, but no tolerance is added); Ljubljana to Maribor is 124.7 km, 0.8 % under the reference; 7,290 bridges and 129 tunnels. Some names in the cadastre were read once in the wrong code page by a manager; the importer turns them back.
+
+## D-060: The application's look: light and analytical, one accent, fields by colour (2026-12-20)
+
+**Context.** The owner asked for the application to look like a professional, serious tool, with as little on screen as possible (the language switch, for one), more room, and colour in the catalogue. They chose a light analytical look over a dark control room.
+
+**Decision.**
+
+- **Light first.** A cool grey canvas, white surfaces with hairline borders and no glass or gradients, deep navy text. The dark theme stays as a choice, stepped from the same system. Without a stored choice the system's preference decides.
+- **One accent, the Soča's teal** (`#007c78`), for links, the current page, focus and primary actions only. Status colours are fixed and always carry a word beside them.
+- **Public Sans** (a typeface made for public-sector software) with tabular figures, in place of Inter. Sentence case throughout.
+- **The frame:** a sidebar with the mark, icon and name per page, and the person at its foot. Language, theme and logging out are in the person's menu (for nobody: beside "Log in"). Without a stored choice, the language follows the browser: English for English browsers, else Slovenian. The header bar is gone except on narrow screens.
+- **Fields by colour:** the catalogue's fields fall into seven families (water, weather, air, energy, mobility and safety, earth observation, society), each with a fixed slot of the validated categorical palette (dataviz reference). The graph's nodes and bands, the sources table and a source's coverage chart wear them. A legend names them, and every coloured mark also says its name, so colour is never the only cue.
+- **Room:** larger margins and gaps, taller table rows and controls; the tokens keep their names so every page follows.
+
+**Consequences.** The palette lives in `web/src/tokens.css`; a page that needs a colour takes a token, never a literal. A new domain belongs in a family in `components/catalogue/fields.ts`; otherwise it shows as "other".
+
+## D-061: Notifications of alerts; the radiation rules judged as the network judges itself (2026-12-20)
+
+**Context.** Plan 11, part C and step 4. The replay of 2025 (D-056) showed that the radiation thresholds as ported from the old pages would have sent 117 alerts in a year, none of them a hazard: the yearly test of each probe with a source, one meter at a time for half an hour, and radon washed down by rain.
+
+**Decision.**
+
+- **Two conditions more for a threshold**, as columns of `rules.csv` and keys of `rule.params` (no migration): `hold`, how long a reading must stay above (a silence longer than that begins the count again), and `together`, how many series of the rule must be above at once (each within an hour). The dose-rate warning holds for an hour; the alarm needs three meters, as the network's own alarm does.
+- **The worker of the queue `notify` sends; subscriptions say to whom.** A subscription names classes (default hazard), a least level (default warning), optionally quantities, a language (default Slovenian) and quiet hours. Area filters wait for `located_in` (plan 12). A Slovenian message names the quantity in English where the registry has no Slovenian name yet.
+- **One message per change of an alert and recipient** (the unique index of `notification`); a job that is tried again sends only what failed. **At most 10 messages an hour to one recipient**, then one digest. **A reminder once a day** for an alarm that stays open and that nobody acknowledged; acknowledging stops it and leaves the alert open.
+- **Quiet hours let alarms through and drop the rest.** What falls into them is not sent later: the alert page has it, and a morning burst of stale warnings would teach people to ignore the mail.
+- **Hazard alerts go to subscriptions marked `team` only, until `SOCA_FM_RULES_OUTBOUND` is set** (PLAN.md O-5). Every hazard message says that the operation is a test.
+- **The scheduler's problems stand in the alert table as system alerts but are not notified**: the scheduler mails them itself, and must go on doing so when the database is away (step 4). A state file older than five minutes ends nothing: the scheduler is then down, and atena says so.
+- **A webhook's secret is kept in its subscription's filter** and printed once when the subscription is made; it signs the body (HMAC-SHA256, header `X-Soca-Signature`). SMS is an interface without a provider.
+- **The notifier runs as a job now; the engine stays `--quiet`.** Without jobs on the queue and without subscriptions the worker sends nothing. Telling begins when `--quiet` is taken from the job `rules` and somebody has subscribed: a decision of the team, not of a deployment.
+
+**Consequences.** The acknowledgement is a command now and becomes `POST /alerts/{id}/ack` with part E. Notifications outside the team need `SOCA_FM_RULES_OUTBOUND=1`, after the alerts have been watched by the team for a while.
