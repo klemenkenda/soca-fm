@@ -16,7 +16,7 @@ from soca_fm.models.base import SeriesInfo
 log = logging.getLogger(__name__)
 
 FILE = Path(__file__).with_name("targets.yaml")
-_SELECTOR_KEYS = {"source", "keys", "quantity", "statistic", "kind"}
+_SELECTOR_KEYS = {"source", "keys", "quantity", "statistic", "period", "kind"}
 
 
 @dataclasses.dataclass(frozen=True)
@@ -121,6 +121,7 @@ _SELECT = (
    AND (%(keys)s::text[] IS NULL OR r.key = ANY(%(keys)s))
    AND (%(quantity)s::text[] IS NULL OR q.code = ANY(%(quantity)s))
    AND (%(statistic)s::text[] IS NULL OR r.statistic = ANY(%(statistic)s))
+   AND (%(period)s::interval IS NULL OR r.period = %(period)s::interval)
  ORDER BY r.series_id
 """
 )
@@ -161,6 +162,7 @@ def resolve(group: Group, conn: psycopg.Connection[Any]) -> list[SeriesInfo]:
                 "keys": _list(sel.get("keys")) or None,
                 "quantity": _list(sel.get("quantity")) or None,
                 "statistic": _list(sel.get("statistic")) or None,
+                "period": pd.Timedelta(sel["period"]).to_pytimedelta() if sel.get("period") else None,
                 "kind": _list(sel.get("kind")) or ["measured"],
             }
             for row in cur.execute(_SELECT, params):
@@ -171,11 +173,12 @@ def resolve(group: Group, conn: psycopg.Connection[Any]) -> list[SeriesInfo]:
             for row in cur.execute(_HISTORY, params):
                 history.setdefault(row["target_id"], {}).setdefault(row["source"], []).append(_info(row))
     out = []
+    remarks: dict[str, list[str]] = {}
     for series_id, row in sorted(found.items()):
         info = _info(row)
         why = check(info, group.step)
         if why:
-            log.warning("group %s: %s is left out, %s", group.name, info.key, why)
+            remarks.setdefault(f"left out, {why}", []).append(info.key)
             continue
         older: list[SeriesInfo] = []
         for source in group.history:
@@ -184,9 +187,11 @@ def resolve(group: Group, conn: psycopg.Connection[Any]) -> list[SeriesInfo]:
             if len(candidates) > 1 and len(regular) == 1:
                 candidates = regular
             if len(candidates) > 1:  # which of them is the same thing? better none than a wrong one
-                log.warning("group %s: %s has %d history series in %s, none is used",
-                            group.name, info.key, len(candidates), source)  # fmt: skip
+                remarks.setdefault(f"several history series in {source}, none is used", []).append(info.key)
             elif candidates:
                 older.append(candidates[0])
         out.append(dataclasses.replace(info, history=tuple(older)))
+    for remark, keys in remarks.items():
+        log.warning("group %s: %d series %s (%s%s)", group.name, len(keys), remark, ", ".join(keys[:3]),
+                    ", ..." if len(keys) > 3 else "")  # fmt: skip
     return out

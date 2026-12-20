@@ -5,7 +5,7 @@
 # `min_context`, `max_stale`, `season`) count steps.
 #
 #   enabled      false: never run on a schedule; a back-test may still be made
-#   select       list of selectors, joined: source (one), and any of keys, quantity, statistic, kind
+#   select       list of selectors, joined: source (one), and any of keys, quantity, statistic, period, kind
 #   history      older sources of the same quantity at the same entity: they fill the context where
 #                the target itself has no value (the live feeds are young)
 #   min_context  a series with fewer known steps in its context is not forecast
@@ -92,6 +92,7 @@ groups:
       - source: arso_live
         quantity: [pm10, pm2_5, no2, o3]
         statistic: mean
+        period: 1h         # the daily means of the same stations are labelled by local day
     history: [eea_aq]
 
   sea:
