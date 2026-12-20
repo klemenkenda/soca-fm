@@ -6,19 +6,27 @@
                                              Sava flow, temperature and warming by the plant, weather at
                                              the plant and in Krško; updated hourly, with the page's own time
 
-  python -m soca_fm.ingest plants_live --repeat-minutes 15
-One file per page and UTC day. Values that did not change are stored too.
+  python -m soca_fm.ingest plants_live              one poll of both pages (the scheduler: every 15 min)
+  python -m soca_fm.ingest plants_live --pages nek
+
+A poller (``ingest/poller.py``): each poll is staged under ``_polls/<UTC day>/`` and the polls of a
+finished day are merged into one file per page and day, ``dem_<day>``, ``nek_<day>``. Values that
+did not change are stored too.
 """
 from __future__ import annotations
 
+import datetime as dt
 import html
 import logging
 import re
-import time
 
 import pandas as pd
 
-from .common import get_session, out_path, save_frame, write_series_meta
+from . import timeutil
+from .common import get_session
+from .contract import Alias, Connector, Options, Product
+from .meta import SeriesMeta
+from .poller import FeedSpec, Poller
 
 NAME = "plants_live"
 DOMAIN = "energy"
@@ -60,8 +68,8 @@ def _text(s: str) -> str:
 
 
 def _rec(sid, var, unit, station, name, lat, lon):
-    return {"series_id": sid, "domain": DOMAIN, "variable": var, "unit": unit, "station_id": station,
-            "station_name": name, "lat": lat, "lon": lon, "region": "SI", "covariate_type": "past"}
+    return SeriesMeta(sid, domain=DOMAIN, variable=var, unit=unit, station_id=station, station_name=name,
+                      lat=lat, lon=lon, extra={"region": "SI", "covariate_type": "past"})
 
 
 def parse_dem(page: str, now: pd.Timestamp):
@@ -83,8 +91,9 @@ def parse_nek(page: str, now: pd.Timestamp):
     m = re.search(r"Podatki osveženi.*?<b>\s*(\d+\.\s*\d+\.\s*\d{4}\s+\d+:\d+)", page, re.S)
     if not m:
         raise ValueError("nek: no update time on the page")
-    ts = (pd.to_datetime(m.group(1).replace(". ", "."), format="%d.%m.%Y %H:%M")
-          .tz_localize("Europe/Ljubljana", ambiguous=False, nonexistent="shift_forward").tz_convert("UTC"))
+    # the repeated autumn hour is read as winter time, as it always was here (D-029)
+    ts = timeutil.local_to_utc(pd.to_datetime(m.group(1).replace(". ", "."), format="%d.%m.%Y %H:%M"),
+                               ambiguous="second")
     rows, meta = [], []
 
     def add(place, var, unit, val):
@@ -114,38 +123,47 @@ def parse_nek(page: str, now: pd.Timestamp):
 PARSERS = {"dem": parse_dem, "nek": parse_nek}
 
 
-def _append(df: pd.DataFrame, what: str) -> None:
-    """Add rows to the file of their UTC day."""
-    for day, g in df.groupby(df["timestamp"].dt.strftime("%Y%m%d")):
-        path = out_path(NAME, f"{what}_{day}")
-        if path.exists():
-            old = pd.read_parquet(path) if path.suffix == ".parquet" else pd.read_csv(path, parse_dates=["timestamp"])
-            g = pd.concat([old, g], ignore_index=True).drop_duplicates(["series_id", "timestamp"], keep="last")
-        for attempt in range(5):   # Windows: the dashboard may hold the file open for a moment
-            try:
-                save_frame(g, NAME, f"{what}_{day}")
-                break
-            except PermissionError:
-                if attempt == 4:
-                    raise
-                time.sleep(2)
+EVERY = dt.timedelta(minutes=15)
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    # a short poll the scheduler starts, on both machines; neither page keeps history
+    products=[Product("pages", mode="periodic", every=EVERY, critical=True, job="plants_live",
+                      title="Drava hydropower plants and the Krško nuclear plant", timeout=dt.timedelta(minutes=10),
+                      hosts=("sentinel", "atena"), chunked=False,
+                      feeds={"dem": dt.timedelta(minutes=60), "nek": dt.timedelta(minutes=60)})],
+    aliases=[Alias("--pages", to="only")],
+)
 
 
-def add_arguments(p):
-    p.add_argument("--pages", default="dem,nek")
+class Plants(Poller):
+    source = NAME
+    feeds = {"dem": FeedSpec(every=EVERY, time="fetch"),      # the page gives no time
+             "nek": FeedSpec(every=EVERY)}                    # the page's own time, hourly
+
+    def __init__(self, session=None):
+        self.session = session
+
+    def fetch(self, feed: str) -> bytes:
+        self.session = self.session or get_session()
+        r = self.session.get(URLS[feed], timeout=40, headers={"User-Agent": "Mozilla/5.0"})
+        r.raise_for_status()
+        return r.content
+
+    def parse(self, feed: str, payload: bytes, fetched_at: pd.Timestamp):
+        rows, meta = PARSERS[feed](payload.decode("utf-8", "replace"), fetched_at)
+        if not rows:
+            raise ValueError("no values found, the page layout may have changed")
+        return pd.DataFrame(rows, columns=["series_id", "timestamp", "value"]), meta
 
 
-def run(args):
-    sess = get_session()
-    for what in args.pages.split(","):
-        try:
-            r = sess.get(URLS[what], timeout=40, headers={"User-Agent": "Mozilla/5.0"})
-            r.raise_for_status()
-            r.encoding = "utf-8"
-            rows, meta = PARSERS[what](r.text, pd.Timestamp.now("UTC").floor("s"))
-            if not rows:
-                raise ValueError("no values found, the page layout may have changed")
-            _append(pd.DataFrame(rows, columns=["series_id", "timestamp", "value"]), what)
-            write_series_meta(NAME, meta)
-        except Exception as e:   # one page failing must not stop the other
-            log.error("%s: %s", what, e)
+def run(product: str, opts: Options) -> list[str]:
+    pages = opts.items(list(URLS))
+    bad = [x for x in pages if x not in URLS]
+    if bad:
+        raise SystemExit(f"plants_live: unknown page {bad[0]!r} (known: {', '.join(URLS)})")
+    if opts.dry_run:
+        return []
+    stats = Plants().run(pages, once=True)        # one page failing does not stop the other
+    if stats and all(n < 0 for n in stats.values()):
+        raise RuntimeError(f"no page could be read: {', '.join(stats)}")
+    return [f"_polls/{k}" for k, n in stats.items() if n > 0]
