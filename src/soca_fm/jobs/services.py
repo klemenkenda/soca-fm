@@ -39,6 +39,8 @@ SYSTEM = [
     Service("dashboard", "soca_fm.dashboard --port 80", 1440, kind="loop", title="This web site", group="system"),
     Service("pull_backup", "soca_fm.jobs.pull_backup", 30, title="Fill gaps from the backup on atena", group="system",
             timeout=60, late=240),
+    Service("peer_status", "soca_fm.jobs.peer_status", 5, title="What atena runs and how it is (operators' page)",
+            group="system", timeout=10, late=60),
     Service("registry", "soca_fm.registry sync", 30, title="Registry of series and stations", group="system",
             timeout=30, late=240),
     # the loader (plan 06): raw tables into the database. It reports a "heartbeat" while the database answers
@@ -46,6 +48,9 @@ SYSTEM = [
             critical=True, group="system", feeds={"heartbeat": 10}),
     Service("loader_reconcile", "soca_fm.store.loader reconcile", 1440, title="Loader: files against the ledger, exact counts",
             group="system", timeout=600, late=2880),
+    # the rules (plan 11): alerts from the values the loader brought. --quiet until somebody reads the queue "notify"
+    Service("rules", "soca_fm.rules run --quiet", 1, kind="loop", title="Rules: alerts from new values",
+            group="system", feeds={"heartbeat": 10}),
     Service("lake", "soca_fm.store.lake build --if-needed", 360, title="Research corpora as sorted Parquet",
             group="system", timeout=720, late=2880),
     # the API (plan 08), on the loopback address; the web site passes /api/v1 on to it (SOCA_FM_API_UPSTREAM)

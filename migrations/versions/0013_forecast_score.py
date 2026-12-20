@@ -1,7 +1,6 @@
 """Scores of the stored forecasts against what happened (plan 13 step 13).
 
-Revision 0013, after 0011. (0012 is taken by a migration of plan 12 that was not merged when this
-was written: whichever of the two is merged second names the other as its ``down_revision``.)
+Revision 0013, after 0012.
 
 One row per model, series, day of issue and bucket of lead time. Every metric of a row is made
 from the ``n`` cells for which the reference model (seasonal naive) gave a forecast too;
@@ -14,7 +13,7 @@ from alembic import op
 from soca_fm.store import grants
 
 revision = "0013"
-down_revision = "0011"
+down_revision = "0012"
 branch_labels = None
 depends_on = None
 

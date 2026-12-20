@@ -20,6 +20,7 @@ TABLES = {
     "flag", "obs", "series_latest", "ingest_file",
     "model", "forecast_run", "forecast_value", "forecast_score",
     "event_type", "event",
+    "river_edge", "register_import",
     "rule", "alert", "notification", "subscription",
     "scenario", "scenario_run", "scenario_result", "job", "app_user", "api_token", "audit_log", "dashboard",
     "user_identity", "invitation", "user_session", "login_state", "source_grant",

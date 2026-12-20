@@ -345,6 +345,7 @@ def test_sources_with_their_visible_series(client):
     assert arso["n_series"] == 12 and arso["licence"] == "CC BY 4.0"
     # all there is, also beyond what this caller sees: numbers only
     assert body["total"]["sources"] >= 2 and body["total"]["series"] >= sum(s["n_series"] for s in body["items"])
+    assert body["total"]["observations"] >= sum(s["n_obs"] for s in body["items"]) >= 0
     assert arso["first_ts"] == DAY1 and arso["last_ts"] == "2026-01-02T23:59:00Z"
     one = ok(client.get(f"{V1}/sources/eea_aq"), models.SourceDetail)
     assert one["attribution"] == "European Environment Agency"
@@ -716,7 +717,7 @@ def operator(app, insider):
 
 def test_only_operators_reach_the_operators_endpoints(app, client, insider, scheduler):
     reader = TestClient(app, headers={"Authorization": "Bearer reader"})
-    for url in ("/ops/jobs", "/ops/jobs/nap/log", "/ops/ingest"):
+    for url in ("/ops/jobs", "/ops/jobs/nap/log", "/ops/ingest", "/ops/machines"):
         r = client.get(V1 + url)
         assert r.status_code == 401 and r.headers["content-type"] == "application/problem+json", url
         assert insider.get(V1 + url).status_code == 403, url  # may see the meters, may not operate
@@ -736,6 +737,19 @@ def test_the_scheduler_as_the_supervisor_wrote_it(operator, scheduler):
     gone = ok(operator.get(f"{V1}/ops/jobs"), models.OpsJobs)
     assert gone["age_s"] is None and gone["jobs"] is None
     assert gone["alerts"]["open"][0]["key"] == "supervisor"
+
+
+def test_the_machines_and_the_database(operator, scheduler, twin):
+    from soca_fm.jobs import machine
+
+    machine.Machine().update(time.time(), {"nap": {"pid": None}})
+    r = operator.get(f"{V1}/ops/machines")
+    body = ok(r, models.OpsMachines)
+    assert r.headers["cache-control"] == "no-store"
+    (here,) = body["machines"]
+    assert here["here"] and here["name"] == "testhost" and here["facts"]["cores"] >= 1
+    assert here["sample"]["disks"] and here["jobs"]["nap"]["state"] == "running" and len(here["history"]) == 1
+    assert body["database"]["size_bytes"] > 0 and body["database"]["connections"] >= 1 and body["database"]["version"]
 
 
 def test_the_end_of_a_jobs_log_without_credentials(operator, scheduler):

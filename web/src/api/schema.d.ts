@@ -631,6 +631,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ops/machines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The machines and what runs on them
+         * @description sentinel and atena: hardware, its use now and over the last day, the processes of the jobs and
+         *     those started by hand, the supervisor's record, and the database server. atena is asked over ssh
+         *     every 5 minutes; `answered` and `error` say how fresh that is.
+         */
+        get: operations["machines_api_v1_ops_machines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/quantities": {
         parameters: {
             query?: never;
@@ -942,6 +964,22 @@ export interface components {
              * @description The values; with a resolution the mean of each bucket.
              */
             value: (number | null)[];
+        };
+        /** Disk */
+        Disk: {
+            /**
+             * Data
+             * @description The disk of the data directory.
+             */
+            data: boolean;
+            /** Free */
+            free: number;
+            /** Mount */
+            mount: string;
+            /** Total */
+            total: number;
+            /** Used */
+            used: number;
         };
         /** Done */
         Done: {
@@ -1410,6 +1448,32 @@ export interface components {
              */
             valid_days: number;
         };
+        /** JobProcess */
+        JobProcess: {
+            /** Children */
+            children: number;
+            /**
+             * Cpu Pct
+             * @description Processor in percent of one core, with what the job started.
+             */
+            cpu_pct: number;
+            /**
+             * Job
+             * @description The job, or `supervisor`.
+             */
+            job: string;
+            /** Pid */
+            pid: number;
+            /**
+             * Rss
+             * @description Memory in bytes, with what the job started.
+             */
+            rss: number;
+            /** Started */
+            started: number;
+            /** Threads */
+            threads: number;
+        };
         /** Latest */
         Latest: {
             /** Prev Ts */
@@ -1491,6 +1555,60 @@ export interface components {
              * @description Open it in the same browser within ten minutes.
              */
             link: string;
+        };
+        /** MachineFacts */
+        MachineFacts: {
+            /** Boot */
+            boot?: number | null;
+            /** Cores */
+            cores?: number | null;
+            /** Cores Physical */
+            cores_physical?: number | null;
+            /** Host */
+            host: string;
+            /** Memory Bytes */
+            memory_bytes?: number | null;
+            /** Processor */
+            processor: string;
+            /** Python */
+            python: string;
+            /** System */
+            system: string;
+        };
+        /** MachineSample */
+        MachineSample: {
+            /** At */
+            at: number;
+            /** Cpu Pct */
+            cpu_pct?: number | null;
+            /** Disks */
+            disks: components["schemas"]["Disk"][];
+            /**
+             * Load
+             * @description Load over 1, 5 and 15 minutes; null on Windows.
+             */
+            load?: number[] | null;
+            /** Memory Pct */
+            memory_pct?: number | null;
+            /** Memory Used */
+            memory_used?: number | null;
+            /**
+             * Others
+             * @description Python processes of this project the supervisor did not start.
+             */
+            others: components["schemas"]["OtherProcess"][];
+            /**
+             * Processes
+             * @description The supervisor and the processes of its jobs.
+             */
+            processes: components["schemas"]["JobProcess"][];
+            /** Swap Pct */
+            swap_pct?: number | null;
+            /**
+             * Top
+             * @description The processes holding the most memory, by name.
+             */
+            top: components["schemas"]["TopProcess"][];
         };
         /**
          * Me
@@ -1628,6 +1746,23 @@ export interface components {
                 [key: string]: unknown;
             }[];
         };
+        /** OpsDatabase */
+        OpsDatabase: {
+            /** Connections */
+            connections: number;
+            /** Last Loaded */
+            last_loaded?: string | null;
+            /** Loader Lag S */
+            loader_lag_s?: number | null;
+            /** Max Connections */
+            max_connections: number;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Started */
+            started?: string | null;
+            /** Version */
+            version: string;
+        };
         /** OpsIngest */
         OpsIngest: {
             /**
@@ -1661,6 +1796,11 @@ export interface components {
             alerts: components["schemas"]["OpsAlerts"];
             /** Boot */
             boot?: number | null;
+            /**
+             * Clock Offset S
+             * @description Seconds this machine's clock is ahead of the world's.
+             */
+            clock_offset_s?: number | null;
             /**
              * Downloads
              * @description One-off downloads, by command.
@@ -1721,6 +1861,88 @@ export interface components {
              * @description The end of the job's log, credentials blanked.
              */
             lines: string[];
+        };
+        /** OpsMachine */
+        OpsMachine: {
+            /**
+             * Age S
+             * @description Age of the supervisor's record.
+             */
+            age_s?: number | null;
+            /** Alerts */
+            alerts: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Answered
+             * @description When this was last heard.
+             */
+            answered?: number | null;
+            /** Clock Offset S */
+            clock_offset_s?: number | null;
+            /**
+             * Error
+             * @description Why the last question went unanswered.
+             */
+            error?: string | null;
+            facts?: components["schemas"]["MachineFacts"] | null;
+            /**
+             * Here
+             * @description The machine that answers; the other one is asked over ssh every 5 minutes.
+             */
+            here: boolean;
+            /**
+             * History
+             * @description A point every 5 minutes for a day: time, cpu %, memory %, free GB of the data disk, load.
+             */
+            history: (number | null)[][];
+            /** Jobs */
+            jobs?: {
+                [key: string]: unknown;
+            } | null;
+            /** Name */
+            name?: string | null;
+            /** Role */
+            role?: string | null;
+            /** Runs */
+            runs: {
+                [key: string]: unknown[][];
+            };
+            sample?: components["schemas"]["MachineSample"] | null;
+            /** Services */
+            services?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Started
+             * @description When the supervisor started.
+             */
+            started?: number | null;
+        };
+        /** OpsMachines */
+        OpsMachines: {
+            /** @description Null when the database does not answer. */
+            database?: components["schemas"]["OpsDatabase"] | null;
+            /** Machines */
+            machines: components["schemas"]["OpsMachine"][];
+            /** Now */
+            now: number;
+        };
+        /** OtherProcess */
+        OtherProcess: {
+            /**
+             * Command
+             * @description What follows `python -m`, cleaned like a log line.
+             */
+            command: string;
+            /** Cpu Pct */
+            cpu_pct?: number | null;
+            /** Pid */
+            pid: number;
+            /** Rss */
+            rss?: number | null;
+            /** Started */
+            started?: number | null;
         };
         /**
          * Problem
@@ -2198,6 +2420,12 @@ export interface components {
             /** Licence Url */
             licence_url?: string | null;
             /**
+             * N Obs
+             * @description Values in those series.
+             * @default 0
+             */
+            n_obs: number;
+            /**
              * N Series
              * @description Series of this source that the caller may see.
              */
@@ -2249,6 +2477,12 @@ export interface components {
             licence?: string | null;
             /** Licence Url */
             licence_url?: string | null;
+            /**
+             * N Obs
+             * @description Values in those series.
+             * @default 0
+             */
+            n_obs: number;
             /**
              * N Series
              * @description Series of this source that the caller may see.
@@ -2315,8 +2549,23 @@ export interface components {
             /** Items */
             items: components["schemas"]["Token"][];
         };
+        /** TopProcess */
+        TopProcess: {
+            /** Name */
+            name?: string | null;
+            /** Pid */
+            pid: number;
+            /** Rss */
+            rss: number;
+        };
         /** Totals */
         Totals: {
+            /**
+             * Observations
+             * @description Values in all those series.
+             * @example 1250000000
+             */
+            observations: number;
             /**
              * Series
              * @description Series in the registry, of every class.
@@ -4463,6 +4712,71 @@ export interface operations {
             };
             /** @description No such thing, or not one the caller may see. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    machines_api_v1_ops_machines_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsMachines"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Logged in, but not as an operator. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

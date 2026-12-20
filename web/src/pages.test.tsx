@@ -22,7 +22,7 @@ const DATA = {
   ts: ['2024-12-29T00:00:00Z', '2024-12-30T00:00:00Z', '2024-12-31T00:00:00Z'], value: [4.5, null, 3.25], attribution: [CREDIT],
 };
 const SOURCE = {
-  name: 'arso_hydro', title: 'ARSO rivers', domain: 'hydro', publisher: 'ARSO', access_class: 'public', n_series: 3250,
+  name: 'arso_hydro', title: 'ARSO rivers', domain: 'hydro', publisher: 'ARSO', access_class: 'public', n_series: 3250, n_obs: 5000000,
   licence: 'CC BY 4.0', licence_url: 'https://example.org/cc', attribution: 'Vir: ARSO', landing_url: 'javascript:alert(1)',
   first_ts: '1940-01-01T00:00:00Z', last_ts: '2024-12-31T00:00:00Z',
 };
@@ -127,7 +127,103 @@ test('a place shows what is measured there by quantity, with the latest value, a
   expect(new URL(calls.find((c) => c.url.includes('/events'))!.url).searchParams.get('bbox')).toBe('13.6756,46.0856,13.8756,46.2256');
 });
 
-test('an operator sees the problems, the jobs and a log; the navigation offers the page to operators only', async () => {
+function machine(name: string, role: string, now: number, more: object = {}) {
+  return {
+    name, role, here: role === 'sentinel', answered: now - 60, error: null, age_s: 12, started: now - 86_400, clock_offset_s: 0.3,
+    facts: { host: name, system: 'Windows-11', processor: 'Xeon Gold', cores: 16, cores_physical: 8, memory_bytes: 128e9, boot: now - 3 * 86_400, python: '3.12' },
+    sample: {
+      at: now, cpu_pct: 37, load: null, memory_used: 64e9, memory_pct: 50, swap_pct: 1,
+      disks: [
+        { mount: 'D:\\', total: 4e12, used: 3.9e12, free: 0.04e12, data: true },
+        { mount: 'C:\\', total: 1e12, used: 0.3e12, free: 0.7e12, data: false },
+        { mount: 'E:\\', total: 8e12, used: 2e12, free: 6e12, data: false },
+      ],
+      processes: [{ job: 'nap', pid: 4711, rss: 250e6, cpu_pct: 3, threads: 4, children: 1, started: now - 7200 }],
+      others: [{ pid: 999, command: 'soca_fm.store.loader backfill --source eea_aq', rss: 900e6, cpu_pct: 40, started: now - 600 }],
+      top: [{ name: 'vmmemWSL', pid: 1, rss: 20e9 }],
+    },
+    history: [[now - 600, 20, 49, 41, null], [now - 300, 30, 50, 40, null], [now, 37, 50, 40, null]],
+    services: {
+      nap: { title: 'NAP traffic', group: 'live', kind: 'loop', every: 15, critical: true, limits: { counters: 30, fcd: 30 } },
+      lightning: { title: 'Lightning', group: 'live', kind: 'every', every: 60 },
+      loader: { title: 'Loader', group: 'system', kind: 'loop', every: 1 },
+    },
+    jobs: {
+      nap: { state: 'running', health: 'warning', last_write: now - 600, feeds: { counters: now - 600, fcd: now - 7200 } },
+      lightning: { state: 'idle', health: 'ok', last_write: now - 300 },
+      loader: { state: 'running', health: 'ok' },
+    },
+    alerts: [{ key: 'job:nap', level: 'warning', title: 'nap: no new data in 1 of 2 feeds', text: 'fcd', since: now - 3600 }],
+    runs: { lightning: [[now - 3900, now - 3800, 0, 0, 2, 100], [now - 300, now - 290, 0, 1, 2, 90]] },
+    ...more,
+  };
+}
+
+function operations(now: number) {
+  const backup = machine('atena', 'atena', now, {
+    error: 'ssh exit 255: timed out', age_s: 900, sample: null, history: [], facts: null, runs: {},
+    services: { nap: { title: 'NAP traffic', group: 'live', kind: 'loop', every: 15 } },
+    jobs: { nap: { state: 'standby', standby: true, health: 'ok' } }, alerts: [],
+  });
+  return {
+    now,
+    machines: [machine('sentinel', 'sentinel', now), backup],
+    database: { version: '17.2', size_bytes: 150e9, connections: 12, max_connections: 100, started: new Date((now - 86_400) * 1000).toISOString(), last_loaded: new Date().toISOString(), loader_lag_s: 20 },
+  };
+}
+
+test('an operator sees both machines with every disk, the database and the open problems', async () => {
+  const now = Date.now() / 1000;
+  stubApi({ ...BASE, 'GET /api/v1/auth/me': { body: person('operator') }, 'GET /api/v1/ops/machines': { body: operations(now) } });
+  await renderApp('/ops');
+  expect(await screen.findByText('nap: no new data in 1 of 2 feeds')).toBeInTheDocument();
+  const sentinel = screen.getByRole('article', { name: 'sentinel' });
+  for (const disk of ['Disk D:\\', 'Disk C:\\', 'Disk E:\\']) expect(within(sentinel).getByText(disk)).toBeInTheDocument();
+  expect(within(sentinel).getByText('40 GB free')).toBeInTheDocument(); // the data disk under 50 GB
+  expect(within(sentinel).getByText('too high')).toBeInTheDocument(); // said in words, not by colour alone
+  expect(within(sentinel).getByText('supervisor running')).toBeInTheDocument();
+  expect(within(sentinel).getByRole('img', { name: /Processor, 24 h over the last day/ })).toBeInTheDocument();
+  const atena = screen.getByRole('article', { name: 'atena' });
+  expect(within(atena).getByText(/ssh exit 255: timed out/)).toBeInTheDocument();
+  expect(within(atena).getByText(/last record/)).toBeInTheDocument();
+  expect(within(screen.getByRole('article', { name: 'Database' })).getByText('150 GB')).toBeInTheDocument();
+  expect(within(screen.getByRole('navigation', { name: 'Operations' })).getByRole('link', { name: 'Live services' })).toBeInTheDocument();
+});
+
+test('the live services side by side on both machines; a row opens its log', async () => {
+  const now = Date.now() / 1000;
+  stubApi({
+    ...BASE,
+    'GET /api/v1/auth/me': { body: person('operator') },
+    'GET /api/v1/ops/machines': { body: operations(now) },
+    'GET /api/v1/ops/jobs/nap/log': { body: { job: 'nap', lines: ['12:00:01 INFO polled'] } },
+  });
+  await renderApp('/ops/live');
+  expect(await screen.findByText('1 of 2 live services are healthy. A row opens the end of its log.')).toBeInTheDocument();
+  const rows = screen.getAllByRole('button', { pressed: false }).filter((b) => b.className.includes('boardRow'));
+  expect(rows[0]).toHaveTextContent('NAP traffic'); // the unhealthy first
+  expect(rows[0]).toHaveTextContent('a gap is lost for good');
+  expect(rows[0]).toHaveTextContent('standby'); // on atena
+  expect(rows[0]).toHaveTextContent('fcd 2 hours ago'); // only the late feed by name
+  expect(rows[0]).not.toHaveTextContent('counters');
+  expect(rows[1]).toHaveTextContent('not run here'); // lightning is not on atena
+  expect(within(rows[1]!).getByRole('img', { name: 'The last 2 runs; 1 with errors' })).toBeInTheDocument();
+  await userEvent.click(rows[0]!);
+  expect(await screen.findByText(/12:00:01 INFO polled/)).toBeInTheDocument();
+});
+
+test('the processes of each machine, also those started by hand', async () => {
+  const now = Date.now() / 1000;
+  stubApi({ ...BASE, 'GET /api/v1/auth/me': { body: person('operator') }, 'GET /api/v1/ops/machines': { body: operations(now) } });
+  await renderApp('/ops/processes');
+  const jobs = await screen.findByRole('table', { name: 'Processes of the jobs on sentinel' });
+  expect(within(jobs).getByText('4711').closest('tr')).toHaveTextContent('250 MB');
+  expect(screen.getByText('soca_fm.store.loader backfill --source eea_aq')).toBeInTheDocument();
+  expect(screen.getByText('vmmemWSL')).toBeInTheDocument();
+  expect(screen.getByText(/has not written one/)).toBeInTheDocument(); // atena without a record
+});
+
+test('an operator sees the jobs and a log, and the loader; the navigation offers the pages to operators only', async () => {
   const now = Date.now() / 1000;
   stubApi({
     ...BASE,
@@ -137,6 +233,7 @@ test('an operator sees the problems, the jobs and a log; the navigation offers t
         age_s: 400, now, host: 'collector', role: 'main', free_gb: 512.4, runs: {}, solved: [],
         services: { nap: { title: 'NAP traffic', group: 'live' }, loader: { title: 'Loader', group: 'system' } },
         jobs: { nap: { state: 'running', health: 'warning', last_ok: now - 7200 }, loader: { state: 'idle', health: 'ok', last_ok: now - 60 } },
+        downloads: { 'eobs --all': { job: 'dl_eobs', state: 'waiting', plan: { done: 25, total: 100 }, next: now + 600 } },
         alerts: { open: [{ level: 'warning', title: 'nap: no new data in 1 of 4 feeds', text: 'counters', since: now - 3600, job: 'nap' }] },
       },
     },
@@ -149,18 +246,20 @@ test('an operator sees the problems, the jobs and a log; the navigation offers t
     },
     'GET /api/v1/ops/jobs/nap/log': { body: { job: 'nap', lines: ['12:00:01 INFO polled', '12:15:01 WARNING slow'] } },
   });
-  await renderApp('/ops');
+  await renderApp('/ops/jobs');
   expect(await screen.findByText('nap: no new data in 1 of 4 feeds')).toBeInTheDocument();
   expect(screen.getByText(/older than expected/)).toBeInTheDocument(); // the supervisor's record itself is old
   expect(screen.getByText('512')).toBeInTheDocument();
   const row = screen.getByText('NAP traffic').closest('tr')!;
   expect(row).toHaveTextContent('running');
   expect(row).toHaveTextContent('2 hours ago');
-  expect(await screen.findByText('not a table')).toBeInTheDocument();
-  expect(screen.getByText('123,456')).toBeInTheDocument();
+  expect(screen.getByText('eobs --all').closest('tr')).toHaveTextContent('25 %');
   await userEvent.click(within(row).getByRole('button', { name: 'Log' }));
   expect(await screen.findByText(/12:15:01 WARNING slow/)).toBeInTheDocument();
-  expect(within(screen.getByRole('navigation')).getByRole('link', { name: 'Operations' })).toBeInTheDocument();
+  expect(within(screen.getByRole('navigation', { name: 'Main menu' })).getByRole('link', { name: 'Operations' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('link', { name: 'Loader' }));
+  expect(await screen.findByText('not a table')).toBeInTheDocument();
+  expect(screen.getByText('123,456')).toBeInTheDocument();
 });
 
 test('nobody is not offered the operations page', async () => {

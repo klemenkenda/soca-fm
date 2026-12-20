@@ -9,6 +9,7 @@ dependencies = [
   "numpy",
   "beautifulsoup4",
   "defusedxml>=0.7",
+  "psutil>=5.9",
 ]
 
 [project.optional-dependencies]

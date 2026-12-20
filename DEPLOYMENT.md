@@ -134,6 +134,8 @@ One supervisor runs every live source, the unfinished one-off downloads and the 
 - **Start:** the Windows task `SOCA-FM supervisor` starts at boot without a login, and checks every 5 minutes. Install or repair it with `scripts\sentinel\install_supervisor.ps1`. The older task `SOCA-FM arso_potresi` is disabled and no longer needed.
 - **Tested:** after killing all processes, everything was back in 133 s. A real reboot has not been tested.
 - **Alerts** go by e-mail (`mail.ijs.si`, STARTTLS) to `SOCA_FM_ALERT_TO`, and are listed on the application's page Operations.
+- **The machine record** (`data\jobs\machine.json`, D-054): every 30 s the supervisor writes, from a thread of its own, the hardware, the use of processor, memory and every fixed disk (C:, D:, E: on sentinel), the processes of its jobs, Python processes of the project it did not start, and the eight processes holding the most memory (that ranking every 5 minutes: on Windows asking every process takes seconds). A point every 5 minutes is kept for a day. It needs `psutil`; without it only the disks are recorded.
+- **atena on the same page:** the job `peer_status` asks atena over ssh every 5 minutes (`python -m soca_fm.jobs.machine` there) and keeps the answer in `data\jobs\peer_machine.json`, with the reason when atena does not answer.
 
 ### 3.5 Website
 
@@ -352,16 +354,19 @@ Accidents, interventions, earthquakes, lightning, road events and grid outages a
 
 ### 3.12a Rules and alerts (plan 11)
 
-The rules are the file `src/soca_fm/rules/rules.csv`; the table `rule` is its copy. The engine is **not a service yet** (plan 11, state): until it is, nothing opens an alert by itself.
+The rules are the file `src/soca_fm/rules/rules.csv`; the table `rule` is its copy. The job `rules` of the scheduler judges what the loader brought, after every load and at least once a minute, and writes `alert`. It runs with `--quiet`: nobody is told about an alert until notifications exist (plan 11, part C).
 
 | To | Run |
 |---|---|
-| Write the file into the database (a rule that left the file is switched off, never deleted) | `python -m soca_fm.rules sync` |
+| Write the file into the database (a rule that left the file is switched off, never deleted) | `python -m soca_fm.rules sync` (no restart: every pass reads the table) |
 | See what a pass over everything would open, **without keeping anything** | `python -m soca_fm.rules check` (`--now 2026-12-16T12:00` judges as of that time; `--examples 20` prints more) |
+| Run the rules of the file over a stretch of the past, **without touching the real tables** | `python -m soca_fm.rules replay --start 2026-12-11 --end 2026-12-20 --out report.md` (`--rules a,b`, `--step 3h`, `--daily-means` for years with daily river values only) |
 | See the open alerts per rule | `python -m soca_fm.rules status` |
 
-- `check` writes the rules of the file and the alerts of one pass inside one transaction and takes it back, so it is the way to try a change of `rules.csv` (also from a separate worktree, §3.7: it needs `SOCA_FM_DATABASE_URL` in the environment there). A first pass over everything takes about 15 s.
-- `python -m soca_fm.rules run` is the service loop: a pass after every load, and every minute. Do not start it by hand; it goes into `services.py` with the replay of part D.
+- **First deployment:** `python -m soca_fm.rules sync` once, before or after the supervisor has started the job; without rules in the table a pass does nothing. No migration is needed (the tables are of plan 04).
+- **Changing `rules.csv`:** replay the change first, read the report, then deploy and `rules sync`. Alerts that are open under a changed rule go on under the new numbers.
+- `check` and `replay` read the file, not the table. Both work from a separate worktree (§3.7) with `SOCA_FM_DATABASE_URL` in the environment. A replay takes about a second per pass; a step of 3 hours loses no value for rules on readings (they look 6 hours back).
+- The job reports a `heartbeat` after every pass; the scheduler warns when there was none for 10 minutes. With the database away the job waits and tries again; the first pass after that judges everything.
 
 ### 3.13 Web application (plan 15)
 
@@ -395,9 +400,21 @@ Outlines and official codes of municipalities, administrative units and settleme
 - Order at the first deployment: `registry sync` (it writes the new entity types and the source `gurs_rpe`), the download, `infra units`, then the interventions again. No migration is needed.
 - Run `infra units` after a `--force` download. An entity that the new download no longer has is left as it is and counted as `missing` in the output.
 
+**River network** (D-055; deployed on 2026-12-20): the watercourses of the DRSV hydrography as a graph, and the river gauges on it.
+
+| To | Run |
+|---|---|
+| Download the lines of the register (170 MB, a few minutes) | `python -m soca_fm.ingest drsv_hidro --layers lines` (by hand; a file is kept under the date the server gives, a version on disk is not fetched again) |
+| Write the network, the watercourses and the gauges' relations | `python -m soca_fm.infra rivers` (about two minutes the first time; the file the table holds is skipped, the gauges are placed anew every time) |
+| List the gauges that could not be placed | `python -m soca_fm.infra rivers --open` |
+| See the gauges below a gauge, in order, with river kilometres | `python -m soca_fm.infra downstream "Radovljica I"` |
+
+- Order at the first deployment: `alembic upgrade head` (revision 0012: the tables `river_edge` and `register_import`), the download, `infra rivers`. The command writes the entity type `watercourse` itself.
+- Run `infra rivers` again when the gauges' positions change in the registry (277 gauges carry only their settlement's position until ARSO's map service answers), and after a newer download.
+- `river_edge` takes about 290 MB in the database.
 ### 3.15 Forecasts (plan 13)
 
-The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a file in `src/soca_fm/models/`. **Nothing of it is a service yet**, and migration 0013 (`forecast_score`) is applied with the pull request that makes it one (D-056).
+The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a file in `src/soca_fm/models/`. **Nothing of it is a service yet**, and migration 0013 (`forecast_score`) is applied with the pull request that makes it one (D-057).
 
 | To | Run |
 |---|---|
@@ -409,7 +426,7 @@ The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a
 
 - Needs the extras `db` and `forecast` (PyYAML, pyarrow); both libraries are in sentinel's environment already.
 - `backtest`, `targets` and `run --dry` only read the database, so they may be run from a separate worktree (§3.7, with `SOCA_FM_DATABASE_URL` in the environment and `--out` outside `data`). A back-test of rivers over two weeks, every six hours, took 3.5 minutes; of power over 53 days, 11 seconds.
-- A stored forecast is never changed or deleted (D-005). Do not run `run` without `--dry` on sentinel before the owner has decided what is kept (D-056, the table of rows a day).
+- A stored forecast is never changed or deleted (D-005). Do not run `run` without `--dry` on sentinel before the owner has decided what is kept (D-057, the table of rows a day).
 - A run made for an issue time older than one period of the group's schedule knows only what had been published by then (the publication lags of `targets.yaml`), and says so in `forecast_run.inputs`.
 
 ## 4. atena
@@ -427,6 +444,7 @@ What it does:
 | Task | Command on atena, in `~/soca-fm` |
 |---|---|
 | Update the code | `git pull` (the supervisor reloads itself) |
+| Packages after a change of `pyproject.toml` or `setup.sh` | `bash scripts/atena/setup.sh`; `psutil` (D-054) only takes effect in a newly started supervisor, see below |
 | Install or repair, including packages and cron | `bash scripts/atena/setup.sh` |
 | Status | `SOCA_FM_ROLE=atena .venv312/bin/python -m soca_fm.jobs status` |
 | Tests | `.venv312/bin/python -m pytest -q` |

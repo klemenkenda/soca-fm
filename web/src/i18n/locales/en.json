@@ -61,6 +61,7 @@
     "lag": "Loader lag",
     "sources": "Sources",
     "series": "Time series",
+    "values": "Measurements",
     "partPublic": "You see the data that is open to everybody. Log in to see the rest.",
     "partRole": "You see the part of the data your account is allowed to see.",
     "notReady": "The database does not answer."
@@ -236,7 +237,12 @@
       "idle": "waiting for its time",
       "paused": "paused",
       "queued": "queued",
-      "waiting": "waiting"
+      "waiting": "waiting",
+      "standby": "standby",
+      "complete": "complete",
+      "failed": "failed",
+      "limited": "limited by the provider",
+      "not run": "not run"
     },
     "healths": {
       "ok": "ok",
@@ -248,6 +254,109 @@
       "failed": "failed",
       "skipped": "skipped",
       "superseded": "replaced by a newer file"
+    },
+    "tabs": {
+      "overview": "Machines",
+      "live": "Live services",
+      "processes": "Processes",
+      "jobs": "Jobs and logs",
+      "loader": "Loader"
+    },
+    "machines": "Machines",
+    "levels": {
+      "warning": "high",
+      "critical": "too high"
+    },
+    "curveSummary": "{{label}} over the last day: lowest {{min}}, highest {{max}}, now {{now}}",
+    "unknownMachine": "Unknown machine",
+    "roles": {
+      "sentinel": "main collector",
+      "atena": "backup"
+    },
+    "heartbeat": {
+      "ok": "supervisor running",
+      "old": "last record {{age}}",
+      "none": "no supervisor record"
+    },
+    "notAnswering": "Not answering since {{age}}.",
+    "never": "ever",
+    "askedOverSsh": "Asked over ssh every 5 minutes, last {{age}}.",
+    "spec": {
+      "processor": "Processor",
+      "cores_one": "{{count}} core",
+      "cores_other": "{{count}} cores",
+      "physical_one": "{{count}} physical",
+      "physical_other": "{{count}} physical",
+      "memory": "Memory",
+      "system": "System",
+      "boot": "Running",
+      "since": "since {{time}} ({{age}})",
+      "supervisor": "Scheduler",
+      "clock": "Clock",
+      "clockOk": "on time",
+      "clockOff": "{{seconds}} s ahead"
+    },
+    "cpu": "Processor",
+    "load": "load {{load}}",
+    "memory": "Memory",
+    "ofTotal": "{{used}} of {{total}}",
+    "disk": "Disk {{mount}}",
+    "dataDisk": "data",
+    "free": "{{free}} free",
+    "ofSize": "of {{total}}",
+    "curves": {
+      "cpu": "Processor, 24 h",
+      "memory": "Memory, 24 h",
+      "dataFree": "Free on the data disk, 24 h"
+    },
+    "count": {
+      "jobs": "jobs",
+      "running": "running now"
+    },
+    "db": {
+      "title": "Database",
+      "up": "answers",
+      "down": "does not answer",
+      "version": "Version",
+      "size": "Size",
+      "connections": "Connections",
+      "lag": "Last file loaded"
+    },
+    "live": {
+      "summary": "{{healthy}} of {{count}} live services are healthy. A row opens the end of its log.",
+      "service": "Service",
+      "critical": "a gap is lost for good",
+      "notHere": "not run here",
+      "logHere": "The log of {{machine}}.",
+      "standby": "takes over when sentinel is silent",
+      "noData": "no data yet",
+      "dataAge": "data {{age}}",
+      "every": "every {{period}}",
+      "freshness": "Age of the newest data against its period",
+      "feed": "{{feed}} {{age}}",
+      "runsSummary_one": "The last run; {{bad}} with errors",
+      "runsSummary_other": "The last {{count}} runs; {{bad}} with errors",
+      "run": "{{time}}: {{rows}} rows, {{errors}} errors",
+      "feedsOk_one": "its feed on time",
+      "feedsOk_other": "all {{count}} feeds on time"
+    },
+    "downloads": "Downloads",
+    "command": "Command",
+    "progress": "Done",
+    "next": "Next attempt",
+    "proc": {
+      "lead": "Memory and processor of each job include what it started. Processor in percent of one core.",
+      "noRecord": "No record of the processes yet: this machine's scheduler has not written one.",
+      "jobs": "Processes of the jobs on {{machine}}",
+      "pid": "PID",
+      "started": "Started",
+      "cpu": "Processor",
+      "children": "Children",
+      "others": "Started outside the scheduler",
+      "noOthers": "None: every process of this project belongs to a job.",
+      "top": "Most memory on the machine",
+      "command": "Command",
+      "name": "Program"
     }
   }
 }

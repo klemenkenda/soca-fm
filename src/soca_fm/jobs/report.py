@@ -76,7 +76,7 @@ def snapshot() -> dict:
     age = time.time() - s["at"] if s else None
     closed = [x for x in _tail_json(C.JOBS / "alerts.jsonl", 400) if x.get("what") == "closed"][-30:]
     return {"age_s": age, "now": time.time(), **{k: s.get(k) for k in (
-                "host", "role", "started", "boot", "free_gb", "services", "jobs", "downloads", "peer")},
+                "host", "role", "started", "boot", "free_gb", "clock_offset_s", "services", "jobs", "downloads", "peer")},
             "alerts": alerts(), "runs": runs(),
             "solved": [{k: x.get(k) for k in ("title", "text", "level", "since", "until")} for x in closed[::-1]]}
 
@@ -98,3 +98,36 @@ def log_tail(job: str, n: int = 60) -> dict:
     except OSError:
         lines = []
     return {"job": job, "lines": [C.clean(x) for x in lines if x.strip()][-n:]}
+
+
+def machines() -> list[dict]:
+    """Every machine the operators' page shows: this one as its supervisor and ``machine.py`` wrote it
+    down, then the other as ``peer_status`` last heard it (sentinel only). ``age_s`` is the age of
+    the machine's supervisor record, counted to now."""
+    from .machine import FILE as MACHINE
+    from .peer_status import FILE as PEER
+    now = time.time()
+    here = snapshot()
+    out = [_machine(here, C.read_json(C.JOBS / MACHINE, None), here=True, answered=now, error=None)]
+    peer = C.read_json(C.JOBS / PEER, None)
+    if peer:
+        data = peer.get("data") or {}
+        theirs = data.get("snapshot") or {}
+        if theirs.get("age_s") is not None and data.get("exported"):
+            theirs = {**theirs, "age_s": theirs["age_s"] + now - data["exported"]}
+        m = _machine(theirs, data.get("machine"), here=False, answered=peer.get("answered"), error=peer.get("error"))
+        m["name"] = m["name"] or peer.get("name")
+        out.append(m)
+    return out
+
+
+def _machine(snap: dict, record: dict | None, *, here: bool, answered: float | None, error: str | None) -> dict:
+    record = record or {}
+    facts = record.get("facts")
+    return {
+        "name": snap.get("host") or (facts or {}).get("host"), "role": snap.get("role"), "here": here,
+        "answered": answered, "error": error, "age_s": snap.get("age_s"), "started": snap.get("started"),
+        "clock_offset_s": snap.get("clock_offset_s"), "facts": facts, "sample": record.get("sample"),
+        "history": record.get("history") or [], "services": snap.get("services"), "jobs": snap.get("jobs"),
+        "alerts": (snap.get("alerts") or {}).get("open") or [], "runs": snap.get("runs") or {},
+    }

@@ -20,6 +20,7 @@ statistical_region,Statistical region,Statistična regija,polygon,false
 country,Country,Država,polygon,false
 bidding_zone,Bidding zone,Trgovalno območje,polygon,false
 settlement,Settlement,Naselje,polygon,false
+watercourse,Watercourse,Vodotok,line,false
 river_reach,River reach,Odsek vodotoka,line,false
 catchment,Catchment,Porečje,polygon,false
 water_body,Water body,Vodno telo,polygon,false

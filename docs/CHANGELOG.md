@@ -6,10 +6,47 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-20: Plan 13 started: forecasting, first part (code; on sentinel only reading)
 
-- New: `src/soca_fm/forecast/` (target groups, the context a model may see, runs as issued, scores, back-test), `src/soca_fm/models/` (the interface, persistence, seasonal naive), migration 0013 (`forecast_score`), extra `forecast` in `pyproject.toml`. D-056.
+- New: `src/soca_fm/forecast/` (target groups, the context a model may see, runs as issued, scores, back-test), `src/soca_fm/models/` (the interface, persistence, seasonal naive), migration 0013 (`forecast_score`), extra `forecast` in `pyproject.toml`. D-057.
 - **Nothing runs on a schedule and nothing was written to the database.** Migration 0013 is not applied on sentinel.
 - On sentinel: a worktree `D:\Users\Klemen\soca-fm-plan13` (detached, the branch of this change) and the files of four back-tests in `D:\Users\Klemen\soca-fm-plan13-out` (outside `data`). Both may be deleted once the change is merged. The database was read through the application role: the registry, `series_latest`, and the observations of the target series.
-- Found while looking: no forecast of any provider is in `forecast_value` yet (ECMWF is registered, its runs are not loaded); the plan's hourly schedule for rivers and air would write about 25 million rows a day with four models (D-056, open for the owner).
+- Found while looking: no forecast of any provider was in `forecast_value` at the time (the ECMWF runs were loaded later the same night, see the entry above); the plan's hourly schedule for rivers and air would write about 25 million rows a day with four models (D-057, open for the owner).
+## 2026-12-20, night: operations pages deployed; nine sources backfilled; measurements counted (code)
+
+- PR #70 deployed: sentinel pulled, `jobs restart api`, `web/` built; `peer_status` runs. atena pulled, `scripts/atena/setup.sh` installed `psutil` into `.venv312`, its supervisor was stopped and started again with `scripts/atena/start.sh` (its jobs ran on). Both machines write `data/jobs/machine.json`.
+- Backfill on sentinel (one detached run, 21:45 to 22:59, log `data\logs\backfill_rest.log`): sunseed 37.5 M rows, eles 0.48 M, gie 0.25 M, jao 1.96 M, energy_charts 3.48 M, nib_buoy 15.5 M, eea_aq 11.8 M, entsoe 12.3 M, ecmwf_opendata 33.6 M; 3,317 files, none failed. Earlier the same evening calendar, atena and elektro_ljubljana (3.2 M rows). `police_accidents`, `arso_potresi` and the open_meteo forecasts were left out on purpose.
+- The first page counts the measurements next to sources and series: what the caller sees, of all (`n_obs` of the series, `total.observations` of `GET /api/v1/sources`). To deploy: pull, `jobs restart api`, build `web/`.
+
+## 2026-12-20: Plan 12, the river network on sentinel (22:58 to 23:05)
+
+With the owner's go, in the live checkout:
+
+- `git pull` to b07762f (only the river network was new), `alembic upgrade head`: revision **0012**.
+- `python -m soca_fm.ingest drsv_hidro --layers lines`: `lines_20261214.zip`, 170 MB.
+- `python -m soca_fm.infra rivers`: 406,871 segments, 4,875 watercourses created, 398 of 640 gauges placed (210 by their settlement), 5,244 relations. A second run wrote nothing.
+- Nothing was restarted. `infra downstream "Radovljica I"` gives the Sava's gauges in order down to Jesenice na Dolenjskem, 172 km.
+
+## 2026-12-20: Plan 12, the river network (code only; nothing is deployed)
+
+On sentinel only reading (the river gauges, their positions and how well these are known). The register was downloaded to a laptop and imported into a local database for the trial.
+
+- `ingest/drsv_hidro.py`: the hydrography of DRSV (CC BY 4.0), five zip files of shapefiles; a file is kept under the date the server gives for it.
+- Migration **0012**: `river_edge` (one row per segment of a watercourse, with its two nodes) and `register_import` (which file of a register the tables hold).
+- `infra/rivers.py`, `python -m soca_fm.infra rivers`: 406,871 segments (40,834 km), 4,875 named watercourses as entities of the new type `watercourse`, and the relations gauge `measures` watercourse, gauge `upstream_of` the next gauge, watercourse `upstream_of` the one it ends in (D-055). `infra/shapefile.py` reads the shapefiles without GDAL.
+- Trial on the register of 2026-12-14: 66 s for the import, 8 s to place the gauges; 398 of 478 gauges with a position placed. From Radovljica the Sava's gauges come out as Podnart, Okroglo, Kranj, Medno, Šentjakob, Litija, Hrastnik, Radeče, Čatež, 164 km.
+- To deploy: DEPLOYMENT.md §3.14, "River network".
+## 2026-12-20, late evening: operations pages for both machines (code, D-054)
+
+- `jobs/machine.py`, `jobs/peer_status.py` (a new job on sentinel, every 5 minutes), `GET /api/v1/ops/machines`, and the operations pages Machines, Live services, Processes, Jobs and logs, Loader.
+- `psutil` added to the dependencies and to `scripts/atena/setup.sh`. sentinel's environment already has it; atena's does not.
+- To deploy: pull on sentinel (the supervisor reloads itself and starts `peer_status`), `jobs restart api`, build `web/`. On atena: pull, `bash scripts/atena/setup.sh`, then let cron start a new supervisor.
+
+## 2026-12-20: Plan 09, second pass and its cases on both machines (21:47 to 22:52)
+
+- sentinel: `git pull` to `ec29efb` at 21:47 (the supervisor started again by itself), `jobs restart traffic_nap` at 21:56:32, `jobs restart nap` at 21:59:21.
+- atena: `git pull` to `97315e4` and `jobs reload` at 22:15, `jobs restart nap` at 22:19:55, `jobs restart traffic_nap` at 22:37:25, after its `nap` had made a complete poll.
+- Each restart came right after the poller's own poll; a restarted poller waited for its next due poll and did not ask early. No poll was missed on either machine.
+- Seen afterwards: `raw/traffic/series.jsonl` describes 6,208 counter series on each machine (atena had no such file before); the records of `nap` carry `station_id` and `variable` beside the old names; `jobs status` ok on both; sentinel's `pull_backup` reads atena as before.
+- Before each pull the new code was loaded on that machine from a separate worktree with a scratch data folder. The one on atena was removed again; the one on sentinel (`soca-fm-plan09`, with `soca-fm-scratch\plan09-check`) stays from the earlier checks and can be removed.
 
 ## 2026-12-20: Plan 08 closed; the supervisor's sign of life in `/ready` (code and documentation)
 

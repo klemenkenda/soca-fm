@@ -14,8 +14,8 @@ wait, marked, like any alert without fresh values.
 When a share of a source's series falls silent together, that is one alert about the source
 (subject ``source:<name>``), and no new alerts about its series.
 
-Every time in a pass comes from ``now`` and from the data, so a replay is the same code with
-another ``now``. The service reads the clock of the database, never of this machine.
+Every time in a pass comes from ``now`` and from the data, so a replay (``replay.py``) is the same
+code with another ``now``. The service reads the clock of the database, never of this machine.
 """
 
 from __future__ import annotations
@@ -32,6 +32,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 from soca_fm.config import get_settings
+from soca_fm.ingest import common as ingest
 from soca_fm.store import flags
 
 from . import alerts, evaluate, table
@@ -96,6 +97,16 @@ def catalogue(conn: Conn, rules: list[Rule]) -> dict[int, Series]:
         for r in cur.execute(_CATALOGUE, args):
             r["meta"], r["attrs"] = r["meta"] or {}, r["attrs"] or {}
             out[r["series_id"]] = Series(**r)
+    # What a station publishes with one series of a quantity holds for its other series of that
+    # quantity: the high-water levels of the live feed for the same gauge in the archive.
+    names = {r.value_from.split(":")[1].split(".")[0] for r in named if r.value_from.startswith("series_meta:")}
+    for name in names:
+        said: dict[tuple[int | None, str], Any] = {
+            (s.entity_id, s.quantity): s.meta[name] for s in out.values() if s.entity_id and name in s.meta
+        }
+        for sid, s in out.items():
+            if name not in s.meta and (s.entity_id, s.quantity) in said:
+                out[sid] = dataclasses.replace(s, meta={**s.meta, name: said[s.entity_id, s.quantity]})
     return out
 
 
@@ -112,11 +123,13 @@ SELECT a.series_id, a.alert_id, a.opened_at, a.evidence->>'run_start' AS run_sta
 """
 
 
-def values(conn: Conn, ids: list[int], back: pd.Timedelta, now: pd.Timestamp) -> dict[int, pd.DataFrame]:
+def values(
+    conn: Conn, ids: list[int], back: pd.Timedelta, now: pd.Timestamp, ahead: pd.Timedelta = evaluate.HOUR
+) -> dict[int, pd.DataFrame]:
     """{series id: ts, value} of the unmasked values of the last ``back``, in one statement."""
     if not ids:
         return {}
-    lo, hi = (now - back).to_pydatetime(), (now + evaluate.HOUR).to_pydatetime()
+    lo, hi = (now - back).to_pydatetime(), (now + ahead).to_pydatetime()
     rows = conn.execute(_OBS, [ids, lo, hi, list(flags.MASKING)]).fetchall()
     df = pd.DataFrame(rows, columns=["series_id", "ts", "value"])
     if df.empty:
@@ -134,25 +147,46 @@ def _subject(series: Series, title: str, text: str = "") -> Subject:
 
 
 # ------------------------------------------------------------------ the pass
+@dataclasses.dataclass
+class History:
+    """A pass over the past (a replay): the registry and the rules are read once for all passes, the
+    series that changed are those with values since the pass before, and no value is seen early.
+    ``range`` and ``stale`` are left out: they are judged from the newest value there is today."""
+
+    rules: list[Rule]
+    cat: dict[int, Series]
+    changed: set[int] | None = None  # None: everything
+
+
 def run_pass(
-    conn: Conn, now: pd.Timestamp | None = None, since: dt.datetime | None = None, notify: bool = True
+    conn: Conn,
+    now: pd.Timestamp | None = None,
+    since: dt.datetime | None = None,
+    notify: bool = True,
+    history: History | None = None,
 ) -> Stats:
     """Judge what changed after ``since`` (None: everything) as of ``now`` (None: the database's clock)."""
     started = conn.execute("SELECT now()").fetchone()[0]  # type: ignore[index]
     now = pd.Timestamp(started if now is None else now).tz_convert("UTC")
     stats = Stats(started=started, now=now)
-    rules = [r for r in table.load(conn) if r.alerts]
-    cat = catalogue(conn, rules)
-    changed = None if since is None else {r[0] for r in conn.execute(_UPDATED, [since])}
+    if history is not None:
+        rules, cat, changed, notify = history.rules, history.cat, history.changed, False
+        ahead = pd.Timedelta(0)
+    else:
+        rules = [r for r in table.load(conn) if r.alerts]
+        cat = catalogue(conn, rules)
+        changed = None if since is None else {r[0] for r in conn.execute(_UPDATED, [since])}
+        ahead = evaluate.HOUR
     stats.n["series_changed"] = len(cat) if changed is None else len(changed)
+    open_ = alerts.open_alerts(conn, rules)  # read once: ``alerts.apply`` reads again under its lock
 
     for rule in rules:
-        if rule.kind == "range":
+        if rule.kind == "range" and history is None:
             _range(conn, rule, now, stats, notify)
-        elif rule.kind == "stale":
+        elif rule.kind == "stale" and history is None:
             _stale(conn, rule, now, stats, notify)
         elif rule.kind == "flatline":
-            _flatline(conn, rule, cat, changed, now, stats, notify)
+            _flatline(conn, rule, cat, changed, open_, now, ahead, stats, notify)
 
     suspect = {r[0]: r[1:] for r in conn.execute(_SUSPECT, [list(SUSPECT_KINDS)])}
     families: dict[str, list[Rule]] = {}
@@ -160,8 +194,13 @@ def run_pass(
         if rule.kind == "threshold":
             families.setdefault(rule.family, []).append(rule)
     for family in families.values():
-        _thresholds(conn, family, cat, changed, suspect, now, stats, notify)
+        _thresholds(conn, family, cat, changed, suspect, open_, now, ahead, stats, notify)
     return stats
+
+
+def _label_lag(cat: dict[int, Series], ids: set[int]) -> pd.Timedelta:
+    """The longest time by which a time stamp of these series runs ahead of the end of its period."""
+    return max((evaluate.known_after(cat[i]) for i in ids if i in cat), default=pd.Timedelta(0))
 
 
 def _todo(
@@ -178,16 +217,20 @@ def _thresholds(
     cat: dict[int, Series],
     changed: set[int] | None,
     suspect: dict[int, tuple[Any, ...]],
+    open_: dict[tuple[int, str], dict[str, Any]],
     now: pd.Timestamp,
+    ahead: pd.Timedelta,
     stats: Stats,
     notify: bool,
 ) -> None:
     family = sorted(family, key=lambda r: r.rank, reverse=True)  # the top step first: the lower ones open silently
     by_id = {r.rule_id: r for r in family if r.rule_id is not None}
-    open_ = alerts.open_alerts(conn, family)
     named = {i for i, s in cat.items() if any(evaluate.applies(r, s) and evaluate.may_alert(r, s) for r in family)}
     todo = _todo(set(by_id), open_, named, changed) | (named & set(suspect))
-    frames = values(conn, sorted(todo), max(evaluate.window(r) for r in family), now)
+    if not todo:
+        return
+    back = max(evaluate.window(r) for r in family) + _label_lag(cat, todo)
+    frames = values(conn, sorted(todo), back, now, ahead)
     stats.n["series_judged"] += len(todo)
     for sid in sorted(todo):
         series = cat.get(sid)
@@ -203,7 +246,7 @@ def _thresholds(
                 continue
             s = None
             if doubt is None and rule in rules_here:
-                s = evaluate.threshold(frames.get(sid, _empty()), rule, series, now)
+                s = evaluate.threshold(frames.get(sid, _empty()), rule, series, now, ahead)
             if s is None:  # suspect values, or the rule holds no more: nothing fresh to judge by
                 s = Samples(fresh_for=pd.Timedelta(rule.max_age or 0))
                 if doubt is not None and row is not None:
@@ -231,19 +274,22 @@ def _flatline(
     rule: Rule,
     cat: dict[int, Series],
     changed: set[int] | None,
+    open_: dict[tuple[int, str], dict[str, Any]],
     now: pd.Timestamp,
+    ahead: pd.Timedelta,
     stats: Stats,
     notify: bool,
 ) -> None:
-    open_ = alerts.open_alerts(conn, [rule])
     named = {i for i, s in cat.items() if evaluate.applies(rule, s) and evaluate.may_alert(rule, s)}
     todo = _todo({rule.rule_id or 0}, open_, named, changed)
-    frames = values(conn, sorted(todo), evaluate.window(rule), now)
+    if not todo:
+        return
+    frames = values(conn, sorted(todo), evaluate.window(rule) + _label_lag(cat, todo), now, ahead)
     for sid in sorted(todo):
         series = cat.get(sid)
         if series is None:
             continue
-        s = evaluate.flatline(frames.get(sid, _empty()), rule, series, now)
+        s = evaluate.flatline(frames.get(sid, _empty()), rule, series, now, ahead)
         row = open_.get((rule.rule_id or 0, f"series:{sid}"))
         if alerts.worth_a_look(row, s, now):
             who = _subject(series, f"{series.name}: {series.quantity_name}: {rule.label_en}")
@@ -371,8 +417,15 @@ def _stale(conn: Conn, rule: Rule, now: pd.Timestamp, stats: Stats, notify: bool
 
 
 # ------------------------------------------------------------------ the service
-def run(poll_s: float = POLL_S, passes: int | None = None) -> None:
+def _beat(changed: int) -> None:
+    """Tell the scheduler we are alive and the database answers (feed "heartbeat" of the job record)."""
+    for hook in ingest.ON_WRITE:
+        hook("rules", "heartbeat", "pass", changed)
+
+
+def run(poll_s: float = POLL_S, passes: int | None = None, notify: bool = True) -> None:
     """Pass after pass: after every notice of the loader, and at least every ``poll_s`` seconds.
+    ``notify=False``: alerts are written, nobody is told (until somebody reads the queue ``notify``).
 
     Two connections of its own, outside the pool: one waits for the notices. When the database is
     away it tries again; the first pass after that judges everything.
@@ -391,9 +444,10 @@ def run(poll_s: float = POLL_S, passes: int | None = None) -> None:
                 since = None
                 while passes is None or done < passes:
                     t0 = time.monotonic()
-                    stats = run_pass(conn, since=since)
+                    stats = run_pass(conn, since=since, notify=notify)
                     since = stats.started - OVERLAP
                     done += 1
+                    _beat(stats.n["opened"] + stats.n["closed"])
                     shown = {k: v for k, v in stats.n.items() if ":" not in k}
                     log.log(logging.INFO if stats.n["opened"] or stats.n["closed"] else logging.DEBUG,
                             "pass in %.1f s: %s", time.monotonic() - t0, shown)  # fmt: skip
