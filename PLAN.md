@@ -4,7 +4,7 @@
 
 ## 1. What we are building
 
-**Name.** The portal is **SOCA-DT**, the digital twin (owner's decision, 2026-12-20). The foundation model comes later and is a track beside it ([plan/19](plan/19-foundation-model-track.md)), not what the portal is called. The Python package, the repository and the folders on the machines keep the name `soca_fm` for now: renaming them is a deployment step of its own, not part of any plan yet.
+**Name.** The portal is **SOCA-DT**, the digital twin (decision O-1 in §8, 2026-12-20). The foundation model comes later and is a track beside it ([plan/19](plan/19-foundation-model-track.md)), not what the portal is called. The Python package, the repository and the folders on the machines keep the name `soca_fm` for now: renaming them is a deployment step of its own, not part of any plan yet.
 
 A system that a duty officer at the national crisis management centre, a civil-protection commander or an analyst at a ministry can open and get answers to five kinds of question:
 
@@ -272,7 +272,7 @@ None of these blocks phase 0 or the start of phase 1.
 
 | # | Decision | My recommendation |
 |---|---|---|
-| O-1 | Product name, and whether the package is renamed | Name the twin separately from SOČA-FM (the model). Rename the package once, after phase 1 |
+| O-1 | Product name, and whether the package is renamed. **Decided 2026-12-20: the portal is SOCA-DT** (digital twin); the foundation model comes later, as its own track. Whether and when the package `soca_fm` is renamed is still open | Name the twin separately from SOČA-FM (the model). Rename the package once, after phase 1 |
 | O-2 | Production host: IJS server or VM, a state cloud, or stay on sentinel. **Decided 2026-12-20 for now:** the database runs on sentinel in Docker; its data is in a Docker volume because a folder on E: proved about 80 times slower (D-027), its dumps are on E:; the production host is still to be chosen | Ask for a Linux VM at IJS now (8 cores, 64 GB, 1 TB SSD is enough for years); sentinel remains collector and GPU machine |
 | O-3 | Who are the first two real users, and what do they need first | Pick one from civil protection and one analyst; let their first three questions order phase 5 |
 | O-4 | What is public, what needs a login | Public: open-licence measurements and official warnings. Login: operations pages, smart meters, 112 detail, scenarios, anything with an unsettled licence |
