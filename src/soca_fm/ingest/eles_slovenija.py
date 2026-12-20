@@ -24,7 +24,10 @@ import re
 
 import pandas as pd
 
-from .common import (RateLimiter, already_done, get_session, parse_date, save_frame, write_series_meta)
+from .chunks import Chunk, run_chunks
+from .common import RateLimiter, get_session, write_series_meta
+from .contract import Connector, Options, Product
+from .meta import SeriesMeta
 
 NAME = "eles_slovenija"
 DOMAIN = "energy"
@@ -77,6 +80,12 @@ TABLES = {   # dataset -> (table, id column, {source id: (variable, label)})
         "B20": ("production_other_nonrenewable", "Other non-renewable production"),
         "B25": ("production_storage", "Battery storage")}),
 }
+REFRESH_OPEN = dt.timedelta(hours=5)    # the service runs every 6 hours; the open months are asked again each time
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[Product("data", mode="periodic", every=dt.timedelta(minutes=360), job="eles_slovenija",
+                      title="ELES line flows", timeout=dt.timedelta(minutes=360))],
+)   # --only picks consumption, production and installed
 SCHEMES = {"PS.1B PS.2": "metered", "PS.3A": "selfsupply_individual", "PS.3B": "selfsupply_community",
            "Skupaj": "total"}
 
@@ -173,7 +182,7 @@ def quarter_hours(rep: Report, dataset: str, a: dt.date, b: dt.date) -> pd.DataF
                          "timestamp": pd.to_datetime(df["t"], unit="ms", utc=True), "value": df["value"]})
 
 
-def installed(rep: Report) -> tuple[pd.DataFrame, list[dict]]:
+def installed(rep: Report) -> tuple[pd.DataFrame, list[SeriesMeta]]:
     rows = rep.query({"d": "InstalledPower"}, [_col("d", c) for c in (
         "Date", "EnergySourceType", "MeteringSchemeId", "ratedPower", "MeterNum")])
     out, meta = [], {}
@@ -186,51 +195,67 @@ def installed(rep: Report) -> tuple[pd.DataFrame, list[dict]]:
                 continue
             sid = f"{NAME}:{var}:{name}:{SCHEMES[scheme]}"
             out.append((sid, pd.Timestamp(t, unit="ms", tz="UTC"), float(v)))
-            meta[sid] = {"series_id": sid, "domain": DOMAIN, "freq": "1M", "unit": unit, "variable": var,
-                         "label": f"{'Installed power' if unit == 'MW' else 'Number of plants'}, "
-                                  f"{name.replace('_', ' ')}, {SCHEMES[scheme].replace('_', ' ')}",
-                         "dataset": "installed", "region": "SI", "covariate_type": "past",
-                         "provenance": f"ELES d.o.o., {PAGE}"}
+            meta[sid] = SeriesMeta(
+                sid, domain=DOMAIN, variable=var, unit=unit, period="1 month", time_source="feed",
+                extra={"freq": "1M", "label": f"{'Installed power' if unit == 'MW' else 'Number of plants'}, "
+                                              f"{name.replace('_', ' ')}, {SCHEMES[scheme].replace('_', ' ')}",
+                       "dataset": "installed", "region": "SI", "covariate_type": "past",
+                       "provenance": f"ELES d.o.o., {PAGE}"})
     return pd.DataFrame(out, columns=["series_id", "timestamp", "value"]), list(meta.values())
 
 
-def add_arguments(p):
-    p.add_argument("--start", default=FIRST.isoformat())
-    p.add_argument("--end", default=None, help="last UTC day (default: today)")
-    p.add_argument("--force", action="store_true")
+def quarter_hour_meta(datasets) -> list[SeriesMeta]:
+    return [SeriesMeta(
+        f"{NAME}:{var}", domain=DOMAIN, variable=var, unit="MW", period="15 minutes", time_label="period_start",
+        time_source="feed",
+        extra={"freq": "15min", "label": label, "dataset": dataset, "region": "SI", "covariate_type": "past",
+               "timestamp_note": "UTC start of the quarter hour", "provenance": f"ELES d.o.o., {PAGE}"})
+        for dataset in datasets for var, label in TABLES[dataset][2].values()
+        if var != "production_storage"]   # only in the installed-power table
 
 
-def _plan(args):
-    end = parse_date(args.end, dt.datetime.now(dt.timezone.utc).date()) + dt.timedelta(days=1)
-    # the first local day starts at 23:00 UTC on 31 December 2022
-    months = pd.period_range(max(parse_date(args.start), FIRST), end - dt.timedelta(days=1), freq="M")
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """One file per dataset and month (UTC days; the first window starts on 31 December 2022, the first
+    local day), and ``installed``. The last REFRESH_MONTHS months of each dataset and ``installed`` are
+    open: they are asked again on every run. The window of a chunk is its ``item``: (dataset, from, until)."""
+    end = (opts.end or opts.today) + dt.timedelta(days=1)
+    months = pd.period_range(max(opts.start or FIRST, FIRST), end - dt.timedelta(days=1), freq="M")
+    out = []
     for dataset in TABLES:
+        if not opts.wants(dataset):
+            continue
         for i, m in enumerate(months):
             a = m.start_time.date() - dt.timedelta(days=m.start_time.date() == FIRST)
-            yield (dataset, f"{dataset}_{m.year}_{m.month:02d}", a, min((m + 1).start_time.date(), end),
-                   i >= len(months) - REFRESH_MONTHS)
+            b = min((m + 1).start_time.date(), end)
+            out.append(Chunk(f"{dataset}_{m.year}_{m.month:02d}", a, b - dt.timedelta(days=1),
+                             i >= len(months) - REFRESH_MONTHS, (dataset, a, b)))
+    if opts.wants("installed"):
+        out.append(Chunk("installed", open=True, item=("installed", None, None)))
+    return out
 
 
-def run(args):
-    rep = Report()
-    for dataset, name, a, b, refresh in _plan(args):
-        if already_done(NAME, name) and not refresh and not args.force:
-            continue
-        df = quarter_hours(rep, dataset, a, b)
-        if not df.empty:
-            save_frame(df, NAME, name)
-    df, meta = installed(rep)
-    save_frame(df, NAME, "installed")
-    for dataset, (_, _, ids) in TABLES.items():
-        for var, label in ids.values():
-            if var == "production_storage":   # only in the installed-power table
-                continue
-            meta.append({"series_id": f"{NAME}:{var}", "domain": DOMAIN, "freq": "15min", "unit": "MW", "variable": var,
-                         "label": label, "dataset": dataset, "region": "SI", "covariate_type": "past",
-                         "timestamp_note": "UTC start of the quarter hour", "provenance": f"ELES d.o.o., {PAGE}"})
-    write_series_meta(NAME, meta)
+def run(product: str, opts: Options) -> list[str]:
+    unknown = [x for x in opts.only or () if x not in (*TABLES, "installed")]
+    if unknown:
+        raise SystemExit(f"{NAME}: unknown item {unknown} (known: {', '.join((*TABLES, 'installed'))})")
+    chunks = plan(product, opts)
+    rep: list[Report] = []          # made when the first chunk needs it
+    meta: dict[str, list[SeriesMeta]] = {}
 
+    def fetch_one(c: Chunk):
+        if not rep:
+            rep.append(Report())
+        dataset, a, b = c.item
+        if dataset == "installed":
+            df, meta["installed"] = installed(rep[0])
+            return df
+        return quarter_hours(rep[0], dataset, a, b)
 
-def progress(args) -> tuple[int, int]:
-    names = [p[1] for p in _plan(args)]
-    return sum(already_done(NAME, n) for n in names), len(names)
+    def after(c: Chunk, df) -> None:
+        if c.name == "installed":
+            write_series_meta(NAME, meta.pop("installed"))
+
+    names = run_chunks(NAME, chunks, fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)
+    if not opts.dry_run:
+        write_series_meta(NAME, quarter_hour_meta([d for d in TABLES if opts.wants(d)]))
+    return names
