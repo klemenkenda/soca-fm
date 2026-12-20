@@ -8,7 +8,7 @@ Times are local (CET) unless marked UTC.
 
 Live collection ran throughout. No poller was restarted and no machine rebooted.
 
-### In the repository (branch `plan-04-database`)
+### In the repository (pull request #5, merged as `98c8cb5`)
 
 - `migrations/`: Alembic with seven revisions in plain SQL (registry, observations, forecasts, events, rules and alerts, scenarios with jobs and users, grants). The schema was reviewed against plans 05–14 first (D-028).
 - `src/soca_fm/store/`: `db` (pool, COPY, frames), `jobs` (the queue), `queries/`, `grants`, `admin` (passwords, container, roles and databases, check).
@@ -17,7 +17,7 @@ Live collection ran throughout. No poller was restarted and no machine rebooted.
 - CI: a fourth job, `database`, with PostgreSQL as a service container. Extra `db` in `pyproject.toml`.
 - Tests: `tests/test_schema.py`, `tests/test_store.py`, two more in `tests/test_jobs.py`.
 
-### On sentinel, 05:40 to 07:15
+### On sentinel, 05:40 to 06:20
 
 - Image `timescale/timescaledb-ha:pg17` pulled (PostgreSQL 17.12, TimescaleDB 2.32.3, PostGIS 3.7.0). Over ssh this needed a Docker configuration folder of its own, `soca-fm-scratch\docker-anon` (DEPLOYMENT.md §3.8).
 - Trial of the data folder on E: against a Docker volume, in throw-away containers: 21 against 1,626 transactions per second (D-027). The trial containers, their volume and the folder `E:\soca-fm-db-trial` were removed.
@@ -27,6 +27,11 @@ Live collection ran throughout. No poller was restarted and no machine rebooted.
 - From a separate worktree (`D:\Users\Klemen\soca-fm-plan04`): the 19 database tests passed; the scheduler's check reported the stopped container after three checks; the container was stopped, started and restarted (down for under a minute in all).
 - Restore rehearsed: 2 million made-up rows dumped in 5.4 s, restored into a new database in 7.9 s, identical; the rows and the rehearsal database were removed again.
 - First dump: `E:\Backup\soca-fm\db\twin-2026-12-20.dump`.
+
+### Deployed, 06:12 to 06:20
+
+- `git pull` on sentinel (the supervisor reloaded itself at 06:12; no poller was restarted), then on atena. `jobs status` on both: every job ok, no open problem. The trial worktree on sentinel was removed.
+- `jobs restart backup` on sentinel, to see the new parts work under the scheduler: the dump was written (`twin-2026-12-20.dump`) and this week's copy sent to atena (`~/soca-fm-backup/db/twin-2026-W51.dump`). The daily backup therefore now runs at about 06:17 instead of 21:46.
 
 ### Left open
 

@@ -6,7 +6,7 @@
 
 ## State (2026-12-20)
 
-Done, with one check left for the phase 1 gate (the reboot). What differs from the text below:
+Done and deployed (pull request #5), with one check left for the phase 1 gate (the reboot). What differs from the text below:
 
 - **Where it runs.** In Docker on sentinel, not as a Windows service (owner's decision, PLAN.md O-2). The data is in a Docker volume, not in a folder on E: a folder on E: was measured about 80 times slower (D-027). The dumps go to E:.
 - **The schema** was reviewed against plans 05–14 before the first migration; the changes are in D-028 and in the section "Schema review" below. **The migrations in `migrations/versions/` are the truth**; the DDL in this file is the design as first written.
@@ -364,7 +364,8 @@ Extend the backup service of plan 01: nightly `pg_dump -Fc -Z 6 twin` to `E:\Bac
 - [x] `netstat` shows 5432 bound to 127.0.0.1 only. *(2026-12-20: `TCP 127.0.0.1:5432 … LISTENING`, nothing else on 5432.)*
 - [x] CI runs the database tests against the service container. *(Job `database` in `.github/workflows/ci.yml`: bootstrap, migrations up, down and up, `tests/test_schema.py` and `tests/test_store.py` with skipping forbidden.)*
 - [x] A dump exists on `E:` and a restore was rehearsed. *(2026-12-20: `E:\Backup\soca-fm\db\twin-2026-12-20.dump`; rehearsal under "Backup".)*
-- [x] Scheduler has a `database` check: a failed `SELECT 1` opens a critical system alert. *(`supervisor.check_database`: asked once a minute, critical after three failures in a row. Tried on sentinel with the container stopped: "The database does not answer".)*
+- [x] Scheduler has a `database` check: a failed `SELECT 1` opens a critical system alert. *(`supervisor.check_database`: asked once a minute, critical after three failures in a row. Tried on sentinel with the container stopped: "The database does not answer". Live since the supervisor reloaded at 06:12.)*
+- [x] Definition of done (plan 00 §5): CI green on pull request #5; `jobs status` on sentinel and atena shows every service ok after the deployment; the scheduled `backup` run wrote the dump and sent the weekly copy to atena; decisions D-027 and D-028; DEPLOYMENT.md §3.8.
 
 ## Pitfalls
 
