@@ -1,0 +1,139 @@
+"""Accounts from the command line, on the machine that holds the database.
+
+    python -m soca_fm.auth bootstrap-admin --github NAME    the first admin, once
+    python -m soca_fm.auth user add LOGIN --name "..." --org "..." [--role viewer] [--data-class public]
+    python -m soca_fm.auth user list
+    python -m soca_fm.auth user set LOGIN [--role R] [--data-class C] [--disable | --enable]
+    python -m soca_fm.auth invite LOGIN                      a one-time link, shown once
+    python -m soca_fm.auth grant SOURCE (--user LOGIN | --org ORG) [--internal]
+    python -m soca_fm.auth revoke SOURCE (--user LOGIN | --org ORG)
+    python -m soca_fm.auth logout-all                        end every session and revoke every token
+
+Whoever can run this can read the database's password, so it acts as the system and needs no login.
+Every change is in the audit log with no user, action as in the application.
+"""
+
+from __future__ import annotations
+
+import argparse
+from typing import Any
+
+import psycopg
+
+from soca_fm import config
+from soca_fm.store import db
+
+from . import audit, invitations, providers, sessions, tokens, users
+from .access import CLASSES, ROLES, Access
+
+Conn = psycopg.Connection[Any]
+SYSTEM = Access.system()
+
+
+def bootstrap_admin(conn: Conn, github: str, http: providers.Http | None = None) -> int:
+    """Write the first admin: an account and its GitHub identity, by GitHub's permanent id.
+
+    Refuses when an enabled admin exists: after the first, admins are made by admins.
+    """
+    existing = conn.execute("SELECT login FROM app_user WHERE role = 'admin' AND enabled LIMIT 1").fetchone()
+    if existing:
+        raise SystemExit(f"There is an admin already ({existing[0]}). Further admins are made by an admin.")
+    subject, login = providers.github_id(github, http)
+    user_id = users.create(conn, SYSTEM, login, login, "-", role="admin", data_class="internal")
+    conn.execute(
+        "INSERT INTO user_identity (user_id, provider, subject, login_hint) VALUES (%s, 'github', %s, %s)",
+        [user_id, subject, login],
+    )
+    audit.write(conn, None, "identity.link", f"user:{user_id}", {"provider": "github", "how": "bootstrap"})
+    return user_id
+
+
+def _user(conn: Conn, login: str) -> dict[str, Any]:
+    user = users.by_login(conn, login)
+    if user is None:
+        raise SystemExit(f"No account {login!r}.")
+    return user
+
+
+def invitation_link(token: str) -> str:
+    base = config.get_settings().site_url or "https://<the site>"
+    return f"{base}/api/v1/auth/invite/{token}"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m soca_fm.auth", description=__doc__.split("\n")[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("bootstrap-admin")
+    p.add_argument("--github", required=True, metavar="NAME")
+
+    user = sub.add_parser("user").add_subparsers(dest="what", required=True)
+    p = user.add_parser("add")
+    p.add_argument("login")
+    p.add_argument("--name", required=True)
+    p.add_argument("--org", required=True)
+    p.add_argument("--role", choices=ROLES, default="viewer")
+    p.add_argument("--data-class", choices=CLASSES, default="public")
+    user.add_parser("list")
+    p = user.add_parser("set")
+    p.add_argument("login")
+    p.add_argument("--role", choices=ROLES)
+    p.add_argument("--data-class", choices=CLASSES)
+    toggle = p.add_mutually_exclusive_group()
+    toggle.add_argument("--disable", action="store_true")
+    toggle.add_argument("--enable", action="store_true")
+
+    sub.add_parser("invite").add_argument("login")
+    for name in ("grant", "revoke"):
+        p = sub.add_parser(name)
+        p.add_argument("source")
+        whom = p.add_mutually_exclusive_group(required=True)
+        whom.add_argument("--user", metavar="LOGIN")
+        whom.add_argument("--org")
+        if name == "grant":
+            p.add_argument("--internal", action="store_true", help="also the source's internal data")
+    sub.add_parser("logout-all")
+    args = parser.parse_args(argv)
+
+    with db.connect() as conn:
+        if args.command == "bootstrap-admin":
+            user_id = bootstrap_admin(conn, args.github)
+            print(f"Admin {args.github} written (account {user_id}). Log in with GitHub.")
+        elif args.command == "user" and args.what == "add":
+            user_id = users.create(conn, SYSTEM, args.login, args.name, args.org, args.role, None, args.data_class)
+            print(f"Account {args.login} made ({user_id}). Next: python -m soca_fm.auth invite {args.login}")
+        elif args.command == "user" and args.what == "list":
+            for u in users.list_all(conn, SYSTEM):
+                state = "" if u["enabled"] else "  DISABLED"
+                seen = f"{u['last_login']:%Y-%m-%d}" if u["last_login"] else "never"
+                via = ",".join(u["providers"]) or "not yet linked"
+                print(
+                    f"{u['login']:<24} {u['role']:<9} {u['data_class']:<11} {u['org'] or '':<20} {via:<16} {seen}{state}"
+                )
+        elif args.command == "user" and args.what == "set":
+            changes: dict[str, Any] = {}
+            if args.role:
+                changes["role"] = args.role
+            if args.data_class:
+                changes["data_class"] = args.data_class
+            if args.disable or args.enable:
+                changes["enabled"] = bool(args.enable)
+            users.update(conn, SYSTEM, _user(conn, args.login)["user_id"], **changes)
+            print(f"Account {args.login}: {changes or 'nothing to change'}")
+        elif args.command == "invite":
+            token = invitations.create(conn, SYSTEM, _user(conn, args.login)["user_id"])
+            print(f"One-time link for {args.login}, valid 7 days, shown only now:\n  {invitation_link(token)}")
+        elif args.command == "grant":
+            cls = "internal" if args.internal else "restricted"
+            whom_id = _user(conn, args.user)["user_id"] if args.user else None
+            users.grant(conn, SYSTEM, args.source, user_id=whom_id, org=args.org, access_class=cls)
+            print(f"{args.user or args.org} may see {cls} data of {args.source}.")
+        elif args.command == "revoke":
+            whom_id = _user(conn, args.user)["user_id"] if args.user else None
+            gone = users.revoke(conn, SYSTEM, args.source, user_id=whom_id, org=args.org)
+            print("Grant removed." if gone else "There was no such grant.")
+        elif args.command == "logout-all":
+            n_sessions = sessions.end_all(conn)
+            n_tokens = tokens.revoke_all(conn, SYSTEM)
+            audit.write(conn, None, "session.end_all", detail={"n": n_sessions})
+            print(f"{n_sessions} sessions ended, {n_tokens} tokens revoked.")
+    return 0

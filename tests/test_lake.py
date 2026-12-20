@@ -338,7 +338,13 @@ def _sample():
 def test_read_series_is_the_same_from_the_database_and_from_the_lake(data, db, db_schema, monkeypatch):
     from soca_fm.registry import entities
     from soca_fm.store import db as store_db
-    from soca_fm.store.read import read_series, resolution_for
+    import functools
+
+    from soca_fm.auth import Access
+    from soca_fm.store import read
+
+    read_series = functools.partial(read.read_series, access=Access.system())
+    resolution_for = functools.partial(read.resolution_for, access=Access.system())
 
     sample = _sample()
     in_db = _series(db, _source(db, "arso_meteo"), "arso:1:t", "db")
@@ -450,7 +456,12 @@ def test_read_series_is_the_same_from_the_database_and_from_the_lake(data, db, d
 def test_buckets_from_the_continuous_aggregates_equal_buckets_from_obs(db):
     """With masking the buckets of a ``db`` series come from obs_1h and obs_1d (plan 06), without it from obs."""
     from soca_fm.store import db as store_db
-    from soca_fm.store.read import read_series
+    import functools
+
+    from soca_fm.auth import Access
+    from soca_fm.store import read
+
+    read_series = functools.partial(read.read_series, access=Access.system())
 
     sid = _series(db, _source(db, "arso_meteo"), "arso:1:t", "db")
     rows = [(sid, T0 + dt.timedelta(minutes=10 * i), (i % 7) * 0.5, 1 if i % 5 == 0 else 0) for i in range(600)]
@@ -464,7 +475,12 @@ def test_buckets_from_the_continuous_aggregates_equal_buckets_from_obs(db):
 
 
 def test_read_series_gives_the_latest_forecast_run_or_the_named_one(db):
-    from soca_fm.store.read import read_series
+    import functools
+
+    from soca_fm.auth import Access
+    from soca_fm.store import read
+
+    read_series = functools.partial(read.read_series, access=Access.system())
 
     sid = _series(db, _source(db, "ecmwf_opendata"), "ecmwf:46.00_14.50:2t", "forecast")
     other = _series(db, db.execute("SELECT source_id FROM source").fetchone()[0], "ecmwf:46.00_14.50:tp", "forecast")

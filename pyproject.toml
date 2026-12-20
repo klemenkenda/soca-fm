@@ -75,10 +75,10 @@ ignore = ["E501"]
 python_version = "3.12"
 ignore_missing_imports = true
 follow_imports = "silent"
-files = ["src/soca_fm/config.py", "src/soca_fm/store", "src/soca_fm/registry"]
+files = ["src/soca_fm/config.py", "src/soca_fm/store", "src/soca_fm/registry", "src/soca_fm/auth"]
 
 [[tool.mypy.overrides]]
-module = ["soca_fm.config", "soca_fm.store.*"]
+module = ["soca_fm.config", "soca_fm.store.*", "soca_fm.auth", "soca_fm.auth.*"]
 strict = true
 
 [[tool.mypy.overrides]]
