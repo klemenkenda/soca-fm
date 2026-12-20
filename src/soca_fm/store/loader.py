@@ -77,6 +77,7 @@ KEEP_DONE_DAYS = 7  # notices of loaded files are kept this long, for a look at 
 COPY_ROWS = 500_000  # rows per piece handed to COPY
 SERIES_LAG = dt.timedelta(hours=1)  # series.last_ts may be this far behind (series_latest is exact)
 SETTLE_S = 900  # reconcile: a file younger than this may still have its notice under way
+MIN_FREE_GB = 100.0  # backfill and reconcile stop when the data disk has less free
 MISSING_OK = 10  # reconcile: more files than this without a ledger line means the notices are lost
 _OK = ("loaded", "superseded", "skipped")  # ledger states that mean "dealt with"
 _TS = pa.timestamp("us", tz="UTC")
@@ -841,7 +842,20 @@ def backfill(source: str, workers: int = 1, limit: int | None = None, min_free_g
             )
     out["seconds"] = round(time.monotonic() - t0, 1)
     out["rows_per_s"] = round(out["rows_read"] / max(out["seconds"], 0.001))
+    if not limit or limit >= len(todo):  # every file was tried: from now on the night keeps this source whole
+        mark_backfilled(source)
     return out
+
+
+def mark_backfilled(source: str, conn: Conn | None = None) -> None:
+    """Write down that the history of a source has been loaded (``source.meta.loader.backfilled``,
+    the time of the first complete backfill). Only then does ``reconcile`` look after the source."""
+    with db.use(conn) as c, c.transaction():
+        c.execute(
+            "UPDATE source SET meta = jsonb_set(meta, '{loader}', jsonb_build_object('backfilled', now()::text)) "
+            "WHERE source_id = %s AND NOT coalesce(meta->'loader' ? 'backfilled', false)",
+            [registry_sources.ensure(c, source)],
+        )
 
 
 _EXACT = """
@@ -859,27 +873,28 @@ def exact_counts(source: str, conn: Conn | None = None) -> int:
         return int(c.execute(_EXACT, [source]).rowcount)
 
 
-def loaded_sources(conn: Conn | None = None) -> list[str]:
-    """Sources with at least one file in the store: those the backfill has reached."""
-    query = (
-        "SELECT DISTINCT s.name FROM ingest_file f JOIN source s USING (source_id) WHERE f.status = 'loaded' ORDER BY 1"
-    )
+def backfilled_sources(conn: Conn | None = None) -> list[str]:
+    """Sources whose history a ``backfill`` has loaded to the end. A source with a few files in the
+    ledger does not count: the service loads every new file from the first day, and if that were
+    enough, the night would start loading two hundred million rows of history by itself."""
+    query = "SELECT name FROM source WHERE meta->'loader' ? 'backfilled' ORDER BY 1"
     with db.use(conn) as c:
         return [name for (name,) in c.execute(query)]
 
 
-def reconcile(only: Iterable[str] | None = None) -> dict[str, Any]:
-    """Files against the ledger for every source that is being loaded: load what is missing or has
-    changed, then make the series' counts exact. ``lost`` counts the files the notices should
+def reconcile(only: Iterable[str] | None = None, min_free_gb: float = MIN_FREE_GB) -> dict[str, Any]:
+    """Files against the ledger for every source whose history is loaded (``backfilled_sources``;
+    ``only`` names others at the caller's risk): load what is missing or has changed, then make
+    the series' counts exact. Stops, like a backfill, when the data disk runs short. ``lost`` counts the files the notices should
     have brought (older than SETTLE_S, never tried): more than a handful means the path is broken."""
     now = dt.datetime.now(UTC)
     out: dict[str, Any] = {"sources": {}, "lost": 0, "loaded": 0, "failed": 0}
-    for source in sorted(only) if only else loaded_sources():
+    for source in sorted(only) if only else backfilled_sources():
         if is_lake(source):
             continue
         todo, failed = missing(source)
         lost = sum(1 for f in todo if (now - f.mtime).total_seconds() > SETTLE_S and f.path not in failed)
-        res = backfill(source) if todo else {"loaded": 0, "failed": 0, "rows": 0}
+        res = backfill(source, min_free_gb=min_free_gb) if todo else {"loaded": 0, "failed": 0, "rows": 0}
         fixed = exact_counts(source)
         out["sources"][source] = {
             "missing": len(todo),
@@ -944,7 +959,7 @@ def verify(sample: int = 200, only: Iterable[str] | None = None, seed: int | Non
         SELECT series_id, count(*), min(ts), max(ts), coalesce(sum(value), 0) FROM obs
          WHERE series_id = ANY(%s) GROUP BY 1"""
     with db.connect() as c:
-        names = sorted(only) if only else loaded_sources(c)
+        names = sorted(only) if only else backfilled_sources(c)
         rows = c.execute(query, [names]).fetchall()
         picked = random.Random(seed).sample(rows, min(sample, len(rows)))
         in_db = {int(r[0]): r[1:] for r in c.execute(stats, [[int(r[2]) for r in picked]])}
@@ -996,7 +1011,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--source", required=True, action="append", help="may be given several times; loaded in this order")
     p.add_argument("--workers", type=int, default=1, help="connections for one large table (at most 8)")
     p.add_argument("--limit", type=int, help="stop after this many files (to measure)")
-    p.add_argument("--min-free-gb", type=float, default=100, help="stop when the data disk has less free")
+    p.add_argument("--min-free-gb", type=float, default=MIN_FREE_GB, help="stop when the data disk has less free")
     p = sub.add_parser("reconcile", help="files against the ledger, then exact counts")
     p.add_argument("--source", action="append")
     p = sub.add_parser("verify", help="compare random series with the files")
