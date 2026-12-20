@@ -98,15 +98,15 @@ Only after plan 08 has switched the old pages to the new API, the verify gate pa
 - [x] `verify --sample 200` reports zero differences. *2026-12-20 on sentinel, per source, 200 series each (all where a source has fewer): `arso_meteo` 0 (20.8 M rows compared), `arso_hydro` 0 (1.06 M), `radioaktivnost` 0 (all 122 series, 41.2 M), `sos112` 0 (2.26 M), `goriva` 0, `nap` 0, `traffic` 0, `arso_live` 0, `plants_live` 0 (all 24 series). `plants_live` first showed 24 differences: the check did not read polls written after their day table; fixed, D-031.*
 - [x] A poll written at T is visible in `series_latest` before T + 60 s (a brief check; the measurement over a day is moved to hardening, below). *2026-12-20 on sentinel, every staged poll written in the 2.5 hours after the pollers were restarted, 186 files, time from the file's writing to the commit that loaded it: `nap` 143 files, median 2.1 s, 99th percentile 5.0 s; `plants_live` 22, 2.7 s, 5.1 s; `traffic` 11, 2.7 s, 5.0 s; `arso_live` 10, 1.2 s, 4.8 s. The longest was 5.1 s and none came near 60 s, while the backfill, the compression and the aggregates were running beside it.*
 - [x] Killing the loader mid-file and restarting loads that file exactly once (test with a fault injected after `COPY`). *`tests/test_loader.py::test_a_crash_in_the_middle_leaves_nothing_and_the_file_is_loaded_once`: a fault after the copy and one after the load each leave no row, no ledger line and the notice in place; the next run loads the file once. Runs in CI against PostgreSQL with TimescaleDB.*
-- [ ] Stopping PostgreSQL for 10 min: pollers keep writing, notices accumulate, everything loads after restart, no alert except `database` and `loader`.
 - [x] Loading the same file twice changes zero rows (`rows_loaded = 0` the second time). *`test_one_file_goes_in_whole_and_only_once` (second load: skipped, "loaded before", 0 rows). On sentinel the first nightly reconcile (2026-12-20 19:03) met four files written again with the same content and loaded 0 rows from them.*
 - [x] `SELECT pg_size_pretty(hypertable_size('obs'))` recorded before and after compression. *2026-12-20 on sentinel, 302.9 million rows in 517 chunks: 26 GB (27,943,247,872 bytes) before, 2,823 MB (2,960,146,432 bytes) after, 9.4 times smaller; 515 chunks compressed in 17 minutes, the two newest stay open (policy: older than 45 days).*
 - [ ] After step 17: the old site still works, `data\dashboard` is under 1 GB, no process above 2 GB.
 
 ### Moved to hardening (owner's decision, 2026-12-20)
 
-Not needed to call this plan done; to be taken up in a later hardening phase:
+This is not production yet and long tests must not hold up development. Not needed to call this plan done; to be taken up in a later hardening phase:
 
+- Stopping PostgreSQL for 10 min on purpose: pollers keep writing, notices accumulate, everything loads after restart, no alert except `database` and `loader`. What is known without it: the test `test_without_the_database_the_notices_wait`, and on 2026-12-20 the database was away for six minutes while Docker was restarted; collection went on, the loader waited ("the database answers again after 330 s"), loaded what had gathered and reported no error. Which alerts were raised was not recorded.
 - The same latency measured over a whole day, with the 99th percentile reported (`loaded_at − mtime` of the staged polls in `ingest_file`, leaving out any time the database was stopped on purpose).
 
 ## Pitfalls
