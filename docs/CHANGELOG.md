@@ -11,6 +11,16 @@ Times are local (CET) unless marked UTC.
 - Read-only trials on sentinel: the sites in 0.17 s, the base map in 2.5 s (then cached six hours), the summary in 0.02 s.
 - To deploy: pull, `jobs restart api` and `jobs restart dashboard` (the policy is in the web server), build `web/`.
 
+## 2026-12-21: Plan 12, the road network on sentinel (00:15 to 00:25)
+
+With the owner's go, in the live checkout:
+
+- `git pull` to 49c93c3. Besides the road network this brought plan 11's job `notify` (PR #79); with the agreement of the session "11 alerts" nothing else of plan 11 was run, and the supervisor started `notify` itself. It sends nothing while `rules` runs `--quiet`.
+- `alembic upgrade head`: revisions **0013** (`forecast_score`, empty; agreed with the session "13 forecasting") and **0014** (`road_edge`).
+- `python -m soca_fm.ingest gurs_kgi`: `roads_20261219.zip`, 102 MB.
+- `python -m soca_fm.infra roads`: 155,691 road axes, 7,290 bridges and 129 tunnels created as entities. A second run skipped the file. Nothing was restarted.
+- `infra check`: the largest connected part holds 98.41 % of the public roads' length; Ljubljana to Maribor 124.7 km (reference 125.7 km).
+
 ## 2026-12-20, night: the application redesigned (code, D-060)
 
 - Light analytical look, Public Sans, one teal accent, a sidebar with the person's menu (language, theme, logout), fields coloured by family in the catalogue.

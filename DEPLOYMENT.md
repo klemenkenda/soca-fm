@@ -420,7 +420,7 @@ Outlines and official codes of municipalities, administrative units and settleme
 - Run `infra rivers` again when the gauges' positions change in the registry (277 gauges carry only their settlement's position until ARSO's map service answers), and after a newer download.
 - `river_edge` takes about 290 MB in the database.
 
-**Road network** (D-059; **not deployed yet**): the public roads of the GURS cadastre of public infrastructure as a graph, and the bridges and tunnels on them.
+**Road network** (D-059; deployed on 2026-12-21): the public roads of the GURS cadastre of public infrastructure as a graph, and the bridges and tunnels on them.
 
 | To | Run |
 |---|---|
@@ -433,7 +433,7 @@ Outlines and official codes of municipalities, administrative units and settleme
 - Bridges and tunnels are entities; a later file that lacks one leaves its entity and counts it as `missing`.
 ### 3.15 Forecasts (plan 13)
 
-The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a file in `src/soca_fm/models/`. **Nothing of it is a service yet**, and migration 0013 (`forecast_score`) is applied with the pull request that makes it one (D-057).
+The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a file in `src/soca_fm/models/`. **Nothing of it is a service yet.** Migration 0013 (`forecast_score`) is applied on sentinel since 2026-12-21, with the road network's 0014; the table stays empty until a run or `forecast score` is started.
 
 | To | Run |
 |---|---|
