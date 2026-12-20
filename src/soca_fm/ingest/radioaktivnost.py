@@ -26,8 +26,8 @@ import time
 
 import pandas as pd
 
-from .chunks import Chunk, run_chunks
-from .common import RateLimiter, get_session, mark_empty, record_retrieval, source_dir, write_series_meta
+from .chunks import SKIPPED, Chunk, run_chunks
+from .common import RateLimiter, get_session, record_retrieval, source_dir, write_series_meta
 from .contract import Alias, Connector, Options, Product
 from .meta import SeriesMeta
 
@@ -239,16 +239,11 @@ def run(product: str, opts: Options) -> list[str] | None:
             if s["first"] is None:
                 log.warning("%s station %s: no first measurement date, skipped", NAME, s["id"])
         if s["first"] is None:
-            return None
+            return SKIPPED                      # not known when it began: asked again, nothing marked
         if year < s["first"]:
-            if not c.open:
-                mark_empty(NAME, c.name)        # before the station existed
-            return None
-        df = parse(site.values(s, dt.datetime(year, 1, 1), dt.datetime(year, 12, 31, 23, 59, 59)), s)
-        if df.empty and not c.open:
-            mark_empty(NAME, c.name)
-        return df
+            return None                         # before the station existed
+        return parse(site.values(s, dt.datetime(year, 1, 1), dt.datetime(year, 12, 31, 23, 59, 59)), s)
 
     # the open years are read again on every scheduled run; a failed station-year is logged and read again next run
-    return run_chunks(NAME, chunks_of(stations, opts), fetch_one, opts, refresh_open_after=REFRESH_OPEN,
-                      mark_empty=False)
+    # a closed year without values is marked empty by the runner and not asked again
+    return run_chunks(NAME, chunks_of(stations, opts), fetch_one, opts, refresh_open_after=REFRESH_OPEN)

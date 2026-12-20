@@ -4,6 +4,42 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 21 written: anomaly detection (documentation only)
+
+Nothing was changed on the machines and no code was written.
+
+- `plan/21-anomaly-detection.md`: expected bands per series, and the rule kind `unexpected` that plan 11's engine evaluates; a value outside its band is a *suspect* sensor or an *unusual* situation. D-049, a draft.
+- `off_forecast` moved there from plan 13 part F; plans 00, 11, 13 and 19 point to it.
+- `PLAN.md`: component O, the gap it closes, phase 3, and a box in the order of work: 11 is needed by 21, and 21 runs beside 13.
+
+## 2026-12-20: Plan 12, the spatial units on sentinel (20:55 to 21:01)
+
+With the owner's go, in the live checkout:
+
+- `git pull` to 813874b. This also brought the code of plan 15 step B (#57); `dashboard` was **not** restarted, `web/` not built, the firewall not touched, so the site runs as before until that session deploys it.
+- `registry sync`: 33 entity types and the source `gurs_rpe` written, nothing else changed.
+- `python -m soca_fm.ingest gurs_rpe`: four layers, 19 MB, under `data\raw\gurs_rpe\files`.
+- `python -m soca_fm.infra units`: 6,035 settlements created, 282 known entities updated (212 municipalities and 58 administrative units got their outline, 12 regions their code), 12,846 codes, 6,305 parents.
+- `jobs restart loader`, so that new 112 events are written with their municipality.
+- `python -m soca_fm.events backfill --kind interventions --again`: 23 files, 389,726 events changed (their municipality), none failed. 17 older events of the live list stay unlinked.
+- Checked afterwards, reading only: the registry's job leaves `attrs.register`; the interventions of 2023-08-04 per municipality come back in 6 ms; the police accidents of 2024 per municipality, by a spatial join, in 0.2 s.
+
+## 2026-12-20: Plan 12 begun: entity types, the GURS spatial units (code only; nothing is deployed)
+
+On sentinel only reading (which codes the registry and the 112 events carry). The register was downloaded to the development machine and tried in a throw-away schema.
+
+- `ingest/gurs_rpe.py`: municipalities, administrative units, statistical regions and settlements from the open WFS of GURS (CC BY 4.0), one file per layer under `raw/gurs_rpe/files/`.
+- `src/soca_fm/infra/`: `python -m soca_fm.infra units` writes them as entities with outline, official codes and parents; known municipalities and administrative units get their outline and no second entity. D-048.
+- `registry/entity_types.csv`: the types of plan 12, part A. The registry's sync keeps `attrs.register`.
+- Events: an importer may name the entity by one of its codes (`entity_key`); 112 interventions name their municipality.
+- To deploy: DEPLOYMENT.md §3.14.
+## 2026-12-20: The web application is the site; the old pages are removed (D-050)
+
+- `soca_fm.dashboard` serves `web/dist` at `/` on ports 443 and 80. Kept: redirect to HTTPS, certificate renewal, `/api/v1` passed on to the API, `/tiles/`, `/api/jobs` and `/api/alerts` in their public form (atena and the supervisor ask them).
+- Removed: `dashboard/static` (four pages), their endpoints, the inventory scan, the series store, profiles, the sensor index, heatmaps, the operators' token; 11 modules and the tests of them. Port 8443, `--app-port` and `/to-app` of the entry below are gone before they were used on a machine.
+- Not shown any more for now: sensor map, heatmaps, "still to download", growth chart.
+- On sentinel: see the entry of the deployment below, when it is made.
+
 ## 2026-12-20: Plan 15 step B: catalogue, entity panel, operations; the application on port 8443 (code only)
 
 Nothing was changed on sentinel or atena. The pages were looked at on a laptop with requests passed on to the public API on sentinel, as nobody.
@@ -16,6 +52,14 @@ Nothing was changed on sentinel or atena. The pages were looked at on a laptop w
 
 - The old pages are not moved onto `/api/v1`; the old site is retired with plan 15 (D-046). Plan 08 loses steps 11 to 13 and one acceptance check; Caddy stays.
 - Plan 08 records the first latency run on sentinel with the loaded data: every budget held.
+
+## 2026-12-20: Plan 09, second pass over the connectors the audit named (code only; nothing restarted)
+
+- `chunks.run_chunks` can fetch several chunks at a time (`workers=`) and knows the answer `SKIPPED` (not now: nothing stored, nothing marked, no failure).
+- `modis_ornl`, `ecmwf_opendata`, `static_layers` and the bicycle files of `traffic` run through it; `radioaktivnost` lets it mark the empty years.
+- Changed behaviour: a `modis_ornl` point or an `ecmwf_opendata` run with failed requests is still kept as `_partial` and asked again, but now counts as failed, so a run in which nothing complete was written ends non-zero. `static_layers` marks a file the provider does not have (404) as empty and does not ask again; `--force` asks for everything.
+- Metadata: `ecmwf_opendata` writes series records (it wrote none); `traffic` (`pldp`, `bikes`) and `nap` write through `SeriesMeta`, old names kept. For `nap` this takes effect at its next restart; no restart was made for it.
+- What is left is a list of eight cases in `plan/09-connector-contract.md`, part D, for the owner to decide one by one.
 
 ## 2026-12-20: atena on the current code (20:04 to 20:20)
 

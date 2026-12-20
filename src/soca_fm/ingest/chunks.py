@@ -61,6 +61,7 @@ class StopRun(Exception):
 
 
 SAVED = object()  # returned by a fetch function that stored the chunk itself
+SKIPPED = object()  # returned when the chunk cannot be fetched now: nothing stored, nothing marked, no failure
 
 
 def _open_from(n: int, end: dt.date, today: dt.date, open_last: int) -> int:
@@ -256,6 +257,31 @@ def remove_replaced(source: str, name: str, *old: str) -> None:
     _remove_superseded(source, Chunk(name, supersedes=tuple(old)))
 
 
+def _fetched(left: list[Chunk], fetch_one: Callable[[Chunk], Any], workers: int):
+    """(chunk, what ``fetch_one`` returned, the exception it raised) in the order of ``left``."""
+
+    def call(c: Chunk):
+        try:
+            return fetch_one(c), None
+        except Exception as e:
+            return None, e
+
+    if workers <= 1:
+        for c in left:
+            yield (c, *call(c))
+        return
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = [(c, pool.submit(call, c)) for c in left]
+        try:
+            for c, f in futures:
+                yield (c, *f.result())
+        finally:  # the run was stopped: what has not started is not started
+            for _, f in futures:
+                f.cancel()
+
+
 def run_chunks(
     source: str,
     chunks: Iterable[Chunk],
@@ -266,14 +292,19 @@ def run_chunks(
     recheck_empty_after: dt.timedelta | None = None,
     mark_empty: bool = True,
     after: Callable[[Chunk, pd.DataFrame | None], None] | None = None,
+    workers: int = 1,
 ) -> list[str]:
     """Fetch and store what ``todo`` leaves. Returns the names written (in a dry run: the names it would write).
 
     ``fetch_one(chunk)`` returns a tidy frame (stored under ``chunk.name``), ``None`` or an empty
     frame (nothing there: a closed chunk is marked empty so it is not asked again), or ``SAVED``
-    when it stored the chunk itself. An exception fails that chunk only: it is logged as an error
-    and the run goes on. ``StopRun`` ends the run quietly. ``after(chunk, frame)`` runs after each
-    stored chunk (metadata).
+    when it stored the chunk itself, or ``SKIPPED`` when it cannot be fetched now (nothing is stored
+    or marked, and it is asked again next run). An exception fails that chunk only: it is logged as
+    an error and the run goes on. ``StopRun`` ends the run quietly. ``after(chunk, frame)`` runs
+    after each stored chunk (metadata).
+
+    ``workers`` above 1 fetches that many chunks at a time, for providers that are slow and not
+    strict. Storing, marking and ``after`` stay in the calling thread, in the order of the plan.
 
     If a chunk failed and nothing at all was written, the run ends with ``RuntimeError`` so the
     scheduler sees a failed run."""
@@ -284,15 +315,16 @@ def run_chunks(
     if getattr(opts, "dry_run", False):
         return [c.name for c in left]
     written, failed = [], 0
-    for c in left:
-        try:
-            out = fetch_one(c)
-        except StopRun as e:
-            log.info("[%s] stopping before %s: %s", source, c.name, e)
+    for c, out, error in _fetched(left, fetch_one, workers):
+        if isinstance(error, StopRun):
+            log.info("[%s] stopping before %s: %s", source, c.name, error)
             break
-        except Exception as e:  # one chunk must not end the others; the error is counted
+        if error is not None:  # one chunk must not end the others; the error is counted
             failed += 1
-            log.error("[%s] %s failed: %s: %s", source, c.name, type(e).__name__, e)
+            log.error("[%s] %s failed: %s: %s", source, c.name, type(error).__name__, error)
+            continue
+        if out is SKIPPED:
+            log.info("[%s] %s: not now", source, c.name)
             continue
         if out is SAVED:
             frame = None

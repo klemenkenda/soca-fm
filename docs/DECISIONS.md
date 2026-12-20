@@ -725,4 +725,52 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 - **"Events nearby" is a box of about 8 km around the entity**, the ten newest.
 - **The operations page reads the supervisor's record as it is** (`/ops/jobs`), whose shape the API does not type; the page names the few fields it uses.
 
+*Replaced by D-050 the same day: the application is on 443 and port 8443 was never taken into use.*
+
 **Consequences.** Port 8443 must be open in the firewall of sentinel and reachable from where people sit; from outside the institute it may not be. With plan 18 the edge serves the application under the main address and this port, `/to-app` and the handler go.
+
+## D-048: Spatial units from the GURS register; how an event names its entity (2026-12-20)
+
+**Context.** Plan 12 begins with the administrative units (B1). The registry already had the 212 municipalities and 58 administrative units as entities without an outline, made from the names in the 112 and police series. Events could not be tied to them.
+
+**Decision.**
+
+- **Source.** The register of spatial units (RPE) of GURS through its open WFS, no login: municipalities, administrative units, statistical regions and settlements. GURS's general terms give all its data as CC BY 4.0 with the source named, so the source `gurs_rpe` is `public`. The layers are kept as served (GeoJSON, D96/TM), one file per layer; a layer on disk is fetched again only with `--force`, because outlines change a few times a year.
+- **No second entity for a known unit.** The importer (`soca_fm.infra.units`) takes the entity that carries the register's identifier, else the one other sources made: a municipality by the name the 112 series use (`obcina:<slug>`), an administrative unit by the police files' name, a region by its name. All 212 municipalities and 58 administrative units of the live registry match this way; only settlements are new entities.
+- **Codes are cross-references**: `gurs_eid` (18 digits, every unit), `gurs_obcina`, `gurs_upravna_enota`, `gurs_statisticna_regija`, `gurs_naselje` (municipality code times 1000 plus the settlement's), and `gurs_obcina_mid`: the older eight-digit identifier, which is digits 10 to 17 of the new one and which the 112 reports carry. All 212 identifiers in the 112 reports are found this way.
+- **`attrs.register`** holds what the register says (identifier, code, date of its last change). The registry's sync rewrites `attrs` of the entities it knows, so `register` joins the keys it keeps (`registry/entities.py`, `KEPT_ATTRS`). It does not touch an outline it has no position for. The name of a known entity stays the registry's.
+- **Statistical regions keep the registry's outline** (GISCO, 1:1 M), which `sync_regions` writes at every sync: two writers of one column would undo each other. The register's outline is used to find the region of a municipality and is not stored. To be settled when a map needs the exact regions.
+- **Parents**: settlement → municipality (the register says it), municipality → statistical region (where its inner point lies), administrative unit → country. Containment of anything else is computed when asked (plan 12, step 3).
+- **An event names its entity as its provider does** (plan 12, step 15): an importer of events may give `entity_key`, `"<scheme>:<code>"` of `entity_xref`, and the upsert looks the entity up. A code the registry does not know leaves the event unlinked and is no error, so the importers work before and after a register is in. The 112 report gives `gurs_obcina_mid:<MID>`, the live list `obcina:<slug of the name>`. Events already stored get their municipality when their files are read again (`events backfill --kind interventions --again`).
+- **Entity types.** `entity_types.csv` has the types of plan 12, part A. `border_crossing` becomes critical, as the plan marks it. `supply_area` (D-043) waits for the owner's review of the dependency model.
+
+**Not decided here.** Police accidents and road events get no `entity_id` yet: an accident belongs to a municipality and to a road segment, and `event` has one column. With the outlines in, the municipality of any event with a place is a spatial join.
+
+## D-049: Anomaly detection is a plan of its own (21), tied to the rules engine as forecasting is (2026-12-20, draft)
+
+**Context.** Anomaly detection existed only as an optional last part of plan 13 (`off_forecast`: a value outside the forecast's interval) and as one row in plan 19. The data-quality kinds of plan 11 (`stale`, `range`, `flatline`, `spike`, `gap`, `neighbour`) need no idea of what is usual, so a drifting sensor, or a quiet motorway on a working morning, passes all of them. The owner asked for a plan, linked to plan 11 the way forecasting is.
+
+**Decision** (the plan is the owner's request; its content is a draft and not yet reviewed).
+
+- **[Plan 21](../plan/21-anomaly-detection.md)**, phase 3. It delivers expected bands (quantiles per series and calendar slot, from history; or the interval of a short-lead forecast; later a model's score). Plan 11's engine evaluates them as one rule kind, `unexpected`, and owns the alerts: no second engine and no second alert table.
+- **Two outcomes, two words.** Outside the band while neighbours are inside is *suspect*: class `data`. Outside together with the neighbours, or explained by an event, is *unusual*: class `hazard`, level `info`, rolled up per area. No new alert class.
+- **Such a verdict never suppresses a hazard alert**, unlike `range`, `flatline` and `spike` (plan 11 step 7): a flood is the most unusual value a gauge shows.
+- **`off_forecast` moves** from plan 13 part F to plan 21 and is built once, there.
+- **No history of scores is stored** at first: alerts keep what fired, and a past score can be recomputed from data before its date. To revisit if plan 19 wants scores as training input.
+- **Nothing is enabled before the evaluation** of plan 21 part E: injected faults, a one-year replay against a budget of alerts, and known days.
+
+**Open, for the owner:** the first set of quantities, the budgets of alerts, and whether *unusual* may ever be more than `info`.
+
+## D-050: The web application takes ports 443 and 80; the old pages are removed (2026-12-20)
+
+**Context.** D-046 said the old site goes as a whole when the application replaces it, and D-047 put the application on port 8443 meanwhile. The owner then asked for the application on the default ports and for the old pages to be removed now, before the application has a map.
+
+**Decision.**
+
+- **The process of the job `dashboard` serves the application at `/`** on 443, with 80 redirecting, and keeps what is not a page: the redirect and HSTS, the certificate and its renewal, the forwarder of `/api/v1` (D-040), the tile proxy for the map to come, and the two answers the machines ask for (`/api/jobs` for atena's watchdog, `/api/alerts` for the supervisor's check of its own site). Port 8443, `--app-port`, `/to-app` and the build setting `SOCA_DT_LOGIN_RETURN` go: a login returns straight to the page.
+- **Removed from the code**: the four pages (`dashboard/static`), their endpoints (`/api/status`, `/api/progress`, `/api/history`, `/api/rescan`, `/api/sensors/*`, `/api/heatmaps*`, `/api/catalogue/*`, `/api/jobs/log`, `/ops-login`), the threads that fed them (inventory scan, series store and profile builds, sensor index, tile prefetch, download planner) and the modules only they used: `sensors`, `catalogue`, `heatmaps`, `heatmap_sources`, `grids`, `climate_grids`, `road_net`, `road_segments`, `series_store`, `profile`, `plainpickle`, and the class `collect.Inventory`.
+- **The operators' token of the old site goes with it** (`SOCA_FM_OPS_TOKEN`, `SOCA_FM_OPS_NETWORKS`). Operators' data is behind the login and the role operator, through `/api/v1/ops`.
+- **Kept though no page uses it now**: `dashboard/progress.py` (the scheduler's job `plan` calls its `plan()`), with `schedule.py`, `dashboard/jobs.py` and the rest of `collect.py`, which make the table "still to download". Whether that table returns through the API or the code goes is decided with the operations page.
+- **Dropped from view by the owner's instruction, not replaced yet**: the sensor map with warnings above thresholds, the ten heatmaps (D-024), the download progress table and the growth chart, the old catalogue's coverage and profile views, "rescan now". Plan 15 lists them under its first acceptance check with the plan that brings each back, or none.
+
+**Consequences.** Until plan 15 step C there is no map on the site. The process no longer reads `data/raw` or builds anything, so it starts in a second and holds little memory; nothing writes `data/dashboard/series_store`, `filecache.pkl`, `inventory.json`, `history.jsonl`, `profiles` or `heatmaps` any more, and they stay on sentinel until the owner says to delete them. An old address of a page (`/sensors/`, `/jobs/`) now shows the application's "not found" page; an old `/api/...` address answers 404.

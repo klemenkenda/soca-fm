@@ -147,75 +147,6 @@ def test_arso_hydro_wfs_coords():
     assert out.loc["1111", "lon"] == 13.9
 
 
-def test_series_store_roundtrip(tmp_path, monkeypatch):
-    import pandas as pd
-    from soca_fm.dashboard import series_store as ss
-    raw = tmp_path / "raw" / "src"
-    raw.mkdir(parents=True)
-    monkeypatch.setattr(ss, "RAW", tmp_path / "raw")
-    monkeypatch.setattr(ss, "STORE", tmp_path / "store")
-    monkeypatch.setattr(ss, "ROW_GROUP", 4)
-    monkeypatch.setattr(ss, "BUCKET_ROWS", 10)   # force several buckets
-    ts = pd.date_range("2020-01-01", periods=12, freq="D", tz="UTC")
-    for i in range(3):   # series spread over files
-        pd.DataFrame({"series_id": [f"s{j}" for j in range(4) for _ in range(4)],
-                      "timestamp": list(ts[i * 4:(i + 1) * 4]) * 4,
-                      "value": [float(j * 100 + i * 4 + k) for j in range(4) for k in range(4)]}
-                     ).to_parquet(raw / f"part{i}.parquet")
-    man = ss.build("src")
-    assert man["rows"] == 48 and len(man["series"]) == 4
-    st = ss.Store()
-    df = st.read("src", "s2")
-    assert len(df) == 12 and df["value"].is_monotonic_increasing and set(df["series_id"]) == {"s2"}
-    tmin, tmax, lt, lv, n = st.info("src", "s3")
-    assert n == 12 and lv == 311.0 and tmax == ts[-1]
-    assert not ss.needs_build("src", st)
-    files = [(str(p), (p.stat().st_size, p.stat().st_mtime)) for p in raw.glob("*.parquet")]
-    assert st.delta("src", files) == []
-    # a period is answered from the row groups that hold it, whatever kind of time is asked with
-    assert list(st.read("src", "s2", start=ts[8])["timestamp"]) == list(ts[8:])
-    assert list(st.read("src", "s1", start=ts[5], end=ts[6].to_pydatetime())["value"]) == [105.0, 106.0]
-    assert len(st.read("src", "s0", end=ts[0])) == 1 and len(st.read("src", "s3", start=ts[11] + pd.Timedelta("1s"))) == 0
-    # one small new file does not rewrite the source; a fifth of it does, and so does a day
-    pd.DataFrame({"series_id": ["s0"], "timestamp": [ts[-1] + pd.Timedelta("1D")], "value": [1.0]}).to_parquet(raw / "new.parquet")
-    assert not ss.needs_build("src", st, max_share=0.9) and ss.needs_build("src", st, max_share=0.01)
-    assert ss.needs_build("src", st, max_share=0.9, max_age_h=0)
-    # times finer than microseconds are cut off, not refused
-    pd.DataFrame({"series_id": ["n"], "timestamp": pd.to_datetime(["2021-01-01T00:00:00.123456789Z"]).astype("datetime64[ns, UTC]"),
-                  "value": [1.0]}).to_parquet(raw / "nano.parquet")
-    assert "n" in ss.build("src")["series"]
-
-
-def test_inventory_reads_footers(tmp_path):
-    import pandas as pd
-    from soca_fm.dashboard.collect import Inventory
-    ts = pd.date_range("2020-01-01", periods=6, freq="h", tz="UTC")
-    f = tmp_path / "a.parquet"
-    pd.DataFrame({"series_id": ["x", "x", "y", "y", "y", None], "timestamp": ts, "value": 1.0}).to_parquet(f, row_group_size=2)
-    rows, a, b, ids = Inventory._read(f)
-    assert rows == 6 and a == ts[0] and b == ts[-1] and ids == {"x", "y"} and a.tzinfo is not None
-    g = tmp_path / "text.parquet"                       # times stored as text: read the old way
-    pd.DataFrame({"series_id": ["x"], "timestamp": ["2020-01-01T00:00:00Z"], "value": [1.0]}).to_parquet(g)
-    rows, a, b, ids = Inventory._read(g)
-    assert rows == 1 and a == ts[0] and ids == {"x"}
-
-
-def test_series_store_invalid_flags(tmp_path, monkeypatch):
-    import pandas as pd
-    from soca_fm.dashboard import series_store as ss
-    raw = tmp_path / "raw" / "eea"
-    raw.mkdir(parents=True)
-    monkeypatch.setattr(ss, "RAW", tmp_path / "raw")
-    monkeypatch.setattr(ss, "STORE", tmp_path / "store")
-    ts = pd.date_range("2024-01-01", periods=4, freq="h", tz="UTC")
-    pd.DataFrame({"series_id": ["a"] * 4, "timestamp": ts, "value": [1.0, -999.0, 3.0, -999.0],
-                  "quality_flag": ["1/1", "-1/1", "2/3", "-99/1"]}).to_parquet(raw / "x.parquet")
-    ss.build("eea")
-    df = ss.Store().read("eea", "a")
-    assert df["value"].isna().tolist() == [False, True, False, True]
-    assert ss.Store().info("eea", "a")[3] == 3.0   # latest valid value
-
-
 def test_gurs_tiles_area_and_layers():
     from soca_fm.dashboard import tiles
     assert tiles.in_slovenia(9, 276, 181)          # Ljubljana area
@@ -408,42 +339,6 @@ def test_arso_hydro_stops_when_refused(tmp_path, monkeypatch):
     assert len(calls) == ah.MAX_FAILS
 
 
-def test_catalogue_browse(tmp_path, monkeypatch):
-    import json
-    from soca_fm import semantics
-    from soca_fm.dashboard import catalogue as c
-    monkeypatch.setattr(c, "RAW", tmp_path / "raw")
-    monkeypatch.setattr(c, "PROFILES", tmp_path / "profiles")
-    monkeypatch.setattr(c, "_cache", {})
-    monkeypatch.setattr(c, "_all", {"sig": None, "df": None, "groups": None, "busy": False})
-    table = tmp_path / "semantics.csv"
-    table.write_text(semantics.TABLE.read_text(encoding="utf-8"), encoding="utf-8")
-    monkeypatch.setattr(semantics, "TABLE", table)
-    data = {
-        "arso_meteo": [{"series_id": "arso:meteo:1:t2m", "variable": "t2m", "station_id": "1", "station_name": "Ljubljana Bežigrad"},
-                       {"series_id": "arso:meteo:2:p", "variable": "p", "station_id": "2", "station_name": "Koper"}],
-        "sistat": [{"series_id": "sistat:T:0/1", "table": "T", "table_title": "Deaths", "dims": {"SEX": "Males"}},
-                   {"series_id": "sistat:T:0/2", "table": "T", "table_title": "Deaths", "dims": {"SEX": "Females"}}],
-        "newsource": [{"series_id": "new:x:foo"}]}
-    for src, ms in data.items():
-        (tmp_path / "raw" / src).mkdir(parents=True)
-        (tmp_path / "raw" / src / "series.jsonl").write_text("\n".join(json.dumps(m) for m in ms), encoding="utf-8")
-    r = c.browse()
-    assert r["total"] == 5 and {g["source"] for g in r["groups"]} == set(data)
-    deaths = [g for g in r["groups"] if g["source"] == "sistat"]
-    assert len(deaths) == 1 and deaths[0]["n"] == 2 and deaths[0]["label"] == "Deaths"   # one item per table
-    r = c.browse("bezigrad temperature")   # no diacritics; words from name and meaning
-    assert [x["series_id"] for x in r["rows"]] == ["arso:meteo:1:t2m"] and r["rows"][0]["source"] == "arso_meteo"
-    r = c.browse("", {"theme": "Weather", "item": "arso_meteo:p"})
-    assert r["total"] == 1 and len(r["groups"]) == 4   # a selection filters the rows, not the graph's groups
-    assert c.browse("no such thing")["rows"] == []
-    # an edited range shows without a restart
-    import os
-    table.write_text(table.read_text(encoding="utf-8").replace("air temperature,air_temperature,°C,air,yes,measured,-50,50", "air temperature,air_temperature,°C,air,yes,measured,-44,50"), encoding="utf-8")
-    os.utime(table, (2e9, 2e9))
-    assert c.series("arso_meteo", "t2m")["rows"][0]["valid_min"] == -44
-
-
 def test_write_series_meta_is_quiet_atomic_and_shared(tmp_path, monkeypatch):
     import json
     import os
@@ -492,35 +387,26 @@ def test_write_series_meta_is_quiet_atomic_and_shared(tmp_path, monkeypatch):
     assert "after" in p.read_text(encoding="utf-8") and not lock.exists()
 
 
-def test_dashboard_server_basics(tmp_path, monkeypatch):
-    """Kept connections, compression, "not modified", errors without their text, operators' parts."""
+def test_web_site_basics(tmp_path, monkeypatch):
+    """Kept connections, compression, "not modified", errors without their text, what the machines ask."""
     import gzip
     import http.client
+    import io as _io
     import json
+    import logging
+    import socket
     import threading
     import time
     from soca_fm.dashboard import server
-    from soca_fm.jobs import common as jc
-    static = tmp_path / "static"
-    (static / "vendor").mkdir(parents=True)
-    (static / "index.html").write_text("<html>" + "x" * 5000 + "</html>", encoding="utf-8")
-    (static / "vendor" / "lib.js").write_text("var a = 1;" * 300, encoding="utf-8")
-    monkeypatch.setattr(server, "STATIC", static)
-    settings = {}
-    monkeypatch.setattr(jc, "setting", lambda name, default="": settings.get(name, default))
-    monkeypatch.setattr(server.State, "live", {"processes": [{"pid": 1}], "logs": ["l"], "credentials": ["c"],
-                                               "disk": {"free_bytes": 1, "path": "D:/x"}, "version": "v", "pollers": []})
-    monkeypatch.setattr(server.State, "live_at", 9e12)
-    monkeypatch.setattr(server.State, "inventory", None)
-    monkeypatch.setattr(server.State, "planner", None)
+    from soca_fm.jobs import report
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<html>" + "x" * 5000 + "</html>", encoding="utf-8")
+    (dist / "assets" / "index-abc.js").write_text("var a = 1;" * 300, encoding="utf-8")
     srv = server.Server(("127.0.0.1", 0), server.Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
-        c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=10)
         # a visitor that hangs up mid-request leaves no traceback in the log
-        import io as _io
-        import logging
-        import socket
         seen = _io.StringIO()
         h = logging.StreamHandler(seen)
         logging.getLogger("soca_fm.dashboard").addHandler(h)
@@ -531,13 +417,13 @@ def test_dashboard_server_basics(tmp_path, monkeypatch):
         monkeypatch.undo()
         logging.getLogger("soca_fm.dashboard").removeHandler(h)
         assert "Traceback" not in seen.getvalue()
-        monkeypatch.setattr(server, "STATIC", static)
-        monkeypatch.setattr(jc, "setting", lambda name, default="": settings.get(name, default))
-        monkeypatch.setattr(server.State, "live", {"processes": [{"pid": 1}], "logs": ["l"], "credentials": ["c"],
-                                                   "disk": {"free_bytes": 1, "path": "D:/x"}, "version": "v", "pollers": []})
-        monkeypatch.setattr(server.State, "live_at", 9e12)
-        monkeypatch.setattr(server.State, "inventory", None)
-        monkeypatch.setattr(server.State, "planner", None)
+
+        monkeypatch.setattr(server.Handler, "dist", dist)
+        monkeypatch.setattr(server.State, "https_port", 0)
+        monkeypatch.setattr(report, "alerts", lambda: {"open": [{"level": "warning", "title": "SECRET"}, {"level": "critical"}],
+                                                       "mail_error": "SECRET"})
+        monkeypatch.setattr(report, "snapshot", lambda: {"age_s": 3, "now": 9, "jobs": {"nap": "SECRET"}})
+        c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=10)
 
         def get(path, method="GET", **headers):
             c.request(method, path, headers=headers)
@@ -549,88 +435,59 @@ def test_dashboard_server_basics(tmp_path, monkeypatch):
         sock = c.sock
         r2, body = get("/", **{"If-None-Match": r.getheader("ETag")})
         assert r2.status == 304 and body == b"" and c.sock is sock          # the same connection
-        r, body = get("/vendor/lib.js")
+        r, body = get("/assets/index-abc.js")
         assert r.status == 200 and "immutable" in r.getheader("Cache-Control") and body.startswith(b"var a")
-        r, body = get("/../../pyproject.toml")
-        assert r.status == 404
+        assert get("/../../pyproject.toml")[0].status == 404
 
-        monkeypatch.setattr(server, "live_status", lambda: 1 / 0)
-        r, body = get("/api/status")
-        err = json.loads(body)
-        assert r.status == 500 and err["error"] == "internal error" and "division" not in body.decode() and err["ref"]
-        monkeypatch.undo()                                                # live_status back (and the rest)
-        monkeypatch.setattr(server, "STATIC", static)
-        monkeypatch.setattr(jc, "setting", lambda name, default="": settings.get(name, default))
-        monkeypatch.setattr(server.State, "live", {"processes": [{"pid": 1}], "logs": ["l"], "credentials": ["c"],
-                                                   "disk": {"free_bytes": 1, "path": "D:/x"}, "version": "v", "pollers": []})
-        monkeypatch.setattr(server.State, "live_at", 9e12)
-        monkeypatch.setattr(server.State, "inventory", None)
-        monkeypatch.setattr(server.State, "planner", None)
-
-        r, body = get("/api/status")                                      # nothing set: as before
-        assert json.loads(body)["live"]["processes"] == [{"pid": 1}]
-        settings["SOCA_FM_OPS_TOKEN"] = "s3cret"
-        r, body = get("/api/status")
-        live = json.loads(body)["live"]
-        assert live["restricted"] and live["processes"] == [] and live["disk"] == {"free_bytes": 1} and live["version"] == "v"
-        assert get("/api/rescan", "POST")[0].status == 403 and get("/api/jobs/log?job=nap")[0].status == 403
-        assert get("/api/rescan", "POST", **{"X-Ops-Token": "wrong"})[0].status == 403
-        assert get("/api/rescan")[0].status == 405 and get("/other", "POST")[0].status == 404
-        assert get("/ops-login?token=wrong")[0].status == 403
-        r, body = get("/ops-login?token=s3cret")
-        assert r.status == 302 and r.getheader("Location") == "/jobs/" and "ops=s3cret" in r.getheader("Set-Cookie")
-        r, body = get("/api/status?token=s3cret")
-        assert json.loads(body)["live"]["processes"] and "ops=s3cret" in r.getheader("Set-Cookie")
-        assert get("/api/rescan", "POST", Cookie="a=b; ops=s3cret")[0].status == 200
-
-        # outsiders: the plan without logs, processes and error texts; alerts as a number; jobs only as "alive"
-        class Plan:
-            def refresh_schedules(self):
-                lim = {"kind": "quota", "reason": "used up", "message": "SECRET", "at": 1, "resume_at": None, "log": "SECRET.log"}
-                return {"generated": "g", "done": 1, "total": 2, "seconds": 3, "limits": {"a": lim}, "items": [
-                    {"command": "a --x", "source": "a", "state": "limited", "done": 1, "total": 2, "pid": 4711, "limit": lim,
-                     "wait": {"state": "queued", "why": "SECRET", "until": 5}, "recent": ["SECRET"], "log": "SECRET.log",
-                     "error": "SECRET", "running_command": "SECRET"}]}
-        monkeypatch.setattr(server.State, "planner", Plan())
-        from soca_fm.dashboard import jobs as dj
-        monkeypatch.setattr(dj, "alerts", lambda: {"open": [{"level": "warning", "title": "SECRET"}, {"level": "critical"}],
-                                                   "mail_error": "SECRET"})
-        monkeypatch.setattr(dj, "snapshot", lambda: {"age_s": 3, "now": 9, "jobs": {"nap": "SECRET"}})
-        for p in ("/api/status", "/api/progress", "/api/alerts", "/api/jobs"):
+        # what the machines ask: alerts as a number, jobs only as "alive", nothing of their texts
+        for p in ("/api/alerts", "/api/jobs"):
             r, body = get(p)
-            assert r.status == 200 and b"SECRET" not in body and b"4711" not in body, p
-            assert b"SECRET" in get(p, **{"X-Ops-Token": "s3cret"})[1], p
+            assert r.status == 200 and b"SECRET" not in body, p
+            assert b"SECRET" not in get(p, **{"X-Ops-Token": "anything"})[1], p   # the old token opens nothing
         assert json.loads(get("/api/alerts")[1]) == {"restricted": True, "count": 2, "worst": "critical"}
         assert json.loads(get("/api/jobs")[1])["age_s"] == 3                # atena's watchdog reads this
-        assert json.loads(get("/api/progress")[1])["items"][0]["pid"] is True
+        # the old site's own endpoints are gone; an old page's address is the application's to answer
+        for p in ("/api/status", "/api/progress", "/api/sensors/sites", "/api/catalogue/sources", "/api/rescan"):
+            assert get(p)[0].status == 404, p
+        for p in ("/sensors/", "/jobs/", "/catalogue/sources/arso_hydro"):
+            assert get(p)[1].startswith(b"<html>"), p
+        assert get("/api/rescan", "POST")[0].status == 404 and get("/other", "POST")[0].status == 404
+        c.close()
+        c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=10)
+
+        monkeypatch.setattr(report, "alerts", lambda: 1 / 0)
+        r, body = get("/api/alerts")
+        err = json.loads(body)
+        assert r.status == 500 and err["error"] == "internal error" and "division" not in body.decode() and err["ref"]
 
         r, _ = get("/")
         assert r.getheader("Referrer-Policy") == "same-origin" and r.getheader("X-Content-Type-Options") == "nosniff"
+        assert "frame-ancestors 'none'" in r.getheader("Content-Security-Policy")
         assert r.getheader("Strict-Transport-Security") is None              # not over plain HTTP
 
         # with HTTPS on, HTTP redirects to it, but not for the machine itself or certificate challenges
         monkeypatch.setattr(server.State, "https_port", 443)
-        assert get("/api/alerts")[0].status == 200
-        real = server.is_loopback
+        assert get("/api/jobs")[0].status == 200
         monkeypatch.setattr(server, "is_loopback", lambda ip: False)
-        r, _ = get("/sensors/?a=1", Host="example.org:80")
-        assert r.status == 301 and r.getheader("Location") == "https://example.org/sensors/?a=1"
-        assert get("/api/rescan", "POST", Host="example.org")[0].status == 308
+        r, _ = get("/catalogue?q=1", Host="example.org:80")
+        assert r.status == 301 and r.getheader("Location") == "https://example.org/catalogue?q=1"
+        assert get("/api/v1/auth/logout", "POST", Host="example.org")[0].status == 308
+        c.close()
+        c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=10)
         assert get("/", Host="evil/x")[0].status == 400
         assert get("/.well-known/acme-challenge/none")[0].status == 404
-        monkeypatch.setattr(server.State, "https_port", 0)
-        monkeypatch.setattr(server, "is_loopback", real)
+        monkeypatch.undo()
 
-        settings["SOCA_FM_OPS_NETWORKS"] = "127.0.0.0/8, nonsense"
-        assert get("/api/rescan", "POST")[0].status == 200
+        (dist / "index.html").unlink()                                       # not built: said so, not a blank page
+        monkeypatch.setattr(server.Handler, "dist", dist)
+        monkeypatch.setattr(server.State, "https_port", 0)
+        r, body = get("/")
+        assert r.status == 503 and b"not built" in body
     finally:
         srv.shutdown()
         srv.server_close()
     assert server.is_loopback("127.0.0.1") and server.is_loopback("::1") and server.is_loopback("::ffff:127.0.0.1")
     assert not server.is_loopback("10.1.2.3") and not server.is_loopback("junk")
-    assert server.ops_allowed("10.1.2.3", "", "", "") and not server.ops_allowed("10.1.2.3", "", "t", "")
-    assert server.ops_allowed("::ffff:10.1.2.3", "", "", "10.0.0.0/8") and not server.ops_allowed("11.1.2.3", "", "", "10.0.0.0/8")
-    assert server.ops_allowed("2001:db8::1", "", "", "10.0.0.0/8; 2001:db8::/32") and not server.ops_allowed("junk", "x", "t", "10.0.0.0/8")
 
 
 def test_tile_cache_trim(tmp_path, monkeypatch):

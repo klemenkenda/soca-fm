@@ -53,6 +53,8 @@ The foundation model (SOČA-FM, [PROPOSAL.md](PROPOSAL.md)) stays in the plan. I
    through DuckDB  │  job queue · users · audit               │<── FORECAST WORKER: baselines, Chronos-2, SOČA-FM
                    └─────────────────────────────────────────┘<── SCENARIO WORKER: exposure, road graph,
                                                                     dependency cascade, weather perturbation
+                                                              ANOMALY BASELINES: what is usual per series and
+                                                                    slot → rule kind `unexpected` in the rules engine
 ```
 
 ### 3.1 Components
@@ -69,6 +71,7 @@ The foundation model (SOČA-FM, [PROPOSAL.md](PROPOSAL.md)) stays in the plan. I
 | H | **Rules engine** | Evaluates thresholds, data-quality checks and forecast exceedance as data arrives; alerts have a life cycle and reach people ([plan/11](plan/11-rules-and-alerts.md)) | Warnings computed per page view; three meanings of "alert" |
 | I | **Entities and infrastructure** | Register of assets and their dependencies; hazard and population layers ([plan/12](plan/12-entities-and-infrastructure.md)) | – (new) |
 | J | **Forecasting** | Canonical datasets, one `Forecaster` interface, forecast store, live skill monitoring ([plan/13](plan/13-forecasting.md)) | – (new) |
+| O | **Anomaly detection** | Expected bands per series from history and from forecasts; the rules engine turns a value outside its band into a *suspect* sensor or an *unusual* situation ([plan/21](plan/21-anomaly-detection.md)) | – (new) |
 | K | **Scenarios** | What-if runs: stored assumptions, queued execution, comparable results ([plan/14](plan/14-scenarios.md)) | – (new) |
 | L | **API** | One versioned, documented, authenticated HTTP API ([plan/08](plan/08-api.md)) | `dashboard/server.py` |
 | M | **Web app** | One application with configurable dashboards, Slovenian and English ([plan/15](plan/15-frontend.md), [plan/16](plan/16-dashboards-catalogue.md)) | Four hand-written pages |
@@ -135,6 +138,7 @@ Each row names the plan that closes it.
 | Data watchdogs judge files, not values: no flat-line, spike, gap, range or drift checks | [11](plan/11-rules-and-alerts.md) |
 | No register of infrastructure, no dependencies, no hazard or population layers | [12](plan/12-entities-and-infrastructure.md) |
 | No canonical datasets, forecasts, forecast store or skill monitoring | [13](plan/13-forecasting.md), [19](plan/19-foundation-model-track.md) |
+| Nothing says a value is unusual for its hour and season unless it crosses a legal threshold; a drifting sensor passes every check | [21](plan/21-anomaly-detection.md) |
 | No scenarios | [14](plan/14-scenarios.md) |
 | No dashboards by audience, no Slovenian interface, no reports or exports | [15](plan/15-frontend.md), [16](plan/16-dashboards-catalogue.md) |
 
@@ -173,7 +177,7 @@ Durations are rough and assume one maintainer with coding agents; phases 2 and 3
 | 🟢 **0 Stabilise** | Nothing can be lost; the worst waits are gone; the code has one branch and CI | 00, 01, 02, 03 | 1–2 weeks | Restore from backup rehearsed; cold sensor page under 2 s; CI green. *(Passed 2026-12-20. The reboot test was moved to the phase 1 gate by the owner's decision.)* |
 | 🟠 **1 Backbone** | Database, registry and loader run beside the old site; an API serves from them; the old pages read the API | 04, 05, 06, 07, 08 | 4–6 weeks | sentinel rebooted on purpose and everything came back, the database included if it runs there (moved from phase 0; do it on a working day, early in the phase); for 200 sampled series the API returns the same values as the raw files; latest value within 1 min of the file being written; series store, inventory scan and pickles deleted |
 | ⚪ **2 Twin core** | Events, alerts with a life cycle and delivery, data-quality checks, entities; connectors under one contract | 09, 10, 11, 12 (register part) | 5–7 weeks | A replayed flood day (2023-08-04) and a replayed sensor fault raise the expected alerts once each; every station is one entity |
-| ⚪ **3 Forecasts** | Forecasts for rivers, air quality, load and traffic, stored with quantiles, scored every day; forecast-based warnings | 13, 19 | 5–8 weeks, overlapping phase 2 | Baselines and Chronos-2 scored on a rolling window; forecast warnings back-tested on past exceedances with stated hit and false-alarm rates |
+| ⚪ **3 Forecasts** | Forecasts for rivers, air quality, load and traffic, stored with quantiles, scored every day; forecast-based warnings; unusual values and suspect sensors told apart | 13, 19, 21 | 5–8 weeks, overlapping phase 2 | Baselines and Chronos-2 scored on a rolling window; forecast warnings back-tested on past exceedances with stated hit and false-alarm rates |
 | ⚪ **4 Infrastructure and what-if** | Hazard and population layers, dependency graph, four scenario types | 12 (layers and graph), 14 | 6–10 weeks | Each scenario type reproduced on a known past event and reviewed by a domain expert |
 | ⚪ **5 Product** | New web app with audience dashboards in Slovenian and English, logins and roles, production host, written operating procedures | 15, 16, 17, 18 | 6–10 weeks, started in phase 2 | External security review passed; availability target met for 30 days; two real users from two institutions have used it for a week |
 
@@ -201,10 +205,11 @@ flowchart LR
   ready(["series in one place,<br/>read one way"]):::gate
   p08["⚪ <b>08</b> API<br/><i>phase 1</i>"]:::todo
   p10["🟢 <b>10</b> Events<br/><i>phase 2</i>"]:::done
-  p12["⚪ <b>12</b> Entities and infrastructure<br/><i>phases 2 and 4</i>"]:::todo
+  p12["🟠 <b>12</b> Entities and infrastructure<br/><i>phases 2 and 4</i>"]:::doing
   p11["⚪ <b>11</b> Rules and alerts<br/><i>phase 2</i>"]:::todo
   p13["⚪ <b>13</b> Forecasting<br/><i>phase 3</i>"]:::todo
   p19["⚪ <b>19</b> Foundation-model track<br/><i>phase 3, beside 13</i>"]:::todo
+  p21["⚪ <b>21</b> Anomaly detection<br/><i>phase 3, after 11</i>"]:::todo
   p14["⚪ <b>14</b> Scenarios<br/><i>phase 4</i>"]:::todo
   p15["🟠 <b>15</b> Web application<br/><i>phase 5</i>"]:::doing
   p16["⚪ <b>16</b> Dashboards<br/><i>phase 5</i>"]:::todo
@@ -227,6 +232,8 @@ flowchart LR
   p08 --> p17
   p11 --> p14
   p13 --> p14
+  p11 --> p21
+  p13 -.- p21
   p13 -.- p19
   p17 -.- p18
 ```
@@ -235,6 +242,7 @@ flowchart LR
 - **09** can be done at any time after 02; the plans after it need its contract only for the connectors they touch.
 - **17** is done in two parts (D-033): part 1 is a library that needs only the database and is merged before 08 starts; part 2 follows 08.
 - **18**: the host is decided in phase 0 and moved to in phase 5, with 17. **19** runs beside 13 and shares its data sets and scoring.
+- **21** hands its expected bands to the rules engine of 11, as 13 hands it probabilities: 11 decides what is an alert. Its bands from history need only the store; the detector that reads forecasts needs 13.
 
 ## 7. How to use the component plans
 
@@ -260,7 +268,7 @@ The reasoning is in [plan/00 §6](plan/00-conventions-and-hints.md): Fable for d
 | 09 Connector contract | 🟠 | Opus (framework, live pollers); Sonnet (other connectors, one by one); Haiku (argument aliases) | – | A naming mistake re-downloads an archive; a poller mistake loses data |
 | 10 Events | 🟢 | Sonnet | Opus for the 112 privacy review | Contained parsers |
 | 11 Rules and alerts | ⚪ | Opus | Fable: evaluation semantics before alerts go to outside recipients | State machines; a wrong alert costs trust |
-| 12 Entities and infrastructure | ⚪ | Opus; Sonnet for simple registers and tiles | **Fable: the dependency model** | What may honestly be inferred from public data |
+| 12 Entities and infrastructure | 🟠 | Opus; Sonnet for simple registers and tiles | **Fable: the dependency model** | What may honestly be inferred from public data |
 | 13 Forecasting | ⚪ | Opus; Sonnet for baselines, endpoints, panels | **Fable: evaluation design and leakage review** | Silent errors invalidate every number after |
 | 14 Scenarios | ⚪ | Opus; Sonnet for endpoints and exports | **Fable: specification of each type and its validation** | A plausible but wrong design does real harm |
 | 15 Web application | 🟠 | Sonnet | Opus for the skeleton, map architecture and dashboard engine | Bulk of components is routine |
@@ -268,6 +276,7 @@ The reasoning is in [plan/00 §6](plan/00-conventions-and-hints.md): Fable for d
 | 17 Security and governance | 🟢 | Opus; Sonnet for registers and plumbing | **Fable: threat model and access-control review; an external human review before the phase 5 gate** | |
 | 18 Deployment target | ⚪ | Opus; Sonnet for compose and runbook text | owner present for the cut-over | Live migration |
 | 19 Foundation-model track | ⚪ | Opus (code); Sonnet (cards, exports, plots) | **Fable: experiment design and reading results** | Research judgement |
+| 21 Anomaly detection | ⚪ | Opus (rule kind, attribution); Sonnet (baseline job, endpoints, chart band) | **Fable: evaluation design before any rule is enabled** | No labels exist; a detector tuned on its own alerts looks good while it is not ([plan/21](plan/21-anomaly-detection.md)) |
 | 20 Hardening | ⚪ | Sonnet (measurements); Opus (anything that stops a service) | owner present for every deliberate outage | The long tests and deliberate faults, collected so that they do not hold up development ([plan/20](plan/20-hardening.md)) |
 
 ## 8. Decisions that are yours

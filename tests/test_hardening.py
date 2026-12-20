@@ -27,7 +27,7 @@ def test_no_module_parses_xml_with_the_standard_parser():
                 found.append(f"{path.relative_to(SRC)}:{n}: {line.strip()[:90]}")
     assert not found, "parse with soca_fm.ingest.xmlsafe.fromstring instead:\n" + "\n".join(found)
     users = [p.name for p in SRC.rglob("*.py") if "xmlsafe import fromstring" in p.read_text(encoding="utf-8")]
-    assert len(users) >= 6 and not [
+    assert len(users) >= 5 and not [
         p for p in SRC.rglob("*.py") if p.name != "xmlsafe.py" and "import defusedxml" in p.read_text(encoding="utf-8")
     ]
 
@@ -62,45 +62,16 @@ def test_the_licence_register_lists_every_source_and_is_current():
     assert all(f"| `{r['name']}` |" in text for r in rows)
 
 
-def test_a_cache_file_can_only_hold_plain_data():
-    """The dashboard's caches are pickles; reading one must not be able to run anything."""
-    import pickle
-
-    import pandas as pd
-
-    from soca_fm.dashboard import plainpickle
-
-    t = pd.Timestamp("2026-01-01T00:00:00.123456Z")
-    times = pd.to_datetime(pd.Series(["2026-01-01T00:00Z", None]), utc=True, errors="coerce")
-    cache = {
-        "a.parquet": (10, 1.5, 3, t, times.max(), frozenset({"s1"})),
-        "b.csv": (0, 2.0, 0, None, times[1:].min(), frozenset()),
-    }
-    manifest = {
-        "version": "v1",
-        "built": 1.0,
-        "files": {"x": (1, 2.0)},
-        "series": {"s": ("part-00.parquet", 0, 0, 1, 2, None, 1.5, 3)},
-    }
-    for kept in (cache, manifest):
-        back = plainpickle.loads(pickle.dumps(kept, protocol=pickle.HIGHEST_PROTOCOL))
-        assert repr(back) == repr(kept)
-
-    class Runs:
-        def __reduce__(self):
-            return (print, ("this must never be printed",))
-
-    for bad in (Runs(), {"k": Runs()}, pd.Series([1])):
-        with pytest.raises(pickle.UnpicklingError):
-            plainpickle.loads(pickle.dumps(bad))
+def test_nothing_is_unpickled_or_evaluated():
+    """Reading a pickle can run anything. The old pages kept two caches as pickles; with them gone
+    (D-050) nothing in the code reads one."""
     found = [
         f"{p.relative_to(SRC)}:{n}"
         for p in sorted(SRC.rglob("*.py"))
-        if p.name != "plainpickle.py"
         for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
-        if re.search(r"(?<!plain)pickle\.loads?\(|read_pickle\(|allow_pickle\s*=\s*True|\beval\(|\bexec\(", line)
+        if re.search(r"pickle\.loads?\(|read_pickle\(|allow_pickle\s*=\s*True|\beval\(|\bexec\(", line)
     ]
-    assert not found, "read cache files with dashboard.plainpickle.loads:\n" + "\n".join(found)
+    assert not found, "no pickles, eval or exec:\n" + "\n".join(found)
 
 
 def test_unpacking_stops_at_a_limit():

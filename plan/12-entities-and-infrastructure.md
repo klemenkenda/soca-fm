@@ -6,7 +6,9 @@
 
 ## State (2026-12-20)
 
-Not started, except the design of part D: `docs/DEPENDENCY-MODEL.md` is written as a draft (D-043) and waits for the owner's review. Where it differs from steps 8 to 10 below, the document holds: it adds the entity type `supply_area`, gives assumed supply areas as a range, has no assumed links for water, and returns effects (`supply_lost`, `out_of_service`, …) in place of one `fails_at`.
+Begun. Deployed on sentinel on 2026-12-20 (about 21:00): part A (the entity types), register B1 (connector `gurs_rpe`, importer `soca_fm.infra.units`: municipalities, administrative units and settlements with outlines and official codes, D-048), and of step 15 the link from 112 interventions to their municipality. In the live database: 212 municipalities and 58 administrative units got their outline (no entity was made twice), 6,035 settlements are new, and 389,726 interventions of 112 carry their municipality. 17 older events of the live 112 list, which the list no longer holds, stay without one. Open: everything else.
+
+The design of part D: `docs/DEPENDENCY-MODEL.md` is written as a draft (D-043) and waits for the owner's review. Where it differs from steps 8 to 10 below, the document holds: it adds the entity type `supply_area`, gives assumed supply areas as a range, has no assumed links for water, and returns effects (`supply_lost`, `out_of_service`, …) in place of one `fails_at`.
 
 ## Goal
 
@@ -52,6 +54,8 @@ Each dataset enters through a **connector** like any other source (`ingest/<name
 | B7 | Power: plants, substations, lines ≥ 110 kV | OpenStreetMap `power=*`; ELES line names already in `eles` series (`eles:line_flow:<slug>`) to match; plants from ENTSO-E unit lists already collected | graph, approximate |
 | B8 | Dams and reservoirs | hydropower companies' public lists; OSM | simple |
 | B9 | Bridges and tunnels | derived from road network attributes where present | simple |
+
+*B1 is built (D-048): the register is read through the open WFS of GURS, CC BY 4.0. Statistical regions keep the outline of the registry (GISCO, 1:1 M); the register gives them their official code and tells which region a municipality is in.*
 
 For each: connector → importer → `entity` (+ `entity_xref` with the register's own id, scheme named after the register) → tests on a clipped fixture (one municipality).
 
@@ -106,7 +110,7 @@ For each: connector → importer → `entity` (+ `entity_xref` with the register
 
 ## Acceptance checks
 
-- [ ] Every municipality has a polygon and code; the polygons' union differs from the national border by under 0.1 % of area.
+- [x] Every municipality has a polygon and code; the polygons' union differs from the national border by under 0.1 % of area. *Live, 2026-12-20: 212 of 212 municipalities with outline and code. The register has no layer of the border, so the comparison is with its other layers: the municipalities' union is 20,273.44 km², equal to the sum of their areas (they overlap by 0.0004 km²), and the settlements and the administrative units each add up to 20,273.36 km²: 0.0004 % apart. Not compared with a border from another publisher.*
 - [ ] Gauge order on the Sava, Drava and Soča comes out correct (test).
 - [ ] Shortest path Ljubljana–Maribor on the road graph is within 5 % of a reference distance; the graph has one giant connected component covering > 98 % of edge length.
 - [ ] `SELECT count(*) FROM entity WHERE type='hospital'` matches the official number of hospitals (state the source of the reference in the test).

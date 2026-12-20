@@ -18,11 +18,9 @@ export function safeNext(next: string | null | undefined): string {
 
 export const API = '/api/v1';
 
-declare const __LOGIN_RETURN__: string;
-
 /** The address of a page of the application as the API must name it to come back after a login. */
 export function returnPath(page: string): string {
-  return __LOGIN_RETURN__ + import.meta.env.BASE_URL.replace(/\/$/, '') + page;
+  return import.meta.env.BASE_URL.replace(/\/$/, '') + page;
 }
 
 /** Where the browser goes to log in with a provider, and comes back to `next`. */
