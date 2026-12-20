@@ -1,0 +1,7 @@
+{
+  "commands": [
+    "eles",
+    "eles --what grid,lines"
+  ],
+  "legacy": []
+}
