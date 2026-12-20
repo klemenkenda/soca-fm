@@ -400,9 +400,11 @@ def test_arso_hydro_stops_when_refused(tmp_path, monkeypatch):
     st = pd.DataFrame([{"sifra": str(i), "kind": "surface"} for i in range(20)])
     monkeypatch.setattr(ah, "_station_table", lambda *a, **k: st)
     monkeypatch.setattr(ah, "fetch_archive", refused)
-    p = argparse.ArgumentParser()
-    ah.add_arguments(p)
-    ah.run(p.parse_args([]))
+    monkeypatch.setattr(ah, "arso_session", lambda **k: None)
+    (product,), opts = cli.parse_command(ah, [])
+    assert product == "archive"
+    with pytest.raises(RuntimeError):            # nothing written: the scheduler sees a failed run
+        ah.run(product, opts)
     assert len(calls) == ah.MAX_FAILS
 
 
