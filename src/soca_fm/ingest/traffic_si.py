@@ -31,9 +31,11 @@ import time
 import pandas as pd
 
 from . import timeutil
-from .common import (already_done, get_secret, get_session, save_frame, save_raw,
+from .common import (get_secret, get_session, save_frame, save_raw,
                      source_dir, write_series_meta)
+from .chunks import Chunk, run_chunks
 from .contract import Alias, Connector, Download, Options, Product
+from .meta import SeriesMeta
 from .poller import FeedSpec, Poller
 
 NAME = "traffic"
@@ -125,35 +127,48 @@ def run_pldp(sess, force: bool):
         out = pd.concat(rows).dropna(subset=["value"]).drop_duplicates(["series_id", "timestamp"])
         save_frame(out, NAME, "pldp_annual")
         write_series_meta(NAME, [
-            {"series_id": sid, "domain": DOMAIN, "freq": "1Y", "unit": "vehicles/day",
-             "site": sid.split(":")[2], **meta.get(sid.split(":")[2], {})}
+            SeriesMeta(sid, domain=DOMAIN, station_id=sid.split(":")[2],
+                       station_name=_text(meta.get(sid.split(":")[2], {}).get("site_name")),
+                       variable=sid.split(":")[3], unit="vehicles/day", period="1 year", time_source="feed",
+                       aliases={"site": "station_id", "site_name": "station_name"},
+                       extra={"freq": "1Y", **{k: v for k, v in meta.get(sid.split(":")[2], {}).items()
+                                               if k != "site_name"}})
             for sid in out["series_id"].unique()])
 
 
-def run_bikes(sess, force: bool):
-    for res in _ckan_resources(sess, "dnevni-promet-kolesarjev-na-stevnih-mestih"):
-        if res["format"].lower() != "csv":
-            continue
-        fname = res["url"].rsplit("/", 1)[-1]
-        name = "bikes_" + fname.rsplit(".", 1)[0]
-        if already_done(NAME, name) and not force:
-            continue
-        r = sess.get(res["url"], timeout=120)
+def _text(x) -> str | None:
+    return x.strip() if isinstance(x, str) and x.strip() else None
+
+
+def run_bikes(sess, opts: Options) -> list[str]:
+    """One table per CSV file of the catalogue; a file whose table is on disk is not fetched again."""
+    files = [res["url"] for res in _ckan_resources(sess, "dnevni-promet-kolesarjev-na-stevnih-mestih")
+             if res["format"].lower() == "csv"]
+    todo = [Chunk("bikes_" + url.rsplit("/", 1)[-1].rsplit(".", 1)[0], item=url) for url in files]
+    sites: dict[str, pd.DataFrame] = {}
+
+    def fetch_one(c: Chunk):
+        r = sess.get(c.item, timeout=120)
         r.raise_for_status()
-        save_raw(r.content, NAME, fname)
+        save_raw(r.content, NAME, c.item.rsplit("/", 1)[-1])
         df = _read_csv(io.BytesIO(r.content), header=1)
-        df = df.loc[:, [c for c in df.columns if not c.startswith("Unnamed")]]
+        df = df.loc[:, [col for col in df.columns if not col.startswith("Unnamed")]]
         df["Datum"] = pd.to_datetime(df["Datum"], format="%d.%m.%Y", errors="coerce")
         long = df.melt(id_vars="Datum", var_name="site", value_name="value").dropna(subset=["Datum"])
         long["site_id"] = long["site"].str.split().str[0]
         long["series_id"] = "drsi:bikes:" + long["site_id"] + ":daily"
-        save_frame(long.rename(columns={"Datum": "timestamp"})[["series_id", "timestamp", "value"]],
-                   NAME, name)
-        sites = long.drop_duplicates("series_id")
+        sites[c.name] = long.drop_duplicates("series_id")
+        return long.rename(columns={"Datum": "timestamp"})[["series_id", "timestamp", "value"]]
+
+    def after(c: Chunk, df) -> None:
         write_series_meta(NAME, [
-            {"series_id": r_["series_id"], "domain": DOMAIN, "freq": "1D", "unit": "bicycles/day",
-             "site": r_["site_id"], "site_name": " ".join(r_["site"].split()[1:])}
-            for _, r_ in sites.iterrows()])
+            SeriesMeta(r_["series_id"], domain=DOMAIN, station_id=r_["site_id"],
+                       station_name=_text(" ".join(r_["site"].split()[1:])), variable="daily",
+                       unit="bicycles/day", period="1 day", time_source="feed",
+                       aliases={"site": "station_id", "site_name": "station_name"}, extra={"freq": "1D"})
+            for _, r_ in sites.pop(c.name).iterrows()])
+
+    return run_chunks(NAME, todo, fetch_one, opts, after=after)
 
 
 # --------------------------------------------------------------------------- #
@@ -266,5 +281,7 @@ def run(product: str, opts: Options) -> list[str] | None:
             raise RuntimeError("the NAP counters could not be read")
         return None
     sess = get_session()
-    {"pldp": run_pldp, "bikes": run_bikes}[product](sess, opts.force)
+    if product == "bikes":
+        return run_bikes(sess, opts)
+    run_pldp(sess, opts.force)
     return None

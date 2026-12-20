@@ -23,15 +23,15 @@ import json
 import logging
 import re
 import threading
-from concurrent.futures import ThreadPoolExecutor
 
 import pandas as pd
 
-from .chunks import Chunk, remove_replaced, todo
-from .common import RateLimiter, get_session, save_frame, source_dir
+from .chunks import SKIPPED, Chunk, remove_replaced, run_chunks
+from .common import RateLimiter, get_session, save_frame, source_dir, write_series_meta
 from .contract import Connector, Opt, Options, Product
 from .geo import SI_BBOX
 from .http import fetch as http_fetch
+from .meta import SeriesMeta
 
 NAME = "ecmwf_opendata"
 DOMAIN = "nwp"
@@ -181,9 +181,17 @@ def _session():
     return _TLS.sess
 
 
-def process_run(day: dt.date, hour: int, opts, params, steps, lim) -> str | None:
-    """Fetch one run. Returns the name it was stored under, or None when the bucket has nothing for it yet.
-    A failed listing, or a run in which every step failed, raises."""
+COLUMNS = ["series_id", "timestamp", "value", "issue_time", "lat", "lon", "param", "units", "model"]
+
+
+class Incomplete(RuntimeError):
+    """Some steps of a run failed: what came is kept as ``<name>_partial`` and the run is asked again."""
+
+
+def process_run(day: dt.date, hour: int, opts, params, steps, lim):
+    """Fetch one run. Returns its frame, or ``SKIPPED`` when the bucket has nothing for it yet (it is
+    asked again, not marked empty). A failed listing or a failed step raises; with some steps
+    stored, what came is kept under ``<name>_partial`` first."""
     sess = _session()
     name = f"run_{day:%Y%m%d}{hour:02d}"
     try:
@@ -192,7 +200,7 @@ def process_run(day: dt.date, hour: int, opts, params, steps, lim) -> str | None
         raise RuntimeError(f"run {day} {hour:02d}z: listing failed ({e})") from e
     if model is None:
         log.warning("run %s %02dz: no IFS data in bucket", day, hour)
-        return None
+        return SKIPPED
     pref = run_prefix(day, hour, model, opts.stream)
     parts, n_err = [], 0
     for step in steps:
@@ -215,23 +223,30 @@ def process_run(day: dt.date, hour: int, opts, params, steps, lim) -> str | None
         except Exception as e:
             n_err += 1
             log.error("run %s %02dz step %s: %s", day, hour, step, e)
-    if not parts or n_err:
-        log.warning("run %s %02dz: %d steps ok, %d errors — not marked done", day, hour, len(parts), n_err)
-        if not parts:
-            if n_err:
-                raise RuntimeError(f"run {day} {hour:02d}z: all {n_err} steps failed")
-            return None
+    if not parts:
+        if n_err:
+            raise RuntimeError(f"run {day} {hour:02d}z: all {n_err} steps failed")
+        log.warning("run %s %02dz: no step there yet", day, hour)
+        return SKIPPED
     df = pd.concat(parts, ignore_index=True)
     df["series_id"] = ("ecmwf:" + df["lat"].map("{:.2f}".format) + "_" + df["lon"].map("{:.2f}".format)
                        + ":" + df["param"])
     df["model"] = model
-    stored = name if not n_err else name + "_partial"
-    save_frame(df[["series_id", "timestamp", "value", "issue_time", "lat", "lon", "param", "units", "model"]],
-               NAME, stored)
-    if stored == name:      # complete: the file of an earlier try with failed steps goes
-        remove_replaced(NAME, name, name + "_partial")
+    df = df[COLUMNS]
+    if n_err:      # kept under a partial name; the next run asks for the full set
+        save_frame(df, NAME, name + "_partial")
+        raise Incomplete(f"{len(parts)} steps ok, {n_err} failed; kept as {name}_partial")
     log.info("run %s %02dz (%s): %d steps, %d rows", day, hour, model, len(parts), len(df))
-    return stored
+    return df
+
+
+def series_meta(df: pd.DataFrame) -> list[SeriesMeta]:
+    """One record per grid point and parameter of a stored run."""
+    one = df.drop_duplicates("series_id")
+    return [SeriesMeta(r.series_id, domain=DOMAIN, variable=r.param, unit=r.units if isinstance(r.units, str) and r.units else None,
+                       lat=float(r.lat), lon=float(r.lon), time_source="feed",
+                       extra={"kind": "forecast", "model": r.model})
+            for r in one.itertuples(index=False)]
 
 
 def plan(product: str, opts: Options) -> list[Chunk]:
@@ -247,24 +262,15 @@ def plan(product: str, opts: Options) -> list[Chunk]:
 
 
 def run(product: str, opts: Options) -> list[str]:
-    left = todo(NAME, plan(product, opts), force=opts.force)
-    if opts.dry_run:
-        return [c.name for c in left]
     lim = RateLimiter(0.05)
     params = set(opts.params.split(","))
-    steps = [int(s) for s in opts.steps.split(",")]
-    written, failed = [], 0
-    with ThreadPoolExecutor(max_workers=opts.workers) as ex:
-        futures = [(c, ex.submit(process_run, *c.item, opts, params, steps, lim)) for c in left]
-        for c, f in futures:
-            try:
-                stored = f.result()
-            except Exception as e:      # one run must not end the others; the error is counted
-                failed += 1
-                log.error("[%s] %s failed: %s: %s", NAME, c.name, type(e).__name__, e)
-                continue
-            if stored:
-                written.append(stored)
-    if failed and not written:
-        raise RuntimeError(f"[{NAME}] {failed} run(s) failed and nothing was written")
-    return written
+    steps = [int(x) for x in opts.steps.split(",")]
+
+    def fetch_one(c: Chunk):
+        return process_run(*c.item, opts, params, steps, lim)
+
+    def after(c: Chunk, df) -> None:
+        remove_replaced(NAME, c.name, c.name + "_partial")      # the file of an earlier try with failed steps
+        write_series_meta(NAME, series_meta(df))
+
+    return run_chunks(NAME, plan(product, opts), fetch_one, opts, mark_empty=False, after=after, workers=opts.workers)

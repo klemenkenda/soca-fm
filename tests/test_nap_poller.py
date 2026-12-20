@@ -131,3 +131,22 @@ def test_nap_records_raise_no_warning_about_their_names(raw, monkeypatch, caplog
     with caplog.at_level(logging.WARNING):
         poller("2026-12-19 10:15:03", weather(-2.5)).run(["weather_dars"], once=True)
     assert "outside the fixed set" not in caplog.text
+
+
+def test_metadata_records_keep_the_old_names_and_gain_the_fixed_ones():
+    """What the parsers build goes through SeriesMeta: ``station`` and ``param`` stay, the fixed names join them."""
+    from soca_fm.ingest import nap
+
+    rec = nap.series_meta({"series_id": "nap:wind:7:speed", "domain": "weather", "dataset": "wind", "station": 7,
+                           "param": "speed", "unit": "m/s", "lat": 46.1, "lon": 14.5, "region": "SI"}, "feed").record()
+    assert rec == {"series_id": "nap:wind:7:speed", "domain": "weather", "station_id": "7", "variable": "speed",
+                   "unit": "m/s", "time_source": "feed", "lat": 46.1, "lon": 14.5, "station": "7", "param": "speed",
+                   "dataset": "wind", "region": "SI"}
+
+
+def test_a_wrong_position_does_not_fail_the_poll():
+    from soca_fm.ingest import nap
+
+    rec = nap.series_meta({"series_id": "nap:wind:7:speed", "station": "7", "param": "speed", "lat": 460.1,
+                           "lon": 14.5}, "feed").record()
+    assert "lat" not in rec and "lon" not in rec and rec["station_id"] == "7"

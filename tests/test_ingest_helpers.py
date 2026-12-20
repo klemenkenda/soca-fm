@@ -316,3 +316,28 @@ def test_local_time_of_a_live_reading_in_the_repeated_hour():
     s = pd.Series(pd.to_datetime(["2026-10-25 02:15", "2026-10-25 01:59", None]))
     got = tu.local_to_utc_near(s, utc("2026-10-25 00:20"))
     assert list(got[:2]) == [utc("2026-10-25 00:15"), utc("2026-10-24 23:59")] and pd.isna(got[2])
+
+
+def test_run_chunks_in_parallel_and_skipped(tmp_path, monkeypatch):
+    """Several chunks at a time give what one at a time gives, in the order of the plan; a chunk
+    answered with SKIPPED is neither stored nor marked nor counted as a failure."""
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    monkeypatch.setattr(common, "PROVENANCE_DIR", tmp_path / "prov")
+    df = pd.DataFrame({"series_id": ["a"], "timestamp": [pd.Timestamp("2024-01-01", tz="UTC")], "value": [1.0]})
+    plan = [Chunk(f"c{i}") for i in range(8)] + [Chunk("later"), Chunk("empty"), Chunk("boom")]
+    seen = []
+
+    def fetch_one(c):
+        if c.name == "boom":
+            raise RuntimeError("provider down")
+        if c.name == "later":
+            return chunks.SKIPPED
+        return pd.DataFrame() if c.name == "empty" else df
+
+    written = chunks.run_chunks("s", plan, fetch_one, Options(), after=lambda c, f: seen.append(c.name), workers=4)
+    assert written == [f"c{i}" for i in range(8)] and seen == written
+    assert (tmp_path / "s" / "_empty" / "empty").exists() and not (tmp_path / "s" / "_empty" / "later").exists()
+    assert [c.name for c in chunks.todo("s", plan)] == ["later", "boom"]          # both are asked again
+    with pytest.raises(RuntimeError, match="nothing was written"):
+        chunks.run_chunks("s", [Chunk("boom")], fetch_one, Options(), workers=4)
+    assert chunks.run_chunks("s", [Chunk("later")], fetch_one, Options(), workers=4) == []   # skipped: no failure
