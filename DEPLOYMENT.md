@@ -91,7 +91,8 @@ ssh klemen@sentinel.ijs.si
 | `data\logs\` | One log per job, plus `supervisor.log` |
 | `data\dashboard\` | Website caches, TLS certificate (`tls\`), Let's Encrypt account (`acme\`) |
 | `data\private\` | Files that must not be published (Sunseed names and meters, EUMETSAT token) |
-| `data\_cache\` | Scratch and shared state, such as the ARSO request gate |
+| `data\lake\<source>\` | The research corpora as sorted Parquet (§3.9); built from `data\raw`, can be built again |
+| `data\_cache\` | Scratch and shared state, such as the ARSO request gate; `_cache\duckdb` is the scratch space of the lake builds |
 
 `D:\Users\Klemen\soca-fm-scratch\` is for temporary scripts and samples.
 
@@ -101,7 +102,7 @@ The job `backup` runs once a day under the supervisor (`python -m soca_fm.jobs.b
 
 | Copy | Where | What | Kept |
 |---|---|---|---|
-| Mirror | `E:\Backup\soca-fm\data\` (the RAID disk) | All of `data\` except what can be built again (`dashboard\series_store`, `dashboard\tiles`, `_cache`) | Latest state. New and changed files are copied; nothing is ever deleted there |
+| Mirror | `E:\Backup\soca-fm\data\` (the RAID disk) | All of `data\` except what can be built again (`dashboard\series_store`, `dashboard\tiles`, `lake`, `_cache`) | Latest state. New and changed files are copied; nothing is ever deleted there |
 | Weekly | `E:\Backup\soca-fm\weekly\<year>-W<week>\` | What cannot be downloaded again (live feeds, job history, retrieval records) and `data\private` | 8 weeks |
 | Off-site | atena, `~/soca-fm-backup/data/` | The same without `data\private` and without keys | Latest state |
 | Database | `E:\Backup\soca-fm\db\twin-<date>.dump` | `pg_dump` of the store (§3.8) | 14 days; one a week also on atena (`~/soca-fm-backup/db/`), 4 kept |
@@ -128,7 +129,7 @@ One supervisor runs every live source, the unfinished one-off downloads and the 
 | `jobs reload` | Reload the supervisor |
 | `jobs test-mail` | Send a test alert |
 
-- **What runs and how often** is declared by each connector in its `SPEC` (`src/soca_fm/ingest/<name>.py`): a product with a `job` is a service, `downloads` are the commands of the download queue. `src/soca_fm/jobs/services.py` builds the list from them and adds the four services of the system (`dashboard`, `pull_backup`, `registry`, `backup`). A connector that cannot be imported raises a critical alert.
+- **What runs and how often** is declared by each connector in its `SPEC` (`src/soca_fm/ingest/<name>.py`): a product with a `job` is a service, `downloads` are the commands of the download queue. `src/soca_fm/jobs/services.py` builds the list from them and adds the five services of the system (`dashboard`, `pull_backup`, `registry`, `lake`, `backup`). A connector that cannot be imported raises a critical alert.
 - **Start:** the Windows task `SOCA-FM supervisor` starts at boot without a login, and checks every 5 minutes. Install or repair it with `scripts\sentinel\install_supervisor.ps1`. The older task `SOCA-FM arso_potresi` is disabled and no longer needed.
 - **Tested:** after killing all processes, everything was back in 133 s. A real reboot has not been tested.
 - **Alerts** go by e-mail (`mail.ijs.si`, STARTTLS) to `SOCA_FM_ALERT_TO`, and appear on every dashboard page and at `/jobs/`.
@@ -154,7 +155,7 @@ cd D:\Users\Klemen
 git clone https://github.com/klemenkenda/soca-fm.git
 cd soca-fm
 uv venv --python 3.12 .venv
-uv pip install --python .venv\Scripts\python.exe -e ".[all,dashboard,db,test]"
+uv pip install --python .venv\Scripts\python.exe -e ".[all,dashboard,db,lake,test]"
 # only for GPU work:
 uv pip install --python .venv\Scripts\python.exe torch --index-url https://download.pytorch.org/whl/cu128
 uv pip install --python .venv\Scripts\python.exe chronos-forecasting
@@ -263,6 +264,24 @@ docker exec $c psql -U postgres -d twin_restored -c "SELECT timescaledb_post_res
 
 Compare a few counts with the original, then either point the three addresses in `configs\secrets.env` at the new database or rename it into place (`ALTER DATABASE … RENAME`, with nothing connected). If the whole container was lost, set it up from nothing first; `bootstrap` gives the roles the passwords of `configs\secrets.env`, which is itself in the backup.
 
+### 3.9 Lake
+
+The large research sources (`copernicus_cds`, `open_meteo`, `cmems`, `published`, `eobs`, `nasa_power`, `eo_sites`, `sistat`, `gee`, `eurostat`, `cdse_stats`, `modis_ornl`: about a billion rows) are not loaded into the database. The job `lake` rewrites each into a few Parquet files sorted by series and time under `data\lake\<source>\` (plan 07, D-032), and `soca_fm.store.read.read_series` reads them through DuckDB. Nothing under `data\raw` is changed.
+
+| To | Run |
+|---|---|
+| See what is built and what waits | `python -m soca_fm.store.lake status` |
+| Build what changed enough (the job does this every 6 hours) | `python -m soca_fm.store.lake build --if-needed` |
+| Build a source now, e.g. after a download campaign has finished | `python -m soca_fm.store.lake build --source copernicus_cds --force` |
+| Check a source against its raw files | `python -m soca_fm.store.lake verify --source eobs` (counts the deduplicated rows of the raw files on its own) |
+| Write a data set for the training machines | `python -m soca_fm.store.export --quantities air_temperature --start 2015-01-01 --out D:\somewhere` (`--help` for the rest) |
+
+- **When a source is rebuilt.** Never built; or its files differ from the last build and either more than a tenth of its bytes changed or the build is older than a week. Files that are new since the build are read on top of it at once, so a download in progress costs reads a little and does not rebuild 820 M rows every day.
+- **The lake belongs to the registry of this database**: its files hold the numeric ids of `series`. If the registry is ever made anew (another database, a restore into an empty one followed by a fresh `registry sync`), the next run of the job sees that the ids differ and builds everything again. Do not copy `data\lake` to a machine with another database; send an export instead.
+- **A build** stages the rows in a DuckDB file under `data\_cache\duckdb` (removed afterwards), at most 16 GB of memory and 4 threads, below normal priority. On sentinel the largest source (820 M rows in 128 files) took 4 minutes and 4.8 GB of memory; all twelve together under 7 minutes; the lake is 4.8 GB. A new version replaces the old one in one step; the old one is deleted 15 minutes later.
+- **Settings** (`configs\secrets.env`, all optional): `SOCA_FM_LAKE_DIR`, `SOCA_FM_LAKE_TEMP`, `SOCA_FM_LAKE_MEMORY`, `SOCA_FM_LAKE_READ_MEMORY`, `SOCA_FM_LAKE_THREADS`.
+- The lake is not in the backup: it is built from `data\raw`, which is.
+
 ## 4. atena
 
 Ubuntu 20.04, 16 cores, 125 GB RAM, no NVIDIA driver, clock in UTC. We have no root there, and the system's Python is 3.8. The collector therefore runs on its own **Python 3.12** in `~/soca-fm/.venv312`, installed by `uv` in the user's home (`~/.local/bin/uv`); the same version as on sentinel. `.venv` (Python 3.8) is the old environment, used only if `.venv312` is missing.
@@ -318,7 +337,7 @@ The laptop runs Windows 11 and Python 3.13.
 git clone https://github.com/klemenkenda/soca-fm.git
 cd soca-fm
 uv venv --python 3.13 .venv
-uv pip install --python .venv\Scripts\python.exe -e ".[all,dashboard,test]"
+uv pip install --python .venv\Scripts\python.exe -e ".[all,dashboard,lake,test]"
 .venv\Scripts\python.exe -m pytest -q
 ```
 

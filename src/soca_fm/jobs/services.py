@@ -46,6 +46,8 @@ SYSTEM = [
             critical=True, group="system", feeds={"heartbeat": 10}),
     Service("loader_reconcile", "soca_fm.store.loader reconcile", 1440, title="Loader: files against the ledger, exact counts",
             group="system", timeout=600, late=2880),
+    Service("lake", "soca_fm.store.lake build --if-needed", 360, title="Research corpora as sorted Parquet",
+            group="system", timeout=720, late=2880),
     Service("backup", "soca_fm.jobs.backup", 1440, title="Backup of data and settings", group="system",
             timeout=600, late=2880),
 ]

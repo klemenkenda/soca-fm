@@ -456,3 +456,34 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 - Code that writes a tidy table under `data/raw` outside `save_frame` and the poller must call `ingest.common.write_notice`, or the table waits for the night.
 - Whoever changes `flag.masks` changes `flags.MASKING` and writes a revision that rebuilds `obs_1h` and `obs_1d`.
 - Listeners (plan 11) get `NOTIFY obs_loaded` with the source name once per loaded file, after commit.
+
+## D-032: The lake: research corpora as sorted Parquet behind one read function (2026-12-20)
+
+**Context.** Plan 07 keeps the twelve research sources (`registry.normalise.LAKE`; 1.03 billion rows in 3,693 files on sentinel) out of the database and replaces their share of the old series store. The plan left open how exactly a build is made out of core, what happens to flags, to forecast-shaped series and to registry ids, and what "the same frame from every backend" means.
+
+**Decision.**
+
+- **Layout.** `data/lake/<source>/current.json` names a version; `v<stamp>/part-NNNN.parquet` holds `series_id int32, ts timestamp[us, UTC], value float64, flag int16`, sorted by `(series_id, ts)`, zstd, row groups of 64k rows. A part is a range of series ids of about 20 M rows, so a series is in one part; the manifest lists each part's range and a read opens only the parts it needs. The manifest names bronze files relative to `raw/<source>/` with sha256, size and time.
+- **A build** (`store/lake.py`) stages the bronze files **one at a time** into a DuckDB file under `_cache/duckdb`, then removes duplicates and sorts **one part at a time**. Not one `read_parquet([...], union_by_name=true)` with a window over the whole source, as the plan sketched: the files of one source differ in types (time in ns, ms or us; integer values; flag columns of type null), a file that cannot be read is then left out alone, and memory is bounded by a part, not by the source. `copernicus_cds`: 236 s, 4.8 GB peak.
+- **Rows** follow the loader's rules (D-031), so that a series means the same in either backend: time in UTC at microseconds; a row without a time is dropped; a row without a value (null or NaN) is kept only when a flag says why; for one time stamp the newest file wins (by modification time, then name) and inside a file the last row (PLAN.md O-7).
+- **Flags** are stored as ids, through the loader's table (`store/flags.flag_of(source, text)`, D-031): one table for both backends. A build asks each file for the texts it holds and maps them once. What the lake sources hold today besides empty: Eurostat `p` (provisional) and `b`, `i` (other); SiStat `M` (other); Telraam writes its uptime, a number, into the column (other).
+- **Forecast-shaped data is not in the lake.** No lake source writes `issue_time` today. A file that has the column is left out (listed under `skipped` in the manifest), and series that the registry gives the backend `forecast` are left out of the parts although they are in a lake source's files: 640 Open-Meteo "previous runs" series (15.9 M of the 85.5 M rows of that source are not in its parts). They have no `issue_time` column either, so the loader's forecast path will not take them as they are: **open**, for plan 06 or 13.
+- **The ids in the lake are the registry's.** Each version keeps `_series.parquet` (key, id); the job compares it with the registry before deciding and builds anew when a key has another id. A lake is not copied between databases; an export is.
+- **When to build.** Never built; or the files differ from the manifest (size and time, then sha256) and more than 10 % of the bytes changed or the build is older than 7 days; `--force` after a download campaign. Readers decide what is newer than the build by size and time alone (no hashing on a read), so a file that was only touched is read twice until the next build, which costs time and changes nothing.
+- **`read_series`** (`store/read.py`) returns `series_id int64, ts datetime64[us, UTC], value float64`, sorted, and with a resolution also `min`, `max`, `n`. It has two arguments more than the plan: `run_id` (a forecast run instead of the latest) and `conn`.
+  - Resolutions are `1h` and `1d`, buckets in UTC. **Buckets are whole**: every bucket that `start` or `end` falls into is computed from all its rows, so that a bucket has one value whoever asks; `n` counts its values, as `obs_1h` does.
+  - For `db` series the continuous aggregates `obs_1h` and `obs_1d` (migration 0008) are used, and the same buckets are computed from `obs` when masked values are asked for or the views are missing. A test compares the two, and both with the lake.
+  - For `forecast` series: for each series the latest finished run outside scenarios that has a value of it; the single value (`q = -1`), else the median.
+  - **Masking is by flag only** (`flag.masks`): the row stays, the value is empty, and a bucket is made without it. The valid range of the semantic table is not applied here, because a continuous aggregate cannot apply it and the answer must not depend on the resolution. Where the range is applied (the loader, as a flag; or the rules of plan 11) is still to decide.
+  - Access classes are not checked: the caller passes ids it may show (plans 08 and 17).
+- **Resolution choice** (`choose_resolution`, `resolution_for`): raw, `1h` or `1d`, the finest that keeps a series under a number of points; never a bucket narrower than the series' own period.
+- **Training export** (`store/export.py`): `data/<source>.parquet` in the tidy schema of D-003 (`series_id` is the key, `timestamp`, `value`) with `flag` and the registry's `quantity, unit, entity_id, lat, lon, kind, period_s` on every row, plus `series.parquet` and `export.json`. Backends `db` and `lake`; forecasts as issued are not part of it.
+- **Not backed up**: `lake` is left out of the mirror like the old series store; it is built from `data/raw`.
+
+**Measured on sentinel** (2026-12-20, registry in a test schema, lake in a scratch folder, both removed afterwards): numbers in `plan/07-lake.md`. In short: 12 sources built in under 7 minutes; 4.83 GB; one year of an hourly ERA5-Land series in 0.02 s, all 77 years in 0.16 s; rows equal to the deduplicated bronze rows for every source.
+
+**Rules that follow for later plans.**
+- Readers of series call `store.read.read_series`; nothing outside `store/` opens `data/lake` or branches on `series.backend`.
+- Model code reads an export, not `data/raw`.
+- A new lake source needs only its name in `registry.normalise.LAKE`; moving a source between `db` and `lake` needs a decision, because the loader and the lake both skip what is not theirs.
+
