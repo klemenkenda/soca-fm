@@ -4,6 +4,67 @@
  */
 
 export interface paths {
+    "/api/v1/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Alerts, the newest first
+         * @description Alerts in the order they opened, the newest first. `opened_at` and `closed_at` are times of
+         *     the data, not of the machine that noticed. What the caller may not see is left out.
+         */
+        get: operations["alerts_api_v1_alerts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/alerts/{alert_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One alert
+         * @description The alert with what it was judged by.
+         */
+        get: operations["alert_api_v1_alerts__alert_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/alerts/{alert_id}/ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say that somebody has seen an alert
+         * @description For operators. The daily reminders of the alert stop; the alert stays until its values end it.
+         */
+        post: operations["acknowledge_api_v1_alerts__alert_id__ack_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/audit": {
         parameters: {
             query?: never;
@@ -373,6 +434,28 @@ export interface paths {
          * @description For a lost phone. The person's sessions end, and the next login shows a new key.
          */
         delete: operations["reset_second_factor_api_v1_auth_users__user_id__second_factor_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cap/{alert_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A hazard alert as CAP 1.2
+         * @description The alert as a Common Alerting Protocol 1.2 message, in Slovenian and English: hazard alerts
+         *     of level warning and above. `status` is `Test` until the project's alerts are approved for people
+         *     outside the team.
+         */
+        get: operations["cap_message_api_v1_cap__alert_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -886,6 +969,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/series/{series_id}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The thresholds of a series
+         * @description Every threshold that holds for the series, with its number, what it is compared with and who
+         *     sets it, in the caller's language: the lines a chart of the series draws. Limits of level `info`
+         *     open no alert (`alerts` false) and are listed all the same.
+         */
+        get: operations["series_rules_api_v1_series__series_id__rules_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sources": {
         parameters: {
             query?: never;
@@ -932,6 +1037,216 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Acknowledgement */
+        Acknowledgement: {
+            /**
+             * Note
+             * @description What was seen or done.
+             * @default
+             */
+            note: string;
+        };
+        /** Alert */
+        Alert: {
+            /** Acknowledged At */
+            acknowledged_at?: string | null;
+            /** Alert Id */
+            alert_id: number;
+            /**
+             * Basis
+             * @description Who sets the threshold.
+             */
+            basis?: string | null;
+            /** Basis Url */
+            basis_url?: string | null;
+            /**
+             * Class
+             * @description hazard is for everybody; system and data for operators.
+             * @enum {string}
+             */
+            class: "system" | "data" | "hazard";
+            /** Closed At */
+            closed_at?: string | null;
+            /** Entity Id */
+            entity_id?: number | null;
+            /**
+             * Evidence
+             * @description What the rule judged by: threshold, how it was compared, why it ended.
+             */
+            evidence: {
+                [key: string]: unknown;
+            };
+            /**
+             * Label
+             * @description What the rule is, in the caller's language.
+             * @example warning level
+             */
+            label: string;
+            /** Last Ts */
+            last_ts?: string | null;
+            /** Last Value */
+            last_value?: number | null;
+            /** Lat */
+            lat?: number | null;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "info" | "warning" | "alarm";
+            /** Lon */
+            lon?: number | null;
+            /**
+             * Opened At
+             * Format: date-time
+             * @description When the values first passed the rule: the time of the data.
+             */
+            opened_at: string;
+            /** Peak Ts */
+            peak_ts?: string | null;
+            /** Peak Value */
+            peak_value?: number | null;
+            /** Place */
+            place?: string | null;
+            /** Quantity */
+            quantity?: string | null;
+            /**
+             * Rule
+             * @example dose_rate_warning
+             */
+            rule: string;
+            /** Series Id */
+            series_id?: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "acknowledged" | "closed";
+            /**
+             * Subject
+             * @description What the alert is about: series:<id>, source:<name>, scheduler:<problem>.
+             */
+            subject: string;
+            /** Text */
+            text?: string | null;
+            /** Threshold */
+            threshold?: number | null;
+            /**
+             * Title
+             * @example Ljubljana: Dose rate above the warning level
+             */
+            title: string;
+            /** Unit */
+            unit?: string | null;
+        };
+        /** AlertDetail */
+        AlertDetail: {
+            /** Acknowledged At */
+            acknowledged_at?: string | null;
+            /** Alert Id */
+            alert_id: number;
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * Basis
+             * @description Who sets the threshold.
+             */
+            basis?: string | null;
+            /** Basis Url */
+            basis_url?: string | null;
+            /**
+             * Class
+             * @description hazard is for everybody; system and data for operators.
+             * @enum {string}
+             */
+            class: "system" | "data" | "hazard";
+            /** Closed At */
+            closed_at?: string | null;
+            /** Entity Id */
+            entity_id?: number | null;
+            /**
+             * Evidence
+             * @description What the rule judged by: threshold, how it was compared, why it ended.
+             */
+            evidence: {
+                [key: string]: unknown;
+            };
+            /**
+             * Label
+             * @description What the rule is, in the caller's language.
+             * @example warning level
+             */
+            label: string;
+            /** Last Ts */
+            last_ts?: string | null;
+            /** Last Value */
+            last_value?: number | null;
+            /** Lat */
+            lat?: number | null;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "info" | "warning" | "alarm";
+            /** Lon */
+            lon?: number | null;
+            /**
+             * Opened At
+             * Format: date-time
+             * @description When the values first passed the rule: the time of the data.
+             */
+            opened_at: string;
+            /** Peak Ts */
+            peak_ts?: string | null;
+            /** Peak Value */
+            peak_value?: number | null;
+            /** Place */
+            place?: string | null;
+            /** Quantity */
+            quantity?: string | null;
+            /**
+             * Rule
+             * @example dose_rate_warning
+             */
+            rule: string;
+            /** Series Id */
+            series_id?: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "acknowledged" | "closed";
+            /**
+             * Subject
+             * @description What the alert is about: series:<id>, source:<name>, scheduler:<problem>.
+             */
+            subject: string;
+            /** Text */
+            text?: string | null;
+            /** Threshold */
+            threshold?: number | null;
+            /**
+             * Title
+             * @example Ljubljana: Dose rate above the warning level
+             */
+            title: string;
+            /** Unit */
+            unit?: string | null;
+        };
+        /** AlertPage */
+        AlertPage: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** Items */
+            items: components["schemas"]["Alert"][];
+            /** Next */
+            next?: string | null;
+        };
         /** AuditEvent */
         AuditEvent: {
             /**
@@ -2651,6 +2966,56 @@ export interface components {
             /** Next */
             next?: string | null;
         };
+        /** SeriesRule */
+        SeriesRule: {
+            /**
+             * Alerts
+             * @description False: a line on the chart only (a limit of level info).
+             */
+            alerts: boolean;
+            /** Basis */
+            basis: string;
+            /** Basis Url */
+            basis_url?: string | null;
+            /**
+             * Class
+             * @enum {string}
+             */
+            class: "system" | "data" | "hazard";
+            /**
+             * Compared
+             * @description What the threshold is compared with, in the caller's language.
+             * @example the mean of a day
+             */
+            compared: string;
+            /**
+             * Label
+             * @description In the caller's language.
+             * @example information threshold
+             */
+            label: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "info" | "warning" | "alarm";
+            /**
+             * Rule
+             * @example pm10_1d_warning
+             */
+            rule: string;
+            /** Unit */
+            unit?: string | null;
+            /** Value */
+            value: number;
+        };
+        /** SeriesRules */
+        SeriesRules: {
+            /** Items */
+            items: components["schemas"]["SeriesRule"][];
+            /** Series Id */
+            series_id: number;
+        };
         /** SeriesWithLatest */
         SeriesWithLatest: {
             /**
@@ -2995,6 +3360,209 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    alerts_api_v1_alerts_get: {
+        parameters: {
+            query?: {
+                /** @description `open`: open or acknowledged. */
+                state?: "open" | "closed" | "all";
+                /** @description Classes; may be repeated. system and data need the scope ops. */
+                class?: ("system" | "data" | "hazard")[] | null;
+                /** @description At least this level. */
+                min_level?: ("info" | "warning" | "alarm") | null;
+                /** @description Code of a rule. */
+                rule?: string | null;
+                /** @description Id of the series the alerts are about. */
+                series?: number | null;
+                /** @description Id of the entity the alerts are about. */
+                entity?: number | null;
+                /** @description Alerts that opened at or after this time. */
+                start?: string | null;
+                /** @description Alerts that opened before this time. */
+                end?: string | null;
+                /** @description Items per page. */
+                limit?: number;
+                /** @description `next` of the page before; leave out for the first. */
+                cursor?: string | null;
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertPage"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    alert_api_v1_alerts__alert_id__get: {
+        parameters: {
+            query?: {
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path: {
+                alert_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertDetail"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    acknowledge_api_v1_alerts__alert_id__ack_post: {
+        parameters: {
+            query?: {
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path: {
+                alert_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Acknowledgement"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertDetail"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The alert is not open (acknowledged before, or ended). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     audit_log_api_v1_auth_audit_get: {
         parameters: {
             query?: {
@@ -4182,6 +4750,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    cap_message_api_v1_cap__alert_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alert_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A CAP 1.2 message. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/cap+xml": unknown;
+                    "application/json": unknown;
                 };
             };
             /** @description No such thing, or not one the caller may see. */
@@ -5701,6 +6328,67 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SeriesData"];
                     "text/csv": string;
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    series_rules_api_v1_series__series_id__rules_get: {
+        parameters: {
+            query?: {
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path: {
+                series_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesRules"];
                 };
             };
             /** @description No such thing, or not one the caller may see. */

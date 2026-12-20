@@ -15,3 +15,7 @@ class Access(Protocol):
     def clause(self, class_column: str, source_column: str | None = None) -> str:
         """An SQL condition made only of the class words and integers, never of request values."""
         ...
+
+    def has_scope(self, scope: str) -> bool:
+        """Whether the caller holds a scope (``ops``: system and data alerts, plan 11)."""
+        ...

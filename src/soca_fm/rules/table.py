@@ -42,6 +42,7 @@ from __future__ import annotations
 import csv
 import dataclasses
 import datetime as dt
+import logging
 import re
 from pathlib import Path
 from typing import Any
@@ -50,6 +51,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 TABLE = Path(__file__).with_name("rules.csv")
+log = logging.getLogger("soca_fm.rules")
 COLUMNS = (
     "code", "class", "kind", "level", "quantity", "official_only", "sources", "statistic", "period", "value",
     "value_from", "persist", "hold", "together", "max_age", "min_coverage", "hysteresis", "label_en", "label_sl", "basis", "basis_url",
@@ -270,36 +272,45 @@ SELECT rule_id, code, class, kind, level, selector, params, label_en, label_sl, 
 
 
 def load(conn: psycopg.Connection[Any]) -> list[Rule]:
-    """The rules that are switched on, as the table has them."""
+    """The rules that are switched on, as the table has them. A row this module cannot read (one that
+    something else wrote) is left out with a warning: one odd row must not stop every rule."""
     out = []
     for rule_id, code, cls, kind, level, sel, par, label_en, label_sl, basis, basis_url in conn.execute(
         _LOAD, [list(KINDS)]
     ):
-        out.append(
-            Rule(
-                code=code,
-                cls=cls,
-                kind=kind,
-                level=level,
-                quantities=tuple(sel["quantity"]),
-                official_only=bool(sel["official_only"]),
-                sources=tuple(sel["sources"]),
-                statistic=par["statistic"],
-                period=par["period"],
-                value=par["value"],
-                value_from=par["value_from"],
-                persist=int(par["persist"]),
-                max_age=span(par["max_age"]),
-                min_coverage=float(par["min_coverage"]),
-                hysteresis=par["hysteresis"],
-                label_en=label_en or "",
-                label_sl=label_sl or "",
-                basis=basis or "",
-                basis_url=basis_url or "",
-                note=par.get("note", ""),
-                hold=span(par.get("hold") or ""),
-                together=int(par.get("together") or 1),
-                rule_id=rule_id,
-            )
-        )
+        try:
+            out.append(_loaded(rule_id, code, cls, kind, level, sel, par, label_en, label_sl, basis, basis_url))
+        except (KeyError, TypeError, ValueError) as e:
+            log.warning("rule %s (%s) cannot be read from the table, left out: %s", code, rule_id, e)
     return out
+
+
+def _loaded(
+    rule_id: int, code: str, cls: str, kind: str, level: str, sel: Any, par: Any,
+    label_en: str | None, label_sl: str | None, basis: str | None, basis_url: str | None,
+) -> Rule:  # fmt: skip
+    return Rule(
+        code=code,
+        cls=cls,
+        kind=kind,
+        level=level,
+        quantities=tuple(sel["quantity"]),
+        official_only=bool(sel["official_only"]),
+        sources=tuple(sel["sources"]),
+        statistic=par["statistic"],
+        period=par["period"],
+        value=par["value"],
+        value_from=par["value_from"],
+        persist=int(par["persist"]),
+        max_age=span(par["max_age"]),
+        min_coverage=float(par["min_coverage"]),
+        hysteresis=par["hysteresis"],
+        label_en=label_en or "",
+        label_sl=label_sl or "",
+        basis=basis or "",
+        basis_url=basis_url or "",
+        note=par.get("note", ""),
+        hold=span(par.get("hold") or ""),
+        together=int(par.get("together") or 1),
+        rule_id=rule_id,
+    )

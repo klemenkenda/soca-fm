@@ -244,14 +244,16 @@ def respond(
     media_type: str = JSON,
 ) -> Response:
     """The cached answer, or the one ``build`` makes now. ``build`` gives the payload and the ids of
-    the sources it was made from; it is not called on a hit, so a hit needs no database."""
+    the sources it was made from (a payload of bytes is sent as it is); it is not called on a hit, so a
+    hit needs no database."""
     cache: Cache = request.app.state.cache
     key = key_of(request, access, *extra)
     found = cache.get(key)
     if found is not None:
         return send(request, access, found, "hit")
     payload, sources = build()
-    made = entry(dumps(payload), ttl, live=live, sources=sources, media_type=media_type)
+    body = payload if isinstance(payload, bytes) else dumps(payload)  # bytes: a document already made (CAP)
+    made = entry(body, ttl, live=live, sources=sources, media_type=media_type)
     cache.put(key, made)
     return send(request, access, made, "miss")
 
