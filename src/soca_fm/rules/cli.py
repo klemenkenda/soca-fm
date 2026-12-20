@@ -5,6 +5,13 @@
     python -m soca_fm.rules run [--quiet]        the service: a pass after every load (started by the scheduler);
                                                  --quiet writes alerts and tells nobody
     python -m soca_fm.rules status               open alerts per rule
+    python -m soca_fm.rules notify               the worker that sends what the engine queued (started by the scheduler)
+    python -m soca_fm.rules subscribe --to ADDRESS [--channel mail|webhook] [--classes hazard,system]
+                          [--min-level warning] [--quantities pm10,dose_rate] [--team] [--lang sl|en] [--quiet 22:00-07:00]
+    python -m soca_fm.rules subscriptions        list them (without webhook secrets)
+    python -m soca_fm.rules unsubscribe ID       switch one off
+    python -m soca_fm.rules ack ID --by NAME [--note TEXT]
+                                                 somebody has seen alert ID: its reminders stop
     python -m soca_fm.rules replay --start A --end B [--step 30min] [--rules a,b] [--out report.md]
                                                  the rules over a stretch of the past; the real tables stay as they are
 
@@ -15,6 +22,7 @@ back at the end: it shows what a change of rules.csv would do before anything do
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import logging
 import sys
@@ -27,7 +35,7 @@ import psycopg
 from soca_fm.config import get_settings
 from soca_fm.store import db
 
-from . import engine, replay, table
+from . import engine, notify, replay, table
 
 log = logging.getLogger("soca_fm.rules")
 
@@ -117,6 +125,23 @@ def main(argv: list[str] | None = None) -> int:
         "--daily-means", action="store_true", help="judge daily means as readings (years with daily values only)"
     )
     sub.add_parser("status", help="open alerts per rule")
+    sub.add_parser("notify", help="the worker of the queue notify")
+    p = sub.add_parser("subscribe", help="a recipient of notifications")
+    p.add_argument("--to", required=True, help="a mail address, or the address a webhook posts to")
+    p.add_argument("--channel", default="mail", choices=notify.CHANNELS)
+    p.add_argument("--classes", default="hazard", help="of system,data,hazard (default hazard)")
+    p.add_argument("--min-level", default="warning", choices=("info", "warning", "alarm"))
+    p.add_argument("--quantities", default="", help="codes, comma-separated (default: all)")
+    p.add_argument("--team", action="store_true", help="a member of the team: receives hazard alerts before outbound")
+    p.add_argument("--lang", default="sl", choices=("sl", "en"))
+    p.add_argument("--quiet", help="hours when only alarms are sent, local time: 22:00-07:00")
+    sub.add_parser("subscriptions", help="list the subscriptions")
+    p = sub.add_parser("unsubscribe", help="switch a subscription off")
+    p.add_argument("id", type=int)
+    p = sub.add_parser("ack", help="acknowledge an alert")
+    p.add_argument("id", type=int)
+    p.add_argument("--by", required=True)
+    p.add_argument("--note", default="")
     a = ap.parse_args(argv)
     if not logging.getLogger().handlers:
         logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
@@ -127,11 +152,34 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "run":
         engine.run(notify=not a.quiet)
         return 0
+    if a.cmd == "notify":
+        notify.run()
+        return 0
     try:
         with db.connect() as conn:
             if a.cmd == "sync":
                 print(json.dumps(table.sync(conn)))
                 return 0
+            if a.cmd == "subscribe":
+                q = a.quiet.split("-", 1) if a.quiet else None
+                sid, secret = notify.subscribe(
+                    conn, a.to, a.channel, tuple(c for c in a.classes.split(",") if c), a.min_level,
+                    tuple(x for x in a.quantities.split(",") if x), a.team, a.lang, (q[0], q[1]) if q else None,
+                )  # fmt: skip
+                print(json.dumps({"subscription_id": sid} | ({"secret": secret} if secret else {})))
+                return 0
+            if a.cmd == "subscriptions":
+                for s in notify.subscriptions(conn):
+                    print(json.dumps(dataclasses.asdict(s) | {"secret": bool(s.secret)}, default=str))
+                return 0
+            if a.cmd == "unsubscribe":
+                n = conn.execute("UPDATE subscription SET enabled = false WHERE subscription_id = %s", [a.id]).rowcount
+                print(json.dumps({"switched_off": n}))
+                return 0 if n else 1
+            if a.cmd == "ack":
+                ok = notify.acknowledge(conn, a.id, a.by, a.note)
+                print(json.dumps({"acknowledged": ok}))
+                return 0 if ok else 1
             for row in conn.execute(_STATUS):
                 print(json.dumps(dict(zip(("rule", "class", "level", "enabled", "open", "ever", "newest"), row, strict=True)), default=str))  # fmt: skip
         return 0

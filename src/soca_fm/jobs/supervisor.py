@@ -33,6 +33,7 @@ SITE = C.setting("SOCA_FM_SITE_URL").rstrip("/")     # the public site; empty: n
 CLOCK_URLS = ("https://www.cloudflare.com", "https://www.google.com", "https://www.arnes.si")
 CLOCK_EVERY_S = 3600
 CLOCK_WARN_S, CLOCK_CRIT_S = 30, 120
+LAG_EVERY_S, LAG_MIN = 60, 15         # notices that wait for the loader longer than 15 min are a problem
 DB_EVERY_S, DB_FAILS = 60, 3          # the database is asked once a minute; three silent minutes are a problem
 log = logging.getLogger("soca_fm.jobs")
 
@@ -137,6 +138,24 @@ def problems(s: Service, j: dict, now: float, since: float) -> dict[str, dict]:
     return out
 
 
+def loader_lag(now: float) -> tuple[int, float]:
+    """(notices that wait in the outbox, age of the oldest in seconds). The name of a notice begins with its time."""
+    n, oldest = 0, now
+    try:
+        with os.scandir(C.DATA_DIR / "outbox") as it:
+            for e in it:
+                if not e.name.endswith(".json"):
+                    continue
+                try:
+                    t = dt.datetime.strptime(e.name[:15], "%Y%m%dT%H%M%S").replace(tzinfo=dt.timezone.utc).timestamp()
+                except ValueError:
+                    continue
+                n, oldest = n + 1, min(oldest, t)
+    except OSError:
+        return 0, 0.0
+    return n, max(0.0, now - oldest)
+
+
 def sentinel_age(site: str) -> float | None:
     """Seconds since sentinel's supervisor gave a sign of life, as its web site says.
 
@@ -178,6 +197,7 @@ class Supervisor:
         self.peer_at = self.web_at = 0.0
         self.web_fails, self.free_gb = 0, None
         self.db_at, self.db_fails, self.db_why = 0.0, 0, None
+        self.lag_at, self.lag = 0.0, (0, 0.0)
         self.clock_at, self.clock = 0.0, None
         self.boot = C.booted()
         self.machine = Machine()
@@ -406,6 +426,8 @@ class Supervisor:
         if self.role == "sentinel":
             out.update(self.check_web(now))
             out.update(self.check_database(now))
+            if "database" not in out:
+                out.update(self.check_loader(now))
             out.update(self.check_atena(now))
         else:
             if now - self.peer_at > 120:
@@ -443,6 +465,18 @@ class Supervisor:
         return {"database": {"level": "critical", "title": "The database does not answer",
                              "text": f"{self.db_fails} failed checks in a row ({self.db_why}). Collection goes on; "
                                      "nothing is loaded into the store meanwhile."}}
+
+    def check_loader(self, now: float) -> dict:
+        """Notices that wait for the loader too long (plan 11, step 4): files are collected, the store falls behind."""
+        if now - self.lag_at > LAG_EVERY_S:
+            self.lag_at, self.lag = now, loader_lag(time.time())
+        n, oldest = self.lag
+        if oldest < LAG_MIN * 60:
+            return {}
+        return {"loader_lag": {"level": "critical" if oldest > 4 * LAG_MIN * 60 else "warning", "job": "loader",
+                               "title": f"The loader is {oldest / 60:.0f} min behind",
+                               "text": f"{n} notices of new files wait; the oldest for {oldest / 60:.0f} min. "
+                                       "The files are safe; the database and the pages lag."}}
 
     def check_atena(self, now: float) -> dict:
         b = C.read_json(C.JOBS / "backup.json")

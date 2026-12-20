@@ -16,6 +16,7 @@ must all be above, and old values raise nothing.
 
 from __future__ import annotations
 
+import bisect
 import dataclasses
 import datetime as dt
 import math
@@ -280,6 +281,8 @@ def threshold(
         x = v
         step_ = DAY if daily else pd.Timedelta(period) if period else None
         fire = _streak(times, v > value, step_, rule.persist)
+        if rule.hold is not None:
+            fire &= _held(times, v > value, pd.Timedelta(rule.hold))
     for i in range(len(times)):
         if not math.isnan(x[i]):
             s.add(times[i], float(x[i]), bool(fire[i]), bool(x[i] < low))
@@ -296,6 +299,44 @@ def _streak(times: pd.DatetimeIndex, above: np.ndarray, step_: pd.Timedelta | No
         run = run + 1 if above[i] else 0
         out[i] = run >= persist
     return out
+
+
+def _held(times: pd.DatetimeIndex, above: np.ndarray, hold: pd.Timedelta) -> np.ndarray:
+    """Where the values have stayed above for ``hold``: from the first of the run to this one, no value
+    below and no silence longer than ``hold`` between two of them (a silent meter proves nothing)."""
+    out = np.zeros(len(times), dtype=bool)
+    start = None
+    for i in range(len(times)):
+        if not above[i] or (start is not None and times[i] - times[i - 1] > hold):
+            start = i if above[i] else None
+        elif start is None:
+            start = i
+        out[i] = start is not None and times[i] - times[start] >= hold
+    return out
+
+
+def together(samples: dict[int, Samples], least: int, near: pd.Timedelta) -> dict[int, Samples]:
+    """Keep a firing value only where at least ``least`` series fire at that time.
+
+    A series fires at time t when its newest value at or before t fires and is not older than ``near``.
+    What remains carries ``evidence.together``: how many fired then.
+    """
+    out = {}
+    for sid, s in samples.items():
+        kept = dataclasses.replace(s, t=[], x=[], fire=[], below=[], notes={}, evidence=dict(s.evidence))
+        for t, x, f, b in zip(s.t, s.x, s.fire, s.below, strict=True):
+            n = sum(1 for other in samples.values() if _fires_at(other, t, near)) if f else 0
+            note = dict(s.notes.get(t) or {})
+            if f and n >= least:
+                note["together"] = n
+            kept.add(t, x, f and n >= least, b, note or None)
+        out[sid] = kept
+    return out
+
+
+def _fires_at(s: Samples, t: pd.Timestamp, near: pd.Timedelta) -> bool:
+    i = bisect.bisect_right(s.t, t) - 1
+    return i >= 0 and s.fire[i] and t - s.t[i] <= near
 
 
 def _means(
