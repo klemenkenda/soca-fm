@@ -236,4 +236,4 @@ None of these blocks phase 0 or the start of phase 1.
 | O-4 | What is public, what needs a login | Public: open-licence measurements and official warnings. Login: operations pages, smart meters, 112 detail, scenarios, anything with an unsettled licence |
 | O-5 | Who receives hazard alerts, and may the system send them outside the team at all | Team only until phase 3 back-tests exist; the state's official warnings always shown first |
 | O-6 | Is the repository to stay public | Yes for code; move deployment detail and the risk list (§9 of the architecture file) to a private place before the next push, or fix them first |
-| O-7 | Is NAP's "first value wins" on duplicates deliberate | Default to "latest wins" everywhere unless you know a reason |
+| O-7 | Is NAP's "first value wins" on duplicates deliberate | **Decided 2026-12-20: latest wins.** In code with the `nap` poller of plan 09; day tables written before keep the first value |

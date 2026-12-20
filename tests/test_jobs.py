@@ -189,6 +189,13 @@ def test_late_polls_merge_into_the_day_table(tmp_path, monkeypatch):
     poll(1, "110000")                                            # arrives after the day was merged
     nap.Nap().compact(dt.date(2026, 12, 19))
     assert len(pd.read_parquet(common.out_path("nap", "wind_20261218"))) == 2
+    # an earlier poll of a measurement that is in the table (from the backup): the later one stays
+    d = nap.Nap().root / "20261218"
+    d.mkdir(parents=True)
+    pd.DataFrame({"series_id": ["a"], "timestamp": [t + pd.Timedelta(hours=1)], "value": [-1.0],
+                  "fetched": [t]}).to_parquet(d / "wind_100500.parquet")
+    nap.Nap().compact(dt.date(2026, 12, 19))
+    assert sorted(pd.read_parquet(common.out_path("nap", "wind_20261218"))["value"]) == [0.0, 1.0]
 
 
 def test_history_files_are_not_fetched_daily(tmp_path, monkeypatch):

@@ -44,7 +44,7 @@
 - `arso_meteo`: a year file written while the year was running is never asked again, so it stays partial (the old code did the same). A fix means more requests to ARSO, so it is not made here.
 - Files on sentinel left by older runs and not touched by any code: 10 `ecmwf_opendata/run_*_partial` and `modis_ornl/MOD16A2GF_ljubljana_partial` (each goes when its run is fetched whole), 8 `gee` files of a running window with the last day in the name (each goes at the next run).
 - `open_meteo` and `cdse_stats` never ask again for the running year (as before): a rhythm costs quota or processing units and is the owner's choice.
-- NAP "first wins" (PLAN.md O-7): `nap` is migrated with the rule unchanged. "Latest wins" is `keep="last"` in `Nap.__init__`; it changes the values of new day tables only.
+- NAP duplicates (PLAN.md O-7): decided 2026-12-20, the latest poll wins; in code with `nap`. In the 48-hour comparison of `nap`, sentinel (latest) and atena (first, old code) may differ where the provider changed a value between two polls: check those against the raw copies instead of counting them as faults.
 - The acceptance checks below that need the machines: the 48-hour comparisons, `jobs status` after the scheduler is deployed.
 
 ## Goal

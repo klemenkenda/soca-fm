@@ -5,8 +5,9 @@ history exists only if we poll it. A poller (``ingest/poller.py``): each poll fe
 every selected dataset, parses it to the tidy schema and writes a small staging table
 under ``raw/nap/_polls/<YYYYMMDD>/``. At the first poll of a new day the previous days
 are merged into one table per dataset and day (``<dataset>_<YYYYMMDD>.parquet``),
-with duplicates (the same measurement seen in two polls) removed: the first poll that
-saw a measurement wins (PLAN.md O-7).
+with duplicates (the same measurement seen in two polls) removed: the latest poll that
+saw a measurement wins, so a value the provider corrected is the one kept (PLAN.md O-7,
+decided 2026-12-20; day tables written before that kept the first).
 
   python -m soca_fm.ingest nap              keep polling every 15 minutes
   python -m soca_fm.ingest nap --once       one poll of every dataset
@@ -312,8 +313,8 @@ class Nap(Poller):
     source = NAME
 
     def __init__(self, session=None, every: dt.timedelta = EVERY):
-        # keep="first": the first poll that saw a measurement wins, as it always did here (PLAN.md O-7)
-        self.feeds = {key: FeedSpec(every=every, keep="first", time="fetch" if kind in AT_POLL else "feed",
+        # the latest poll that saw a measurement wins (the default of the base; PLAN.md O-7)
+        self.feeds = {key: FeedSpec(every=every, time="fetch" if kind in AT_POLL else "feed",
                                     raw_every=raw_every, parsed=kind != "raw")
                       for key, (_code, kind, raw_every) in DATASETS.items()}
         self.session, self.auth = session, None
