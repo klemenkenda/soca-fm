@@ -130,14 +130,26 @@ Every connector declares what it is and how it runs in one form, uses the same h
 
 ## D. Migrating the other connectors (checklist per module)
 
-- [ ] `SPEC` with products; `run(product, opts)`; old flags aliased.
+- [x] `SPEC` with products; `run(product, opts)`; old flags aliased. (All 42; `tests/test_contract.py` checks each and every command the scheduler starts.)
 - [ ] Chunking through `chunks.plan_*` and `todo`; delete the module's own open-chunk logic and its `progress()` (the dashboard and scheduler use `plan()`).
-- [ ] Time conversion through `timeutil`, with the DST choice stated.
+- [x] Time conversion through `timeutil`, with the DST choice stated. (No other conversion is left in `ingest/`; the choices that differ from the default are the table in D-029.)
 - [ ] Retries through `http.fetch`; delete the local loop.
 - [ ] Metadata through `SeriesMeta`; units and period filled; coordinates numeric.
 - [ ] No swallowed exceptions; failed chunks are logged as errors and the run exits non-zero if any chunk failed and nothing was written.
 - [ ] Empty answers for closed chunks are marked empty (today `cdse_stats`, `open_meteo`, `sistat`, `eurostat` ask again every run).
-- [ ] Contract test passes; module's existing tests pass unchanged.
+
+**Audit of this checklist, 2026-12-20.** Three boxes hold for every connector and are ticked. The other five hold for most, with these left:
+
+| Box | Not yet as the box says | Why it was left |
+|---|---|---|
+| Chunking through `chunks` | `arso_meteo`, `arso_potresi`, `atena`, `ecmwf_opendata`, `modis_ornl`, `static_layers` plan with `Chunk` but run their own loop; `arso_meteo`, `modis_ornl`, `radioaktivnost`, `atena` write empty markers themselves; `traffic` bikes asks `already_done` itself | blocks of several years per request (`arso_meteo`), one file per run with parts (`ecmwf_opendata`), imports (`atena`) |
+| Retries through `http.fetch` | own loops in `arso_meteo` (attempts per block), `gee` (the Earth Engine client, not HTTP), `cdse_stats` (one retry after a new token) | `gee` and `cdse_stats` cannot use it as it is; `arso_meteo` can |
+| Metadata through `SeriesMeta` | `nap` and `traffic` write plain records; `ecmwf_opendata` and `static_layers` write none | the two pollers were migrated with their records unchanged |
+| No swallowed exceptions; exit code | the six connectors with their own loop were not checked one by one against the exit rule | |
+| Empty closed chunks marked | holds wherever `run_chunks` runs; the six with their own loop mark by hand, not checked one by one | |
+
+A second pass over these connectors closes the five boxes, or the owner accepts the named exceptions. `arso_meteo` is in the middle of its archive download, so a change there waits for that or is tested against the listing first.
+- [x] Contract test passes; module's existing tests pass unchanged. (Tests were changed only where they called a function the migration removed, such as `nap.compact`; what they assert is the same.)
 
 ## E. Known defects to fix on the way (each its own commit, with a test)
 
