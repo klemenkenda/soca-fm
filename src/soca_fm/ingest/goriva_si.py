@@ -334,8 +334,14 @@ def fetch_snapshot(sess) -> dict:
     return {"count": len(stations), "results": sorted(stations.values(), key=lambda s: s["pk"])}
 
 
+def snapshot_id(pk, fuel: str) -> str:
+    """The price as read at one moment of the day. A key of its own: ``goriva:<pk>:<fuel>`` is the
+    daily history, one value per local day (files written before 2026-12-21 share that key)."""
+    return f"goriva:{pk}:{fuel}:snapshot"
+
+
 def parse_snapshot(js: dict, fetched: pd.Timestamp) -> pd.DataFrame:
-    rows = [(f"goriva:{s['pk']}:{fuel}", fetched, price)
+    rows = [(snapshot_id(s["pk"], fuel), fetched, price)
             for s in js["results"] for fuel, price in (s.get("prices") or {}).items()
             if price is not None]
     df = pd.DataFrame(rows, columns=["series_id", "timestamp", "value"])
@@ -352,9 +358,10 @@ def run_snapshot(sess):
              f"snapshot/{fetched:%Y%m%d}/search_{stamp}.json.gz")
     save_frame(parse_snapshot(js, fetched), NAME, f"snapshot_{stamp}")
     write_series_meta(NAME, [
-        {"series_id": f"goriva:{s['pk']}:{fuel}", "domain": DOMAIN, "unit": _unit(fuel),
+        {"series_id": snapshot_id(s["pk"], fuel), "domain": DOMAIN, "unit": _unit(fuel),
          "variable": f"price_{fuel}", "fuel": fuel, "station_pk": s["pk"],
-         "station_id": str(s["pk"]), "dataset": "stations",
+         "station_id": str(s["pk"]), "dataset": "snapshot", "daily_series": f"goriva:{s['pk']}:{fuel}",
+         "time_source": "fetch",
          "station_name": s["name"], "address": s["address"], "zip_code": s["zip_code"],
          "lat": s["lat"], "lon": s["lng"], "franchise": franchises.get(s["franchise"]),
          "covariate_type": "past"}

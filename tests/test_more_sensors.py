@@ -66,3 +66,11 @@ def test_radioaktivnost_latest_is_one_query_and_keeps_two_days(tmp_path, monkeyp
     assert radioaktivnost.poll_latest(Site(), now) == 1
     assert calls == [([7, 8], ["DoseRate"], True)]
     assert pd.read_parquet(f)["value"].tolist() == [2.0, 90.0]      # old one dropped, corrected one replaced
+
+
+def test_fuel_snapshot_has_a_key_of_its_own():
+    """``goriva:<pk>:<fuel>`` is the daily history; a reading within the day must not share its key."""
+    from soca_fm.ingest import goriva_si
+    js = {"results": [{"pk": 7, "prices": {"95": 1.5, "dizel": None}}]}
+    df = goriva_si.parse_snapshot(js, pd.Timestamp("2026-12-20 10:15", tz="UTC"))
+    assert list(df["series_id"]) == ["goriva:7:95:snapshot"]
