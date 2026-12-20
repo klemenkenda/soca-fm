@@ -178,8 +178,8 @@ def progress_of(command: str) -> tuple[int, int, int] | None:
     planned = False
     for name in products:
         prod = module.SPEC.product(name)
-        if prod.mode == "poll" or not prod.chunked or not hasattr(module, "plan"):
-            continue
+        if prod.mode == "poll" or not prod.chunked or prod.plan_needs_network or not hasattr(module, "plan"):
+            continue                 # a plan that asks the provider is not made for a progress bar
         plan = module.plan(name, opts)
         planned = True
         d, t, o = chunks.progress(module.NAME, plan)

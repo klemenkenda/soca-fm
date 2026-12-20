@@ -132,8 +132,8 @@ SPEC = Connector(
     name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
     products=[
         Product("goriva", mode="import", chunked=False),     # writes into raw/goriva, not into raw/atena
-        Product("counters2020", mode="import", plan_needs_network=True),     # the days come from the extract list
-        Product("bundle2014", mode="import", plan_needs_network=True),       # the days of the counters are in the data
+        Product("counters2020", mode="import"),     # planned from the cached extract list
+        Product("bundle2014", mode="import"),       # the days of the counters are in the data: not planned
         Product("arso2020", mode="import"),
         Product("miren", mode="import"),
     ],

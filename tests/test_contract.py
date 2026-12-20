@@ -191,7 +191,7 @@ ALLOWED_WRITES = {
     ("atena", "run_goriva", "to_csv"),
     ("bulk", "run", "open:w"),
     ("ecmwf_opendata", "process_run", "write_bytes"),
-    ("eea_aq", "run", "to_csv"), ("eea_aq", "run", "write_bytes"),
+    ("eea_aq", "run", "to_csv"),
     ("eobs", "download", "open:wb"),
     ("inventory", "run", "to_parquet"), ("inventory", "run", "write_text"),
     ("lightning", "save_month", "to_csv"),
@@ -304,3 +304,9 @@ def test_progress_of(tmp_path, monkeypatch):
     d, t, o = cli.progress_of("energy_charts --kinds price --start 2026-11-01")
     assert t >= 1 and o == 1 and d == 0
     assert cli.progress_of("inventory") is None
+
+
+def test_progress_never_asks_the_provider(monkeypatch):
+    m = MODS["eea_aq"]
+    monkeypatch.setattr(m, "plan", lambda *a: pytest.fail("a plan that needs the network was made for progress"))
+    assert cli.progress_of("eea_aq --datasets 1") is None

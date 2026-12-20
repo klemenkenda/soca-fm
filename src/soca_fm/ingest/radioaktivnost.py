@@ -60,7 +60,7 @@ SPEC = Connector(
         # one file per station and year; the stations come from the site's map (or, offline, from series.jsonl)
         Product("archive", mode="periodic", every=dt.timedelta(days=1), job="radioaktivnost",
                 title="Radiation monitoring network", timeout=dt.timedelta(minutes=2880),
-                late=dt.timedelta(minutes=4500), plan_needs_network=True),
+                late=dt.timedelta(minutes=4500)),   # planned from the stations of the last run
         Product("latest", mode="periodic", every=dt.timedelta(minutes=30), job="radioaktivnost_live", args="latest",
                 title="Radiation: latest readings for the warnings", timeout=dt.timedelta(minutes=15),
                 chunked=False),

@@ -80,7 +80,7 @@ SPEC = Connector(
     products=[Product("archive", mode="periodic", every=dt.timedelta(days=1), job="sensor_community",
                       title="Sensor.Community citizen sensors", timeout=dt.timedelta(minutes=2880),
                       late=dt.timedelta(minutes=4500),
-                      plan_needs_network=True)],     # the sensors come from the provider (cached in sensors.json)
+                      )],     # planned from the sensors of the last run (sensors.json)
 )
 REFRESH_OPEN = dt.timedelta(hours=20)     # a month still being written is asked again once a day
 EMPTY_MONTHS = 12                         # this many empty months in a row: the sensor did not exist before
