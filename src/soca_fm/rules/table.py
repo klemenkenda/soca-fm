@@ -20,6 +20,10 @@ One row per rule:
                   series' own metadata) or ``entity_attr:<name>`` (an attribute of its entity)
   persist         threshold: consecutive periods that must all be above the value.
                   flatline: equal consecutive values
+  hold            threshold on readings: the value must stay above for this long (a time span); empty:
+                  one reading is enough. A short test of a probe or a spike of a second then opens nothing
+  together        threshold: at least this many series of the rule must be above at the same time
+                  (empty: 1). For a network that judges itself so: the radiation alarm needs three meters
   max_age         a value older than this says nothing about now. stale: the least time of silence
   min_coverage    threshold on a mean: share of the hours that must have a value
   hysteresis      an alert ends only below value - hysteresis: "5%" or a number in the unit; empty: 5%
@@ -48,7 +52,7 @@ from psycopg.types.json import Jsonb
 TABLE = Path(__file__).with_name("rules.csv")
 COLUMNS = (
     "code", "class", "kind", "level", "quantity", "official_only", "sources", "statistic", "period", "value",
-    "value_from", "persist", "max_age", "min_coverage", "hysteresis", "label_en", "label_sl", "basis", "basis_url",
+    "value_from", "persist", "hold", "together", "max_age", "min_coverage", "hysteresis", "label_en", "label_sl", "basis", "basis_url",
     "note",
 )  # fmt: skip
 CLASSES = ("system", "data", "hazard")
@@ -94,6 +98,8 @@ class Rule:
     basis: str
     basis_url: str
     note: str = ""
+    hold: dt.timedelta | None = None
+    together: int = 1
     rule_id: int | None = None
 
     @property
@@ -127,6 +133,8 @@ class Rule:
             "value": self.value,
             "value_from": self.value_from,
             "persist": self.persist,
+            "hold": _written(self.hold),
+            "together": self.together,
             "max_age": _written(self.max_age),
             "min_coverage": self.min_coverage,
             "hysteresis": self.hysteresis,
@@ -161,6 +169,11 @@ def _rule(r: dict[str, str]) -> Rule:
     value = float(r["value"]) if r["value"] else None
     persist = int(r["persist"]) if r["persist"] else 1
     max_age = span(r["max_age"])
+    hold = span(r["hold"])
+    together = int(r["together"]) if r["together"] else 1
+    need(kind == "threshold" or (hold is None and together == 1), "hold and together belong to thresholds")
+    need(hold is None or not r["period"], "hold is for readings: a mean has its period and persist")
+    need(together >= 1, "together is at least 1")
     if kind == "threshold":
         need(r["class"] == "hazard", "a threshold is a hazard rule")
         need(r["period"] in PERIODS, f"period {r['period']!r}")
@@ -202,6 +215,8 @@ def _rule(r: dict[str, str]) -> Rule:
         basis=r["basis"],
         basis_url=r["basis_url"],
         note=r["note"],
+        hold=hold,
+        together=together,
     )
 
 
@@ -282,6 +297,8 @@ def load(conn: psycopg.Connection[Any]) -> list[Rule]:
                 basis=basis or "",
                 basis_url=basis_url or "",
                 note=par.get("note", ""),
+                hold=span(par.get("hold") or ""),
+                together=int(par.get("together") or 1),
                 rule_id=rule_id,
             )
         )

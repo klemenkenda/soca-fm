@@ -230,11 +230,30 @@ def _thresholds(
     by_id = {r.rule_id: r for r in family if r.rule_id is not None}
     named = {i for i, s in cat.items() if any(evaluate.applies(r, s) and evaluate.may_alert(r, s) for r in family)}
     todo = _todo(set(by_id), open_, named, changed) | (named & set(suspect))
+    # a rule that needs several series above together judges all of them when one changed
+    crowd = {r.code: {i for i in named if evaluate.applies(r, cat[i]) and evaluate.may_alert(r, cat[i])}
+             for r in family if r.together > 1}  # fmt: skip
+    for ids in crowd.values():
+        if todo & ids:
+            todo |= ids
     if not todo:
         return
     back = max(evaluate.window(r) for r in family) + _label_lag(cat, todo)
     frames = values(conn, sorted(todo), back, now, ahead)
     stats.n["series_judged"] += len(todo)
+    judged: dict[tuple[str, int], Samples | None] = {}
+    for rule in family:
+        meters = crowd.get(rule.code)
+        if not meters or not todo & meters:
+            continue
+        each = {
+            sid: s
+            for sid in sorted(meters - set(suspect))
+            if (s := evaluate.threshold(frames.get(sid, _empty()), rule, cat[sid], now, ahead)) is not None
+        }
+        near = max(pd.Timedelta(rule.hold or 0), evaluate.HOUR)
+        for sid, s in evaluate.together(each, rule.together, near).items():
+            judged[(rule.code, sid)] = s
     for sid in sorted(todo):
         series = cat.get(sid)
         if series is None:  # an open alert on a series that left the registry: nothing to judge it by
@@ -249,7 +268,10 @@ def _thresholds(
                 continue
             s = None
             if doubt is None and rule in rules_here:
-                s = evaluate.threshold(frames.get(sid, _empty()), rule, series, now, ahead)
+                if (rule.code, sid) in judged:
+                    s = judged[(rule.code, sid)]
+                else:
+                    s = evaluate.threshold(frames.get(sid, _empty()), rule, series, now, ahead)
             if s is None:  # suspect values, or the rule holds no more: nothing fresh to judge by
                 s = Samples(fresh_for=pd.Timedelta(rule.max_age or 0))
                 if doubt is not None and row is not None:

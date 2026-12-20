@@ -186,7 +186,9 @@ def test_a_series_in_another_unit_is_not_judged():
 
 def test_radiation():
     s = series("dose_rate", **READING)
-    assert verdict(s, frame([90, 251], NOW, 0.5)) == ("warning", 250)
+    assert verdict(s, frame([90, 251], NOW, 0.5)) is None  # the warning needs an hour above (a probe test is shorter)
+    assert verdict(s, frame([90, 251, 255, 260], NOW, 0.5)) == ("warning", 250)
+    assert verdict(s, frame([251, 90, 255, 260], NOW, 0.5)) is None  # the hour begins again after a value below
     assert verdict(s, frame([90, 501], NOW, 0.5)) == ("alarm", 500)
     assert verdict(s, frame([501, 90], NOW, 0.5)) is None  # over again
     assert verdict(s, frame([90, 501], NOW - 7 * H, 0.5)) is None  # old
@@ -348,7 +350,9 @@ T0 = pd.Timestamp("2026-12-19T10:00Z")
 class Store:
     """A schema with a few sources, quantities and series, and a way to add values as the loader does."""
 
-    def __init__(self, schema):
+    def __init__(self, schema, plain_rules=None):
+        """``plain_rules`` (a path): the rules of the file without ``hold`` and ``together``. The tests of the
+        engine use dose rates as plain readings; how the two conditions work is tested on its own."""
         self.schema = schema
         self.conn = schema.connect(autocommit=True)
         self.ids: dict[str, int] = {}
@@ -364,7 +368,15 @@ class Store:
         c.execute(
             "INSERT INTO entity_type (code, name_en, geom_kind) VALUES ('monitoring_station', 'Station', 'point')"
         )
-        table.sync(c)
+        if plain_rules is not None:
+            rows = list(csv.DictReader(table.TABLE.open(encoding="utf-8", newline="")))
+            for r in rows:
+                r["hold"] = r["together"] = ""
+            with plain_rules.open("w", encoding="utf-8", newline="") as f:
+                w = csv.DictWriter(f, table.COLUMNS)
+                w.writeheader()
+                w.writerows(rows)
+        table.sync(c, plain_rules)
 
     def series(
         self, key, source, quantity, official=True, period=None, statistic="instant", label="instant", raw=None, at=None
@@ -429,8 +441,8 @@ class Store:
 
 
 @pytest.fixture
-def store(db_schema):
-    s = Store(db_schema)
+def store(db_schema, tmp_path):
+    s = Store(db_schema, tmp_path / "plain_rules.csv")
     try:
         yield s
     finally:
@@ -440,6 +452,7 @@ def store(db_schema):
 def test_sync_switches_off_and_never_deletes(store, tmp_path):
     c = store.conn
     assert c.execute("SELECT count(*) FROM rule WHERE enabled").fetchone()[0] == len(RULES)
+    assert table.sync(c)["written"] == 2  # the fixture's plain rules: the two dose rates differ from the file
     assert table.sync(c) == {"rules": len(RULES), "written": 0, "disabled": 0}
     loaded = {r.code: r for r in table.load(c)}
     for r in RULES:  # what the table holds is what the file says
@@ -684,7 +697,7 @@ def test_check_keeps_nothing(store, monkeypatch, capsys):
     from soca_fm.rules import cli
 
     store.series("rad:1", "radioaktivnost", "dose_rate")
-    store.put("rad:1", [(0, 90), (30, 300)])
+    store.put("rad:1", [(0, 90), (30, 300), (60, 300), (90, 310)])  # an hour above: the warning's hold
     store.conn.execute("DELETE FROM rule")
     url = store.schema.url
     monkeypatch.setenv(
@@ -692,7 +705,7 @@ def test_check_keeps_nothing(store, monkeypatch, capsys):
     )
     config.reload()
     try:
-        assert cli.main(["check", "--now", (T0 + 31 * MIN).isoformat()]) == 0
+        assert cli.main(["check", "--now", (T0 + 91 * MIN).isoformat()]) == 0
     finally:
         monkeypatch.undo()
         config.reload()
@@ -876,3 +889,44 @@ def test_what_the_scheduler_found_stands_as_system_alerts(store, tmp_path, monke
     assert by[("scheduler_alarm", "closed")]["closed_at"] == T0 + 60 * MIN
     assert by[("scheduler_alarm", "closed")]["evidence"]["closed_reason"] == "solved"
     assert by[("scheduler_alarm", "open")]["subject"] == "scheduler:loader_lag"
+
+
+def test_a_radiation_warning_needs_an_hour_and_an_alarm_three_meters(db_schema):
+    """The tuning after the replay of 2025: a probe test (one meter, half an hour) opens nothing;
+    rain that holds three meters above the warning level for an hour opens three warnings; the alarm
+    opens when the third meter goes above it, on all three, and not before."""
+    store = Store(db_schema)  # the rules as the file has them
+    try:
+        for i in range(4):
+            store.series(f"rad:{i}", "radioaktivnost", "dose_rate")
+
+        def level(i, m):
+            if i == 0 and m <= 30:
+                return 600  # the yearly test of one probe
+            if (i == 2 and m >= 210) or (i in (0, 1) and m >= 200):
+                return 600
+            if i in (1, 2, 3) and 60 <= m <= 150:
+                return 300  # rain
+            return 100
+
+        def until(a, b):
+            for i in range(4):
+                store.put(f"rad:{i}", [(m, level(i, m)) for m in range(a, b + 1, 10)])
+
+        until(0, 40)
+        store.run(41)
+        assert store.alerts() == []
+        until(50, 160)
+        store.run(161)
+        got = store.alerts()
+        assert {(a["rule"], a["opened_at"]) for a in got} == {("dose_rate_warning", T0 + 120 * MIN)} and len(got) == 3
+        until(170, 205)  # two meters above the alarm level: not yet the network's alarm
+        store.run(206)
+        assert store.alerts("r.code = 'dose_rate_alarm'") == []
+        until(210, 210)
+        store.run(211)
+        alarm = store.alerts("r.code = 'dose_rate_alarm'")
+        assert {a["subject"] for a in alarm} == {f"series:{store.ids[f'rad:{i}']}" for i in range(3)}
+        assert {a["opened_at"] for a in alarm} == {T0 + 210 * MIN} and alarm[0]["evidence"]["together"] == 3
+    finally:
+        store.conn.close()
