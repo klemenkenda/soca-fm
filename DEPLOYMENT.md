@@ -354,16 +354,19 @@ Accidents, interventions, earthquakes, lightning, road events and grid outages a
 
 ### 3.12a Rules and alerts (plan 11)
 
-The rules are the file `src/soca_fm/rules/rules.csv`; the table `rule` is its copy. The engine is **not a service yet** (plan 11, state): until it is, nothing opens an alert by itself.
+The rules are the file `src/soca_fm/rules/rules.csv`; the table `rule` is its copy. The job `rules` of the scheduler judges what the loader brought, after every load and at least once a minute, and writes `alert`. It runs with `--quiet`: nobody is told about an alert until notifications exist (plan 11, part C).
 
 | To | Run |
 |---|---|
-| Write the file into the database (a rule that left the file is switched off, never deleted) | `python -m soca_fm.rules sync` |
+| Write the file into the database (a rule that left the file is switched off, never deleted) | `python -m soca_fm.rules sync` (no restart: every pass reads the table) |
 | See what a pass over everything would open, **without keeping anything** | `python -m soca_fm.rules check` (`--now 2026-12-16T12:00` judges as of that time; `--examples 20` prints more) |
+| Run the rules of the file over a stretch of the past, **without touching the real tables** | `python -m soca_fm.rules replay --start 2026-12-11 --end 2026-12-20 --out report.md` (`--rules a,b`, `--step 3h`, `--daily-means` for years with daily river values only) |
 | See the open alerts per rule | `python -m soca_fm.rules status` |
 
-- `check` writes the rules of the file and the alerts of one pass inside one transaction and takes it back, so it is the way to try a change of `rules.csv` (also from a separate worktree, §3.7: it needs `SOCA_FM_DATABASE_URL` in the environment there). A first pass over everything takes about 15 s.
-- `python -m soca_fm.rules run` is the service loop: a pass after every load, and every minute. Do not start it by hand; it goes into `services.py` with the replay of part D.
+- **First deployment:** `python -m soca_fm.rules sync` once, before or after the supervisor has started the job; without rules in the table a pass does nothing. No migration is needed (the tables are of plan 04).
+- **Changing `rules.csv`:** replay the change first, read the report, then deploy and `rules sync`. Alerts that are open under a changed rule go on under the new numbers.
+- `check` and `replay` read the file, not the table. Both work from a separate worktree (§3.7) with `SOCA_FM_DATABASE_URL` in the environment. A replay takes about a second per pass; a step of 3 hours loses no value for rules on readings (they look 6 hours back).
+- The job reports a `heartbeat` after every pass; the scheduler warns when there was none for 10 minutes. With the database away the job waits and tries again; the first pass after that judges everything.
 
 ### 3.13 Web application (plan 15)
 

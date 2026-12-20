@@ -13,7 +13,8 @@ One row per rule:
   statistic       threshold: what the value is compared as: ``mean`` over ``period``, or ``instant``
   period          threshold: averaging period the value is defined for (1h, 8h, 1d); empty: a reading.
                   flatline: the least time the equal values must span
-  value           threshold: the number, in the unit of the quantity. stale: k (periods of silence)
+  value           threshold: the number, in the unit of the quantity. stale: k (periods of silence).
+                  flatline: only equal values above this count (empty: any)
   value_from      threshold: ``constant``, ``series_meta:<name>.<i>`` (element i of a list in the
                   series' own metadata) or ``entity_attr:<name>`` (an attribute of its entity)
   persist         threshold: consecutive periods that must all be above the value.

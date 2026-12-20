@@ -316,8 +316,11 @@ def test_flatline():
     assert got.notes[got.t[first]]["run_start"] == (NOW - 7 * H).isoformat()
     (e,) = step(None, None, got, NOW)
     assert e.closed_at == NOW and e.evidence["value"] == 600  # ends with the first other value
-    quick = evaluate.flatline(frame([5] * 30, NOW, 0.1), rule, s, NOW)  # 30 equal values in 3 h
+    quick = evaluate.flatline(frame([50] * 30, NOW, 0.1), rule, s, NOW)  # 30 equal values in 3 h
     assert not any(quick.fire)
+    # ozone on a winter night rests near nothing: equal values below the rule's floor are no fault
+    assert rule.value == 10 and not any(evaluate.flatline(frame([2] * 30, NOW, 1), rule, s, NOW).fire)
+    assert any(evaluate.flatline(frame([11] * 30, NOW, 1), rule, s, NOW).fire)
 
 
 def test_range_and_stale():
@@ -363,9 +366,15 @@ class Store:
         )
         table.sync(c)
 
-    def series(self, key, source, quantity, official=True, period=None, statistic="instant", label="instant", raw=None):
+    def series(
+        self, key, source, quantity, official=True, period=None, statistic="instant", label="instant", raw=None, at=None
+    ):
+        """``at``: the key of a series of the same station."""
         c = self.conn
-        entity = c.execute("INSERT INTO entity (type, name) VALUES ('monitoring_station', %s) RETURNING entity_id", [f"Station {key}"]).fetchone()[0]  # fmt: skip
+        if at is not None:
+            entity = c.execute("SELECT entity_id FROM series WHERE key = %s", [at]).fetchone()[0]
+        else:
+            entity = c.execute("INSERT INTO entity (type, name) VALUES ('monitoring_station', %s) RETURNING entity_id", [f"Station {key}"]).fetchone()[0]  # fmt: skip
         sid = c.execute(
             """INSERT INTO series (key, source_id, entity_id, quantity_id, unit, statistic, period, time_label, official, meta)
                SELECT %s, so.source_id, %s, q.quantity_id, q.unit, %s, %s, %s, %s, %s
@@ -550,7 +559,7 @@ def test_a_flat_lined_sensor_above_a_threshold_is_a_data_alert_and_no_hazard(sto
     store.put("rad:1", [(0, 90), (30, 95)] + [(60 + 30 * i, 600) for i in range(14)])  # stuck for 6.5 h
     store.run(60 + 30 * 13 + 1)
     (a,) = store.alerts("a.state <> 'closed'")
-    assert (a["rule"], a["class"]) == ("flatline", "data") and a["evidence"]["suppresses"] == [
+    assert (a["rule"], a["class"]) == ("flatline_dose", "data") and a["evidence"]["suppresses"] == [
         "dose_rate_alarm",
         "dose_rate_warning",
     ]
@@ -569,7 +578,7 @@ def test_a_hazard_alert_raised_by_a_stuck_sensor_ends_when_the_sensor_is_found_o
         store.put("rad:1", [(30 * i, 600)])
         store.run(30 * i + 1)
     by = {a["rule"]: a for a in store.alerts()}
-    assert by["flatline"]["state"] == "open" and by["flatline"]["evidence"]["run_start"] == T0.isoformat()
+    assert by["flatline_dose"]["state"] == "open" and by["flatline_dose"]["evidence"]["run_start"] == T0.isoformat()
     # the alarm began with the stuck value: it ends. The warning is older: it waits for values it can trust
     assert (
         by["dose_rate_alarm"]["state"] == "closed"
@@ -579,7 +588,7 @@ def test_a_hazard_alert_raised_by_a_stuck_sensor_ends_when_the_sensor_is_found_o
     store.put("rad:1", [(30 * 14, 95)])  # it moves again
     store.run(30 * 14 + 1)
     by = {a["rule"]: a for a in store.alerts()}
-    assert by["flatline"]["state"] == "closed" and by["dose_rate_warning"]["state"] == "open"
+    assert by["flatline_dose"]["state"] == "closed" and by["dose_rate_warning"]["state"] == "open"
     store.put("rad:1", [(30 * 15, 96)])
     store.run(30 * 15 + 1)
     assert {a["rule"]: a["state"] for a in store.alerts()}["dose_rate_warning"] == "closed"
@@ -692,6 +701,125 @@ def test_check_keeps_nothing(store, monkeypatch, capsys):
     assert store.conn.execute(
         "SELECT (SELECT count(*) FROM rule), (SELECT count(*) FROM alert), (SELECT count(*) FROM job)"
     ).fetchone() == (0, 0, 0)
+
+
+def test_a_replay_sees_no_value_before_its_time():
+    """A daily mean carries the start of its day: on that morning nobody knows it yet."""
+    s, df = series("pm2_5", **DAILY), frame([60], "2026-12-18T00:00Z", 24)
+    rule = BY_CODE["pm2_5_1d_warning"]
+    none = pd.Timedelta(0)
+    assert not evaluate.threshold(df, rule, s, pd.Timestamp("2026-12-18T12:00Z"), none).t
+    assert evaluate.threshold(df, rule, s, pd.Timestamp("2026-12-19T00:00Z"), none).fire == [True]
+    # a reading is compared with readings: the daily mean of a river is not judged by its high-water levels
+    daily_river = series("discharge", meta={"high_water": [1.0, 2.0, 3.0]}, **DAILY)
+    assert evaluate.how(BY_CODE["high_water_1"], daily_river) is None
+
+
+CLIMB = [(0, 50), (30, 150), (60, 250), (90, 350), (120, 310), (150, 240), (180, 230), (210, 120), (240, 60), (270, 55)]
+
+
+def test_replay_writes_nothing_real_and_gives_one_alert_per_gauge_and_level(store):
+    from soca_fm.rules import replay
+
+    # the gauge's live series publishes the levels; the values of that day are in its archive series
+    store.series("hydro:7:live", "arso_live", "discharge", raw={"high_water": [100.0, 200.0, 300.0]})
+    store.series("hydro:7:hourly", "arso_live", "discharge", period=dt.timedelta(minutes=30), at="hydro:7:live")
+    store.series(
+        "hydro:7:daily",
+        "arso_live",
+        "discharge",
+        period=dt.timedelta(days=1),
+        statistic="mean",
+        label="local_day",
+        at="hydro:7:live",
+    )
+    store.series("rad:1", "radioaktivnost", "dose_rate")
+    store.put("hydro:7:hourly", CLIMB)
+    store.put("hydro:7:daily", [(-600, 400)])
+    store.put("rad:1", [(30 * i, 90 + i % 3) for i in range(12)])
+    store.conn.execute("DELETE FROM rule WHERE code = 'high_water_3'")  # the table is behind the file: the file counts
+    with store.schema.connect(autocommit=True) as conn, pytest.raises(ValueError, match="no such rule"):
+        replay.replay(conn, T0, T0 + H, codes=["range"])
+    with store.schema.connect(autocommit=True) as conn:
+        res = replay.replay(conn, T0 - H, T0 + 6 * H)
+        assert conn.execute("SELECT count(*) FROM alert").fetchone()[0] == 3  # this connection's own tables
+    assert res.passes == 15 and len(res.alerts) == 3
+    span = {r.rule: ((r.opened_at - T0) / MIN, (r.closed_at - T0) / MIN) for r in res.alerts.itertuples()}
+    assert span == {"high_water_1": (30, 240), "high_water_2": (60, 210), "high_water_3": (90, 150)}
+    assert set(res.alerts["subject"]) == {f"series:{store.ids['hydro:7:hourly']}"}
+    # nothing real: no alert, no message, and the rule that was missing from the table is still missing
+    c = store.conn
+    assert c.execute("SELECT (SELECT count(*) FROM alert), (SELECT count(*) FROM job)").fetchone() == (0, 0)
+    assert c.execute("SELECT count(*) FROM rule WHERE code = 'high_water_3'").fetchone()[0] == 0
+    with store.schema.connect(autocommit=True) as conn:  # of years with daily values only: the mean as a reading
+        by_day = replay.replay(conn, T0 - 24 * H, T0 + 30 * H, 6 * H, ["high_water_3"], daily_means=True)
+    daily = by_day.alerts[by_day.alerts["subject"] == f"series:{store.ids['hydro:7:daily']}"]
+    assert list(daily["peak"]) == [400.0] and len(by_day.alerts) == 2  # and the gauge's half-hourly series
+    assert daily["opened_at"].iloc[0] == (T0 - 600 * MIN) + 24 * H  # known when its day has ended
+    rows = {r["rule"]: r for r in replay.summary(res)}
+    assert (
+        rows["high_water_3"]["alerts"] == 1
+        and rows["high_water_3"]["series"] == 1
+        and rows["high_water_3"]["most_at_once"] == 1
+    )
+    assert rows["dose_rate_alarm"]["alerts"] == 0 and rows["dose_rate_alarm"]["series"] == 1
+    assert (
+        rows["high_water_1"]["median"] == 210 * MIN and not rows["high_water_1"]["ready"]
+    )  # 1 alert in 7 h is many a year
+    text = replay.report(res)
+    assert "| `high_water_2` | warning | 1 | 1 | 1 | 2.5 h | 0 |" in text and "Station hydro:7:live" in text
+    assert (
+        "Discharge above the third high-water level | 2026-12-19 11:30 | 2026-12-19 12:30 | 1.0 h | 350 | 300.0 | cleared |"
+        in text
+    )
+
+
+def test_replay_pass_by_pass_is_the_live_engine(store, tmp_path, monkeypatch):
+    """What the service wrote while the values came is what a replay finds afterwards."""
+    from soca_fm import config
+    from soca_fm.rules import cli
+
+    store.series("hydro:7:live", "arso_live", "discharge", raw={"high_water": [100.0, 200.0, 300.0]})
+    for minute, value in CLIMB:
+        store.put("hydro:7:live", [(minute, value)])
+        store.run(minute + 1)
+    live = [(a["rule"], a["opened_at"], a["closed_at"]) for a in store.alerts()]
+    url = store.schema.url
+    monkeypatch.setenv(
+        "SOCA_FM_DATABASE_URL", f"{url}{'&' if '?' in url else '?'}options=-csearch_path%3D{store.schema.name},public"
+    )
+    config.reload()
+    out = tmp_path / "report.md"
+    try:
+        start, end = (T0 - H).isoformat(), (T0 + 6 * H).isoformat()
+        assert (
+            cli.main(
+                [
+                    "replay",
+                    "--start",
+                    start,
+                    "--end",
+                    end,
+                    "--rules",
+                    "high_water_1,high_water_2,high_water_3",
+                    "--out",
+                    str(out),
+                ]
+            )
+            == 0
+        )
+    finally:
+        monkeypatch.undo()
+        config.reload()
+    text = out.read_text(encoding="utf-8")
+    for rule, opened, closed in live:
+        assert f"| {opened:%Y-%m-%d %H:%M} | {closed:%Y-%m-%d %H:%M} |" in text, rule
+    assert (
+        text.count("| cleared |") == 3
+        and "| `high_water_1` | warning | 1 | 1 | 1 | 3.5 h | 0 |" in text
+        and "| 1 | 1 | **not ready** |" in text  # most at once, and the one alert of the real table
+    )
+    assert [(a["rule"], a["opened_at"], a["closed_at"]) for a in store.alerts()] == live
 
 
 def test_worth_a_look_spares_the_transaction(store):
