@@ -218,3 +218,53 @@ def test_backup_mirror_and_weekly(tmp_path):
     assert len(list((dst / "weekly").iterdir())) == K.WEEKS and not wk.exists()
     assert K.remote_listing("3\t1700000000.5\t./raw/nap/a.parquet\nbad\n") == {"raw/nap/a.parquet": (3, 1700000000.5)}
     assert K.week(dt.date(2027, 1, 1)) == "2026-W53"
+
+
+def test_database_dump_is_kept_for_two_weeks(tmp_path):
+    import datetime as dt
+    import sys
+    from pathlib import Path
+    from soca_fm.jobs import backup as K
+    url = "postgresql://twin_owner:s3cr%40t@127.0.0.1:5432/twin"
+    cmd, env, name = K.dump_command(url, "docker exec -e PGPASSWORD -i db pg_dump")
+    assert cmd[:6] == ["docker", "exec", "-e", "PGPASSWORD", "-i", "db"] and cmd[-1] == name == "twin"
+    assert env == {"PGPASSWORD": "s3cr@t"} and not any("s3cr" in c for c in cmd)      # never on a command line
+    assert cmd[6:] == ["pg_dump", "-h", "127.0.0.1", "-p", "5432", "-U", "twin_owner", "--no-password",
+                       "-Fc", "-Z", "6", "twin"]
+    with pytest.raises(ValueError):
+        K.dump_command("postgresql://127.0.0.1/")
+    fake = f'"{Path(sys.executable).as_posix()}" -c "import os,sys; sys.stdout.write(os.environ[\'PGPASSWORD\'])"'
+    day = dt.date(2026, 12, 20)
+    for k in range(K.DB_KEEP + 3):
+        out = K.database(url, tmp_path, day + dt.timedelta(days=k), fake)
+    assert out.read_text() == "s3cr@t" and out.name == "twin-2027-01-05.dump"
+    left = K.dumps(tmp_path, "twin")
+    assert len(left) == K.DB_KEEP and left[0].name == "twin-2026-12-23.dump" and left[-1] == out
+    (tmp_path / "db" / "other-2026-01-01.dump").write_text("not ours")              # never touched
+    broken = f'"{Path(sys.executable).as_posix()}" -c "import sys; sys.exit(3)"'
+    with pytest.raises(RuntimeError, match="exit 3"):
+        K.database(url, tmp_path, day + dt.timedelta(days=40), broken)
+    assert len(K.dumps(tmp_path, "twin")) == K.DB_KEEP and not list((tmp_path / "db").glob("*.part"))
+    assert (tmp_path / "db" / "other-2026-01-01.dump").exists()
+
+
+def test_database_check(jobdir, monkeypatch):
+    sup = S.Supervisor("sentinel")
+    monkeypatch.setattr(sup, "check_web", lambda now: {})
+    monkeypatch.setattr(sup, "check_atena", lambda now: {})
+    monkeypatch.setattr(S, "clock_offset", lambda *a, **k: 0.0)
+    monkeypatch.setenv("SOCA_FM_DATABASE_URL", "")
+    asked = []
+    monkeypatch.setattr(S, "database_problem", lambda url, timeout=5: asked.append(url) or "OperationalError: refused")
+    assert "database" not in sup.surroundings(1000.0) and not asked               # no database set up: no check
+    monkeypatch.setenv("SOCA_FM_DATABASE_URL", "postgresql://u:p@127.0.0.1:9/x")
+    assert "database" not in sup.surroundings(1000.0) and "database" not in sup.surroundings(1030.0)
+    assert len(asked) == 1                                                        # asked once a minute
+    assert "database" not in sup.surroundings(1100.0)
+    p = sup.surroundings(1200.0)["database"]
+    assert p["level"] == "critical" and "3 failed checks" in p["text"] and "127.0.0.1" not in p["text"]
+    monkeypatch.setattr(S, "database_problem", lambda url, timeout=5: None)
+    assert "database" not in sup.surroundings(1300.0)                             # it answers again
+    monkeypatch.undo()
+    why = S.database_problem("postgresql://u:p@127.0.0.1:9/x", timeout=2)         # nothing listens there
+    assert why and "127.0.0.1" not in why and "p@" not in why

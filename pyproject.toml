@@ -18,6 +18,7 @@ cds = ["cdsapi>=0.7.2", "xarray", "netCDF4"]
 marine = ["copernicusmarine>=2", "openpyxl"]
 gee = ["earthengine-api>=1.0"]
 dashboard = ["cryptography>=41", "acme>=2.0", "shapely>=2"]
+db = ["psycopg[binary,pool]>=3.2", "alembic>=1.13", "sqlalchemy>=2"]
 test = ["pytest>=8"]
 dev = ["pytest>=8", "pytest-cov", "ruff", "mypy"]
 all = ["pyarrow>=14", "dask", "eccodes>=2.37", "cdsapi>=0.7.2", "xarray", "netCDF4", "copernicusmarine>=2", "openpyxl", "earthengine-api>=1.0"]
@@ -70,10 +71,10 @@ ignore = ["E501"]
 python_version = "3.12"
 ignore_missing_imports = true
 follow_imports = "silent"
-files = ["src/soca_fm/config.py"]
+files = ["src/soca_fm/config.py", "src/soca_fm/store"]
 
 [[tool.mypy.overrides]]
-module = ["soca_fm.config"]
+module = ["soca_fm.config", "soca_fm.store.*"]
 strict = true
 
 [[tool.mypy.overrides]]

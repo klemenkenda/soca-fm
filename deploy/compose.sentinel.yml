@@ -1,0 +1,34 @@
+# sentinel, on top of compose.dev.yml: memory and write-ahead-log settings for that machine.
+#
+#   SOCA_FM_DB_PROFILE=sentinel in configs/secrets.env, then: python -m soca_fm.store.admin compose up -d
+#
+# The machine shares its memory with the downloads and the GPU work; Docker's Linux machine gets half of it.
+services:
+  db:
+    shm_size: 4gb
+    command:
+      - postgres
+      - -c
+      - timezone=UTC
+      - -c
+      - log_min_duration_statement=500ms
+      - -c
+      - shared_buffers=16GB
+      - -c
+      - effective_cache_size=64GB
+      - -c
+      - work_mem=64MB
+      - -c
+      - maintenance_work_mem=2GB
+      - -c
+      - max_wal_size=16GB
+      - -c
+      - wal_compression=on
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - max_connections=100
+      - -c
+      - max_worker_processes=32
+      - -c
+      - timescaledb.max_background_workers=8
