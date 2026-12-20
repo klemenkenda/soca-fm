@@ -104,7 +104,7 @@ Only after plan 08 has switched the old pages to the new API, the verify gate pa
 
 ### Moved to hardening (owner's decision, 2026-12-20)
 
-This is not production yet and long tests must not hold up development. Not needed to call this plan done; to be taken up in a later hardening phase:
+This is not production yet and long tests must not hold up development. Not needed to call this plan done; they are now items of [plan 20](20-hardening.md), part A:
 
 - Stopping PostgreSQL for 10 min on purpose: pollers keep writing, notices accumulate, everything loads after restart, no alert except `database` and `loader`. What is known without it: the test `test_without_the_database_the_notices_wait`, and on 2026-12-20 the database was away for six minutes while Docker was restarted; collection went on, the loader waited ("the database answers again after 330 s"), loaded what had gathered and reported no error. Which alerts were raised was not recorded.
 - The same latency measured over a whole day, with the 99th percentile reported (`loaded_at − mtime` of the staged polls in `ingest_file`, leaving out any time the database was stopped on purpose).
