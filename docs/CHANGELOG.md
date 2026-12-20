@@ -4,6 +4,16 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 12, the river network (code only; nothing is deployed)
+
+On sentinel only reading (the river gauges, their positions and how well these are known). The register was downloaded to a laptop and imported into a local database for the trial.
+
+- `ingest/drsv_hidro.py`: the hydrography of DRSV (CC BY 4.0), five zip files of shapefiles; a file is kept under the date the server gives for it.
+- Migration **0012**: `river_edge` (one row per segment of a watercourse, with its two nodes) and `register_import` (which file of a register the tables hold).
+- `infra/rivers.py`, `python -m soca_fm.infra rivers`: 406,871 segments (40,834 km), 4,875 named watercourses as entities of the new type `watercourse`, and the relations gauge `measures` watercourse, gauge `upstream_of` the next gauge, watercourse `upstream_of` the one it ends in (D-054). `infra/shapefile.py` reads the shapefiles without GDAL.
+- Trial on the register of 2026-12-14: 66 s for the import, 8 s to place the gauges; 398 of 478 gauges with a position placed. From Radovljica the Sava's gauges come out as Podnart, Okroglo, Kranj, Medno, Šentjakob, Litija, Hrastnik, Radeče, Čatež, 164 km.
+- To deploy: DEPLOYMENT.md §3.14, "River network".
+
 ## 2026-12-20: Plan 08 closed; the supervisor's sign of life in `/ready` (code and documentation)
 
 - `/api/v1/ready` has `supervisor_age_s`, also when the database is down. atena's watchdog (`jobs/supervisor.py`, `sentinel_age`) reads it there and falls back to the old `/api/jobs`.
