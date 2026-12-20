@@ -65,10 +65,14 @@ def test_recent_days_are_provisional():
     assert f.loc["", "max"] < pd.Timestamp("2025-02-01", tz="UTC")
 
 
-def test_which_years(monkeypatch):
-    monkeypatch.setattr(s, "already_done", lambda src, name: True)
-    assert s.wanted_years(2005, 2026, dt.date(2026, 12, 19)) == [2026]
-    assert s.wanted_years(2005, 2027, dt.date(2027, 2, 1)) == [2026, 2027]
+def test_which_years():
+    """The current year is open, last year's until June, the others are read once."""
+    from soca_fm.ingest.contract import Options
+    plan = lambda today: [(c.start.year, c.open) for c in s.plan("archive", Options(today=today))]
+    p = plan(dt.date(2026, 12, 19))
+    assert [y for y, o in p if o] == [2026] and p[0] == (2005, False) and p[-1] == (2026, True)
+    assert [y for y, o in plan(dt.date(2027, 2, 1)) if o] == [2026, 2027]
+    assert [y for y, o in plan(dt.date(2027, 7, 1)) if o] == [2027]
 
 
 def live(start, reported=None, name="Požari", kind="Požar, eksplozija", town="Kranj"):

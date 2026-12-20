@@ -8,7 +8,7 @@ archive (default)  report "Pregled števila intervencij po različnih kategorija
   people involved, injured members of the units, cost. Units report with a delay: the last
   ``SETTLE_DAYS`` days are left out and rows of the last ``PROVISIONAL_DAYS`` days get quality_flag
   "provisional"; they are fetched again with every run.
---live  the list behind the public map (since about yesterday 05:00), for the hours the archive lacks:
+live (product; the old ``--live``)  the list behind the public map (since about yesterday 05:00), for the hours the archive lacks:
       GET /javno/assets/data/lokacija.json
 
   spin:si:<group>:incidents_1h         hourly, national, per event group and "total"
@@ -31,13 +31,16 @@ import datetime as dt
 import gzip
 import json
 import logging
-import re
 from email.utils import parsedate_to_datetime
 
 import pandas as pd
 
-from .common import (RateLimiter, already_done, get_session, out_path, save_frame, save_raw, source_dir,
-                     write_series_meta)
+from . import timeutil
+from .chunks import Chunk, run_chunks
+from .common import RateLimiter, get_session, out_path, save_frame, save_raw, source_dir, write_series_meta
+from .contract import Alias, Connector, Options, Product
+from .meta import SeriesMeta, period
+from .textutil import slug as _slug
 
 NAME = "sos112"
 DOMAIN = "safety"
@@ -58,10 +61,11 @@ PROVENANCE = dict(
 
 SITE = "https://spin3.sos112.si/javno/"
 API = SITE + "PorociloApi/"
-TZ = "Europe/Ljubljana"
+TZ = timeutil.LOCAL
 FIRST_YEAR = 2005
 SETTLE_DAYS = 2
 PROVISIONAL_DAYS = 30
+REFRESH_OPEN = dt.timedelta(hours=1)    # an open year is read again by every run of the job (every 6 h)
 SIT_PER_EUR = 239.64          # costs up to 2006 are in tolars (median 45,000 in 2006-12, 260 in 2007-01)
 MEASURES = {"interventions": ("steviloLokacij", "interventions/day"),
             "personnel": ("lokacijaAktiviranjeEZRSodelujociSestevek", "people/day"),
@@ -105,16 +109,25 @@ LIVE_TYPES = {"Tehnična in druga pomoč": ("assistance", "Technical and other a
               "Onesnaženje, nesreče z nevarnimi snovmi": ("hazmat", "Pollution and hazardous substances")}
 log = logging.getLogger(__name__)
 
-
-def _slug(s) -> str:
-    s = str(s).strip().lower().translate(str.maketrans("čšžćđ", "cszcd"))
-    return re.sub(r"[^0-9a-z]+", "_", s).strip("_")
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[
+        Product("archive", mode="periodic", every=dt.timedelta(minutes=360), job="sos112",
+                title="112 emergency interventions (SPIN archive)", timeout=dt.timedelta(minutes=120)),
+        Product("live", mode="periodic", every=dt.timedelta(minutes=15), job="sos112_live", args="live",
+                title="112 emergency incidents: live list (about a day and a half)",
+                timeout=dt.timedelta(minutes=15), chunked=False),
+    ],
+    default=("archive",),
+    aliases=[Alias("--live", to="product", value="live", takes_value=False),
+             Alias("--start-year", to="start", year=True), Alias("--end-year", to="end", year=True)],
+)
 
 
 def _utc(local: pd.Series) -> pd.Series:
-    """Local clock times -> UTC (the repeated autumn hour counts as summer time)."""
-    t = pd.to_datetime(local, format="ISO8601")
-    return t.dt.tz_localize(TZ, ambiguous=[True] * len(t), nonexistent="shift_forward").dt.tz_convert("UTC")
+    """Local clock times -> UTC (the repeated autumn hour counts as summer time: the first pass)."""
+    return timeutil.local_to_utc(pd.to_datetime(local, format="ISO8601"), ambiguous="first",
+                                 nonexistent="shift_forward")
 
 
 # ------------------------------------------------------------------------- archive
@@ -155,7 +168,7 @@ def aggregate(rows: list[dict], year: int, last_day: dt.date, regions: list[dict
     df["type"] = df["dogodekPodskupinaId"].map(lambda c: TYPES[c][0])
     inc = df.drop_duplicates(["nastanekCas", "dogodekId", "obcinaMID"])
     days = pd.date_range(first, last, freq="D")
-    a, b = (pd.Timestamp(d, tz=TZ).tz_convert("UTC") for d in (first, last + dt.timedelta(days=1)))
+    a, b = (timeutil.local_to_utc(pd.Timestamp(d), ambiguous="first") for d in (first, last + dt.timedelta(days=1)))
     hours = pd.date_range(a, b, freq="h", inclusive="left")
     single = {80000, 90000, 0, -1}                       # groups with one type only: the group series is enough
     groups = {s: n for s, n in GROUPS.values()}
@@ -169,7 +182,7 @@ def aggregate(rows: list[dict], year: int, last_day: dt.date, regions: list[dict
         names = {c: sid(c) for c in table.columns}
         long["series_id"] = long.pop("key").map(names)
         if long["timestamp"].dt.tz is None:
-            long["timestamp"] = long["timestamp"].dt.tz_localize("UTC")
+            long["timestamp"] = timeutil.local_day_label(long["timestamp"])
         out.append(long)
         for c, s in names.items():
             meta[s] = {"series_id": s, "domain": DOMAIN, "variable": variable, "freq": freq, "unit": unit,
@@ -220,12 +233,6 @@ def flag_provisional(df: pd.DataFrame, today: dt.date) -> pd.DataFrame:
     return df
 
 
-def wanted_years(start: int, end: int, today: dt.date, force: bool = False) -> list[int]:
-    """Years to fetch: the current one always, last year's until June, others once."""
-    open_from = today.year - (1 if today.month <= 6 else 0)
-    return [y for y in range(start, end + 1) if force or y >= open_from or not already_done(NAME, f"archive_{y}")]
-
-
 def _value(r):
     r.raise_for_status()
     j = r.json()
@@ -234,30 +241,60 @@ def _value(r):
     return j["value"]
 
 
-def run_archive(args, today: dt.date) -> None:
-    years = wanted_years(args.start_year, args.end_year or today.year, today, args.force)
-    if not years:
-        return
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """One file per year, ``archive_<year>``. The current year is always read again, last year's until June
+    (units report late), the others once."""
+    first = opts.start.year if opts.start else FIRST_YEAR
+    last = opts.end.year if opts.end else opts.today.year
+    open_from = opts.today.year - (1 if opts.today.month <= 6 else 0)
+    return [Chunk(f"archive_{y}", dt.date(y, 1, 1), dt.date(y, 12, 31), y >= open_from, y) for y in range(first, last + 1)]
+
+
+def _series_meta(rec: dict) -> SeriesMeta:
+    """A record of ``aggregate`` as SeriesMeta: what the module knows goes into the fixed fields, every other
+    name of the record (``freq`` in its old spelling too) is written as before."""
+    daily = rec["freq"] == "1D"
+    return SeriesMeta(rec["series_id"], domain=rec["domain"], variable=rec["variable"], unit=rec["unit"],
+                      period=period(rec["freq"]), statistic="sum", time_label="local_day" if daily else "period_start",
+                      time_source="feed",
+                      extra={k: v for k, v in rec.items() if k not in ("series_id", "domain", "variable", "unit")})
+
+
+def run_archive(opts: Options) -> list[str]:
+    today = opts.today
     sess, lim = get_session(retries=3), RateLimiter(5.0)
-    with lim:
-        regions = _value(sess.get(API + "SifrantReCOObcina", timeout=60))
-    units = _value(sess.get(API + "SifrantEZREZRVrsta", timeout=60))
-    for y in years:
+    catalogue: dict[str, list] = {}
+    found: dict[str, tuple[dict, int]] = {}
+
+    def fetch_one(c: Chunk):
+        y = c.item
+        if not catalogue:           # only when something is to be fetched
+            with lim:
+                catalogue["regions"] = _value(sess.get(API + "SifrantReCOObcina", timeout=60))
+            catalogue["units"] = _value(sess.get(API + "SifrantEZREZRVrsta", timeout=60))
         large = _value(sess.get(API + "SifrantVecjiObseg", params={"leto": y}, timeout=60))
         with lim:
-            r = sess.post(API + "SteviloIntervencijPoDogodkih", json=query_body(y, regions, units, large), timeout=300)
+            r = sess.post(API + "SteviloIntervencijPoDogodkih",
+                          json=query_body(y, catalogue["regions"], catalogue["units"], large), timeout=300)
         rows = _value(r)
         if not rows:
             if y == today.year and today.timetuple().tm_yday <= 10:
-                continue                             # nothing reported yet in a new year
+                return None                          # nothing reported yet in a new year
             raise RuntimeError(f"SPIN: no interventions for {y}")
         save_raw(gzip.compress(r.content, mtime=0), NAME, f"interventions_{y}.json.gz")
-        df, meta = aggregate(rows, y, today - dt.timedelta(days=SETTLE_DAYS), regions)
+        df, meta = aggregate(rows, y, today - dt.timedelta(days=SETTLE_DAYS), catalogue["regions"])
         if df.empty:
-            continue
-        save_frame(flag_provisional(df, today), NAME, f"archive_{y}")
-        write_series_meta(NAME, meta.values())
-        log.info("[%s] %d: %d interventions", NAME, y, len(rows))
+            return None
+        found[c.name] = (meta, len(rows))
+        return flag_provisional(df, today)
+
+    def after(c: Chunk, df):
+        meta, n = found.pop(c.name)
+        write_series_meta(NAME, [_series_meta(m) for m in meta.values()])
+        log.info("[%s] %d: %d interventions", NAME, c.item, n)
+
+    # an open year is read again with every scheduled run (the job runs less often than every REFRESH_OPEN)
+    return run_chunks(NAME, plan("archive", opts), fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)
 
 
 # ------------------------------------------------------------------------- live list
@@ -339,22 +376,10 @@ def run_live(sess=None) -> int:
     return len(items)
 
 
-def add_arguments(p):
-    p.add_argument("--live", action="store_true", help="only the current list of the public map")
-    p.add_argument("--start-year", type=int, default=FIRST_YEAR)
-    p.add_argument("--end-year", type=int, default=None)
-    p.add_argument("--force", action="store_true", help="fetch finished years again")
-
-
-def run(args):
-    if args.live:
+def run(product: str, opts: Options) -> list[str] | None:
+    if product == "live":
+        if opts.dry_run:
+            return []
         log.info("[%s] %d incidents on the live list", NAME, run_live())
-    else:
-        run_archive(args, dt.datetime.now(dt.timezone.utc).date())
-
-
-def progress(args) -> tuple[int, int]:
-    if args.live:
-        return 1, 1
-    years = range(args.start_year, (args.end_year or dt.date.today().year) + 1)
-    return sum(already_done(NAME, f"archive_{y}") for y in years), len(years)
+        return None
+    return run_archive(opts)

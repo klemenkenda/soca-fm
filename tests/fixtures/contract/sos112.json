@@ -1,0 +1,12 @@
+{
+  "commands": [
+    "sos112",
+    "sos112 --live"
+  ],
+  "legacy": [
+    [
+      "^live_\\d{6}$",
+      "the live list is stored by month (live_<yyyymm>) by the live product, which is not made of planned chunks"
+    ]
+  ]
+}
