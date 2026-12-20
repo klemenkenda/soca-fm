@@ -19,6 +19,14 @@ On sentinel only reading (the river gauges, their positions and how well these a
 - `psutil` added to the dependencies and to `scripts/atena/setup.sh`. sentinel's environment already has it; atena's does not.
 - To deploy: pull on sentinel (the supervisor reloads itself and starts `peer_status`), `jobs restart api`, build `web/`. On atena: pull, `bash scripts/atena/setup.sh`, then let cron start a new supervisor.
 
+## 2026-12-20: Plan 09, second pass and its cases on both machines (21:47 to 22:52)
+
+- sentinel: `git pull` to `ec29efb` at 21:47 (the supervisor started again by itself), `jobs restart traffic_nap` at 21:56:32, `jobs restart nap` at 21:59:21.
+- atena: `git pull` to `97315e4` and `jobs reload` at 22:15, `jobs restart nap` at 22:19:55, `jobs restart traffic_nap` at 22:37:25, after its `nap` had made a complete poll.
+- Each restart came right after the poller's own poll; a restarted poller waited for its next due poll and did not ask early. No poll was missed on either machine.
+- Seen afterwards: `raw/traffic/series.jsonl` describes 6,208 counter series on each machine (atena had no such file before); the records of `nap` carry `station_id` and `variable` beside the old names; `jobs status` ok on both; sentinel's `pull_backup` reads atena as before.
+- Before each pull the new code was loaded on that machine from a separate worktree with a scratch data folder. The one on atena was removed again; the one on sentinel (`soca-fm-plan09`, with `soca-fm-scratch\plan09-check`) stays from the earlier checks and can be removed.
+
 ## 2026-12-20: Plan 08 closed; the supervisor's sign of life in `/ready` (code and documentation)
 
 - `/api/v1/ready` has `supervisor_age_s`, also when the database is down. atena's watchdog (`jobs/supervisor.py`, `sentinel_age`) reads it there and falls back to the old `/api/jobs`.
