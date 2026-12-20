@@ -14,8 +14,10 @@ import logging
 
 import pandas as pd
 
-from .common import (RateLimiter, already_done, get_session, save_frame, save_raw,
-                     write_series_meta)
+from .chunks import Chunk, run_chunks
+from .common import RateLimiter, get_session, save_raw, write_series_meta
+from .contract import Alias, Connector, Options, Product
+from .meta import SeriesMeta, period
 
 NAME = "seismic"
 DOMAIN = "geo"
@@ -34,11 +36,21 @@ PROVENANCE = dict(
 
 API = "https://www.seismicportal.eu/fdsnws/event/1/query"
 BOX = {"minlat": 45.2, "maxlat": 47.1, "minlon": 13.0, "maxlon": 16.9}
+FIRST_YEAR = 1998
+REFRESH_OPEN = dt.timedelta(hours=1)      # an open year: at every run of the 6-hourly job
 log = logging.getLogger(__name__)
 
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[Product("events", mode="periodic", every=dt.timedelta(minutes=360), job="seismic",
+                      title="EMSC earthquakes (heatmap on the sensor map)", timeout=dt.timedelta(minutes=60))],
+    aliases=[Alias("--start-year", to="start", year=True), Alias("--end-year", to="end", year=True)],
+)
 
-def fetch_year(sess, year: int) -> pd.DataFrame:
-    end = min(dt.date(year, 12, 31), dt.date.today())
+
+
+def fetch_year(sess, year: int, today: dt.date | None = None) -> pd.DataFrame:
+    end = min(dt.date(year, 12, 31), today or dt.date.today())
     r = sess.get(API, params={**BOX, "starttime": f"{year}-01-01", "endtime": f"{end}T23:59:59",
                               "format": "text", "limit": 20000}, timeout=120)
     if r.status_code == 204:
@@ -49,9 +61,9 @@ def fetch_year(sess, year: int) -> pd.DataFrame:
     return df
 
 
-def settled(year: int) -> bool:
+def settled(year: int, today: dt.date | None = None) -> bool:
     """A year's file is final once the year is 45 days over: late events and revisions are in."""
-    return year < (dt.date.today() - dt.timedelta(days=45)).year
+    return year < ((today or dt.date.today()) - dt.timedelta(days=45)).year
 
 
 def daily_series(ev: pd.DataFrame) -> pd.DataFrame:
@@ -63,25 +75,33 @@ def daily_series(ev: pd.DataFrame) -> pd.DataFrame:
     return pd.concat(out)
 
 
-def add_arguments(p):
-    p.add_argument("--start-year", type=int, default=1998)
-    p.add_argument("--end-year", type=int, default=dt.date.today().year)
-    p.add_argument("--force", action="store_true")
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """One file per year, ``events_<year>``. A year is open until it is 45 days over (it is fetched again at
+    every run); then it is final."""
+    first = (opts.start or dt.date(FIRST_YEAR, 1, 1)).year
+    last = (opts.end or dt.date(opts.today.year, 12, 31)).year
+    return [Chunk(f"events_{y}", dt.date(y, 1, 1), dt.date(y, 12, 31), open=not settled(y, opts.today), item=y)
+            for y in range(first, last + 1)]
 
 
-def run(args):
+def run(product: str, opts: Options) -> list[str]:
     sess, lim = get_session(), RateLimiter(1.0)
-    for y in range(args.start_year, args.end_year + 1):
-        name = f"events_{y}"
-        if already_done(NAME, name) and not args.force and settled(y):
-            continue
+
+    def fetch_one(c: Chunk):
         with lim:
-            ev = fetch_year(sess, y)
+            ev = fetch_year(sess, c.item, opts.today)
         if ev.empty:
-            continue
-        save_raw(ev.to_csv(index=False), NAME, f"events_{y}.csv")
-        save_frame(daily_series(ev), NAME, name)  # note: days without events are absent (= 0)
-    write_series_meta(NAME, [
-        {"series_id": "emsc:si:event_count", "domain": DOMAIN, "freq": "1D", "unit": "events",
-         "description": f"EMSC events in box {BOX}; missing day = 0"},
-        {"series_id": "emsc:si:max_magnitude", "domain": DOMAIN, "freq": "1D", "unit": "M"}])
+            return None
+        save_raw(ev.to_csv(index=False), NAME, f"events_{c.item}.csv")
+        return daily_series(ev)         # note: days without events are absent (= 0)
+
+    try:
+        return run_chunks(NAME, plan(product, opts), fetch_one, opts, refresh_open_after=REFRESH_OPEN)
+    finally:
+        if not opts.dry_run:
+            write_series_meta(NAME, [
+                SeriesMeta("emsc:si:event_count", domain=DOMAIN, unit="events", period=period("1D"), statistic="sum",
+                           time_label="period_start", time_source="feed",
+                           extra={"freq": "1D", "description": f"EMSC events in box {BOX}; missing day = 0"}),
+                SeriesMeta("emsc:si:max_magnitude", domain=DOMAIN, unit="M", period=period("1D"), statistic="max",
+                           time_label="period_start", time_source="feed", extra={"freq": "1D"})])
