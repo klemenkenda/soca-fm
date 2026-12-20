@@ -29,11 +29,14 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
-import time
 
 import pandas as pd
 
-from .common import already_done, get_session, save_frame, write_series_meta
+from . import timeutil
+from .chunks import Chunk, plan_years, run_chunks
+from .common import get_session, write_series_meta
+from .contract import Alias, Connector, Options, Product
+from .meta import SeriesMeta
 
 NAME = "borzen"
 DOMAIN = "energy"
@@ -53,9 +56,10 @@ PROVENANCE = dict(
 )
 
 WS = "https://ot.borzen.si/DesktopModules/Borzen/WebService/MarketData/MarketDataService.asmx/"
-TZ = "Europe/Ljubljana"
 START = {"imbalance": dt.date(2020, 9, 1), "bmi": dt.date(2020, 7, 31), "forecast": dt.date(2020, 1, 1)}
 REFRESH_CHUNKS = {"imbalance": 2, "bmi": 1, "forecast": 1}   # trailing yearly chunks re-downloaded
+REFRESH_OPEN = dt.timedelta(hours=11)      # the service runs every 12 hours: the open years are asked again each time
+STATION = "Borzen market data (Slovenia)"
 IMBALANCE = {  # field -> (series suffix, label)
     "Cpoz_": ("imbalance_price_pos", "Positive imbalance price (final)"),
     "Cneg_": ("imbalance_price_neg", "Negative imbalance price (final)"),
@@ -64,6 +68,14 @@ IMBALANCE = {  # field -> (series suffix, label)
     "Sipx": ("sipx", "SIPX day-ahead price index (BSP SouthPool)"),
 }
 log = logging.getLogger(__name__)
+
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[Product("market", mode="periodic", every=dt.timedelta(minutes=720), job="borzen",
+                      title="Borzen imbalances and prices", timeout=dt.timedelta(minutes=360))],
+    aliases=[Alias("--what", to="only"),                # imbalance, bmi, forecast
+             Alias("--loop-minutes", to="every")],
+)
 
 
 def call(sess, method: str, data: dict) -> list[dict]:
@@ -84,7 +96,7 @@ def parse_imbalance(rows: list[dict]) -> pd.DataFrame:
     if not rows:
         return pd.DataFrame(columns=["series_id", "timestamp", "value", "quality_flag"])
     df = pd.DataFrame(rows)
-    ts = pd.to_datetime(df["UtcDate"]).dt.tz_localize("UTC")
+    ts = timeutil.as_utc(pd.to_datetime(df["UtcDate"]))
     out = [pd.DataFrame({"series_id": f"borzen:si:{sfx}", "timestamp": ts,
                          "value": pd.to_numeric(df[f], errors="coerce"),
                          "quality_flag": None if f == "Sipx" else df["StatusBO"]})
@@ -97,7 +109,8 @@ def parse_bmi(rows: list[dict]) -> pd.DataFrame:
         return pd.DataFrame(columns=["series_id", "timestamp", "value"])
     df = pd.DataFrame(rows)
     local = pd.DatetimeIndex(pd.to_datetime(df["Date"]))
-    ts = local.tz_localize(TZ, ambiguous="NaT", nonexistent="NaT").tz_convert("UTC")
+    # the repeated hour of the autumn change cannot be told apart and is dropped, as is the skipped one
+    ts = timeutil.local_to_utc(local, ambiguous="NaT", nonexistent="NaT")
     out = [pd.DataFrame({"series_id": f"borzen:si:{sfx}", "timestamp": ts,
                          "value": pd.to_numeric(df[f], errors="coerce").to_numpy()})
            for f, sfx in [("IndexPrice", "balancing_index_price"), ("IndexQuantity", "balancing_index_quantity")]]
@@ -111,7 +124,7 @@ def parse_forecast(rows: list[dict]) -> pd.DataFrame:
     df["day"] = pd.to_datetime(df["Date"]).dt.normalize()
     n_day = df.groupby("day")["Hour"].transform("max")
     step_min = n_day.gt(25).map({True: 15, False: 60})
-    midnight = pd.DatetimeIndex(df["day"]).tz_localize(TZ).tz_convert("UTC")
+    midnight = timeutil.local_to_utc(pd.DatetimeIndex(df["day"]))      # 00:00 is never repeated or skipped
     ts = midnight + pd.to_timedelta((df["Hour"] - 1) * step_min, unit="min")
     to_mw = 60 / step_min
     out = [pd.DataFrame({"series_id": f"borzen:si:{sfx}", "timestamp": ts,
@@ -127,64 +140,68 @@ DATASETS = {  # what -> (method, extra request fields, parser, request window in
             parse_bmi, 31),
     "forecast": ("GetProductionForecast", {"Aggregation": "Interval", "Series": []}, parse_forecast, 366),
 }
-META = {
-    "imbalance": [(sfx, "EUR/MWh", "past", label) for sfx, label in IMBALANCE.values()],
+META = {  # dataset -> (series suffix, unit, covariate type, label, statistic, time label)
+    "imbalance": [(sfx, "EUR/MWh", "past", label, None, None) for sfx, label in IMBALANCE.values()],
     "bmi": [("balancing_index_price", "EUR/MWh", "past",
-             "Balancing platform price index: mean price of trades concluded in the interval"),
+             "Balancing platform price index: mean price of trades concluded in the interval", "mean", "period_start"),
             ("balancing_index_quantity", "MWh", "past",
-             "Balancing platform: summed quantity of trades concluded in the interval")],
+             "Balancing platform: summed quantity of trades concluded in the interval", "sum", "period_start")],
     "forecast": [("forecast_production", "MW", "known_future",
-                  "D+1 production forecast of the balance scheme (closed contracts + operational forecasts)"),
+                  "D+1 production forecast of the balance scheme (closed contracts + operational forecasts)",
+                  "mean", "period_start"),
                  ("forecast_consumption", "MW", "known_future",
-                  "D+1 consumption forecast of the balance scheme (closed contracts + operational forecasts)")],
+                  "D+1 consumption forecast of the balance scheme (closed contracts + operational forecasts)",
+                  "mean", "period_start")],
 }
 
 
-def run_dataset(sess, what: str, force: bool):
-    method, extra, parser, days = DATASETS[what]
-    end = dt.date.today() + dt.timedelta(days=1 if what == "forecast" else 0)
-    years = list(range(START[what].year, end.year + 1))
-    for i, y in enumerate(years):
-        name = f"{what}_{y}"
-        refresh = i >= len(years) - REFRESH_CHUNKS[what]
-        if already_done(NAME, name) and not force and not refresh:
-            continue
-        a, b = max(START[what], dt.date(y, 1, 1)), min(end, dt.date(y, 12, 31))
-        frames, cur = [], a
-        while cur <= b:
-            nxt = min(b, cur + dt.timedelta(days=days - 1))
+def meta(what: str) -> list[SeriesMeta]:
+    return [SeriesMeta(
+        f"borzen:si:{sfx}", domain=DOMAIN, station_name=STATION, variable=sfx, unit=unit, statistic=stat,
+        time_label=label_t, time_source="feed", aliases={"site_name": "station_name"},
+        extra={"label": label, "region": "SI", "dataset": what, "covariate_type": cov,
+               "provenance": "Borzen d.o.o., https://ot.borzen.si/Domov/Podatki-trga"})
+        for sfx, unit, cov, label, stat, label_t in META[what]]
+
+
+def _datasets(opts: Options) -> list[str]:
+    items = opts.items(DATASETS)
+    unknown = [x for x in items if x not in DATASETS]
+    if unknown:
+        raise SystemExit(f"borzen: unknown dataset {unknown} (known: {', '.join(DATASETS)})")
+    return items
+
+
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """One file per dataset and year, from the first day the provider has data to today (the forecast:
+    to tomorrow). The last REFRESH_CHUNKS[dataset] years are open: they are asked again on every run
+    (the final settlement of the imbalance prices comes months later)."""
+    out = []
+    for what in _datasets(opts):
+        end = opts.end or opts.today + dt.timedelta(days=1 if what == "forecast" else 0)
+        out += plan_years(opts.start or START[what], end, name=lambda a, b, is_open, w=what: f"{w}_{a.year}",
+                          open_last=REFRESH_CHUNKS[what], today=opts.today, item=what)
+    return out
+
+
+def run(product: str, opts: Options) -> list[str]:
+    sess = get_session()
+
+    def fetch_one(c: Chunk):
+        method, extra, parser, days = DATASETS[c.item]
+        frames, cur = [], c.start
+        while cur <= c.end:
+            nxt = min(c.end, cur + dt.timedelta(days=days - 1))
             frames.append(parser(call(sess, method, {**_window(cur, nxt), **extra})))
             cur = nxt + dt.timedelta(days=1)
         df = pd.concat(frames, ignore_index=True)
         if df.empty:
-            log.warning("borzen %s %d: no data", what, y)
-            continue
-        save_frame(df.drop_duplicates(["series_id", "timestamp"], keep="last"), NAME, name)
-    write_series_meta(NAME, [
-        {"series_id": f"borzen:si:{sfx}", "domain": DOMAIN, "unit": unit, "variable": sfx, "label": label,
-         "region": "SI", "site_name": "Borzen market data (Slovenia)", "dataset": what,
-         "covariate_type": cov, "provenance": "Borzen d.o.o., https://ot.borzen.si/Domov/Podatki-trga"}
-        for sfx, unit, cov, label in META[what]])
+            log.warning("borzen %s %d: no data", c.item, c.start.year)
+            return None
+        return df.drop_duplicates(["series_id", "timestamp"], keep="last")
 
-
-def add_arguments(p):
-    p.add_argument("--what", default="imbalance,bmi,forecast", help="comma list of imbalance, bmi, forecast")
-    p.add_argument("--force", action="store_true", help="re-download closed years too")
-    p.add_argument("--loop-minutes", type=float, default=None,
-                   help="repeat every N minutes (e.g. 720 to pick up each day's D+1 forecast)")
-
-
-def run(args):
-    sess = get_session()
-    while True:
-        for what in args.what.split(","):
-            try:
-                run_dataset(sess, what.strip(), args.force)
-            except Exception as e:
-                log.error("borzen %s failed: %s", what, e)
-                if not args.loop_minutes:
-                    raise
-        if not args.loop_minutes:
-            break
-        log.info("borzen: next run in %.0f min", args.loop_minutes)
-        time.sleep(args.loop_minutes * 60)
+    names = run_chunks(NAME, plan(product, opts), fetch_one, opts, refresh_open_after=REFRESH_OPEN)
+    if not opts.dry_run:
+        for what in _datasets(opts):
+            write_series_meta(NAME, meta(what))
+    return names
