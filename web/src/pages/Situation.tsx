@@ -56,6 +56,7 @@ export function Situation() {
                     label={t('situation.values')}
                     value={values}
                     of={data.total?.observations}
+                    compact
                     time={sources.dataUpdatedAt}
                   />
                   {partial && (

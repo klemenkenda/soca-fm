@@ -1,7 +1,7 @@
 // A number is never shown alone: its unit and the time it holds for come with it.
 import { useTranslation } from 'react-i18next';
 
-import { ageSeconds, formatAge, formatInstant, formatNumber } from '../format';
+import { ageSeconds, formatAge, formatCompact, formatInstant, formatNumber } from '../format';
 import { useNow } from '../hooks';
 import css from './Value.module.css';
 
@@ -12,6 +12,7 @@ export function Value({
   time,
   staleAfterS,
   maxDigits,
+  compact = false,
   timeLabel,
   of,
 }: {
@@ -24,6 +25,8 @@ export function Value({
   /** Older than this many seconds, the value is marked as old. */
   staleAfterS?: number;
   maxDigits?: number;
+  /** Large counts in few characters (902.9 million); the exact number stays in the title. */
+  compact?: boolean;
   /** `local_day`: the value belongs to a day, which is shown without an hour and without an age in hours. */
   timeLabel?: string;
   /** The whole this count is a part of; shown only when it is more than the value. */
@@ -41,11 +44,21 @@ export function Value({
       {value == null ? (
         <div className={css.none}>{t('state.noData')}</div>
       ) : (
-        <div className={css.number}>
-          {formatNumber(value, lang, maxDigits)}
+        <div
+          className={css.number}
+          title={
+            compact
+              ? `${formatNumber(value, lang, 0)}${of != null ? ` / ${formatNumber(of, lang, 0)}` : ''}`
+              : undefined
+          }
+        >
+          {compact ? formatCompact(value, lang) : formatNumber(value, lang, maxDigits)}
           {unit && <span className={css.unit}> {unit}</span>}
           {of != null && of > value && (
-            <span className={css.unit}> {t('value.of', { total: formatNumber(of, lang, maxDigits) })}</span>
+            <span className={css.unit}>
+              {' '}
+              {t('value.of', { total: compact ? formatCompact(of, lang) : formatNumber(of, lang, maxDigits) })}
+            </span>
           )}
         </div>
       )}

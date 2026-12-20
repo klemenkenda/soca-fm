@@ -15,7 +15,7 @@ const KEY = 'soca-dt.theme';
 const listeners = new Set<() => void>();
 
 function current(): Theme {
-  return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+  return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
 }
 
 /** Before the first paint: the stored choice, else what the system prefers. */
@@ -27,7 +27,7 @@ export function initTheme(): void {
     // no storage: the system's preference
   }
   if (theme !== 'light' && theme !== 'dark') {
-    theme = window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    theme = window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
   document.documentElement.dataset.theme = theme;
 }

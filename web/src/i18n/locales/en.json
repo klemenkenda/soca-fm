@@ -23,7 +23,9 @@
       "analyst": "analyst",
       "operator": "operator",
       "admin": "admin"
-    }
+    },
+    "menu": "Menu of {{login}}",
+    "settings": "Language and theme"
   },
   "secondFactor": {
     "notice": "The role {{role}} needs a second factor. Until you enter the code you work as an analyst.",
@@ -105,7 +107,8 @@
     "download": "Download Parquet",
     "downloadSize": "{{series}} series, {{values}} values",
     "toSource": "About the source {{source}}: licence, variables, coverage",
-    "sources": "All sources"
+    "sources": "All sources",
+    "legend": "Fields by colour"
   },
   "source": {
     "title": "Source",
@@ -238,7 +241,17 @@
     "seismic": "earthquakes",
     "aq": "air quality",
     "satellite": "satellite",
-    "marine": "sea"
+    "marine": "sea",
+    "nwp": "weather forecasts",
+    "socio": "society and statistics",
+    "mixed": "mixed",
+    "geo": "geodata",
+    "earth_observation": "earth observation",
+    "calendar": "calendar",
+    "environment": "environment",
+    "mobility": "mobility",
+    "safety": "safety",
+    "climate": "climate"
   },
   "ops": {
     "title": "Operations",
@@ -386,5 +399,15 @@
       "command": "Command",
       "name": "Program"
     }
+  },
+  "field": {
+    "water": "Water",
+    "weather": "Weather",
+    "air": "Air",
+    "energy": "Energy",
+    "mobility": "Mobility and safety",
+    "earth": "Earth observation",
+    "society": "Society",
+    "other": "Other"
   }
 }

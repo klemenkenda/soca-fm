@@ -18,9 +18,9 @@ function stored(): Language {
     const value = window.localStorage.getItem(KEY);
     if (value === 'sl' || value === 'en') return value;
   } catch {
-    // no storage (a private window): the default
+    // no storage (a private window): the browser's language
   }
-  return 'sl';
+  return navigator.language?.toLowerCase().startsWith('en') ? 'en' : 'sl';
 }
 
 function apply(lang: string): void {

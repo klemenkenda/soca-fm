@@ -21,16 +21,18 @@ export interface Page {
   label?: string;
   /** The least role that may open it; without one it is public. */
   least?: Role;
+  /** The icon beside the name in the navigation (`shell/icons.tsx`). */
+  icon?: string;
   element: ReactNode;
 }
 
 export const PAGES: Page[] = [
-  { path: '', label: 'nav.situation', element: <Situation /> },
-  { path: 'catalogue', label: 'nav.catalogue', element: <Catalogue /> },
+  { path: '', label: 'nav.situation', icon: 'situation', element: <Situation /> },
+  { path: 'catalogue', label: 'nav.catalogue', icon: 'catalogue', element: <Catalogue /> },
   { path: 'catalogue/sources/:name', element: <Source /> },
   { path: 'series/:id', element: <SeriesPage /> },
   { path: 'entities/:id', element: <EntityPage /> },
-  { path: 'ops', label: 'nav.ops', least: 'operator', element: <OpsOverview /> },
+  { path: 'ops', label: 'nav.ops', least: 'operator', icon: 'ops', element: <OpsOverview /> },
   { path: 'ops/live', least: 'operator', element: <OpsLive /> },
   { path: 'ops/processes', least: 'operator', element: <OpsProcesses /> },
   { path: 'ops/jobs', least: 'operator', element: <OpsJobs /> },
