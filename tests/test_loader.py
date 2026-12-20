@@ -493,3 +493,18 @@ def test_compression_and_aggregates_after_the_backfill(store):
     df.loc[0, "value"] = 1.5
     r = loader.load_file(write("goriva", "old", df), "goriva")
     assert (r.rows_loaded, r.rows_new) == (1, 0) and obs(store)[0][2] == 1.5
+    # also when the session's limit on decompressed tuples is lower than the file needs (a yearly archive written again)
+    df.loc[1, "value"] = 2.5
+    with store.connect() as conn:
+        conn.execute("SET timescaledb.max_tuples_decompressed_per_dml_transaction = 1")
+        r = loader.load_file(write("goriva", "old", df), "goriva", conn=conn)
+    assert (r.rows_loaded, r.rows_new) == (1, 0) and obs(store)[1][2] == 2.5
+
+
+def test_a_limit_of_the_configuration_fails_the_file_and_not_the_queue():
+    import psycopg
+
+    from soca_fm.store import loader
+
+    assert loader._transient(psycopg.OperationalError("connection refused"))
+    assert not loader._transient(psycopg.errors.ConfigurationLimitExceeded("tuple decompression limit exceeded by operation"))
