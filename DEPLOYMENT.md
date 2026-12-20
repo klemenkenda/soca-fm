@@ -322,6 +322,22 @@ The HTTP interface `/api/v1` (plan 08, D-034; `docs/API.md` for callers). **Not 
 - It reads `SOCA_FM_DATABASE_URL` (the application role) and nothing else. It listens on `127.0.0.1`; it is not meant to face the network without Caddy, which adds TLS and says whose request it is (`X-Forwarded-For` is believed from `127.0.0.1` only).
 - Each worker keeps its own cache of answers (at most 256 MB) and its own count of requests per caller, and holds one extra database connection that listens for the loader's `obs_loaded`.
 - One log line per request: method, path template, status, milliseconds, user, bytes. A request of more than a second is a warning.
+### 3.12 Events
+
+Accidents, interventions, earthquakes, lightning, road events and grid outages as rows of `event` (plan 10, D-035). **Not deployed yet**: it needs migration 0010 and the loader of plan 06 running.
+
+| To | Run |
+|---|---|
+| Write the event types into the database | `python -m soca_fm.events types` (the first import does it too) |
+| Read the history of one kind | `python -m soca_fm.events backfill --kind accidents` (`earthquakes`, `interventions`, `lightning`, `outages`, `road`, or `all`) |
+| Read every file of a kind again after a change of its importer | `python -m soca_fm.events backfill --kind road --again` |
+| See what is in | `python -m soca_fm.events status` |
+
+- New files come through the loader: a connector that saves a raw file of events leaves a notice in `data\outbox`, like for a table. A poller writes such notices only after it was restarted with this code; until then the nightly `loader_reconcile` finds the files, for the kinds a backfill has already reached.
+- `alembic upgrade head` before the loader gets this code. Without `0010` an event file fails, its notice moves to `outbox\failed` and the scheduler shows an error; after the migration `python -m soca_fm.events backfill --kind …` reads it.
+- 112 interventions, NAP road events, ARSO's earthquake list and ENTSO-E outages are `restricted`: a caller sees them only with a grant on the source (§3.10).
+- Reading a file again changes nothing, so every command here may be repeated. `--again` of a polled feed (`road`) reads all its polls in their order, which takes as long as the first time.
+
 ## 4. atena
 
 Ubuntu 20.04, 16 cores, 125 GB RAM, no NVIDIA driver, clock in UTC. We have no root there, and the system's Python is 3.8. The collector therefore runs on its own **Python 3.12** in `~/soca-fm/.venv312`, installed by `uv` in the user's home (`~/.local/bin/uv`); the same version as on sentinel. `.venv` (Python 3.8) is the old environment, used only if `.venv312` is missing.

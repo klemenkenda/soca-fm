@@ -574,6 +574,446 @@
         "title": "EntityPage",
         "type": "object"
       },
+      "Event": {
+        "additionalProperties": false,
+        "properties": {
+          "attrs": {
+            "additionalProperties": true,
+            "description": "What else the source says; the keys differ by type.",
+            "title": "Attrs",
+            "type": "object"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The entity it happened at or to, where known.",
+            "title": "Entity Id"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "integer"
+          },
+          "ext_id": {
+            "description": "The provider's own id, or one made from time and place where it has none.",
+            "title": "Ext Id",
+            "type": "string"
+          },
+          "first_seen": {
+            "format": "date-time",
+            "title": "First Seen",
+            "type": "string"
+          },
+          "geom_quality": {
+            "enum": [
+              "exact",
+              "approximate",
+              "settlement",
+              "unknown"
+            ],
+            "title": "Geom Quality",
+            "type": "string"
+          },
+          "last_seen": {
+            "description": "When the source last listed it.",
+            "format": "date-time",
+            "title": "Last Seen",
+            "type": "string"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "magnitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The number of its type: magnitude, MW, euros.",
+            "title": "Magnitude"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "maximum": 4.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0 to 4 on the scale of its type.",
+            "title": "Severity"
+          },
+          "source": {
+            "description": "Name of the source that reported it.",
+            "examples": [
+              "arso_potresi"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "t_end": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: a moment, or still going on.",
+            "title": "T End"
+          },
+          "t_start": {
+            "format": "date-time",
+            "title": "T Start",
+            "type": "string"
+          },
+          "type": {
+            "examples": [
+              "earthquake"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "type",
+          "source",
+          "ext_id",
+          "t_start",
+          "geom_quality",
+          "attrs",
+          "first_seen",
+          "last_seen"
+        ],
+        "title": "Event",
+        "type": "object"
+      },
+      "EventDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "attrs": {
+            "additionalProperties": true,
+            "description": "What else the source says; the keys differ by type.",
+            "title": "Attrs",
+            "type": "object"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The entity it happened at or to, where known.",
+            "title": "Entity Id"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "integer"
+          },
+          "ext_id": {
+            "description": "The provider's own id, or one made from time and place where it has none.",
+            "title": "Ext Id",
+            "type": "string"
+          },
+          "first_seen": {
+            "format": "date-time",
+            "title": "First Seen",
+            "type": "string"
+          },
+          "geom_quality": {
+            "enum": [
+              "exact",
+              "approximate",
+              "settlement",
+              "unknown"
+            ],
+            "title": "Geom Quality",
+            "type": "string"
+          },
+          "geometry": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "GeoJSON geometry.",
+            "title": "Geometry"
+          },
+          "last_seen": {
+            "description": "When the source last listed it.",
+            "format": "date-time",
+            "title": "Last Seen",
+            "type": "string"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "magnitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The number of its type: magnitude, MW, euros.",
+            "title": "Magnitude"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "maximum": 4.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0 to 4 on the scale of its type.",
+            "title": "Severity"
+          },
+          "source": {
+            "description": "Name of the source that reported it.",
+            "examples": [
+              "arso_potresi"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "t_end": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: a moment, or still going on.",
+            "title": "T End"
+          },
+          "t_start": {
+            "format": "date-time",
+            "title": "T Start",
+            "type": "string"
+          },
+          "type": {
+            "examples": [
+              "earthquake"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "type",
+          "source",
+          "ext_id",
+          "t_start",
+          "geom_quality",
+          "attrs",
+          "first_seen",
+          "last_seen"
+        ],
+        "title": "EventDetail",
+        "type": "object"
+      },
+      "EventPage": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Event"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "EventPage",
+        "type": "object"
+      },
+      "EventType": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "examples": [
+              "earthquake"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In the caller's language.",
+            "title": "Name"
+          },
+          "name_en": {
+            "title": "Name En",
+            "type": "string"
+          },
+          "name_sl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Sl"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The type this one is a kind of.",
+            "examples": [
+              "road_event"
+            ],
+            "title": "Parent"
+          },
+          "severity_scale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What severity 0 to 4 means for this type.",
+            "title": "Severity Scale"
+          }
+        },
+        "required": [
+          "code",
+          "name_en"
+        ],
+        "title": "EventType",
+        "type": "object"
+      },
+      "EventTypeList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EventType"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "EventTypeList",
+        "type": "object"
+      },
       "Grant": {
         "additionalProperties": false,
         "properties": {
@@ -4917,6 +5357,581 @@
         "summary": "The entities reached along relations",
         "tags": [
           "entities"
+        ]
+      }
+    },
+    "/api/v1/events": {
+      "get": {
+        "description": "Events in the order of their start, the newest first. An event without a place (a 112\nintervention known by municipality only, a grid outage) has no `lon` and `lat` and, as GeoJSON,\nno geometry. What a caller may not see is left out without a word.",
+        "operationId": "events_api_v1_events_get",
+        "parameters": [
+          {
+            "description": "Event types; a type stands for the types below it too. May be repeated.",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Event types; a type stands for the types below it too. May be repeated.",
+              "title": "Type"
+            }
+          },
+          {
+            "description": "Events that began at or after this time.",
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Events that began at or after this time.",
+              "title": "Start"
+            }
+          },
+          {
+            "description": "Events that began before this time.",
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Events that began before this time.",
+              "title": "End"
+            }
+          },
+          {
+            "description": "`west,south,east,north` in degrees.",
+            "in": "query",
+            "name": "bbox",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`west,south,east,north` in degrees.",
+              "examples": [
+                "13.3,45.4,16.6,46.9"
+              ],
+              "title": "Bbox"
+            }
+          },
+          {
+            "description": "Name of a source.",
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Name of a source.",
+              "examples": [
+                "police_accidents"
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "description": "Id of the entity the events are tied to.",
+            "in": "query",
+            "name": "entity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the entity the events are tied to.",
+              "title": "Entity"
+            }
+          },
+          {
+            "description": "At least this severity.",
+            "in": "query",
+            "name": "min_severity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 4,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "At least this severity.",
+              "title": "Min Severity"
+            }
+          },
+          {
+            "description": "Road events only: still listed by the road operators (or no longer).",
+            "in": "query",
+            "name": "open",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Road events only: still listed by the road operators (or no longer).",
+              "title": "Open"
+            }
+          },
+          {
+            "description": "Items per page: up to 1000, as GeoJSON up to 5000.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "description": "Items per page: up to 1000, as GeoJSON up to 5000.",
+              "maximum": 5000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next` of the page before; leave out for the first.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next` of the page before; leave out for the first.",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "`geojson`: a FeatureCollection.",
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "description": "`geojson`: a FeatureCollection.",
+              "enum": [
+                "json",
+                "geojson"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/geo+json": {
+                "schema": {
+                  "$defs": {
+                    "Credit": {
+                      "additionalProperties": false,
+                      "description": "A source to name wherever the data of an answer is shown.",
+                      "properties": {
+                        "attribution": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "examples": [
+                            "Slovenian Environment Agency (ARSO)"
+                          ],
+                          "title": "Attribution"
+                        },
+                        "licence": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "examples": [
+                            "CC BY 4.0"
+                          ],
+                          "title": "Licence"
+                        },
+                        "licence_url": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "title": "Licence Url"
+                        },
+                        "source": {
+                          "examples": [
+                            "arso_live"
+                          ],
+                          "title": "Source",
+                          "type": "string"
+                        },
+                        "title": {
+                          "examples": [
+                            "ARSO live measurements"
+                          ],
+                          "title": "Title",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "title"
+                      ],
+                      "title": "Credit",
+                      "type": "object"
+                    },
+                    "Feature": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "geometry": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": true,
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "title": "Geometry"
+                        },
+                        "id": {
+                          "title": "Id",
+                          "type": "integer"
+                        },
+                        "properties": {
+                          "additionalProperties": true,
+                          "title": "Properties",
+                          "type": "object"
+                        },
+                        "type": {
+                          "const": "Feature",
+                          "default": "Feature",
+                          "title": "Type",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "geometry",
+                        "properties"
+                      ],
+                      "title": "Feature",
+                      "type": "object"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "description": "GeoJSON (RFC 7946), with the page's `next` beside the features.",
+                  "properties": {
+                    "attribution": {
+                      "default": [],
+                      "items": {
+                        "$ref": "#/$defs/Credit"
+                      },
+                      "title": "Attribution",
+                      "type": "array"
+                    },
+                    "features": {
+                      "items": {
+                        "$ref": "#/$defs/Feature"
+                      },
+                      "title": "Features",
+                      "type": "array"
+                    },
+                    "next": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "title": "Next"
+                    },
+                    "truncated": {
+                      "default": false,
+                      "description": "There are more entities than one answer carries: use the tiles.",
+                      "title": "Truncated",
+                      "type": "boolean"
+                    },
+                    "type": {
+                      "const": "FeatureCollection",
+                      "default": "FeatureCollection",
+                      "title": "Type",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "features"
+                  ],
+                  "title": "FeatureCollection",
+                  "type": "object"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Events by type, time and place",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v1/events/types": {
+      "get": {
+        "description": "Every type with the type it is a kind of and with what its severity means.",
+        "operationId": "event_types_api_v1_events_types_get",
+        "parameters": [
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventTypeList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The types of events",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v1/events/{event_id}": {
+      "get": {
+        "description": "The event with its geometry.",
+        "operationId": "event_api_v1_events__event_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "title": "Event Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "One event",
+        "tags": [
+          "events"
         ]
       }
     },
