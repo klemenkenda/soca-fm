@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: The API after its first start on sentinel: `/ready`, one worker (code only)
+
+- `/ready` no longer answers 503 because the API's role may not read the schema's revision; `schema_revision` is null there. A check that does fail is now logged with its reason (D-041).
+- `python -m soca_fm.api` starts one worker process on Windows (two elsewhere): a second worker could die at the start with `WinError 10022`.
+- To deploy: pull and `jobs restart api`. No migration, no change of rights in the database.
+
 ## 2026-12-20: The API behind the site's address (code; deployment noted below when done)
 
 - The old web site forwards `/api/v1/*` to the API on the same machine when `SOCA_FM_API_UPSTREAM` is set (D-040); new supervisor job `api` (`soca_fm.api --port 8001`).

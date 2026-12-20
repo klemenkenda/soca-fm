@@ -9,6 +9,10 @@ import sys
 from soca_fm.config import PROJECT_ROOT
 
 OPENAPI_FILE = PROJECT_ROOT / "docs" / "openapi.json"
+# On Windows uvicorn's workers share the listening socket by inheritance, and a worker's listen() on
+# it can fail with WinError 10022 at the start (seen on sentinel; uvicorn then starts another). One
+# process there: handlers run in a pool of threads and the answers are cached, so it is enough (D-041).
+WORKERS = 1 if sys.platform == "win32" else 2
 
 LOGGING = {
     "version": 1,
@@ -31,7 +35,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("command", nargs="?", default="serve", choices=["serve", "openapi"])
     parser.add_argument("--host", default="127.0.0.1", help="address to listen on (default: this machine only)")
     parser.add_argument("--port", type=int, default=8001)
-    parser.add_argument("--workers", type=int, default=2, help="worker processes (default 2)")
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=WORKERS,
+        help="worker processes (default: 1 on Windows, 2 elsewhere)",
+    )
     parser.add_argument("--write", action="store_true", help="openapi: write docs/openapi.json")
     parser.add_argument("--check", action="store_true", help="openapi: fail if docs/openapi.json is out of date")
     args = parser.parse_args(argv)

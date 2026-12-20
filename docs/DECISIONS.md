@@ -632,3 +632,13 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 **Decision.** The dashboard's server forwards every request under `/api/v1` to the API on the loopback address (`SOCA_FM_API_UPSTREAM`), with the visitor's true address in `X-Forwarded-For` and any such header of the visitor's dropped. The API is the supervisor's job `api`. Request bodies over 1 MiB are refused; answers are passed back whole, headers and cookies unchanged.
 
 **Consequences.** The whole API is public from the moment the setting is there, not only the login: anonymous callers get public data, the rest is behind grants (plan 17). The limits per address are the API's own. One Python thread of the site is held per API request. Emptying the setting closes it again without a restart. Caddy replaces the forwarder with plan 18; the code is then removed.
+
+## D-041: The API: ready without the schema's revision; one worker on Windows (2026-12-20)
+
+**Context.** The first start of the API on sentinel showed two defects. `/ready` answered 503 although the database worked: the API's role may not read Alembic's version table, which belongs to the owner alone (`store/grants.py`), and the readiness check took that refusal for a database that is down, without logging why. And one of the two uvicorn workers died at the start with `WinError 10022` in `listen()`; uvicorn started another.
+
+**Decision.**
+
+- **No new grant.** The version table stays the owner's; a role that only serves has no need of it. `system.revision` asks first whether the caller may read the table and gives `None` if not, so `schema_revision` in `/ready` is null on sentinel. Who needs the revision asks as the owner (`python -m soca_fm.store.admin`).
+- **Ready means the database answers the API's own questions** (here: the loader's state). When it does not, the answer stays a bare `unavailable`, and the log gets one warning with the kind of error and its first line.
+- **One worker process on Windows, two elsewhere**, as the default of `python -m soca_fm.api`; `--workers` still overrides. On Windows uvicorn's workers inherit the listening socket and the failure can return at every start. One process is enough there: handlers run in a pool of threads, answers are cached, and the rate limit and the cache are then exact instead of per worker. If sentinel's measurements say otherwise, the answer is two services on two ports behind Caddy, not shared sockets.

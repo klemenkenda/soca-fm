@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 import psycopg
 import psycopg_pool
 from fastapi import APIRouter
@@ -12,6 +14,7 @@ from soca_fm.store.queries import system
 
 from .. import cache, models
 
+log = logging.getLogger(__name__)
 router = APIRouter(tags=["health"])
 
 
@@ -29,14 +32,17 @@ def health() -> Response:
 )
 def ready() -> Response:
     """Readiness, for the scheduler's check of the web service: the database answers, the revision
-    of its schema, and when the loader last finished a file."""
+    of its schema, and when the loader last finished a file. The revision is null where the API's
+    role may not read it; that does not make the service unready."""
     body = {"status": "ok", "database": True, "schema_revision": None, "last_loaded": None, "loader_lag_s": None}
     try:
         with store_db.connect() as conn:
             body["schema_revision"] = system.revision(conn)
             state = system.loader_state(conn)
             body["last_loaded"], body["loader_lag_s"] = state["last_loaded"], state["lag_s"]
-    except (psycopg.Error, psycopg_pool.PoolTimeout, RuntimeError):  # RuntimeError: no database is named
+    except (psycopg.Error, psycopg_pool.PoolTimeout, RuntimeError) as error:  # RuntimeError: no database is named
+        # the caller is told only that it is unavailable; the reason is for who reads the log
+        log.warning("not ready: %s: %s", type(error).__name__, str(error).splitlines()[0] if str(error) else "")
         body.update(status="unavailable", database=False)
     return Response(
         cache.dumps(body),

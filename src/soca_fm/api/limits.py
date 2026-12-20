@@ -1,7 +1,7 @@
 """Requests per minute per caller: a token bucket in this process's memory (plan 08 step 4).
 
 A caller may spend a minute's allowance at once and earns it back evenly. Each worker process counts
-for itself, so with two workers a caller gets at most twice the number; that is accepted.
+for itself, so with two workers (the default outside Windows) a caller gets at most twice the number; that is accepted.
 """
 
 from __future__ import annotations

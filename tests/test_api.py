@@ -270,6 +270,52 @@ def test_ready_reports_the_schema_and_the_loader(client):
     assert body["status"] == "ok" and body["schema_revision"] and body["loader_lag_s"] >= 0
 
 
+def test_ready_does_not_need_the_right_to_read_the_revision(client, db_schema, caplog):
+    """The API's role may not read Alembic's table (it is the owner's): the revision is then unknown, the service ready."""
+    from soca_fm.store import db as store_db
+    from soca_fm.store.queries import system
+
+    with store_db.connect() as conn:
+        assert system.revision(conn)
+        if conn.execute("SELECT rolsuper FROM pg_roles WHERE rolname = current_user").fetchone()[0]:
+            # a superuser may read anything: borrow a role that may not (a superuser may make one)
+            role = f"api_test_{os.getpid()}"
+            conn.execute(f'CREATE ROLE "{role}"')
+            try:
+                conn.execute(f'GRANT USAGE ON SCHEMA "{db_schema.name}" TO "{role}"')
+                conn.execute(f'SET ROLE "{role}"')
+                assert system.revision(conn) is None
+            finally:
+                conn.rollback()  # the role, its right and the change of role were all in this transaction
+        else:  # the owner of this schema: it gives up the right for a moment
+            conn.execute("REVOKE SELECT ON alembic_version FROM CURRENT_USER")
+            try:
+                assert system.revision(conn) is None
+            finally:
+                conn.rollback()
+    # and when the database does refuse something, the log says what; the answer does not
+    import psycopg
+
+    def refuse(conn=None):
+        raise psycopg.errors.InsufficientPrivilege("permission denied for table load_ledger\nDETAIL: none")
+
+    with pytest.MonkeyPatch.context() as patch, caplog.at_level("WARNING", logger="soca_fm.api.routers.health"):
+        patch.setattr(system, "loader_state", refuse)
+        r = client.get(f"{V1}/ready")
+    assert r.status_code == 503 and "permission" not in r.text
+    assert (
+        "InsufficientPrivilege: permission denied for table load_ledger" in caplog.text and "DETAIL" not in caplog.text
+    )
+
+
+def test_one_worker_on_windows_two_elsewhere():
+    import sys
+
+    from soca_fm.api import __main__ as entry
+
+    assert entry.WORKERS == (1 if sys.platform == "win32" else 2)
+
+
 def test_sources_with_their_visible_series(client):
     body = ok(client.get(f"{V1}/sources"), models.SourcePage)
     assert [s["name"] for s in body["items"]] == ["arso_live", "eea_aq"] and body["next"] is None
