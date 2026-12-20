@@ -32,8 +32,10 @@ COLUMNS = ("type", "ext_id", "t_start", "t_end", "x", "y", "srid", "geom_quality
 QUALITIES = ("exact", "approximate", "settlement", "unknown")
 
 # D48/GK (EPSG:3912) with the national seven-parameter shift: what D-024 checked against the
-# motorways. The database's own definition of 3912 may carry a three-parameter shift (tens of
-# metres off), so the definition is given in words. D96/TM (EPSG:3794) needs nothing of the kind.
+# motorways. A database may know 3912 with a three-parameter shift instead (tens of metres off),
+# so its own definition is used only where it agrees with this one to a metre (``_d48``); given
+# in words the transformation is right everywhere but some 200 times slower. D96/TM (EPSG:3794)
+# needs nothing of the kind.
 D48 = (
     "+proj=tmerc +lat_0=0 +lon_0=15 +k=0.9999 +x_0=500000 +y_0=-5000000 +ellps=bessel "
     "+towgs84=409.545,72.164,486.872,3.085957,5.469110,-11.020289,17.919665 +units=m +no_defs"
@@ -97,14 +99,16 @@ def type_codes(path: Path | None = None) -> set[str]:
 _STAGE = """
 CREATE TEMP TABLE IF NOT EXISTS _event (
   type text, ext_id text, t_start timestamptz, t_end timestamptz, x float8, y float8, srid int,
-  geom_quality text, entity_id bigint, severity smallint, magnitude float8, attrs jsonb
+  geom_quality text, entity_id bigint, severity smallint, magnitude float8, attrs jsonb, geom geometry
 ) ON COMMIT DELETE ROWS
 """
+# The geometry is made once per staged row: both statements below need it.
 _GEOM = """
-CASE WHEN i.x IS NULL OR i.y IS NULL THEN NULL
-     WHEN i.srid = 3912 THEN ST_SetSRID(ST_Transform(ST_MakePoint(i.x, i.y), %(d48)s, 4326), 4326)
-     WHEN i.srid = 3794 THEN ST_Transform(ST_SetSRID(ST_MakePoint(i.x, i.y), 3794), 4326)
-     ELSE ST_SetSRID(ST_MakePoint(i.x, i.y), 4326) END
+UPDATE _event i SET geom =
+  CASE WHEN i.srid = 3912 THEN {d48}
+       WHEN i.srid = 3794 THEN ST_Transform(ST_SetSRID(ST_MakePoint(i.x, i.y), 3794), 4326)
+       ELSE ST_SetSRID(ST_MakePoint(i.x, i.y), 4326) END
+ WHERE i.x IS NOT NULL AND i.y IS NOT NULL
 """
 _SAME = """
 ((e.type, e.t_start, e.t_end, e.geom_quality, e.severity, e.magnitude, e.access_class)
@@ -118,7 +122,7 @@ _SAME = """
 _UPSERT = f"""
 INSERT INTO event AS e (type, source_id, ext_id, t_start, t_end, geom, geom_quality, entity_id, severity,
                         magnitude, access_class, attrs, first_seen, last_seen)
-SELECT i.type, %(source_id)s, i.ext_id, i.t_start, i.t_end, {_GEOM}, i.geom_quality, i.entity_id, i.severity,
+SELECT i.type, %(source_id)s, i.ext_id, i.t_start, i.t_end, i.geom, i.geom_quality, i.entity_id, i.severity,
        i.magnitude, %(access_class)s, i.attrs, %(seen)s, %(seen)s
   FROM _event i ORDER BY i.ext_id
 ON CONFLICT (source_id, ext_id) DO UPDATE
@@ -134,7 +138,7 @@ RETURNING (xmax = 0) AS new
 # counted before writing; the staged row stands in for EXCLUDED.
 _CHANGED = f"""
 SELECT count(*) FROM _event i JOIN event e ON e.source_id = %(source_id)s AND e.ext_id = i.ext_id
-  CROSS JOIN LATERAL (SELECT i.type, i.t_start, i.t_end, {_GEOM} AS geom, i.geom_quality, i.entity_id, i.severity,
+  CROSS JOIN LATERAL (SELECT i.type, i.t_start, i.t_end, i.geom, i.geom_quality, i.entity_id, i.severity,
                              i.magnitude, %(access_class)s::text AS access_class, i.attrs,
                              %(seen)s::timestamptz AS last_seen) AS excluded
  WHERE excluded.last_seen {{newer}} e.last_seen AND NOT {_SAME}
@@ -143,18 +147,33 @@ _TOUCH = """
 WITH new AS (
   INSERT INTO event AS e (type, source_id, ext_id, t_start, t_end, geom, geom_quality, entity_id, severity,
                           magnitude, access_class, attrs, first_seen, last_seen)
-  SELECT i.type, %(source_id)s, i.ext_id, i.t_start, i.t_end, {geom}, i.geom_quality, i.entity_id, i.severity,
+  SELECT i.type, %(source_id)s, i.ext_id, i.t_start, i.t_end, i.geom, i.geom_quality, i.entity_id, i.severity,
          i.magnitude, %(access_class)s, i.attrs, %(seen)s, %(seen)s
     FROM _event i ORDER BY i.ext_id
   ON CONFLICT (source_id, ext_id) DO UPDATE SET last_seen = EXCLUDED.last_seen
    WHERE EXCLUDED.last_seen > e.last_seen
   RETURNING (xmax = 0) AS new)
 SELECT count(*) FILTER (WHERE new), count(*) FILTER (WHERE NOT new) FROM new
-""".replace("{geom}", _GEOM)
+"""
 _FIRST_SEEN = """
 UPDATE event e SET first_seen = %(seen)s FROM _event i
  WHERE e.source_id = %(source_id)s AND e.ext_id = i.ext_id AND e.first_seen > %(seen)s
 """
+
+
+_D48_WORDS = "ST_SetSRID(ST_Transform(ST_MakePoint(i.x, i.y), %(d48)s, 4326), 4326)"
+_D48_SRID = "ST_Transform(ST_SetSRID(ST_MakePoint(i.x, i.y), 3912), 4326)"
+_D48_CHECK = f"""
+SELECT max(ST_Distance(({_D48_WORDS})::geography, ({_D48_SRID})::geography))
+  FROM (VALUES (437494, 60644), (462000, 101000), (550000, 155000), (590000, 160000)) AS i (x, y)
+"""
+
+
+def _d48(conn: Conn) -> str:
+    """The SQL that brings a D48/GK point of the staged row ``i`` to WGS 84: the database's own
+    definition of EPSG:3912 where it agrees with the national one to a metre, else the words."""
+    row = conn.execute(_D48_CHECK, {"d48": D48}).fetchone()
+    return _D48_SRID if row is not None and row[0] is not None and row[0] < 1.0 else _D48_WORDS
 
 
 def _none(v: Any) -> Any:
@@ -225,7 +244,13 @@ def _stage(conn: Conn, rows: pd.DataFrame, known: set[str]) -> int:
                 Jsonb(clean(_none(cols["attrs"][i]))),
             )
 
-    return db.copy_rows(conn, "_event", COLUMNS, records())
+    n = db.copy_rows(conn, "_event", COLUMNS, records())
+    if 3912 in set(cols["srid"]):
+        conn.execute(_GEOM.format(d48=_d48(conn)), {"d48": D48})
+    else:
+        conn.execute(_GEOM.format(d48="NULL"))
+    conn.execute("ANALYZE _event")
+    return n
 
 
 def upsert(conn: Conn, source: str, parsed: Parsed, seen: dt.datetime, again: bool = False) -> Written:
@@ -239,7 +264,7 @@ def upsert(conn: Conn, source: str, parsed: Parsed, seen: dt.datetime, again: bo
     source_id = registry_sources.ensure(conn, source)
     row = conn.execute("SELECT access_class FROM source WHERE source_id = %s", [source_id]).fetchone()
     assert row is not None
-    params = {"source_id": source_id, "access_class": row[0], "seen": seen, "d48": D48}
+    params = {"source_id": source_id, "access_class": row[0], "seen": seen}
     known = {code for (code,) in conn.execute("SELECT code FROM event_type")}
     if not known >= type_codes():
         sync_types(conn)
