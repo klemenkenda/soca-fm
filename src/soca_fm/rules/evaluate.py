@@ -202,11 +202,16 @@ def may_alert(rule: Rule, series: Series) -> bool:
     )
 
 
+def known_after(series: Series) -> pd.Timedelta:
+    """How long after its time stamp a value of the series is complete: its period, when the stamp is the start."""
+    if series.period is not None and series.time_label in ("period_start", "local_day"):
+        return pd.Timedelta(series.period)
+    return pd.Timedelta(0)
+
+
 def end_times(ts: pd.Series, series: Series) -> pd.Series:
     """When the period of each value ended (a daily value carries the start of its day)."""
-    if series.period is not None and series.time_label in ("period_start", "local_day"):
-        return ts + pd.Timedelta(series.period)
-    return ts
+    return ts + known_after(series)
 
 
 def clean(df: pd.DataFrame, series: Series, now: pd.Timestamp, ahead: pd.Timedelta = HOUR) -> pd.DataFrame:

@@ -748,6 +748,11 @@ def test_replay_writes_nothing_real_and_gives_one_alert_per_gauge_and_level(stor
     c = store.conn
     assert c.execute("SELECT (SELECT count(*) FROM alert), (SELECT count(*) FROM job)").fetchone() == (0, 0)
     assert c.execute("SELECT count(*) FROM rule WHERE code = 'high_water_3'").fetchone()[0] == 0
+    with store.schema.connect(autocommit=True) as conn:  # of years with daily values only: the mean as a reading
+        by_day = replay.replay(conn, T0 - 24 * H, T0 + 30 * H, 6 * H, ["high_water_3"], daily_means=True)
+    daily = by_day.alerts[by_day.alerts["subject"] == f"series:{store.ids['hydro:7:daily']}"]
+    assert list(daily["peak"]) == [400.0] and len(by_day.alerts) == 2  # and the gauge's half-hourly series
+    assert daily["opened_at"].iloc[0] == (T0 - 600 * MIN) + 24 * H  # known when its day has ended
     rows = {r["rule"]: r for r in replay.summary(res)}
     assert (
         rows["high_water_3"]["alerts"] == 1

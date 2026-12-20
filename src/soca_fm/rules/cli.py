@@ -71,7 +71,7 @@ def check(now: str | None, examples: int) -> int:
     return 0
 
 
-def replayed(start: str, end: str, step: str, rules: str | None, out: str | None) -> int:
+def replayed(start: str, end: str, step: str, rules: str | None, out: str | None, daily_means: bool) -> int:
     url = get_settings().database_url
     if not url:
         raise RuntimeError("SOCA_FM_DATABASE_URL is not set (configs/secrets.env): no database to talk to.")
@@ -87,7 +87,7 @@ def replayed(start: str, end: str, step: str, rules: str | None, out: str | None
             log.info("replay at %s", now.strftime("%Y-%m-%d %H:%M"))
 
     with psycopg.connect(url, autocommit=True, connect_timeout=10, application_name="soca_fm.rules replay") as conn:
-        res = replay.replay(conn, a, b, pd.Timedelta(span), rules.split(",") if rules else None, progress)
+        res = replay.replay(conn, a, b, pd.Timedelta(span), rules.split(",") if rules else None, progress, daily_means)
     text = replay.report(res)
     if out:
         Path(out).write_text(text, encoding="utf-8", newline="\n")
@@ -111,6 +111,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--step", default="30min", help="time between two passes (default 30min)")
     p.add_argument("--rules", help="codes of rules, comma-separated (default: all thresholds and flatline)")
     p.add_argument("--out", help="write the report here instead of printing it")
+    p.add_argument(
+        "--daily-means", action="store_true", help="judge daily means as readings (years with daily values only)"
+    )
     sub.add_parser("status", help="open alerts per rule")
     a = ap.parse_args(argv)
     if not logging.getLogger().handlers:
@@ -118,7 +121,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "check":
         return check(a.now, a.examples)
     if a.cmd == "replay":
-        return replayed(a.start, a.end, a.step, a.rules, a.out)
+        return replayed(a.start, a.end, a.step, a.rules, a.out, a.daily_means)
     if a.cmd == "run":
         engine.run()
         return 0

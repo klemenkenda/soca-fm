@@ -11,6 +11,11 @@ Use it before a rule is switched on or changed: a rule that opens more than a ha
 station and year, or a thousand at once, is not ready. The report also sets the replayed alerts
 beside the ones the real table holds for the same time.
 
+``--daily-means`` is for the years of which only daily values are kept (the rivers before November
+2026): a daily mean is then judged as if it were a reading. A mean above a level says that the level
+was passed that day, for sure; a short peak that the mean hides is missed, and beginning and end
+are whole days.
+
 What a replay cannot know: when a value arrived. It takes the time of the value (for a mean, the
 end of its period) as the time it became known. ``range`` and ``stale`` are not replayed: they are
 judged from the newest value there is today.
@@ -72,12 +77,6 @@ SELECT r.code AS rule, a.title, a.subject, a.level, a.state, a.opened_at, a.clos
 _REAL = "SELECT r.code, count(*) FROM {}.alert a JOIN {}.rule r USING (rule_id) WHERE a.opened_at >= %s AND a.opened_at <= %s GROUP BY 1"
 
 
-def _shift(s: Series) -> pd.Timedelta:
-    """How long after its time stamp a value of the series is known (the end of its period)."""
-    labelled_by_start = s.period is not None and s.time_label in ("period_start", "local_day")
-    return pd.Timedelta(s.period) if labelled_by_start and s.period is not None else pd.Timedelta(0)
-
-
 def _changed(conn: Conn, groups: dict[pd.Timedelta, list[int]], prev: pd.Timestamp, now: pd.Timestamp) -> set[int]:
     """The series of which a value became known in (prev, now]."""
     out: set[int] = set()
@@ -94,6 +93,7 @@ def replay(
     step: pd.Timedelta = STEP,
     codes: list[str] | None = None,
     progress: Any = None,
+    daily_means: bool = False,
 ) -> Result:
     """Run the rules from ``start`` to ``end``. ``conn``: autocommit, used for nothing else: it gets the temporary tables."""
     if end < start or step <= pd.Timedelta(0):
@@ -105,10 +105,16 @@ def replay(
     if unknown:
         raise ValueError(f"no such rule to replay: {', '.join(unknown)} (only {' and '.join(KINDS)} rules are)")
     cat = engine.catalogue(conn, rules)
+    if daily_means:
+        day = pd.Timedelta(days=1)
+        cat = {
+            i: dataclasses.replace(s, statistic="instant") if s.statistic == "mean" and s.period == day else s
+            for i, s in cat.items()
+        }
     groups: dict[pd.Timedelta, list[int]] = {}
     for sid, s in cat.items():
         if any(evaluate.applies(r, s) and evaluate.may_alert(r, s) for r in rules):
-            groups.setdefault(_shift(s), []).append(sid)
+            groups.setdefault(evaluate.known_after(s), []).append(sid)
     history = engine.History(rules, {i: cat[i] for ids in groups.values() for i in ids})
     res = Result(start, end, step, rules, history.cat, pd.DataFrame(), set(), {})
     now, prev = start, None

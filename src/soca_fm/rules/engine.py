@@ -197,6 +197,11 @@ def run_pass(
     return stats
 
 
+def _label_lag(cat: dict[int, Series], ids: set[int]) -> pd.Timedelta:
+    """The longest time by which a time stamp of these series runs ahead of the end of its period."""
+    return max((evaluate.known_after(cat[i]) for i in ids if i in cat), default=pd.Timedelta(0))
+
+
 def _todo(
     rule_ids: set[int], open_: dict[tuple[int, str], dict[str, Any]], named: set[int], changed: set[int] | None
 ) -> set[int]:
@@ -223,7 +228,8 @@ def _thresholds(
     todo = _todo(set(by_id), open_, named, changed) | (named & set(suspect))
     if not todo:
         return
-    frames = values(conn, sorted(todo), max(evaluate.window(r) for r in family), now, ahead)
+    back = max(evaluate.window(r) for r in family) + _label_lag(cat, todo)
+    frames = values(conn, sorted(todo), back, now, ahead)
     stats.n["series_judged"] += len(todo)
     for sid in sorted(todo):
         series = cat.get(sid)
@@ -277,7 +283,7 @@ def _flatline(
     todo = _todo({rule.rule_id or 0}, open_, named, changed)
     if not todo:
         return
-    frames = values(conn, sorted(todo), evaluate.window(rule), now, ahead)
+    frames = values(conn, sorted(todo), evaluate.window(rule) + _label_lag(cat, todo), now, ahead)
     for sid in sorted(todo):
         series = cat.get(sid)
         if series is None:
