@@ -1,0 +1,9 @@
+{
+  "commands": [
+    "open_meteo --api prevruns --points towns,regions",
+    "open_meteo --api aq --points towns,regions",
+    "open_meteo --api archive --points towns --start 2000-01-01",
+    "open_meteo --api archive --points regions --start 2000-01-01"
+  ],
+  "legacy": []
+}

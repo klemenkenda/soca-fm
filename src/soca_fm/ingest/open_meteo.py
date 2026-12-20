@@ -19,13 +19,15 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
-import time
 
 import pandas as pd
 
-from .common import (RateLimiter, already_done, chunk_dates, chunk_years, get_secret, get_session,
-                     parse_date, save_frame, write_series_meta, yesterday)
+from .chunks import Chunk, StopRun, run_chunks
+from .common import RateLimiter, chunk_dates, chunk_years, get_secret, get_session, parse_date, write_series_meta
+from .contract import Alias, Connector, Opt, Options, Product
 from .geo import resolve_points
+from .http import fetch
+from .meta import SeriesMeta
 
 NAME = "open_meteo"
 DOMAIN = "meteo"
@@ -73,7 +75,23 @@ DEFAULT_MODELS = {"archive": "era5_land", "aq": "cams_europe", "prevruns": "ecmw
                   "histfc": "ecmwf_ifs025"}
 DEFAULT_START = {"archive": "1950-01-01", "aq": "2013-06-01", "prevruns": "2024-01-01",
                  "histfc": "2022-01-01"}
+# The last window of a plan that reaches the present is open (the provider adds to it). It is asked for
+# once and not again, as before: a refresh costs quota (D-009 and the daily limit), so it is by --force.
+REFRESH_OPEN = dt.timedelta(days=36500)
 log = logging.getLogger(__name__)
+
+SPEC = Connector(
+    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    products=[Product(api, mode="backfill") for api in HOSTS],        # one product per API
+    default=("archive",),
+    options=[Opt("--points", default="towns,regions", help="towns | regions | grid:0.25 | all (comma-combinable)"),
+             Opt("--vars"),
+             Opt("--models", help="e.g. era5_land, era5, ecmwf_ifs025,icon_eu, cams_europe"),
+             Opt("--prev-days", default="1,2,3,5,7", help="prevruns: lead days (comma list, 1..7)"),
+             Opt("--no-wait", action="store_true", help="stop on quota (429) instead of waiting for reset"),
+             Opt("--batch", type=int, default=10, help="locations per request")],
+    aliases=[Alias("--api", to="product")],
+)
 
 
 def build_params(api: str, pts, a: dt.date, b: dt.date, variables: str, models: str,
@@ -110,97 +128,69 @@ def parse(js, pts, api: str) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True).dropna(subset=["value"])
 
 
-def add_arguments(p):
-    p.add_argument("--api", default="archive", choices=list(HOSTS))
-    p.add_argument("--points", default="towns,regions", help="towns | regions | grid:0.25 | all (comma-combinable)")
-    p.add_argument("--start", default=None)
-    p.add_argument("--end", default=None)
-    p.add_argument("--vars", default=None)
-    p.add_argument("--models", default=None, help="e.g. era5_land, era5, ecmwf_ifs025,icon_eu, cams_europe")
-    p.add_argument("--prev-days", default="1,2,3,5,7", help="prevruns: lead days (comma list, 1..7)")
-    p.add_argument("--no-wait", action="store_true", help="stop on quota (429) instead of waiting for reset")
-    p.add_argument("--batch", type=int, default=10, help="locations per request")
-    p.add_argument("--force", action="store_true")
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """Per batch of points, per window (a year; for the forecast APIs 31 days counted from the start):
+    ``<api>_<models>_<first>-<last point>_<year or year+month of the window's start>``. Names hold no
+    end date. The last window is open when the plan reaches the present."""
+    api = product
+    start = opts.start or parse_date(DEFAULT_START[api])
+    end = opts.end or (opts.today - dt.timedelta(days=1) if api != "archive" else opts.today - dt.timedelta(days=6))
+    models = opts.models if opts.models is not None else DEFAULT_MODELS[api]
+    pts = resolve_points(opts.get("points", "towns,regions"))
+    heavy = api in ("prevruns", "histfc")      # forecast APIs expand each variable into many lead-time columns
+    windows = list(chunk_dates(start, end, 31)) if heavy else list(chunk_years(start, end))
+    size = min(opts.batch, 5) if heavy else opts.batch
+    out = []
+    for i in range(0, len(pts), size):
+        batch = pts[i:i + size]
+        span = batch[0].id if len(batch) == 1 else f"{batch[0].id}-{batch[-1].id}"
+        for k, (a, b) in enumerate(windows):
+            name = f"{api}_{models.replace(',', '+')}_{span}_" + (f"{a:%Y%m}" if heavy else f"{a.year}")
+            out.append(Chunk(name, a, b, k == len(windows) - 1 and b >= opts.today - dt.timedelta(days=7), batch))
+    return out
 
 
-def run(args):
-    api = args.api
-    start = parse_date(args.start or DEFAULT_START[api])
-    end = parse_date(args.end, yesterday() if api != "archive" else dt.date.today() - dt.timedelta(days=6))
-    variables = args.vars or DEFAULT_VARS[api]
-    models = args.models if args.models is not None else DEFAULT_MODELS[api]
+def run(product: str, opts: Options) -> list[str]:
+    api = product
+    variables = opts.vars or DEFAULT_VARS[api]
+    models = opts.models if opts.models is not None else DEFAULT_MODELS[api]
+    prev_days = [int(x) for x in str(opts.prev_days).split(",")]
     key = get_secret("OPEN_METEO_API_KEY", required=False)
     host = ("https://customer-" if key else "https://") + HOSTS[api]
-    pts = resolve_points(args.points)
-    # forecast APIs expand each variable into many lead-time columns → smaller chunks
-    heavy = api in ("prevruns", "histfc")
-    chunks = (list(chunk_dates(start, end, 31)) if heavy else list(chunk_years(start, end)))
-    batch_size = min(args.batch, 5) if heavy else args.batch
     sess, lim = get_session(retry_429=False), RateLimiter(1.0 if not key else 0.1)
-    for i in range(0, len(pts), batch_size):
-        batch = pts[i:i + batch_size]
-        for a, b in chunks:
-            span = batch[0].id if len(batch) == 1 else f"{batch[0].id}-{batch[-1].id}"
-            name = f"{api}_{models.replace(',', '+')}_{span}_" + (f"{a:%Y%m}" if heavy else f"{a.year}")
-            if already_done(NAME, name) and not args.force:
-                continue
-            params = build_params(api, batch, a, b, variables, models,
-                                  [int(x) for x in str(args.prev_days).split(",")])
-            if key:
-                params["apikey"] = key
-            with lim:
-                r = None
-                while True:
-                    try:
-                        r = sess.get(host, params=params, timeout=600)
-                    except Exception as e:  # timeouts after retries: skip chunk, resume later
-                        log.error("%s %s %s: %s", api, span, a, e)
-                        break
-                    if r.status_code != 429 or args.no_wait:
-                        break
-                    wait = min(int(r.headers.get("Retry-After", 900) or 900), 3700)
-                    log.warning("Open-Meteo quota: %s — waiting %d s", r.text[:100], wait)
-                    time.sleep(wait + 5)
-                if r is None:
-                    continue
-            if r.status_code == 400:
-                log.error("%s %s: %s", api, a.year, r.text[:300])
-                continue
-            if r.status_code == 429:  # minutely/hourly/daily quota exhausted
-                log.error("Open-Meteo quota exhausted (%s); stopping — re-run later to resume",
-                          r.text[:200])
-                return
-            r.raise_for_status()
-            df = parse(r.json(), batch, api)
-            save_frame(df, NAME, name)
-            if not df.empty:
-                pmap = {p.id: p for p in batch}
-                write_series_meta(NAME, [
-                    {"series_id": sid, "domain": "aq" if api == "aq" else "meteo", "api": api,
-                     "models": models, "point_id": sid.split(":")[2], "point_name": pmap[sid.split(":")[2]].name,
-                     "lat": pmap[sid.split(":")[2]].lat, "lon": pmap[sid.split(":")[2]].lon,
-                     "variable": sid.split(":")[3], "freq": "1h",
-                     "covariate_type": "known_future" if api == "prevruns" and "previous_day" in sid
-                     else "past"}
-                    for sid in df["series_id"].unique()])
 
+    def quota_wait(r):
+        """A 429 means a quota window: wait for its reset (Retry-After, at most an hour) and ask again."""
+        if r.status_code != 429 or opts.no_wait:
+            return None
+        wait = min(int(r.headers.get("Retry-After", 900) or 900), 3700)
+        log.warning("Open-Meteo quota: %s — waiting %d s", r.text[:100], wait)
+        return wait + 5
 
-def progress(args) -> tuple[int, int]:
-    """(chunks done, chunks planned) for a run with these arguments — read by the dashboard.
-    Mirrors the chunk naming of run(); touches only the local archive."""
-    from .common import already_done as _done
-    api = args.api
-    start = parse_date(args.start or DEFAULT_START[api])
-    end = parse_date(args.end, yesterday() if api != "archive" else dt.date.today() - dt.timedelta(days=6))
-    models = args.models if args.models is not None else DEFAULT_MODELS[api]
-    pts = resolve_points(args.points)
-    heavy = api in ("prevruns", "histfc")
-    chunks = (list(chunk_dates(start, end, 31)) if heavy else list(chunk_years(start, end)))
-    bs = min(args.batch, 5) if heavy else args.batch
-    names = []
-    for i in range(0, len(pts), bs):
-        batch = pts[i:i + bs]
-        span = batch[0].id if len(batch) == 1 else f"{batch[0].id}-{batch[-1].id}"
-        names += [f"{api}_{models.replace(',', '+')}_{span}_" + (f"{a:%Y%m}" if heavy else f"{a.year}")
-                  for a, b in chunks]
-    return sum(_done(NAME, n) for n in names), len(names)
+    def fetch_one(c: Chunk):
+        params = build_params(api, c.item, c.start, c.end, variables, models, prev_days)
+        if key:
+            params["apikey"] = key
+        # one try: a timeout is a failed chunk, resumed later; the waits for the quota are not tries
+        r = fetch(sess, host, params=params, timeout=600, attempts=1, retry_on=(), quota_wait=quota_wait,
+                  max_quota_waits=10 ** 9, limiter=lim)
+        if r.status_code == 429:  # minutely/hourly/daily quota exhausted (or --no-wait)
+            log.error("Open-Meteo quota exhausted (%s); stopping — re-run later to resume", r.text[:200])
+            raise StopRun("quota exhausted")
+        if r.status_code != 200:  # the message, not the address: it carries the key
+            raise RuntimeError(f"HTTP {r.status_code} from {HOSTS[api]}: {r.text[:300]}")
+        return parse(r.json(), c.item, api)
+
+    def after(c: Chunk, df):
+        pmap = {p.id: p for p in c.item}
+        write_series_meta(NAME, [
+            SeriesMeta(sid, domain="aq" if api == "aq" else "meteo", station_id=sid.split(":")[2],
+                       station_name=pmap[sid.split(":")[2]].name, lat=pmap[sid.split(":")[2]].lat,
+                       lon=pmap[sid.split(":")[2]].lon, variable=sid.split(":")[3], period="1 hour",
+                       time_source="feed", aliases={"point_id": "station_id", "point_name": "station_name"},
+                       extra={"api": api, "models": models, "freq": "1h",
+                              "covariate_type": "known_future" if api == "prevruns" and "previous_day" in sid
+                              else "past"})
+            for sid in df["series_id"].unique()])
+
+    return run_chunks(NAME, plan(product, opts), fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)
