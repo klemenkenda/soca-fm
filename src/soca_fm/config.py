@@ -13,24 +13,24 @@ Nothing here names a person, a machine or a path: what an installation needs is 
 
 Standard library only, and no import of the rest of the package: ``ingest`` and ``jobs`` import it.
 """
+
 from __future__ import annotations
 
 import dataclasses
 import os
 import threading
 from pathlib import Path
-from typing import Dict, Optional, Tuple
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SECRETS_FILE = PROJECT_ROOT / "configs" / "secrets.env"
 
 _lock = threading.Lock()
-_files: Dict[str, Tuple[int, int, Dict[str, str]]] = {}        # secrets file -> (mtime_ns, size, its values)
-_settings: Optional["Settings"] = None
+_files: dict[str, tuple[int, int, dict[str, str]]] = {}  # secrets file -> (mtime_ns, size, its values)
+_settings: Settings | None = None
 
 
-def parse_env(text: str) -> Dict[str, str]:
-    out: Dict[str, str] = {}
+def parse_env(text: str) -> dict[str, str]:
+    out: dict[str, str] = {}
     for line in text.splitlines():
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
@@ -40,7 +40,7 @@ def parse_env(text: str) -> Dict[str, str]:
     return out
 
 
-def secrets_file(path: Optional[Path] = None) -> Dict[str, str]:
+def secrets_file(path: Path | None = None) -> dict[str, str]:
     """The values in the secrets file. The file is read again only when it has changed."""
     path = Path(path) if path is not None else SECRETS_FILE
     try:
@@ -59,14 +59,14 @@ def secrets_file(path: Optional[Path] = None) -> Dict[str, str]:
     return hit[2]
 
 
-def value(name: str, default: str = "", path: Optional[Path] = None) -> str:
+def value(name: str, default: str = "", path: Path | None = None) -> str:
     """A setting: the environment (also when empty), else the secrets file, else the default."""
     if name in os.environ:
         return os.environ[name]
     return secrets_file(path).get(name) or default
 
 
-def secret(name: str, required: bool = True, path: Optional[Path] = None) -> Optional[str]:
+def secret(name: str, required: bool = True, path: Path | None = None) -> str | None:
     """A credential; a missing one raises with what to do about it, unless ``required`` is False."""
     val = os.environ.get(name) or secrets_file(path).get(name)
     if required and not val:
@@ -80,11 +80,11 @@ def secret(name: str, required: bool = True, path: Optional[Path] = None) -> Opt
 @dataclasses.dataclass(frozen=True)
 class Settings:
     data_dir: Path
-    role: str                   # "sentinel" (collects, serves the site) or "atena" (backup collector)
-    site_url: str               # the public site; empty: what needs it is off
-    peer_host: str              # user@host of the other machine, for ssh; empty: no fallback, no off-site copy
+    role: str  # "sentinel" (collects, serves the site) or "atena" (backup collector)
+    site_url: str  # the public site; empty: what needs it is off
+    peer_host: str  # user@host of the other machine, for ssh; empty: no fallback, no off-site copy
     ssh_program: str
-    backup_dir: str             # where jobs.backup copies to; empty: no backup (reported as a failure)
+    backup_dir: str  # where jobs.backup copies to; empty: no backup (reported as a failure)
     ops_token: str = dataclasses.field(repr=False, default="")
     ops_networks: str = ""
     alert_to: str = dataclasses.field(repr=False, default="")
@@ -92,11 +92,15 @@ class Settings:
     database_url: str = dataclasses.field(repr=False, default="")
     no_compact: bool = False
 
-    def __repr__(self) -> str:      # nothing that should not end up in a log
+    def __repr__(self) -> str:  # nothing that should not end up in a log
         shown = {f.name: getattr(self, f.name) for f in dataclasses.fields(self) if f.repr}
         hidden = [f.name for f in dataclasses.fields(self) if not f.repr and getattr(self, f.name)]
-        return "Settings(" + ", ".join(f"{k}={v!r}" for k, v in shown.items()) + (
-            ", set: " + ", ".join(hidden) if hidden else "") + ")"
+        return (
+            "Settings("
+            + ", ".join(f"{k}={v!r}" for k, v in shown.items())
+            + (", set: " + ", ".join(hidden) if hidden else "")
+            + ")"
+        )
 
 
 def _read() -> Settings:

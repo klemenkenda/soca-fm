@@ -83,13 +83,19 @@ In order (times in UTC):
 - sentinel's pollers restarted one at a time through the scheduler, each right after its poll: `nap` 05:06, `traffic_nap` 05:08, `arso_live` 05:09. All three polled successfully afterwards. They now run the new `series.jsonl` writer.
 - Operators' parts of the site closed: `SOCA_FM_OPS_TOKEN` (generated on sentinel, never shown or sent anywhere) and `SOCA_FM_OPS_NETWORKS` (the machine itself) added to `configs\secrets.env` on sentinel. Checked from outside: job log and rescan answer 403, the status comes without processes, logs, credentials and paths; the public pages work.
 
+### 2026-12-20, 05:30 to 06:00: plan 02 finished
+
+- `main` protected on GitHub: pull requests only, the three CI jobs must pass, administrators included, no force pushes, no deletion. A direct push was tried and refused. From here on every change reaches `main` through a pull request.
+- Lint with the plan's full rule set for new files; existing files exempt from the style rules by name. `ruff format --check` for new files in CI.
+- sentinel's scripts (`scripts/sentinel/*.ps1`) no longer hold the checkout's path or a login; the rules test now covers all of `scripts/`. The scheduled task on sentinel was not registered again: it is unchanged.
+- `jobs.common.setting`: a variable that is set but empty now wins over the secrets file, as in `soca_fm.config`.
+
 ### Left open
 
 - **The repository cannot be made private until the machines can log in to GitHub.** sentinel's credential store does not work inside an ssh session and its GitHub CLI token is invalid; atena has no credentials at all. Each needs a read-only deploy key or a token first.
 - Reboot test of sentinel; Windows Update and antivirus settings (moved to the phase 1 gate).
 - The owner's VPN range is not yet in `SOCA_FM_OPS_NETWORKS`; logins (Keycloak, GitHub, user and password) are for plan 17.
-- `main` is not protected on GitHub; the old branches are to be deleted after 2026-12-27.
+- The old branches `worktree-slovenia-ts-downloaders` and `phase-0` are to be deleted on GitHub after 2026-12-27.
 - No daily check that both machines run the same commit.
-- `scripts/sentinel/*.ps1` still hold that machine's paths and a login.
 - The disabled scheduled task `SOCA-FM arso_potresi` is still there.
 - `data\private` is not copied to atena; no copy of the data exists outside the building.

@@ -30,7 +30,9 @@ jobs:
           uv venv --python 3.12
           uv pip install -e ".[dev,parquet,dashboard]"
       - name: Lint
-        run: uv run --no-sync ruff check src tests
+        run: |
+          uv run --no-sync ruff check src tests scripts
+          uv run --no-sync ruff format --check src/soca_fm/config.py tests/test_repo_rules.py
       - name: Types (new packages)
         run: uv run --no-sync mypy
       - name: Tests

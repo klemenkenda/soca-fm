@@ -164,7 +164,7 @@ Before any of this is redistributed or shown to third parties, the licence list 
 
 Durations are rough and assume one maintainer with coding agents; phases 2 and 3 overlap.
 
-**State, 2026-12-20:** 🟢 done · 🟠 being worked on · ⚪ not started. Phase 0 is closed except for the reboot test, which moved to the phase 1 gate; plan 02 is done except branch protection; plan 03 waits only for measurements over time (the status tables in those files say which). Phase 1 has begun with plan 04: the database runs on sentinel in Docker for now, with its data on E:. What was done on which day is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
+**State, 2026-12-20:** 🟢 done · 🟠 being worked on · ⚪ not started. Phase 0 is closed except for the reboot test, which moved to the phase 1 gate; plan 02 is done; plan 03 waits only for measurements over time (the status tables in those files say which). Phase 1 has begun with plan 04: the database runs on sentinel in Docker for now, with its data on E:. What was done on which day is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 | Phase | Outcome | Plans | Rough size | Gate to pass |
 |---|---|---|---|---|
