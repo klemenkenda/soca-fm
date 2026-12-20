@@ -1,20 +1,14 @@
 // One series: what it measures, how it is stamped and where it is from; its curve and a file of it.
-import { useTranslation } from "react-i18next";
-import { Link, useParams } from "react-router";
+import { useTranslation } from 'react-i18next';
+import { Link, useParams } from 'react-router';
 
-import { downloadUrl, useMe, useQuantities, useSeries } from "../api/queries";
-import flow from "../components/catalogue/catalogue.module.css";
-import { SeriesChart } from "../components/SeriesChart";
-import { Answer } from "../components/states";
-import { Value } from "../components/Value";
-import {
-  formatInstant,
-  formatNumber,
-  formatPeriod,
-  formatUnit,
-  plainCode,
-} from "../format";
-import css from "./page.module.css";
+import { downloadUrl, useMe, useQuantities, useSeries } from '../api/queries';
+import flow from '../components/catalogue/catalogue.module.css';
+import { SeriesChart } from '../components/SeriesChart';
+import { Answer } from '../components/states';
+import { Value } from '../components/Value';
+import { formatInstant, formatNumber, formatPeriod, formatUnit, plainCode } from '../format';
+import css from './page.module.css';
 
 export function SeriesPage() {
   const { t, i18n } = useTranslation();
@@ -27,11 +21,11 @@ export function SeriesPage() {
   return (
     <>
       <p className={css.crumbs}>
-        <Link to="/catalogue">{t("catalogue.title")}</Link>
+        <Link to="/catalogue">{t('catalogue.title')}</Link>
       </p>
       <Answer query={series}>
         {(data) => {
-          const code = data.quantity ?? data.variable ?? "";
+          const code = data.quantity ?? data.variable ?? '';
           const name = quantities.data?.get(code)?.name ?? plainCode(code);
           return (
             <>
@@ -39,7 +33,7 @@ export function SeriesPage() {
               <div className={css.card}>
                 <div className={css.cardHead}>
                   <Value
-                    label={t("series.latest")}
+                    label={t('series.latest')}
                     value={data.latest?.value}
                     unit={formatUnit(data.unit)}
                     time={data.latest?.ts}
@@ -47,73 +41,59 @@ export function SeriesPage() {
                     maxDigits={3}
                   />
                   {me.data?.may_download && (
-                    <a
-                      className={flow.download}
-                      href={downloadUrl({ series: [data.series_id] })}
-                      download
-                    >
-                      {t("catalogue.download")}
+                    <a className={flow.download} href={downloadUrl({ series: [data.series_id] })} download>
+                      {t('catalogue.download')}
                     </a>
                   )}
                 </div>
                 <SeriesChart series={data} label={name} />
               </div>
               <section className={css.section}>
-                <h2>{t("series.about")}</h2>
+                <h2>{t('series.about')}</h2>
                 <dl className={css.facts}>
-                  <dt>{t("series.key")}</dt>
+                  <dt>{t('series.key')}</dt>
                   <dd className={css.key}>{data.key}</dd>
-                  <dt>{t("series.source")}</dt>
+                  <dt>{t('series.source')}</dt>
                   <dd>
-                    <Link
-                      to={`/catalogue/sources/${encodeURIComponent(data.source)}`}
-                    >
-                      {data.source}
-                    </Link>
+                    <Link to={`/catalogue/sources/${encodeURIComponent(data.source)}`}>{data.source}</Link>
                   </dd>
                   {data.entity_id != null && (
                     <>
-                      <dt>{t("series.place")}</dt>
+                      <dt>{t('series.place')}</dt>
                       <dd>
-                        <Link to={`/entities/${data.entity_id}`}>
-                          {t("series.openPlace")}
-                        </Link>
+                        <Link to={`/entities/${data.entity_id}`}>{t('series.openPlace')}</Link>
                       </dd>
                     </>
                   )}
-                  <dt>{t("series.kind")}</dt>
+                  <dt>{t('series.kind')}</dt>
                   <dd>
                     {t(`kind.${data.kind}`, {
                       defaultValue: plainCode(data.kind),
                     })}
-                    {data.official && `, ${t("series.official")}`}
+                    {data.official && `, ${t('series.official')}`}
                   </dd>
-                  <dt>{t("series.statistic")}</dt>
+                  <dt>{t('series.statistic')}</dt>
                   <dd>
                     {t(`statistic.${data.statistic}`, {
                       defaultValue: plainCode(data.statistic),
                     })}
-                    {data.period_s ? `, ${formatPeriod(data.period_s)}` : ""}
+                    {data.period_s ? `, ${formatPeriod(data.period_s)}` : ''}
                   </dd>
-                  <dt>{t("series.stamp")}</dt>
+                  <dt>{t('series.stamp')}</dt>
                   <dd>
                     {t(`timeLabel.${data.time_label}`)}
-                    {"; "}
+                    {'; '}
                     {t(`timeSource.${data.time_source}`)}
                   </dd>
-                  <dt>{t("source.coverage")}</dt>
+                  <dt>{t('source.coverage')}</dt>
                   <dd>
                     {data.first_ts && data.last_ts
                       ? `${formatInstant(data.first_ts, lang, data.time_label)} – ${formatInstant(data.last_ts, lang, data.time_label)}`
-                      : t("state.noData")}
+                      : t('state.noData')}
                   </dd>
-                  <dt>{t("series.values")}</dt>
-                  <dd>
-                    {data.n_obs == null
-                      ? t("state.noData")
-                      : formatNumber(data.n_obs, lang)}
-                  </dd>
-                  <dt>{t("source.access")}</dt>
+                  <dt>{t('series.values')}</dt>
+                  <dd>{data.n_obs == null ? t('state.noData') : formatNumber(data.n_obs, lang)}</dd>
+                  <dt>{t('source.access')}</dt>
                   <dd>{t(`access.${data.access_class}`)}</dd>
                 </dl>
               </section>

@@ -1,5 +1,6 @@
-// The frame around every page: who you are, the language, the theme, where you can go.
-import { useState } from 'react';
+// The frame around every page: the navigation on the left, and at its foot the person with a menu
+// for the language, the theme and leaving. On a narrow screen the navigation folds under a bar.
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
@@ -8,21 +9,143 @@ import { hasRole, returnPath, secondFactorUrl } from '../auth';
 import { useTheme } from '../hooks';
 import { LANGUAGE_NAMES, LANGUAGES } from '../i18n';
 import type { Page } from '../pages';
+import { Icon } from './icons';
 import css from './Shell.module.css';
 
 function Mark() {
   return (
     <svg className={css.mark} viewBox="0 0 32 32" aria-hidden="true">
-      <path d="M5 20c3-8 6-8 8-2s5 6 8-2 4-6 6-4" stroke="currentColor" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+      <rect width="32" height="32" rx="8" fill="currentColor" />
+      <path d="M6 19.5c2.6-6.5 5.2-6.5 7-1.6s4.4 4.9 7-1.6 3.8-4.9 6-3.3" stroke="#fff" strokeWidth="2.4" fill="none" strokeLinecap="round" />
     </svg>
   );
 }
 
-export function Shell({ pages }: { pages: Page[] }) {
+function initials(login: string): string {
+  const parts = login.split(/[\s._-]+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase();
+}
+
+/** The person's menu: language, theme, and for a person leaving. Closes on Escape and outside. */
+function Account() {
   const { t, i18n } = useTranslation();
   const me = useMe();
   const logout = useLogout();
   const [theme, setTheme] = useTheme();
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const location = useLocation();
+  const here = location.pathname + location.search;
+  const person = me.data && !me.data.anonymous ? me.data : undefined;
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (event: MouseEvent) => {
+      if (box.current && !box.current.contains(event.target as Node)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('mousedown', away);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [open]);
+
+  return (
+    <div className={css.account} ref={box}>
+      {open && (
+        <div className={css.pop} id="account-menu">
+          {person && (
+            <div className={css.popHead}>
+              <strong>{person.login}</strong>
+              <span>
+                {person.role && t(`user.role.${person.role}`)}
+                {person.org && person.org !== '-' ? `, ${person.org}` : ''}
+              </span>
+            </div>
+          )}
+          <div className={css.popRow}>
+            <span className={css.popLabel}>
+              <Icon name="globe" size={16} />
+              {t('header.language')}
+            </span>
+            <div className={css.segmented} role="group" aria-label={t('header.language')}>
+              {LANGUAGES.map((lang) => (
+                <button
+                  key={lang}
+                  type="button"
+                  lang={lang}
+                  aria-pressed={i18n.language === lang}
+                  onClick={() => void i18n.changeLanguage(lang)}
+                >
+                  {LANGUAGE_NAMES[lang]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <button type="button" className={css.popItem} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+            <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={16} />
+            {theme === 'dark' ? t('header.toLight') : t('header.toDark')}
+          </button>
+          {person && (
+            <button
+              type="button"
+              className={css.popItem}
+              disabled={logout.isPending}
+              onClick={() => {
+                setOpen(false);
+                logout.mutate();
+              }}
+            >
+              <Icon name="out" size={16} />
+              {t('user.logout')}
+            </button>
+          )}
+        </div>
+      )}
+      {person ? (
+        <button
+          type="button"
+          className={css.me}
+          aria-expanded={open}
+          aria-controls="account-menu"
+          aria-label={t('user.menu', { login: person.login })}
+          onClick={() => setOpen((was) => !was)}
+        >
+          <span className={css.avatar} aria-hidden="true">
+            {initials(person.login ?? '?')}
+          </span>
+          <span className={css.meText}>
+            <strong>{person.login}</strong>
+            <span>{person.role && t(`user.role.${person.role}`)}</span>
+          </span>
+          <Icon name="chevron" size={16} />
+        </button>
+      ) : (
+        <div className={css.guest}>
+          <Link className={css.login} to={`/login?next=${encodeURIComponent(here)}`}>
+            {t('user.login')}
+          </Link>
+          <button
+            type="button"
+            className={css.settings}
+            aria-expanded={open}
+            aria-controls="account-menu"
+            aria-label={t('user.settings')}
+            onClick={() => setOpen((was) => !was)}
+          >
+            <Icon name="globe" size={18} />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Shell({ pages }: { pages: Page[] }) {
+  const { t } = useTranslation();
+  const me = useMe();
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
   const here = location.pathname + location.search;
@@ -31,75 +154,59 @@ export function Shell({ pages }: { pages: Page[] }) {
 
   return (
     <div className={css.shell}>
-      <header className={css.header}>
-        <button
-          type="button"
-          className={css.menuButton}
-          aria-expanded={menuOpen}
-          aria-controls="main-nav"
-          onClick={() => setMenuOpen((open) => !open)}
-        >
-          {t('nav.toggle')}
-        </button>
-        <Link to="/" className={css.brand}>
+      <aside className={css.side} data-open={menuOpen || undefined}>
+        <Link to="/" className={css.brand} onClick={() => setMenuOpen(false)}>
           <Mark />
-          <span className={css.name}>{t('app.name')}</span>
-          <span className={css.tagline}>{t('app.tagline')}</span>
+          <span className={css.brandText}>
+            <span className={css.name}>{t('app.name')}</span>
+            <span className={css.tagline}>{t('app.tagline')}</span>
+          </span>
         </Link>
-        <div className={css.tools}>
-          <div className={css.languages} role="group" aria-label={t('header.language')}>
-            {LANGUAGES.map((lang) => (
-              <button
-                key={lang}
-                type="button"
-                lang={lang}
-                aria-pressed={i18n.language === lang}
-                onClick={() => void i18n.changeLanguage(lang)}
-              >
-                {LANGUAGE_NAMES[lang]}
-              </button>
-            ))}
-          </div>
-          <button type="button" className={css.tool} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-            {theme === 'dark' ? t('header.toLight') : t('header.toDark')}
-          </button>
-          {person ? (
-            <div className={css.user}>
-              <span className={css.who}>
-                {person.login}
-                {person.role && <span className={css.role}>{t(`user.role.${person.role}`)}</span>}
-              </span>
-              <button type="button" className={css.tool} disabled={logout.isPending} onClick={() => logout.mutate()}>
-                {t('user.logout')}
-              </button>
-            </div>
-          ) : (
-            <Link className={css.tool} to={`/login?next=${encodeURIComponent(here)}`}>
-              {t('user.login')}
-            </Link>
-          )}
-        </div>
-      </header>
-
-      {person?.pending_role && (
-        <p className={css.notice} role="status">
-          {t('secondFactor.notice', { role: t(`user.role.${person.pending_role}`) })}{' '}
-          <a href={secondFactorUrl(returnPath(here))}>{t('secondFactor.action')}</a>
-        </p>
-      )}
-
-      <div className={css.body}>
-        <nav id="main-nav" className={css.nav} aria-label={t('nav.label')} data-open={menuOpen || undefined}>
+        <nav id="main-nav" className={css.nav} aria-label={t('nav.label')}>
           <ul>
             {visible.map((page) => (
               <li key={page.path}>
-                <NavLink to={`/${page.path}`} end={page.path === ''} onClick={() => setMenuOpen(false)}>
+                <NavLink
+                  to={`/${page.path}`}
+                  end={page.path === ''}
+                  onClick={() => setMenuOpen(false)}
+                  className={({ isActive }) =>
+                    isActive || (page.path !== '' && location.pathname.startsWith(`/${page.path}/`)) ? css.active : undefined
+                  }
+                >
+                  <Icon name={page.icon ?? 'situation'} />
                   {t(page.label!)}
                 </NavLink>
               </li>
             ))}
           </ul>
         </nav>
+        <Account />
+      </aside>
+
+      <div className={css.main}>
+        <header className={css.bar}>
+          <button
+            type="button"
+            className={css.menuButton}
+            aria-expanded={menuOpen}
+            aria-controls="main-nav"
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <Icon name="menu" />
+            <span>{t('nav.toggle')}</span>
+          </button>
+          <Link to="/" className={css.barBrand}>
+            <Mark />
+            <span className={css.name}>{t('app.name')}</span>
+          </Link>
+        </header>
+        {person?.pending_role && (
+          <p className={css.notice} role="status">
+            {t('secondFactor.notice', { role: t(`user.role.${person.pending_role}`) })}{' '}
+            <a href={secondFactorUrl(returnPath(here))}>{t('secondFactor.action')}</a>
+          </p>
+        )}
         <main className={css.content}>
           <Outlet />
         </main>

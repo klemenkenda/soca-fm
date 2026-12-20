@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20, night: the application redesigned (code, D-060)
+
+- Light analytical look, Public Sans, one teal accent, a sidebar with the person's menu (language, theme, logout), fields coloured by family in the catalogue.
+- To deploy: pull on sentinel and build `web/` (`npm ci` fetches the new typeface); no restart.
+
 ## 2026-12-20: Plan 12, the road network (code only; nothing is deployed)
 
 On sentinel only reading (what road geometry the registry has: none). The cadastre's file was downloaded to a laptop and imported into a local database for the trial.

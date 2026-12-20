@@ -23,7 +23,9 @@
       "analyst": "analitik",
       "operator": "operater",
       "admin": "skrbnik"
-    }
+    },
+    "menu": "Meni za {{login}}",
+    "settings": "Jezik in tema"
   },
   "secondFactor": {
     "notice": "Vloga {{role}} zahteva drugi faktor. Dokler ne vpišete kode, delate kot analitik.",
@@ -109,7 +111,8 @@
     "download": "Prenesi Parquet",
     "downloadSize": "{{series}} časovnih vrst, {{values}} vrednosti",
     "toSource": "O viru {{source}}: licenca, spremenljivke, obdobje",
-    "sources": "Vsi viri"
+    "sources": "Vsi viri",
+    "legend": "Področja po barvah"
   },
   "source": {
     "title": "Vir",
@@ -246,7 +249,17 @@
     "seismic": "potresi",
     "aq": "kakovost zraka",
     "satellite": "sateliti",
-    "marine": "morje"
+    "marine": "morje",
+    "nwp": "vremenske napovedi",
+    "socio": "družba in statistika",
+    "mixed": "mešano",
+    "geo": "geopodatki",
+    "earth_observation": "opazovanje Zemlje",
+    "calendar": "koledar",
+    "environment": "okolje",
+    "mobility": "mobilnost",
+    "safety": "varnost",
+    "climate": "podnebje"
   },
   "ops": {
     "title": "Obratovanje",
@@ -402,5 +415,15 @@
       "command": "Ukaz",
       "name": "Program"
     }
+  },
+  "field": {
+    "water": "Voda",
+    "weather": "Vreme",
+    "air": "Zrak",
+    "energy": "Energija",
+    "mobility": "Promet in varnost",
+    "earth": "Opazovanje Zemlje",
+    "society": "Družba",
+    "other": "Drugo"
   }
 }

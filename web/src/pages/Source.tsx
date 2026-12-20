@@ -1,29 +1,22 @@
 // One source: whose it is, under what licence, and its series.
-import { useTranslation } from "react-i18next";
-import { Link, useParams } from "react-router";
+import { useTranslation } from 'react-i18next';
+import { Link, useParams } from 'react-router';
 
-import {
-  downloadUrl,
-  useCatalogue,
-  useMe,
-  useQuantities,
-  useSeriesList,
-  useSource,
-} from "../api/queries";
-import { Coverage } from "../components/catalogue/Coverage";
-import flow from "../components/catalogue/catalogue.module.css";
-import { SeriesTable } from "../components/SeriesTable";
-import { Answer } from "../components/states";
-import { formatCompact, formatDay, formatNumber, plainCode } from "../format";
-import css from "./page.module.css";
+import { downloadUrl, useCatalogue, useMe, useQuantities, useSeriesList, useSource } from '../api/queries';
+import { Coverage } from '../components/catalogue/Coverage';
+import { colourOf, familyOf } from '../components/catalogue/fields';
+import flow from '../components/catalogue/catalogue.module.css';
+import { SeriesTable } from '../components/SeriesTable';
+import { Answer } from '../components/states';
+import { formatCompact, formatDay, formatNumber, plainCode } from '../format';
+import css from './page.module.css';
 
-const web = (url: string | null | undefined) =>
-  url && /^https?:\/\//i.test(url) ? url : undefined;
+const web = (url: string | null | undefined) => (url && /^https?:\/\//i.test(url) ? url : undefined);
 
 export function Source() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const { name = "" } = useParams();
+  const { name = '' } = useParams();
   const source = useSource(name);
   const series = useSeriesList({ source: name });
   const catalogue = useCatalogue({ source: name });
@@ -33,62 +26,54 @@ export function Source() {
   return (
     <>
       <p className={css.crumbs}>
-        <Link to="/catalogue">{t("catalogue.title")}</Link>
+        <Link to="/catalogue">{t('catalogue.title')}</Link>
       </p>
       <Answer query={source}>
         {(data) => (
           <>
             <h1>{data.title}</h1>
             <dl className={css.facts}>
-              <dt>{t("source.publisher")}</dt>
-              <dd>{data.publisher ?? t("state.noData")}</dd>
-              <dt>{t("source.domain")}</dt>
+              <dt>{t('source.publisher')}</dt>
+              <dd>{data.publisher ?? t('state.noData')}</dd>
+              <dt>{t('source.domain')}</dt>
               <dd>
                 {t(`domain.${data.domain}`, {
                   defaultValue: plainCode(data.domain),
                 })}
               </dd>
-              <dt>{t("source.licence")}</dt>
+              <dt>{t('source.licence')}</dt>
               <dd>
-                {data.licence ?? t("source.noLicence")}
+                {data.licence ?? t('source.noLicence')}
                 {web(data.licence_url) && (
                   <>
-                    {" "}
-                    <a
-                      href={web(data.licence_url)}
-                      target="_blank"
-                      rel="noreferrer noopener"
-                    >
-                      {t("source.licenceText")}
+                    {' '}
+                    <a href={web(data.licence_url)} target="_blank" rel="noreferrer noopener">
+                      {t('source.licenceText')}
                     </a>
                   </>
                 )}
               </dd>
               {data.attribution && (
                 <>
-                  <dt>{t("source.attribution")}</dt>
+                  <dt>{t('source.attribution')}</dt>
                   <dd>{data.attribution}</dd>
                 </>
               )}
-              <dt>{t("source.access")}</dt>
+              <dt>{t('source.access')}</dt>
               <dd>{t(`access.${data.access_class}`)}</dd>
-              <dt>{t("source.coverage")}</dt>
+              <dt>{t('source.coverage')}</dt>
               <dd>
                 {data.first_ts && data.last_ts
                   ? `${formatDay(data.first_ts, lang)} – ${formatDay(data.last_ts, lang)}`
-                  : t("state.noData")}
+                  : t('state.noData')}
               </dd>
-              <dt>{t("source.series")}</dt>
+              <dt>{t('source.series')}</dt>
               <dd>{formatNumber(data.n_series, lang)}</dd>
               {web(data.landing_url) && (
                 <>
-                  <dt>{t("source.origin")}</dt>
+                  <dt>{t('source.origin')}</dt>
                   <dd>
-                    <a
-                      href={web(data.landing_url)}
-                      target="_blank"
-                      rel="noreferrer noopener"
-                    >
+                    <a href={web(data.landing_url)} target="_blank" rel="noreferrer noopener">
                       {data.landing_url}
                     </a>
                   </dd>
@@ -96,20 +81,20 @@ export function Source() {
               )}
             </dl>
             <section className={css.section}>
-              <h2>{t("source.variables")}</h2>
+              <h2>{t('source.variables')}</h2>
               <Answer query={catalogue} isEmpty={(c) => !c.variables?.length}>
                 {(c) => (
                   <div className={css.card}>
                     <Coverage
                       variables={c.variables ?? []}
+                      colour={colourOf(familyOf(data.domain))}
                       more={(c.n_variables ?? 0) - (c.variables?.length ?? 0)}
                       label={(v) =>
-                        v.variable !== "-"
+                        v.variable !== '-'
                           ? v.variable
-                          : v.quantity !== "-"
-                            ? (quantities.data?.get(v.quantity)?.name ??
-                              plainCode(v.quantity))
-                            : t("catalogue.noVariable")
+                          : v.quantity !== '-'
+                            ? (quantities.data?.get(v.quantity)?.name ?? plainCode(v.quantity))
+                            : t('catalogue.noVariable')
                       }
                     />
                   </div>
@@ -117,16 +102,12 @@ export function Source() {
               </Answer>
             </section>
             <div className={flow.actions}>
-              <h2>{t("source.itsSeries")}</h2>
+              <h2>{t('source.itsSeries')}</h2>
               {me.data?.may_download && data.n_series > 0 && (
-                <a
-                  className={flow.download}
-                  href={downloadUrl({ source: name })}
-                  download
-                >
-                  {t("catalogue.download")}{" "}
+                <a className={flow.download} href={downloadUrl({ source: name })} download>
+                  {t('catalogue.download')}{' '}
                   <small>
-                    {t("catalogue.downloadSize", {
+                    {t('catalogue.downloadSize', {
                       series: formatNumber(data.n_series, lang),
                       values: formatCompact(data.n_obs, lang),
                     })}

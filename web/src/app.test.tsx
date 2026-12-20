@@ -33,8 +33,10 @@ test('nobody sees the public page, with unit and time beside every number', asyn
   expect(lag.querySelector('time')).toHaveAttribute('datetime', READY.last_loaded);
   expect(await screen.findByText('12,340')).toBeInTheDocument(); // series of the two sources
   expect(screen.getByText('of 98,765')).toBeInTheDocument(); // and all there is
-  expect(screen.getByText('3,400,000')).toBeInTheDocument(); // measurements the caller sees
-  expect(screen.getByText('of 9,876,543,210')).toBeInTheDocument();
+  // measurements, in few characters, the exact numbers in the title (compact forms differ a little between ICU versions)
+  const values = screen.getByTitle('3,400,000 / 9,876,543,210');
+  expect(values).toHaveTextContent(/3\.4\s?m/i);
+  expect(values).toHaveTextContent(/of 9\.9\s?b/i);
   expect(screen.getByText(/open to everybody/)).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login?next=%2F');
 });
@@ -43,6 +45,7 @@ test('switching the language changes labels, number format and the language of t
   const calls = stubApi({ ...PUBLIC, 'GET /api/v1/auth/me': { body: ANONYMOUS } });
   await renderApp('/');
   await screen.findByText('12,340');
+  await userEvent.click(screen.getByRole('button', { name: 'Language and theme' })); // the language is in a menu
   await userEvent.click(screen.getByRole('button', { name: 'Slovensko' }));
   expect(await screen.findByText('12.340')).toBeInTheDocument();
   expect(screen.getByRole('heading', { level: 1, name: 'Stanje' })).toBeInTheDocument();
@@ -113,6 +116,7 @@ test('logging out sends the header the API asks for and forgets what was fetched
     '/api/v1/auth/second-factor?next=%2F',
   );
   const before = calls.length;
+  await userEvent.click(screen.getByRole('button', { name: /Menu of / }));
   await userEvent.click(screen.getByRole('button', { name: 'Log out' }));
   await waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true));
   expect(calls.find((c) => c.method === 'POST')!.headers.get('X-Requested-With')).toBe('soca');

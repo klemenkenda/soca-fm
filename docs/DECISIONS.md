@@ -944,3 +944,18 @@ They say three things. For rivers the stronger naive forecast is persistence, no
 - **The reference of the check** is the car route between Prešernov trg in Ljubljana and Glavni trg in Maribor on the OSRM demo server (OpenStreetMap), 125.7 km, asked once on 2026-12-20 and written into the code; the check does not ask it again.
 
 **Consequences.** On the file of 2026-12-19: 155,691 road axes (62,590 km), of them 135,333 public (39,997 km); the largest connected part holds 98.41 % of the public length (957 parts; most others are short pieces whose ends miss by under a metre: at 0.5 m it would be 99.1 %, but no tolerance is added); Ljubljana to Maribor is 124.7 km, 0.8 % under the reference; 7,290 bridges and 129 tunnels. Some names in the cadastre were read once in the wrong code page by a manager; the importer turns them back.
+
+## D-060: The application's look: light and analytical, one accent, fields by colour (2026-12-20)
+
+**Context.** The owner asked for the application to look like a professional, serious tool, with as little on screen as possible (the language switch, for one), more room, and colour in the catalogue. They chose a light analytical look over a dark control room.
+
+**Decision.**
+
+- **Light first.** A cool grey canvas, white surfaces with hairline borders and no glass or gradients, deep navy text. The dark theme stays as a choice, stepped from the same system. Without a stored choice the system's preference decides.
+- **One accent, the Soča's teal** (`#007c78`), for links, the current page, focus and primary actions only. Status colours are fixed and always carry a word beside them.
+- **Public Sans** (a typeface made for public-sector software) with tabular figures, in place of Inter. Sentence case throughout.
+- **The frame:** a sidebar with the mark, icon and name per page, and the person at its foot. Language, theme and logging out are in the person's menu (for nobody: beside "Log in"). Without a stored choice, the language follows the browser: English for English browsers, else Slovenian. The header bar is gone except on narrow screens.
+- **Fields by colour:** the catalogue's fields fall into seven families (water, weather, air, energy, mobility and safety, earth observation, society), each with a fixed slot of the validated categorical palette (dataviz reference). The graph's nodes and bands, the sources table and a source's coverage chart wear them. A legend names them, and every coloured mark also says its name, so colour is never the only cue.
+- **Room:** larger margins and gaps, taller table rows and controls; the tokens keep their names so every page follows.
+
+**Consequences.** The palette lives in `web/src/tokens.css`; a page that needs a colour takes a token, never a literal. A new domain belongs in a family in `components/catalogue/fields.ts`; otherwise it shows as "other".
