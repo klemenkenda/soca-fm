@@ -67,7 +67,6 @@ PROFILES: dict[str, dict[str, list[str]]] = {
         ],
         "nasa": [
             "nasa_power --points towns,regions",
-            "modis_ornl --points towns,regions",
         ],
         "published": [
             "published --datasets core",
