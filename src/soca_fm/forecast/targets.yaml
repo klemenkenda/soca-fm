@@ -77,7 +77,9 @@ groups:
     select:
       - source: arso_live
         quantity: [discharge, water_level]
-    history: [arso_hydro]
+    # arso_hydro: the hourly pages of the last 30 days. atena: the same pages crawled by IJS every
+    # half hour from 2020-05-23 to 2020-09-16 (D-026), the only other hourly record of the gauges
+    history: [arso_hydro, atena]
 
   air:
     title: Air quality at ARSO stations (PM10, PM2.5, NO2, O3)
@@ -172,6 +174,26 @@ groups:
         quantity: [groundwater_level]
         statistic: mean
         period: 1D
+
+  groundwater_hourly:
+    title: Groundwater level below the surface, hourly pages of ARSO (last 30 days, and summer 2020)
+    # Off: no feed brings these values as they are measured. They come with each run of
+    # `arso_hydro --mode recent`, which reads the pages of the last 30 days.
+    enabled: false
+    step: 1h
+    horizon: 168
+    context: 672
+    min_context: 336
+    max_stale: 24
+    season: 24
+    every: 6h
+    offset: 20min
+    models: [persistence, seasonal_naive]
+    select:
+      - source: arso_hydro
+        quantity: [groundwater_level_rel_surface]
+        period: 1h
+    history: [atena]
 
   traffic:
     title: Traffic flow at road counters
