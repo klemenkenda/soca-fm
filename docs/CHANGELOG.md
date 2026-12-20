@@ -4,6 +4,19 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Deployment of `e3f0980` on sentinel (15:53 to 15:56); plan 03 finished
+
+From `98c8cb5`. It brings the code of plans 05, 06, 07, 08, 09 and 17 part 1 to sentinel. atena stays on `98c8cb5`.
+
+- The new jobs `registry`, `loader`, `loader_reconcile` and `lake` were paused before the update, then `store.admin bootstrap` and `alembic upgrade head` (revisions 0008 and 0009) were run.
+- The old supervisor stopped with an error once, because it watched `ingest/bulk.py`, which the update deletes. It was started again within seconds; the downloads kept running.
+- `registry` was resumed and filled the live database: 170,431 series in 26.5 s. Then `loader` was resumed, the dashboard restarted and `lake` resumed for its first build.
+- **`loader_reconcile` is still paused**: it would load the whole history of every source with one loaded file (DEPLOYMENT.md §3.8).
+- `nap`, `traffic_nap` and `arso_live` were not restarted: they run the code from before and write no notices for the loader yet. `plants_live` and the other timed jobs use the new code from their next run.
+- The API is not started.
+- Checked from atena: the pages answer 200, the job log 403. All jobs ok.
+- Plan 03: the check of `series_store.log` is ticked after 18 hours instead of 24, by the owner's decision. The daily rebuild of `arso_meteo`, due after 20:43, had not run by then.
+
 ## 2026-12-20: Plan 17, the /auth endpoints (code only; nothing is deployed)
 
 Nothing was done on sentinel or atena.

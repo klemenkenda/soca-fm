@@ -22,7 +22,7 @@
 
 **Deployment, one poller at a time** (owner; nothing below was done):
 
-1. Not before the 24-hour check of plan 03 is ticked.
+1. Not before the check of the series store log in plan 03 is ticked (18 hours; ticked 2026-12-20).
 2. Merge one pull request, pull on sentinel, `jobs restart <name>` right after a poll of that job. Never two pollers in one step. Do not pull on atena.
 3. After 48 hours compare the day tables of both machines (same series, same instants, values equal within the duplicate rule); put the result in the pull request. Then pull on atena and go on to the next.
 4. `plants_live` and `traffic_nap` change what `pull_backup` reads from atena (staged polls instead of whole tables). The new `pull_backup` reads both forms, so sentinel first is safe.
