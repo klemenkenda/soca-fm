@@ -1,6 +1,6 @@
 """One module per group of endpoints; ``ALL`` is what the application mounts under ``/api/v1``."""
 
-from . import data, entities, events, health, latest, quantities, series, sources
+from . import auth, data, entities, events, health, latest, quantities, series, sources
 
 ALL = [
     health.router,
@@ -11,4 +11,5 @@ ALL = [
     data.router,
     latest.router,
     events.router,
+    auth.router,
 ]
