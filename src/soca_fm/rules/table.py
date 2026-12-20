@@ -4,7 +4,8 @@ One row per rule:
 
   code            stable name; alerts point to it, so a code is never reused for another meaning
   class           system | data | hazard
-  kind            threshold | range | flatline | stale
+  kind            threshold | range | flatline | stale | scheduler (a problem the scheduler found:
+                  the engine copies it from the scheduler's state file; max_age = how old that file may be)
   level           info | warning | alarm. A threshold of level ``info`` is a line in a chart: it
                   opens no alert
   quantity        codes of ``quantities.csv`` ("|" separates alternatives), or * for every quantity
@@ -51,7 +52,7 @@ COLUMNS = (
     "note",
 )  # fmt: skip
 CLASSES = ("system", "data", "hazard")
-KINDS = ("threshold", "range", "flatline", "stale")
+KINDS = ("threshold", "range", "flatline", "stale", "scheduler")
 LEVELS = {"info": 1, "warning": 2, "alarm": 3}
 PERIODS = {"": None, "1h": dt.timedelta(hours=1), "8h": dt.timedelta(hours=8), "1d": dt.timedelta(days=1)}
 DEFAULT_HYSTERESIS = "5%"
@@ -169,6 +170,9 @@ def _rule(r: dict[str, str]) -> Rule:
         need(max_age is not None and persist >= 1, "max_age and persist are needed")
         need(bool(r["basis_url"]), "a hazard rule names where its number is published (basis_url)")
         need("*" not in r["quantity"], "a threshold names its quantities")
+    elif kind == "scheduler":
+        need(r["class"] == "system", "scheduler is a system rule")
+        need(max_age is not None and r["level"] != "info", "max_age is needed, and a level that alerts")
     else:
         need(r["class"] == "data", f"{kind} is a data rule")
         need(max_age is not None, "max_age is needed")

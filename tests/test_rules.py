@@ -69,7 +69,7 @@ def test_the_table_reads_and_names_what_exists():
         assert r.max_age is not None and r.label_en and r.label_sl and r.basis
         if r.cls == "hazard":
             assert r.basis_url.startswith("http") and r.official_only, r.code
-    assert {r.kind for r in RULES} == {"threshold", "range", "flatline", "stale"}
+    assert {r.kind for r in RULES} == {"threshold", "range", "flatline", "stale", "scheduler"}
     # the words that went away with the old table
     text = table.TABLE.read_text(encoding="utf-8")
     assert "critical" not in text and "alert_sources" not in text and ",limit," not in text
@@ -827,3 +827,52 @@ def test_worth_a_look_spares_the_transaction(store):
     assert not alerts.worth_a_look(None, s, NOW)
     s.add(NOW, 300.0, True, False)
     assert alerts.worth_a_look(None, s, NOW)
+
+
+def test_what_the_scheduler_found_stands_as_system_alerts(store, tmp_path, monkeypatch):
+    import time
+
+    from soca_fm.jobs import common as scheduler
+
+    state = tmp_path / "state.json"
+    monkeypatch.setattr(scheduler, "STATE", state)
+
+    def says(problems, age_s=0.0):
+        doc = {"at": time.time() - age_s, "host": "here", "alerts": {"open": problems}}
+        state.write_text(json.dumps(doc), encoding="utf-8")
+
+    assert store.run(0).n["scheduler_silent"] == 1 and store.alerts() == []  # no state file: nothing said
+    seen = (T0 - 20 * MIN).timestamp()
+    feed = {"level": "critical", "job": "arso_live", "title": "arso_live: no new data in 1 of 3 feeds", "since": seen}
+    lag = {
+        "level": "warning",
+        "job": "loader",
+        "title": "The loader is 20 min behind",
+        "text": "7 notices",
+        "since": seen,
+    }
+    says({"stale:arso_live": {**feed, "text": "air: nothing for 25 min."}, "loader_lag": lag})
+    store.run(0)
+    got = {a["subject"]: a for a in store.alerts()}
+    assert set(got) == {"scheduler:stale:arso_live", "scheduler:loader_lag"}
+    a = got["scheduler:stale:arso_live"]
+    assert (a["rule"], a["class"], a["level"], a["state"]) == ("scheduler_alarm", "system", "alarm", "open")
+    assert a["opened_at"] == T0 - 20 * MIN and a["title"] == feed["title"] and a["evidence"]["job"] == "arso_live"
+    assert got["scheduler:loader_lag"]["rule"] == "scheduler_warning"
+    assert {k for k, _ in store.told()} == {"alert_opened"} and len(store.told()) == 2
+    says({"stale:arso_live": {**feed, "text": "air: nothing for 55 min."}, "loader_lag": lag})
+    store.run(30)  # still there: nothing new, nobody told again
+    assert len(store.alerts()) == 2 and len(store.told()) == 2
+    says({"loader_lag": lag}, age_s=3600)  # the scheduler itself has stopped: its old file ends nothing
+    assert store.run(40).n["scheduler_silent"] == 1 and len(store.alerts("a.state = 'open'")) == 2
+    says({"loader_lag": {**lag, "level": "critical"}})  # one solved, the other grew
+    store.run(60)
+    by = {(a["rule"], a["state"]): a for a in store.alerts()}
+    assert set(by) == {
+        ("scheduler_alarm", "closed"),
+        ("scheduler_warning", "closed"),
+        ("scheduler_alarm", "open"),
+    }
+    assert by[("scheduler_alarm", "closed")]["closed_at"] == T0 + 60 * MIN
+    assert by[("scheduler_alarm", "closed")]["evidence"]["closed_reason"] == "solved"
+    assert by[("scheduler_alarm", "open")]["subject"] == "scheduler:loader_lag"

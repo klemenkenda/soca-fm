@@ -358,3 +358,26 @@ def test_database_check(jobdir, monkeypatch):
     monkeypatch.undo()
     why = S.database_problem("postgresql://u:p@127.0.0.1:9/x", timeout=2)         # nothing listens there
     assert why and "127.0.0.1" not in why and "p@" not in why
+
+
+def test_notices_that_wait_too_long_are_a_problem(tmp_path, monkeypatch):
+    """Plan 11, step 4: the loader's lag is seen without the database, from the names of the waiting notices."""
+    import datetime as dt
+    monkeypatch.setattr(C, "DATA_DIR", tmp_path)
+    assert S.loader_lag(1000.0) == (0, 0.0)                                       # no outbox: no loader here
+    box = tmp_path / "outbox"
+    (box / "done").mkdir(parents=True)
+    t = dt.datetime(2026, 12, 20, 12, 0, tzinfo=dt.timezone.utc)
+    for minutes in (40, 3):
+        (box / f"{t - dt.timedelta(minutes=minutes):%Y%m%dT%H%M%S%f}-host-1-1.json").write_text("{}")
+    (box / "20261220T100000000000-host-1-2.json.part").write_text("{}")           # being written: not waiting
+    assert S.loader_lag(t.timestamp()) == (2, 40 * 60.0)
+    sup = S.Supervisor("sentinel")
+    monkeypatch.setattr(S, "loader_lag", lambda now: (2, 40 * 60.0))
+    p = sup.check_loader(1000.0)["loader_lag"]
+    assert p["level"] == "warning" and p["title"] == "The loader is 40 min behind" and p["job"] == "loader"
+    monkeypatch.setattr(S, "loader_lag", lambda now: (9, 61 * 60.0))
+    assert "loader_lag" in sup.check_loader(1030.0) and sup.check_loader(1030.0)["loader_lag"]["level"] == "warning"   # asked once a minute
+    assert sup.check_loader(1100.0)["loader_lag"]["level"] == "critical"
+    monkeypatch.setattr(S, "loader_lag", lambda now: (1, 60.0))
+    assert sup.check_loader(1200.0) == {}
