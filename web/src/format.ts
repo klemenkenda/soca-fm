@@ -104,3 +104,10 @@ export function withGaps(
   });
   return { ts: outTs, columns: out };
 }
+
+/** Bytes as a disk or a memory is sold: GB up to a thousand, then TB. */
+export function formatBytes(bytes: number, lang: string): string {
+  if (bytes >= 1e12) return `${formatNumber(bytes / 1e12, lang, bytes >= 1e13 ? 1 : 2)} TB`;
+  if (bytes >= 1e9) return `${formatNumber(bytes / 1e9, lang, bytes >= 1e11 ? 0 : 1)} GB`;
+  return `${formatNumber(bytes / 1e6, lang, 0)} MB`;
+}

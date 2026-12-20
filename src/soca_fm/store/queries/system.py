@@ -44,6 +44,17 @@ def loader_state(conn: psycopg.Connection[Any] | None = None) -> dict[str, Any]:
         return cur.execute(query).fetchone() or {"last_loaded": None, "lag_s": None}
 
 
+def database_facts(conn: psycopg.Connection[Any] | None = None) -> dict[str, Any]:
+    """The database server for the operators' page: version, size, connections, since when it runs."""
+    query = """
+        SELECT current_setting('server_version') AS version, pg_database_size(current_database()) AS size_bytes,
+               (SELECT count(*) FROM pg_stat_activity WHERE datname = current_database())::int AS connections,
+               current_setting('max_connections')::int AS max_connections, pg_postmaster_start_time() AS started
+    """
+    with db.use(conn) as c, c.cursor(row_factory=dict_row) as cur:
+        return cur.execute(query).fetchone() or {}
+
+
 def source_credits(conn: psycopg.Connection[Any] | None = None) -> dict[int, dict[str, Any]]:
     """{source_id: who to credit}, for the attribution that goes with every answer. Not a listing of
     sources: an answer credits only the sources of rows its caller was already allowed to read."""

@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20, late evening: operations pages for both machines (code, D-054)
+
+- `jobs/machine.py`, `jobs/peer_status.py` (a new job on sentinel, every 5 minutes), `GET /api/v1/ops/machines`, and the operations pages Machines, Live services, Processes, Jobs and logs, Loader.
+- `psutil` added to the dependencies and to `scripts/atena/setup.sh`. sentinel's environment already has it; atena's does not.
+- To deploy: pull on sentinel (the supervisor reloads itself and starts `peer_status`), `jobs restart api`, build `web/`. On atena: pull, `bash scripts/atena/setup.sh`, then let cron start a new supervisor.
+
 ## 2026-12-20: Plan 08 closed; the supervisor's sign of life in `/ready` (code and documentation)
 
 - `/api/v1/ready` has `supervisor_age_s`, also when the database is down. atena's watchdog (`jobs/supervisor.py`, `sentinel_age`) reads it there and falls back to the old `/api/jobs`.
