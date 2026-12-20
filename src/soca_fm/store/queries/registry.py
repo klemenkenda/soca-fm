@@ -42,9 +42,10 @@ def sources(conn: Conn, access: Access, *, name: str | None = None) -> list[Row]
     query = f"""
         SELECT so.source_id, so.name, so.title, so.domain, so.publisher, so.landing_url, so.licence,
                so.licence_url, so.attribution, so.access_class,
-               coalesce(n.n_series, 0) AS n_series, n.first_ts, n.last_ts
+               coalesce(n.n_series, 0) AS n_series, coalesce(n.n_obs, 0) AS n_obs, n.first_ts, n.last_ts
         FROM source so
-        LEFT JOIN (SELECT s.source_id, count(*) AS n_series, min(s.first_ts) AS first_ts, max(s.last_ts) AS last_ts
+        LEFT JOIN (SELECT s.source_id, count(*) AS n_series,
+                          sum(coalesce(s.n_obs, 0))::bigint AS n_obs, min(s.first_ts) AS first_ts, max(s.last_ts) AS last_ts
                    FROM series s WHERE {access.clause("s.access_class", "s.source_id")}
                    GROUP BY s.source_id) n ON n.source_id = so.source_id
         WHERE ({access.clause("so.access_class", "so.source_id")} OR n.n_series > 0)
@@ -55,9 +56,14 @@ def sources(conn: Conn, access: Access, *, name: str | None = None) -> list[Row]
 
 
 def totals(conn: Conn) -> Row:
-    """How many sources and series the registry holds in all, whatever their class. Two numbers
-    and nothing that names a source: anybody may know how much there is beyond what they see."""
-    return _rows(conn, "SELECT (SELECT count(*) FROM source) AS sources, (SELECT count(*) FROM series) AS series")[0]
+    """How many sources, series and values the store holds in all, whatever their class. Three numbers
+    and nothing that names a source: anybody may know how much there is beyond what they see. The
+    values are the series' counts the loader and the lake keep (``n_obs``), not a count of rows."""
+    return _rows(
+        conn,
+        "SELECT (SELECT count(*) FROM source) AS sources, count(*) AS series, "
+        "coalesce(sum(n_obs), 0)::bigint AS observations FROM series",
+    )[0]
 
 
 def quantities(conn: Conn) -> list[Row]:

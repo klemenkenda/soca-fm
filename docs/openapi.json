@@ -4064,6 +4064,12 @@
             ],
             "title": "Licence Url"
           },
+          "n_obs": {
+            "default": 0,
+            "description": "Values in those series.",
+            "title": "N Obs",
+            "type": "integer"
+          },
           "n_series": {
             "description": "Series of this source that the caller may see.",
             "title": "N Series",
@@ -4197,6 +4203,12 @@
               }
             ],
             "title": "Licence Url"
+          },
+          "n_obs": {
+            "default": 0,
+            "description": "Values in those series.",
+            "title": "N Obs",
+            "type": "integer"
           },
           "n_series": {
             "description": "Series of this source that the caller may see.",
@@ -4425,6 +4437,14 @@
       "Totals": {
         "additionalProperties": false,
         "properties": {
+          "observations": {
+            "description": "Values in all those series.",
+            "examples": [
+              1250000000
+            ],
+            "title": "Observations",
+            "type": "integer"
+          },
           "series": {
             "description": "Series in the registry, of every class.",
             "examples": [
@@ -4444,7 +4464,8 @@
         },
         "required": [
           "sources",
-          "series"
+          "series",
+          "observations"
         ],
         "title": "Totals",
         "type": "object"

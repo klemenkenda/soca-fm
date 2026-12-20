@@ -345,6 +345,7 @@ def test_sources_with_their_visible_series(client):
     assert arso["n_series"] == 12 and arso["licence"] == "CC BY 4.0"
     # all there is, also beyond what this caller sees: numbers only
     assert body["total"]["sources"] >= 2 and body["total"]["series"] >= sum(s["n_series"] for s in body["items"])
+    assert body["total"]["observations"] >= sum(s["n_obs"] for s in body["items"]) >= 0
     assert arso["first_ts"] == DAY1 and arso["last_ts"] == "2026-01-02T23:59:00Z"
     one = ok(client.get(f"{V1}/sources/eea_aq"), models.SourceDetail)
     assert one["attribution"] == "European Environment Agency"
