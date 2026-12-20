@@ -9,10 +9,15 @@ Times are local (CET) unless marked UTC.
 On sentinel only reading (which codes the registry and the 112 events carry). The register was downloaded to the development machine and tried in a throw-away schema.
 
 - `ingest/gurs_rpe.py`: municipalities, administrative units, statistical regions and settlements from the open WFS of GURS (CC BY 4.0), one file per layer under `raw/gurs_rpe/files/`.
-- `src/soca_fm/infra/`: `python -m soca_fm.infra units` writes them as entities with outline, official codes and parents; known municipalities and administrative units get their outline and no second entity. D-046.
+- `src/soca_fm/infra/`: `python -m soca_fm.infra units` writes them as entities with outline, official codes and parents; known municipalities and administrative units get their outline and no second entity. D-047.
 - `registry/entity_types.csv`: the types of plan 12, part A. The registry's sync keeps `attrs.register`.
 - Events: an importer may name the entity by one of its codes (`entity_key`); 112 interventions name their municipality.
 - To deploy: DEPLOYMENT.md §3.13.
+## 2026-12-20: Plan 08 without the move of the old pages (documentation only)
+
+- The old pages are not moved onto `/api/v1`; the old site is retired with plan 15 (D-046). Plan 08 loses steps 11 to 13 and one acceptance check; Caddy stays.
+- Plan 08 records the first latency run on sentinel with the loaded data: every budget held.
+
 ## 2026-12-20: atena on the current code (20:04 to 20:20)
 
 - Before: the pollers of sentinel (new code since 17:00) were compared with atena (old code) over three hours; they agree (`plan/09-connector-contract.md`, "Compared with atena").

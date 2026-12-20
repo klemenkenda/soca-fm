@@ -351,7 +351,7 @@ Accidents, interventions, earthquakes, lightning, road events and grid outages a
 
 ### 3.13 Registers (plan 12)
 
-Outlines and official codes of municipalities, administrative units and settlements, from the GURS register of spatial units (D-046). **Not deployed yet.**
+Outlines and official codes of municipalities, administrative units and settlements, from the GURS register of spatial units (D-047). **Not deployed yet.**
 
 | To | Run |
 |---|---|

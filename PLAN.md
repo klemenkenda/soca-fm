@@ -254,7 +254,7 @@ The reasoning is in [plan/00 §6](plan/00-conventions-and-hints.md): Fable for d
 | 03 Quick wins | 🟢 | Opus | – | Concurrent code in a live public server |
 | 04 Database | 🟢 | Sonnet (migrations, access layer); Opus (installation, backup rehearsal) | Fable or Opus: one schema review before first use | DDL is given; the schema is costly to change later |
 | 05 Registry | 🟢 | Opus | Fable: entity-matching rules before the first full run | Judgement on messy metadata |
-| 06 Loader and backfill | 🟠 | Opus | – | Exactly-once loading of 400 M rows beside live collection |
+| 06 Loader and backfill | 🟢 | Opus | – | Exactly-once loading of 400 M rows beside live collection |
 | 07 Lake | 🟢 | Sonnet | Opus if the read function leaks backend details | Well specified |
 | 08 API | ⚪ | Sonnet | Opus for caching and for moving the old pages over | Regular endpoints; the switch is the risky part |
 | 09 Connector contract | 🟠 | Opus (framework, live pollers); Sonnet (other connectors, one by one); Haiku (argument aliases) | – | A naming mistake re-downloads an archive; a poller mistake loses data |
