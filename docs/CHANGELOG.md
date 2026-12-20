@@ -9,6 +9,7 @@ Times are local (CET) unless marked UTC.
 - PR #70 deployed: sentinel pulled, `jobs restart api`, `web/` built; `peer_status` runs. atena pulled, `scripts/atena/setup.sh` installed `psutil` into `.venv312`, its supervisor was stopped and started again with `scripts/atena/start.sh` (its jobs ran on). Both machines write `data/jobs/machine.json`.
 - Backfill on sentinel (one detached run, 21:45 to 22:59, log `data\logs\backfill_rest.log`): sunseed 37.5 M rows, eles 0.48 M, gie 0.25 M, jao 1.96 M, energy_charts 3.48 M, nib_buoy 15.5 M, eea_aq 11.8 M, entsoe 12.3 M, ecmwf_opendata 33.6 M; 3,317 files, none failed. Earlier the same evening calendar, atena and elektro_ljubljana (3.2 M rows). `police_accidents`, `arso_potresi` and the open_meteo forecasts were left out on purpose.
 - The first page counts the measurements next to sources and series: what the caller sees, of all (`n_obs` of the series, `total.observations` of `GET /api/v1/sources`). To deploy: pull, `jobs restart api`, build `web/`.
+
 ## 2026-12-20: Plan 12, the river network on sentinel (22:58 to 23:05)
 
 With the owner's go, in the live checkout:
