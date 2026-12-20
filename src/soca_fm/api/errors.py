@@ -8,10 +8,10 @@ a plain 500.
 from __future__ import annotations
 
 import http
+import json
 import logging
 from typing import Any
 
-import orjson
 import psycopg
 import psycopg_pool
 from fastapi import FastAPI, Request
@@ -48,7 +48,8 @@ def response(request: Request, problem: Problem) -> Response:
         "instance": request.url.path,
         **problem.extra,
     }
-    return Response(orjson.dumps(body), problem.status, headers=problem.headers, media_type=MEDIA_TYPE)
+    text = json.dumps(body, separators=(",", ":"), default=str)  # ASCII: the path may hold anything
+    return Response(text.encode("ascii"), problem.status, headers=problem.headers, media_type=MEDIA_TYPE)
 
 
 def _field(error: dict[str, Any]) -> dict[str, str]:
