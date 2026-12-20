@@ -65,6 +65,12 @@ def alerts() -> dict:
     return out
 
 
+def age() -> float | None:
+    """Seconds since the supervisor last wrote its state; None: it never did. Its sign of life."""
+    s = C.read_json(C.STATE) or {}
+    return time.time() - s["at"] if s.get("at") else None
+
+
 def snapshot() -> dict:
     s = C.read_json(C.STATE) or {}
     age = time.time() - s["at"] if s else None

@@ -4,6 +4,18 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-20: Plan 08 closed; the supervisor's sign of life in `/ready` (code and documentation)
+
+- `/api/v1/ready` has `supervisor_age_s`, also when the database is down. atena's watchdog (`jobs/supervisor.py`, `sentinel_age`) reads it there and falls back to the old `/api/jobs`.
+- Plan 08 is done (D-053): Caddy is plan 18's, the CAP feed and the SensorThings facade are plan 11's.
+- To deploy: pull on sentinel and `jobs restart api`; pull on atena (its supervisor reloads itself). Either order.
+
+## 2026-12-20: Plan 08's acceptance checks measured on sentinel (documentation only)
+
+- Latency within every budget, also across a poll of `nap`; nobody sees an internal series. Numbers in `plan/08-api.md`; all five checks ticked.
+- The budget for `alerts?state=open` is now a check of plan 11, which builds that endpoint (D-052).
+- On sentinel only reading: HTTP requests to the API and two read-only questions to the database.
+
 ## 2026-12-20: Plan 09, the cases left by the second pass (code only; nothing restarted)
 
 - The owner decided the eight cases (`plan/09-connector-contract.md`, part D): five accepted as exceptions, two done here, one (`arso_meteo` retries) waits for its archive download.

@@ -662,7 +662,8 @@ export interface paths {
         /**
          * The database answers; how far behind the loader is
          * @description Readiness, for the scheduler's check of the web service: the database answers, the revision
-         *     of its schema, and when the loader last finished a file. The revision is null where the API's
+         *     of its schema, when the loader last finished a file, and how long ago the scheduler gave a sign
+         *     of life. The revision is null where the API's
          *     role may not read it; that does not make the service unready.
          */
         get: operations["ready_api_v1_ready_get"];
@@ -1859,6 +1860,11 @@ export interface components {
              * @example ok
              */
             status: string;
+            /**
+             * Supervisor Age S
+             * @description Seconds since the scheduler of this machine last gave a sign of life; null: never, or it cannot be told. Given also when the database does not answer.
+             */
+            supervisor_age_s?: number | null;
         };
         /** RelationTo */
         RelationTo: {

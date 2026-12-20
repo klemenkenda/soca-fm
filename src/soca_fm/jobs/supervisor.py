@@ -14,6 +14,7 @@ import socket
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -133,6 +134,28 @@ def problems(s: Service, j: dict, now: float, since: float) -> dict[str, dict]:
         out[f"crash:{s.name}"] = {"level": "critical", "job": s.name, "title": f"{s.name}: keeps crashing",
                                   "text": f"{len(recent)} restarts in the last hour.{err}"}
     return out
+
+
+def sentinel_age(site: str) -> float | None:
+    """Seconds since sentinel's supervisor gave a sign of life, as its web site says.
+
+    Asked of the API first (``/api/v1/ready``, which says it also with status 503, when only the
+    database is down), then of the old site's ``/api/jobs`` for a sentinel that does not say it
+    there yet. Raises when the site does not answer at all."""
+    try:
+        try:
+            with urllib.request.urlopen(site + "/api/v1/ready", timeout=30) as r:
+                body = json.loads(r.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            if e.code != 503:
+                raise
+            body = json.loads(e.read().decode("utf-8"))
+        if "supervisor_age_s" in body:
+            return body["supervisor_age_s"]
+    except (urllib.error.HTTPError, ValueError, AttributeError, TypeError):
+        pass                                    # no API there, or an older one: the old address
+    with urllib.request.urlopen(site + "/api/jobs", timeout=30) as r:
+        return json.loads(r.read().decode("utf-8")).get("age_s")
 
 
 class Supervisor:
@@ -440,8 +463,7 @@ class Supervisor:
             return
         why = None
         try:
-            with urllib.request.urlopen(SITE + "/api/jobs", timeout=30) as r:
-                age = json.loads(r.read().decode("utf-8")).get("age_s")     # its own clock: ours differs
+            age = sentinel_age(SITE)                                         # its own clock: ours differs
             if age is None or age > 600:
                 why = "The web site answers, but the job supervisor has stopped"
         except Exception as e:

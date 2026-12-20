@@ -144,7 +144,7 @@ One supervisor runs every live source, the unfinished one-off downloads and the 
   .venv\Scripts\python.exe -X utf8 -m soca_fm.dashboard.acme_cert --domain sentinel.ijs.si
   ```
 - HTTP only redirects to HTTPS, except for certificate challenges and requests from sentinel itself (the supervisor asks `http://127.0.0.1`). Browsers that have visited the site insist on HTTPS for a year, so the certificate must stay valid.
-- Besides the application the process answers `/api/v1` (passed on to the API, §3.12), `/tiles/` (the background map, kept in `data\dashboard\tiles`), and two small answers for the machines: `/api/jobs` (how old the supervisor's record is; atena's watchdog reads it) and `/api/alerts` (number of open problems and the worst level; the supervisor asks it of its own site). Any other address under `/api/` is 404.
+- Besides the application the process answers `/api/v1` (passed on to the API, §3.12), `/tiles/` (the background map, kept in `data\dashboard\tiles`), and two small answers for the machines: `/api/jobs` (how old the supervisor's record is; atena's watchdog reads it) and `/api/alerts` (number of open problems and the worst level; the supervisor asks it of its own site). Any other address under `/api/` is 404. Since D-053 atena asks `/api/v1/ready` first (`supervisor_age_s`, given also with status 503) and `/api/jobs` only when the API does not say it.
 - Operators' data (jobs, logs, loader) is behind the login, on the application's page Operations. The token of the old site (`SOCA_FM_OPS_TOKEN`, `SOCA_FM_OPS_NETWORKS`) is read by nothing any more; the two lines may be removed from `configs\secrets.env`.
 
 ### 3.6 Install from scratch

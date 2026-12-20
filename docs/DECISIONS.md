@@ -796,3 +796,27 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 **Not done here.** The `threshold_exceedance` event of step 8 and the area roll-up of step 9 wait for a source row of the engine and for `located_in` (plan 12). The old `thresholds.py` and `thresholds.csv` stay until the API serves the rules of a series (step 17); a test keeps the two tables equal until then.
 
 **Consequences.** One pass over everything takes 15 s on sentinel; a pass over what one load brought reads a few hundred series. The engine is not a service yet: the plan asks for a replay over history first (part D), and nobody reads the queue `notify` before part C.
+
+## D-052: Plan 08's checks are closed on brief runs; the alerts budget goes to plan 11 (2026-12-20)
+
+**Context.** Plan 08's latency check named five budgets; the fifth, `alerts?state=open` under 50 ms, is for an endpoint that plan 11 builds. The other checks asked for a run during a poll and for the access rules on sentinel.
+
+**Decision** (the owner's rule: what a plan cannot measure and a later plan can moves to the later plan).
+
+- The alerts budget is an acceptance check of plan 11. `scripts/api_latency.py` gets the fifth question there.
+- The four other budgets, the run across a poll and the access check were measured on sentinel on 2026-12-20 and are ticked with their numbers in plan 08. They are brief runs (three requests per question; six minutes across a poll), as the owner decided for all plans; a day of measuring is a candidate of plan 20.
+- Limits said beside the ticks, not hidden by them: the access check on sentinel was made as nobody, since no logged-in account without a grant exists there yet (the tests cover that case); `sunseed` has no values loaded; the API runs as one worker.
+
+*This decision was first merged as D-050 (pull request 61) and was lost from this file, with the ticks it explains, when a later change was merged over it; it is restored here under a free number.*
+
+## D-053: Plan 08 is closed; the edge goes to plan 18, interchange to plan 11, the watchdog reads `/ready` (2026-12-20)
+
+**Context.** With its five acceptance checks ticked (D-052), plan 08 still listed three things that were never checks: Caddy in front (step 10), the interchange formats (step F, "after phase 2, listed here for completeness"), and a home for the supervisor's sign of life that atena's watchdog read from the old site (D-035, D-046).
+
+**Decision.**
+
+- **Caddy is plan 18's.** Its step 5 (the Caddyfile) and step 26 (the edge) already describe it, on a machine that plan decides; plan 17 moved its own edge step there for the same reason. On sentinel the web server of the job `dashboard` stands in (D-040, D-050). Step 10 of plan 08 is struck with a pointer.
+- **Interchange is plan 11's**, in its part "Presentation and exchange": CAP 1.2 was already there, the SensorThings facade is listed beside it without a check of its own.
+- **`/ready` carries `supervisor_age_s`**: seconds since the scheduler of the machine wrote its state, null when it never did. It is public, like the `age_s` of the old `/api/jobs`, and says nothing else about the jobs. It is given also with status 503, since the watchdog must tell "the database is down" from "the supervisor is down". It is read from the supervisor's state file, not from the database.
+- **atena's watchdog asks `/api/v1/ready` first** and the old `/api/jobs` when the API does not answer, answers 404 or 502, or does not carry the field. So the order of deploying the two machines does not matter, and the old address may go when nothing asks it any more.
+- Plan 08 is done. New endpoints belong to the plans that need them.
