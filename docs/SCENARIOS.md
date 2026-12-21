@@ -1,13 +1,13 @@
 # Scenarios: what a result may claim, and how each type is checked
 
-*Draft of 2026-12-20 for [plan 14](../plan/14-scenarios.md): the design work the plan asks for before the worker and the types are built. **Not yet reviewed by the owner** (§10).*
+*Draft of 2026-12-20, §6 rewritten on 2026-12-21 when type 1 was built, for [plan 14](../plan/14-scenarios.md): the design work the plan asks for before the worker and the types are built. **Not yet reviewed by the owner** (§10).*
 
-Plan 14 depends on plans 12 and 13, which are not started. This document therefore fixes only what does not depend on data nobody has seen yet:
+When this was first written, plans 12 and 13 were not started, so it fixed only what did not depend on data nobody had seen:
 
 | Part | State | Waits for |
 |---|---|---|
 | §1–§5 What a result is, what it may claim, indicators, limits | **Fixed** by this document | – |
-| §6 Type 1, hazard footprint → exposure | Specification **provisional**; validation protocol fixed | What the flood maps contain (plan 12 part E), the building and population layers (B5, B6) |
+| §6 Type 1, hazard footprint → exposure | **Built** (`src/soca_fm/scenarios/exposure.py`, D-087), *experimental*; validation protocol fixed, not yet run | The flood extent of August 2023 and the damage assessment (§6.5) |
 | §7 Type 2, road closure → accessibility | Specification **provisional**; validation protocol fixed | The road graph and how complete it is (plan 12 step 5) |
 | §8 Type 3, asset outage → cascade | Rules are in [DEPENDENCY-MODEL.md](DEPENDENCY-MODEL.md); specification **not written** | The owner's review of that document |
 | §9 Type 4, changed weather → forecast difference | **Not written**; only what must be decided before its study | Forecasters and a back-test (plan 13) |
@@ -38,7 +38,8 @@ No result is stored, returned or printed without these. `scenario_run.summary` h
 | `assumptions` | The validated `scenario.spec`, and every default the type filled in |
 | `base_time` | Also the column; repeated so that an export is complete by itself |
 | `method` | `{type, version, code_commit}` |
-| `inputs` | What was read: for each hazard layer its id, source and date; for each register its `attrs.origin` date and row count; for the road graph its build date; for forecasts the run ids; for relations the count per confidence label |
+| `inputs` | What was read: the sources, to credit them; for each register the file it was imported from and its row count (`register_import`); for forecasts the run ids; for relations the count per confidence label |
+| `experimental` | True until the type's validation file is merged (§5) |
 | `limits` | List of `{code, en, sl}` (§4), as produced by the type for this spec |
 | `claim` | The kind of §1 for the run as a whole |
 | `headline` | Up to six indicator totals for the tile row, each with its unit, kind and, where it has one, range |
@@ -55,17 +56,18 @@ Other rules:
 
 ## 3. Indicators
 
-`scenarios/indicators.csv` will be the one list; this table is its first content and is replaced by a pointer once the file exists. A type may write only indicators listed for it.
+`src/soca_fm/scenarios/indicators.csv` is the one list of what is built; the rows below for types 2 to 4 are the plan for theirs. A type may write only indicators listed for it.
 
 | Code | Unit | Kind | Rows may be added up | Meaning | Types |
 |---|---|---|---|---|---|
-| `people_in_area` | persons | count | yes, rows are per municipality and disjoint | Residents (`pop_grid`, its year in `inputs`) in the union of the shapes concerned | 1, 3 |
+| `people_in_area` | persons | count | yes, rows are per municipality and disjoint | Residents, estimated per building (D-080), in the union of the shapes concerned | 1, 3 |
 | `people_65_plus_in_area` | persons | count | yes | The same, aged 65 and over | 1, 3 |
 | `people_behind_asset` | persons | count | **no** | Residents in the area tied to one asset. Overlaps with other assets | 3 |
-| `buildings_in_area` | buildings | count | yes | Buildings whose outline touches the shape, by use | 1 |
+| `buildings_in_area` | buildings | count | yes | Buildings whose point lies in the shape, by use | 1 |
 | `building_area_m2` | m² | count | yes | Floor area of those buildings (whole building) | 1 |
 | `assets_in_area` | assets | count | yes, per type | Point entities of the asked types inside the shape; each also as a row with `entity_id` | 1 |
-| `road_km_in_area` | km | count | yes, per class | Length of road edges inside the shape | 1 |
+| `road_km_in_area` | km | count | yes, per class | Length of categorised public roads inside the shape | 1 |
+| `footprint_km2` | km² | count | yes | Area of a drawn outline; its geometry is the row's | 1 |
 | `road_km_closed` | km | count | yes | Length of the edges removed | 2 |
 | `travel_time_min` | minutes | computed | **no** | Time from a settlement to its nearest open facility of a kind, base and scenario, in `attrs` | 2 |
 | `detour_min` | minutes | computed | **no** | Scenario time minus base time, per settlement and facility kind | 2 |
@@ -76,7 +78,7 @@ Other rules:
 | `peak_value` | the series' unit | statistical | **no** | Highest median in the horizon, base and scenario | 4 |
 | `time_to_threshold_h` | hours | statistical | **no** | Hours until the median first exceeds a stated threshold | 4 |
 | `p_exceed` | probability | statistical | **no** | Share of the forecast distribution above the threshold at its worst hour | 4 |
-| `cost_eur` | EUR | count | yes | Only where `unit_cost` has a row with a basis (plan 12 step 13). Kind `count` × a published rate; its limit names the rate | 1 |
+| `cost_eur` | EUR | count | yes | *Not built: there is no table `unit_cost`.* Only where `unit_cost` has a row with a basis (plan 12 step 13). Kind `count` × a published rate; its limit names the rate | 1 |
 
 Changes against the list in plan 14 step 3, and why:
 
@@ -89,7 +91,7 @@ Changes against the list in plan 14 step 3, and why:
 Three rules for figures about people:
 
 1. **Union first.** Overlapping shapes are merged before people are counted, then the merged shape is cut by municipality. A person is counted once per run.
-2. **Small numbers.** A count of residents below 10 for a shape drawn by the user is shown as "fewer than 10" and exported so. The stored value stays exact. (A small polygon over a 100 m grid can otherwise single out a household.)
+2. **Small numbers.** A count of residents below 10 for a shape drawn by the user is given as "fewer than 10" everywhere. The number itself is not stored: the row has no value and `attrs.below = 10`. (A small shape can otherwise single out a household.)
 3. **No false precision.** The interface rounds people to two significant figures; exports carry the stored value and the rule.
 
 Where a figure has a range (assumed supply areas), `value` is the figure as drawn and `attrs.low`, `attrs.high` the range. A tile shows the range.
@@ -125,41 +127,49 @@ For level B the comparison, its measures and what counts as failing are written 
 
 A type is shown as *experimental* until its level B file is merged.
 
-## 6. Type 1: hazard footprint → exposure (provisional)
+## 6. Type 1: hazard footprint → exposure
+
+Built on the layers of plan 12 as they turned out to be. What the draft supposed and found otherwise is in D-087.
 
 ### 6.1 Assumptions (`spec`)
 
 | Field | Content | Rule |
 |---|---|---|
-| `footprint` | one of: `{"zone": {hazard, scenario, min_level}}`, `{"polygon": GeoJSON}`, `{"buffer": {entity_id, metres}}` | Polygon: valid after `ST_MakeValid`, inside the country's bounding box, at most 2,000 km² (to hold the time limit; larger shapes use standard zones). Buffer: 10 to 50,000 m |
+| `footprint` | one of: `{"kind": "zone", "hazard": "flood", "scenario": "Q10" \| "Q100" \| "Q500"}`, `{"kind": "polygon", "polygon": GeoJSON Polygon}`, `{"kind": "buffer", "entity_id", "metres"}` | Polygon: at most 5,000 points, repaired by `ST_MakeValid`. Buffer: 10 to 25,000 m around a public entity. Both at most 2,000 km² |
 | `area` | municipality ids, or none for the whole country | – |
 | `asset_types` | entity types to list; default: every type with `critical = true` | – |
-| `with_cost` | default false | Ignored, with a limit, when `unit_cost` has no rows for the hazard |
 
-**S1.** Flood maps come with a return period (`scenario`) and possibly hazard classes (`level`). If they have depth classes, `min_level` selects by depth; if not, the field is not offered.
+The flood map has no classes of depth, so none can be chosen. Landslides and wildfire are kept as a grade per building and facility, not as areas (D-083, D-086); they are not offered here, `GET /exposure` answers for them.
 
 ### 6.2 Method
 
-1. The footprint is one shape: zones are merged, the union is cut by `area`.
-2. People: each population cell contributes its residents times the share of its area inside the shape.
-3. Buildings: a building counts when its outline touches the shape, with its whole floor area. Touching, not the centre, because a building with water at one wall is in. It makes nested zones consistent: everything in the 10-year extent is in the 100-year one.
-4. Roads: the length of each edge inside the shape, by class.
-5. Assets: point entities inside the shape. An entity with `geom_quality` other than `exact` that is inside, or within 100 m outside, is listed with `attrs.position = 'approximate'` and counted apart.
-6. Standard zones for whole municipalities are read from `exposure_static` and must equal the computed result for the same input (a test).
+The same counting as `exposure_static`, so that a zone gives the same numbers here and on the map (a test compares them).
+
+1. The footprint is one shape. Pieces that lie on each other count once.
+2. Buildings: a building counts when its **point** lies inside, with its whole floor area.
+3. People: the sum of the buildings' estimated residents (census cells of 1 km spread over residential area). Those of 65 and over: the building's residents times the share of that age in its cell. Where the census withholds the ages, they are missing from that number and a limit says how many.
+4. Roads: the length inside of categorised public roads, by class.
+5. Assets: entities of class `public` that touch the shape, each once, with the municipalities it lies in. One without an exact position that lies up to 100 m outside is listed with `inside = false` and value 0.
+6. Everything per municipality. Buildings without one, and assets without a position, are in `excluded`.
 
 ### 6.3 What it returns
 
-`people_in_area`, `people_65_plus_in_area`, `buildings_in_area`, `building_area_m2`, `road_km_in_area`, `assets_in_area`, optionally `cost_eur`; per municipality, with the geometry of the cut footprint and each asset.
+`people_in_area`, `people_65_plus_in_area`, `buildings_in_area` and `building_area_m2` (by `use`), `road_km_in_area` (by `class`), `assets_in_area` (a row per facility with its geometry), and for a drawn footprint `footprint_km2` with the outline. The zones themselves are not copied into the results: the map has them as a layer.
 
 ### 6.4 Limits
 
-| Code | When | English | Slovenian |
-|---|---|---|---|
-| `L-EXP-STATIC` | always | The result says what lies inside the outline. It does not say how deep, how fast or for how long, nor which of these things would be damaged | Rezultat pove, kaj leži znotraj obrisa. Ne pove globine, hitrosti ali trajanja, niti kaj od tega bi bilo poškodovano |
-| `L-EXP-MAP` | footprint from a zone | The outline is the official map *name* of *date* for *scenario*. A real event does not follow it exactly | Obris je uradna karta *name* z dne *date* za *scenario*. Dejanski dogodek mu ne sledi natančno |
-| `L-EXP-DRAWN` | footprint drawn or buffered | The outline was drawn by the user; it is not a hazard map | Obris je narisal uporabnik; ni karta nevarnosti |
-| `L-EXP-TOUCH` | any building indicator | A building counts when any part of it touches the outline, with its whole floor area | Stavba je šteta, če se obrisa dotika s katerim koli delom, s celotno površino |
-| `L-EXP-COST` | `cost_eur` present | Cost is floor area or length times a published rate (*basis*). It is an order of magnitude, not an assessment | Strošek je površina ali dolžina, pomnožena z objavljeno stopnjo (*basis*). Je red velikosti, ne ocena škode |
+The sentences are in the code (`scenarios/base.py`, `scenarios/exposure.py`), in both languages:
+
+| Code | When | Says |
+|---|---|---|
+| `L-EXP-STATIC` | always | What lies inside, not how deep, how fast, how long or what would be damaged |
+| `L-EXP-MAP` | zone | Which official map; a real event does not follow it exactly |
+| `L-EXP-UNMAPPED` | zone | The map does not cover the country; how many buildings and residents of the chosen area it says nothing about |
+| `L-EXP-DRAWN` | drawn or buffer | The outline is the user's, not a hazard map |
+| `L-POP-ESTIMATE` | always | Residents are an estimate from the census, by registered residence; not who is present. Takes the place of `L-POP-NIGHT` and `L-POP-GRID` |
+| `L-POP-AGE` | ages withheld | How many residents are missing from those of 65 and over |
+| `L-EXP-POINT` | always | A building counts by its point; one whose edge alone is inside is missed |
+| `L-EXP-ROADS` | always | Public roads only; a bridge above the area counts as inside |
 
 ### 6.5 Validation: the flood of August 2023
 

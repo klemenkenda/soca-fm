@@ -1358,3 +1358,19 @@ In a summer with storms Chronos-2 beats both naive forecasts at every lead time,
 - **EIC codes**: `events/eic.csv`, kept by hand from ENTSO-E's public lists, names 53 codes of Slovenia and what they are here. Šoštanj, TE-TOL, Brestanica and Avče were in no register: they are entities now, in their municipality but without a position, so no hazard counts them.
 
 **Consequences.** 61,913 buildings have forest of high or very high fire risk within 100 m, 25,938 of them very high. The degree is part of ten-year plans: it says how a forest is, not how dry it is today. Outages of foreign lines stay without an entity. Beričevo-Kleče, Podlog-Žerjavinec and Heviz-Cirkovce have a name only: the cadastre holds no line of that name.
+
+## D-087: Scenarios, first part: the framework and what lies inside a footprint (2026-12-21)
+
+**Context.** D-044 specified type 1 before the flood zones, buildings and residents of plan 12 existed. They exist now (D-067, D-075, D-080), and differ from what was supposed.
+
+**Decision.**
+
+- **Type 1 counts as `exposure_static` counts** (D-080): a building by its point, not its outline; residents as the estimate per building, not as shares of census cells. So a zone gives the same numbers in a scenario and on the map, which a test compares. What is new are drawn outlines, surroundings of an entity, roads, ages and the list of facilities.
+- **Floods only among the zones.** Landslides and wildfire are grades at buildings and facilities, not areas.
+- **A scenario is not changed after it was saved**, and not deleted through the API. Other assumptions are another scenario, so what a run says about its assumptions stays true. One run of a scenario at a time.
+- **A run is one transaction with one view of the database.** A failed run keeps its error, has no rows and is not tried again by itself. It is given up after ten minutes in one statement.
+- **Scenarios are `internal`, always, and need a login even to be told that they do not exist** (401). Saving and running need the scope `write:scenarios`, which a token may hold, and the right to see internal data. Only facilities of class `public` are counted.
+- **Fewer than ten residents in a drawn outline are not stored as a number.** The draft kept the number and hid it when shown.
+- **Buffers reach 25 km**, not 50: a circle of 50 km is larger than the 2,000 km2 allowed.
+
+**Consequences.** Job `scenarios` of the supervisor; no migration. The type is marked *experimental* in every answer until `docs/validation/flood-2023.md` exists.

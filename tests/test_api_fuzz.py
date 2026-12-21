@@ -33,7 +33,7 @@ ADMIN = Access(
     login="admin",
     role="admin",
     via="token",
-    scopes=frozenset({"read", "read:restricted", "ops"}),
+    scopes=frozenset({"read", "read:restricted", "write:scenarios", "ops"}),
     classes=frozenset({"public", "restricted", "internal"}),
     everything=True,
 )

@@ -74,12 +74,17 @@ People log in with Google or GitHub, by invitation only; there are no passwords 
 | `PUT /dashboards/{slug}`, `GET /dashboards/{slug}/versions` | An analyst who is logged in saves one (`version`: the one that was edited, 0 for a new one; 409 when another was saved since) and sees its last 20 versions. |
 | `GET /events/density` | Events of a `type` per cell of about 2 km for a `period` of `month`, `year`, `years3` or `all`, with `min_severity`. The period ends with the newest event where a source publishes months later. |
 | `GET /map/fields`, `GET /map/fields/{id}` | The quantities the map can draw over the whole country, and one of them as a packed grid: air temperature and PM10 from the stations the caller may see, climate averages from SLOCLIM (D-081). |
+| `GET /scenario-types` | What-if computations: each type with the schema of its assumptions and its indicators (D-087). Everything about scenarios needs a login, and the right to see internal data. |
+| `GET /scenarios`, `POST /scenarios`, `GET /scenarios/{id}` | Saved assumptions, the newest first; saving one needs the scope `write:scenarios`. A saved scenario is not changed. |
+| `POST /scenarios/{id}/runs`, `GET /scenario-runs/{id}` | Ask for a run (409 while one is under way), then ask for it until `status` is `done` or `failed`. A done run has a `summary`: assumptions, method, totals and `limits`, which are shown wherever a number is. |
+| `GET /scenario-runs/{id}/results` | The rows, per municipality and per facility: `indicator`, `format=csv` or `geojson`, both with the assumptions and limits. |
+| `GET /scenario-runs/compare` | The totals of two runs `a` and `b` of one type, and their differences. |
 | `GET /events/types` | The types of events, and what severity 0 to 4 means for each. |
 
 An event carries the access class of its source: 112 interventions, NAP road events, ARSO's own earthquake list and
 ENTSO-E outages need a grant; police accidents, EMSC earthquakes and lightning are public.
 
-Alerts, forecasts, scenarios, layers, tiles, dashboards and the operators' endpoints are added by the
+Alerts, forecasts, layers, tiles, dashboards and the operators' endpoints are added by the
 plans that build them (11 to 15).
 
 ## Values come as columns

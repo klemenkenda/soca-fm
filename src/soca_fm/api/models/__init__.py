@@ -27,7 +27,7 @@ from .auth import (
     UserCreated,
     UserList,
 )
-from .common import Credit, Health, Problem, Ready
+from .common import Credit, Health, Problem, Ready, inlined
 from .dashboards import (
     Dashboard,
     DashboardChange,
@@ -74,6 +74,28 @@ from .registry import (
     Source,
     SourceDetail,
     SourcePage,
+)
+from .scenarios import (
+    Scenario,
+    ScenarioComparison,
+    ScenarioDifference,
+    ScenarioExcluded,
+    ScenarioIndicator,
+    ScenarioItem,
+    ScenarioKind,
+    ScenarioKinds,
+    ScenarioLimit,
+    ScenarioListed,
+    ScenarioMethod,
+    ScenarioNew,
+    ScenarioPage,
+    ScenarioResultRow,
+    ScenarioResults,
+    ScenarioRun,
+    ScenarioRunItem,
+    ScenarioRunNew,
+    ScenarioSummary,
+    ScenarioTotal,
 )
 
 __all__ = [
@@ -142,6 +164,26 @@ __all__ = [
     "QuantityPage",
     "QueryData",
     "Ready",
+    "Scenario",
+    "ScenarioComparison",
+    "ScenarioDifference",
+    "ScenarioExcluded",
+    "ScenarioIndicator",
+    "ScenarioItem",
+    "ScenarioKind",
+    "ScenarioKinds",
+    "ScenarioLimit",
+    "ScenarioListed",
+    "ScenarioMethod",
+    "ScenarioNew",
+    "ScenarioPage",
+    "ScenarioResultRow",
+    "ScenarioResults",
+    "ScenarioRun",
+    "ScenarioRunItem",
+    "ScenarioRunNew",
+    "ScenarioSummary",
+    "ScenarioTotal",
     "Series",
     "SeriesData",
     "SeriesDetail",
@@ -160,4 +202,5 @@ __all__ = [
     "UserChange",
     "UserCreated",
     "UserList",
+    "inlined",
 ]

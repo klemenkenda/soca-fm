@@ -4,6 +4,10 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 14, scenarios: the framework and type 1 (code)
+
+- `src/soca_fm/scenarios/`, the job `scenarios`, `/api/v1/scenario-types`, `/scenarios`, `/scenario-runs` (D-087). No migration. To deploy: pull (the supervisor starts the new job by itself) and `jobs restart api`.
+
 ## 2026-12-21 06:27-06:32: Plan 12, wildfire and outages on their plants deployed on sentinel
 
 - Pulled 065bdc9 (PR #124), the Forest Service's layer, `infra wildfire`, `infra eic`, the outages read again, `infra exposure`, `jobs restart api`.
