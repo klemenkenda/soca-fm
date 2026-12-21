@@ -60,6 +60,9 @@ SYSTEM = [
     # forecasts (plan 13): asks the queue "forecast" for every group that is due, for the day's scores and thinning
     Service("forecast", "soca_fm.forecast worker", 1, kind="loop", title="Forecasts: runs, scores, retention",
             group="system", feeds={"heartbeat": 10}),
+    # what-if scenarios (plan 14): computes the runs somebody asked for; without any it only looks into the queue
+    Service("scenarios", "soca_fm.scenarios worker", 1, kind="loop", title="Scenarios: what-if runs",
+            group="system", feeds={"heartbeat": 10}),
     Service("lake", "soca_fm.store.lake build --if-needed", 360, title="Research corpora as sorted Parquet",
             group="system", timeout=720, late=2880),
     # the API (plan 08), on the loopback address; the web site passes /api/v1 on to it (SOCA_FM_API_UPSTREAM)
