@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import Any
+import tempfile
+from collections.abc import Callable
+from typing import IO, Any
 
 from .common import save_raw, source_dir
 
@@ -45,9 +47,12 @@ def prepared(sess: Any, source: str, url: str, layer: str) -> tuple[str, int | N
     return m.group(1), int(size) if size else None
 
 
-def fetch(sess: Any, source: str, url: str, layer: str) -> str | None:
+def fetch(
+    sess: Any, source: str, url: str, layer: str, keep: Callable[[IO[bytes]], bytes] = lambda f: f.read()
+) -> str | None:
     """Download the prepared file of one product unless it is on disk. Returns the file name
-    written, None when it was there already."""
+    written, None when it was there already. ``keep`` makes the bytes that are kept out of the downloaded
+    file, which itself lies in a temporary file only."""
     published, size = prepared(sess, source, url, layer)
     name = file_name(layer, published)
     if (source_dir(source) / "files" / name).exists():
@@ -55,11 +60,15 @@ def fetch(sess: Any, source: str, url: str, layer: str) -> str | None:
         return None
     r = sess.get(url + "file", params=FILTER, timeout=120)
     r.raise_for_status()
-    with sess.get(r.json()["url"], stream=True, timeout=900) as f:
-        f.raise_for_status()
-        data = b"".join(f.iter_content(1 << 20))  # about 100 MB: it fits in memory
-    if size is not None and size != len(data):
-        raise RuntimeError(f"[{source}] {layer}: {len(data)} bytes read, {size} announced")
+    with tempfile.TemporaryFile() as tmp:
+        with sess.get(r.json()["url"], stream=True, timeout=900) as f:
+            f.raise_for_status()
+            for block in f.iter_content(1 << 20):
+                tmp.write(block)
+        if size is not None and size != tmp.tell():
+            raise RuntimeError(f"[{source}] {layer}: {tmp.tell()} bytes read, {size} announced")
+        tmp.seek(0)
+        data = keep(tmp)
     save_raw(data, source, name)
     log.info("[%s] %s: %s, %.1f MB", source, layer, name, len(data) / 1e6)
     return name

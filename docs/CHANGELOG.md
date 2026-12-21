@@ -20,7 +20,16 @@ Times are local (CET) unless marked UTC.
 
 - Pulled `main` at #111, `registry sync`, `jobs restart api`, `jobs restart notify`, `web/` built.
 
-## 2026-12-21: Plan 12, power, gas, wastewater and airports (code only; nothing is deployed)
+## 2026-12-21: Plan 12, buildings and exposure (code only; nothing is deployed)
+
+- Connector `gurs_kn`, migration 0019 (`building`, `exposure_static`), `infra buildings`, `infra exposure`, `GET /api/v1/exposure` (D-080). To deploy: DEPLOYMENT.md §3.14.
+- Flood zones: 2,064 of 433,609 pieces touched themselves after the change to WGS 84, and a query that met one could fail. The importer now repairs them; migration 0019 repairs the stored ones (78 m2 of change in all).
+
+## 2026-12-21 04:45: Plan 12, power, gas, wastewater and airports deployed on sentinel
+
+- Pulled 33702a7 (PR #115); `ingest gurs_kgi --layers power,gas,sewage,airports`, `infra utilities`: 76 substations, 206 lines, 18 hydropower plants (10 of them known before), 186 gas stations (3 known), 470 gas pipelines, 324 wastewater plants, 6 airports; 220 `connects` relations. No migration, nothing restarted. The pull also brought the web application's alert icons (D-076); it was not rebuilt.
+
+## 2026-12-21: Plan 12, power, gas, wastewater and airports (code)
 
 - `infra/utilities.py`, `python -m soca_fm.infra utilities`; connector `gurs_kgi` also fetches `power`, `gas`, `sewage`, `airports` (D-077). To deploy: DEPLOYMENT.md §3.14.
 - `events link` commits after each piece of 50,000 events; before, all pieces were one transaction and held their rows for ten minutes.

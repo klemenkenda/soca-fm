@@ -12,7 +12,7 @@ flood_valid   valid      the areas where the map's results are valid (outside th
 
 A zone is a polygon of the shapefile: each hole goes to the outer ring around it, the result is made
 valid by its structure (``ST_MakeValid(…, 'method=structure')``: outer rings united, holes cut out), cut into pieces of at most 256 points (``ST_Subdivide``, in D96/TM) and written to
-``hazard_zone`` in WGS 84. Each layer replaces its own rows; ``register_import`` says which file a
+``hazard_zone`` in WGS 84, made valid once more: turned into degrees, one piece in 200 touches itself. Each layer replaces its own rows; ``register_import`` says which file a
 layer holds, and the same file is not imported twice.
 
 ``exposed`` answers the standard question of plan 12: which entities of critical types stand in a
@@ -132,7 +132,7 @@ def read(path: Path, layer: str) -> Iterator[tuple[Any, ...]]:
 _STAGE = "CREATE TEMP TABLE _zone (zone_id text, attrs jsonb, wkb bytea) ON COMMIT DROP"
 _WRITE = f"""
 INSERT INTO hazard_zone (hazard, scenario, zone_id, source, attrs, geom)
-SELECT %s, %s, z.zone_id, '{SOURCE}', z.attrs, ST_Multi(ST_Transform(piece, 4326))
+SELECT %s, %s, z.zone_id, '{SOURCE}', z.attrs, ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_Transform(piece, 4326), 'method=structure'), 3))
   FROM _zone z,
        LATERAL ST_Subdivide(ST_CollectionExtract(ST_MakeValid(ST_GeomFromWKB(z.wkb, {SRID}), 'method=structure'), 3), {PIECE}) AS piece
  WHERE NOT ST_IsEmpty(piece)

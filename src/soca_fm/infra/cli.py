@@ -11,6 +11,8 @@
     python -m soca_fm.infra exposed MUNICIPALITY [--scenario Q100]  critical entities in the flood zones
     python -m soca_fm.infra population [--again]                 Census 2021 grid of 1 km -> pop_grid
     python -m soca_fm.infra utilities [--layers L,..] [--again] power, gas, wastewater, airports of the GURS cadastre
+    python -m soca_fm.infra buildings [--again]        the buildings, with their estimated residents
+    python -m soca_fm.infra exposure                   count again what lies in the hazard zones
     python -m soca_fm.infra check                                the numbers of plan 12's checks
 
 The raw files come from their connectors first (``python -m soca_fm.ingest gurs_rpe``,
@@ -27,7 +29,7 @@ from soca_fm.config import get_settings
 from soca_fm.registry import entities
 from soca_fm.store import db
 
-from . import hazards, health, maptiles, population, rivers, roads, units, utilities
+from . import buildings, exposure, hazards, health, maptiles, population, rivers, roads, units, utilities
 
 log = logging.getLogger("soca_fm.infra")
 
@@ -59,6 +61,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--scenario", default="Q100", choices=["Q10", "Q100", "Q500"])
     p = sub.add_parser("population", help="residents per cell of 1 km, Census 2021")
     p.add_argument("--again", action="store_true", help="import the file even if the table holds it already")
+    p = sub.add_parser("buildings", help="the buildings of the GURS real estate cadastre, with estimated residents")
+    p.add_argument("--again", action="store_true", help="import the file even if the table holds it already")
+    sub.add_parser("exposure", help="count again what lies in the hazard zones, per municipality")
     p = sub.add_parser("utilities", help="power, gas, wastewater and airports of the GURS cadastre")
     p.add_argument("--layers", help=f"comma-separated, of {', '.join(utilities.LAYERS)} (default all on disk)")
     p.add_argument("--again", action="store_true", help="import the files even if the database holds them already")
@@ -116,6 +121,14 @@ def main(argv: list[str] | None = None) -> int:
             done = population.run(conn, get_settings().data_dir, a.again)
             log.info("[population] %s", done)
             print(json.dumps(done))
+        elif a.cmd == "buildings":
+            done = buildings.run(conn, get_settings().data_dir, a.again)
+            log.info("[buildings] %s", done)
+            print(json.dumps(done))
+        elif a.cmd == "exposure":
+            done = exposure.refresh(conn)
+            log.info("[exposure] %s", done)
+            print(json.dumps(done))
         elif a.cmd == "utilities":
             entities.sync_types(conn)
             layers = [x.strip() for x in a.layers.split(",")] if a.layers else None
@@ -142,6 +155,8 @@ def main(argv: list[str] | None = None) -> int:
                         "floods": hazards.check(conn),
                         "population": population.check(conn),
                         "utilities": utilities.check(conn),
+                        "buildings": buildings.check(conn),
+                        "exposure": exposure.check(conn),
                         "tiles": maptiles.check(conn),
                     },
                     ensure_ascii=False,

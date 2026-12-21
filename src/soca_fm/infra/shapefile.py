@@ -1,6 +1,6 @@
-"""Reading lines and polygons and their attributes from an ESRI shapefile inside a zip, without a GIS library.
+"""Reading points, lines and polygons and their attributes from an ESRI shapefile inside a zip, without a GIS library.
 
-Only what the registers of plan 12 need: the types PolyLine (3, 13, 23) and Polygon (5, 15, 25),
+Only what the registers of plan 12 need: the types Point (1, 11, 21), PolyLine (3, 13, 23) and Polygon (5, 15, 25),
 and the attribute table as text. A polygon comes as its rings, in the file's order: outer rings
 clockwise, holes counter-clockwise; putting them together is left to the caller. The format is fixed and simple (ESRI Shapefile Technical
 Description, 1998), so a hundred lines here are cheaper than a dependency on GDAL for every machine
@@ -19,6 +19,7 @@ from typing import IO
 
 LINES = {3, 13, 23}
 POLYGONS = {5, 15, 25}
+POINTS = {1, 11, 21}
 HAS_Z = {13, 15}
 
 
@@ -54,7 +55,9 @@ def _shape(
     if kind == 0:
         return None
     if kind not in kinds:
-        raise ValueError(f"shape type {kind} is not a {'line' if kinds == LINES else 'polygon'}")
+        raise ValueError(f"shape type {kind} is not one of {sorted(kinds)}")
+    if kind in POINTS:
+        return [[struct.unpack_from("<2d", body, 4)]], None, None
     n_parts, n_points = struct.unpack_from("<ii", body, 36)
     starts = [*struct.unpack_from(f"<{n_parts}i", body, 44), n_points]
     at = 44 + 4 * n_parts
@@ -74,6 +77,13 @@ def read_polygons(
 ) -> Iterator[Line]:
     """The polygons of ``<stem>.shp``, each as a ``Line`` whose parts are its rings."""
     return read_lines(archive, stem, encoding, keep, kinds=POLYGONS)
+
+
+def read_points(
+    archive: zipfile.ZipFile, stem: str, encoding: str = "utf-8", keep: tuple[str, ...] | None = None
+) -> Iterator[Line]:
+    """The points of ``<stem>.shp``, each as a ``Line`` of one part with one point."""
+    return read_lines(archive, stem, encoding, keep, kinds=POINTS)
 
 
 def read_lines(
