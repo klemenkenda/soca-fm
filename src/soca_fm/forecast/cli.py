@@ -112,6 +112,7 @@ def cmd_score(args: argparse.Namespace) -> int:
 def cmd_measured(args: argparse.Namespace) -> int:
     t = targets.load()
     with db.connect() as conn:
+        conn.autocommit = True  # each part is kept as it is done, and holds no locks for the next
         for g in _groups(t, args.group, True):
             print(json.dumps({"group": g.name, "rows": score.measured(g, conn)}), flush=True)
     return 0

@@ -269,9 +269,10 @@ def measured(group: Group, conn: psycopg.Connection[Any]) -> int:
                     out.append((int(s), day.date(), int(bucket), float(mean[s]), float(var[s])))
         with conn.transaction():
             conn.execute(
-                "CREATE TEMP TABLE _measured (series_id int, issue_date date, lead_bucket smallint, y_mean float8, "
-                "y_var float8) ON COMMIT DROP"
+                "CREATE TEMP TABLE IF NOT EXISTS _measured (series_id int, issue_date date, lead_bucket smallint, y_mean float8, "
+                "y_var float8) ON COMMIT DELETE ROWS"
             )
+            conn.execute("TRUNCATE _measured")  # the caller may have a transaction of its own around all parts
             db.copy_rows(conn, "_measured", ["series_id", "issue_date", "lead_bucket", "y_mean", "y_var"], out)
             done += conn.execute(
                 "UPDATE forecast_score s SET y_mean = t.y_mean, y_var = t.y_var FROM _measured t "
