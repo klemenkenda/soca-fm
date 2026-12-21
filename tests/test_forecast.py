@@ -202,7 +202,7 @@ def test_a_model_gives_nothing_rather_than_quantiles_from_a_handful_of_values():
 
 
 def test_ets_follows_the_daily_cycle_from_the_newest_known_value_and_reads_over_gaps():
-    pytest.importorskip("statsforecast")
+    pytest.importorskip("statsmodels")
     rng = np.random.default_rng(2)
     t = np.arange(240)
     wave = 10 + 5 * np.sin(2 * np.pi * t / 24) + rng.normal(scale=0.3, size=240)
