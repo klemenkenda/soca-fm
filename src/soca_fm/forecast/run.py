@@ -32,6 +32,7 @@ from soca_fm.models.base import QuantileForecast, SeriesInfo
 from soca_fm.store import db
 
 from . import calibrate, dataset
+from . import weather as weather_inputs
 from .targets import Group, Targets, resolve
 
 log = logging.getLogger(__name__)
@@ -67,14 +68,19 @@ def predict(
     targets: Targets,
     only: Sequence[str] | None = None,
     spare: Sequence[str] = (),
+    weather: weather_inputs.Weather | None = None,
+    oracle: bool = False,
 ) -> list[Prediction]:
     """The forecasts of every model of the group for one issue time. Series without enough
     context are left out for all models alike, so that the models are compared on the same cases.
 
     ``spare``: models that may fail (a GPU that is busy, a library that is not installed) without
     taking the others with them: the failure is logged and the model has no forecast for this issue
-    time. A back-test names none, so that nothing is hidden there."""
-    ctx = dataset.build_context(group, series, issue_time, reader=reader, lags=lags)
+    time. A back-test names none, so that nothing is hidden there.
+
+    ``weather``, ``oracle``: the covariates of the group, see ``dataset.build_context``."""
+    ctx = dataset.build_context(group, series, issue_time, reader=reader, lags=lags, weather=weather, oracle=oracle)
+    check(ctx.inputs, ctx.issue_time)
     ok = dataset.usable(ctx, group)
     kept = [s for s, k in zip(ctx.series, ok, strict=True) if k]
     inputs = {
@@ -85,7 +91,14 @@ def predict(
     kept_ids = {str(s.series_id) for s in kept}
     for name in ("missing_share", "from_history", "stale_steps"):
         inputs[name] = {k: v for k, v in inputs[name].items() if k in kept_ids}
-    ctx = dataclasses.replace(ctx, series=kept, y=ctx.y[ok], inputs=inputs)
+    ctx = dataclasses.replace(
+        ctx,
+        series=kept,
+        y=ctx.y[ok],
+        inputs=inputs,
+        past_covariates={k: v[ok] for k, v in ctx.past_covariates.items()},
+        future_covariates={k: v[ok] for k, v in ctx.future_covariates.items()},
+    )
     out = []
     # `only` may name a model the group does not run yet: that is how one is back-tested before it goes live
     for name in only or group.models:
@@ -109,6 +122,25 @@ def predict(
             own["calibration"] = {str(b): k for b, k in group.calibration[name].items()}
         out.append(Prediction(model, fc, {**inputs, **own}, time.perf_counter() - t))
     return out
+
+
+def reads_weather(names: Sequence[str]) -> bool:
+    """Whether any of the models reads covariates: the weather is fetched only for those that do."""
+    return any(getattr(models.load(name), "covariates", False) for name in names)
+
+
+def check(inputs: dict[str, Any], issue_time: pd.Timestamp) -> None:
+    """Refuse a context whose covariates are from after its issue time unless it is labelled an oracle.
+
+    The context builder guards itself; this reads what the context says it used, so that a context
+    built in some other way is held to the same rule."""
+    cov = inputs.get("covariates")
+    if not cov or cov.get("label") == "oracle":
+        return
+    named = [*inputs.get("covariate_runs", []), *([cov["newest_run"]] if cov.get("newest_run") else [])]
+    limit = min(issue_time, dataset.utc(cov["cutoff"])) if cov.get("cutoff") else None
+    if cov.get("label") != "as_issued" or limit is None or any(dataset.utc(t) > limit for t in named):
+        raise weather_inputs.Leak(f"covariates of {issue_time}: runs {named[-3:]} against a cutoff of {limit}")
 
 
 def long_frame(model: str, issue_time: pd.Timestamp, fc: QuantileForecast) -> pd.DataFrame:
@@ -166,6 +198,9 @@ def store(
     p: Prediction,
 ) -> tuple[int, int] | None:
     """Write one model's forecast of a group as issued: (run_id, rows). None: it was issued before."""
+    if p.inputs.get("covariates", {}).get("label") == "oracle":
+        raise weather_inputs.Leak("a forecast made with the weather that came was never issued: it is not stored")
+    check(p.inputs, issue_time)
     with conn.transaction():
         model_id = conn.execute(_MODEL, [p.model.name, p.model.version, p.model.kind]).fetchone()[0]  # type: ignore[index]
         when = issue_time.to_pydatetime()
@@ -223,8 +258,17 @@ def issue(
         todo = [m for m in group.models if not issued(c, m, group.name, at)]
         if todo:
             t = time.perf_counter()
+            weather = None
+            if group.covariates and reads_weather(todo):
+                try:
+                    with c.transaction():  # fail here, not in the middle, and leave the connection usable
+                        weather = weather_inputs.from_store(group.covariates, group.step, c)
+                        weather.read(at.floor(group.step), at.floor(group.step))
+                except Exception:  # the models that need no weather still run
+                    log.exception("group %s: no weather inputs for %s", group.name, at)
+                    weather = None
             predictions = predict(group, series, at, reader=dataset.store_reader(c), lags=targets if late else None,
-                                  targets=targets, only=todo,
+                                  targets=targets, only=todo, weather=weather,
                                   spare=[m for m in todo if m != targets.reference])  # fmt: skip
             version = code()
             for p in predictions:
