@@ -41,6 +41,17 @@ def series_number(conn: Conn, access: Access, key: str) -> int | None:
     return int(row[0]) if row else None
 
 
+def hidden_from(conn: Conn, access: Access, series: list[int]) -> list[int]:
+    """Those of ``series`` that ``access`` may not see, by the class of the series or of its source, and those that
+    do not exist. For a dashboard for everybody it is asked with the access of nobody in particular."""
+    seen = conn.execute(
+        "SELECT s.series_id FROM series s JOIN source so USING (source_id) WHERE s.series_id = ANY(%s) "
+        f"AND {access.clause('s.access_class', 's.source_id')} AND {access.clause('so.access_class')}",
+        [series],
+    ).fetchall()
+    return sorted(set(series) - {int(r[0]) for r in seen})
+
+
 def dashboard(conn: Conn, access: Access, slug: str) -> Row | None:
     with conn.cursor(row_factory=dict_row) as cur:
         return cur.execute(

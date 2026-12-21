@@ -1153,6 +1153,7 @@
       "timeseries": "Chart of a series",
       "stat": "One number",
       "alert_list": "Open warnings",
+      "official_warnings": "Official warnings",
       "ranking": "Highest or lowest places",
       "table": "Newest events",
       "bar": "Events counted",

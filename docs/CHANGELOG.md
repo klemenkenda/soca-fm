@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Plan 16, a dashboard for everybody (code)
+
+- `public`, "Slovenia today": ARSO's official warnings, a map with a choice of quantity, the Sava at Litija, temperature in Ljubljana, PM10 in Celje, the highest rivers, and what the site is. Marked as a draft. Our own warnings are not on it (O-5).
+- New widget `official_warnings`.
+- A dashboard of class `public` may only name series that are public and from a public source: `PUT /dashboards/{slug}` answers 422, and `python -m soca_fm.api.dashboards sync` leaves such a file out. A test asks, as nobody in particular, for everything the public files show, beside hidden values of the same quantities.
+- To deploy: pull, `jobs restart api`, `python -m soca_fm.api.dashboards sync`, build `web/`. No migration.
+
 ## 2026-12-22: The backlog: checks that need days of use leave the plans
 
 - Decided by the owner. Moved from plans 13, 16 and 18 to plan 20, each with a short form that stays in its plan where one is possible: the week of use of every dashboard, five daily reports in a row, 24 issue times in a row, 30 days of probe data, the old site's two weeks. Plan 13's short form is met. `PLAN.md` §7a also names three things that were left over from closed plans.

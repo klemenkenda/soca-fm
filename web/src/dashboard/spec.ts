@@ -22,6 +22,7 @@ export const NEW: { [K in Kind]: { widget: Of<K>; w: number; h: number } } = {
   timeseries: { widget: { type: 'timeseries', series: 0 }, w: 8, h: 6 },
   stat: { widget: { type: 'stat', count: 'open_warnings' }, w: 4, h: 2 },
   alert_list: { widget: { type: 'alert_list', min_level: 'warning', top: 10 }, w: 4, h: 5 },
+  official_warnings: { widget: { type: 'official_warnings' }, w: 4, h: 5 },
   ranking: { widget: { type: 'ranking', quantity: '', order: 'highest', top: 10 }, w: 4, h: 5 },
   table: { widget: { type: 'table', source: 'events', top: 10 }, w: 4, h: 5 },
   bar: { widget: { type: 'bar', by: 'type', days: 7 }, w: 4, h: 4 },

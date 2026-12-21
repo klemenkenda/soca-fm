@@ -19,7 +19,7 @@ export function tonesOf(spec: DashboardSpec): Map<string, string> {
     const w = spec.widgets[p.id];
     if (!w) continue;
     if (w.type === 'text') tones.set(p.id, 'var(--accent)');
-    else if (w.type === 'alert_list' || (w.type === 'stat' && w.count)) tones.set(p.id, 'var(--state-warning)');
+    else if (w.type === 'alert_list' || w.type === 'official_warnings' || (w.type === 'stat' && w.count)) tones.set(p.id, 'var(--state-warning)');
     else {
       const subject = subjectOf(w, p.id);
       if (!slots.has(subject)) slots.set(subject, slots.size);

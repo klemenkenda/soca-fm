@@ -83,7 +83,7 @@ Each audience opens one page and sees what it needs, in its own words, without l
 - [ ] Every indicator on any dashboard has a definition reachable from the widget and a test.
 - [ ] Each dashboard loads in under 2 s warm on sentinel's network and makes no more than 15 API calls.
 - [x] No euro figure without a stated basis. *(2026-12-21: the only ones are day-ahead prices of electricity, EUR/MWh, with their source.)*
-- [ ] The public dashboard contains nothing from a source whose `access_class` is not `public` (automated test over its queries).
+- [x] The public dashboard contains nothing from a source whose `access_class` is not `public` (automated test over its queries). *(2026-12-22: `web/dashboards/public.json`; `test_a_public_dashboard_holds_nothing_from_a_source_that_is_not_public`, and saving such a dashboard is refused.)*
 - [ ] A daily report is made and delivered on request. *(Its arrival on five days in a row is in the backlog, plan 20, 2026-12-22.)*
 
 ## Pitfalls

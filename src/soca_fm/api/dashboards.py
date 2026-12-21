@@ -43,7 +43,7 @@ def read(path: Path, number: Callable[[str], int | None] = lambda key: 1) -> Das
 
 
 def sync(conn: psycopg.Connection[Any], folder: Path = FOLDER, force: bool = False) -> dict[str, str]:
-    """{slug: made | changed | same | edited by somebody, left | series missing, left}"""
+    """{slug: made | changed | same | edited by somebody, left | series missing, left | not public, left}"""
     access, done = Access.system(), {}
 
     def number(key: str) -> int | None:
@@ -56,6 +56,10 @@ def sync(conn: psycopg.Connection[Any], folder: Path = FOLDER, force: bool = Fal
         except KeyError as missing:
             done[slug] = "series missing, left"
             log.warning("[dashboards] %s: this database has no series %s", slug, missing)
+            continue
+        if new.access_class == "public" and (closed := queries.hidden_from(conn, Access(), new.spec.series())):
+            done[slug] = "not public, left"
+            log.warning("[dashboards] %s is for everybody and names series that are not: %s", slug, closed)
             continue
         values: dict[str, Any] = {
             "title_en": new.title_en,

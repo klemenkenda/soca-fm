@@ -1207,6 +1207,7 @@
       "timeseries": "Graf niza",
       "stat": "Ena številka",
       "alert_list": "Odprta opozorila",
+      "official_warnings": "Uradna opozorila",
       "ranking": "Najvišji ali najnižji kraji",
       "table": "Najnovejši dogodki",
       "bar": "Število dogodkov",
