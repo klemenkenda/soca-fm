@@ -111,7 +111,7 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 | **ARSO automatic stations** (WebMet archive) | `arso_meteo --dataset halfhourly` | ~124 stations: pressure, T (instantaneous/mean/min/max), RH, precipitation, wind (mean/direction/gust), global and diffuse radiation | **10-min from 2021, 30-min before**; ~1990s→, ~1-day lag | – | T/P | ✅ (≤1 month per request; backend times out at ~15 s) |
 | **ARSO climatological network** | `arso_meteo --dataset daily` | ~1,100 stations (main, climatological, precipitation): Tmean/max/min, precipitation, snow depth / new snow, sunshine, cloud, RH, pressure, wind | **daily, 1948→** | – | T/P | ✅ |
 | ARSO monthly climate | `arso_meteo --dataset monthly` | monthly aggregates | 1948→ | – | P | ✅ |
-| **ARSO live observations** | `arso_live --feeds meteo` | ~92 stations, latest observation | 30 min snapshot | – | T/P | ✅ |
+| **ARSO live observations** | `arso_live --feeds meteo` | ~92 stations, latest observation; rain both of the station's own interval (`rr_val`) and as a running total since 06 or 18 UTC (`tp_12h_acc`, the one to use for amounts) | 30 min snapshot | – | T/P | ✅ |
 | **DARS bora wind 2014** (IJS crawl) | `atena --what bundle2014` | wind speed at 6 bora stations on the H4/A1 (km/h); raw: 40,453 ARSO radar images, every 10 min | ~5 min, 2014-01 → 2014-10 | ssh to atena | P | 🧪 D-026 |
 | **ERA5-Land** (Open-Meteo) | `open_meteo --api archive --models era5_land` | T, RH, dew point, precipitation, snow, pressure, cloud, wind, radiation, ET₀, soil temperature and moisture | hourly, 1950→, ~5-day lag, ~0.1° | – (non-commercial) | P, pretraining corpus | ✅ |
 | **ERA5** (Open-Meteo) | `open_meteo --api archive --models era5` | as above at 0.25°, 1940→ | hourly | – | P | ✅ |

@@ -19,7 +19,7 @@ from ..models.common import ERRORS, NOT_FOUND
 router = APIRouter(tags=["forecasts"], responses=ERRORS)
 
 
-def _serve() -> Any:
+def serving() -> Any:
     try:
         from soca_fm.forecast import serve
     except ImportError as e:  # the extra "forecast" (PyYAML) is not installed on this machine
@@ -31,7 +31,7 @@ def _serve() -> Any:
 def forecast_groups(request: Request, db: Database, access: Caller) -> Response:
     """The groups of series that are forecast on a schedule (rivers, air, sea, electricity), as far as
     the caller may see their series. `skill` is from the back-tests, against the simple reference model."""
-    serve = _serve()
+    serve = serving()
 
     def build() -> tuple[Any, set[int]]:
         items = serve.groups(db.conn, access, dt.datetime.now(dt.UTC))
@@ -52,7 +52,7 @@ def forecast_groups(request: Request, db: Database, access: Caller) -> Response:
 def forecast_series(group: str, request: Request, db: Database, access: Caller) -> Response:
     """Per series the newest measurement and the median of the forecast: in 6 hours, in 24 hours, and the
     highest value it reaches, with the accuracy of the model on history. The whole curve is at `/series/{series_id}/forecast`."""
-    serve = _serve()
+    serve = serving()
 
     def build() -> tuple[Any, set[int]]:
         now = dt.datetime.now(dt.UTC)
@@ -79,7 +79,7 @@ def forecast_series(group: str, request: Request, db: Database, access: Caller) 
 def forecast_model(model: str, request: Request, db: Database, access: Caller) -> Response:
     """For every group the model forecasts: what it is given and how often, its accuracy in the back-tests
     beside the other models of the group and by quantity, and its newest runs."""
-    serve = _serve()
+    serve = serving()
 
     def build() -> tuple[Any, set[int]]:
         body = serve.of_model(db.conn, access, model, dt.datetime.now(dt.UTC))
@@ -99,7 +99,7 @@ def forecast_model(model: str, request: Request, db: Database, access: Caller) -
 def forecast_curves(group: str, request: Request, db: Database, access: Caller) -> Response:
     """Means of three hours in lists of equal length that all begin at `start`: what was measured
     (`past`) and the forecast (`p10`, `p50`, `p90`), null where there is nothing."""
-    serve = _serve()
+    serve = serving()
 
     def build() -> tuple[Any, set[int]]:
         found = next((g for g in serve.groups(db.conn, access, dt.datetime.now(dt.UTC)) if g["id"] == group), None)
@@ -137,7 +137,7 @@ def series_forecast(
     origin: `backtest` is the model tried on history, `live` the forecasts as they were issued.
     Skill is counted against the reference model on the same forecasts. A series that nothing
     forecasts answers with `forecast` null and an empty evaluation."""
-    serve = _serve()
+    serve = serving()
 
     def build() -> tuple[Any, set[int]]:
         if not queries.series_seen(db.conn, access, series_id):

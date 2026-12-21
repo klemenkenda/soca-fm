@@ -506,6 +506,19 @@ def series_one(conn: Conn, access: Access, *, series_id: int | None = None, key:
     return found[0] if found else None
 
 
+def series_with_latest(conn: Conn, access: Access, series_ids: Sequence[int]) -> list[Row]:
+    """Of these ids, the series the caller may see, each with its latest value."""
+    query = _SERIES.format(
+        place=_PLACE.format(seen=access.clause("e.access_class")), more=_LATEST_COLUMNS, joins=_LATEST_JOINS
+    )
+    return _rows(
+        conn,
+        f"{query} WHERE s.series_id = ANY(%(ids)s) AND {access.clause('s.access_class', 's.source_id')} "
+        "ORDER BY s.series_id",
+        {"ids": list(series_ids)},
+    )
+
+
 def visible_series(conn: Conn, access: Access, series_ids: Sequence[int]) -> list[Row]:
     """Of these ids, the series the caller may read, with what a reader of their values needs.
     Whoever reads values for somebody else (``store.read``) passes only the ids this gives."""

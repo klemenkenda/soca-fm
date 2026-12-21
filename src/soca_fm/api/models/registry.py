@@ -253,6 +253,11 @@ class SeriesPage(Model):
     attribution: list[Credit] = []
 
 
+class SeriesLatest(Model):
+    items: list[SeriesWithLatest]
+    attribution: list[Credit] = []
+
+
 class SeriesDetail(SeriesWithLatest):
     meta: dict[str, Any] = Field({}, description="What the provider says beside the values; public series only.")
     attribution: list[Credit] = []
