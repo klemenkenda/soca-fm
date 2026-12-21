@@ -7,7 +7,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { useAlerts, useExpected, useLogout, useMe } from '../api/queries';
 import { hasRole, returnPath, secondFactorUrl } from '../auth';
 import { useIncidents } from '../components/board/useIncidents';
-import { useTheme } from '../hooks';
+import { useNarrow, useTheme } from '../hooks';
 import { LANGUAGE_NAMES, LANGUAGES } from '../i18n';
 import type { Page } from '../pages';
 import { Icon } from './icons';
@@ -159,8 +159,10 @@ export function Shell({ pages }: { pages: Page[] }) {
   const me = useMe();
   const [menuOpen, setMenuOpen] = useState(false);
   // the menu can be minimized to its icons; the choice is kept in the browser
-  const [mini, setMini] = useState(() => localStorage.getItem(NAV_KEY) === 'mini');
-  useEffect(() => localStorage.setItem(NAV_KEY, mini ? 'mini' : 'full'), [mini]);
+  const [small, setMini] = useState(() => localStorage.getItem(NAV_KEY) === 'mini');
+  useEffect(() => localStorage.setItem(NAV_KEY, small ? 'mini' : 'full'), [small]);
+  // on a narrow screen the menu opens over the page, with its words
+  const mini = useNarrow() ? false : small;
   const location = useLocation();
   const here = location.pathname + location.search;
   const person = me.data && !me.data.anonymous ? me.data : undefined;

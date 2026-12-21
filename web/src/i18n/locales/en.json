@@ -700,7 +700,7 @@
     "below": "{{value}}, less than {{limit}} is not possible",
     "spike": "a jump of {{value}} and back",
     "neighbour": "{{value}}, the stations near it {{median}}",
-    "expected": "above {{threshold}} from {{from}}, probability {{probability}}%, up to {{peak}}"
+    "expected": "above {{threshold}} from {{from}}, probability {{probability}}%, middle forecast at most {{peak}}"
   },
   "alertKey": {
     "title": "What the icons mean",
