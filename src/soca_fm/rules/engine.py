@@ -12,6 +12,10 @@ A series with an open ``range`` or ``flatline`` alert takes no part in step 2: a
 not announce a flood. Its hazard alerts that began inside the suspect values end at once; older ones
 wait, marked, like any alert without fresh values.
 
+3. forecasts, every ``SLOW_EVERY``: the newest forecast of each series against the same thresholds
+   (``_forecast``). Such an alert is no measurement: it is no event, no CAP message, and nobody is
+   notified of it.
+
 When a share of a source's series falls silent together, that is one alert about the source
 (subject ``source:<name>``), and no new alerts about its series.
 
@@ -241,7 +245,140 @@ def run_pass(
             families.setdefault(rule.family, []).append(rule)
     for family in families.values():
         _thresholds(conn, family, cat, changed, suspect, open_, now, ahead, stats, notify)
+    if history is None:
+        measured = [r for r in rules if r.kind == "threshold"]
+        for rule in rules:
+            if rule.kind == "forecast_exceedance" and _due(rule, now, slow):
+                _forecast(conn, rule, measured, cat, set(suspect), now, stats)
     return stats
+
+
+_RUN = """
+SELECT r.run_id, r.issue_time FROM forecast_run r JOIN model m USING (model_id)
+ WHERE r.scenario_run_id IS NULL AND r.status = 'done' AND m.name = %s AND r.inputs->'groups' ? %s
+   AND r.issue_time > %s AND r.issue_time <= %s AND NOT r.inputs ? 'thinned'
+ ORDER BY r.issue_time DESC LIMIT 1
+"""
+_AHEAD = """
+SELECT series_id, valid_ts, q, value FROM forecast_value
+ WHERE run_id = %s AND series_id = ANY(%s) AND q > 0 AND value IS NOT NULL AND valid_ts >= %s AND valid_ts <= %s
+"""
+_SKILL = """
+SELECT s.series_id, 1 - sum(s.mae * s.n) / nullif(sum(s.mae_ref * s.n), 0)
+  FROM forecast_score s JOIN model m USING (model_id)
+ WHERE m.name = %s AND s.series_id = ANY(%s) AND s.origin = 'backtest' AND s.n > 0 GROUP BY 1
+"""
+
+
+def _forecast(
+    conn: Conn,
+    rule: Rule,
+    measured: list[Rule],
+    cat: dict[int, Series],
+    suspect: set[int],
+    now: pd.Timestamp,
+    stats: Stats,
+) -> None:
+    """Warnings from forecasts: per series one alert, about the highest threshold that the newest run of
+    the model shown for it passes with at least the rule's probability. A threshold whose measured alert is
+    open, and those below it, are no news. The alert's times are those of the runs; when it is expected
+    stands in ``evidence.expected``."""
+    try:
+        from soca_fm.forecast import serve, targets
+    except ImportError:  # the extra "forecast" is not installed on this machine
+        stats.n["forecast_unavailable"] += 1
+        return
+    assert rule.value is not None and rule.max_age is not None
+    t = targets.load()
+    of_group: dict[str, list[int]] = {}
+    for sid, group in serve.membership(conn).items():
+        if sid in cat and sid not in suspect and evaluate.applies(rule, cat[sid]):
+            of_group.setdefault(group, []).append(sid)
+    open_ = alerts.open_alerts(conn, [rule])
+    passed: dict[int, tuple[int, int, float]] = {}  # series: rank of the highest threshold it is above now
+    taken: dict[int, int] = {}  # ... and that alert
+    ranks = {r.rule_id: r.rank for r in measured}
+    for (rule_id, _), there in alerts.open_alerts(conn, measured).items():
+        sid = there["series_id"]
+        if sid is not None and (sid not in passed or ranks[rule_id] > passed[sid]):
+            passed[sid], taken[sid] = ranks[rule_id], there["alert_id"]
+    seen = set()
+    for name, ids in of_group.items():
+        g = t.groups[name]
+        model = serve.shown_model(g, t)
+        run = conn.execute(_RUN, [model, name, (now - rule.max_age).to_pydatetime(), now.to_pydatetime()]).fetchone()
+        if run is None:
+            continue
+        issued = pd.Timestamp(run[1]).tz_convert("UTC")
+        ladder = {
+            sid: sorted(
+                (r for r in measured if r.alerts and evaluate.applies(r, cat[sid]) and evaluate.may_alert(r, cat[sid])
+                 and evaluate.threshold_of(r, cat[sid]) is not None),
+                key=lambda r: r.rank, reverse=True,
+            )
+            for sid in ids
+        }  # fmt: skip
+        ids = [sid for sid in ids if ladder[sid]]
+        end = issued + evaluate._span(rule.period)
+        rows = conn.execute(_AHEAD, [run[0], ids, issued.to_pydatetime(), end.to_pydatetime()]).fetchall()
+        if not rows:
+            continue
+        df = pd.DataFrame(rows, columns=["series_id", "ts", "q", "value"])
+        df["ts"], df["q"] = pd.to_datetime(df["ts"], utc=True), df["q"] / 1000
+        skill = {sid: float(v) for sid, v in conn.execute(_SKILL, [model, ids]) if v is not None}
+        # the hours before the forecast count in a mean of a day or of three days on end
+        means = [r for sid in ids for r in ladder[sid] if table.PERIODS[r.period] is not None]
+        back = max((pd.Timedelta(table.PERIODS[r.period]) * (r.persist + 1) for r in means), default=None)
+        past = {} if back is None else values(conn, ids, now - issued + back, now)
+        for sid, part in df.groupby("series_id"):
+            sid = int(sid)
+            series, subject = cat[sid], f"series:{sid}"
+            row = open_.get((rule.rule_id or 0, subject))
+            seen.add(subject)
+            stats.n["forecast_judged"] += 1
+            left = [r for r in ladder[sid] if sid not in passed or r.rank > passed[sid]]
+            if not left:  # what was expected is measured
+                if row is not None and alerts.close(conn, row["alert_id"], now, "measured", False):
+                    alerts.note(conn, row["alert_id"], {"measured_alert": taken[sid]})
+                    stats.n["closed"] += 1
+                continue
+            ahead = part.pivot(index="ts", columns="q", values="value")
+            found = [(r, x) for r in left
+                     if (x := evaluate.expected(past.get(sid, _empty()), ahead, r, series, now, rule.value)) is not None]  # fmt: skip
+            if not found:
+                continue
+            good = sid not in skill or rule.least is None or skill[sid] >= rule.least
+            top = next(((r, x) for r, x in found if x.p >= rule.value), None)
+            about, x = top or max(found, key=lambda f: f[1].p)
+            s = Samples(last_t=issued, fresh_for=pd.Timedelta(rule.max_age), clear_reason="no longer expected")
+            told = {
+                "threshold": x.threshold,
+                "expected": {
+                    "rule": about.code, "label_en": about.label_en, "label_sl": about.label_sl, "level": about.level,
+                    "from": x.first.isoformat(), "peak": x.peak, "peak_ts": x.peak_ts.isoformat(),
+                    "probability": round(x.p, 3), "issued": issued.isoformat(), "model": model, "group": name,
+                    "skill": round(skill[sid], 3) if sid in skill else None,
+                },
+            }  # fmt: skip
+            s.evidence = told
+            s.add(
+                issued,
+                x.peak,
+                good and top is not None,
+                not good or all(f.p < rule.below(rule.value) for _, f in found),
+            )
+            unit = series.quantity_unit or series.unit or ""
+            who = _subject(
+                series,
+                f"{series.name}: {series.quantity_name} expected above the {about.label_en}",
+                f"A forecast, not a measurement: above {x.threshold:g} {unit} with a probability of {100 * x.p:.0f} % "
+                f"from {x.first:%Y-%m-%d %H:%M} UTC (model {model}).",
+            )
+            if alerts.worth_a_look(row, s, now):
+                stats.add(rule, alerts.apply(conn, rule, who, s, now, None, False))
+            if row is not None and (top is not None or not s.below[-1]):
+                alerts.renew(conn, row["alert_id"], who, told)  # a newer run says another time, or another level
+    _ended_for_want(conn, rule, open_, seen, now, stats, False)
 
 
 def _label_lag(cat: dict[int, Series], ids: set[int]) -> pd.Timedelta:

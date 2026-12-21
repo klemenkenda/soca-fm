@@ -35,8 +35,9 @@ _EVENT = {
 
 
 def eligible(a: dict[str, Any]) -> bool:
-    """Whether an alert is told as CAP: hazards of level warning and above."""
-    return a["class"] == "hazard" and a["level"] in ("warning", "alarm")
+    """Whether an alert is told as CAP: measured hazards of level warning and above. A forecast is not:
+    the message says ``Observed``, and nobody has decided to announce forecasts."""
+    return a["class"] == "hazard" and a["level"] in ("warning", "alarm") and a.get("kind") != "forecast_exceedance"
 
 
 def sender_of(site: str) -> str:

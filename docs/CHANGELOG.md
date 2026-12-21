@@ -10,6 +10,16 @@ Times are local (CET) unless marked UTC.
 - Scores of a back-test of air for `chronos2_nwp` (2026-11-20 to 2026-12-19, 5,692 rows) kept in `forecast_score` as origin `backtest`.
 - Found in that first run: a live run read the weather only to the end of its horizon, so the last hours ahead, which lie between values a day apart, had none (11 % of the steps; the model held the last value). Fixed in code: the read reaches a day further.
 
+## 2026-12-21 15:05: Plan 15, forecasts in the charts and the visitor's view deployed on sentinel
+
+- Pulled 221093b (PR #132, and #135 of plan 13), `jobs restart api`, `jobs restart forecast`, `web/` built. Checked as a visitor: `/status` and `/catalogue` answer 401, the curves come, air has a run of `chronos2_nwp`.
+
+## 2026-12-21: Plan 13 and 15, warnings from forecasts, incidents on the alerts page (code)
+
+- Rule kind `forecast_exceedance`: thresholds that rivers and air are expected to pass (D-093). `GET /forecasts/warnings`; shown on the first page, Slovenia now, the forecasts, the alerts and the map. No migration, no notifications. To deploy: pull, `python -m soca_fm.rules sync`, `jobs restart rules`, `jobs restart api`, build `web/`.
+- The alerts page lists the incidents of the last 24 hours, the same as the board (`/board`).
+- `/licences` is linked from the overview and from Slovenia now.
+
 ## 2026-12-21 14:48-14:55: Plan 12 part D, dependencies deployed on sentinel
 
 - Pulled 313df8d (PR #129, #134), `alembic upgrade head` (0021), `infra utilities --layers power --again` (38 new substations, 114 in all), `infra dependencies`, `infra landslides`, `infra wildfire`, `infra exposure`, `jobs restart api`.

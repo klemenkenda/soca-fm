@@ -67,7 +67,8 @@ def test_the_table_reads_and_names_what_exists():
         assert set(r.quantities) <= known | {"*"}, r.code
         assert r.max_age is not None and r.label_en and r.label_sl and r.basis
         if r.cls == "hazard":
-            assert r.basis_url.startswith("http") and r.official_only, r.code
+            assert r.official_only, r.code
+            assert r.basis_url.startswith("http") or r.kind == "forecast_exceedance", r.code  # it borrows its numbers
     assert {r.kind for r in RULES} == {
         "threshold",
         "range",
@@ -77,6 +78,7 @@ def test_the_table_reads_and_names_what_exists():
         "gap",
         "neighbour",
         "scheduler",
+        "forecast_exceedance",
     }
     # the words that went away with the old table
     text = table.TABLE.read_text(encoding="utf-8")
@@ -1116,3 +1118,150 @@ def test_times_go_to_the_database_in_microseconds():
         assert alerts._py(pd.Timestamp("2026-12-21T01:00:00.123456789Z")) == dt.datetime(
             2026, 12, 21, 1, 0, 0, 123456, tzinfo=dt.UTC
         )
+
+
+# ------------------------------------------------------------------ warnings from forecasts (plan 13, step 17)
+def quantile_frame(start, medians, spread=10.0):
+    """Hourly quantiles around the medians: 0.1 and 0.9 lie ``spread`` away."""
+    t = pd.date_range(start, periods=len(medians), freq="h", name="ts")
+    return pd.DataFrame({0.1: [m - spread for m in medians], 0.5: medians, 0.9: [m + spread for m in medians]}, index=t)
+
+
+def test_the_probability_of_a_reading_is_read_from_the_quantiles():
+    river = series("discharge", meta={"high_water": [100.0, 200.0, 300.0]}, **READING)
+    ahead = quantile_frame(NOW.ceil("h"), [80.0, 100.0, 105.0, 90.0])
+    x = evaluate.expected(frame([80], NOW, 1), ahead, BY_CODE["high_water_1"], river, NOW, 0.5)
+    assert x.threshold == 100 and x.p == pytest.approx(0.7)  # 105 is the median, 95 the 0.1 quantile
+    assert x.first == NOW.ceil("h") + H and x.peak == 105 and x.peak_ts == NOW.ceil("h") + 2 * H
+    # outside the quantiles only a bound is known: at most a tenth
+    assert evaluate.expected(frame([80], NOW, 1), ahead, BY_CODE["high_water_2"], river, NOW, 0.5).p == pytest.approx(
+        0.1
+    )
+    # steps that are over say nothing
+    assert evaluate.expected(frame([80], NOW, 1), ahead, BY_CODE["high_water_1"], river, NOW + 9 * H, 0.5) is None
+
+
+def test_the_mean_of_a_day_takes_the_measured_hours_with_it_and_three_days_need_three():
+    pm = series("pm10", **HOURLY)
+    past = frame([100] * 20, NOW.floor("h"), 1)
+    ahead = quantile_frame(NOW.floor("h") + H, [100.0] * 72)
+    day = evaluate.expected(past, ahead, BY_CODE["pm10_1d_warning"], pm, NOW, 0.5)
+    assert day.p == pytest.approx(0.9) and day.first == NOW.floor("h") + H  # 20 measured hours already say it
+    three = evaluate.expected(past, ahead, BY_CODE["pm10_1d_alarm"], pm, NOW, 0.5)
+    assert three.first >= NOW.floor("h") + 40 * H and three.p >= 0.5  # not before three days are nearly full
+    calm = evaluate.expected(
+        past, quantile_frame(NOW.floor("h") + H, [20.0] * 72), BY_CODE["pm10_1d_alarm"], pm, NOW, 0.5
+    )
+    assert calm.p < 0.5
+
+
+def test_a_forecast_rule_is_checked_in_the_table(tmp_path):
+    row = next(
+        r for r in csv.DictReader(table.TABLE.open(encoding="utf-8", newline="")) if r["code"] == "forecast_threshold"
+    )
+    for change, word in (({"level": "alarm"}, "level warning"), ({"value": "50"}, "probability"), ({"period": ""}, "period"), ({"quantity": "*"}, "quantities")):  # fmt: skip
+        path = tmp_path / "rules.csv"
+        with path.open("w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, table.COLUMNS)
+            w.writeheader()
+            w.writerow({**row, **change})
+        with pytest.raises(ValueError, match=word):
+            table.read(path)
+
+
+def test_a_warning_from_a_forecast_from_its_beginning_to_the_measured_alert(store, monkeypatch):
+    pytest.importorskip("yaml")
+    from soca_fm.forecast import serve, targets
+    from soca_fm.rules import cap
+
+    c = store.conn
+    sid = store.series("gauge", "arso_live", "discharge", raw={"high_water": [100.0, 200.0, 300.0]})
+    doc = {
+        "quantiles": [0.1, 0.5, 0.9], "reference": "naive",
+        "groups": {"rivers": {"enabled": True, "step": "1h", "horizon": 72, "context": 48, "min_context": 24, "max_stale": 6,
+                              "season": 24, "every": "6h", "models": ["naive"], "shown": "naive",
+                              "select": [{"source": "arso_live", "keys": ["gauge"]}]}},
+    }  # fmt: skip
+    t = targets.parse(doc)
+    monkeypatch.setattr(targets, "load", lambda: t)
+    monkeypatch.setattr(serve, "membership", lambda conn: {sid: "rivers"})
+    model = c.execute("INSERT INTO model (name, version, kind) VALUES ('naive', '1', 'baseline') RETURNING model_id").fetchone()[0]  # fmt: skip
+
+    def issue(minutes, medians):
+        at = T0 + minutes * MIN
+        run = c.execute(
+            "INSERT INTO forecast_run (model_id, issue_time, inputs, status) VALUES (%s, %s, %s, 'done') RETURNING run_id",
+            [model, at.to_pydatetime(), json.dumps({"groups": {"rivers": {}}})],
+        ).fetchone()[0]
+        for h, m in enumerate(medians, 1):
+            for q, d in ((100, -10), (500, 0), (900, 10)):
+                c.execute("INSERT INTO forecast_value (run_id, series_id, valid_ts, q, value) VALUES (%s, %s, %s, %s, %s)",
+                          [run, sid, (at + h * H).to_pydatetime(), q, m + d])  # fmt: skip
+
+    def coming():
+        return store.alerts("r.kind = 'forecast_exceedance'")
+
+    store.put("gauge", [(0, 50)])
+    issue(0, [60, 80, 95])
+    store.run(1)
+    assert coming() == []  # the first level lies inside the band, with less than a half
+
+    issue(360, [60, 110, 120])
+    store.put("gauge", [(360, 55)])
+    store.run(361)
+    (a,) = coming()
+    told = a["evidence"]["expected"]
+    assert a["state"] == "open" and a["level"] == "warning" and a["class"] == "hazard"
+    assert "expected above the first high-water level" in a["title"]
+    assert told["rule"] == "high_water_1" and told["peak"] == 120 and told["probability"] == 0.9
+    assert pd.Timestamp(told["from"]) == T0 + 360 * MIN + 2 * H
+    assert store.told() == []  # nobody is notified of a forecast
+    assert c.execute("SELECT count(*) FROM event").fetchone()[0] == 0  # and it is no event
+    assert not cap.eligible({"class": "hazard", "level": "warning", "kind": "forecast_exceedance"})
+    store.run(362)
+    assert len(coming()) == 1
+
+    # the next run expects more: the same warning, in new words
+    issue(720, [150, 220, 230])
+    store.put("gauge", [(720, 90)])
+    store.run(721)
+    (a,) = coming()
+    assert (
+        a["evidence"]["expected"]["rule"] == "high_water_2"
+        and "second" in a["title"]
+        and a["evidence"]["threshold"] == 200
+    )
+
+    # the first level is measured: the second is still ahead
+    store.put("gauge", [(750, 150)])
+    store.run(751)
+    (a,) = coming()
+    assert a["state"] == "open"
+    # and when the highest is measured, nothing is left to expect
+    store.put("gauge", [(780, 310)])
+    store.run(781)
+    (a,) = coming()
+    assert a["state"] == "closed" and a["evidence"]["closed_reason"] == "measured" and a["evidence"]["measured_alert"]
+
+
+def test_a_warning_from_a_forecast_ends_when_the_next_forecast_is_calm(store, monkeypatch):
+    pytest.importorskip("yaml")
+    from soca_fm.rules import engine
+
+    # the life of the alert alone: one sample per run, at its time of issue
+    rule = next(r for r in table.load(store.conn) if r.kind == "forecast_exceedance")
+    sid = store.series("gauge", "arso_live", "discharge")
+    who = alerts.Subject(f"series:{sid}", "expected", "", sid)
+
+    def run(hours, p):
+        s = Samples(last_t=T0 + hours * H, fresh_for=pd.Timedelta(rule.max_age), clear_reason="no longer expected")
+        s.add(T0 + hours * H, 100.0, p >= rule.value, p < rule.below(rule.value))
+        alerts.apply(store.conn, rule, who, s, T0 + hours * H, None, False)
+        return [a["state"] for a in store.alerts()]
+
+    assert run(0, 0.6) == ["open"]
+    assert run(6, 0.4) == ["open"]  # between 0.35 and 0.5: it stays
+    assert run(12, 0.3) == ["closed"]
+    assert store.alerts()[0]["evidence"]["closed_reason"] == "no longer expected"
+    assert run(18, 0.6) == ["closed", "open"]
+    assert engine._due(rule, T0, {}) is True

@@ -12,10 +12,10 @@ import { glyphOf, shapeOf } from '../components/alerts/kinds';
 import css from '../components/board/board.module.css';
 import {
   centreOf,
-  FELT,
   GLYPHS,
-  KIND_OF,
+  kindOf,
   place,
+  SHOWN_TYPES,
   together,
   within,
   type Kind,
@@ -32,7 +32,6 @@ import { useWatch } from '../shell/Wall';
 const RISKS: Risk[] = ['flood', 'landslide', 'wildfire'];
 /** So many municipalities a risk, those with the most people. */
 const EACH = 5;
-const TYPES = Object.keys(KIND_OF);
 const HOUR = 3_600_000;
 const units = (n: number) => `calc(var(--u) * ${n})`;
 
@@ -48,7 +47,7 @@ export function Board() {
   const now = useNow();
   // by the quarter of an hour: the question stays the same for a while, and so does its answer in the cache
   const since = new Date(Math.floor((now - 24 * HOUR) / (HOUR / 4)) * (HOUR / 4)).toISOString();
-  const events = useBoardEvents(TYPES, since);
+  const events = useBoardEvents(SHOWN_TYPES, since);
   const flood = useExposure('flood', START.flood, 'municipality');
   const landslide = useExposure('landslide', START.landslide, 'municipality');
   const wildfire = useExposure('wildfire', START.wildfire, 'municipality');
@@ -83,8 +82,8 @@ export function Board() {
     () =>
       together(
         (events.data?.items ?? []).flatMap((e) => {
-          const kind = KIND_OF[e.type];
-          if (!kind || (kind === 'quake' && (e.magnitude ?? 0) < FELT)) return [];
+          const kind = kindOf(e);
+          if (!kind) return [];
           // an incident known by its municipality only stands in the middle of it
           const at = e.lon != null && e.lat != null ? ([e.lon, e.lat] as const) : centres.get(e.entity_id ?? 0);
           if (!at || !inBox(at[0], at[1])) return [];

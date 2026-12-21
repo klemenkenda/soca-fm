@@ -7,6 +7,8 @@ One row per rule:
   kind            threshold | range | flatline | stale | spike | gap | neighbour | scheduler (a problem
                   the scheduler found: the engine copies it from the scheduler's state file; max_age =
                   how old that file may be)
+                  forecast_exceedance: the newest forecast is held against the threshold rules of the
+                  same quantities (plan 13, step 17); see ``value``, ``period`` and ``least``
   level           info | warning | alarm. A threshold of level ``info`` is a line in a chart: it
                   opens no alert
   quantity        codes of ``quantities.csv`` ("|" separates alternatives), or * for every quantity
@@ -16,10 +18,12 @@ One row per rule:
   period          threshold: averaging period the value is defined for (1h, 8h, 1d); empty: a reading.
                   flatline: the least time the equal values must span. spike: the trailing window whose
                   jumps are the measure. gap: the window whose missing values are counted (empty: 1d).
-                  neighbour: the period of the means compared (1h)
+                  neighbour: the period of the means compared (1h). forecast_exceedance: how far ahead
+                  the forecast counts
   value           threshold: the number, in the unit of the quantity. stale: k (periods of silence).
                   flatline: only equal values above this count (empty: any). spike, neighbour: k, in
-                  robust standard deviations. gap: the share of missing values (0.25 = a quarter)
+                  robust standard deviations. gap: the share of missing values (0.25 = a quarter).
+                  forecast_exceedance: the least probability that opens a warning
   value_from      threshold: ``constant``, ``series_meta:<name>.<i>`` (element i of a list in the
                   series' own metadata) or ``entity_attr:<name>`` (an attribute of its entity)
   persist         threshold: consecutive periods that must all be above the value.
@@ -66,7 +70,7 @@ COLUMNS = (
     "basis", "basis_url", "note",
 )  # fmt: skip
 CLASSES = ("system", "data", "hazard")
-KINDS = ("threshold", "range", "flatline", "stale", "spike", "gap", "neighbour", "scheduler")
+KINDS = ("threshold", "range", "flatline", "stale", "spike", "gap", "neighbour", "scheduler", "forecast_exceedance")
 LEVELS = {"info": 1, "warning": 2, "alarm": 3}
 PERIODS = {"": None, "1h": dt.timedelta(hours=1), "8h": dt.timedelta(hours=8), "1d": dt.timedelta(days=1)}
 DEFAULT_HYSTERESIS = "5%"
@@ -193,7 +197,10 @@ def _rule(r: dict[str, str]) -> Rule:
     need(not r["near"] or near is not None, f"near {r['near']!r} (write 25km)")
     need(bool(r["near"]) == (kind == "neighbour"), "near belongs to neighbour rules, and they need it")
     least = float(r["least"]) if r["least"] else None
-    need(least is None or kind in ("spike", "neighbour"), "least belongs to spike and neighbour rules")
+    need(
+        least is None or kind in ("spike", "neighbour", "forecast_exceedance"),
+        "least belongs to spike, neighbour and forecast_exceedance rules",
+    )
     if kind == "threshold":
         need(r["class"] == "hazard", "a threshold is a hazard rule")
         need(r["period"] in PERIODS, f"period {r['period']!r}")
@@ -203,6 +210,13 @@ def _rule(r: dict[str, str]) -> Rule:
         need(max_age is not None and persist >= 1, "max_age and persist are needed")
         need(bool(r["basis_url"]), "a hazard rule names where its number is published (basis_url)")
         need("*" not in r["quantity"], "a threshold names its quantities")
+    elif kind == "forecast_exceedance":
+        need(r["class"] == "hazard" and r["level"] == "warning", "a forecast is a hazard rule of level warning")
+        need(value is not None and 0 < value < 1, "value is a probability, between 0 and 1")
+        need(
+            max_age is not None and bool(r["period"]) and span(r["period"]) is not None, "max_age and period are needed"
+        )
+        need("*" not in r["quantity"], "a forecast rule names its quantities")
     elif kind == "scheduler":
         need(r["class"] == "system", "scheduler is a system rule")
         need(max_age is not None and r["level"] != "info", "max_age is needed, and a level that alerts")

@@ -8,4 +8,6 @@
 .shape { fill: var(--fill); stroke: var(--tone); stroke-width: 2.2; stroke-linejoin: round; }
 .line { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .solid { fill: var(--ink); }
+/* expected by a forecast: not there yet, so its outline is broken */
+.expected .shape { stroke-dasharray: 4 2.6; fill: var(--panel-solid); }
 @media print { .icon { print-color-adjust: exact; } }
