@@ -7,9 +7,11 @@ import { hasRole } from '../auth';
 import flow from '../components/catalogue/catalogue.module.css';
 import { OfficialWarningsAt } from '../components/alerts/OfficialWarnings';
 import { Download } from '../components/Download';
+import { impossible } from '../components/possible';
 import { SeriesChart } from '../components/SeriesChart';
 import { SeriesForecast } from '../components/SeriesForecast';
 import { Answer } from '../components/states';
+import states from '../components/states.module.css';
 import { Value } from '../components/Value';
 import { formatInstant, formatNumber, formatPeriod, formatUnit, plainCode } from '../format';
 import css from './page.module.css';
@@ -34,6 +36,7 @@ export function SeriesPage() {
         {(data) => {
           const code = data.quantity ?? data.variable ?? '';
           const name = quantities.data?.get(code)?.name ?? plainCode(code);
+          const wrong = impossible(data.latest?.value, data.unit, quantities.data?.get(code));
           return (
             <>
               <h1>{name}</h1>
@@ -43,7 +46,7 @@ export function SeriesPage() {
                 <div className={css.cardHead}>
                   <Value
                     label={t('series.latest')}
-                    value={data.latest?.value}
+                    value={wrong ? null : data.latest?.value}
                     unit={formatUnit(data.unit)}
                     time={data.latest?.ts}
                     timeLabel={data.time_label}
@@ -59,6 +62,11 @@ export function SeriesPage() {
                     </Download>
                   )}
                 </div>
+                {wrong && (
+                  <p className={states.leftOut} role="note">
+                    {t('possible.here')}
+                  </p>
+                )}
                 <SeriesChart series={data} label={name} />
               </div>
               <SeriesForecast series={data} />

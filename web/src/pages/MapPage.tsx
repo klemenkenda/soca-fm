@@ -18,6 +18,7 @@ import {
   useMapField,
   useMapFields,
   useMapSites,
+  useMapTraffic,
   useQuantities,
   useSources,
   type LongPeriod,
@@ -28,6 +29,7 @@ import { useOfficial } from '../components/alerts/useOfficial';
 import { areaOf, byArea, SEVERITY_COLOUR } from '../components/board/official';
 import { AlertIcon } from '../components/alerts/AlertIcon';
 import { detailOf, glyphOf, shapeOf } from '../components/alerts/kinds';
+import { Attribution } from '../components/Attribution';
 import { colourOf, FAMILIES, familyOf, type Family } from '../components/catalogue/fields';
 import {
   BASEMAPS,
@@ -37,10 +39,13 @@ import {
   type Basemap,
   type Dot,
   type HeatCell,
+  type TrafficDot,
 } from '../components/map/Leaflet';
 import { FieldLegend } from '../components/map/FieldLegend';
 import { busy, fieldOf } from '../components/map/fields';
 import css from '../components/map/map.module.css';
+import { inDrawingOrder, lookOf, PACES, slowOnes } from '../components/map/traffic';
+import { impossible, insteadOf, LeftOut } from '../components/possible';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
 import {
@@ -84,6 +89,7 @@ type EventPeriod = (typeof EVENT_PERIODS)[number];
 const LIVE_S = 48 * 3600;
 const OFF_KEY = 'soca-map-off';
 const BASE_KEY = 'soca-map-base';
+const TRAFFIC_KEY = 'soca-map-traffic';
 const PANEL_KEY = 'soca-map-panel';
 
 const leaf = (kind: string, source: string) => `${KIND_OF[kind] ?? 'measured'}|${source}`;
@@ -167,7 +173,11 @@ function Drawer({ id, onClose }: { id: number; onClose: () => void }) {
                       >
                         <span className={css.seriesName}>{name(s)}</span>
                         <span className={css.seriesValue}>
-                          {s.latest?.value != null ? `${formatNumber(s.latest.value, lang)} ${unit}` : ''}
+                          {impossible(s.latest?.value, s.unit, quantities.data?.get(s.quantity ?? ''))
+                            ? t(insteadOf(s.quantity))
+                            : s.latest?.value != null
+                              ? `${formatNumber(s.latest.value, lang)} ${unit}`
+                              : ''}
                         </span>
                         <span className={css.seriesMeta}>
                           {s.source}
@@ -316,7 +326,12 @@ export function MapPage() {
   );
   const [showExpected, setShowExpected] = useState(true);
   const expected = useExpected(lang);
-  const alertItems = useMemo(() => alerts.data?.items ?? [], [alerts.data]);
+  // a value outside its possible range says nothing of the place: no alert mark; the place itself stays
+  const [alertItems, wrongPlaces] = useMemo(() => {
+    const all = alerts.data?.items ?? [];
+    const wrong = all.filter((a) => glyphOf(a) === 'range');
+    return [all.filter((a) => glyphOf(a) !== 'range'), new Set(wrong.map((a) => a.entity_id ?? a.subject)).size];
+  }, [alerts.data]);
   const coming = useMemo(() => expected.data?.items ?? [], [expected.data]);
   const marks: AlertMark[] = useMemo(
     () =>
@@ -376,6 +391,72 @@ export function MapPage() {
   );
   const unplaced = useMemo(() => (sites.data?.unplaced ?? []).filter(passes), [sites.data, passes]);
   const liveCount = useMemo(() => (sites.data?.sites ?? []).filter((s) => isLive(s, now)).length, [sites.data, now]);
+
+  // traffic now: each direction of a counter against its usual speed, and the jams reported
+  const [showTraffic, setShowTraffic] = useState(() => localStorage.getItem(TRAFFIC_KEY) === 'on');
+  useEffect(() => localStorage.setItem(TRAFFIC_KEY, showTraffic ? 'on' : 'off'), [showTraffic]);
+  const traffic = useMapTraffic().data;
+  const counters = useMemo(() => traffic?.counters ?? [], [traffic]);
+  const jams = useMemo(() => traffic?.jams ?? [], [traffic]);
+  const slow = useMemo(() => slowOnes(counters), [counters]);
+  const nameOfCounter = (c: (typeof counters)[number]) => [c.name, c.direction].filter(Boolean).join(', ');
+  const speedOf = useCallback(
+    (c: (typeof counters)[number]) =>
+      c.speed != null && c.usual != null
+        ? t('traffic.speed', { now: formatNumber(c.speed, lang, 0), usual: formatNumber(c.usual, lang, 0) })
+        : '',
+    [t, lang],
+  );
+  const flowDots: TrafficDot[] = useMemo(
+    () =>
+      showTraffic
+        ? inDrawingOrder(counters).map((c) => ({
+            place: c.entity_id,
+            lon: c.lon,
+            lat: c.lat,
+            colour: lookOf(c.pace).colour,
+            radius: lookOf(c.pace).radius,
+            tip: [
+              [c.name, c.direction].filter(Boolean).join(', '),
+              t(`traffic.pace.${c.pace}`),
+              speedOf(c),
+              t('traffic.flow', { count: Math.round(c.flow), n: formatNumber(c.flow, lang, 0) }),
+              formatAge((now - Date.parse(c.ts)) / 1000, lang),
+            ].filter(Boolean),
+          }))
+        : [],
+    [showTraffic, counters, speedOf, t, lang, now],
+  );
+  const jamText = useCallback(
+    (j: (typeof jams)[number]) => (lang === 'sl' ? j.text_sl : j.text_en) ?? j.road ?? t('traffic.jam'),
+    [lang, t],
+  );
+  const jamMarks: AlertMark[] = useMemo(
+    () =>
+      showTraffic
+        ? jams.map((j) => ({
+            id: -j.event_id,
+            place: null,
+            lat: j.lat,
+            lon: j.lon,
+            level: 'warning',
+            shape: 'report',
+            glyph: 'jam',
+            tip: [
+              t('traffic.jam'),
+              jamText(j),
+              t('alerts.since', { age: formatAge((now - Date.parse(j.start)) / 1000, lang) }),
+            ],
+          }))
+        : [],
+    [showTraffic, jams, jamText, t, lang, now],
+  );
+  const counted = useMemo(() => new Set(flowDots.map((d) => d.place)), [flowDots]);
+  const plainDots = useMemo(
+    () => (counted.size ? dots.filter((d) => !counted.has(d.id) || d.id === selected) : dots),
+    [dots, counted, selected],
+  );
+  const allMarks = useMemo(() => [...jamMarks, ...marks], [jamMarks, marks]);
 
   // event layers
   const groupOf = useCallback(
@@ -573,7 +654,10 @@ export function MapPage() {
           <div className={css.official}>
             <OfficialWarnings />
           </div>
-          {alerts.isSuccess && alertItems.length === 0 && <p className={css.hint}>{t('alerts.none')}</p>}
+          <LeftOut marked places={wrongPlaces} to="/alerts?class=data" />
+          {alerts.isSuccess && alertItems.length === 0 && wrongPlaces === 0 && (
+            <p className={css.hint}>{t('alerts.none')}</p>
+          )}
           {alertItems.length > 0 && (
             <ul className={css.alerts}>
               {alertItems.slice(0, 100).map((a) => (
@@ -596,6 +680,61 @@ export function MapPage() {
             </ul>
           )}
         </section>
+
+        {(counters.length > 0 || jams.length > 0) && (
+          <section className={css.block} aria-labelledby="traffic-title">
+            <h2 id="traffic-title">{t('traffic.title')}</h2>
+            <label className={css.check}>
+              <input type="checkbox" checked={showTraffic} onChange={(e) => setShowTraffic(e.target.checked)} />
+              <span className={css.srcName}>{t('traffic.show')}</span>
+              <span className={css.n}>{t('traffic.slowCount', { n: formatNumber(slow.length, lang) })}</span>
+            </label>
+            {showTraffic && (
+              <>
+                <ul className={css.paces} aria-label={t('map.legend')}>
+                  {PACES.map((p) => (
+                    <li key={p.pace}>
+                      <i
+                        style={{ width: 2 * p.radius, height: 2 * p.radius, background: p.colour }}
+                        aria-hidden="true"
+                      />
+                      <span>{t(`traffic.pace.${p.pace}`)}</span>
+                      <span className={css.n}>
+                        {formatNumber(counters.filter((c) => c.pace === p.pace).length, lang)}
+                      </span>
+                    </li>
+                  ))}
+                  <li>
+                    <AlertIcon shape="report" glyph="jam" level="warning" size={18} />
+                    <span>{t('traffic.jam')}</span>
+                    <span className={css.n}>{formatNumber(jams.length, lang)}</span>
+                  </li>
+                </ul>
+                {(jams.length > 0 || slow.length > 0) && (
+                  <ul className={css.alerts} aria-label={t('traffic.where')}>
+                    {jams.map((j) => (
+                      <li key={`j${j.event_id}`} className={css.jam}>
+                        <AlertIcon shape="report" glyph="jam" level="warning" size={20} />
+                        <span>{jamText(j)}</span>
+                      </li>
+                    ))}
+                    {slow.slice(0, 50).map((c) => (
+                      <li key={`${c.entity_id}|${c.direction}`}>
+                        <button type="button" aria-pressed={c.entity_id === selected} onClick={() => pick(c.entity_id)}>
+                          <i className={css.pace} style={{ background: lookOf(c.pace).colour }} aria-hidden="true" />
+                          <span>{nameOfCounter(c)}</span>
+                          <small>{speedOf(c)}</small>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <p className={css.hint}>{t('traffic.note')}</p>
+                <Attribution credits={traffic?.attribution ?? []} />
+              </>
+            )}
+          </section>
+        )}
 
         <ul className={css.tree} role="tree" aria-label={t('map.layers')}>
           {KINDS.filter((k) => tree.has(k)).map((kind) => {
@@ -795,8 +934,9 @@ export function MapPage() {
       <div className={css.mapArea}>
         <LeafletMap
           base={base.data}
-          dots={dots}
-          alerts={marks}
+          dots={plainDots}
+          traffic={flowDots}
+          alerts={allMarks}
           areas={areas}
           cells={cells}
           cellDeg={cellDeg}

@@ -609,6 +609,7 @@ def test_scores_by_hand():
     table = score.aggregate(cell, "ref")
     m1 = table[(table["model"] == "m") & (table["lead_bucket"] == 1)].iloc[0]
     assert (m1["n"], m1["n_all"], m1["mae"], m1["mae_ref"]) == (1, 1, 1.0, 5.0)
+    assert (m1["y_mean"], m1["y_var"]) == (11.0, 0.0)  # what was measured in the cells compared
     m7 = table[(table["model"] == "m") & (table["lead_bucket"] == 7)].iloc[0]
     assert (m7["n"], m7["n_all"]) == (0, 1) and np.isnan(m7["mae"])  # the reference said nothing there: not compared
     s = score.skill(table).set_index(["model", "lead_bucket"])
@@ -813,6 +814,13 @@ def test_stored_forecasts_are_scored_against_what_happened(db):
     assert len(kept) == len(table) == 8 and {r[5] for r in kept} == {"power"} and {r[2] for r in kept} == {1, 7}
     score.stored(power, t, "2026-12-08", "2026-12-10", db)  # again: the same rows
     assert db.execute("SELECT count(*) FROM forecast_score").fetchone()[0] == 8
+    # scores from before the measured values were kept beside them: filled from the store, once
+    exact = dict(db.execute("SELECT lead_bucket, avg(y_var) FROM forecast_score GROUP BY 1").fetchall())
+    db.execute("UPDATE forecast_score SET y_mean = NULL, y_var = NULL")
+    assert score.measured(power, db) == 8 and score.measured(power, db) == 0
+    filled = dict(db.execute("SELECT lead_bucket, avg(y_var) FROM forecast_score GROUP BY 1").fetchall())
+    # of all the hours the day's forecasts could reach, not of the compared cells alone: near, not equal
+    assert exact[7] / 2 < filled[7] < exact[7] * 2
     worse = score.skill(table).set_index(["model", "lead_bucket"])
     assert worse.loc[("persistence", 7), "skill_mae"] < 0  # persistence against a daily wave
     assert ids["load"] in set(table["series_id"])

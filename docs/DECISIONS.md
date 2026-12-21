@@ -1560,6 +1560,28 @@ The owner's wish: accounts with a username and a password, and a place in the po
 
 **Consequences.** Job `scenarios` of the supervisor; no migration. The type is marked *experimental* in every answer until `docs/validation/flood-2023.md` exists.
 
+## D-099: Traffic now comes from the counters and the reported jams, not from NAP's stretches (2026-12-21)
+
+The owner's choice, instead of the old map's layer of slow road stretches (D-024, D-081).
+
+- **What is shown.** Each direction of a road counter with its speed now, and the jams that the road operators report to NAP and that are still open. Between the counters nothing is known, and the page says so.
+- **Usual speed.** Per lane the 85th percentile of the hourly means of the last 14 days, of hours in which vehicles passed all the time (a counter without vehicles reports 0 km/h). The speed limit in the feed is no measure: it says 50 km/h on roads driven at 97. With fewer than 12 such hours a lane has no usual speed.
+- **A direction** is its lanes weighted by their vehicles, with the usual speed weighted the same way. From 90 % of the usual speed it is free, from 75 % a little slower, from 50 % slow, below that almost standing. Below 60 vehicles an hour nothing is said, unless a lane is occupied for 20 % of the time or more: then they stand.
+- **Checked** on 2026-12-21 at 17:20: the slowest were Malence, the southern and the northern bypass of Ljubljana, which NAP reported as jams at the same time.
+- **A counter that is always slow** counts as usual: this shows what is out of the ordinary, not where roads are too small.
+- **The old layer** needs the shapes of 107,000 stretches from a table of about 3 GB. It waits in the backlog (`PLAN.md`); the travel times are still collected.
+
+## D-100: R2, RMSE and an error in percent beside the skill of a forecast (2026-12-21)
+
+The owner asked which model makes a forecast and how good it is, in numbers people know. Adds to D-057, changes none of its scores.
+
+- **What is kept.** `forecast_score` has the mean and the variance of the measured values of the compared cells (`y_mean`, `y_var`, revision 0023). R2 is 1 minus the squared error over the spread of the measured values around their mean over all rows taken together.
+- **Scores from before** get them from the store (`python -m soca_fm.forecast measured`): of all hours the forecasts of that day could reach in the lead bucket, because the cells themselves are gone. Near the exact value, not equal to it.
+- **In a row of the table:** back-tests only, the first 24 hours ahead. Live scores are not mixed in.
+- **Percent** is the mean absolute error over the mean measured value, and only where zero means none: not for levels and temperatures.
+- **On the page of a model** the numbers of a group are medians over its series. The skill stays the geometric mean of D-057.
+- **What R2 hides.** A slow river has a high R2 with any model, the simplest too. The page of a model therefore shows it beside the other models, and says so.
+
 ## D-101: Fire and police stations come from OpenStreetMap (2026-12-21)
 
 Plan 12, register B4. The owner asked for them from OpenStreetMap, since no open national register of either was found. Connector `osm`, importer `infra/stations.py`.
