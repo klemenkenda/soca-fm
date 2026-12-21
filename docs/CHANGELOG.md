@@ -13,6 +13,11 @@ Times are local (CET) unless marked UTC.
 - Pulled ef4a78c (PR #116), `alembic upgrade head` (0019), `ingest gurs_kn` (94 MB kept, no owners), `infra buildings`: 1,173,376 buildings, 2,108,835 residents placed; `infra exposure`; `jobs restart api`.
 - In the Q100 zones: 36,147 buildings, about 78,000 residents, 1,804 public critical entities. `GET /api/v1/exposure` answers in under 40 ms.
 
+## 2026-12-21: Plan 13, Chronos-2 is the model shown for rivers too (code, D-082)
+
+- The back-test over the summer of 2020 ended: Chronos-2 beats persistence there at every lead time (table added to D-082). `shown: chronos2` for rivers in `targets.yaml`.
+- To deploy: pull, `jobs restart api`. Its history scores are already kept (back-tests with `--keep-scores` on sentinel, 2026-12-21).
+
 ## 2026-12-21 05:03-05:20: longer periods and maps over the whole country deployed on sentinel (D-081)
 
 - `python -m soca_fm.fields.climate` ran once from a separate working copy (removed again) and wrote `data/fields/climate.npz` (1 MB) in about five minutes.

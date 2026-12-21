@@ -1285,8 +1285,19 @@ Chronos-2 on the other two groups: sea (3 series, the same 30 days) +0.53, +0.19
 What the numbers say:
 
 - **Air, power, sea:** Chronos-2 is better than both naive forecasts at every lead time. It runs there and is the model shown.
-- **Rivers:** in the median Chronos-2 does not beat persistence, so by the rule of D-057 (a model for rivers must beat both) persistence stays the model shown. Its band is the far better one though (pinball skill +0.77, +0.45, +0.29, +0.12 against +0.65, +0.21, +0.08, -0.01), and the band is what a warning will be made from, so it runs for rivers too and collects live scores. The month had little high water; nothing here says how either does on a flood wave. That needs the precipitation forecast as a covariate (step 4) and the event scores (step 16).
+- **Rivers:** in the median Chronos-2 does not beat persistence, so by the rule of D-057 (a model for rivers must beat both) on this month alone persistence would stay the model shown (the summer of 2020, below, decides otherwise). Its band is the far better one though (pinball skill +0.77, +0.45, +0.29, +0.12 against +0.65, +0.21, +0.08, -0.01), and the band is what a warning will be made from, so it runs for rivers too and collects live scores. The month had little high water; nothing here says how either does on a flood wave. That needs the precipitation forecast as a covariate (step 4) and the event scores (step 16).
 - **ETS** is worse than naive on rivers and no better than persistence on air. It stays in the code for back-tests and runs nowhere.
+
+**Rivers over the summer of 2020, added the same day.** The back-test on the IJS crawl (D-026; 80 daily issue times from 2020-06-25 to 2020-09-12, 308 series) ended after the lines above were written, and it changes the choice for rivers:
+
+| Rivers, summer 2020 | 1-6 h | 7-24 h | 25-48 h | 49-72 h | coverage |
+|---|---:|---:|---:|---:|---|
+| Chronos-2 | +0.68 | +0.37 | +0.31 | +0.28 | 75 to 80 % |
+| persistence | +0.63 | +0.18 | +0.07 | -0.01 | 75 to 82 % |
+| ETS | +0.39 | -0.25 | -0.25 | -0.31 | 89 to 93 % |
+| seasonal naive | 0 | 0 | 0 | 0 | 75 to 79 % |
+
+In a summer with storms Chronos-2 beats both naive forecasts at every lead time, by a wide margin beyond six hours; in the quiet month above it is level with persistence. Taken together it meets the rule of D-057, so **Chronos-2 is the model shown for rivers too**. Persistence keeps running beside it and the live scores will say whether this holds.
 
 **Bands.** A band that is too narrow or too wide is corrected by one factor per lead bucket, by which every quantile is moved from the median (`forecast/calibrate.py`): the 80th percentile, over the cells of a back-test, of how many half-widths the measured value lay from the median. The factors are written by hand into `targets.yaml` (`calibration` of a group), are kept with each run's inputs, and every back-test reports them (`band_factor` in its summary). The median is never moved. Used once so far: Chronos-2 on air held 69 % at two and three days; with the factors of the first fifteen days (1.04, 1.14, 1.23, 1.19) it held 76, 80, 81 and 77 % on the fifteen days after, which it had not seen. Rivers were left alone: inside the range over the month, and the factors of the first half (below 1) would have been wrong for the second. Power beyond three days (69.6 %) is at the edge and is left as it is until there are live scores.
 
