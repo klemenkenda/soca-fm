@@ -3,11 +3,12 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useForecast, useSeriesData, useThresholds, type Series } from '../api/queries';
+import { useForecast, useQuantities, useSeriesData, useThresholds, type Series } from '../api/queries';
 import { API } from '../auth';
 import { formatInstant, formatNumber, formatUnit } from '../format';
 import { Attribution } from './Attribution';
 import { Download } from './Download';
+import { withoutImpossible } from './possible';
 import css from './SeriesChart.module.css';
 import { Answer, Loading } from './states';
 
@@ -52,6 +53,12 @@ export function SeriesChart({ series, label, days }: { series: Series; label: st
   const [range, setRange] = useState<Range>((series.period_s ?? 0) >= 86400 ? '1y' : '7d');
   const { start, end } = span(series, days ?? RANGES[range]);
   const data = useSeriesData(series.series_id, start, end);
+  const quantities = useQuantities(lang);
+  const quantity = quantities.data?.get(series.quantity ?? '');
+  const shown = useMemo(
+    () => data.data && withoutImpossible(data.data, series.unit, quantity),
+    [data.data, series.unit, quantity],
+  );
   const thresholds = useThresholds(series.series_id, lang);
   const lines = sameValueOnce(thresholds.data?.items ?? []).map((x) => ({
     value: x.value,
@@ -91,15 +98,39 @@ export function SeriesChart({ series, label, days }: { series: Series; label: st
         </div>
       )}
       <Answer query={data} isEmpty={(answer) => answer.value.every((v) => v == null)}>
-        {(answer) => {
+        {(stored) => {
+          if (quantities.isPending) return <Loading />; // else an impossible value would show for a moment
+          const { curve: answer, left } = shown ?? { curve: stored, left: 0 };
+          const leftOut = left > 0 && (
+            <p className={css.leftOut} role="note">
+              {t(`chart.leftOut.${answer.resolution}`, { count: left, n: formatNumber(left, lang) })}
+            </p>
+          );
           const present = answer.value
             .map((v, i) => ({ v, ts: answer.ts[i]! }))
             .filter((point): point is { v: number; ts: string } => point.v != null);
           const lows = (answer.min ?? answer.value).filter((v): v is number => v != null);
           const highs = (answer.max ?? answer.value).filter((v): v is number => v != null);
-          const last = present.at(-1)!;
+          const last = present.at(-1);
           const number = (v: number) => `${formatNumber(v, lang, 3)}${unit ? ` ${unit}` : ''}`;
           const csv = `${API}/series/${series.series_id}/data?${new URLSearchParams({ format: 'csv', start, end, resolution: answer.resolution })}`;
+          const download = (
+            <>
+              <p className={css.download}>
+                <Download href={csv} sources={[series.source]}>
+                  {t('chart.csv', { count: answer.ts.length })}
+                </Download>
+              </p>
+              <Attribution credits={answer.attribution} />
+            </>
+          );
+          if (!last)
+            return (
+              <>
+                {leftOut}
+                {download}
+              </>
+            );
           return (
             <>
               <Suspense fallback={<Loading />}>
@@ -117,6 +148,7 @@ export function SeriesChart({ series, label, days }: { series: Series; label: st
                   forecast={forecast}
                 />
               </Suspense>
+              {leftOut}
               {forecast && (
                 <p className={css.forecastKey}>
                   <span aria-hidden="true" />
@@ -155,12 +187,7 @@ export function SeriesChart({ series, label, days }: { series: Series; label: st
                 })}
                 {answer.resolution !== 'raw' && ` ${t(`chart.resolution.${answer.resolution}`)}`}
               </p>
-              <p className={css.download}>
-                <Download href={csv} sources={[series.source]}>
-                  {t('chart.csv', { count: answer.ts.length })}
-                </Download>
-              </p>
-              <Attribution credits={answer.attribution} />
+              {download}
             </>
           );
         }}
