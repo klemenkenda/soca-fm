@@ -44,6 +44,35 @@ def loader_state(conn: psycopg.Connection[Any] | None = None) -> dict[str, Any]:
         return cur.execute(query).fetchone() or {"last_loaded": None, "lag_s": None}
 
 
+def upkeep(conn: psycopg.Connection[Any] | None = None) -> list[dict[str, Any]]:
+    """What the database does by itself on a timer: the averages per hour (``obs_1h``) and per day
+    (``obs_1d``) and the compression of old values. Per piece of work its period, when it last
+    succeeded and how its last run ended (``Success``, ``Failed`` or None)."""
+    query = """
+        SELECT CASE WHEN j.proc_name = 'policy_compression' THEN 'compression' ELSE coalesce(a.view_name, j.hypertable_name) END
+                 AS name,
+               EXTRACT(epoch FROM j.schedule_interval)::float8 AS every_s,
+               CASE WHEN isfinite(s.last_successful_finish) THEN s.last_successful_finish END AS last_ok,
+               s.last_run_status AS status
+        FROM timescaledb_information.jobs j
+        LEFT JOIN timescaledb_information.job_stats s ON s.job_id = j.job_id
+        LEFT JOIN timescaledb_information.continuous_aggregates a
+               ON j.hypertable_name IN (a.view_name, a.materialization_hypertable_name)
+        WHERE j.proc_name IN ('policy_refresh_continuous_aggregate', 'policy_compression') AND j.scheduled
+          AND current_schema() IN (j.hypertable_schema, a.view_schema)
+        ORDER BY every_s, name
+    """
+    with db.use(conn) as c, c.cursor(row_factory=dict_row) as cur:
+        return cur.execute(query).fetchall()
+
+
+def rules_enabled(conn: psycopg.Connection[Any] | None = None) -> int:
+    """How many rules watch the values."""
+    with db.use(conn) as c:
+        row = c.execute("SELECT count(*) FROM rule WHERE enabled").fetchone()
+    return int(row[0]) if row else 0
+
+
 def database_facts(conn: psycopg.Connection[Any] | None = None) -> dict[str, Any]:
     """The database server for the operators' page: version, size, connections, since when it runs."""
     query = """

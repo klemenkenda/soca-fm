@@ -107,3 +107,22 @@ def test_another_model_may_be_asked_for_and_what_is_not_forecast_says_so(app, fo
     assert anybody.get(V1 + f"/series/{INTERNAL}/forecast").status_code == 404  # hidden series: as if it were not there
     assert anybody.get(V1 + "/series/999999/forecast").status_code == 404
     assert insider.get(V1 + f"/series/{INTERNAL}/forecast").status_code == 200
+
+
+def test_the_groups_are_listed_with_their_state_and_what_they_say(app, forecasts, twin):  # noqa: F811
+    anybody = TestClient(app)
+    (air,) = ok(anybody.get(V1 + "/forecasts"), models.ForecastGroups)["items"]
+    assert (air["id"], air["n_series"], air["model"], air["state"]) == ("air", 1, "persistence", "critical")  # old runs
+    assert air["last"].startswith("2026-12-16T06:20") and air["reason"] == "late"
+    # 1 - 3.5/4 in the first six hours, twice as bad as the reference after them; live scores are left out
+    assert [(x["lead_bucket"], round(x["skill"], 3)) for x in air["skill"]] == [(1, 0.125), (7, -1.0)]
+    said = ok(anybody.get(V1 + "/forecasts/air/series"), models.ForecastSeriesList)
+    (row,) = said["items"]
+    assert row["series_id"] == PM10 and row["highest"] == 21.0 and row["in_6h"] is None  # it reaches three hours
+    assert anybody.get(V1 + "/forecasts/nothing/series").status_code == 404
+
+    with twin.connect() as conn:
+        conn.execute("UPDATE series SET access_class = 'internal' WHERE series_id = %s", [PM10])
+    app.state.cache.clear()
+    assert ok(anybody.get(V1 + "/forecasts"))["items"] == []
+    assert anybody.get(V1 + "/forecasts/air/series").status_code == 404

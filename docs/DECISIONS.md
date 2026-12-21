@@ -1358,3 +1358,18 @@ In a summer with storms Chronos-2 beats both naive forecasts at every lead time,
 - **EIC codes**: `events/eic.csv`, kept by hand from ENTSO-E's public lists, names 53 codes of Slovenia and what they are here. Šoštanj, TE-TOL, Brestanica and Avče were in no register: they are entities now, in their municipality but without a position, so no hazard counts them.
 
 **Consequences.** 61,913 buildings have forest of high or very high fire risk within 100 m, 25,938 of them very high. The degree is part of ten-year plans: it says how a forest is, not how dry it is today. Outages of foreign lines stay without an entity. Beričevo-Kleče, Podlog-Žerjavinec and Heviz-Cirkovce have a name only: the cadastre holds no line of that name.
+
+## D-087: The first page is a board of parts with a coloured sign; what a visitor is told of the system (2026-12-21)
+
+**Context.** The overview of 2026-12-20 carried numbers, a map, warnings and feeds at once, and the owner found it too full. The system has many parts (loading, averaging, rules, forecasts, backups), and nobody could see at a glance which of them works.
+
+**Decision.**
+
+- `/` shows only tiles: a name and a sign (green circle, orange triangle, red octagon, grey for unknown; the shape differs too, for those who do not see the colours). A click opens the details beside the board, with a link to the page that has more. The address keeps what is open (`?open=system.backup`).
+- The sections are Slovenia now, forecasts, loading and storage, rules and processing, site and machines, live data, data sources. The old overview is unchanged at `/now`; all other pages stay.
+- `GET /status` gathers the states from the scheduler's record and from the database. It works also when the database does not answer: then that is what it says.
+- **Everybody sees the state of the parts**, with a reason in general words and the times. The scheduler's own words (errors, paths, commands) are only for scope `ops`. Sources and feeds the caller may not see are left out and only counted. Alerts on sensors and sources are shown to operators, as before.
+- A forecast group is orange when its newest run is an hour behind the schedule and red when two more were missed. Its accuracy is one number per range of lead times: 1 minus the geometric mean, over the series, of the error relative to the simple reference, from the back-tests.
+- Averaging and compression (timers of the database) are orange after 4 periods without a success and red after 12.
+
+**Consequences.** A new service of the scheduler appears under "Other" until it gets a place in `api/status.py`; a test fails to remind us. In wall mode `status` is the board and `overview` the old overview.

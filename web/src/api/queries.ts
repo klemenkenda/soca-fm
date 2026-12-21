@@ -69,6 +69,40 @@ export function useReady() {
   });
 }
 
+export type Status = Schemas['Status'];
+export type StatusPart = Schemas['StatusPart'];
+export type State = StatusPart['state'];
+
+/** Every part of the system, every live feed and every source, each with its state. */
+export function useStatus() {
+  return useQuery({
+    queryKey: ['status'],
+    queryFn: () => unwrap(api.GET('/api/v1/status')),
+    refetchInterval: 30_000,
+  });
+}
+
+export type ForecastGroup = Schemas['ForecastGroup'];
+
+/** What is forecast, by group, with the accuracy of its model. */
+export function useForecastGroups(enabled = true) {
+  return useQuery({
+    queryKey: ['forecasts'],
+    queryFn: () => unwrap(api.GET('/api/v1/forecasts')),
+    enabled,
+    staleTime: 300_000,
+  });
+}
+
+export function useForecastSeries(group: string) {
+  return useQuery({
+    queryKey: ['forecast-series', group],
+    queryFn: () => unwrap(api.GET('/api/v1/forecasts/{group}/series', { params: { path: { group } } })),
+    staleTime: 300_000,
+    refetchInterval: 600_000,
+  });
+}
+
 export function useSources(lang: string) {
   return useQuery({
     queryKey: ['sources', lang],
