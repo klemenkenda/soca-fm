@@ -146,9 +146,11 @@ def _newest(conn: Conn, group: str, model: str) -> Row | None:
     return found[0] if found else None
 
 
-def series(conn: Conn, access: Access, group: str, model: str, ids: list[int]) -> tuple[dt.datetime | None, list[Row]]:
+def series(
+    conn: Conn, access: Access, group: str, model: str, ids: list[int], now: dt.datetime
+) -> tuple[dt.datetime | None, list[Row]]:
     """When the newest run was issued and, per series in it, the newest measurement, the median in 6 and
-    in 24 hours, and its highest value with the time of it."""
+    in 24 hours, and the highest value still ahead (the hour under way counts) with the time of it."""
     run = _newest(conn, group, model)
     if run is None:
         return None, []
@@ -161,8 +163,9 @@ def series(conn: Conn, access: Access, group: str, model: str, ids: list[int]) -
                        AS in_6h,
                      (array_agg(v.value ORDER BY v.valid_ts) FILTER (WHERE v.valid_ts >= %(at)s + interval '24 hours'))[1]
                        AS in_24h,
-                     max(v.value) AS highest,
-                     (array_agg(v.valid_ts ORDER BY v.value DESC NULLS LAST, v.valid_ts))[1] AS highest_at
+                     max(v.value) FILTER (WHERE v.valid_ts > %(past)s) AS highest,
+                     (array_agg(v.valid_ts ORDER BY v.value DESC NULLS LAST, v.valid_ts)
+                       FILTER (WHERE v.valid_ts > %(past)s))[1] AS highest_at
               FROM forecast_value v
               WHERE v.run_id = %(run)s AND v.q = 500 AND v.series_id = ANY(%(ids)s) AND v.valid_ts >= %(at)s - interval '1 day'
               GROUP BY v.series_id) f ON f.series_id = s.series_id
@@ -172,7 +175,9 @@ def series(conn: Conn, access: Access, group: str, model: str, ids: list[int]) -
         WHERE {access.clause("s.access_class", "s.source_id")}
         ORDER BY e.name, q.code, s.series_id
     """
-    return run["issue_time"], _rows(conn, query, {"run": run["run_id"], "at": run["issue_time"], "ids": ids})
+    past = now - dt.timedelta(hours=1)
+    params = {"run": run["run_id"], "at": run["issue_time"], "ids": ids, "past": past}
+    return run["issue_time"], _rows(conn, query, params)
 
 
 CURVE_STEP_S = 3 * 3600
