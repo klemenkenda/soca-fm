@@ -68,7 +68,21 @@ def forecasts(twin, monkeypatch):  # noqa: F811
             conn.execute(
                 "INSERT INTO forecast_score (model_id, series_id, issue_date, lead_bucket, origin, target_group, n, n_all, "
                 "mae, mae_ref, coverage_80, rmse, y_mean, y_var) VALUES (%s, %s, %s, %s, %s, 'air', %s, %s, %s, %s, %s, %s, %s, %s)",
-                [ids[name], PM10, day, bucket, origin, n, n, mae, ref, cover, 1.5 * mae, 20.0 if n < 30 else 28.0, 64.0],
+                [
+                    ids[name],
+                    PM10,
+                    day,
+                    bucket,
+                    origin,
+                    n,
+                    n,
+                    mae,
+                    ref,
+                    cover,
+                    1.5 * mae,
+                    20.0 if n < 30 else 28.0,
+                    64.0,
+                ],
             )
     return ids
 
@@ -122,7 +136,11 @@ def test_the_groups_are_listed_with_their_state_and_what_they_say(app, forecasts
     (row,) = said["items"]
     assert row["series_id"] == PM10 and row["highest"] == 21.0 and row["in_6h"] is None  # it reaches three hours
     good = row["accuracy"]
-    assert (good["n"], good["first"], good["last"]) == (60, "2026-11-01", "2026-11-02")  # the first 24 hours, back-tests only
+    assert (good["n"], good["first"], good["last"]) == (
+        60,
+        "2026-11-01",
+        "2026-11-02",
+    )  # the first 24 hours, back-tests only
     mse, mean = (10 * 9 + 30 * 36 + 20 * 81) / 60, (10 * 20 + 30 * 28 + 20 * 20) / 60
     assert good["rmse"] == pytest.approx(mse**0.5) and good["r2"] == pytest.approx(1 - mse / (64 + 16))
     assert good["share"] == pytest.approx((10 * 2 + 30 * 4 + 20 * 6) / 60 / mean)
