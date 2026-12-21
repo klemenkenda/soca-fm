@@ -220,7 +220,7 @@ _SELECT = (
 )
 # the same quantity at the same entity, from a source that may fill the context
 _HISTORY = (
-    "SELECT t.series_id AS target_id,"
+    "SELECT t.series_id AS target_id, coalesce(r.last_ts >= t.first_ts, false) AS reaches,"
     + _COLUMNS
     + """
   JOIN series t ON t.entity_id = r.entity_id AND t.quantity_id = r.quantity_id AND t.series_id <> r.series_id
@@ -264,10 +264,13 @@ def resolve(group: Group, conn: psycopg.Connection[Any]) -> list[SeriesInfo]:
             for row in cur.execute(_SELECT, params):
                 found[row["series_id"]] = row
         history: dict[int, dict[str, list[SeriesInfo]]] = {}
+        reaching: set[tuple[int, int]] = set()  # (target, history series that was still measured when it began)
         if group.history and found:
             params = {"ids": list(found), "sources": list(group.history), "step": group.step.to_pytimedelta()}
             for row in cur.execute(_HISTORY, params):
                 history.setdefault(row["target_id"], {}).setdefault(row["source"], []).append(_info(row))
+                if row["reaches"]:
+                    reaching.add((row["target_id"], row["series_id"]))
     out = []
     remarks: dict[str, list[str]] = {}
     for series_id, row in sorted(found.items()):
@@ -282,6 +285,9 @@ def resolve(group: Group, conn: psycopg.Connection[Any]) -> list[SeriesInfo]:
             regular = [c for c in candidates if c.period is not None]
             if len(candidates) > 1 and len(regular) == 1:
                 candidates = regular
+            if len(candidates) > 1:  # an instrument that stopped years ago has nothing for the context
+                current = [c for c in candidates if (series_id, c.series_id) in reaching]
+                candidates = current if len(current) == 1 else candidates
             if len(candidates) > 1:  # which of them is the same thing? better none than a wrong one
                 remarks.setdefault(f"several history series in {source}, none is used", []).append(info.key)
             elif candidates:

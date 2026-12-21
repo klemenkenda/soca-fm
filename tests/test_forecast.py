@@ -730,6 +730,27 @@ def test_resolve_finds_the_series_and_their_history(db):
     assert targets.resolve(db_group(select=({"source": "live", "keys": ["nothing"]},)), db) == []
 
 
+def test_of_several_histories_the_one_that_reaches_the_target_is_used(db):
+    ids = seed(db)
+    again = db.execute(
+        "INSERT INTO series (key, source_id, quantity_id, entity_id, statistic, period, time_label, access_class) "
+        "SELECT 'gauge:hourly:old', source_id, quantity_id, entity_id, statistic, period, time_label, access_class "
+        "FROM series WHERE series_id = %s RETURNING series_id",
+        [ids["pages"]],
+    ).fetchone()[0]
+
+    def history(**last):
+        db.execute("UPDATE series SET first_ts = '2026-12-01' WHERE series_id = %s", [ids["live"]])
+        for series_id, ts in ((ids["pages"], last["pages"]), (again, last["again"])):
+            db.execute("UPDATE series SET last_ts = %s WHERE series_id = %s", [ts, series_id])
+        return [h.series_id for h in targets.resolve(db_group(), db)[0].history]
+
+    assert history(pages="2026-12-05", again="2008-12-31") == [ids["pages"]]
+    assert history(pages="2026-12-05", again="2026-12-05") == []  # which of them is the same thing?
+    assert history(pages="2009-12-31", again="2008-12-31") == []
+    assert history(pages=None, again=None) == []
+
+
 def test_a_run_is_stored_once_and_as_issued(db):
     ids = seed(db)
     rivers = db_group()
