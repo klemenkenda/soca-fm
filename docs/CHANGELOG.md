@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21 19:55: Plan 13, the net for floods deployed on sentinel
+
+- Pulled 13d6c15 (PR #172), `npm ci` and `npm run build` in `web/`, `jobs restart forecast` and `api`. `river_mix` is the river forecast shown. `forecast run --group rivers` once by hand: 322 series for the 14:20 UTC issue time, so that the pages did not wait for the 20:20 UTC run.
+- Scores of a back-test of `river_mix` from 2 to 17 December kept as history (62,101 rows with those of persistence and seasonal naive).
+- With it PR #161 went live too: the catchments are run from the first ECMWF run there is.
+
 ## 2026-12-21: Plan 13, a net for floods in the river forecast (code)
 
 - New model `river_mix`, shown for rivers in place of `chronos2_runoff` (D-104): the latter moved towards a small net fitted on ARSO's daily archive of 1995 to 2024, which can go beyond the record. `forecast/river_net.py`, `river_net_fit.py`, `river_net.npz` (0.6 MB). `chronos2` alone is no longer run for rivers. No migration.
