@@ -63,7 +63,7 @@ Each dataset enters through a **connector** like any other source (`ingest/<name
 
 *B6 is built (D-075): Eurostat's Census 2021 grid of 1 km, the counts SURS reported (`pop_grid`); SURS's own finer grid has no open download that was found.*
 
-*B4 is begun otherwise (D-064): hospitals, health centres, pharmacies and care homes come from RIZDDZ, the official register of providers of health care, placed with GURS's register of addresses; not from OpenStreetMap. A hospital is an institution, as NIJZ counts. Schools, kindergartens, fire and police stations wait for their registers; schools are set aside by the owner (2026-12-21).*
+*B4 is begun otherwise (D-064): hospitals, health centres, pharmacies and care homes come from RIZDDZ, the official register of providers of health care, placed with GURS's register of addresses; not from OpenStreetMap. A hospital is an institution, as NIJZ counts. Fire and police stations come from OpenStreetMap at the owner's wish (D-101), until there is an official list. Kindergartens wait for a register; schools are set aside by the owner (2026-12-21).*
 
 *B2 is half built (D-055): the lines of the DRSV hydrography (CC BY 4.0), 406,871 segments with direction of flow. The catchments are DRSV's hydrographic areas in four levels (D-083), each the land draining directly into its stretch.*
 

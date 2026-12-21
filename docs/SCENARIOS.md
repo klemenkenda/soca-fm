@@ -107,7 +107,7 @@ Common to all types:
 | `L-NOT-FORECAST` | always | This is a what-if computation on stated assumptions. It does not say that the event will happen or how it would unfold | To je izračun »kaj če« ob navedenih predpostavkah. Ne pove, ali se bo dogodek zgodil in kako bi potekal |
 | `L-POP-NIGHT` | any people indicator | People are counted where they are registered as living, as of *year*. Workplaces, schools, tourists and the time of day are not taken into account | Prebivalci so šteti po prijavljenem prebivališču, stanje *leto*. Delovna mesta, šole, turisti in ura dneva niso upoštevani |
 | `L-POP-GRID` | any people indicator | People are counted on a grid of *size* m cells and spread evenly inside each cell | Prebivalci so šteti po mreži s celicami *size* m in znotraj celice enakomerno porazdeljeni |
-| `L-OSM` | any entity with `attrs.origin = 'osm'` among the inputs | Some facilities come from OpenStreetMap and may be missing, out of date or slightly misplaced | Del objektov je iz OpenStreetMap; lahko manjkajo, so zastareli ali nekoliko zamaknjeni |
+| `L-OSM` | any entity whose `attrs.origin` begins with `osm:` among the inputs | Some facilities come from OpenStreetMap and may be missing, out of date or slightly misplaced | Del objektov je iz OpenStreetMap; lahko manjkajo, so zastareli ali nekoliko zamaknjeni |
 | `L-REG-NOW` | `base_time` more than 30 days before the run | Registers of buildings, roads and facilities are those of today, not of the chosen date | Registri stavb, cest in objektov so današnji, ne z izbranega datuma |
 | `L-EXCLUDED` | `excluded` not empty | *n* items could not be placed and are left out; they are listed | *n* elementov ni bilo mogoče umestiti in so izpuščeni; navedeni so v seznamu |
 

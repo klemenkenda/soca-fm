@@ -129,6 +129,15 @@ def entities(
     return _rows(conn, query, params)
 
 
+def origin_ids(conn: Conn, access: Access, attrs: Row | None) -> set[int]:
+    """The source of the register an entity was made from (``attrs.origin``, "<source>:<code>"), to credit it."""
+    name = str((attrs or {}).get("origin") or "").partition(":")[0]
+    query = (
+        f"SELECT so.source_id FROM source so WHERE so.name = %s AND {access.clause('so.access_class', 'so.source_id')}"
+    )
+    return {int(i) for (i,) in conn.execute(query, [name]).fetchall()}
+
+
 def entity(conn: Conn, access: Access, entity_id: int) -> Row | None:
     """One entity with its attributes, its providers' identifiers and its relations in both directions."""
     found = _rows(
