@@ -42,11 +42,21 @@ class Group:
 
 
 @dataclasses.dataclass(frozen=True)
+class Retention:
+    """A run older than ``full`` keeps only these quantiles at these lead times."""
+
+    full: pd.Timedelta
+    quantiles: tuple[float, ...]
+    leads: tuple[pd.Timedelta, ...]
+
+
+@dataclasses.dataclass(frozen=True)
 class Targets:
     quantiles: tuple[float, ...]
     reference: str
     lags: dict[str, pd.Timedelta]  # source -> publication lag; "default" for the rest
     groups: dict[str, Group]
+    retention: Retention | None = None  # None: every run is kept whole
 
     def group(self, name: str) -> Group:
         if name not in self.groups:
@@ -96,7 +106,19 @@ def parse(doc: dict[str, Any]) -> Targets:
         if doc["reference"] not in group.models:
             raise ValueError(f"group {name}: the reference model {doc['reference']!r} must be among its models")
         groups[name] = group
-    return Targets(quantiles, str(doc["reference"]), lags, groups)
+    keep = None
+    if doc.get("retention"):
+        r = doc["retention"]
+        keep = Retention(
+            pd.Timedelta(r["full"]),
+            tuple(float(q) for q in r["quantiles"]),
+            tuple(pd.Timedelta(x) for x in r["leads"]),
+        )
+        if keep.full < pd.Timedelta("8D") or 0.5 not in keep.quantiles or not set(keep.quantiles) <= set(quantiles):
+            raise ValueError("retention: `full` of at least 8 days (a run must be scored first), quantiles with 0.5")
+        if not keep.leads or min(keep.leads) <= pd.Timedelta(0):
+            raise ValueError("retention: name the lead times that are kept")
+    return Targets(quantiles, str(doc["reference"]), lags, groups, keep)
 
 
 @functools.cache
