@@ -13,7 +13,9 @@ events     event         events that began in the last days (default 7, at most 
                          severity and start; only what the caller may see, as ``GET /events``
 
 Lines and areas are simplified by about a pixel of their zoom (``ST_SimplifyPreserveTopology``)
-before they are clipped to the tile (``ST_AsMVTGeom``, extent 4096, buffer 64).
+before they are clipped to the tile (``ST_AsMVTGeom``, extent 4096, buffer 160). Things are looked for
+in the tile widened by that buffer, so that a point near the edge of the next tile is in this one too:
+its symbol reaches over the edge and would otherwise be cut off there.
 """
 
 from __future__ import annotations
@@ -26,7 +28,7 @@ import psycopg
 from .access import Access
 
 EXTENT = 4096
-BUFFER = 64
+BUFFER = 160  # units of the tile's grid: 20 px of the web's 512 px tiles, more than half the largest symbol
 SPECK = 24  # units of the tile's grid
 MAX_ZOOM = 16
 LAYERS = ("roads", "rivers", "entities", "floods", "events")
@@ -56,7 +58,8 @@ def _min_width(z: int) -> int:
 
 
 _TILE = """
-WITH b AS (SELECT ST_TileEnvelope(%(z)s, %(x)s, %(y)s) AS env, ST_Transform(ST_TileEnvelope(%(z)s, %(x)s, %(y)s), 4326) AS env4326),
+WITH b AS (SELECT ST_TileEnvelope(%(z)s, %(x)s, %(y)s) AS env,
+                  ST_Transform(ST_Expand(ST_TileEnvelope(%(z)s, %(x)s, %(y)s), %(margin)s), 4326) AS env4326),
 f AS (
   SELECT ST_AsMVTGeom({geom}, b.env, {extent}, {buffer}) AS geom, {props}
     FROM {source}, b
@@ -80,7 +83,7 @@ def query(
 ) -> tuple[str | None, dict[str, Any]]:
     """The SQL of one layer's tile and its parameters (without z/x/y); None when the layer has
     nothing at this zoom."""
-    params: dict[str, Any] = {"layer": layer, "tol": pixel_m(z)}
+    params: dict[str, Any] = {"layer": layer, "tol": pixel_m(z), "margin": BUFFER * pixel_m(z)}
     if layer == "roads":
         params["classes"] = _road_classes(z)
         source, props = "road_edge r", "r.class, r.name, r.section"

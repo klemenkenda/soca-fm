@@ -94,6 +94,22 @@ def test_types_asked_for_by_name_are_there_from_afar_and_areas_too(map_data):
     assert "OBČINA".encode() not in tiles.tile(map_data, Access.anonymous(), "entities", *Z12)
 
 
+def test_a_point_near_the_edge_is_in_the_next_tile_too(map_data):
+    z, x, y = Z12
+    east = (x + 1) / 2**z * 360 - 180  # the edge between this tile and the next one to the east
+    unit = 360 / 2**z / tiles.EXTENT  # a unit of the tile's grid, in degrees of longitude
+    for name, units in (("GASILSKI DOM OB ROBU", 50), ("GASILSKI DOM DALEČ", 3 * tiles.BUFFER)):
+        map_data.execute(
+            "INSERT INTO entity (type, name, geom) VALUES ('fire_station', %s, ST_SetSRID(ST_MakePoint(%s, %s), 4326))",
+            [name, east - units * unit, LJUBLJANA[1]],
+        )
+    here = tiles.tile(map_data, Access.anonymous(), "entities", *Z12)
+    assert b"GASILSKI DOM OB ROBU" in here and "GASILSKI DOM DALEČ".encode() in here
+    # its symbol reaches over the edge: the next tile draws it too, else it would be cut off there
+    beside = tiles.tile(map_data, Access.anonymous(), "entities", z, x + 1, y)
+    assert b"GASILSKI DOM OB ROBU" in beside and "GASILSKI DOM DALEČ".encode() not in beside
+
+
 def test_floods_from_zoom_ten_and_empty_tiles(map_data):
     assert tiles.tile(map_data, Access.anonymous(), "floods", *Z7) == b""
     assert b"IKPN_Q100_7" in tiles.tile(map_data, Access.anonymous(), "floods", *Z12)

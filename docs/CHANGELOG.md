@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 12, symbols no longer cut off at tile edges (code)
+
+- A vector tile also holds what lies up to 20 px beyond its edge (buffer 160 of 4096, was 64), and things are looked for in the tile widened by that much. A symbol near the edge of a tile is drawn by the next tile as well, instead of being cut in half on the map of objects and the other maps of vector tiles.
+- To deploy: pull, `jobs restart api` (empties the tile cache of the API). No migration, no web build. Browsers may keep tiles they already have for up to 6 hours.
+
 ## 2026-12-21: Plan 13, live station rain without gaps (code)
 
 - `arso_live` now also stores `tp_12h_acc`, ARSO's running total of rain since 06 or 18 UTC. `rr_val` is the rain of the station's own interval: 84 of about 100 stations report every 10 minutes and are polled every 30, so it held 890 of the 2,586 mm that fell at them between polls from 18 to 21 December. The other 16 report every 30 minutes and lose nothing.
