@@ -10,3 +10,4 @@
   background: var(--panel-solid); border: 1px solid var(--line-strong); border-radius: var(--radius-s); cursor: pointer;
 }
 .retry:hover { background: var(--chip); }
+.leftOut { margin: 10px 0; padding: 8px 12px; font-size: 13px; color: var(--fg); background: var(--warn-wash); border-left: 3px solid var(--amber); border-radius: var(--radius-s); }

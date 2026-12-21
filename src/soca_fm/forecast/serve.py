@@ -95,6 +95,70 @@ def groups(conn: psycopg.Connection[Any], access: Access, now: dt.datetime) -> l
     return out
 
 
+_RUNS = """
+SELECT r.issue_time, r.created_at, r.inputs->'groups'->%(group)s AS i
+  FROM forecast_run r JOIN model m USING (model_id)
+ WHERE r.scenario_run_id IS NULL AND r.status = 'done' AND r.inputs->'groups' ? %(group)s AND m.name = %(model)s
+ ORDER BY r.issue_time DESC LIMIT %(n)s
+"""
+RUNS_SHOWN = 8
+
+
+def of_model(conn: psycopg.Connection[Any], access: Access, name: str, now: dt.datetime) -> dict[str, Any] | None:
+    """What is known of a model: for every group that runs it and that the caller sees, how it is run, how
+    good it was beside the other models of the group, and its newest runs. None: no such group."""
+    t = load()
+    kind = conn.execute(
+        "SELECT version, kind FROM model WHERE name = %s ORDER BY model_id DESC LIMIT 1", [name]
+    ).fetchone()
+    mine = [g for g in groups(conn, access, now) if name in g["models"]]
+    if kind is None or not mine:
+        return None
+    out = []
+    for g in mine:
+        c = t.groups[g["id"]]
+        whole, quantities = queries.evaluation(conn, access, c.name, list(c.models))
+        runs = []
+        for issued, made, i in conn.execute(_RUNS, {"group": c.name, "model": name, "n": RUNS_SHOWN}):
+            i = i if isinstance(i, dict) else {}
+            cost = i.get("model") or {}
+            runs.append(
+                {
+                    "issue_time": issued,
+                    "made_at": i.get("started") or made,
+                    "seconds": i.get("seconds"),
+                    "device": cost.get("device"),
+                    "values": i.get("rows"),
+                }
+            )
+        out.append(
+            {
+                "id": c.name,
+                "title": c.title,
+                "shown": g["model"] == name,
+                "state": g["state"],
+                "n_series": g["n_series"],
+                "step_s": c.step.total_seconds(),
+                "horizon_s": g["horizon_s"],
+                "context_s": (c.step * c.context).total_seconds(),
+                "season_s": (c.step * c.season).total_seconds(),
+                "every_s": g["every_s"],
+                "weather": [f.name for f in c.covariates.fields] if c.covariates and _reads_weather(name) else [],
+                "band_widened": bool(c.calibration.get(name)),
+                "models": whole,
+                "quantities": [q for q in quantities if q["model"] == name],
+                "runs": runs,
+            }
+        )
+    return {"name": name, "version": kind[0], "kind": kind[1], "reference": t.reference, "groups": out}
+
+
+def _reads_weather(name: str) -> bool:
+    from .run import reads_weather
+
+    return reads_weather([name])
+
+
 _MODELS = """
 SELECT DISTINCT m.name FROM forecast_score s JOIN model m USING (model_id) WHERE s.series_id = %(id)s
 UNION
@@ -115,6 +179,10 @@ SELECT valid_ts, q, value FROM forecast_value
 """
 _SCORES = """
 SELECT s.origin, s.lead_bucket, sum(s.n)::bigint AS n, sum(s.mae * s.n) / sum(s.n) AS mae,
+       sqrt(sum(s.rmse ^ 2 * s.n) / sum(s.n)) AS rmse,
+       1 - sum(s.rmse ^ 2 * s.n) FILTER (WHERE s.y_var IS NOT NULL)
+           / nullif(sum((s.y_var + s.y_mean ^ 2) * s.n) - sum(s.y_mean * s.n) ^ 2
+                    / nullif(sum(s.n) FILTER (WHERE s.y_var IS NOT NULL), 0), 0) AS r2,
        sum(s.mae_ref * s.n) / sum(s.n) AS mae_reference, sum(s.coverage_80 * s.n) / sum(s.n) AS coverage_80,
        min(s.issue_date) AS first, max(s.issue_date) AS last, count(DISTINCT s.issue_date) AS days
   FROM forecast_score s JOIN model m USING (model_id)
@@ -127,7 +195,7 @@ def evaluation(conn: psycopg.Connection[Any], series_id: int, model: str) -> lis
     """Per origin: the period and, by lead time, the error of the median, the reference's error on
     the same forecasts, the skill (1 - error / reference's error) and how often the 10-90 % band held."""
     out: dict[str, dict[str, Any]] = {}
-    for origin, bucket, n, mae, ref, cover, first, last, days in conn.execute(
+    for origin, bucket, n, mae, rmse, r2, ref, cover, first, last, days in conn.execute(
         _SCORES, {"id": series_id, "model": model}
     ):
         part = out.setdefault(origin, {"origin": origin, "first": first, "last": last, "days": 0, "leads": []})
@@ -139,6 +207,8 @@ def evaluation(conn: psycopg.Connection[Any], series_id: int, model: str) -> lis
                 "lead": score.LEAD_LABEL.get(bucket, str(bucket)),
                 "n": n,
                 "mae": mae,
+                "rmse": rmse,
+                "r2": r2,
                 "mae_reference": ref,
                 "skill": None if not ref else 1 - mae / ref,
                 "coverage_80": cover,

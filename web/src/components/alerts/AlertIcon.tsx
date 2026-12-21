@@ -14,6 +14,11 @@ const SHAPES: Record<Shape, { outline: string; glyph: string }> = {
     outline: 'M7 3.5h18A3.5 3.5 0 0 1 28.5 7v18a3.5 3.5 0 0 1-3.5 3.5H7A3.5 3.5 0 0 1 3.5 25V7A3.5 3.5 0 0 1 7 3.5Z',
     glyph: 'translate(7 7) scale(.75)',
   },
+  report: {
+    outline:
+      'M14.2 2.6a2.6 2.6 0 0 1 3.6 0l11.6 11.6a2.6 2.6 0 0 1 0 3.6L17.8 29.4a2.6 2.6 0 0 1-3.6 0L2.6 17.8a2.6 2.6 0 0 1 0-3.6Z',
+    glyph: 'translate(8.8 8.8) scale(.6)',
+  },
 };
 
 /** On a grid of 24; `solid` parts are filled, `line` parts are drawn. */
@@ -35,6 +40,10 @@ const GLYPHS: Record<Glyph, { line?: string; solid?: string }> = {
     solid:
       'M5 15.5a2 2 0 1 1 0 4 2 2 0 0 1 0-4ZM11 17.5a2 2 0 1 1 0 4 2 2 0 0 1 0-4ZM9.5 11a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z',
     line: 'M18.5 2.8a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z',
+  },
+  jam: {
+    // two cars, one behind the other
+    line: 'M4 10.5v-3L6 3h12l2 4.5v3ZM4 21.5v-3L6 14h12l2 4.5v3Z',
   },
   system: { line: 'M3.5 4h17v6.5h-17ZM3.5 13.5h17V20h-17ZM7 7.2h.1M7 16.7h.1' },
 };

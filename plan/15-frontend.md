@@ -113,7 +113,7 @@ All third-party code is bundled (no CDN), so the site works in closed networks a
 
 ## Acceptance checks
 
-- [ ] The four old pages are gone and their functions are reachable in the app; a checklist of every old feature (taken from the old JS) is ticked or explicitly dropped with the owner's agreement.
+- [x] The four old pages are gone and their functions are reachable in the app; a checklist of every old feature (taken from the old JS) is ticked or explicitly dropped with the owner's agreement.
   - *With the old pages goes what only they use (owner, 2026-12-20: the old site is retired as a whole, its pages are not moved onto `/api/v1` first; the list is kept in plan 06, part F, steps 17 and 18): remove `dashboard/series_store.py`, `collect.Inventory`, the builds of `profile.py`, the threads `store_keeper`, `profile_keeper` and `scanner`, and `filecache.pkl`; delete `data\dashboard\series_store` (19.5 GB) and the pickles on sentinel, with the owner's yes at that moment; generate `docs/INVENTORY.md` from the database.*
   - *State, 2026-12-20 (D-050): the pages and what only they used are removed from the code. The directories on sentinel were deleted the same evening with the owner's yes. `docs/INVENTORY.md` is generated from the database since 2026-12-21 (`python -m soca_fm.registry inventory`). The old features:*
 
@@ -124,7 +124,7 @@ All third-party code is bundled (no CDN), so the site works in closed networks a
     | Jobs, alerts, log tails | in the application (Operations, role operator) |
     | Sensor map, site panel | in the application (map page with its tree of layers and the panel of a place, D-062; on Leaflet, not yet the tiles of step C) |
     | Warnings above thresholds on the map | in the application (open warnings on the map and the overview, threshold lines on the charts, D-065, D-066) |
-    | Heatmaps (ten layers, D-024) | nine in the application (D-081): earthquakes, lightning, interventions, accidents, serious accidents (1 day to all years), air temperature, PM10, yearly precipitation, mean temperature. **Slow traffic: owner to say**, fetch NAP's table of stretches (about 3 GB) or drop it |
+    | Heatmaps (ten layers, D-024) | nine in the application (D-081): earthquakes, lightning, interventions, accidents, serious accidents (1 day to all years), air temperature, PM10, yearly precipitation, mean temperature. **Slow traffic** is dropped for now with the owner's agreement (2026-12-21): instead *Traffic now*, the road counters and reported jams (D-099); the old layer is in the backlog of `PLAN.md` |
     | "Still to download": progress, rates, limits per command | dropped from view; the code is kept (`dashboard/progress.py`), to return through `/api/v1/ops` or go |
     | Growth of the collection over time, disk, versions | dropped; data health is plan 14 (Grafana) |
     | Catalogue: coverage picture and value profiles per source | in the application (coverage picture of a source, D-058; the profile of a series in the catalogue's first look, D-066) |

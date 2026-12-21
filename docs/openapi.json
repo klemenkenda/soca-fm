@@ -3639,6 +3639,94 @@
         "title": "FirstPassword",
         "type": "object"
       },
+      "ForecastAccuracy": {
+        "additionalProperties": false,
+        "description": "How good the model was on history (back-tests), over the first 24 hours of its forecasts.",
+        "properties": {
+          "first": {
+            "format": "date",
+            "title": "First",
+            "type": "string"
+          },
+          "last": {
+            "format": "date",
+            "title": "Last",
+            "type": "string"
+          },
+          "mae": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Mean absolute error, in the unit of the series.",
+            "title": "Mae"
+          },
+          "n": {
+            "description": "Forecast values compared with what was measured.",
+            "title": "N",
+            "type": "integer"
+          },
+          "r2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "1 - squared error / spread of the measured values: 1 is perfect.",
+            "title": "R2"
+          },
+          "rmse": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Root mean square error, in the unit of the series.",
+            "title": "Rmse"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "mae over the mean of the measured values; null where zero is a convention (levels, temperature).",
+            "title": "Share"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "1 - mae / mae of the reference model.",
+            "title": "Skill"
+          }
+        },
+        "required": [
+          "n",
+          "first",
+          "last"
+        ],
+        "title": "ForecastAccuracy",
+        "type": "object"
+      },
       "ForecastCurve": {
         "additionalProperties": false,
         "properties": {
@@ -4011,6 +4099,30 @@
             "title": "N",
             "type": "integer"
           },
+          "r2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "1 - squared error / spread of the measured values: 1 is perfect.",
+            "title": "R2"
+          },
+          "rmse": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Root mean square error, in the unit of the series.",
+            "title": "Rmse"
+          },
           "skill": {
             "anyOf": [
               {
@@ -4034,6 +4146,43 @@
           "coverage_80"
         ],
         "title": "ForecastLead",
+        "type": "object"
+      },
+      "ForecastModel": {
+        "additionalProperties": false,
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/ModelGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "kind",
+          "reference",
+          "groups"
+        ],
+        "title": "ForecastModel",
         "type": "object"
       },
       "ForecastRun": {
@@ -4084,6 +4233,17 @@
       "ForecastSeriesItem": {
         "additionalProperties": false,
         "properties": {
+          "accuracy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastAccuracy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: the model was not tried on this series."
+          },
           "highest": {
             "anyOf": [
               {
@@ -5858,6 +6018,53 @@
         "title": "MapSites",
         "type": "object"
       },
+      "MapTraffic": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "counters": {
+            "items": {
+              "$ref": "#/components/schemas/TrafficCounter"
+            },
+            "title": "Counters",
+            "type": "array"
+          },
+          "jams": {
+            "description": "Jams reported by the road operators and still open.",
+            "items": {
+              "$ref": "#/components/schemas/TrafficJam"
+            },
+            "title": "Jams",
+            "type": "array"
+          },
+          "time": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest count in it.",
+            "title": "Time"
+          }
+        },
+        "required": [
+          "counters",
+          "jams"
+        ],
+        "title": "MapTraffic",
+        "type": "object"
+      },
       "MapWidget": {
         "additionalProperties": false,
         "description": "The newest value of a quantity at every place.",
@@ -6022,6 +6229,381 @@
           "sees_everything"
         ],
         "title": "Me",
+        "type": "object"
+      },
+      "ModelGroup": {
+        "additionalProperties": false,
+        "properties": {
+          "band_widened": {
+            "description": "Whether its band is widened so that it holds what it says.",
+            "title": "Band Widened",
+            "type": "boolean"
+          },
+          "context_s": {
+            "description": "How much of the past the model is given.",
+            "title": "Context S",
+            "type": "number"
+          },
+          "every_s": {
+            "title": "Every S",
+            "type": "number"
+          },
+          "horizon_s": {
+            "title": "Horizon S",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "models": {
+            "description": "All models of the group in the back-tests, to compare.",
+            "items": {
+              "$ref": "#/components/schemas/ModelLead"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "n_series": {
+            "title": "N Series",
+            "type": "integer"
+          },
+          "quantities": {
+            "description": "This model by quantity.",
+            "items": {
+              "$ref": "#/components/schemas/ModelQuantityLead"
+            },
+            "title": "Quantities",
+            "type": "array"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/ModelRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "season_s": {
+            "description": "The main cycle of the group.",
+            "title": "Season S",
+            "type": "number"
+          },
+          "shown": {
+            "description": "Whether this model's forecast is the one shown for the group.",
+            "title": "Shown",
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "warning",
+              "critical",
+              "off",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "step_s": {
+            "title": "Step S",
+            "type": "number"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "weather": {
+            "description": "Fields of the weather forecast the model reads.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Weather",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "shown",
+          "state",
+          "n_series",
+          "step_s",
+          "horizon_s",
+          "context_s",
+          "season_s",
+          "every_s",
+          "weather",
+          "band_widened",
+          "models",
+          "quantities",
+          "runs"
+        ],
+        "title": "ModelGroup",
+        "type": "object"
+      },
+      "ModelLead": {
+        "additionalProperties": false,
+        "properties": {
+          "coverage_80": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage 80"
+          },
+          "first": {
+            "format": "date",
+            "title": "First",
+            "type": "string"
+          },
+          "last": {
+            "format": "date",
+            "title": "Last",
+            "type": "string"
+          },
+          "lead_bucket": {
+            "description": "First hour of the range of lead times.",
+            "title": "Lead Bucket",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "n_series": {
+            "title": "N Series",
+            "type": "integer"
+          },
+          "r2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The median over the series.",
+            "title": "R2"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skill"
+          }
+        },
+        "required": [
+          "model",
+          "lead_bucket",
+          "n_series",
+          "n",
+          "first",
+          "last"
+        ],
+        "title": "ModelLead",
+        "type": "object"
+      },
+      "ModelQuantityLead": {
+        "additionalProperties": false,
+        "properties": {
+          "coverage_80": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage 80"
+          },
+          "first": {
+            "format": "date",
+            "title": "First",
+            "type": "string"
+          },
+          "last": {
+            "format": "date",
+            "title": "Last",
+            "type": "string"
+          },
+          "lead_bucket": {
+            "description": "First hour of the range of lead times.",
+            "title": "Lead Bucket",
+            "type": "integer"
+          },
+          "mae": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The median over the series, in `unit`.",
+            "title": "Mae"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "n_series": {
+            "title": "N Series",
+            "type": "integer"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "r2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The median over the series.",
+            "title": "R2"
+          },
+          "rmse": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rmse"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "mae over the mean of the measured values.",
+            "title": "Share"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skill"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "model",
+          "lead_bucket",
+          "n_series",
+          "n",
+          "first",
+          "last"
+        ],
+        "title": "ModelQuantityLead",
+        "type": "object"
+      },
+      "ModelRun": {
+        "additionalProperties": false,
+        "properties": {
+          "device": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device"
+          },
+          "issue_time": {
+            "format": "date-time",
+            "title": "Issue Time",
+            "type": "string"
+          },
+          "made_at": {
+            "format": "date-time",
+            "title": "Made At",
+            "type": "string"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long the model computed.",
+            "title": "Seconds"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Values stored, all quantiles.",
+            "title": "Values"
+          }
+        },
+        "required": [
+          "issue_time",
+          "made_at"
+        ],
+        "title": "ModelRun",
         "type": "object"
       },
       "Neighbourhood": {
@@ -10605,6 +11187,181 @@
           "observations"
         ],
         "title": "Totals",
+        "type": "object"
+      },
+      "TrafficCounter": {
+        "additionalProperties": false,
+        "properties": {
+          "direction": {
+            "description": "As the operator names it; empty where it does not.",
+            "title": "Direction",
+            "type": "string"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "flow": {
+            "description": "Vehicles an hour, over all lanes.",
+            "title": "Flow",
+            "type": "number"
+          },
+          "lanes": {
+            "title": "Lanes",
+            "type": "integer"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "occupancy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Percent of the time a vehicle is above the fullest lane's loop.",
+            "title": "Occupancy"
+          },
+          "pace": {
+            "description": "Speed against the usual one: from 90 %, 75 %, 50 %, below. Unknown: too few vehicles to say.",
+            "enum": [
+              "free",
+              "slower",
+              "slow",
+              "standing",
+              "unknown"
+            ],
+            "title": "Pace",
+            "type": "string"
+          },
+          "road": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Road"
+          },
+          "speed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Mean speed now, km/h; null without vehicles or without a usual speed.",
+            "title": "Speed"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "usual": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Usual speed of the same lanes in free traffic, km/h.",
+            "title": "Usual"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "direction",
+          "lon",
+          "lat",
+          "ts",
+          "lanes",
+          "flow",
+          "pace"
+        ],
+        "title": "TrafficCounter",
+        "type": "object"
+      },
+      "TrafficJam": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "integer"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "road": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Road"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "text_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text En"
+          },
+          "text_sl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Sl"
+          }
+        },
+        "required": [
+          "event_id",
+          "lon",
+          "lat",
+          "start"
+        ],
+        "title": "TrafficJam",
         "type": "object"
       },
       "User": {
@@ -16294,6 +17051,79 @@
         ]
       }
     },
+    "/api/v1/forecasts/models/{model}": {
+      "get": {
+        "description": "For every group the model forecasts: what it is given and how often, its accuracy in the back-tests\nbeside the other models of the group and by quantity, and its newest runs.",
+        "operationId": "forecast_model_api_v1_forecasts_models__model__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model",
+            "required": true,
+            "schema": {
+              "title": "Model",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastModel"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "A model: where and how it is run, and how good it was",
+        "tags": [
+          "forecasts"
+        ]
+      }
+    },
     "/api/v1/forecasts/warnings": {
       "get": {
         "description": "The open warnings from forecasts, the soonest first: at most one per series, about the highest\nthreshold that its newest forecast passes with a probability of at least a half. `expected` says\nwhen, how high and how probable. One ends when a later forecast no longer says so, or when the\nthreshold is passed in the measurements (then it is among the alerts).",
@@ -16445,7 +17275,7 @@
     },
     "/api/v1/forecasts/{group}/series": {
       "get": {
-        "description": "Per series the newest measurement and the median of the forecast: in 6 hours, in 24 hours, and the\nhighest value it reaches. The whole curve is at `/series/{series_id}/forecast`.",
+        "description": "Per series the newest measurement and the median of the forecast: in 6 hours, in 24 hours, and the\nhighest value it reaches, with the accuracy of the model on history. The whole curve is at `/series/{series_id}/forecast`.",
         "operationId": "forecast_series_api_v1_forecasts__group__series_get",
         "parameters": [
           {
@@ -16954,6 +17784,58 @@
           }
         },
         "summary": "Every place with series, for the map",
+        "tags": [
+          "map"
+        ]
+      }
+    },
+    "/api/v1/map/traffic": {
+      "get": {
+        "description": "Each direction of a road counter with its speed now against its usual one, and the jams that the\nroad operators report. Between the counters nothing is known. Empty for who may not see the sources.",
+        "operationId": "map_traffic_api_v1_map_traffic_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapTraffic"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Traffic now: counted speeds and reported jams",
         "tags": [
           "map"
         ]

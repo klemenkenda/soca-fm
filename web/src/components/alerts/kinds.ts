@@ -1,6 +1,7 @@
 // What an alert is about, for its icon and its line of text. One place, so that the alerts page, the
 // map and the overview draw and say the same.
-//   shape   what it regards: a triangle for a hazard, a circle for one sensor, a square for a source or the system
+//   shape   what it regards: a triangle for a hazard, a circle for one sensor, a square for a source or the system,
+//           a diamond for something reported to have happened
 //   glyph   its type: water, air, radiation ...; no signal, a flat line, a spike ...
 //   level   its severity: outlined for a warning, filled for an alarm (never colour alone)
 import type { TFunction } from 'i18next';
@@ -8,10 +9,10 @@ import type { TFunction } from 'i18next';
 import type { Alert } from '../../api/queries';
 import { formatDuration, formatNumber, formatTime, formatUnit } from '../../format';
 
-export type Shape = 'hazard' | 'sensor' | 'source';
+export type Shape = 'hazard' | 'sensor' | 'source' | 'report';
 export const HAZARDS = ['water', 'air', 'radiation', 'temperature', 'other'] as const;
 export const FAULTS = ['silent', 'gap', 'flatline', 'range', 'spike', 'neighbour'] as const;
-export type Glyph = (typeof HAZARDS)[number] | (typeof FAULTS)[number] | 'system';
+export type Glyph = (typeof HAZARDS)[number] | (typeof FAULTS)[number] | 'system' | 'jam';
 
 const OF_QUANTITY: Record<string, Glyph> = {
   discharge: 'water',

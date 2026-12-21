@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from .common import Credit, Model, StatusPart
+from .common import Credit, Model, State, StatusPart
 
 
 class ForecastStep(Model):
@@ -30,6 +30,8 @@ class ForecastLead(Model):
     lead: str = Field(examples=["7-24 h"])
     n: int = Field(description="Forecast values compared with what was measured.")
     mae: float | None = Field(description="Mean absolute error of the forecast, in the unit of the series.")
+    rmse: float | None = Field(None, description="Root mean square error, in the unit of the series.")
+    r2: float | None = Field(None, description="1 - squared error / spread of the measured values: 1 is perfect.")
     mae_reference: float | None = Field(description="The same for the reference model, on the same forecasts.")
     skill: float | None = Field(description="1 - mae / mae_reference: above 0 is better than the reference.")
     coverage_80: float | None = Field(description="Share of measured values inside the band from p10 to p90.")
@@ -75,6 +77,22 @@ class ForecastGroups(Model):
     items: list[ForecastGroup]
 
 
+class ForecastAccuracy(Model):
+    """How good the model was on history (back-tests), over the first 24 hours of its forecasts."""
+
+    n: int = Field(description="Forecast values compared with what was measured.")
+    first: dt.date
+    last: dt.date
+    mae: float | None = Field(None, description="Mean absolute error, in the unit of the series.")
+    rmse: float | None = Field(None, description="Root mean square error, in the unit of the series.")
+    r2: float | None = Field(None, description="1 - squared error / spread of the measured values: 1 is perfect.")
+    share: float | None = Field(
+        None,
+        description="mae over the mean of the measured values; null where zero is a convention (levels, temperature).",
+    )
+    skill: float | None = Field(None, description="1 - mae / mae of the reference model.")
+
+
 class ForecastSeriesItem(Model):
     series_id: int
     place: str | None = None
@@ -87,6 +105,7 @@ class ForecastSeriesItem(Model):
     in_24h: float | None = None
     highest: float | None = Field(None, description="The highest value of the median curve.")
     highest_at: dt.datetime | None = None
+    accuracy: ForecastAccuracy | None = Field(None, description="Null: the model was not tried on this series.")
 
 
 class ForecastSeriesList(Model):
@@ -110,3 +129,57 @@ class ForecastCurves(Model):
     start: dt.datetime | None = Field(None, description="The beginning of the first value of every list.")
     step_s: int
     items: list[ForecastCurve]
+
+
+class ModelLead(Model):
+    model: str
+    lead_bucket: int = Field(description="First hour of the range of lead times.")
+    n_series: int
+    n: int
+    first: dt.date
+    last: dt.date
+    r2: float | None = Field(None, description="The median over the series.")
+    skill: float | None = None
+    coverage_80: float | None = None
+
+
+class ModelQuantityLead(ModelLead):
+    quantity: str | None = None
+    unit: str | None = None
+    mae: float | None = Field(None, description="The median over the series, in `unit`.")
+    rmse: float | None = None
+    share: float | None = Field(None, description="mae over the mean of the measured values.")
+
+
+class ModelRun(Model):
+    issue_time: dt.datetime
+    made_at: dt.datetime
+    seconds: float | None = Field(None, description="How long the model computed.")
+    device: str | None = None
+    values: int | None = Field(None, description="Values stored, all quantiles.")
+
+
+class ModelGroup(Model):
+    id: str
+    title: str
+    shown: bool = Field(description="Whether this model's forecast is the one shown for the group.")
+    state: State
+    n_series: int
+    step_s: float
+    horizon_s: float
+    context_s: float = Field(description="How much of the past the model is given.")
+    season_s: float = Field(description="The main cycle of the group.")
+    every_s: float
+    weather: list[str] = Field(description="Fields of the weather forecast the model reads.")
+    band_widened: bool = Field(description="Whether its band is widened so that it holds what it says.")
+    models: list[ModelLead] = Field(description="All models of the group in the back-tests, to compare.")
+    quantities: list[ModelQuantityLead] = Field(description="This model by quantity.")
+    runs: list[ModelRun]
+
+
+class ForecastModel(Model):
+    name: str
+    version: str
+    kind: str
+    reference: str
+    groups: list[ModelGroup]

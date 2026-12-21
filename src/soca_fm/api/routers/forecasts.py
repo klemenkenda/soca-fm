@@ -51,7 +51,7 @@ def forecast_groups(request: Request, db: Database, access: Caller) -> Response:
 )
 def forecast_series(group: str, request: Request, db: Database, access: Caller) -> Response:
     """Per series the newest measurement and the median of the forecast: in 6 hours, in 24 hours, and the
-    highest value it reaches. The whole curve is at `/series/{series_id}/forecast`."""
+    highest value it reaches, with the accuracy of the model on history. The whole curve is at `/series/{series_id}/forecast`."""
     serve = _serve()
 
     def build() -> tuple[Any, set[int]]:
@@ -60,8 +60,31 @@ def forecast_series(group: str, request: Request, db: Database, access: Caller) 
             raise not_found("group of forecasts")
         issued, rows = by_group.series(db.conn, access, group, found["model"], found["series"])
         sources = {r.pop("source_id") for r in rows}
+        good = by_group.accuracy(db.conn, access, group, found["model"])
+        for r in rows:
+            r["accuracy"] = good.get(r["series_id"])
         body = {"group": group, "model": found["model"], "issue_time": issued, "items": rows}
         return {**body, "attribution": credits(request, db, sources)}, sources
+
+    return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
+
+
+@router.get(
+    "/forecasts/models/{model}",
+    response_model=models.ForecastModel,
+    summary="A model: where and how it is run, and how good it was",
+    responses=NOT_FOUND,
+)
+def forecast_model(model: str, request: Request, db: Database, access: Caller) -> Response:
+    """For every group the model forecasts: what it is given and how often, its accuracy in the back-tests
+    beside the other models of the group and by quantity, and its newest runs."""
+    serve = _serve()
+
+    def build() -> tuple[Any, set[int]]:
+        body = serve.of_model(db.conn, access, model, dt.datetime.now(dt.UTC))
+        if body is None:
+            raise not_found("model")
+        return body, set()
 
     return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
 

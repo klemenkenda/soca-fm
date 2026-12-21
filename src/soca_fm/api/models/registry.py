@@ -299,3 +299,40 @@ class MapField(Model):
     mean: float | None = Field(None, description="Of a climate average: the mean of the country.")
     change: float | None = Field(None, description="Of a climate average: from 1961-1990 to 2015-2024.")
     attribution: list[Credit] = []
+
+
+class TrafficCounter(Model):
+    entity_id: int
+    name: str
+    direction: str = Field(description="As the operator names it; empty where it does not.")
+    road: str | None = None
+    lon: float
+    lat: float
+    ts: dt.datetime
+    lanes: int
+    flow: float = Field(description="Vehicles an hour, over all lanes.")
+    occupancy: float | None = Field(None, description="Percent of the time a vehicle is above the fullest lane's loop.")
+    speed: float | None = Field(
+        None, description="Mean speed now, km/h; null without vehicles or without a usual speed."
+    )
+    usual: float | None = Field(None, description="Usual speed of the same lanes in free traffic, km/h.")
+    pace: Literal["free", "slower", "slow", "standing", "unknown"] = Field(
+        description="Speed against the usual one: from 90 %, 75 %, 50 %, below. Unknown: too few vehicles to say."
+    )
+
+
+class TrafficJam(Model):
+    event_id: int
+    lon: float
+    lat: float
+    start: dt.datetime
+    road: str | None = None
+    text_en: str | None = None
+    text_sl: str | None = None
+
+
+class MapTraffic(Model):
+    counters: list[TrafficCounter]
+    jams: list[TrafficJam] = Field(description="Jams reported by the road operators and still open.")
+    time: dt.datetime | None = Field(None, description="The newest count in it.")
+    attribution: list[Credit] = []

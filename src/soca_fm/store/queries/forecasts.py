@@ -65,6 +65,74 @@ def skill(conn: Conn, access: Access, group: str, model: str) -> list[Row]:
     return _rows(conn, query, {"group": group, "model": model})
 
 
+# the pieces of an accuracy, from rows of forecast_score `f`: the error of the median, R2 against the mean of
+# what was measured, and the error in percent of that mean. Rows without y_var have no R2.
+_ERRORS = """
+sum(f.n) AS n, sum(f.mae * f.n) / sum(f.n) AS mae, sqrt(sum(f.rmse ^ 2 * f.n) / sum(f.n)) AS rmse,
+1 - sum(f.rmse ^ 2 * f.n) FILTER (WHERE f.y_var IS NOT NULL)
+    / nullif(sum((f.y_var + f.y_mean ^ 2) * f.n) - sum(f.y_mean * f.n) ^ 2
+             / nullif(sum(f.n) FILTER (WHERE f.y_var IS NOT NULL), 0), 0) AS r2,
+sum(f.y_mean * f.n) / nullif(sum(f.n) FILTER (WHERE f.y_var IS NOT NULL), 0) AS y_mean,
+sum(f.mae_ref * f.n) / sum(f.n) AS mae_ref, sum(f.coverage_80 * f.n) / sum(f.n) AS coverage_80
+"""
+# quantities whose zero is a convention (the gauge's, that of Celsius): an error in percent of them says nothing
+NO_PERCENT = ("water_level", "sea_level", "sea_temperature", "water_temperature", "air_temperature",
+              "groundwater_level", "groundwater_level_rel_surface")  # fmt: skip
+FIRST_DAY = (1, 7)  # the lead buckets of the first 24 hours
+
+
+def accuracy(conn: Conn, access: Access, group: str, model: str) -> dict[int, Row]:
+    """Per series how good the model was in the back-tests over the first 24 hours of a forecast."""
+    query = f"""
+        SELECT x.*, 1 - x.mae / nullif(x.mae_ref, 0) AS skill,
+               CASE WHEN q.code = ANY(%(no_percent)s) OR NOT x.y_mean > 0 THEN NULL ELSE x.mae / x.y_mean END AS share
+        FROM (SELECT f.series_id, min(f.issue_date) AS first, max(f.issue_date) AS last, {_ERRORS}
+              FROM forecast_score f JOIN model m USING (model_id)
+              WHERE f.target_group = %(group)s AND m.name = %(model)s AND f.origin = 'backtest' AND f.n > 0
+                AND f.lead_bucket = ANY(%(leads)s)
+              GROUP BY f.series_id) x
+        JOIN series s ON s.series_id = x.series_id LEFT JOIN quantity q ON q.quantity_id = s.quantity_id
+        WHERE {access.clause("s.access_class", "s.source_id")}
+    """
+    values = {"group": group, "model": model, "leads": list(FIRST_DAY), "no_percent": list(NO_PERCENT)}
+    keep = ("n", "first", "last", "mae", "rmse", "r2", "share", "skill")
+    return {r["series_id"]: {k: r[k] for k in keep} for r in _rows(conn, query, values)}
+
+
+def evaluation(conn: Conn, access: Access, group: str, models: list[str]) -> tuple[list[Row], list[Row]]:
+    """The back-tests of a group's models: per model and lead time over all series, and the same per
+    quantity with the errors in its unit. Every number is the median over the series, but the skill,
+    which is 1 minus the geometric mean of the ratios (so that a big river does not decide it)."""
+    query = f"""
+        WITH x AS (
+          SELECT m.name AS model, f.series_id, f.lead_bucket, min(f.issue_date) AS first, max(f.issue_date) AS last, {_ERRORS}
+          FROM forecast_score f JOIN model m USING (model_id) JOIN series s ON s.series_id = f.series_id
+          WHERE f.target_group = %(group)s AND m.name = ANY(%(models)s) AND f.origin = 'backtest' AND f.n > 0
+            AND {access.clause("s.access_class", "s.source_id")}
+          GROUP BY 1, 2, 3)
+        SELECT x.model, q.code AS quantity, min(s.unit) AS unit, x.lead_bucket, count(*) AS n_series, sum(x.n)::bigint AS n,
+               min(x.first) AS first, max(x.last) AS last,
+               percentile_cont(0.5) WITHIN GROUP (ORDER BY x.mae) AS mae,
+               percentile_cont(0.5) WITHIN GROUP (ORDER BY x.rmse) AS rmse,
+               percentile_cont(0.5) WITHIN GROUP (ORDER BY x.r2) AS r2,
+               percentile_cont(0.5) WITHIN GROUP (ORDER BY x.mae / x.y_mean)
+                 FILTER (WHERE x.y_mean > 0 AND q.code <> ALL(%(no_percent)s)) AS share,
+               1 - exp(avg(ln(x.mae / x.mae_ref)) FILTER (WHERE x.mae > 0 AND x.mae_ref > 0)) AS skill,
+               sum(x.coverage_80 * x.n) / sum(x.n) AS coverage_80, grouping(q.code) = 1 AS whole
+        FROM x JOIN series s USING (series_id) LEFT JOIN quantity q ON q.quantity_id = s.quantity_id
+        GROUP BY GROUPING SETS ((x.model, x.lead_bucket), (x.model, x.lead_bucket, q.code))
+        ORDER BY x.model, q.code, x.lead_bucket
+    """
+    rows = _rows(conn, query, {"group": group, "models": models, "no_percent": list(NO_PERCENT)})
+    whole = [r for r in rows if r["whole"]]
+    for r in rows:
+        del r["whole"]
+    for r in whole:  # errors of several quantities have no common unit
+        for k in ("quantity", "unit", "mae", "rmse", "share"):
+            del r[k]
+    return whole, [r for r in rows if "quantity" in r]
+
+
 def _newest(conn: Conn, group: str, model: str) -> Row | None:
     found = _rows(
         conn,
@@ -147,4 +215,4 @@ def curves(conn: Conn, access: Access, group: str, model: str, ids: list[int]) -
     return start, [row for _, row in sorted(out.items()) if any(v is not None for v in row["p50"])]
 
 
-__all__ = ["CURVE_STEP_S", "curves", "groups", "series", "skill"]
+__all__ = ["CURVE_STEP_S", "accuracy", "curves", "evaluation", "groups", "series", "skill"]
