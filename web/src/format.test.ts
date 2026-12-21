@@ -69,3 +69,20 @@ test('the time axis shows the day as soon as the chart covers more than one', ()
   // daily values labelled by the local day never show a time of day
   expect(axisLabel(day, true)).toEqual({ day: 'numeric', month: 'short' });
 });
+
+test('a broken sensor stays out of the scale; temperature classes step evenly through zero', async () => {
+  const { diverging, plausible } = await import('./components/overview/geo');
+  const temps = [-3.8, 0.3, 0.5, 0.9, 2, 3.1, 4, 5.5, 6, 7.2, 8, 9.4, 10.9, 12.5, -110];
+  const ok = plausible(temps, -50, 60);
+  expect(ok(-110)).toBe(false);
+  expect(ok(-3.8)).toBe(true);
+  const good = temps.filter(ok);
+  const c = diverging(good);
+  expect(c.edges).toContain(0);
+  expect(c.edges.every((e, i) => i === 0 || e - c.edges[i - 1]! === c.edges[1]! - c.edges[0]!)).toBe(true);
+  expect(c.colours[c.classOf(-3)]).toMatch(/--seq-/);
+  expect(c.colours[c.classOf(11)]).toMatch(/--heat-/);
+  expect(new Set(c.colours).size).toBe(c.colours.length); // no two classes share a shade
+  // with a broken value the edges would have spread over a hundred degrees
+  expect(c.edges.at(-1)! - c.edges[0]!).toBeLessThan(20);
+});
