@@ -82,9 +82,8 @@ def predict(
         inputs[name] = {k: v for k, v in inputs[name].items() if k in kept_ids}
     ctx = dataclasses.replace(ctx, series=kept, y=ctx.y[ok], inputs=inputs)
     out = []
-    for name in group.models:
-        if only and name not in only:
-            continue
+    # `only` may name a model the group does not run yet: that is how one is back-tested before it goes live
+    for name in only or group.models:
         model = models.load(name)
         t = time.perf_counter()
         quantiles = list(targets.quantiles)
