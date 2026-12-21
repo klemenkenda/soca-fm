@@ -24,6 +24,7 @@
 .status[data-state='acknowledged'] { color: var(--accent-strong); background: var(--accent-wash); }
 .status[data-state='closed'] { color: var(--muted); background: var(--chip); }
 .item[data-state='closed'] .what b { font-weight: 500; }
+.inside { margin: 0; padding: 0 0 0 30px; list-style: none; border-top: 1px solid var(--line); }
 .body { padding: 0 18px 18px 60px; font-size: 14px; }
 .body > p:first-child { margin-top: 0; }
 .links { display: flex; flex-wrap: wrap; gap: 8px 18px; }
@@ -32,7 +33,7 @@
 .ack textarea { font: inherit; padding: 8px; color: var(--fg); background: var(--panel-solid); border: 1px solid var(--line); border-radius: var(--radius-s); resize: vertical; }
 .ack button { justify-self: start; }
 .error { margin: 0; color: var(--rose); font-size: 13px; }
-@media (max-width: 640px) { .head { grid-template-columns: 30px minmax(0, 1fr); } .when { grid-column: 2; justify-items: start; } .body { padding-left: 18px; } }
+@media (max-width: 640px) { .head { grid-template-columns: 30px minmax(0, 1fr); } .when { grid-column: 2; justify-items: start; } .body { padding-left: 18px; } .inside { padding-left: 12px; } }
 .others { display: grid; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; font-size: 13.5px; color: var(--muted); }
 .others li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .ackCompact { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

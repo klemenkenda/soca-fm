@@ -318,6 +318,131 @@
         "title": "Alert",
         "type": "object"
       },
+      "AlertArea": {
+        "additionalProperties": false,
+        "description": "The open alerts of one quantity in one area, as one line.",
+        "properties": {
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/Alert"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area"
+          },
+          "area_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Id of the municipality or region; null: outside all of them.",
+            "title": "Area Id"
+          },
+          "level": {
+            "description": "The highest level among the alerts.",
+            "enum": [
+              "info",
+              "warning",
+              "alarm"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "opened_at": {
+            "description": "When the first of them opened.",
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "places": {
+            "description": "Places with an open alert. One place may have several alerts.",
+            "title": "Places",
+            "type": "integer"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "discharge"
+            ],
+            "title": "Quantity"
+          },
+          "quantity_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In the caller's language.",
+            "title": "Quantity Name"
+          }
+        },
+        "required": [
+          "level",
+          "places",
+          "opened_at",
+          "alerts"
+        ],
+        "title": "AlertArea",
+        "type": "object"
+      },
+      "AlertAreas": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "by": {
+            "enum": [
+              "region",
+              "municipality"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AlertArea"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "by",
+          "items"
+        ],
+        "title": "AlertAreas",
+        "type": "object"
+      },
       "AlertDetail": {
         "additionalProperties": false,
         "properties": {
@@ -9325,6 +9450,121 @@
           }
         },
         "summary": "Alerts, the newest first",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
+    "/api/v1/alerts/areas": {
+      "get": {
+        "description": "One item for each quantity and area, so that forty stations in a storm are a few lines: the\nhighest level first, then the most places. The area is the one the station lies in. Only alerts\nthe caller may see are counted. Warnings from forecasts and official warnings are not here.",
+        "operationId": "areas_api_v1_alerts_areas_get",
+        "parameters": [
+          {
+            "description": "Statistical regions, or municipalities.",
+            "in": "query",
+            "name": "by",
+            "required": false,
+            "schema": {
+              "default": "region",
+              "description": "Statistical regions, or municipalities.",
+              "enum": [
+                "region",
+                "municipality"
+              ],
+              "title": "By",
+              "type": "string"
+            }
+          },
+          {
+            "description": "At least this level.",
+            "in": "query",
+            "name": "min_level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "info",
+                    "warning",
+                    "alarm"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "At least this level.",
+              "title": "Min Level"
+            }
+          },
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertAreas"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Open hazard alerts, grouped by area",
         "tags": [
           "alerts"
         ]

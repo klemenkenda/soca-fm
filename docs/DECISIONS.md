@@ -1508,3 +1508,13 @@ Plan 12, step 14. Connector `meteoalarm`, reader `events/warnings.py`.
 - **The words are the office's own**, not translated: the waters write in English only.
 - **Ours stay apart.** These events are not alerts of our rules and close or open none.
 - Set aside by the owner on the same day: schools (B4) and damage in euros (step 13).
+
+## D-095: Alerts grouped by area; plan 11 is closed (2026-12-21)
+
+Plan 11, steps 9, 18 and 19.
+
+- **Open hazard alerts are grouped by quantity and area** in `GET /alerts/areas`: a query, not a table. The area is the statistical region, because 212 municipalities would leave a storm as many lines; `by=municipality` gives the finer view. The alerts page shows one line from three places on; fewer stay single.
+- **The municipality of a station is computed** from the outlines at each request, not stored (plan 12 step 3). A station in none is grouped without an area.
+- **A CAP message has the outline of the municipality**, simplified to about 100 m, instead of a circle of 5 km. The circle stays for a station that lies in none.
+- **Official warnings do not become alerts of ours** (the owner). The site lists them first, from the events (D-094); copies among the alerts would be the same warning in two places.
+- **The area filter of a subscription and one mail per area** wait until notifications are switched on (the owner; plan 18 item 31).

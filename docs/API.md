@@ -59,6 +59,7 @@ People log in with Google or GitHub, by invitation only; there are no passwords 
 | `GET /status` | The parts of the system, the forecasts, the live feeds and the sources, each `ok`, `warning`, `critical`, `off` or `unknown`. Errors in the scheduler's own words only with scope `ops`. Needs a login. |
 | `GET /forecasts` | The groups that are forecast on a schedule: newest run, model, skill by lead time in the back-tests. |
 | `GET /forecasts/{group}/series` | Per series of a group: measured now, forecast in 6 and in 24 hours, the highest value ahead. |
+| `GET /alerts/areas` | The open hazard alerts grouped by quantity and region (`by=municipality` for municipalities): the highest level, the number of places, the alerts. |
 | `GET /forecasts/warnings` | Thresholds that the forecasts expect to be passed: when, how high, how probable. Not among `/alerts`: they have not happened. |
 | `GET /forecasts/{group}/curves` | A week back and a week ahead of every series of a group, in means of 3 hours, for small charts. |
 | `GET /sources`, `GET /sources/{name}` | Where the data comes from: licence, attribution, number and time span of series. |

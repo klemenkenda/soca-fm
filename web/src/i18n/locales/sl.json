@@ -711,6 +711,10 @@
     "alsoOpen_two": "še {{count}} istega",
     "alsoOpen_few": "še {{count}} istega",
     "alsoOpen_other": "še {{count}} istega",
+    "places_one": "{{count}} kraj",
+    "places_two": "{{count}} kraja",
+    "places_few": "{{count}} kraji",
+    "places_other": "{{count}} krajev",
     "sameIncident": "Opozorila istega niza",
     "lastMeasurement": "Zadnja meritev"
   },
