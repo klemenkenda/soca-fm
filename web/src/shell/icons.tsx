@@ -2,6 +2,18 @@
 import type { ReactNode } from 'react';
 
 const paths: Record<string, ReactNode> = {
+  status: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="m8 12.3 2.8 2.8 5.4-5.8" />
+    </>
+  ),
+  forecast: (
+    <>
+      <path d="M3 15.5 8 9l4 4.5" />
+      <path d="M12 13.5 21 6M12 13.5l9 4.5" strokeDasharray="2.5 2.8" />
+    </>
+  ),
   situation: (
     <>
       <path d="M3 12h4l3-7 4 14 3-7h4" />
