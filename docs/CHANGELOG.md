@@ -4,6 +4,22 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 16, the exposure dashboard and the situation board (code)
+
+- Dashboard `exposure`: what lies in flood, landslide and wildfire areas, by municipality, and for admins the single buildings (D-090).
+- New pages `/board` (a map of Slovenia over the whole screen for a situation room) and `/licences`.
+- New: `GET /exposure/buildings` (admins), `refreshed_at` in `GET /exposure`, `python -m soca_fm.api.dashboards sync`. No migration. To deploy: DEPLOYMENT.md §3.13.
+
+## 2026-12-21: Plan 13, weather forecasts as inputs of a forecast (code)
+
+- `forecast/weather.py`, `covariates` in `targets.yaml`, model `chronos2_nwp`, `backtest --oracle` (D-088). Air runs and shows `chronos2_nwp`; rivers are unchanged. To deploy: pull, `jobs restart forecast`, `jobs restart api`; DEPLOYMENT.md §3.15.
+
+## 2026-12-21: Plan 15, the board of parts as the first page, and the forecasts page (code)
+
+- `/` is a board: every part of the system, forecast group, live feed and source with a green, orange or red sign, details on click. The old overview is at `/now` (D-087).
+- New page `/forecasts`: for every river, air, sea and electricity series the value now, in 6 and 24 hours and the highest ahead.
+- New: `GET /status`, `GET /forecasts`, `GET /forecasts/{group}/series`. No migration.
+
 ## 2026-12-21 06:27-06:32: Plan 12, wildfire and outages on their plants deployed on sentinel
 
 - Pulled 065bdc9 (PR #124), the Forest Service's layer, `infra wildfire`, `infra eic`, the outages read again, `infra exposure`, `jobs restart api`.

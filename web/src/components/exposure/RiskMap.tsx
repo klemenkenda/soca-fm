@@ -163,7 +163,7 @@ export default function RiskMap({ base, areas, selected, onPick, buildings, buil
       <div className={mapCss.basemaps} role="group" aria-label={t('map.basemap')}>
         {BASES.map((b) => (
           <button key={b} type="button" aria-pressed={basemap === b} onClick={() => setBasemap(b)}>
-            {t(`map.basemaps.${b}`)}
+            {t(`map.base.${b}`)}
           </button>
         ))}
       </div>

@@ -101,9 +101,20 @@ const SI = {
 
 /** A quantity on a small grid, rising from the south-west to the north-east. */
 const field = (id: string, period: string, unit: string, min: number, max: number) => ({
-  id, period, unit, min, max, nx: 40, ny: 25,
-  bounds: [[45.42, 13.37], [46.88, 16.61]],
-  values: Buffer.from(Array.from({ length: 1000 }, (_, i) => 1 + Math.round(((24 - Math.floor(i / 40) + (i % 40)) / 63) * 254))).toString('base64'),
+  id,
+  period,
+  unit,
+  min,
+  max,
+  nx: 40,
+  ny: 25,
+  bounds: [
+    [45.42, 13.37],
+    [46.88, 16.61],
+  ],
+  values: Buffer.from(
+    Array.from({ length: 1000 }, (_, i) => 1 + Math.round(((24 - Math.floor(i / 40) + (i % 40)) / 63) * 254)),
+  ).toString('base64'),
   stations: id === 'air_temperature' ? 88 : null,
   lowest: id === 'air_temperature' ? -5.1 : null,
   highest: id === 'air_temperature' ? 8.7 : null,
@@ -112,6 +123,98 @@ const field = (id: string, period: string, unit: string, min: number, max: numbe
   change: id === 'air_temperature' ? null : -35,
   attribution: [CREDIT],
 });
+
+/** Everything works but the backup. */
+export const STATUS = {
+  time: '2026-12-21T06:00:00Z',
+  components: [
+    {
+      id: 'averages',
+      stage: 'store',
+      state: 'ok',
+      count: null,
+      parts: [
+        {
+          id: 'obs_1h',
+          state: 'ok',
+          reason: null,
+          since: null,
+          last: '2026-12-21T05:50:00Z',
+          every_s: 900,
+          detail: null,
+        },
+      ],
+    },
+    {
+      id: 'backup',
+      stage: 'serve',
+      state: 'critical',
+      count: null,
+      parts: [
+        {
+          id: 'backup',
+          stage: 'serve',
+          state: 'critical',
+          reason: 'late',
+          since: '2026-12-20T06:00:00Z',
+          last: '2026-12-18T06:00:00Z',
+          every_s: 86400,
+          detail: null,
+        },
+      ],
+    },
+  ],
+  forecasts: [
+    {
+      id: 'rivers',
+      state: 'ok',
+      reason: null,
+      since: null,
+      last: '2026-12-21T06:20:00Z',
+      every_s: 21600,
+      detail: null,
+    },
+  ],
+  feeds: [
+    {
+      id: 'arso_live',
+      title: 'ARSO rivers now',
+      source: 'arso_hydro',
+      only_now: true,
+      state: 'ok',
+      reason: null,
+      since: null,
+      last: '2026-12-21T05:58:00Z',
+      every_s: null,
+      detail: null,
+    },
+  ],
+  feeds_hidden: 2,
+  sources: [
+    {
+      name: 'arso_hydro',
+      title: 'ARSO rivers',
+      domain: 'hydro',
+      state: 'ok',
+      live: true,
+      n_series: 3250,
+      n_obs: 5000000,
+      first_ts: null,
+      last_ts: null,
+    },
+    {
+      name: 'eurostat',
+      title: 'Eurostat',
+      domain: 'socio',
+      state: 'off',
+      live: false,
+      n_series: 10,
+      n_obs: 900,
+      first_ts: null,
+      last_ts: null,
+    },
+  ],
+};
 
 export const ANONYMOUS = { anonymous: true, via: 'anonymous', scopes: [], sees_everything: false };
 export const OPERATOR = {
@@ -181,6 +284,48 @@ export function answers(me: object = ANONYMOUS): Record<string, Answer> {
         attribution: [],
       },
     },
+    'GET /api/v1/status': { body: STATUS },
+    'GET /api/v1/forecasts': {
+      body: {
+        items: [
+          {
+            ...STATUS.forecasts[0],
+            title: 'Rivers',
+            n_series: 1,
+            model: 'chronos2',
+            models: ['chronos2'],
+            reference: 'seasonal_naive',
+            horizon_s: 259200,
+            skill: [
+              { lead_bucket: 1, skill: 0.7, n_series: 1 },
+              { lead_bucket: 7, skill: 0.4, n_series: 1 },
+            ],
+          },
+        ],
+      },
+    },
+    'GET /api/v1/forecasts/rivers/series': {
+      body: {
+        group: 'rivers',
+        model: 'chronos2',
+        issue_time: '2026-12-21T06:20:00Z',
+        attribution: [CREDIT],
+        items: [
+          {
+            series_id: 2,
+            place: 'Bača pri Modreju',
+            quantity: 'discharge',
+            unit: 'm3/s',
+            measured: 131,
+            measured_at: '2026-12-21T06:00:00Z',
+            in_6h: 140,
+            in_24h: 96,
+            highest: 142.4,
+            highest_at: '2026-12-21T13:00:00Z',
+          },
+        ],
+      },
+    },
     'GET /api/v1/events/types': {
       body: {
         items: [
@@ -191,8 +336,17 @@ export function answers(me: object = ANONYMOUS): Record<string, Answer> {
     },
     'GET /api/v1/events/density': {
       body: {
-        type: 'traffic_accident', start: '2023-06-29T23:00:00Z', end: '2026-06-30T00:00:00Z', cell_deg: 0.025, n: 61, unplaced: 1,
-        cells: Array.from({ length: 60 }, (_, i) => ({ lon: 14 + (i % 10) * 0.025, lat: 45.8 + Math.floor(i / 10) * 0.025, n: i + 1 })),
+        type: 'traffic_accident',
+        start: '2023-06-29T23:00:00Z',
+        end: '2026-06-30T00:00:00Z',
+        cell_deg: 0.025,
+        n: 61,
+        unplaced: 1,
+        cells: Array.from({ length: 60 }, (_, i) => ({
+          lon: 14 + (i % 10) * 0.025,
+          lat: 45.8 + Math.floor(i / 10) * 0.025,
+          n: i + 1,
+        })),
         attribution: [],
       },
     },
@@ -206,7 +360,9 @@ export function answers(me: object = ANONYMOUS): Record<string, Answer> {
       },
     },
     'GET /api/v1/map/fields/air_temperature': { body: field('air_temperature', 'now', 'Cel', -6, 9) },
-    'GET /api/v1/map/fields/precipitation_climate': { body: field('precipitation_climate', '1991_2020', 'mm', 700, 3200) },
+    'GET /api/v1/map/fields/precipitation_climate': {
+      body: field('precipitation_climate', '1991_2020', 'mm', 700, 3200),
+    },
     'GET /api/v1/events': { body: { items: [], next: null, attribution: [] } },
     'GET /api/v1/alerts': { body: { items: [ALERT], next: null, attribution: [CREDIT] } },
     'POST /api/v1/alerts/7/ack': { body: { ...ALERT, acknowledged_at: new Date().toISOString() } },
@@ -221,9 +377,16 @@ export function answers(me: object = ANONYMOUS): Record<string, Answer> {
     'GET /api/v1/series/2': { body: { ...SERIES, latest: LATEST, attribution: [CREDIT], meta: {} } },
     'GET /api/v1/series/2/forecast': {
       body: {
-        series_id: 2, group: 'rivers', model: 'persistence', models: ['persistence', 'seasonal_naive'], reference: 'seasonal_naive',
+        series_id: 2,
+        group: 'rivers',
+        model: 'persistence',
+        models: ['persistence', 'seasonal_naive'],
+        reference: 'seasonal_naive',
         forecast: {
-          issue_time: '2026-12-21T00:20:00Z', version: '1', kind: 'baseline', step: '0 days 01:00:00',
+          issue_time: '2026-12-21T00:20:00Z',
+          version: '1',
+          kind: 'baseline',
+          step: '0 days 01:00:00',
           values: [
             { ts: '2026-12-21T01:00:00Z', p10: 3, p50: 3.2, p90: 3.5 },
             { ts: '2026-12-21T02:00:00Z', p10: 2.9, p50: 3.2, p90: 3.6 },
@@ -231,8 +394,13 @@ export function answers(me: object = ANONYMOUS): Record<string, Answer> {
         },
         evaluation: [
           {
-            origin: 'backtest', first: '2020-06-25', last: '2020-09-11', days: 66,
-            leads: [{ lead_bucket: 1, lead: '1-6 h', n: 398, mae: 0.2, mae_reference: 0.5, skill: 0.6, coverage_80: 0.82 }],
+            origin: 'backtest',
+            first: '2020-06-25',
+            last: '2020-09-11',
+            days: 66,
+            leads: [
+              { lead_bucket: 1, lead: '1-6 h', n: 398, mae: 0.2, mae_reference: 0.5, skill: 0.6, coverage_80: 0.82 },
+            ],
           },
         ],
       },
@@ -348,7 +516,10 @@ export async function serveApi(page: Page, table: Record<string, Answer>) {
       unexpected.push(key);
       return route.fulfill({ status: 404, json: { title: 'Not found', status: 404 } });
     }
-    return route.fulfill({ status: answer.status ?? 200, json: typeof answer.body === 'function' ? answer.body(request.postDataJSON()) : answer.body });
+    return route.fulfill({
+      status: answer.status ?? 200,
+      json: typeof answer.body === 'function' ? answer.body(request.postDataJSON()) : answer.body,
+    });
   });
   return { made, unexpected };
 }

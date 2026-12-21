@@ -11,11 +11,11 @@ import { formatAge } from '../format';
 import css from './Wall.module.css';
 
 /** The pages a wall shows in turn, by name; `cycle=` in the address chooses others, `cycle=none` none. */
-const PATHS: Record<string, string> = { overview: '/', map: '/map', alerts: '/alerts' };
+const PATHS: Record<string, string> = { status: '/', overview: '/now', map: '/map', alerts: '/alerts' };
 /** `d:rivers` in `cycle=` is the dashboard `rivers`. */
 const pathOf = (name: string): string | undefined =>
   PATHS[name] ?? (/^d:[a-z0-9-]+$/.test(name) ? `/dashboards/${name.slice(2)}` : undefined);
-const DEFAULT_CYCLE = ['overview', 'alerts', 'map'];
+const DEFAULT_CYCLE = ['status', 'overview', 'alerts', 'map'];
 /** Newest data older than this: the line says the data are stale. */
 const STALE_S = 30 * 60;
 

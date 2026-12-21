@@ -1358,3 +1358,73 @@ In a summer with storms Chronos-2 beats both naive forecasts at every lead time,
 - **EIC codes**: `events/eic.csv`, kept by hand from ENTSO-E's public lists, names 53 codes of Slovenia and what they are here. Šoštanj, TE-TOL, Brestanica and Avče were in no register: they are entities now, in their municipality but without a position, so no hazard counts them.
 
 **Consequences.** 61,913 buildings have forest of high or very high fire risk within 100 m, 25,938 of them very high. The degree is part of ten-year plans: it says how a forest is, not how dry it is today. Outages of foreign lines stay without an entity. Beričevo-Kleče, Podlog-Žerjavinec and Heviz-Cirkovce have a name only: the cadastre holds no line of that name.
+
+## D-087: The first page is a board of parts with a coloured sign; what a visitor is told of the system (2026-12-21)
+
+**Context.** The overview of 2026-12-20 carried numbers, a map, warnings and feeds at once, and the owner found it too full. The system has many parts (loading, averaging, rules, forecasts, backups), and nobody could see at a glance which of them works.
+
+**Decision.**
+
+- `/` shows only tiles: a name and a sign (green circle, orange triangle, red octagon, grey for unknown; the shape differs too, for those who do not see the colours). A click opens the details beside the board, with a link to the page that has more. The address keeps what is open (`?open=system.backup`).
+- The sections are Slovenia now, forecasts, loading and storage, rules and processing, site and machines, live data, data sources. The old overview is unchanged at `/now`; all other pages stay.
+- `GET /status` gathers the states from the scheduler's record and from the database. It works also when the database does not answer: then that is what it says.
+- **Everybody sees the state of the parts**, with a reason in general words and the times. The scheduler's own words (errors, paths, commands) are only for scope `ops`. Sources and feeds the caller may not see are left out and only counted. Alerts on sensors and sources are shown to operators, as before.
+- A forecast group is orange when its newest run is an hour behind the schedule and red when two more were missed. Its accuracy is one number per range of lead times: 1 minus the geometric mean, over the series, of the error relative to the simple reference, from the back-tests.
+- Averaging and compression (timers of the database) are orange after 4 periods without a success and red after 12.
+
+**Consequences.** A new service of the scheduler appears under "Other" until it gets a place in `api/status.py`; a test fails to remind us. In wall mode `status` is the board and `overview` the old overview.
+
+## D-088: Weather forecasts as inputs of a forecast, as issued; the oracle; Chronos-2 with weather runs for air (2026-12-21)
+
+The owner asked for the weather inputs of plan 13 (step 4) and with them the first acceptance check.
+
+**What a model may read.** A group of `targets.yaml` may name `covariates`: a source whose runs are in `forecast_value` (ECMWF open data) and fields made of its variables. Rivers: rain and temperature. Air: wind speed, temperature and rain. `forecast/weather.py` puts them into the context:
+
+- Only runs that were out at the issue time. A run of ECMWF named 00 UTC is public about eight hours later; `publication_lag.ecmwf_opendata` is nine hours, and a group cannot name a source that has no lag there. A live run reads what the store holds.
+- For every hour the newest such run that covers it, behind the issue time as ahead of it. The past of a field is therefore ECMWF's own shortest forecast of each hour: the same kind of number as its future, and no measured weather is needed.
+- A run gives values every 6 hours (later 12 and 24). Temperature and wind are read between them along a straight line; rain, a sum counted from the start of the run, becomes the amount per hour, spread evenly over each interval.
+- Each target takes the nearest grid point that has values in the runs at hand (on the 0.25° grid never more than about 17 km away). The point is where the key of the ECMWF series says it is: only 58 of the 228 grid points have an entity with a geometry. For a river the point nearest to the gauge is not the rain over its catchment; the catchments of D-083 are the next step.
+- The weather is fetched only when a model of the run reads it.
+
+**The oracle and the leak.** `backtest --oracle` holds no run back: the hours ahead are filled from runs made after the issue time. That is a leak made on purpose, to see what a perfect weather forecast would be worth. Such a context is labelled `oracle`; its forecasts cannot be stored and its scores cannot be kept, by the code and not by habit. A context that holds a run from after its cutoff without the label raises `Leak`: the builder checks what it really read, and `run.check` checks what any context says it read. `backtest.against_oracle` compares a back-test with its oracle per lead time. The test of the deliberate leak (`tests/test_forecast.py`) uses a target that follows the weather: the oracle is 12 to 37 % better than the honest back-test, and the same leak passed off as a forecast is caught, by the guard and, with the guard taken away, by the comparison.
+
+**`chronos2_nwp`.** Chronos-2 as it comes, given the fields as known future (the covariate interface of `chronos-forecasting` 3). Nothing is trained. A series without a grid point, or without a value ahead, is forecast as by `chronos2`.
+
+**Back-tests** (sentinel, read-only, 2026-11-20 to 2026-12-20, every six hours, 120 issue times; skill against seasonal naive as in D-082):
+
+| Group | Model | 1-6 h | 7-24 h | 25-48 h | 49-72 h | coverage of 10-90 % |
+|---|---|---:|---:|---:|---:|---|
+| Air (48 series) | Chronos-2 (band calibrated, D-082) | +0.43 | +0.15 | +0.17 | +0.15 | 78 to 80 % |
+| | Chronos-2 with weather, as issued | +0.46 | +0.26 | +0.31 | +0.31 | 76 to 78 % |
+| | Chronos-2 with weather, oracle | +0.46 | +0.27 | +0.32 | +0.33 | 76 to 78 % |
+| Rivers (326 series) | Chronos-2 | +0.60 | +0.16 | +0.08 | +0.04 | 72 to 79 % |
+| | Chronos-2 with weather, as issued | +0.59 | +0.16 | +0.05 | +0.01 | 73 to 79 % |
+| | Chronos-2 with weather, oracle | +0.59 | +0.16 | +0.04 | +0.00 | 72 to 80 % |
+
+What the numbers say:
+
+- **Air: weather helps at every lead time**, most beyond six hours, and for each of the four pollutants (PM10 at two to three days: +0.34 against +0.15). Its band holds 76 to 78 % as it comes.
+- **Rivers: no gain in this month.** The error of the median is the same or slightly worse; the pinball loss is better (+0.36 against +0.29 at 25 to 48 h), so the band is better placed. It was a quiet month, the rain is that of one grid point, and ECMWF's open archive starts in 2023, so the summer of 2020, when the rivers moved, cannot be tested this way.
+- **The oracle is hardly better than the forecast**: 0 to 3 % less error on air, 0 to 1.5 % on rivers. The oracle here is ECMWF's own shortest forecast, not measured weather, and within three days ECMWF's forecast of wind and temperature changes little between runs. So on these data the comparison with the oracle cannot tell a leak from a forecast (`against_oracle` marks most cells for that reason); what guards the real back-tests is the check of the runs read, not the skill. The comparison would speak with measured weather as the oracle, or at longer leads.
+
+**Decisions.**
+
+- Air runs `chronos2_nwp` beside the others and shows it. Its scores of the back-test are kept as history.
+- Rivers keep Chronos-2 without weather. `chronos2_nwp` stays available for back-tests; it is to be tried again with rain over the catchment and on a wet period after 2023.
+- The first acceptance check of plan 13 is met, with the limit named above.
+
+**Consequences.** A live run of air reads about a month of ECMWF runs at each issue time. If the weather cannot be read, or ECMWF's runs stop arriving for more than ten days, `chronos2_nwp` has no forecast for that issue time and the page shows its last one; the other models are stored as before.
+
+## D-090: The exposure dashboard, single buildings for admins only, and a situation board without controls (2026-12-21)
+
+**Context.** The first dashboard of plan 16 is number 9, exposure: its data are ready (D-080 to D-086) and the scenarios of plan 14 need the same view. The owner wants two entries: a classical dashboard that also shows which particular buildings are endangered, and a map over the whole screen for a situation room, with nothing on it but the mark, the title and a link to the licences.
+
+**Decision.**
+
+- **Four widgets** (`exposure_map`, `exposure_summary`, `exposure_ranking`, `exposure_buildings`) follow one choice of hazard, degree, measure and municipality, kept in the address. A dashboard with them needs `filters.hazard`.
+- **Single buildings are for admins**: `GET /exposure/buildings` asks for the role and for access to every class of data. The sums per municipality stay public. A building is listed with its use, size and age and the worst degree that reaches it; residents are not, because the estimate does not hold for a house.
+- **"Not mapped" is not zero.** Municipalities outside the flood or landslide map are grey, those covered in part have a dashed edge and say how much is covered.
+- **Definitions in files**: `web/dashboards/*.json`, loaded with `python -m soca_fm.api.dashboards sync`. What somebody has saved in the editor is left alone unless `--force` is given.
+- **The board** (`/board`) is a page of its own, not a dashboard on the wall. It draws its own map, so no tile service has to be reached or credited; `/licences` credits every source. Live things (open hazard alerts, events of the last 24 hours) are filled; standing risks are outlined and worded as risk, five municipalities a hazard at most, and give way where there is no room. Residents are rounded to two figures. A red line appears only when something is wrong: no connection, missing data, nobody logged in.
+
+**Consequences.** The board of a logged-out screen lacks 112 interventions and road events and says so; a session ends after 7 days at the latest, so a screen in a room has to be logged in again. The dashboard is marked as a draft: nobody of its audience has used it yet (plan 16 step 1).

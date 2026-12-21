@@ -1,0 +1,183 @@
+// Everything that is forecast: a group at a time (rivers, air ...), how fresh and how good its model
+// is, and for every series what is measured now and what the forecast says of the next hours.
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useSearchParams } from 'react-router';
+
+import { useForecastGroups, useForecastSeries, useQuantities, useStatus, type ForecastGroup } from '../api/queries';
+import { Attribution } from '../components/Attribution';
+import { Answer, NoData } from '../components/states';
+import { StateIcon } from '../components/status/StateIcon';
+import css from '../components/status/status.module.css';
+import { formatDuration, formatNumber, formatTime, formatUnit, plainCode } from '../format';
+import page from './page.module.css';
+
+export function ForecastsPage() {
+  const { t } = useTranslation();
+  const [params, setParams] = useSearchParams();
+  const groups = useForecastGroups();
+  const status = useStatus(); // asked more often than the groups: the state is from here
+  return (
+    <>
+      <h1>{t('forecasts.title')}</h1>
+      <p className={page.lead}>{t('forecasts.lead')}</p>
+      <Answer query={groups} isEmpty={(data) => data.items.length === 0}>
+        {(data) => {
+          const group = data.items.find((g) => g.id === params.get('group')) ?? data.items[0]!;
+          return (
+            <>
+              <div className={css.choice} role="group" aria-label={t('forecasts.groups')}>
+                {data.items.map((g) => (
+                  <button
+                    key={g.id}
+                    type="button"
+                    aria-pressed={g.id === group.id}
+                    onClick={() => setParams({ group: g.id }, { replace: true })}
+                  >
+                    <StateIcon state={status.data?.forecasts.find((f) => f.id === g.id)?.state ?? g.state} size={18} />
+                    {t(`forecasts.group.${g.id}`, { defaultValue: g.title })}
+                  </button>
+                ))}
+              </div>
+              <GroupFacts group={group} />
+              <GroupSeries key={group.id} group={group.id} />
+            </>
+          );
+        }}
+      </Answer>
+    </>
+  );
+}
+
+/** The model of a group, its newest run and its accuracy, in words. Also in the panel of the first page. */
+export function GroupFacts({ group }: { group: ForecastGroup }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  return (
+    <section className={css.facts} aria-label={t('forecasts.about')}>
+      <p>
+        {t('forecasts.run', {
+          count: group.n_series,
+          n: formatNumber(group.n_series, lang),
+          horizon: formatDuration(group.horizon_s, lang),
+          every: formatDuration(group.every_s ?? 0, lang),
+        })}{' '}
+        {group.last ? t('forecasts.newest', { time: formatTime(group.last, lang) }) : t('forecasts.noRun')}
+      </p>
+      {group.skill.length > 0 && (
+        <>
+          <p>{t('forecasts.skill')}</p>
+          <ul className={css.skill}>
+            {group.skill.map((s) => (
+              <li key={s.lead_bucket}>
+                <b>{`${formatNumber(100 * s.skill, lang, 0)} %`}</b>
+                <span>{t(`forecast.leads.${s.lead_bucket}`)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+const SHOWN = 100;
+
+function GroupSeries({ group }: { group: string }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const series = useForecastSeries(group);
+  const quantities = useQuantities(lang);
+  const [search, setSearch] = useState('');
+  const [quantity, setQuantity] = useState('');
+  const [all, setAll] = useState(false);
+  const nameOf = (code: string | null | undefined) =>
+    code ? (quantities.data?.get(code)?.name ?? plainCode(code)) : '';
+  return (
+    <Answer query={series}>
+      {(data) => {
+        const codes = [...new Set(data.items.map((s) => s.quantity ?? ''))].filter(Boolean).sort();
+        const found = data.items.filter(
+          (s) =>
+            (!quantity || s.quantity === quantity) &&
+            (s.place ?? '').toLocaleLowerCase(lang).includes(search.trim().toLocaleLowerCase(lang)),
+        );
+        const rows = all ? found : found.slice(0, SHOWN);
+        return (
+          <section className={page.section} aria-label={t('forecasts.series')}>
+            <div className={css.filters}>
+              <input
+                type="search"
+                value={search}
+                placeholder={t('forecasts.search')}
+                aria-label={t('forecasts.search')}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              {codes.length > 1 && (
+                <select
+                  value={quantity}
+                  aria-label={t('forecasts.quantity')}
+                  onChange={(e) => setQuantity(e.target.value)}
+                >
+                  <option value="">{t('forecasts.allQuantities')}</option>
+                  {codes.map((code) => (
+                    <option key={code} value={code}>
+                      {nameOf(code)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+            {found.length === 0 ? (
+              <NoData />
+            ) : (
+              <div className={page.scroll}>
+                <table className={page.table}>
+                  <thead>
+                    <tr>
+                      <th>{t('forecasts.place')}</th>
+                      <th>{t('forecasts.quantity')}</th>
+                      <th className={page.num}>{t('forecasts.now')}</th>
+                      <th className={page.num}>{t('forecasts.in6')}</th>
+                      <th className={page.num}>{t('forecasts.in24')}</th>
+                      <th className={page.num}>{t('forecasts.highest')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((s) => {
+                      const say = (v: number | null | undefined) =>
+                        v == null ? '–' : `${formatNumber(v, lang, Math.abs(v) < 10 ? 2 : 1)} ${formatUnit(s.unit)}`;
+                      return (
+                        <tr key={s.series_id}>
+                          <td>
+                            <Link to={`/series/${s.series_id}`}>{s.place ?? nameOf(s.quantity)}</Link>
+                          </td>
+                          <td>{nameOf(s.quantity)}</td>
+                          <td className={page.num} title={s.measured_at ? formatTime(s.measured_at, lang) : undefined}>
+                            {say(s.measured)}
+                          </td>
+                          <td className={page.num}>{say(s.in_6h)}</td>
+                          <td className={page.num}>{say(s.in_24h)}</td>
+                          <td className={page.num}>
+                            {say(s.highest)}
+                            {s.highest_at && <span className={page.sub}>{formatTime(s.highest_at, lang)}</span>}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {!all && found.length > SHOWN && (
+              <button type="button" className={`${page.button} ${page.more}`} onClick={() => setAll(true)}>
+                {t('forecasts.showAll', { n: formatNumber(found.length, lang) })}
+              </button>
+            )}
+            <Attribution credits={data.attribution} />
+          </section>
+        );
+      }}
+    </Answer>
+  );
+}

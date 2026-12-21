@@ -56,6 +56,9 @@ People log in with Google or GitHub, by invitation only; there are no passwords 
 | | |
 |---|---|
 | `GET /health`, `GET /ready` | The process answers; the database answers and how far behind the loader is. |
+| `GET /status` | The parts of the system, the forecasts, the live feeds and the sources, each `ok`, `warning`, `critical`, `off` or `unknown`. Errors in the scheduler's own words only with scope `ops`. |
+| `GET /forecasts` | The groups that are forecast on a schedule: newest run, model, skill by lead time in the back-tests. |
+| `GET /forecasts/{group}/series` | Per series of a group: measured now, forecast in 6 and in 24 hours, the highest value ahead. |
 | `GET /sources`, `GET /sources/{name}` | Where the data comes from: licence, attribution, number and time span of series. |
 | `GET /quantities` | What is measured: code, name, canonical unit, plausible range. |
 | `GET /entities` | Stations, rivers, municipalities, …: by `type`, `bbox`, `q` (name), `within` (an entity id), `has_quantity`. `format=geojson` for a FeatureCollection (up to 5000 features). |
@@ -72,6 +75,7 @@ People log in with Google or GitHub, by invitation only; there are no passwords 
 | `GET /events/{id}` | One event with its geometry. |
 | `GET /dashboards`, `GET /dashboards/{slug}` | The dashboards the caller may see; one with its document: `layout`, `filters`, `widgets` (D-078). |
 | `PUT /dashboards/{slug}`, `GET /dashboards/{slug}/versions` | An analyst who is logged in saves one (`version`: the one that was edited, 0 for a new one; 409 when another was saved since) and sees its last 20 versions. |
+| `GET /exposure`, `GET /exposure/buildings` | What lies in a hazard area by municipality or by kind, with the time it was counted (`refreshed_at`); the single buildings of one municipality, for admins only (D-080, D-090). |
 | `GET /events/density` | Events of a `type` per cell of about 2 km for a `period` of `month`, `year`, `years3` or `all`, with `min_severity`. The period ends with the newest event where a source publishes months later. |
 | `GET /map/fields`, `GET /map/fields/{id}` | The quantities the map can draw over the whole country, and one of them as a packed grid: air temperature and PM10 from the stations the caller may see, climate averages from SLOCLIM (D-081). |
 | `GET /events/types` | The types of events, and what severity 0 to 4 means for each. |

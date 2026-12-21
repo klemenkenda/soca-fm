@@ -27,6 +27,30 @@ def lead_bucket(lead_h: Any) -> Any:
     return np.asarray(LEAD_BUCKETS)[np.searchsorted(np.asarray(LEAD_BUCKETS[1:]), lead_h, side="right")]
 
 
+HOWS = ("level", "rate", "speed")
+
+
+@dataclasses.dataclass(frozen=True)
+class Field:
+    """One weather input made of a provider's variables (weather.py).
+
+    ``level``: values at instants, read between them along a straight line. ``rate``: a sum counted
+    from the start of the run (precipitation), turned into the amount per step. ``speed``: the
+    length of a vector given by two variables (wind)."""
+
+    name: str
+    variables: tuple[str, ...]
+    how: str
+
+
+@dataclasses.dataclass(frozen=True)
+class Covariates:
+    """Forecasts of a provider that the models of a group may read as known future."""
+
+    source: str
+    fields: tuple[Field, ...]
+
+
 @dataclasses.dataclass(frozen=True)
 class Group:
     name: str
@@ -46,6 +70,7 @@ class Group:
     shown: str = ""  # the model whose forecast the API and the pages show for the group's series
     # model -> lead bucket -> the factor its band is widened by (calibrate.py); none: as the model gives it
     calibration: dict[str, dict[int, float]] = dataclasses.field(default_factory=dict)
+    covariates: Covariates | None = None  # weather forecasts as inputs, as issued (weather.py)
 
     def slot(self, now: pd.Timestamp) -> pd.Timestamp:
         """The newest scheduled issue time at or before ``now``."""
@@ -82,6 +107,23 @@ def _list(x: Any) -> list[Any]:
     return [] if x is None else list(x) if isinstance(x, (list, tuple)) else [x]
 
 
+def _covariates(name: str, c: dict[str, Any] | None) -> Covariates | None:
+    if not c:
+        return None
+    fields = []
+    for field, f in (c.get("fields") or {}).items():
+        variables = tuple(str(v) for v in _list(f.get("variables", f.get("variable"))))
+        how = str(f.get("how", "level"))
+        if how not in HOWS or len(variables) != (2 if how == "speed" else 1):
+            raise ValueError(
+                f"group {name}: covariate {field!r} needs `how` of {HOWS} and one variable (two for speed)"
+            )
+        fields.append(Field(str(field), variables, how))
+    if not c.get("source") or not fields:
+        raise ValueError(f"group {name}: covariates need a source and fields")
+    return Covariates(str(c["source"]), tuple(fields))
+
+
 def parse(doc: dict[str, Any]) -> Targets:
     quantiles = tuple(float(q) for q in doc["quantiles"])
     if list(quantiles) != sorted(set(quantiles)) or not all(0 < q < 1 for q in quantiles):
@@ -115,7 +157,11 @@ def parse(doc: dict[str, Any]) -> Targets:
             calibration={
                 str(m): {int(b): float(k) for b, k in by.items()} for m, by in (g.get("calibration") or {}).items()
             },
+            covariates=_covariates(name, g.get("covariates")),
         )
+        if group.covariates and group.covariates.source not in lags:
+            # a provider's run is published hours after the time it is named by: never left to a default
+            raise ValueError(f"group {name}: publication_lag must name {group.covariates.source!r}")
         if group.shown not in group.models:
             raise ValueError(f"group {name}: the model shown, {group.shown!r}, must be among its models")
         for m, by in group.calibration.items():
