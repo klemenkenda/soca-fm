@@ -4,6 +4,8 @@
 
 **Suggested model:** Sonnet for running the measurements and writing down the numbers. Opus where a test stops or restarts something on the collection machine. The owner present for every deliberate outage.
 
+**This is the backlog of the checks that need days, or people who use the system for days.** What was put off for other reasons is in `PLAN.md` §7a. Both are shown under the graph of the progress page.
+
 ## Why this plan exists
 
 Owner's decision, 2026-12-20: this is not production yet, and tests that take a day or a week, or that stop a live service on purpose, must not hold up development. Each plan is therefore closed on a **brief check** (minutes, with numbers written beside the tick), and the long version of the same check is collected here.
@@ -30,6 +32,14 @@ From plan 11 (rules and alerts), 2026-12-21:
 - [ ] **SMS as a channel of notifications** (moved here by the owner, 2026-12-21: no provider now). `rules/notify.py` has the interface and a stub that sends nothing. Needs a provider and a contract, then a test message to the team and the rate limits of D-061 checked for SMS. *Nothing to check briefly: mail and signed webhooks are the channels, both tested (plan 11).*
 - [ ] **Database stopped for 10 minutes, seen from the alerts:** the scheduler's own mail still reports a dead feed, and the alerts that were open are still open afterwards. To be done in the same stop as the item of plan 06 above. *Known without it: the scheduler finds and mails its problems without the database; the copy into `alert` is only added (plan 11, step 4).*
 
+From plans 13, 16 and 18, 2026-12-22 (the owner: what needs people to use the system for days does not belong in a plan's checks):
+
+- [ ] **A forecast of every enabled target at 24 scheduled issue times in a row** (plan 13). Reached on 2026-12-27 when none fails. *Brief check passed: three in a row, 2026-12-21 (plan 13).*
+- [ ] **Each dashboard used for a week by a person from its audience** (plan 16); their remarks recorded and the mark "draft" removed or kept. *No brief form without such a person: until then every dashboard says that it is a draft.*
+- [ ] **The daily report arrived on five days in a row** (plan 16). *Brief form, in plan 16: one report made and delivered on request.*
+- [ ] **30 days of probe data meet the availability target** (plan 18). *Brief form, in plan 18: the probe runs and its first day is read.*
+- [ ] **The old site retired two weeks after the cut-over** (plan 18): a waiting time, not a test.
+
 ## B. Checks of the same kind in other plans
 
 Found by reading every plan's acceptance checks on 2026-12-20. They are listed here so that they are in one place; **each stays in its own plan until that plan's session or the owner moves it** under the rules above. The plans not yet started (11 to 16, 18, 19) should be written to close on the brief form from the start.
@@ -43,17 +53,12 @@ Reboots and deliberate faults:
 Measurements over days or weeks:
 
 - [ ] **48 hours of each migrated poller beside atena on the old code** (plan 09): day files of both machines compared. Running since 2026-12-20, ends about 2026-12-22 17:00; the pollers must not be restarted before. Brief form for later pollers: one day file compared.
-- [ ] **A forecast for every enabled target at each of the last 24 scheduled issue times** (plan 13). Brief form: three issue times in a row.
-- [ ] **Each dashboard used for a week by a person from its audience** (plan 16). Brief form: one walk-through with the owner, remarks recorded.
-- [ ] **The daily report arrived on five consecutive days** (plan 16). Brief form: one report generated and delivered on request.
-- [ ] **30 days of probe data meet the availability target** (plan 18).
-- [ ] **The old site retired two weeks after the cut-over** (plan 18): a waiting time, not a test; it stays in plan 18 and is named here only so that it is not forgotten.
 
 Measurements that are short but need a quiet or a special moment on the live machine:
 
 - [ ] **API latency during a NAP poll, warm and cold** (plan 08): short by itself; here only if it keeps being pushed back by other work on the machine.
-- [ ] **Replay of 2023-08-04** for the forecasts (plan 13): hours of computing, no outage. Keep in plan 13 unless it holds up a merge. (The rules' replay of that flood was done in plan 11 on 2026-12-20; the check of two engine processes on the same data is a test there, `tests/test_rules.py`.)
-- [ ] **30-day back-test table** (plan 13) and **GPU peak memory over a full cycle** (plan 13): computing time on the GPU machine, no risk to the live system. Keep in plan 13.
+- [x] **Replay of 2023-08-04** for the forecasts (plan 13): done there on 2026-12-21 (D-104).
+- [x] **30-day back-test table** and **GPU peak memory over a full cycle** (plan 13): done there on 2026-12-21 (D-082).
 
 ## C. What "hardened" adds beyond the items above
 

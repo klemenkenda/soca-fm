@@ -9,6 +9,14 @@ Times are local (CET) unless marked UTC.
 - Until now atena collected `arso_live` only when sentinel was silent as a whole. Now sentinel hands over the feeds it has not got for 1.5 of their periods, and takes them back when it has them (D-109). New field `hand_over` in `GET /api/v1/ready`.
 - To deploy: pull on sentinel, `jobs restart api`; pull on atena. The supervisors start again by themselves. No migration, `web/` need not be built (only its types changed).
 
+## 2026-12-22: The backlog: checks that need days of use leave the plans
+
+- Decided by the owner. Moved from plans 13, 16 and 18 to plan 20, each with a short form that stays in its plan where one is possible: the week of use of every dashboard, five daily reports in a row, 24 issue times in a row, 30 days of probe data, the old site's two weeks. Plan 13's short form is met. `PLAN.md` §7a also names three things that were left over from closed plans.
+
+## 2026-12-22 00:41: Plan 13, PM10 at six more stations deployed on sentinel
+
+- `main` at `355b110`: `jobs restart forecast`, between two issue times. Compared before and after: of 3,920 series only the six have another history. Their first forecast is that of 02:20 UTC.
+
 ## 2026-12-22: Plan 13, PM10 at six more stations is forecast (code)
 
 - Zagorje, LJ Bežigrad, MB Titova, CE bolnica, NG Grčna and Koper had no forecast of PM10: `eea_aq` has two hourly series for each, one that ended years ago (2008 to 2011) and one that runs, and of several none was used. Now the one still measured when the live series began is used, if there is exactly one. Checked on sentinel from 11 to 18 December: 168 hours at each station, correlation 1.000 with the live values, mean difference 0.25 µg/m³ (rounding).
@@ -22,6 +30,12 @@ Times are local (CET) unless marked UTC.
 
 - `air`: a calendar of the daily PM10 in Ljubljana, from the European Environment Agency's hourly values (the series of ARSO's live feed begin on 2026-12-11). `energy`: a calendar of the daily load in place of the chart of lignite, so that the dashboard stays at 15 calls.
 - To deploy: pull and `python -m soca_fm.api.dashboards sync`. They need the daily averages of the past year (below).
+
+## 2026-12-22 00:46: Plan 15, the lines of NAP's road sections only for those who may see them, deployed on sentinel
+
+- The owner decided it (D-108); it closes the open point of the entry of 00:33. PR #193: pulled 5caed3b, `python -m soca_fm.registry sync` (155,426 sections now `restricted`, 28 of them new), `jobs restart api`, which also empties its store of tiles. No migration, no web build.
+- Checked as a visitor: no section in the tiles, in search or by its id (404). The ten travel-time routes ("LJ - KP") and the stations of NAP are public as before. A browser that had loaded the tiles between 00:33 and 00:46 may keep them for up to six hours.
+- An account sees the sections when its `data_class` is `restricted` or higher; new accounts begin with `public`.
 
 ## 2026-12-22 00:33: Plan 15, road sections on the map of objects, deployed on sentinel
 

@@ -281,11 +281,14 @@ The reasoning is in [plan/00 §6](plan/00-conventions-and-hints.md): Fable for d
 
 ## 7a. Backlog: left to do, not in a plan's checks
 
-Things put off on purpose. An item leaves the list when it is done or dropped by the owner.
+Things put off on purpose. An item leaves the list when it is done or dropped by the owner. Checks that need days, or people who use the system for days, are the other half of the backlog: [plan/20](plan/20-hardening.md).
 
 | Item | What it needs | From |
 |---|---|---|
 | **Slow traffic on whole road stretches**, as on the old map: speed on every stretch that takes twice the usual time or more, now, over 24 hours and over a week | NAP's table with the shapes of about 107,000 stretches (about 3 GB), fetched once and reduced to the shapes; the travel times are collected already | Plan 15; D-099, owner 2026-12-21 |
+| **The earthquake hazard** on the map and in the exposure | ARSO's map server, which answers 503 | Plan 12 |
+| **An official list of fire and police stations** in place of OpenStreetMap's | A list from the services themselves | Plan 12; D-101 |
+| **Retries of `arso_meteo` through the shared helper** | The end of its archive download | Plan 09 |
 
 ## 8. Decisions that are yours
 
