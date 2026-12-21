@@ -36,7 +36,7 @@ Each was restarted with `jobs restart <name>` between two of its polls; after ea
 - Compared on the same evening instead of after 48 hours (owner, 2026-12-20: long tests do not hold up development); see "Compared with atena" below.
 - atena updated the same evening (20:04 to 20:20 CET), on the owner's word: `defusedxml` installed, `git pull` to `22c2dfd`, the supervisor reloaded by itself, then `traffic_nap` (20:06:57) and `nap` (20:18:57) restarted, each right after its poll and while sentinel was collecting. `plants_live` took the new code at its run of 20:11. Each made a complete poll at once. Before the pull the new code was loaded on atena from a separate worktree: every connector imports, the same four services, and the listing that sentinel's `pull_backup` asks for works under atena's Python 3.8.
 - The second pass and its cases deployed on 2026-12-20, on the owner's word: sentinel pulled at 21:47 CET, `traffic_nap` restarted at 21:56:32 and `nap` at 21:59:21; atena pulled at 22:15, `nap` restarted at 22:19:55 and `traffic_nap` at 22:37:25. Each restart came right after that poller's own poll, one machine after the other, and no poll was missed. The next polls wrote the new series records: 6,208 counter series described on each machine, and `station_id` and `variable` in the records of `nap`.
-- Still to do: a look at the first day table of `traffic` (after 01:00 on 2026-12-21).
+- The first day table of `traffic` was written on 2026-12-21 at 01:00 CET and looked at: as the acceptance check says. What is still open is `arso_meteo`'s retries (part D, case 3), after its archive download.
 - `pull_backup` on sentinel reads both forms from atena (staged polls and whole tables), so the two machines may differ in code for these days.
 
 **What a run does differently now** (all connectors on the contract):
@@ -196,7 +196,7 @@ The eight cases that were left, as the owner decided them on 2026-12-20 (the sug
 - [x] `grep -rn "tz_localize\|Europe/Ljubljana" src/soca_fm/ingest` matches only `timeutil.py`.
 - [x] For each migrated poller: sentinel on the new code with atena on the old; what both collected compared (same series, same instants; values equal within the duplicate rule). *A brief check on 2026-12-20 over the first three hours, single polls instead of day files; the 48 hours and the day files are moved to hardening, below.*
 - [x] A restart of a poller does not rewrite `series.jsonl` and does not re-poll feeds that are not due. *In tests (`tests/test_poller.py`, `tests/test_nap_poller.py`); seeing it on sentinel is moved to hardening: the restart of 2026-12-20 was the first on the new code, with no state file yet and with new fields in the records.*
-- [ ] `raw/traffic` gains one day file per day instead of one file per poll; old per-poll files untouched.
+- [x] `raw/traffic` gains one day file per day instead of one file per poll; old per-poll files untouched. (Sentinel, 2026-12-21 01:00 CET: `nap_20261220` written at the first poll of the new UTC day, 204,440 rows of 33 polls, 6,208 series, no duplicate of series and time; the 213 per-poll tables of the old code unchanged since before the migration; the loader read the day table, added nothing that the polls had not brought, and marked the 33 staged polls superseded.)
 - [x] `jobs status` shows the same set of services before and after step 14. (Sentinel, 2026-12-20 16:43: the 25 of before, plus the four that plans 05 to 07 added.)
 - [x] `bulk.py` and `dashboard/progress.py`'s per-module knowledge are gone.
 
