@@ -3,7 +3,7 @@
 // (Running a saved scenario waits for plan 14.)
 import { expect, test } from '@playwright/test';
 
-import { ALERT, answers, OPERATOR, serveApi } from './api';
+import { ALERT, ANALYST, answers, dashboards, OPERATOR, serveApi } from './api';
 
 test('the situation: a station opens its chart, with the thresholds', async ({ page }) => {
   const api = await serveApi(page, answers());
@@ -74,6 +74,60 @@ test('the language switches every label, number and date', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('lang', 'sl');
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Katalog' })).toBeVisible();
   await expect(page.getByText(/21\. dec\. 2026/).first()).toBeVisible(); // dates in Slovenian
+});
+
+test('an analyst builds a dashboard with five widgets in the editor; it is there after a reload', async ({ page }) => {
+  const api = await serveApi(page, dashboards(answers(ANALYST)));
+  await page.goto('/dashboards');
+  await page.getByRole('link', { name: 'New dashboard' }).click();
+  await page.getByRole('textbox', { name: 'Title in Slovenian' }).fill('Reke');
+  await page.getByRole('textbox', { name: 'Title in English' }).fill('Rivers');
+  await expect(page.getByRole('textbox', { name: 'Name in the address' })).toHaveValue('reke');
+
+  const add = (kind: string) => page.getByRole('combobox', { name: 'Add a widget' }).selectOption(kind);
+  const side = page.getByRole('complementary').last();
+  await add('map');
+  await side.getByRole('combobox', { name: 'Quantity' }).selectOption('discharge');
+  await add('timeseries');
+  await side.getByRole('searchbox').fill('bača');
+  await side.getByRole('button', { name: /Bača pri Modreju/ }).click();
+  await add('stat');
+  await add('alert_list');
+  await add('text');
+  await side.getByRole('textbox', { name: 'Text in English' }).fill('Call the **duty officer**.');
+
+  // the keyboard puts the number under the list of warnings, the mouse makes the text higher
+  const widget = (type: string) => page.locator(`section[data-type="${type}"]`);
+  const box = async (type: string) => (await widget(type).boundingBox())!;
+  await page.getByRole('button', { name: /^Move One number/ }).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(async () => (await box('stat')).y > (await box('alert_list')).y).toBe(true);
+  const handle = page.getByRole('button', { name: /^Resize Text/ });
+  await handle.scrollIntoViewIfNeeded();
+  const before = await box('text');
+  const corner = (await handle.boundingBox())!;
+  await page.mouse.move(corner.x + 8, corner.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(corner.x + 8, corner.y + 8 - 70, { steps: 4 });
+  await page.mouse.up();
+  expect((await box('text')).height).toBeLessThan(before.height - 60);
+
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/editor.png', fullPage: true });
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(/\/dashboards\/reke$/);
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: 'Rivers' })).toBeVisible();
+  await expect(page.locator('section[data-type]')).toHaveCount(5);
+  await expect(widget('timeseries').locator('canvas')).toBeVisible();
+  await expect(widget('alert_list').getByRole('link', { name: ALERT.title })).toBeVisible();
+  await expect(widget('text').getByText('duty officer')).toBeVisible();
+  await expect(widget('stat').getByText('1', { exact: true })).toBeVisible();
+  await expect(widget('map').getByRole('img')).toBeVisible();
+  // the filters are in the address
+  await page.getByRole('button', { name: '30 days' }).click();
+  await expect(page).toHaveURL(/period=30d/);
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/dash.png', fullPage: true });
+  expect(api.unexpected).toEqual([]);
 });
 
 test.skip('a saved scenario runs and its result opens', () => {

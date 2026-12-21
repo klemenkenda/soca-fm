@@ -213,10 +213,10 @@ test('a failure offers to try again; a refusal says so', async () => {
   );
   await renderApp('/');
   expect(await screen.findByText('The database does not answer.', {}, { timeout: 8000 })).toBeInTheDocument();
-  const retry = (await screen.findAllByRole('button', { name: 'Try again' }, { timeout: 8000 })).at(-1)!;
+  await screen.findAllByRole('button', { name: 'Try again' }, { timeout: 8000 });
   fail = false;
-  await userEvent.click(retry);
-  // the other request may still be waiting for its own last retry (up to 2 s)
+  // each request that has given up has its button; the other may still be waiting for its own last retry
+  for (const retry of screen.getAllByRole('button', { name: 'Try again' })) await userEvent.click(retry);
   expect(await screen.findByText('12,340', {}, { timeout: 8000 })).toBeInTheDocument();
 }, 25000);
 

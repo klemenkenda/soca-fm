@@ -4,6 +4,16 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: dashboards and their editor (code, D-078; migration 0018)
+
+- `GET /dashboards`, `GET /dashboards/{slug}`, its versions, `PUT /dashboards/{slug}`; the pages `/dashboards` and `/dashboards/{slug}` with the editor.
+- To deploy: pull, `alembic upgrade head` (0018: a column and a table, at once), restart `api`, build `web/`.
+- CI: the database tests of alerts, rules, messages and dashboards now run against PostgreSQL; the first three were skipped there until now.
+
+## 2026-12-21 04:31: icons of alerts and Slovenian names deployed on sentinel
+
+- Pulled `main` at #111, `registry sync`, `jobs restart api`, `jobs restart notify`, `web/` built.
+
 ## 2026-12-21: Plan 12, power, gas, wastewater and airports (code only; nothing is deployed)
 
 - `infra/utilities.py`, `python -m soca_fm.infra utilities`; connector `gurs_kgi` also fetches `power`, `gas`, `sewage`, `airports` (D-077). To deploy: DEPLOYMENT.md §3.14.
