@@ -24,7 +24,7 @@ Row = dict[str, Any]
 LEVELS = ("info", "warning", "alarm")
 
 _COLUMNS = """
-a.alert_id, a.class, a.level, a.state, r.code AS rule, r.label_en, r.label_sl, r.basis, r.basis_url,
+a.alert_id, a.class, a.level, a.state, r.kind, r.code AS rule, r.label_en, r.label_sl, r.basis, r.basis_url,
 a.series_id, a.entity_id, a.subject, a.title, a.text, a.opened_at, a.closed_at, a.peak_value, a.peak_ts,
 a.last_value, a.last_ts, a.evidence, a.ack_at,
 q.code AS quantity, q.name_en AS quantity_en, q.name_sl AS quantity_sl, coalesce(q.unit, s.unit) AS unit,
@@ -60,10 +60,12 @@ def alerts(
     end: dt.datetime | None = None,
     before: tuple[dt.datetime, int] | None = None,
     limit: int = 100,
+    expected: bool = False,
 ) -> list[Row]:
     """Alerts that opened in ``[start, end)``, newest first. ``state``: ``open`` (open or
     acknowledged), ``closed`` or ``all``. ``before``: (opened_at, id) of the last one of the page
-    before. What the caller may not see is left out."""
+    before. ``expected``: the warnings from forecasts instead of the alerts on what was measured.
+    What the caller may not see is left out."""
     where = [
         _SEEN.format(
             series=access.clause("s.access_class", "s.source_id"),
@@ -71,6 +73,7 @@ def alerts(
             hazard="" if access.has_scope("ops") else " AND a.class = 'hazard'",
         )
     ]
+    where.append(f"r.kind {'=' if expected else '<>'} 'forecast_exceedance'")
     params: dict[str, Any] = {"limit": limit}
     if state == "open":
         where.append("a.state <> 'closed'")

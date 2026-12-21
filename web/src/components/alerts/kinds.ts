@@ -6,7 +6,7 @@
 import type { TFunction } from 'i18next';
 
 import type { Alert } from '../../api/queries';
-import { formatDuration, formatNumber, formatUnit } from '../../format';
+import { formatDuration, formatNumber, formatTime, formatUnit } from '../../format';
 
 export type Shape = 'hazard' | 'sensor' | 'source';
 export const HAZARDS = ['water', 'air', 'radiation', 'temperature', 'other'] as const;
@@ -73,6 +73,13 @@ export function detailOf(a: Alert, t: TFunction, lang: string, now: number): str
   const ev = (a.evidence ?? {}) as Record<string, unknown>;
   const glyph = glyphOf(a);
   const kind = t(`alertKind.${glyph}`);
+  if (a.expected && isNumber(a.threshold))
+    return t('alertDetail.expected', {
+      from: formatTime(a.expected.from, lang),
+      threshold: measured(a.threshold),
+      probability: formatNumber(100 * a.expected.probability, lang, 0),
+      peak: measured(a.expected.peak),
+    });
   if (a.class === 'hazard') {
     if (!isNumber(a.last_value)) return kind;
     return isNumber(a.threshold)

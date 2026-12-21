@@ -16,11 +16,11 @@ export function AlertList({ items }: { items: Alert[] }) {
     <ul className={css.alerts}>
       {items.map((a) => (
         <li key={a.alert_id}>
-          <AlertIcon shape={shapeOf(a)} glyph={glyphOf(a)} level={a.level} />
+          <AlertIcon shape={shapeOf(a)} glyph={glyphOf(a)} level={a.level} expected={!!a.expected} />
           <span className={css.alertText}>
             {a.entity_id != null ? <Link to={`/map?place=${a.entity_id}`}>{a.title}</Link> : a.title}
             <small>
-              {t(`chart.level.${a.level}`)}, {detailOf(a, t, lang, now)}
+              {a.expected ? t('expected.short') : t(`chart.level.${a.level}`)}, {detailOf(a, t, lang, now)}
             </small>
           </span>
         </li>

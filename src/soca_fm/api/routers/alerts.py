@@ -66,7 +66,14 @@ def _item(row: dict[str, Any], lang: str) -> dict[str, Any]:
     if lang != "en":
         out["text"] = None
     out["acknowledged_at"] = row["ack_at"]
-    out["threshold"] = (row["evidence"] or {}).get("threshold")
+    evidence = row["evidence"] or {}
+    out["threshold"] = evidence.get("threshold")
+    coming = evidence.get("expected")
+    if coming:
+        out["expected"] = {
+            k: coming.get(k) for k in ("from", "peak", "peak_ts", "probability", "issued", "model", "group")
+        }
+        out["label"] = coming.get("label_sl" if lang == "sl" else "label_en") or out["label"]
     return out
 
 
@@ -104,7 +111,8 @@ def alerts(
     cursor: Annotated[str | None, Query(description="`next` of the page before; leave out for the first.")] = None,
 ) -> Response:
     """Alerts in the order they opened, the newest first. `opened_at` and `closed_at` are times of
-    the data, not of the machine that noticed. What the caller may not see is left out."""
+    the data, not of the machine that noticed. What the caller may not see is left out. Warnings from
+    forecasts are not here but at `/forecasts/warnings`: they have not happened."""
     before = _before(cursor)
 
     def build() -> tuple[Any, set[int]]:
@@ -127,6 +135,24 @@ def alerts(
         sources = {r["source_id"] for r in rows if r["source_id"] is not None}
         items = [_item(r, lang) for r in rows]
         return {"items": items, "next": following, "attribution": credits(request, db, sources)}, sources
+
+    return _answer(request, access, build, lang)
+
+
+@router.get(
+    "/forecasts/warnings", response_model=models.AlertPage, summary="Thresholds that the forecasts expect to be passed"
+)
+def expected(request: Request, db: Database, access: Caller, lang: Lang) -> Response:
+    """The open warnings from forecasts, the soonest first: at most one per series, about the highest
+    threshold that its newest forecast passes with a probability of at least a half. `expected` says
+    when, how high and how probable. One ends when a later forecast no longer says so, or when the
+    threshold is passed in the measurements (then it is among the alerts)."""
+
+    def build() -> tuple[Any, set[int]]:
+        rows = queries.alerts(db.conn, access, expected=True, limit=MAX)
+        sources = {r["source_id"] for r in rows if r["source_id"] is not None}
+        items = sorted((_item(r, lang) for r in rows), key=lambda a: (a.get("expected") or {}).get("from") or "")
+        return {"items": items, "next": None, "attribution": credits(request, db, sources)}, sources
 
     return _answer(request, access, build, lang)
 

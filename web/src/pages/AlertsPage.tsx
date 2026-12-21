@@ -9,6 +9,7 @@ import { useAcknowledge, useAlertList, useMe, useQuantities, type Alert, type Al
 import { hasRole } from '../auth';
 import { AlertIcon } from '../components/alerts/AlertIcon';
 import { AlertKey } from '../components/alerts/AlertKey';
+import { Expected } from '../components/alerts/Expected';
 import { detailOf, glyphOf, lastMeasurement, shapeOf } from '../components/alerts/kinds';
 import { Attribution } from '../components/Attribution';
 import { Failed, Loading } from '../components/states';
@@ -140,6 +141,8 @@ export function AlertsPage() {
           </label>
         )}
       </div>
+
+      {state === 'open' && level !== 'alarm' && <Expected most={30} />}
 
       {list.isPending ? (
         <Loading />

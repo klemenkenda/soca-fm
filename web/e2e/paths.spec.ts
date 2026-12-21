@@ -157,9 +157,13 @@ test('the first page: what works and what does not, and the details behind it', 
 test('forecasts: from the first page to the curve of one place', async ({ page }) => {
   const api = await serveApi(page, answers(READER));
   await page.goto('/');
-  await page.getByRole('button', { name: /Works Rivers$/ }).click();
+  await page.getByRole('button', { name: /Rivers 1 warning expected/ }).click();
   const panel = page.getByRole('complementary', { name: 'Rivers' });
   await expect(panel).toContainText('70 %');
+  // what the forecast expects, when and how probably
+  await expect(panel.getByRole('region', { name: 'Expected warnings' })).toContainText(
+    'above 173 m³/s from 22 Dec 2026, 04:00, probability 62%',
+  );
   await panel.getByRole('link', { name: 'See the forecasts' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Forecasts' })).toBeVisible();
   const row = page.getByRole('row', { name: /Bača pri Modreju/ });

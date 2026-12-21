@@ -118,6 +118,8 @@ export interface AlertMark {
   lon: number;
   lat: number;
   level: string;
+  /** From a forecast. */
+  expected?: boolean;
   shape: Shape;
   glyph: Glyph;
   tip: string[];
@@ -365,7 +367,7 @@ export function LeafletMap({
     group.clearLayers();
     for (const a of [...(alerts ?? [])].sort((x, y) => (x.level === 'alarm' ? 1 : 0) - (y.level === 'alarm' ? 1 : 0))) {
       const icon = L.divIcon({
-        className: `${css.alertMark} ${levelClass(a.level)}`,
+        className: `${css.alertMark} ${levelClass(a.level, a.expected)}`,
         html: alertSvg(a.shape, a.glyph, 30),
         iconSize: [30, 30],
         iconAnchor: [15, 17],

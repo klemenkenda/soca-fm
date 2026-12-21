@@ -15,6 +15,7 @@ xmlschema = pytest.importorskip("xmlschema")
 from fastapi.testclient import TestClient  # noqa: E402
 from test_api import V1, app, insider, twin  # noqa: E402, F401  (fixtures)
 
+from soca_fm.api import models  # noqa: E402
 from soca_fm.rules import cap, table  # noqa: E402
 
 CAP_XSD = Path(__file__).parent / "fixtures" / "cap" / "CAP-v1.2.xsd"
@@ -190,3 +191,31 @@ def test_cap_is_actual_once_outbound_is_approved():
         and info.findtext("cap:urgency", namespaces=NS) == "Immediate"
     )
     assert info.findtext("cap:area/cap:areaDesc", namespaces=NS) == "Slovenia"
+
+
+def test_warnings_from_forecasts_have_their_own_address(app, alerts, twin):  # noqa: F811
+    """They have not happened: the list of alerts, and who counts it, leaves them out."""
+    said = {
+        "threshold": 50,
+        "expected": {"rule": "x", "label_en": "daily limit", "label_sl": "dnevna meja", "from": "2026-12-22T00:00:00+00:00",
+                     "peak": 61.5, "peak_ts": "2026-12-22T09:00:00+00:00", "probability": 0.62,
+                     "issued": "2026-12-21T12:20:00+00:00", "model": "chronos2", "group": "air", "skill": 0.3},
+    }  # fmt: skip
+    with twin.connect() as conn:
+        rule = conn.execute("SELECT rule_id FROM rule WHERE code = 'forecast_threshold'").fetchone()[0]
+        made = conn.execute(
+            "INSERT INTO alert (rule_id, class, level, series_id, entity_id, subject, opened_at, title, evidence) "
+            "SELECT %s, class, 'warning', series_id, entity_id, subject, opened_at, title || ' (forecast)', %s FROM alert "
+            "WHERE alert_id = ANY(%s) RETURNING alert_id, title",
+            [rule, json.dumps(said), [alerts["warning"], alerts["internal"]]],
+        ).fetchall()
+    assert len(made) == 2
+    app.state.cache.clear()
+    anybody = TestClient(app)
+    assert not any("forecast" in t for t in titles(anybody.get(V1 + "/alerts", params={"state": "all"})))
+    (one,) = models.AlertPage.model_validate(
+        anybody.get(V1 + "/forecasts/warnings").json()
+    ).items  # not the hidden series'
+    assert one.kind == "forecast_exceedance" and one.expected.probability == 0.62 and one.label == "daily limit"
+    assert one.expected.from_.isoformat() == "2026-12-22T00:00:00+00:00"
+    assert anybody.get(V1 + f"/cap/{one.alert_id}").status_code == 404

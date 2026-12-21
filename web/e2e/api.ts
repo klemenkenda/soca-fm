@@ -86,6 +86,25 @@ export const ALERT = {
   basis_url: 'https://example.org/hw',
   text: 'Above 128 m3/s.',
 };
+/** The same place, expected to pass its next level tomorrow. */
+export const EXPECTED = {
+  ...ALERT,
+  alert_id: 70,
+  kind: 'forecast_exceedance',
+  rule: 'forecast_threshold',
+  title: 'Bača pri Modreju: Discharge expected above the third high-water level',
+  threshold: 173,
+  last_value: 181,
+  expected: {
+    from: '2026-12-22T03:00:00Z',
+    peak: 181,
+    peak_ts: '2026-12-22T06:00:00Z',
+    probability: 0.62,
+    issued: '2026-12-21T06:20:00Z',
+    model: 'chronos2',
+    group: 'rivers',
+  },
+};
 const SI = {
   type: 'Polygon',
   coordinates: [
@@ -305,6 +324,7 @@ export function answers(me: object = ANONYMOUS): Record<string, Answer> {
         ],
       },
     },
+    'GET /api/v1/forecasts/warnings': { body: { items: [EXPECTED], next: null, attribution: [CREDIT] } },
     'GET /api/v1/forecasts/rivers/curves': {
       body: {
         group: 'rivers',

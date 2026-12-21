@@ -738,7 +738,8 @@
     "above": "{{value}}, več kot {{limit}} ni mogoče",
     "below": "{{value}}, manj kot {{limit}} ni mogoče",
     "spike": "skok za {{value}} in vrnitev",
-    "neighbour": "{{value}}, bližnje postaje {{median}}"
+    "neighbour": "{{value}}, bližnje postaje {{median}}",
+    "expected": "nad {{threshold}} od {{from}}, verjetnost {{probability}} %, do {{peak}}"
   },
   "alertKey": {
     "title": "Kaj pomenijo ikone",
@@ -1045,5 +1046,18 @@
     "run_other": "{{n}} vrst, doseg {{horizon}}, nov izračun na {{every}}.",
     "curve": "Teden nazaj, teden naprej",
     "curveOf": "{{place}}, {{quantity}}: izmerjeni teden in napoved"
+  },
+  "expected": {
+    "title": "Pričakovana opozorila",
+    "short": "Pričakovano",
+    "none": "Napovedi ne pričakujejo prekoračitve pragov.",
+    "count_one": "{{count}} pričakovano opozorilo",
+    "count_two": "{{count}} pričakovani opozorili",
+    "count_few": "{{count}} pričakovana opozorila",
+    "count_other": "{{count}} pričakovanih opozoril",
+    "more_one": "in še {{count}}",
+    "more_two": "in še {{count}}",
+    "more_few": "in še {{count}}",
+    "more_other": "in še {{count}}"
   }
 }

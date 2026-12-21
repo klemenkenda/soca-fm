@@ -6,6 +6,7 @@ import { Link, useSearchParams } from 'react-router';
 
 import {
   useAlerts,
+  useExpected,
   useForecastGroups,
   useMe,
   useStatus,
@@ -15,6 +16,7 @@ import {
 } from '../api/queries';
 import { hasRole } from '../auth';
 import { AlertList } from '../components/alerts/AlertList';
+import { Expected } from '../components/alerts/Expected';
 import { glyphOf, HAZARDS } from '../components/alerts/kinds';
 import { FAMILIES, familyOf } from '../components/catalogue/fields';
 import { Failed, Loading } from '../components/states';
@@ -69,6 +71,7 @@ export function StatusPage() {
   const status = useStatus();
   const me = useMe();
   const operator = hasRole(me.data, 'operator');
+  const expected = useExpected(lang);
   const alerts = useAlerts(operator ? ['hazard', 'data', 'system'] : ['hazard'], lang);
   const [params, setParams] = useSearchParams();
   const open = params.get('open');
@@ -210,13 +213,17 @@ export function StatusPage() {
         };
       });
 
-  const forecasts: Tile[] = data.forecasts.map((f) => ({
-    id: `forecast.${f.id}`,
-    name: t(`forecasts.group.${f.id}`, { defaultValue: f.id }),
-    state: f.state,
-    note: problem([f]),
-    details: <ForecastDetails part={f} />,
-  }));
+  // a group is orange when its computing is late, and when it expects a threshold to be passed
+  const forecasts: Tile[] = data.forecasts.map((f) => {
+    const n = expected.data?.items.filter((a) => a.expected?.group === f.id).length ?? 0;
+    return {
+      id: `forecast.${f.id}`,
+      name: t(`forecasts.group.${f.id}`, { defaultValue: f.id }),
+      state: f.state === 'ok' && n > 0 ? 'warning' : f.state,
+      note: problem([f]) ?? (n > 0 ? t('expected.count', { count: n }) : undefined),
+      details: <ForecastDetails part={f} />,
+    };
+  });
 
   const groups: { id: string; tiles: Tile[]; more?: string }[] = [
     { id: 'now', tiles: nature },
@@ -233,7 +240,7 @@ export function StatusPage() {
     { id: 'sources', tiles: sources },
   ];
   // the headline is about the system: high water is not a fault of it
-  const bad = [...system, ...forecasts, ...feeds].filter((x) => isBad(x.state));
+  const bad = [...system, ...data.forecasts, ...feeds].filter((x) => isBad(x.state));
   const overall: State = bad.length > 0 ? worst(bad.map((x) => x.state)) : 'ok';
   const chosen = groups.flatMap((g) => g.tiles).find((x) => x.id === open);
 
@@ -348,6 +355,7 @@ function ForecastDetails({ part }: { part: StatusPart }) {
   return (
     <>
       <Parts parts={[part]} nameOf={() => t('status.part.forecast')} />
+      <Expected group={part.id} />
       {group && <GroupFacts group={group} />}
       <p className={css.link}>
         <Link to={`/forecasts?group=${encodeURIComponent(part.id)}`}>{t('status.openForecasts')}</Link>
