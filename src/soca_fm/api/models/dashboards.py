@@ -67,6 +67,12 @@ class AlertListWidget(Widget):
     top: int = Field(10, ge=1, le=50)
 
 
+class OfficialWarningsWidget(Widget):
+    """ARSO's official warnings, in force and announced."""
+
+    type: Literal["official_warnings"]
+
+
 class RankingWidget(Widget):
     """The places with the highest (or lowest) newest value of a quantity."""
 
@@ -138,6 +144,7 @@ AnyWidget = Annotated[
     | TimeseriesWidget
     | StatWidget
     | AlertListWidget
+    | OfficialWarningsWidget
     | RankingWidget
     | TableWidget
     | BarWidget
@@ -199,6 +206,10 @@ class DashboardSpec(Model):
         if self.filters.hazard is None and any(w.type.startswith("exposure_") for w in self.widgets.values()):
             raise ValueError("a widget shows a hazard, and the dashboard has no such filter")
         return self
+
+    def series(self) -> list[int]:
+        """The series that its widgets name."""
+        return sorted({n for w in self.widgets.values() if (n := getattr(w, "series", None))})
 
 
 class DashboardItem(Model):
