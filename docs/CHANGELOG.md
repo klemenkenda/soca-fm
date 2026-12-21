@@ -4,6 +4,10 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 12, places with a single road in corrected (code)
+
+- Checked against OpenStreetMap: the network now goes on across the border, gaps up to 5 m are closed (D-096). 488 settlements in place of 546. To deploy: pull, `python -m soca_fm.infra dependencies` (about 3 minutes).
+
 ## 2026-12-21: Plan 11, alerts grouped by area, municipalities in CAP (code)
 
 - `GET /alerts/areas` and one line per region on the alerts page from three places on; CAP messages with the outline of the municipality (D-095). To deploy: pull, build `web/`, restart the job `api`. No migration.
