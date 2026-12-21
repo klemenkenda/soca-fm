@@ -178,6 +178,24 @@ export function answers(me: object = ANONYMOUS): Record<string, Answer> {
     'GET /api/v1/series': { body: { items: [SERIES], next: null, attribution: [CREDIT] } },
     'GET /api/v1/entities': { body: { items: [], next: null, attribution: [] } },
     'GET /api/v1/series/2': { body: { ...SERIES, latest: LATEST, attribution: [CREDIT], meta: {} } },
+    'GET /api/v1/series/2/forecast': {
+      body: {
+        series_id: 2, group: 'rivers', model: 'persistence', models: ['persistence', 'seasonal_naive'], reference: 'seasonal_naive',
+        forecast: {
+          issue_time: '2026-12-21T00:20:00Z', version: '1', kind: 'baseline', step: '0 days 01:00:00',
+          values: [
+            { ts: '2026-12-21T01:00:00Z', p10: 3, p50: 3.2, p90: 3.5 },
+            { ts: '2026-12-21T02:00:00Z', p10: 2.9, p50: 3.2, p90: 3.6 },
+          ],
+        },
+        evaluation: [
+          {
+            origin: 'backtest', first: '2020-06-25', last: '2020-09-11', days: 66,
+            leads: [{ lead_bucket: 1, lead: '1-6 h', n: 398, mae: 0.2, mae_reference: 0.5, skill: 0.6, coverage_80: 0.82 }],
+          },
+        ],
+      },
+    },
     'GET /api/v1/series/2/rules': {
       body: {
         series_id: 2,
