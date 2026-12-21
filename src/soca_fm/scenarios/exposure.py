@@ -150,15 +150,20 @@ _NO_MUNICIPALITY = "SELECT count(*) FROM _hit WHERE municipality_id IS NULL"
 _ASSETS = """
 WITH kind AS (SELECT code FROM entity_type
                WHERE CASE WHEN %(types)s::text[] IS NULL THEN critical ELSE code = ANY(%(types)s) END),
+-- first the facilities asked for, then the shape: from the shape's thousands of pieces the database would
+-- compare each with every entity of any type (minutes instead of half a second)
+asked AS MATERIALIZED (
+  SELECT e.entity_id, e.geom, e.geom_quality FROM entity e JOIN kind k ON k.code = e.type WHERE e.geom IS NOT NULL),
+cut AS MATERIALIZED (SELECT entity_id, ST_Subdivide(geom, 64) AS geom FROM asked),  -- long lines in short pieces
 near AS (
   SELECT q.entity_id, bool_or(q.inside) AS inside, ST_Union(q.geom) FILTER (WHERE q.inside) AS shape FROM (
-    SELECT e.entity_id, true AS inside, s.geom
-      FROM _shape s JOIN entity e ON ST_Intersects(e.geom, s.geom) JOIN kind k ON k.code = e.type
+    SELECT DISTINCT c.entity_id, true AS inside, s.geom FROM cut c JOIN _shape s ON ST_Intersects(c.geom, s.geom)
      UNION ALL
-    SELECT e.entity_id, false, NULL
-      FROM _shape s JOIN entity e ON e.geom && ST_Expand(s.geom, 0.002) JOIN kind k ON k.code = e.type
-     WHERE e.geom_quality <> 'exact'
-       AND ST_DWithin(e.geom::geography, s.geom::geography, %(near)s)) q
+    SELECT a.entity_id, false, NULL FROM asked a
+     WHERE a.geom_quality <> 'exact'
+       AND EXISTS (SELECT 1 FROM _shape s
+                    WHERE s.geom && ST_Expand(a.geom, 0.002)
+                      AND ST_DWithin(a.geom::geography, s.geom::geography, %(near)s))) q
    GROUP BY 1),
 placed AS (  -- the part inside; of a point, and of what is only near, the thing itself
   SELECT n.entity_id, n.inside, CASE WHEN n.inside AND GeometryType(e.geom) <> 'POINT'

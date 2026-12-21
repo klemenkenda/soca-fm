@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 14, scenarios count facilities in a second again (code)
+
+- With the fire and police stations (approximate positions) the count of facilities in a flood zone took minutes. The query starts from the facilities now: 0.5 s for Celje, 27 s for the whole country, the same answers. To deploy: pull, `jobs restart scenarios`.
+- PR #169 (`L-OSM`) was deployed at 19:46.
+
 ## 2026-12-21: Plan 14, scenarios say when facilities come from OpenStreetMap (code)
 
 - The limit `L-OSM` was only in `docs/SCENARIOS.md`; results that count fire or police stations now carry it. To deploy: pull, `jobs restart scenarios`.
