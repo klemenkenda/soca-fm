@@ -313,7 +313,7 @@ None of these blocks research use, but each must be settled before the corpus, o
 - **Miren lamps: approximate position.** The platform's coordinates (one pair per lamp) lie near Solkan, about 8 km north of Miren. The user says the lamps were in Miren, so all 18 share one approximate position there (45.8954, 13.6081; `coord_source` = "approximate (settlement)"). The original values are kept as `source_lat` / `source_lon`.
 - **Left out.** The SUNSEED meters and weather on atena are the same data as `sunseed` (D-022).
 
-**Status.** Only `miren` is in the live corpus (2026-12-19); the other products wait in a scratch folder on sentinel.
+**Status.** In the live corpus: `miren` (2026-12-19) and `arso2020` (2026-12-21: 676 series, 3.26 M values; in the registry its series belong to ARSO's gauges and wells by ARSO's code, scheme `arso_hydro`, the four wells without a code to scheme `atena_amp`). The other products wait in a scratch folder on sentinel.
 
 **Open.** The meaning of the counter status code. The ARSO code of four groundwater wells, which keep `amp-<name>` ids. Licences: goriva.si, the PIC/DRSC/DARS feeds, Bicikelj and LPT state none, so ask before redistributing.
 
@@ -919,6 +919,8 @@ They say three things. For rivers the stronger naive forecast is persistence, no
 | groundwater_daily (ARSO archive) | 2023-01 to 2025-09, 72 | 143 of 580 | – | +0.96 | +0.93 | +0.90 | +0.47 | 74–78 % |
 
 Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 to 90 %: the 95 % and 67 % of the two-week runs were the short window. For rivers and groundwater persistence is the naive forecast to beat, for power and air seasonal naive. Most series of the two ARSO archives ended before the test years, hence the counts. The lead buckets were made for hourly targets: for the 90 days of groundwater nearly everything falls into "beyond", so daily groups need buckets of their own (days and weeks) before their tables say much. The daily archives are validated data that came a year later; these runs ask what a model would have done had each value arrived the next day.
+
+**Rivers, summer 2020** (added 2026-12-21, once the crawl of ARSO's pages was in the corpus, D-026; group `rivers`, the crawl as history; 66 issue times from 2020-06-25 to 2020-09-11, 292 to 307 of 329 series): skill of persistence against seasonal naive by MAE +0.60 (1 to 6 h), +0.15 (7 to 24 h), +0.07 (25 to 48 h), +0.02 (49 to 72 h); the band of seasonal naive holds 76 to 79 %. In December 2026 the same group gave +0.64, +0.22, +0.16, +0.10. This is the only hourly record of the gauges besides the last 30 days: a second test period, too short to train on.
 
 **Open, for the owner.**
 
