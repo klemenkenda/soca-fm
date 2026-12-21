@@ -1334,3 +1334,15 @@ In a summer with storms Chronos-2 beats both naive forecasts at every lead time,
 **Consequences.** About 14 million values. Compressed they are small (69 MB on a trial with as many). Checked against the older series of the 112 centre: the same on 8,021 of 8,023 days, the two others being the newest, where records came later. The older `rescue` series holds medical help as well, which is a type of its own here. The older series stay; the new ones are to be preferred for accidents (the police's own count series hold no values in the store) and wherever a municipality is meant.
 
 **Not counted.** Earthquakes (two catalogues hold the same shocks), grid outages (no place) and the alerts of our own rules.
+
+## D-085: Reservoirs and earth dams from the state water cadastre; a flow series belongs to its power line (2026-12-21)
+
+**Context.** Plan 12 (B8) named the hydropower companies' lists and OpenStreetMap as sources of dams and reservoirs. DRSV's hydrography, already used for the rivers, holds both under CC BY 4.0.
+
+**Decision.**
+
+- **Reservoirs** are its areas "akumulacijsko jezero" and "suhi zadrževalnik". The register cuts them at bridges; pieces of one watercourse within 15 m are joined. At 40 m the chain of reservoirs on the Drava would become one. Under 0.1 ha nothing is kept.
+- **Dams** are its objects "zemeljska pregrada", as points, named after the reservoir within 30 m. The 430 weirs ("jez") stay out: they are weirs of a few metres in most cases, and nothing in the register tells the few large ones apart.
+- **ELES's flow series** (19 of 27) get the power line as their entity instead of the country. The registry does this itself, since it writes the field at every run.
+
+**Consequences.** 125 reservoirs (31.1 km2) and 68 dams, 36 of them at a known reservoir. The register states no height, volume or owner, and does not hold the concrete dams of the river power plants as dams; those are in the store as power plants. What would be flooded if a dam broke is not known from open data.

@@ -4,6 +4,10 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 12, reservoirs and dams; flow series on their power lines (code only; nothing is deployed)
+
+- `python -m soca_fm.infra reservoirs`; the registry links `eles:line_flow:*` to the line (D-085). To deploy: DEPLOYMENT.md §3.14.
+
 ## 2026-12-21: Plan 12, events counted per day and municipality (code only; nothing is deployed)
 
 - `python -m soca_fm.events counts` and the job `event_counts` (D-084). To deploy: DEPLOYMENT.md §3.14.
