@@ -4,6 +4,10 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 15, three counts beside Alerts in the menu (code)
+
+- Open, expected and the incidents of the last 24 hours, each with its own look; their sum when the menu is minimized. To deploy: pull, build `web/`.
+
 ## 2026-12-21 15:12: Plan 13 and 15, warnings from forecasts deployed on sentinel
 
 - Pulled b273217 (PR #137), `python -m soca_fm.rules sync` (32 rules), `jobs restart rules`, `jobs restart api`, `web/` built. Two warnings opened at the first pass: the Kamin (from 23 December, 66 %) and Hasberg (from 24 December, 52 %) gauges above the first high-water level. No notification was made.
