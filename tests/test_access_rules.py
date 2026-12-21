@@ -157,7 +157,7 @@ PATH_VALUES = {
     "y": [45],
 }
 # Arguments an endpoint cannot be called without.
-REQUIRED = {"quantity": "active_power", "key": "hidden_key", "type": "test_secret"}
+REQUIRED = {"municipality": "public_entity", "quantity": "active_power", "key": "hidden_key", "type": "test_secret"}
 # Arguments that point an endpoint at hidden things; each is tried on its own.
 PROBES = {
     "source": ["sunseed"],

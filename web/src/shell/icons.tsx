@@ -92,6 +92,12 @@ const paths: Record<string, ReactNode> = {
       <path d="M10 8 6 12l4 4M6 12h10" />
     </>
   ),
+  board: (
+    <>
+      <rect x="3" y="4" width="18" height="12.5" rx="1.5" />
+      <path d="M8.5 20.5h7M12 16.5v4M12 7.5l3 5.2H9z" />
+    </>
+  ),
   globe: (
     <>
       <circle cx="12" cy="12" r="8.5" />

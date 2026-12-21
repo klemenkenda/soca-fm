@@ -51,7 +51,7 @@ from .events import (
     EventType,
     EventTypeList,
 )
-from .exposure import Exposure, ExposureItem
+from .exposure import ExposedBuilding, ExposedBuildings, Exposure, ExposureItem
 from .forecasts import ForecastEvaluation, ForecastLead, ForecastRun, ForecastStep, SeriesForecast
 from .ops import OpsIngest, OpsJobs, OpsLog, OpsMachines
 from .registry import (
@@ -108,6 +108,8 @@ __all__ = [
     "EventSummary",
     "EventType",
     "EventTypeList",
+    "ExposedBuilding",
+    "ExposedBuildings",
     "Exposure",
     "ExposureItem",
     "FeatureCollection",
