@@ -65,7 +65,8 @@ def series(
     return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
 
 
-def _one(request: Request, db: Db, access: Any, **by: Any) -> tuple[Any, list[int]]:
+def one(request: Request, db: Db, access: Any, **by: Any) -> tuple[Any, list[int]]:
+    """One series with its latest value as the API gives it, and the source it is from."""
     row = registry.series_one(db.conn, access, **by)
     if row is None:
         raise not_found("series")
@@ -89,8 +90,27 @@ def series_by_key(
 ) -> Response:
     """The same as `/series/{series_id}`, for who knows the series by its key."""
     return cache.respond(
-        request, access, ttl=cache.TTL_LATEST, live=True, build=lambda: _one(request, db, access, key=key)
+        request, access, ttl=cache.TTL_LATEST, live=True, build=lambda: one(request, db, access, key=key)
     )
+
+
+@router.get("/series/latest", response_model=models.SeriesLatest, summary="Several series with their latest values")
+def series_latest(
+    request: Request,
+    db: Database,
+    access: Caller,
+    id: Annotated[list[int], Query(min_length=1, max_length=100, description="Series ids, one parameter for each.")],
+) -> Response:
+    """For the numbers of a dashboard, in one call. A series that does not exist, or is not the
+    caller's to see, is left out."""
+
+    def build() -> tuple[Any, set[int]]:
+        rows = registry.series_with_latest(db.conn, access, sorted(set(id)))
+        sources = {r["source_id"] for r in rows}
+        body = {"items": [shape.series(r, latest=True) for r in rows], "attribution": credits(request, db, sources)}
+        return body, sources
+
+    return cache.respond(request, access, ttl=cache.TTL_LATEST, live=True, build=build)
 
 
 @router.get(
@@ -102,5 +122,5 @@ def series_by_key(
 def series_one(series_id: int, request: Request, db: Database, access: Caller) -> Response:
     """What the series is, its latest value and the one before it."""
     return cache.respond(
-        request, access, ttl=cache.TTL_LATEST, live=True, build=lambda: _one(request, db, access, series_id=series_id)
+        request, access, ttl=cache.TTL_LATEST, live=True, build=lambda: one(request, db, access, series_id=series_id)
     )

@@ -4,6 +4,21 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 13, live station rain without gaps (code)
+
+- `arso_live` now also stores `tp_12h_acc`, ARSO's running total of rain since 06 or 18 UTC. `rr_val` is the rain of the station's own interval: 84 of about 100 stations report every 10 minutes and are polled every 30, so it held 890 of the 2,586 mm that fell at them between polls from 18 to 21 December. The other 16 report every 30 minutes and lose nothing.
+- Amounts are differences of `tp_12h_acc`; the value at 06 and 18 UTC closes the 12 hours. `rr_val` stays as it is.
+- Not done: the running totals before the deployment are only in the raw snapshots (`raw/arso_live/files/meteo`), from which they can be read again.
+- To deploy: pull, `jobs restart arso_live` right after one of its polls; the job `registry` adds the series. The same pull on atena, which polls when sentinel does not. No migration.
+
+## 2026-12-21: Plan 16, fewer API calls of a dashboard (code)
+
+- New: `GET /series/{id}/chart`, the series, its values, thresholds and forecast in one answer. The charts and year calendars of dashboards use it; the charts of other pages ask as before.
+- New: `GET /series/latest?id=…&id=…`: the numbers of a dashboard ask for their latest values together.
+- An end-to-end test reads each of the five example dashboards to the end and holds it to 15 API calls (it was 23 to 29).
+- The dashboards page no longer tells a visitor "no dashboards" under two cards.
+- To deploy: pull, `jobs restart api`, then build `web/` (in this order: the new pages need the new endpoints). No migration.
+
 ## 2026-12-21: Plan 15, a gap in the chart in place of an impossible value (deployed on sentinel)
 
 - A value outside the range of its quantity is not drawn: the curve has a gap, and a note under the chart says how many were left out. An hour or a day goes out whole when its lowest or highest value is impossible. Stored values, range alerts and the files to download stay as they are.
@@ -20,6 +35,10 @@ Times are local (CET) unless marked UTC.
 - Pulled 13d6c15 (PR #172), `npm ci` and `npm run build` in `web/`, `jobs restart forecast` and `api`. `river_mix` is the river forecast shown. `forecast run --group rivers` once by hand: 322 series for the 14:20 UTC issue time, so that the pages did not wait for the 20:20 UTC run.
 - Scores of a back-test of `river_mix` from 2 to 17 December kept as history (62,101 rows with those of persistence and seasonal naive).
 - With it PR #161 went live too: the catchments are run from the first ECMWF run there is.
+
+## 2026-12-21 19:53: Plan 16, the example dashboards and the cards deployed on sentinel
+
+- Pulled ed98105 (PR #163), `jobs restart api`, `python -m soca_fm.api.dashboards sync` (five made, `exposure` changed), `web/` built. Looked at live as a visitor only: two cards, 12 API calls, no errors.
 
 ## 2026-12-21: Plan 13, a net for floods in the river forecast (code)
 

@@ -1184,7 +1184,7 @@
   "dashboard": {
     "title": "Nadzorne plošče",
     "lead": "Strani, sestavljene iz zemljevidov, grafov in seznamov: za kraj, reko ali dežurstvo.",
-    "none": "Ni še nadzornih plošč, ki bi jih lahko videli.",
+    "none": "Drugih nadzornih plošč, ki bi jih lahko videli, ni. Nekatere so vidne šele po prijavi.",
     "new": "Nova plošča",
     "edit": "Uredi",
     "period": "Obdobje",

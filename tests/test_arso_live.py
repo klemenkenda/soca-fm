@@ -11,6 +11,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+from soca_fm import semantics
 from soca_fm.dashboard import schedule
 from soca_fm.ingest import arso_live as A, cli, common
 
@@ -116,3 +117,19 @@ def test_metadata(raw):
         '<a><postaja sifra="E403"><datum_do>2026-12-19 11:00</datum_do><pm10>15</pm10></postaja></a>'))
     r = aq[0].record()
     assert r["pollutant"] == r["variable"] == "pm10" and r["time_label"] == "period_end" and r["freq"] == "1h"
+
+
+def test_rain_between_two_polls_is_in_the_running_total():
+    def page(when, own, total):
+        return A.xml_fromstring(
+            f"<data><metData><domain_meteosiId>BREGINJ_</domain_meteosiId><valid_UTC>{when} UTC</valid_UTC>"
+            f"<rr_val>{own}</rr_val><tp_12h_acc>{total}</tp_12h_acc></metData></data>".encode())
+
+    a, _ = A.parse_meteo(page("20.12.2026 12:20", "3.26", "64.29"))
+    b, meta = A.parse_meteo(page("20.12.2026 12:50", "2.37", "71.37"))
+    a, b = (f.set_index("series_id")["value"] for f in (a, b))
+    total = "arso:obs:BREGINJ:tp_12h_acc"
+    assert round(b[total] - a[total], 2) == 7.08 and b["arso:obs:BREGINJ:rr_val"] == 2.37     # 10 of the 30 minutes
+    assert total in {m.series_id for m in meta}
+    found = semantics.lookup("arso_live", {"variable": "tp_12h_acc"})
+    assert found["matched"] and found["unit"] == "mm" and found["quantity_code"] == "precipitation"

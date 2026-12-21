@@ -9,9 +9,10 @@ import {
   useEventSummary,
   useNewestEvents,
   useQuantities,
-  useSeries,
-  useSeriesSample,
+  useLatestOf,
+  useSeriesChart,
   type DashboardWidget,
+  type Series,
 } from '../api/queries';
 import { AlertList } from '../components/alerts/AlertList';
 import { Attribution } from '../components/Attribution';
@@ -19,8 +20,9 @@ import { useEventNames } from '../components/overview/eventNames';
 import { diverging, sequential } from '../components/overview/geo';
 import overview from '../components/overview/overview.module.css';
 import { QuantityMap, useNewest } from '../components/overview/QuantityMap';
-import { SeriesChart } from '../components/SeriesChart';
-import { Answer, Failed, Loading, NoData } from '../components/states';
+import { Curve, hasNoValue } from '../components/SeriesChart';
+import curve from '../components/SeriesChart.module.css';
+import { Answer, Failed, Forbidden, Loading, NoData } from '../components/states';
 import { Value } from '../components/Value';
 import { formatAge, formatDay, formatNumber, formatTime, formatUnit, plainCode, seriesLabel } from '../format';
 import { useNow } from '../hooks';
@@ -29,7 +31,12 @@ import { ExposureBuildings, ExposureMap, ExposureRanking, ExposureSummary } from
 import { Markdown } from './Markdown';
 import { isComplete, PERIODS, type Filters, type Of } from './spec';
 
-export function Widget({ widget: w, filters }: { widget: DashboardWidget; filters: Filters }) {
+/** `numbers`: the series of all the numbers on the dashboard, which are asked for together. */
+export function Widget({ widget: w, filters, numbers }: {
+  widget: DashboardWidget;
+  filters: Filters;
+  numbers: number[];
+}) {
   const { t } = useTranslation();
   if (!isComplete(w))
     return (
@@ -46,7 +53,7 @@ export function Widget({ widget: w, filters }: { widget: DashboardWidget; filter
     case 'timeseries':
       return <Timeseries widget={w} filters={filters} />;
     case 'stat':
-      return w.count ? <Count widget={w} count={w.count} /> : <Newest widget={w} id={w.series!} />;
+      return w.count ? <Count widget={w} count={w.count} /> : <Newest widget={w} id={w.series!} numbers={numbers} />;
     case 'alert_list':
       return <Alerts widget={w} />;
     case 'table':
@@ -109,11 +116,10 @@ function useQuantityName() {
 }
 
 /** A series by its place and quantity: "Litija: Discharge". */
-function useNamedSeries(id: number) {
-  const series = useSeries(id);
+function useSeriesTitle(series: Series | undefined) {
   const nameOf = useQuantityName();
-  const name = seriesLabel(series.data ?? {}, nameOf(series.data?.quantity ?? series.data?.variable));
-  return { series, title: [series.data?.place, name].filter(Boolean).join(': ') };
+  const name = seriesLabel(series ?? {}, nameOf(series?.quantity ?? series?.variable));
+  return [series?.place, name].filter(Boolean).join(': ');
 }
 
 function MapWidget({ widget, quantity }: { widget: Of<'map'>; quantity: string }) {
@@ -162,23 +168,41 @@ function Ranking({ widget: w, quantity }: { widget: Of<'ranking'>; quantity: str
 }
 
 function Timeseries({ widget: w, filters }: { widget: Of<'timeseries'>; filters: Filters }) {
-  const { series, title } = useNamedSeries(w.series);
+  const { i18n } = useTranslation();
+  const chart = useSeriesChart(w.series, PERIODS[w.period ?? filters.period], i18n.language);
+  const title = useSeriesTitle(chart.data?.series);
   return (
     <Frame widget={w} title={title}>
-      <Answer query={series}>
-        {(data) => <SeriesChart series={data} label={title} days={PERIODS[w.period ?? filters.period]} />}
+      <Answer query={chart} isEmpty={(c) => hasNoValue(c.data)}>
+        {({ series, data, rules, forecast }) => (
+          <div className={curve.chart}>
+            <Curve
+              series={series}
+              label={title}
+              stored={data}
+              start={data.start}
+              end={data.end}
+              rules={rules}
+              run={forecast}
+            />
+          </div>
+        )}
       </Answer>
     </Frame>
   );
 }
 
-function Newest({ widget, id }: { widget: Of<'stat'>; id: number }) {
+function Newest({ widget, id, numbers }: { widget: Of<'stat'>; id: number; numbers: number[] }) {
   const { t } = useTranslation();
-  const { series, title } = useNamedSeries(id);
+  const latest = useLatestOf(numbers);
+  const data = latest.data?.items.find((s) => s.series_id === id);
+  const title = useSeriesTitle(data);
   return (
     <Frame widget={widget} title={title}>
-      <Answer query={series}>
-        {(data) => (
+      <Answer query={latest}>
+        {(page) => !data ? (
+          latest.isPlaceholderData ? <Loading /> : <Forbidden />
+        ) : (
           <>
             <Link to={`/series/${id}`} className={css.stat}>
               <Value
@@ -190,7 +214,7 @@ function Newest({ widget, id }: { widget: Of<'stat'>; id: number }) {
                 maxDigits={2}
               />
             </Link>
-            <Attribution credits={data.attribution} />
+            <Attribution credits={page.attribution.filter((c) => c.source === data.source)} />
           </>
         )}
       </Answer>
@@ -326,62 +350,52 @@ const dayNumber = (at: number) => Math.floor(at / DAY_MS) + 3; // days since a M
 function Calendar({ widget: w }: { widget: Of<'heat_calendar'> }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const { series, title } = useNamedSeries(w.series);
-  // whole days, so that the question (and its cached answer) is the same all day
-  const last = series.data?.last_ts ? Math.floor(Date.parse(series.data.last_ts) / DAY_MS) * DAY_MS : 0;
+  const chart = useSeriesChart(w.series, 365, lang, 400); // under 400 values: days
+  const about = chart.data?.series;
+  const title = useSeriesTitle(about);
+  const last = about?.last_ts ? Math.floor(Date.parse(about.last_ts) / DAY_MS) * DAY_MS : 0;
   const start = last - 364 * DAY_MS;
-  const data = useSeriesSample(
-    w.series,
-    new Date(start).toISOString(),
-    new Date(last + DAY_MS).toISOString(),
-    400,
-    last > 0,
-  );
-  const unit = formatUnit(series.data?.unit);
+  const unit = formatUnit(about?.unit);
   const say = (v: number) => `${formatNumber(v, lang, 1)}${unit ? ` ${unit}` : ''}`;
   return (
     <Frame widget={w} title={t('dashboard.calendarTitle', { name: title })}>
-      <Answer query={series}>
-        {(about) => (
-          <Answer query={data} isEmpty={(d) => d.value.every((v) => v == null)}>
-            {(d) => {
-              const cells = d.ts.flatMap((ts, i) => {
-                const v = d.value[i];
-                return v == null ? [] : [{ day: dayNumber(Date.parse(ts)), at: ts, v }];
-              });
-              const values = cells.map((c) => c.v);
-              const classes = about.quantity === 'air_temperature' ? diverging(values) : sequential(values);
-              const firstWeek = Math.floor(dayNumber(start) / 7);
-              const text = t('dashboard.calendarText', {
-                min: say(Math.min(...values)),
-                max: say(Math.max(...values)),
-                n: formatNumber(new Set(cells.map((c) => c.day)).size, lang),
-              });
-              return (
-                <>
-                  {/* a column is a week, a row a day of the week, Monday on top */}
-                  <svg viewBox="0 0 689 91" className={css.calendar} role="img" aria-label={text}>
-                    {cells.map((c) => (
-                      <rect
-                        key={c.at}
-                        x={(Math.floor(c.day / 7) - firstWeek) * 13}
-                        y={(c.day % 7) * 13}
-                        width="11.5"
-                        height="11.5"
-                        rx="2"
-                        fill={classes.colours[classes.classOf(c.v)]}
-                      >
-                        <title>{t('dashboard.calendarCell', { day: formatDay(c.at, lang), value: say(c.v) })}</title>
-                      </rect>
-                    ))}
-                  </svg>
-                  <p className={css.note}>{text}</p>
-                  <Attribution credits={d.attribution} />
-                </>
-              );
-            }}
-          </Answer>
-        )}
+      <Answer query={chart} isEmpty={(c) => hasNoValue(c.data)}>
+        {({ series, data: d }) => {
+          const cells = d.ts.flatMap((ts, i) => {
+            const v = d.value[i];
+            return v == null || Date.parse(ts) < start ? [] : [{ day: dayNumber(Date.parse(ts)), at: ts, v }];
+          });
+          const values = cells.map((c) => c.v);
+          const classes = series.quantity === 'air_temperature' ? diverging(values) : sequential(values);
+          const firstWeek = Math.floor(dayNumber(start) / 7);
+          const text = t('dashboard.calendarText', {
+            min: say(Math.min(...values)),
+            max: say(Math.max(...values)),
+            n: formatNumber(new Set(cells.map((c) => c.day)).size, lang),
+          });
+          return (
+            <>
+              {/* a column is a week, a row a day of the week, Monday on top */}
+              <svg viewBox="0 0 689 91" className={css.calendar} role="img" aria-label={text}>
+                {cells.map((c) => (
+                  <rect
+                    key={c.at}
+                    x={(Math.floor(c.day / 7) - firstWeek) * 13}
+                    y={(c.day % 7) * 13}
+                    width="11.5"
+                    height="11.5"
+                    rx="2"
+                    fill={classes.colours[classes.classOf(c.v)]}
+                  >
+                    <title>{t('dashboard.calendarCell', { day: formatDay(c.at, lang), value: say(c.v) })}</title>
+                  </rect>
+                ))}
+              </svg>
+              <p className={css.note}>{text}</p>
+              <Attribution credits={d.attribution} />
+            </>
+          );
+        }}
       </Answer>
     </Frame>
   );

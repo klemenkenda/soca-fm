@@ -1130,7 +1130,7 @@
   "dashboard": {
     "title": "Dashboards",
     "lead": "Pages put together from maps, charts and lists, for a place, a river or a duty.",
-    "none": "There are no dashboards you may see yet.",
+    "none": "There are no other dashboards you may see. Some are shown only after you log in.",
     "new": "New dashboard",
     "edit": "Edit",
     "period": "Period",
