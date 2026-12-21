@@ -84,9 +84,10 @@ groups:
     season: 24
     every: 6h
     offset: 20min
-    # chronos2 since 2026-12-21 (D-082): its median is no better than persistence, its band is far better
+    # chronos2 (D-082): level with persistence in a quiet month, far better over the summer of 2020,
+    # when the rivers moved; its band is the better one in both
     models: [persistence, seasonal_naive, chronos2]
-    shown: persistence
+    shown: chronos2
     select:
       - source: arso_live
         quantity: [discharge, water_level]

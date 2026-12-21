@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 13, Chronos-2 is the model shown for rivers too (code, D-082)
+
+- The back-test over the summer of 2020 ended: Chronos-2 beats persistence there at every lead time (table added to D-082). `shown: chronos2` for rivers in `targets.yaml`.
+- To deploy: pull, `jobs restart api`. Its history scores are already kept (back-tests with `--keep-scores` on sentinel, 2026-12-21).
+
 ## 2026-12-21 05:03-05:20: longer periods and maps over the whole country deployed on sentinel (D-081)
 
 - `python -m soca_fm.fields.climate` ran once from a separate working copy (removed again) and wrote `data/fields/climate.npz` (1 MB) in about five minutes.
