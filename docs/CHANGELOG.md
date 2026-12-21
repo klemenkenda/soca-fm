@@ -4,6 +4,10 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 16, closed accidents leave the situation board (code)
+
+- Accidents and road closures that the road feed has ended are no longer on `/board`; `/situation` lists them as ended. 112 interventions have no end in their data and stay for 24 hours. To deploy: pull, build `web/`.
+
 ## 2026-12-21 17:29: Plan 16, origins of the data and expected warnings on the board deployed on sentinel
 
 - Pulled 6cf737f (PR #152), `jobs restart api`, `web/` built; no migration (PR #154 with revision 0022 was live already, since 17:07). As a visitor, `/situation` names publisher, date and licence of the three hazard maps, the buildings and the residents, and `/board` shows the expected warnings. Boards open at the time need one reload by hand; later versions they load themselves.
