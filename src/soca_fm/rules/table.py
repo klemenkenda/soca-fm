@@ -4,8 +4,9 @@ One row per rule:
 
   code            stable name; alerts point to it, so a code is never reused for another meaning
   class           system | data | hazard
-  kind            threshold | range | flatline | stale | scheduler (a problem the scheduler found:
-                  the engine copies it from the scheduler's state file; max_age = how old that file may be)
+  kind            threshold | range | flatline | stale | spike | gap | neighbour | scheduler (a problem
+                  the scheduler found: the engine copies it from the scheduler's state file; max_age =
+                  how old that file may be)
   level           info | warning | alarm. A threshold of level ``info`` is a line in a chart: it
                   opens no alert
   quantity        codes of ``quantities.csv`` ("|" separates alternatives), or * for every quantity
@@ -13,13 +14,17 @@ One row per rule:
   sources         restriction to these sources ("|"); empty: whoever measures the quantity
   statistic       threshold: what the value is compared as: ``mean`` over ``period``, or ``instant``
   period          threshold: averaging period the value is defined for (1h, 8h, 1d); empty: a reading.
-                  flatline: the least time the equal values must span
+                  flatline: the least time the equal values must span. spike: the trailing window whose
+                  jumps are the measure. gap: the window whose missing values are counted (empty: 1d).
+                  neighbour: the period of the means compared (1h)
   value           threshold: the number, in the unit of the quantity. stale: k (periods of silence).
-                  flatline: only equal values above this count (empty: any)
+                  flatline: only equal values above this count (empty: any). spike, neighbour: k, in
+                  robust standard deviations. gap: the share of missing values (0.25 = a quarter)
   value_from      threshold: ``constant``, ``series_meta:<name>.<i>`` (element i of a list in the
                   series' own metadata) or ``entity_attr:<name>`` (an attribute of its entity)
   persist         threshold: consecutive periods that must all be above the value.
-                  flatline: equal consecutive values
+                  flatline: equal consecutive values. spike: the least number of earlier jumps in the
+                  window. neighbour: consecutive periods that must all stand apart
   hold            threshold on readings: the value must stay above for this long (a time span); empty:
                   one reading is enough. A short test of a probe or a spike of a second then opens nothing
   together        threshold: at least this many series of the rule must be above at the same time
@@ -27,6 +32,9 @@ One row per rule:
   max_age         a value older than this says nothing about now. stale: the least time of silence
   min_coverage    threshold on a mean: share of the hours that must have a value
   hysteresis      an alert ends only below value - hysteresis: "5%" or a number in the unit; empty: 5%
+  near            neighbour: how far the neighbours may be ("25km")
+  least           spike, neighbour: the smallest jump or difference that counts, in the quantity's unit
+                  (below it a quiet series' tiny scale would make every step an outlier)
   label_en, label_sl, basis, basis_url, note
 
 A series is compared only with thresholds of its own averaging period (see ``evaluate.how``).
@@ -54,11 +62,11 @@ TABLE = Path(__file__).with_name("rules.csv")
 log = logging.getLogger("soca_fm.rules")
 COLUMNS = (
     "code", "class", "kind", "level", "quantity", "official_only", "sources", "statistic", "period", "value",
-    "value_from", "persist", "hold", "together", "max_age", "min_coverage", "hysteresis", "label_en", "label_sl", "basis", "basis_url",
-    "note",
+    "value_from", "persist", "hold", "together", "max_age", "min_coverage", "hysteresis", "near", "least", "label_en", "label_sl",
+    "basis", "basis_url", "note",
 )  # fmt: skip
 CLASSES = ("system", "data", "hazard")
-KINDS = ("threshold", "range", "flatline", "stale", "scheduler")
+KINDS = ("threshold", "range", "flatline", "stale", "spike", "gap", "neighbour", "scheduler")
 LEVELS = {"info": 1, "warning": 2, "alarm": 3}
 PERIODS = {"": None, "1h": dt.timedelta(hours=1), "8h": dt.timedelta(hours=8), "1d": dt.timedelta(days=1)}
 DEFAULT_HYSTERESIS = "5%"
@@ -66,6 +74,7 @@ _SPAN = re.compile(r"^(\d+(?:\.\d+)?)(min|h|d)$")
 _UNIT = {"min": dt.timedelta(minutes=1), "h": dt.timedelta(hours=1), "d": dt.timedelta(days=1)}
 _FROM = re.compile(r"^(constant|series_meta:\w+\.\d+|entity_attr:\w+)$")
 _AMOUNT = re.compile(r"^\d+(\.\d+)?%?$")
+_KM = re.compile(r"^(\d+(?:\.\d+)?)km$")
 
 
 def span(text: str) -> dt.timedelta | None:
@@ -102,6 +111,8 @@ class Rule:
     note: str = ""
     hold: dt.timedelta | None = None
     together: int = 1
+    near_km: float | None = None
+    least: float | None = None
     rule_id: int | None = None
 
     @property
@@ -142,6 +153,8 @@ class Rule:
             "hysteresis": self.hysteresis,
             "family": self.family,
             "note": self.note,
+            **({"near_km": self.near_km} if self.near_km is not None else {}),
+            **({"least": self.least} if self.least is not None else {}),
         }
 
 
@@ -176,6 +189,11 @@ def _rule(r: dict[str, str]) -> Rule:
     need(kind == "threshold" or (hold is None and together == 1), "hold and together belong to thresholds")
     need(hold is None or not r["period"], "hold is for readings: a mean has its period and persist")
     need(together >= 1, "together is at least 1")
+    near = _KM.match(r["near"])
+    need(not r["near"] or near is not None, f"near {r['near']!r} (write 25km)")
+    need(bool(r["near"]) == (kind == "neighbour"), "near belongs to neighbour rules, and they need it")
+    least = float(r["least"]) if r["least"] else None
+    need(least is None or kind in ("spike", "neighbour"), "least belongs to spike and neighbour rules")
     if kind == "threshold":
         need(r["class"] == "hazard", "a threshold is a hazard rule")
         need(r["period"] in PERIODS, f"period {r['period']!r}")
@@ -196,6 +214,16 @@ def _rule(r: dict[str, str]) -> Rule:
         if kind == "stale":
             need(value is not None and value > 0, "value (k) is needed")
             need(bool(r["sources"]), "a stale rule names the sources that publish current data")
+        if kind in ("spike", "neighbour"):
+            need(value is not None and value > 0 and least is not None, "value (k) and least are needed")
+            need("*" not in r["quantity"], f"a {kind} rule names its quantities")
+        if kind == "spike":
+            need(span(r["period"]) is not None and persist >= 6, "period (the window) and persist (at least 6)")
+        if kind == "neighbour":
+            need(r["period"] == "1h" and persist >= 1, "period 1h, and persist")
+        if kind == "gap":
+            need(value is not None and 0 < value < 1, "value is the share of missing values, between 0 and 1")
+            need(not r["period"] or span(r["period"]) is not None, f"period {r['period']!r}")
     return Rule(
         code=code,
         cls=r["class"],
@@ -219,6 +247,8 @@ def _rule(r: dict[str, str]) -> Rule:
         note=r["note"],
         hold=hold,
         together=together,
+        near_km=float(near.group(1)) if near else None,
+        least=least,
     )
 
 
@@ -312,5 +342,7 @@ def _loaded(
         note=par.get("note", ""),
         hold=span(par.get("hold") or ""),
         together=int(par.get("together") or 1),
+        near_km=par.get("near_km"),
+        least=par.get("least"),
         rule_id=rule_id,
     )

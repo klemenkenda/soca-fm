@@ -42,7 +42,7 @@ Conn = psycopg.Connection[Any]
 
 HANDFUL = 5.0  # alerts per station and year above which a rule is not ready
 AT_ONCE = 1000  # open alerts of one rule at one time above which it is not ready
-KINDS = ("threshold", "flatline")
+KINDS = ("threshold", "flatline", "spike", "gap", "neighbour")
 LISTED = 300  # alerts printed per rule
 STEP = pd.Timedelta(minutes=30)
 

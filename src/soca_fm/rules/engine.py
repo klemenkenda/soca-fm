@@ -3,7 +3,8 @@
 A pass (``run_pass``) does, in this order:
 
 1. data rules: ``range`` and ``stale`` from ``series_latest`` alone (one statement each, whatever
-   the number of series), ``flatline`` from the newest values of the series that changed;
+   the number of series), ``flatline`` and ``spike`` from the newest values of the series that
+   changed; ``gap`` and ``neighbour`` from a day's counts and hourly means, every ``SLOW_EVERY``;
 2. hazard rules, family by family: the values of the series that changed are read in one statement
    per family, judged (``evaluate``), and the alerts brought up to date (``alerts``).
 
@@ -52,6 +53,7 @@ OVERLAP = dt.timedelta(minutes=5)
 SUSPECT_KINDS = ("range", "flatline", "spike")
 SOURCE_SHARE = 0.2  # of a source's live series silent together: the source is silent, not they
 SOURCE_LEAST = 10
+SLOW_EVERY = pd.Timedelta(minutes=15)  # gap and neighbour read a day of values: not at every pass
 
 Conn = psycopg.Connection[Any]
 
@@ -90,7 +92,7 @@ SELECT s.series_id, s.key, so.name AS source, q.code AS quantity, q.name_en AS q
 def catalogue(conn: Conn, rules: list[Rule], ids: list[int] | None = None) -> dict[int, Series]:
     """The series of the quantities that threshold and flatline rules name. ``ids``: only these
     (their stations' other series are read too, for what a station says once for all of them)."""
-    named = [r for r in rules if r.kind in ("threshold", "flatline") and r.alerts]
+    named = [r for r in rules if r.kind in ("threshold", "flatline", "spike") and r.alerts]
     quantities = sorted({q for r in named for q in r.quantities if q != "*"})
     want = {kind: sorted({q for r in named if r.value_from.startswith(kind) for q in r.quantities})
             for kind in ("series_meta", "entity_attr")}  # fmt: skip
@@ -190,6 +192,7 @@ class History:
     rules: list[Rule]
     cat: dict[int, Series]
     changed: set[int] | None = None  # None: everything
+    slow: dict[int, pd.Timestamp] = dataclasses.field(default_factory=dict)  # rule id: its last slow pass
 
 
 def run_pass(
@@ -198,8 +201,11 @@ def run_pass(
     since: dt.datetime | None = None,
     notify: bool = True,
     history: History | None = None,
+    slow: dict[int, pd.Timestamp] | None = None,
 ) -> Stats:
-    """Judge what changed after ``since`` (None: everything) as of ``now`` (None: the database's clock)."""
+    """Judge what changed after ``since`` (None: everything) as of ``now`` (None: the database's clock).
+    ``slow``: when each slow rule (gap, neighbour) last ran, kept by the caller between passes; None:
+    they run at this pass."""
     started = conn.execute("SELECT now()").fetchone()[0]  # type: ignore[index]
     now = pd.Timestamp(started if now is None else now).tz_convert("UTC")
     stats = Stats(started=started, now=now)
@@ -223,6 +229,10 @@ def run_pass(
             _stale(conn, rule, now, stats, notify)
         elif rule.kind == "flatline":
             _flatline(conn, rule, cat, changed, open_, now, ahead, stats, notify)
+        elif rule.kind == "spike":
+            _spike(conn, rule, cat, changed, open_, now, ahead, stats, notify)
+        elif rule.kind in ("gap", "neighbour") and _due(rule, now, history.slow if history else slow):
+            (_gap if rule.kind == "gap" else _neighbour)(conn, rule, now, stats, notify)
 
     suspect = {r[0]: r[1:] for r in conn.execute(_SUSPECT, [list(SUSPECT_KINDS)])}
     families: dict[str, list[Rule]] = {}
@@ -363,19 +373,20 @@ _SELECT = """
    AND (%(any_source)s OR so.name = ANY(%(sources)s))
    AND (NOT %(official)s OR s.official)
 """
+# The quantity's range holds for a series stored in the quantity's unit; one in another unit (gas in
+# GWh against a range in TWh) has only its own range, from its metadata, or none.
+_SAME_UNIT = "(s.unit IS NULL OR s.unit = q.unit)"
+_LO = f"coalesce((s.meta->>'valid_min')::float8, CASE WHEN {_SAME_UNIT} THEN q.valid_min END)"
+_HI = f"coalesce((s.meta->>'valid_max')::float8, CASE WHEN {_SAME_UNIT} THEN q.valid_max END)"
 _RANGE = (
-    """
+    f"""
 SELECT l.series_id, l.ts, l.value, s.key, s.entity_id, e.name AS place, q.name_en AS quantity_name,
-       coalesce((s.meta->>'valid_min')::float8, q.valid_min) AS lo,
-       coalesce((s.meta->>'valid_max')::float8, q.valid_max) AS hi
+       {_LO} AS lo, {_HI} AS hi
 """
     + _SELECT
-    + """
+    + f"""
    AND NOT (l.flag = ANY(%(masking)s)) AND l.ts <= %(now)s + interval '1 hour'
-   AND (a.alert_id IS NOT NULL
-        OR (l.ts > %(now)s - %(max_age)s
-            AND (l.value < coalesce((s.meta->>'valid_min')::float8, q.valid_min)
-                 OR l.value > coalesce((s.meta->>'valid_max')::float8, q.valid_max))))
+   AND (a.alert_id IS NOT NULL OR (l.ts > %(now)s - %(max_age)s AND (l.value < {_LO} OR l.value > {_HI})))
 """
 )
 _SILENT = "l.ts <= %(now)s - greatest(%(least)s, %(k)s * coalesce(s.period, interval '0'))"
@@ -405,6 +416,165 @@ def _args(rule: Rule, now: pd.Timestamp) -> dict[str, Any]:
         "max_age": rule.max_age,
         "masking": list(flags.MASKING),
     }
+
+
+def _due(rule: Rule, now: pd.Timestamp, slow: dict[int, pd.Timestamp] | None) -> bool:
+    """Whether a slow rule's turn has come (in a replay by the replay's clock)."""
+    if slow is None:
+        return True
+    last = slow.get(rule.rule_id or 0)
+    if last is not None and last <= now < last + SLOW_EVERY:
+        return False
+    slow[rule.rule_id or 0] = now
+    return True
+
+
+def _spike(
+    conn: Conn,
+    rule: Rule,
+    cat: dict[int, Series],
+    changed: set[int] | None,
+    open_: dict[tuple[int, str], dict[str, Any]],
+    now: pd.Timestamp,
+    ahead: pd.Timedelta,
+    stats: Stats,
+    notify: bool,
+) -> None:
+    named = {i for i, s in cat.items() if evaluate.applies(rule, s) and evaluate.may_alert(rule, s)}
+    todo = _todo({rule.rule_id or 0}, open_, named, changed)
+    if not todo:
+        return
+    frames = values(conn, sorted(todo), evaluate.window(rule), now, ahead)
+    for sid in sorted(todo):
+        series = cat.get(sid)
+        if series is None:
+            continue
+        s = evaluate.spike(frames.get(sid, _empty()), rule, now, ahead)
+        row = open_.get((rule.rule_id or 0, f"series:{sid}"))
+        if alerts.worth_a_look(row, s, now):
+            text = ""
+            if any(s.fire):
+                last = s.notes[max(s.notes)]
+                text = f"From {last['from']:g} by {last['jump']:+g} {series.unit or ''} at once.".replace("  ", " ")
+            who = _subject(series, f"{series.name}: {series.quantity_name}: {rule.label_en}", text)
+            stats.add(rule, alerts.apply(conn, rule, who, s, now, None, notify))
+
+
+_SCOPE = """
+SELECT s.series_id, s.period, s.entity_id, coalesce(e.name, s.key) AS place, q.code AS quantity, q.name_en AS quantity_name,
+       (s.unit IS NULL OR s.unit = q.unit) AS same_unit,
+       ST_X(ST_PointOnSurface(e.geom)) AS lon, ST_Y(ST_PointOnSurface(e.geom)) AS lat
+  FROM series s JOIN source so USING (source_id) JOIN quantity q USING (quantity_id)
+  LEFT JOIN entity e USING (entity_id)
+ WHERE s.backend = 'db'
+   AND (%(any_quantity)s OR q.code = ANY(%(quantities)s))
+   AND (%(any_source)s OR so.name = ANY(%(sources)s))
+   AND (NOT %(official)s OR s.official)
+"""
+_COUNTS = """
+SELECT series_id, count(*) FILTER (WHERE ts > %(lo)s AND ts <= %(hi)s), count(*) FILTER (WHERE ts <= %(lo)s), max(ts)
+  FROM obs WHERE series_id = ANY(%(ids)s) AND ts > %(before)s AND ts <= %(now)s
+   AND value IS NOT NULL AND NOT (flag = ANY(%(masking)s))
+ GROUP BY 1
+"""
+GAP_LAG = pd.Timedelta(hours=1)  # the window counted ends this long ago: values come late
+GAP_USUAL = pd.Timedelta(days=7)  # what a series usually delivers is counted over this time before the window
+GAP_LEAST_PER_DAY = 24  # a series that usually delivers less often is not counted
+
+
+def _gap(conn: Conn, rule: Rule, now: pd.Timestamp, stats: Stats, notify: bool) -> None:
+    """Series that still deliver, and miss more than ``value`` of what they usually deliver: the
+    values of the window against those of the week before it (a live reading has no declared period)."""
+    window = pd.Timedelta(table.span(rule.period) or dt.timedelta(days=1))
+    hi, lo = now - GAP_LAG, now - GAP_LAG - window
+    open_ = alerts.open_alerts(conn, [rule])
+    with conn.cursor(row_factory=dict_row) as cur:
+        scope = {r["series_id"]: r for r in cur.execute(_SCOPE, _args(rule, now))}
+    if not scope:
+        return
+    args = {"ids": list(scope), "lo": lo.to_pydatetime(), "hi": hi.to_pydatetime(), "now": now.to_pydatetime(),
+            "before": (lo - GAP_USUAL).to_pydatetime(), "masking": list(flags.MASKING)}  # fmt: skip
+    seen = set()
+    for sid, n, usual, last in conn.execute(_COUNTS, args):
+        last = pd.Timestamp(last).tz_convert("UTC")
+        subject = f"series:{sid}"
+        per_day = usual / (GAP_USUAL / pd.Timedelta(days=1))
+        if (rule.rule_id or 0, subject) not in open_ and (
+            now - last > pd.Timedelta(rule.max_age or 0) or per_day < GAP_LEAST_PER_DAY
+        ):
+            continue  # silent (the stale rule speaks of it), or too sparse to count
+        seen.add(subject)
+        r = scope[sid]
+        expected = per_day * (window / pd.Timedelta(days=1))
+        s = evaluate.gap(int(n), expected, last, rule)
+        row = open_.get((rule.rule_id or 0, subject))
+        if alerts.worth_a_look(row, s, now):
+            text = f"{n} values in the last {table._written(window.to_pytimedelta())}, where {expected:.0f} are usual."
+            who = Subject(subject, f"{r['place']}: {r['quantity_name']}: {rule.label_en}", text, sid, r["entity_id"])
+            stats.add(rule, alerts.apply(conn, rule, who, s, now, None, notify))
+    _ended_for_want(conn, rule, open_, seen, now, stats, notify)
+
+
+_MEANS = """
+SELECT series_id, date_trunc('hour', ts - interval '1 microsecond') + interval '1 hour' AS hour, avg(value)
+  FROM obs WHERE series_id = ANY(%(ids)s) AND ts > %(lo)s AND ts <= %(hi)s
+   AND value IS NOT NULL AND NOT (flag = ANY(%(masking)s))
+ GROUP BY 1, 2
+"""
+
+
+def _neighbour(conn: Conn, rule: Rule, now: pd.Timestamp, stats: Stats, notify: bool) -> None:
+    """Hourly means of every series of the rule's quantities, each against its neighbours'."""
+    open_ = alerts.open_alerts(conn, [rule])
+    with conn.cursor(row_factory=dict_row) as cur:
+        scope = {
+            r["series_id"]: r for r in cur.execute(_SCOPE, _args(rule, now)) if r["lon"] is not None and r["same_unit"]
+        }
+    if not scope:
+        return
+    hi = now.floor("h")  # whole hours only
+    lo = hi - pd.Timedelta(hours=rule.persist + 2)
+    args = {"ids": list(scope), "lo": lo.to_pydatetime(), "hi": hi.to_pydatetime(), "masking": list(flags.MASKING)}
+    means = pd.DataFrame(conn.execute(_MEANS, args).fetchall(), columns=["series_id", "hour", "value"])
+    if not means.empty:
+        means["hour"] = pd.to_datetime(means["hour"], utc=True)
+        means["value"] = means["value"].astype(float)
+    places = pd.DataFrame([(i, r["entity_id"], r["quantity"], r["lon"], r["lat"]) for i, r in scope.items()],
+                          columns=["series_id", "entity_id", "quantity", "lon", "lat"])  # fmt: skip
+    judged = evaluate.neighbour(means, places, rule)
+    stats.n["neighbour_judged"] += len(judged)
+    seen = set()
+    for sid, s in judged.items():
+        subject = f"series:{sid}"
+        seen.add(subject)
+        row = open_.get((rule.rule_id or 0, subject))
+        if alerts.worth_a_look(row, s, now):
+            r, text = scope[sid], ""
+            if any(s.fire):
+                last = s.notes[max(s.notes)]
+                text = (
+                    f"{last['value']:g} where {last['neighbours']} stations near it have {last['median']:g} (median)."
+                )
+            who = Subject(subject, f"{r['place']}: {r['quantity_name']}: {rule.label_en}", text, sid, r["entity_id"])
+            stats.add(rule, alerts.apply(conn, rule, who, s, now, None, notify))
+    _ended_for_want(conn, rule, open_, seen, now, stats, notify)
+
+
+def _ended_for_want(
+    conn: Conn,
+    rule: Rule,
+    open_: dict[tuple[int, str], dict[str, Any]],
+    seen: set[str],
+    now: pd.Timestamp,
+    stats: Stats,
+    notify: bool,
+) -> None:
+    """Open alerts of the rule whose series said nothing this time: they wait, and end for want of values."""
+    for (_, subject), row in open_.items():
+        if subject not in seen:
+            s = Samples(fresh_for=pd.Timedelta(rule.max_age or 0))
+            if alerts.worth_a_look(row, s, now):
+                stats.add(rule, alerts.apply(conn, rule, Subject(subject, ""), s, now, None, notify))
 
 
 def _range(conn: Conn, rule: Rule, now: pd.Timestamp, stats: Stats, notify: bool) -> None:
@@ -546,9 +716,10 @@ def run(poll_s: float = POLL_S, passes: int | None = None, notify: bool = True) 
             ):
                 ear.execute(f"LISTEN {CHANNEL}")
                 since = None
+                slow: dict[int, pd.Timestamp] = {}
                 while passes is None or done < passes:
                     t0 = time.monotonic()
-                    stats = run_pass(conn, since=since, notify=notify)
+                    stats = run_pass(conn, since=since, notify=notify, slow=slow)
                     since = stats.started - OVERLAP
                     done += 1
                     _beat(stats.n["opened"] + stats.n["closed"])

@@ -194,13 +194,15 @@ def applies(rule: Rule, series: Series) -> bool:
     return not rule.sources or series.source in rule.sources
 
 
+IN_UNITS = ("threshold", "spike", "neighbour")  # kinds whose numbers are in the quantity's unit
+
+
 def may_alert(rule: Rule, series: Series) -> bool:
     if not rule.alerts or (rule.official_only and not series.official):
         return False
-    # a threshold is a number in the unit of the quantity: a series kept in another unit is not judged
-    return not (
-        rule.kind == "threshold" and series.unit and series.quantity_unit and series.unit != series.quantity_unit
-    )
+    # a threshold (and the least of a spike) is a number in the unit of the quantity: a series kept in
+    # another unit is not judged
+    return not (rule.kind in IN_UNITS and series.unit and series.quantity_unit and series.unit != series.quantity_unit)
 
 
 def known_after(series: Series) -> pd.Timedelta:
@@ -233,6 +235,9 @@ def window(rule: Rule) -> pd.Timedelta:
     """How far back the values of a series are needed to judge the rule."""
     if rule.kind == "flatline":
         return max(2 * _span(rule.period), 12 * HOUR)
+    if rule.kind == "spike":
+        assert rule.max_age is not None
+        return _span(rule.period) + pd.Timedelta(rule.max_age)
     assert rule.max_age is not None
     period = PERIODS[rule.period]
     if period is None:
@@ -449,3 +454,106 @@ def stale(ts: pd.Timestamp, limit: pd.Timedelta, now: pd.Timestamp) -> Samples:
     else:
         s.add(ts + limit, round(limit / HOUR, 2), True, False)
     return s
+
+
+# ------------------------------------------------------------------ spikes, gaps, neighbours
+ROBUST = 1.4826  # MAD times this is the standard deviation of a normal distribution
+SPIKE_CLEAR = HOUR  # a spike alert stays open this long after the last jump: one alert for a burst
+
+
+def _scale(x: np.ndarray) -> float:
+    """A standard deviation that a few outliers do not move."""
+    return float(ROBUST * np.median(np.abs(x - np.median(x)))) if len(x) else 0.0
+
+
+def spike(df: pd.DataFrame, rule: Rule, now: pd.Timestamp, ahead: pd.Timedelta = HOUR) -> Samples:
+    """A jump from one value to the next larger than ``value`` robust standard deviations of the jumps
+    in the trailing ``period``, and at least ``least``. Needs ``persist`` earlier jumps to judge;
+    only the values of the last ``max_age`` are judged, the older ones are the measure."""
+    assert rule.max_age is not None and rule.value is not None and rule.least is not None
+    s = Samples(fresh_for=pd.Timedelta(rule.max_age), clear_after=SPIKE_CLEAR)
+    df = df.dropna(subset=["value"])
+    df = df[df["ts"] <= now + ahead].drop_duplicates("ts", keep="last").sort_values("ts")
+    if len(df) < 2:
+        return s
+    times = pd.DatetimeIndex(df["ts"])
+    v = df["value"].to_numpy(dtype=float)
+    d = np.diff(v)
+    s.last_t = times[-1]
+    window, judged_from = _span(rule.period), now - pd.Timedelta(rule.max_age)
+    for i in range(1, len(v)):
+        if times[i] <= judged_from:
+            continue
+        earlier = d[: i - 1][times[1:i] > times[i] - window]  # the jumps before this one
+        if len(earlier) < rule.persist:
+            continue
+        scale = _scale(earlier)
+        jump = abs(d[i - 1])
+        k = jump / scale if scale > 0 else (np.inf if jump else 0.0)
+        fire = jump >= rule.least and k > rule.value
+        note = {"jump": float(d[i - 1]), "scale": round(scale, 6), "from": float(v[i - 1])} if fire else None
+        s.add(times[i], float(min(k, 1e6)), bool(fire), not fire, note)
+    return s
+
+
+def gap(n: int, expected: float, last: pd.Timestamp, rule: Rule) -> Samples:
+    """The share of the values of the window that are missing, judged at the newest value."""
+    assert rule.max_age is not None and rule.value is not None
+    missing = max(0.0, 1 - n / expected) if expected > 0 else 0.0
+    fire = missing > rule.value
+    s = Samples(last_t=last, fresh_for=pd.Timedelta(rule.max_age))
+    s.add(last, round(missing, 4), fire, not fire, {"values": n, "expected": round(expected, 1)} if fire else None)
+    return s
+
+
+def distance_km(lon1: float, lat1: float, lon2: np.ndarray, lat2: np.ndarray) -> np.ndarray:
+    """Great-circle distance, enough for neighbours inside one country."""
+    p1, p2 = np.radians(lat1), np.radians(lat2)
+    a = np.sin((p2 - p1) / 2) ** 2 + np.cos(p1) * np.cos(p2) * np.sin(np.radians(lon2 - lon1) / 2) ** 2
+    return np.asarray(6371.0 * 2 * np.arcsin(np.sqrt(a)))
+
+
+NEIGHBOURS_LEAST = 3  # fewer neighbours with a value in the hour: nothing is said
+
+
+def neighbour(means: pd.DataFrame, places: pd.DataFrame, rule: Rule) -> dict[int, Samples]:
+    """Each series against the median of the series of its quantity within ``near_km``, hour by hour.
+
+    ``means``: series_id, hour (its end), value. ``places``: series_id, entity_id, quantity, lon, lat. A series
+    stands apart in an hour when it is further from the median than ``value`` robust standard
+    deviations of the neighbours and at least ``least``; it fires after ``persist`` such hours in a row.
+    Neighbours are of the same quantity; those at the same station do not count (they are the same
+    instrument, or its twin)."""
+    assert rule.max_age is not None and rule.value is not None and rule.least is not None
+    assert rule.near_km is not None
+    out: dict[int, Samples] = {}
+    if means.empty or places.empty:
+        return out
+    wide = means.pivot_table(index="hour", columns="series_id", values="value").sort_index()
+    places = places.dropna(subset=["lon", "lat"]).drop_duplicates("series_id").set_index("series_id")
+    ids = [i for i in wide.columns if i in places.index]
+    lon, lat, ent, qty = (places.loc[ids, c].to_numpy() for c in ("lon", "lat", "entity_id", "quantity"))
+    grid = wide[ids].to_numpy(dtype=float)
+    for j, sid in enumerate(ids):
+        near = (distance_km(lon[j], lat[j], lon, lat) <= rule.near_km) & (ent != ent[j]) & (qty == qty[j])
+        if near.sum() < NEIGHBOURS_LEAST:
+            continue
+        s = out.setdefault(int(sid), Samples(fresh_for=pd.Timedelta(rule.max_age)))
+        run = 0
+        for h, hour in enumerate(wide.index):
+            x, others = grid[h, j], grid[h, near]
+            others = others[~np.isnan(others)]
+            if np.isnan(x) or len(others) < NEIGHBOURS_LEAST:
+                continue
+            middle = float(np.median(others))
+            apart = abs(x - middle)
+            scale = _scale(others)
+            k = apart / scale if scale > 0 else (np.inf if apart else 0.0)
+            stands = apart >= rule.least and k > rule.value
+            run = run + 1 if stands else 0
+            fire = run >= rule.persist
+            t = pd.Timestamp(hour)
+            s.last_t = t
+            note = {"value": round(float(x), 3), "median": round(middle, 3), "neighbours": len(others)}
+            s.add(t, float(min(k, 1e6)), fire, not stands, note if fire else None)
+    return {i: s for i, s in out.items() if s.t}
