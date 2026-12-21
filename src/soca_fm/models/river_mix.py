@@ -1,4 +1,4 @@
-"""River gauges: Chronos-2 with the runoff of the catchment, mixed with a net made for floods (plan 13; D-103).
+"""River gauges: Chronos-2 with the runoff of the catchment, mixed with a net made for floods (plan 13; D-104).
 
 ``chronos2_runoff`` knows how a gauge behaves hour by hour and where it stands now, and is timid: it
 rarely goes beyond what it sees in its four weeks of context. The net (``forecast/river_net.py``) was fitted

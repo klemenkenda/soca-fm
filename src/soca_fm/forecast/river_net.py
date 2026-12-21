@@ -1,4 +1,4 @@
-"""A small neural network for the flow of the next days, made to go beyond what was ever measured (plan 13; D-103).
+"""A small neural network for the flow of the next days, made to go beyond what was ever measured (plan 13; D-104).
 
     net = river_net.net()
     x = river_net.features(state)                       # [gauge, day, feature]: of every day, from it and before
