@@ -103,7 +103,7 @@ class ForecastSeriesItem(Model):
     measured_at: dt.datetime | None = None
     in_6h: float | None = None
     in_24h: float | None = None
-    highest: float | None = Field(None, description="The highest value of the median curve.")
+    highest: float | None = Field(None, description="The highest value of the median curve that is still ahead.")
     highest_at: dt.datetime | None = None
     accuracy: ForecastAccuracy | None = Field(None, description="Null: the model was not tried on this series.")
 
