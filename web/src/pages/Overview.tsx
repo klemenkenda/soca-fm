@@ -48,7 +48,9 @@ const LAYERS = [
 /** How each layer's values are shown: cold and warm around 0 °C, even steps, quantiles, or bars of the amount. */
 const DIVERGING = new Set(['air_temperature']);
 const EVEN = new Set(['water_temperature']);
-const BARS: Record<string, string> = { snow_depth: 'var(--seq-2)', precipitation: 'var(--seq-4)' };
+/** Values that gather around a typical one, so a value far from it is a broken sensor. */
+const NEAR = new Set(['air_temperature', 'water_temperature']);
+const BARS: Record<string, string> = { snow_depth: 'var(--seq-3)', precipitation: 'var(--seq-5)' };
 /** A station's value older than this is not on the map: it would not be "now". */
 const FRESH_S = 26 * 3600;
 
@@ -141,9 +143,10 @@ export function Overview() {
       recentOnes.map((s) => s.value),
       quantity?.valid_min,
       quantity?.valid_max,
+      NEAR.has(layer),
     );
     return [recentOnes.filter((s) => ok(s.value)), recentOnes.filter((s) => !ok(s.value))];
-  }, [recentOnes, quantity]);
+  }, [recentOnes, quantity, layer]);
   const classes = useMemo(() => {
     const values = fresh.map((s) => s.value);
     return DIVERGING.has(layer) ? diverging(values) : EVEN.has(layer) ? even(values) : sequential(values);
