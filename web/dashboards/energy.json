@@ -1,0 +1,146 @@
+{
+  "title_en": "Electricity",
+  "title_sl": "Elektrika",
+  "access_class": "internal",
+  "spec": {
+    "about_en": "How much electricity Slovenia uses, what makes it and what it costs.",
+    "about_sl": "Koliko elektrike porabi Slovenija, iz česa nastane in koliko stane.",
+    "draft": true,
+    "layout": [
+      {
+        "id": "load",
+        "x": 0,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      },
+      {
+        "id": "price",
+        "x": 3,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      },
+      {
+        "id": "share",
+        "x": 6,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      },
+      {
+        "id": "trade",
+        "x": 9,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      },
+      {
+        "id": "loadcurve",
+        "x": 0,
+        "y": 2,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "pricecurve",
+        "x": 6,
+        "y": 2,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "nuclear",
+        "x": 0,
+        "y": 7,
+        "w": 4,
+        "h": 5
+      },
+      {
+        "id": "hydro",
+        "x": 4,
+        "y": 7,
+        "w": 4,
+        "h": 5
+      },
+      {
+        "id": "coal",
+        "x": 8,
+        "y": 7,
+        "w": 4,
+        "h": 5
+      },
+      {
+        "id": "note",
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 2
+      }
+    ],
+    "filters": {
+      "period": "7d"
+    },
+    "widgets": {
+      "load": {
+        "type": "stat",
+        "series_key": "ec:si:public_power:load",
+        "title_en": "Load",
+        "title_sl": "Poraba"
+      },
+      "price": {
+        "type": "stat",
+        "series_key": "ec:si:price_day_ahead",
+        "title_en": "Day-ahead price",
+        "title_sl": "Cena za dan vnaprej"
+      },
+      "share": {
+        "type": "stat",
+        "series_key": "ec:si:public_power:renewable_share_of_load",
+        "title_en": "Renewables, share of load",
+        "title_sl": "Obnovljivi viri, delež porabe"
+      },
+      "trade": {
+        "type": "stat",
+        "series_key": "ec:si:public_power:cross_border_electricity_trading",
+        "title_en": "Trade across the border",
+        "title_sl": "Trgovanje čez mejo"
+      },
+      "loadcurve": {
+        "type": "timeseries",
+        "series_key": "ec:si:public_power:load",
+        "title_en": "Load",
+        "title_sl": "Poraba"
+      },
+      "pricecurve": {
+        "type": "timeseries",
+        "series_key": "ec:si:price_day_ahead",
+        "title_en": "Day-ahead price",
+        "title_sl": "Cena za dan vnaprej"
+      },
+      "nuclear": {
+        "type": "timeseries",
+        "series_key": "ec:si:public_power:nuclear",
+        "title_en": "Nuclear",
+        "title_sl": "Jedrska"
+      },
+      "hydro": {
+        "type": "timeseries",
+        "series_key": "ec:si:public_power:hydro_run_of_river",
+        "title_en": "Hydro, run of river",
+        "title_sl": "Hidro, pretočne"
+      },
+      "coal": {
+        "type": "timeseries",
+        "series_key": "ec:si:public_power:fossil_brown_coal___lignite",
+        "title_en": "Lignite",
+        "title_sl": "Lignit"
+      },
+      "note": {
+        "type": "text",
+        "md_en": "**How to read this.** The data come from Energy-Charts and are up to a day old. The price is the market's for the next day, not what a household pays.",
+        "md_sl": "**Kako brati.** Podatki so s strani Energy-Charts in stari do enega dneva. Cena je tržna za naslednji dan, ne cena za gospodinjstva."
+      }
+    }
+  }
+}

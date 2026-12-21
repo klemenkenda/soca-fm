@@ -174,6 +174,9 @@ class DashboardFilters(Model):
 
 
 class DashboardSpec(Model):
+    about_en: str | None = Field(None, max_length=300, description="One sentence: the question it answers.")
+    about_sl: str | None = Field(None, max_length=300)
+    draft: bool | None = Field(None, description="Nobody of its audience has used it yet; the pages say so.")
     layout: list[Place] = Field(max_length=WIDGETS_MAX)
     filters: DashboardFilters
     widgets: dict[WidgetId, AnyWidget] = Field(max_length=WIDGETS_MAX)

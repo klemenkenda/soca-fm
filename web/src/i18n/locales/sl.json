@@ -858,7 +858,10 @@
     "calendarText": "Najnižji dan {{min}}, najvišji dan {{max}}, dni z vrednostmi: {{n}}.",
     "barDays": "Šteto dni: {{n}}",
     "unset": "Izberite, kaj gradnik prikazuje.",
-    "now": "Zdaj"
+    "now": "Zdaj",
+    "draft": "osnutek, ni potrjeno",
+    "boardAbout": "Vsa država na enem zaslonu, za situacijsko sobo: opozorila, dogodki in nevarnosti na zemljevidu.",
+    "situationAbout": "Podatki za tablo: vsako opozorilo, dogodek in nevarnost s krivuljo, okolico in virom."
   },
   "dashboardEditor": {
     "titleEn": "Naslov v angleščini",
@@ -913,7 +916,10 @@
     "unfinished": "Nekateri gradniki še ne povedo, kaj prikazujejo.",
     "conflict": "Nekdo je ploščo medtem shranil ali pa je ime že zasedeno. Vaše spremembe so še tu.",
     "refused": "Te plošče ne morete shraniti. Ploščo za vse ureja administrator; za druge mora vaš račun videti to vrsto podatkov.",
-    "failed": "Plošče ni bilo mogoče shraniti."
+    "failed": "Plošče ni bilo mogoče shraniti.",
+    "aboutSl": "Na kaj odgovarja, v slovenščini",
+    "aboutEn": "Na kaj odgovarja, v angleščini",
+    "draft": "Osnutek: nihče ga še ni potrdil"
   },
   "status": {
     "group": {

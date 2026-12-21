@@ -2373,6 +2373,18 @@ export interface components {
         };
         /** DashboardSpec */
         DashboardSpec: {
+            /**
+             * About En
+             * @description One sentence: the question it answers.
+             */
+            about_en?: string | null;
+            /** About Sl */
+            about_sl?: string | null;
+            /**
+             * Draft
+             * @description Nobody of its audience has used it yet; the pages say so.
+             */
+            draft?: boolean | null;
             filters: components["schemas"]["DashboardFilters"];
             /** Layout */
             layout: components["schemas"]["Place"][];

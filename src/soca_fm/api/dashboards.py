@@ -3,7 +3,8 @@
     python -m soca_fm.api.dashboards sync           files into the table ``dashboard``
     python -m soca_fm.api.dashboards sync --force   also over what somebody saved in the editor
 
-A file holds what ``PUT /dashboards/{slug}`` takes, without ``version``, and is checked by the same model. A
+A file holds what ``PUT /dashboards/{slug}`` takes, without ``version``, and is checked by the same model; a series
+is named by its key (``series_key``), which is the same in every database, and gets its number here. A
 dashboard that somebody changed in the editor is left as it is, and said so: the change is brought into
 the file, or thrown away with ``--force`` (the last 20 versions stay).
 """
@@ -13,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -29,15 +31,33 @@ FOLDER = Path(__file__).resolve().parents[3] / "web" / "dashboards"
 WHO = "file"  # who saved a version that came from a file
 
 
-def read(path: Path) -> DashboardChange:
-    return DashboardChange.model_validate({**json.loads(path.read_text(encoding="utf-8")), "version": 0})
+def read(path: Path, number: Callable[[str], int | None] = lambda key: 1) -> DashboardChange:
+    """The document of a file. ``number`` gives the ``series_id`` of a key; KeyError when there is none."""
+    document = json.loads(path.read_text(encoding="utf-8"))
+    for widget in document["spec"]["widgets"].values():
+        if key := widget.pop("series_key", None):
+            widget["series"] = number(key)
+            if widget["series"] is None:
+                raise KeyError(key)
+    return DashboardChange.model_validate({**document, "version": 0})
 
 
 def sync(conn: psycopg.Connection[Any], folder: Path = FOLDER, force: bool = False) -> dict[str, str]:
-    """{slug: made | changed | same | edited by somebody, left}"""
+    """{slug: made | changed | same | edited by somebody, left | series missing, left}"""
     access, done = Access.system(), {}
+
+    def number(key: str) -> int | None:
+        row = conn.execute("SELECT series_id FROM series WHERE key = %s", [key]).fetchone()
+        return int(row[0]) if row else None
+
     for path in sorted(folder.glob("*.json")):
-        slug, new = path.stem, read(path)
+        slug = path.stem
+        try:
+            new = read(path, number)
+        except KeyError as missing:
+            done[slug] = "series missing, left"
+            log.warning("[dashboards] %s: this database has no series %s", slug, missing)
+            continue
         values: dict[str, Any] = {
             "title_en": new.title_en,
             "title_sl": new.title_sl,

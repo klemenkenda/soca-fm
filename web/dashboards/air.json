@@ -1,0 +1,97 @@
+{
+  "title_en": "Air quality",
+  "title_sl": "Kakovost zraka",
+  "access_class": "internal",
+  "spec": {
+    "about_en": "Where the air is bad now, how it changed in the last days and what our forecast expects.",
+    "about_sl": "Kje je zrak zdaj slab, kako se je spreminjal v zadnjih dneh in kaj pričakuje naša napoved.",
+    "draft": true,
+    "layout": [
+      {
+        "id": "map",
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      {
+        "id": "ranking",
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      {
+        "id": "zagorje",
+        "x": 0,
+        "y": 6,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "celje",
+        "x": 6,
+        "y": 6,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "no2",
+        "x": 0,
+        "y": 11,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "o3",
+        "x": 6,
+        "y": 11,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "note",
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 2
+      }
+    ],
+    "filters": {
+      "period": "7d",
+      "quantity": "pm10"
+    },
+    "widgets": {
+      "map": {
+        "type": "map",
+        "quantity": "$quantity"
+      },
+      "ranking": {
+        "type": "ranking",
+        "quantity": "$quantity",
+        "top": 10
+      },
+      "zagorje": {
+        "type": "timeseries",
+        "series_key": "arso:aq:E415:pm10:1h"
+      },
+      "celje": {
+        "type": "timeseries",
+        "series_key": "arso:aq:E412:pm10:1h"
+      },
+      "no2": {
+        "type": "timeseries",
+        "series_key": "arso:aq:E415:no2:1h"
+      },
+      "o3": {
+        "type": "timeseries",
+        "series_key": "arso:aq:E423:o3:1h"
+      },
+      "note": {
+        "type": "text",
+        "md_en": "**How to read this.** Hourly values are not checked yet and may be corrected. The legal limits for particles hold for the mean of a day, not for an hour, so a high hour alone is no exceedance.",
+        "md_sl": "**Kako brati.** Urne vrednosti še niso preverjene in se lahko popravijo. Zakonske meje za delce veljajo za dnevno povprečje, ne za uro, zato ena visoka ura še ni preseganje."
+      }
+    }
+  }
+}

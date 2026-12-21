@@ -147,3 +147,18 @@ def test_dashboards_from_files_do_not_overwrite_what_somebody_saved(app, twin, p
     with twin.connect() as conn:
         assert files.sync(conn, tmp_path) == {"flood": "edited by somebody, left"}
         assert files.sync(conn, tmp_path, force=True) == {"flood": "changed"}
+
+
+def test_a_file_names_its_series_by_key(twin, tmp_path):  # noqa: F811
+    from soca_fm.api import dashboards as files
+
+    with twin.connect() as conn:
+        number, key = conn.execute("SELECT series_id, key FROM series ORDER BY series_id DESC LIMIT 1").fetchone()
+        document = {k: v for k, v in body().items() if k != "version"}
+        document["spec"]["widgets"]["w2"] = {"type": "stat", "series_key": key}
+        (tmp_path / "one.json").write_text(json.dumps(document), encoding="utf-8")
+        document["spec"]["widgets"]["w2"] = {"type": "stat", "series_key": "no:such"}
+        (tmp_path / "two.json").write_text(json.dumps(document), encoding="utf-8")
+        assert files.sync(conn, tmp_path) == {"one": "made", "two": "series missing, left"}
+        made = queries.dashboard(conn, Access.system(), "one")
+        assert made["spec"]["widgets"]["w2"] == {"type": "stat", "series": number}

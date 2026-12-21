@@ -812,7 +812,10 @@
     "calendarText": "Lowest day {{min}}, highest day {{max}}, {{n}} days with values.",
     "barDays": "Days counted: {{n}}",
     "unset": "Choose what this widget shows.",
-    "now": "Now"
+    "now": "Now",
+    "draft": "draft, not validated",
+    "boardAbout": "The whole country on one screen, for a situation room: warnings, events and risks on the map.",
+    "situationAbout": "The data behind the board: each warning, event and risk with its curve, its surroundings and its source."
   },
   "dashboardEditor": {
     "titleEn": "Title in English",
@@ -867,7 +870,10 @@
     "unfinished": "Some widgets do not say yet what they show.",
     "conflict": "Somebody saved this dashboard in the meantime, or the name is taken. Your changes are still here.",
     "refused": "You may not save this dashboard. One for everybody is an admin's; for the others your account has to see that kind of data.",
-    "failed": "The dashboard could not be saved."
+    "failed": "The dashboard could not be saved.",
+    "aboutSl": "What it answers, in Slovenian",
+    "aboutEn": "What it answers, in English",
+    "draft": "Draft: nobody has validated it yet"
   },
   "status": {
     "group": {
