@@ -1,8 +1,9 @@
-"""How fast the API answers, against the budgets of plan 08 (its acceptance checks).
+"""How fast the API answers, against the budgets of plans 08 and 11 (their acceptance checks).
 
     python scripts/api_latency.py http://127.0.0.1:8001            # finds a quantity, an entity and series itself
     python scripts/api_latency.py http://127.0.0.1:8001 --quantity air_temperature --series 412 --long-series 9
     python scripts/api_latency.py http://127.0.0.1:8001 --token <api token> --runs 20
+    python scripts/api_latency.py http://127.0.0.1:8001 --only "open alerts"     # one question, within the anonymous limit
 
 Each question is asked cold (an argument the cache has not seen, so the database answers) and warm
 (the same request again), ``--runs`` times each; the table shows the median and the slowest in
@@ -26,7 +27,7 @@ import urllib.parse
 import urllib.request
 
 V1 = "/api/v1"
-BUDGET_MS = {"latest, whole country": 100, "one entity": 100, "series data, 7 days": 100, "series data, 30 years": 500}
+BUDGET_MS = {"latest, whole country": 100, "one entity": 100, "series data, 7 days": 100, "series data, 30 years": 500, "open alerts": 50}
 
 
 class Api:
@@ -82,6 +83,7 @@ def main() -> int:
     parser.add_argument("base", help="where the API is, e.g. http://127.0.0.1:8001")
     parser.add_argument("--token", help="an API token; without one the caller is anonymous")
     parser.add_argument("--runs", type=int, default=5)
+    parser.add_argument("--only", action="append", choices=sorted(BUDGET_MS), help="ask only this question (repeatable)")
     parser.add_argument("--quantity", help="for latest; default: the quantity measured at most entities")
     parser.add_argument("--series", type=int, help="for seven days of data; default: one of that quantity")
     parser.add_argument("--long-series", type=int, help="for thirty years of data; default: the longest of the first 1000")
@@ -120,17 +122,19 @@ def main() -> int:
         ("series data, 7 days", f"/series/{series_id}/data", {"start": iso(end - dt.timedelta(days=7)), "end": iso(end)}),
         ("series data, 30 years", f"/series/{long_id}/data",
          {"start": iso(long_end - dt.timedelta(days=365.25 * 30)), "end": iso(long_end)}),
+        ("open alerts", "/alerts", {"state": "open"}),            # plan 11: the banner of every page asks this
     ]
     print(f"\n{'question':24} {'budget':>7} {'cold med':>9} {'cold max':>9} {'warm med':>9} {'warm max':>9} {'bytes':>9}  ok")
     missed = 0
     for name, path, params in cases:
+        if args.only and name not in args.only:
+            continue
         m = measure(api, path, params, args.runs)
         cold, warm = statistics.median(m["cold"]), statistics.median(m["warm"])
         ok = max(cold, warm) <= BUDGET_MS[name]
         missed += not ok
         print(f"{name:24} {BUDGET_MS[name]:>7} {cold:>9.1f} {max(m['cold']):>9.1f} {warm:>9.1f} {max(m['warm']):>9.1f} "
               f"{m['bytes']:>9}  {'yes' if ok else 'NO'}")
-    print("\nnot measured here: alerts?state=open (plan 11 adds the endpoint).")
     return 1 if missed else 0
 
 

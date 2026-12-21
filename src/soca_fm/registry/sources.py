@@ -38,6 +38,10 @@ ACCESS: dict[str, tuple[str, str]] = {
     "police_accidents": ("public", "CC BY 4.0 on OPSI; daily counts, no personal data"),
     "published": ("public", "CC BY 4.0 for every core dataset, stated per repository record"),
     "seismic": ("public", "CC BY 4.0 (EMSC)"),
+    "soca_rules": (
+        "public",
+        "the project's own rules engine: threshold exceedances; each event keeps its series' class",
+    ),
     "sistat": ("public", "CC BY 4.0 (SURS tables on OPSI)"),
     "sunseed": ("internal", "smart meters of households; no licence text with the data"),
     "atena": ("internal", "crawls of 2014 and 2020 with licences that were never settled"),

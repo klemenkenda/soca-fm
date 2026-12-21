@@ -24,6 +24,11 @@ From plan 06 (loader), 2026-12-20:
 - [ ] **Latency of polls over a whole day.** A poll written at T is visible in `series_latest` before T + 60 s; report the 99th percentile of `loaded_at − mtime` of the staged polls in `ingest_file` over 24 hours, leaving out any time the database was stopped on purpose. *Brief check passed: 186 polls over 2.5 hours, 99th percentile about 5 s, longest 5.1 s (plan 06).*
 - [ ] **PostgreSQL stopped for 10 minutes on purpose.** Stop only the database container, cleanly. Pollers keep writing, notices accumulate, everything loads after the restart, no alert except `database` and `loader`. Record: polls of `nap`, `traffic_nap` and `arso_live` during the stop, files in the outbox, alerts raised, the time until the outbox is empty, and that every file of the gap is in the ledger; note what the job `api` does. *Known without it: the test `test_without_the_database_the_notices_wait`, and a real absence of six minutes on 2026-12-20 that the loader came through without an error; the alerts were not recorded.*
 
+From plan 11 (rules and alerts), 2026-12-21:
+
+- [ ] **A value to an open alert in under 2 minutes at the 99th percentile over a week.** First make the engine log the wall-clock time at which an alert opens (`alert` keeps only the time of the data), then compare it with the `mtime` of the file that brought the value, over seven days. *Brief check passed: from its parts, typically under 10 s and at worst about 72 s (plan 11).*
+- [ ] **Database stopped for 10 minutes, seen from the alerts:** the scheduler's own mail still reports a dead feed, and the alerts that were open are still open afterwards. To be done in the same stop as the item of plan 06 above. *Known without it: the scheduler finds and mails its problems without the database; the copy into `alert` is only added (plan 11, step 4).*
+
 ## B. Checks of the same kind in other plans
 
 Found by reading every plan's acceptance checks on 2026-12-20. They are listed here so that they are in one place; **each stays in its own plan until that plan's session or the owner moves it** under the rules above. The plans not yet started (11 to 16, 18, 19) should be written to close on the brief form from the start.
@@ -31,15 +36,12 @@ Found by reading every plan's acceptance checks on 2026-12-20. They are listed h
 Reboots and deliberate faults:
 
 - [ ] **Reboot of sentinel** (plan 01, repeated in plan 04): all services back without a login, time to recovery recorded. Already moved once, to the phase 1 gate; it needs the owner at the machine (autologon and the lock task).
-- [ ] **Database stopped for 10 minutes, seen from the alerts** (plan 11): the scheduler's own mail still reports a dead feed. To be done in the same stop as the item of plan 06 above.
-- [ ] **Two engine processes on the same data** (plan 11): no duplicate open alert and no duplicate notification. Brief form: a test with two processes on a fixture.
 - [ ] **Killing the rules engine** (plan 18): the dead-man alert within 5 minutes.
 - [ ] **Reboot of the twin's host** (plan 18): everything back within 5 minutes without a login; the outside probe records the gap.
 
 Measurements over days or weeks:
 
 - [ ] **48 hours of each migrated poller beside atena on the old code** (plan 09): day files of both machines compared. Running since 2026-12-20, ends about 2026-12-22 17:00; the pollers must not be restarted before. Brief form for later pollers: one day file compared.
-- [ ] **A value to an open alert in under 2 minutes at the 99th percentile over a week** (plan 11). Brief form: the same over an hour of live polls.
 - [ ] **A forecast for every enabled target at each of the last 24 scheduled issue times** (plan 13). Brief form: three issue times in a row.
 - [ ] **Each dashboard used for a week by a person from its audience** (plan 16). Brief form: one walk-through with the owner, remarks recorded.
 - [ ] **The daily report arrived on five consecutive days** (plan 16). Brief form: one report generated and delivered on request.
@@ -49,7 +51,7 @@ Measurements over days or weeks:
 Measurements that are short but need a quiet or a special moment on the live machine:
 
 - [ ] **API latency during a NAP poll, warm and cold** (plan 08): short by itself; here only if it keeps being pushed back by other work on the machine.
-- [ ] **Replay of 2023-08-04** for the rules (plan 11) and for the forecasts (plan 13): hours of computing, no outage. Keep in their plans unless they hold up a merge.
+- [ ] **Replay of 2023-08-04** for the forecasts (plan 13): hours of computing, no outage. Keep in plan 13 unless it holds up a merge. (The rules' replay of that flood was done in plan 11 on 2026-12-20; the check of two engine processes on the same data is a test there, `tests/test_rules.py`.)
 - [ ] **30-day back-test table** (plan 13) and **GPU peak memory over a full cycle** (plan 13): computing time on the GPU machine, no risk to the live system. Keep in plan 13.
 
 ## C. What "hardened" adds beyond the items above

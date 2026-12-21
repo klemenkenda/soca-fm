@@ -69,7 +69,16 @@ def test_the_table_reads_and_names_what_exists():
         assert r.max_age is not None and r.label_en and r.label_sl and r.basis
         if r.cls == "hazard":
             assert r.basis_url.startswith("http") and r.official_only, r.code
-    assert {r.kind for r in RULES} == {"threshold", "range", "flatline", "stale", "scheduler"}
+    assert {r.kind for r in RULES} == {
+        "threshold",
+        "range",
+        "flatline",
+        "stale",
+        "spike",
+        "gap",
+        "neighbour",
+        "scheduler",
+    }
     # the words that went away with the old table
     text = table.TABLE.read_text(encoding="utf-8")
     assert "critical" not in text and "alert_sources" not in text and ",limit," not in text
@@ -115,6 +124,8 @@ def test_a_wrong_row_is_named(tmp_path):
         ({"hysteresis": "a bit"}, "hysteresis"),
         ({"code": rows[2]["code"]}, "twice"),
         ({"max_age": "soon"}, "time span"),
+        ({"near": "25km"}, "near"),
+        ({"least": "3"}, "least"),
     ):
         with pytest.raises(ValueError, match=word):
             table.read(written(**change))
@@ -344,6 +355,106 @@ def test_range_and_stale():
 
 
 # ------------------------------------------------------------------ on a database
+def test_new_kinds_are_checked_in_the_table(tmp_path):
+    rows = {r["code"]: r for r in csv.DictReader(table.TABLE.open(encoding="utf-8", newline=""))}
+
+    def read(code, **change):
+        path = tmp_path / "rules.csv"
+        with path.open("w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, table.COLUMNS)
+            w.writeheader()
+            w.writerow({**rows[code], **change})
+        return table.read(path)[0]
+
+    assert read("neighbour_pm").near_km == 30 and read("spike_temperature").least == 5
+    for code, change, word in (
+        ("neighbour_pm", {"near": ""}, "near"),
+        ("neighbour_pm", {"near": "30 miles"}, "near"),
+        ("spike_temperature", {"least": ""}, "least"),
+        ("spike_temperature", {"persist": "2"}, "persist"),
+        ("spike_temperature", {"quantity": "*"}, "names its quantities"),
+        ("gap", {"value": "2"}, "share"),
+    ):
+        with pytest.raises(ValueError, match=word):
+            read(code, **change)
+    rule = read("neighbour_pm")  # what the table keeps comes back
+    back = table._loaded(1, rule.code, rule.cls, rule.kind, rule.level, rule.selector(), rule.params(), "", "", "", "")
+    assert (back.near_km, back.least, back.persist) == (30, 20, 3)
+
+
+def calm(n, end, minutes=10, base=2.0, seed=1):
+    """n readings with small steps, every ``minutes``, the last at end."""
+    import numpy as np
+
+    rng = np.random.default_rng(seed)
+    t = [pd.Timestamp(end) - pd.Timedelta(minutes=minutes * i) for i in range(n)][::-1]
+    return pd.DataFrame({"ts": t, "value": base + np.cumsum(rng.normal(0, 0.1, n))})
+
+
+def test_a_spike_is_one_value_out_of_line_with_both_sides():
+    rule = BY_CODE["spike_temperature"]  # 4 robust deviations, at least 5 degrees, 12 earlier steps
+    df = calm(150, NOW)
+    assert not any(evaluate.spike(df, rule, NOW).fire)  # a day of small steps
+    df.loc[df.index[-3], "value"] += 9  # one reading 9 degrees off: up, and down again
+    got = evaluate.spike(df, rule, NOW)
+    assert [t for t, f in zip(got.t, got.fire, strict=True) if f] == [df["ts"].iloc[-3]]
+    assert got.notes[df["ts"].iloc[-3]]["jump"] == pytest.approx(9, abs=0.5) and got.t[-1] == df["ts"].iloc[-2]
+    step_up = calm(150, NOW)
+    step_up.loc[step_up.index[-10] :, "value"] += 9  # a level that changes and stays: no spike
+    assert not any(evaluate.spike(step_up, rule, NOW).fire)
+    small = calm(150, NOW)
+    small.loc[small.index[-3], "value"] += 3  # far beyond the usual steps, and below the least that counts
+    assert not any(evaluate.spike(small, rule, NOW).fire)
+    assert not evaluate.spike(df.tail(10), rule, NOW).t  # too few earlier steps to know what is usual
+    old = calm(150, NOW)
+    old.loc[old.index[-60], "value"] += 9  # ten hours ago: the measure, not judged any more
+    assert not any(evaluate.spike(old, rule, NOW).fire)
+    # a sensor of whole degrees: most steps are none, the scale is its resolution, not zero
+    coarse = frame([15, 15, 16, 15, 15, 16, 16, 15] * 3 + [15, 22, 15, 15], NOW, 1 / 6)
+    hit = evaluate.spike(coarse, rule, NOW)
+    assert sum(hit.fire) == 1 and hit.notes[max(hit.notes)]["scale"] == 1
+    rise = frame([11, 11, 12, 11, 11, 12, 12, 11] * 3 + [11, 16, 14, 13], NOW, 1 / 6)  # up, and partly down
+    assert not any(evaluate.spike(rise, rule, NOW).fire)
+
+
+def test_a_gap_is_counted_against_what_the_series_usually_delivers():
+    rule = BY_CODE["gap"]  # more than half missing
+    assert not evaluate.gap(30, 48, NOW, rule).fire[0]
+    got = evaluate.gap(20, 48, NOW, rule)
+    assert got.fire[0] and got.x[0] == pytest.approx(1 - 20 / 48, abs=1e-3)
+    assert got.notes[NOW] == {"values": 20, "expected": 48.0}
+
+
+def test_a_station_far_from_its_neighbours():
+    rule = BY_CODE["neighbour_pm"]  # 4 robust deviations, at least 20 ug/m3, 3 hours, within 30 km
+    hours = [NOW.floor("h") - H * i for i in range(5)][::-1]
+    places = pd.DataFrame(
+        [(i, i, "pm10", 14.5 + 0.02 * i, 46.05) for i in range(1, 7)]  # six stations a few km apart
+        + [(7, 6, "pm10", 14.62, 46.05), (8, 8, "pm2_5", 14.5, 46.05), (9, 9, "pm10", 16.0, 46.05)],
+        columns=["series_id", "entity_id", "quantity", "lon", "lat"],
+    )
+    rows = []
+    for h, t in enumerate(hours):
+        for i in range(1, 10):
+            v = 20 + i % 3
+            if i == 1 and h >= 1:
+                v = 95  # stands apart from the second hour on
+            if i == 8:
+                v = 5  # another quantity: not a neighbour of anybody here
+            rows.append((i, t, float(v)))
+    means = pd.DataFrame(rows, columns=["series_id", "hour", "value"])
+    got = evaluate.neighbour(means, places, rule)
+    assert got[1].fire == [False, False, False, True, True] and got[1].below == [True, False, False, False, False]
+    assert got[1].notes[hours[3]] == {
+        "value": 95.0,
+        "median": 21.0,
+        "neighbours": 6,
+    }  # 7 shares a station with 6, not with 1
+    assert not any(got[2].fire)  # its neighbour's fault is not its own
+    assert 9 not in got and 8 not in got  # nobody near; a quantity with no neighbours
+    assert evaluate.neighbour(means, places.iloc[[0, 1, 2]], rule) == {}  # fewer than three neighbours: nothing
+
+
 T0 = pd.Timestamp("2026-12-19T10:00Z")
 
 
@@ -664,6 +775,9 @@ def test_two_evaluators_make_one_alert_and_tell_once(store):
 
 
 def test_silence_of_a_series_and_of_a_whole_source(store):
+    store.conn.execute(
+        "UPDATE rule SET enabled = false WHERE kind IN ('gap', 'spike')"
+    )  # their own tests: this one is about silence
     for i in range(12):
         store.series(f"t:{i}", "arso_live", "air_temperature", period=dt.timedelta(minutes=30))
         store.put(f"t:{i}", [(0, 5.0)])
@@ -930,3 +1044,86 @@ def test_a_radiation_warning_needs_an_hour_and_an_alarm_three_meters(db_schema):
         assert {a["opened_at"] for a in alarm} == {T0 + 210 * MIN} and alarm[0]["evidence"]["together"] == 3
     finally:
         store.conn.close()
+
+
+def test_a_series_that_delivers_half_of_what_it_did_has_a_gap(store):
+    for k in ("usual", "sparse", "silent"):
+        store.series(f"g:{k}", "arso_live", "air_temperature")
+    week = range(-9 * 24 * 60, -24 * 60, 30)  # every half hour for eight days
+    for k in ("usual", "sparse", "silent"):
+        store.put(f"g:{k}", [(m, 2 + (m // 30) % 7 * 0.3) for m in week])
+    store.put("g:usual", [(m, 3.0 + (m // 30) % 5 * 0.2) for m in range(-24 * 60, 1, 30)])
+    store.put("g:sparse", [(m, 3.0 + (m // 120) % 3 * 0.2) for m in range(-24 * 60, 1, 120)])  # one in four
+    store.put("g:silent", [(m, 3.0 + (m // 30) % 5 * 0.2) for m in range(-24 * 60, -8 * 60, 30)])
+    store.run(0)
+    got = store.alerts("r.code = 'gap'")
+    assert [a["subject"] for a in got] == [f"series:{store.ids['g:sparse']}"]  # the silent one is the stale rule's
+    assert got[0]["title"] == "Station g:sparse: Air temperature: many values missing" and got[0]["peak"] > 0.5
+    store.put("g:sparse", [(m, 3.0) for m in range(-24 * 60, 1, 30)])  # what was missing came after all
+    store.run(1)
+    assert [a["state"] for a in store.alerts("r.code = 'gap'")] == ["closed"]
+
+
+def test_a_jump_of_nine_degrees_is_a_spike_and_suppresses_nothing_else(store):
+    store.series("t:jumpy", "arso_live", "air_temperature")
+    df = calm(150, T0)
+    df.loc[df.index[-3], "value"] += 9  # judged when the value after it comes
+    store.put("t:jumpy", [((t - T0) / MIN, v) for t, v in zip(df["ts"], df["value"], strict=True)])
+    store.run(0)
+    (a,) = store.alerts("r.code = 'spike_temperature'")
+    assert a["class"] == "data" and a["state"] == "open" and a["evidence"]["jump"] == pytest.approx(9, abs=0.5)
+    store.put("t:jumpy", [(10 * i, 2.0 + 0.05 * i) for i in range(1, 8)])  # an hour and more of calm
+    store.run(70)
+    assert [a["state"] for a in store.alerts("r.code = 'spike_temperature'")] == ["closed"]
+
+
+def test_a_citizen_sensor_far_above_the_others_near_it(store):
+    for i in range(6):
+        store.series(f"pm:{i}", "sensor_community", "pm2_5", official=False)
+        store.conn.execute(
+            "UPDATE entity SET geom = ST_SetSRID(ST_MakePoint(%s, 46.05), 4326) "
+            "WHERE entity_id = (SELECT entity_id FROM series WHERE key = %s)", [14.5 + 0.02 * i, f"pm:{i}"])  # fmt: skip
+        store.put(f"pm:{i}", [(m, (95.0 if i == 0 and m > -4 * 60 else 15.0 + i)) for m in range(-6 * 60, 1, 10)])
+    store.series("pm:official", "arso_live", "pm2_5", official=True)  # far above too: a street, not a fault
+    store.conn.execute(
+        "UPDATE entity SET geom = ST_SetSRID(ST_MakePoint(14.53, 46.06), 4326) "
+        "WHERE entity_id = (SELECT entity_id FROM series WHERE key = 'pm:official')")  # fmt: skip
+    store.put("pm:official", [(m, 90.0 if m > -4 * 60 else 16.0) for m in range(-6 * 60, 1, 60)])
+    store.run(0)
+    (a,) = store.alerts("r.code = 'neighbour_pm'")
+    assert a["subject"] == f"series:{store.ids['pm:0']}" and a["evidence"]["neighbours"] == 6
+    assert a["evidence"]["median"] == pytest.approx(18.5) and a["title"].endswith("far from the stations near it")
+
+
+def test_a_series_in_another_unit_is_not_held_to_the_quantitys_range(store):
+    store.series("t:kelvin", "arso_live", "air_temperature")
+    store.series("t:celsius", "arso_live", "air_temperature")
+    store.conn.execute("UPDATE series SET unit = 'K' WHERE key = 't:kelvin'")
+    store.put("t:kelvin", [(0, 275.0)])
+    store.put("t:celsius", [(0, 275.0)])
+    store.run(1)
+    assert [a["subject"] for a in store.alerts("r.code = 'range'")] == [f"series:{store.ids['t:celsius']}"]
+
+
+def test_a_hazard_alert_is_also_an_event_with_its_start_and_end(store):
+    c = store.conn
+    c.execute("INSERT INTO event_type (code, name_en) VALUES ('threshold_exceedance', 'Threshold exceedance')")
+    assert c.execute("SELECT access_class FROM source WHERE name = 'soca_rules'").fetchone() == (
+        "public",
+    )  # rules sync
+    store.series("rad:1", "radioaktivnost", "dose_rate")
+    c.execute("UPDATE series SET access_class = 'public' WHERE key = 'rad:1'")
+    store.series("t:1", "arso_live", "air_temperature")
+    store.put("rad:1", [(0, 90), (30, 300), (60, 310)])
+    store.put("t:1", [(0, 99.0)])  # out of range: a data alert, and no event
+    store.run(61)
+    events = (
+        "SELECT type, ext_id, t_start, t_end, severity, magnitude, access_class, attrs FROM event ORDER BY event_id"
+    )
+    ((kind, ext, start, end, severity, peak, cls, attrs),) = c.execute(events).fetchall()
+    (a,) = store.alerts("a.class = 'hazard'")
+    assert (kind, start, end, severity, peak, cls) == ("threshold_exceedance", a["opened_at"], None, 2, 310, "public")
+    assert attrs["rule"] == "dose_rate_warning" and attrs["threshold"] == 250 and ext.startswith("alert:")
+    store.put("rad:1", [(120, 100), (150, 101)])
+    store.run(151)
+    assert c.execute("SELECT count(*), max(t_end) FROM event").fetchone() == (1, T0 + 120 * MIN)  # the same row, ended
