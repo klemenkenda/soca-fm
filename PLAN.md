@@ -210,7 +210,7 @@ flowchart LR
   p13["🟠 <b>13</b> Forecasting<br/><i>phase 3</i>"]:::doing
   p19["⚪ <b>19</b> Foundation-model track<br/><i>phase 3, beside 13</i>"]:::todo
   p21["⚪ <b>21</b> Anomaly detection<br/><i>phase 3, after 11</i>"]:::todo
-  p14["⚪ <b>14</b> Scenarios<br/><i>phase 4</i>"]:::todo
+  p14["🟠 <b>14</b> Scenarios<br/><i>phase 4</i>"]:::doing
   p15["🟠 <b>15</b> Web application<br/><i>phase 5</i>"]:::doing
   p16["⚪ <b>16</b> Dashboards<br/><i>phase 5</i>"]:::todo
   p17a["🟢 <b>17</b> part 1: login, sessions,<br/>tokens, access classes<br/><i>before 08</i>"]:::done
@@ -270,7 +270,7 @@ The reasoning is in [plan/00 §6](plan/00-conventions-and-hints.md): Fable for d
 | 11 Rules and alerts | ⚪ | Opus | Fable: evaluation semantics before alerts go to outside recipients | State machines; a wrong alert costs trust |
 | 12 Entities and infrastructure | 🟠 | Opus; Sonnet for simple registers and tiles | **Fable: the dependency model** | What may honestly be inferred from public data |
 | 13 Forecasting | 🟠 | Opus; Sonnet for baselines, endpoints, panels | **Fable: evaluation design and leakage review** | Silent errors invalidate every number after |
-| 14 Scenarios | ⚪ | Opus; Sonnet for endpoints and exports | **Fable: specification of each type and its validation** | A plausible but wrong design does real harm |
+| 14 Scenarios | 🟠 | Opus; Sonnet for endpoints and exports | **Fable: specification of each type and its validation** | A plausible but wrong design does real harm |
 | 15 Web application | 🟠 | Sonnet | Opus for the skeleton, map architecture and dashboard engine | Bulk of components is routine |
 | 16 Dashboards | ⚪ | Sonnet | Opus for indicator definitions | Definitions and SQL |
 | 17 Security and governance | 🟢 | Opus; Sonnet for registers and plumbing | **Fable: threat model and access-control review; an external human review before the phase 5 gate** | |
@@ -285,7 +285,7 @@ Things put off on purpose. An item leaves the list when it is done or dropped by
 
 | Item | What it needs | From |
 |---|---|---|
-| **Slow traffic on whole road stretches**, as on the old map: speed on every stretch that takes twice the usual time or more, now, over 24 hours and over a week | NAP's table with the shapes of about 107,000 stretches (about 3 GB), fetched once and reduced to the shapes; the travel times are collected already | Plan 15; D-098, owner 2026-12-21 |
+| **Slow traffic on whole road stretches**, as on the old map: speed on every stretch that takes twice the usual time or more, now, over 24 hours and over a week | NAP's table with the shapes of about 107,000 stretches (about 3 GB), fetched once and reduced to the shapes; the travel times are collected already | Plan 15; D-099, owner 2026-12-21 |
 
 ## 8. Decisions that are yours
 

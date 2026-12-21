@@ -124,7 +124,7 @@ All third-party code is bundled (no CDN), so the site works in closed networks a
     | Jobs, alerts, log tails | in the application (Operations, role operator) |
     | Sensor map, site panel | in the application (map page with its tree of layers and the panel of a place, D-062; on Leaflet, not yet the tiles of step C) |
     | Warnings above thresholds on the map | in the application (open warnings on the map and the overview, threshold lines on the charts, D-065, D-066) |
-    | Heatmaps (ten layers, D-024) | nine in the application (D-081): earthquakes, lightning, interventions, accidents, serious accidents (1 day to all years), air temperature, PM10, yearly precipitation, mean temperature. **Slow traffic** is dropped for now with the owner's agreement (2026-12-21): instead *Traffic now*, the road counters and reported jams (D-098); the old layer is in the backlog of `PLAN.md` |
+    | Heatmaps (ten layers, D-024) | nine in the application (D-081): earthquakes, lightning, interventions, accidents, serious accidents (1 day to all years), air temperature, PM10, yearly precipitation, mean temperature. **Slow traffic** is dropped for now with the owner's agreement (2026-12-21): instead *Traffic now*, the road counters and reported jams (D-099); the old layer is in the backlog of `PLAN.md` |
     | "Still to download": progress, rates, limits per command | dropped from view; the code is kept (`dashboard/progress.py`), to return through `/api/v1/ops` or go |
     | Growth of the collection over time, disk, versions | dropped; data health is plan 14 (Grafana) |
     | Catalogue: coverage picture and value profiles per source | in the application (coverage picture of a source, D-058; the profile of a series in the catalogue's first look, D-066) |
