@@ -9,6 +9,12 @@ Times are local (CET) unless marked UTC.
 - New model `river_mix`, shown for rivers in place of `chronos2_runoff` (D-104): the latter moved towards a small net fitted on ARSO's daily archive of 1995 to 2024, which can go beyond the record. `forecast/river_net.py`, `river_net_fit.py`, `river_net.npz` (0.6 MB). `chronos2` alone is no longer run for rivers. No migration.
 - The flood of August 2023 and the high waters of 2023 and 2024 were replayed: more warnings are right than before, and most crossings are still missed.
 - To deploy: pull, `jobs restart forecast`, `jobs restart api`, build `web/`; then a back-test of rivers with `--keep-scores`, because a warning needs the skill of the model shown.
+
+## 2026-12-21: Plan 14, scenarios say when facilities come from OpenStreetMap (code)
+
+- The limit `L-OSM` was only in `docs/SCENARIOS.md`; results that count fire or police stations now carry it. To deploy: pull, `jobs restart scenarios`.
+- PR #128 (scenarios, type 1) was deployed at 17:50.
+
 ## 2026-12-21 19:25: Plan 12 and 15, the map of the objects deployed on sentinel
 
 - Pulled f7152d9 (PR #168), `npm ci` and `npm run build` in `web/`, `jobs restart api`. 25,738 objects of 30 types with a place are on `/objects` for a visitor.
