@@ -346,6 +346,25 @@ def map_base(conn: Conn, access: Access, *, tolerance: float = 0.003) -> dict[st
     }
 
 
+def map_roads(conn: Conn, *, tolerance: float = 0.002) -> list[Row]:
+    """The public roads of a map of the whole country, one line of many parts per kind: ``motorway``
+    (motorways and expressways, class 1-2) and ``main`` (class 3-4). Stretches under 250 m between
+    two junctions, mostly ramps, are left out: they cannot be seen at this scale."""
+    return _rows(
+        conn,
+        """
+        WITH merged AS (
+            SELECT class <= 2 AS motorway, (ST_Dump(ST_LineMerge(ST_Collect(geom)))).geom AS geom
+            FROM road_edge WHERE class <= 4 AND public_road GROUP BY 1
+        )
+        SELECT CASE WHEN motorway THEN 'motorway' ELSE 'main' END AS kind,
+               ST_AsGeoJSON(ST_Collect(ST_Simplify(geom, %(tol)s)), 4) AS geometry
+        FROM merged WHERE ST_Length(geom::geography) > 250 GROUP BY motorway ORDER BY motorway
+        """,
+        {"tol": tolerance},
+    )
+
+
 UNPLACED_SKIP = ("road_segment",)  # a hundred thousand road stretches named only by number: too many to list
 UNPLACED_MAX = 5000
 

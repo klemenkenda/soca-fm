@@ -27,7 +27,7 @@ import psycopg
 from soca_fm.registry import sources as registry_sources
 from soca_fm.store import db
 
-from . import accidents, earthquakes, interventions, lightning, outages, road
+from . import accidents, earthquakes, interventions, lightning, outages, road, warnings
 from .store import Parsed, Written, upsert
 
 log = logging.getLogger(__name__)
@@ -65,6 +65,8 @@ KINDS = [
     Kind("interventions", "sos112", re.compile(r"^raw/sos112/files/live_events\.parquet$"), interventions.parse_live),
     Kind("outages", "entsoe", re.compile(r"^raw/entsoe/outage_[a-z]+_\d{4}(?:_\d{2})?\.parquet$"),
          together=outages.parse, after=_names),
+    Kind("warnings", "meteoalarm", re.compile(r"^raw/meteoalarm/files/\d{8}/warnings_\d{8}T\d{6}\.json\.gz$"),
+         warnings.parse, after=warnings.close, seen=warnings.poll_time),
 ]  # fmt: skip
 NAMES = sorted({k.name for k in KINDS})
 

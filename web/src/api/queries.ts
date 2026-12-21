@@ -11,6 +11,7 @@ import {
 } from '@tanstack/react-query';
 
 import { api, ApiError, unwrap, type Schemas } from './client';
+import type { paths } from './schema';
 
 export type Me = Schemas['Me'];
 export type Role = NonNullable<Me['role']>;
@@ -66,6 +67,52 @@ export function useReady() {
     queryKey: ['ready'],
     queryFn: () => unwrap(api.GET('/api/v1/ready')),
     refetchInterval: 30_000,
+  });
+}
+
+export type Status = Schemas['Status'];
+export type StatusPart = Schemas['StatusPart'];
+export type State = StatusPart['state'];
+
+/** Every part of the system, every live feed and every source, each with its state. */
+export function useStatus(enabled = true) {
+  return useQuery({
+    queryKey: ['status'],
+    queryFn: () => unwrap(api.GET('/api/v1/status')),
+    enabled,
+    refetchInterval: 30_000,
+  });
+}
+
+export type ForecastGroup = Schemas['ForecastGroup'];
+export type ForecastCurve = Schemas['ForecastCurve'];
+
+/** What is forecast, by group, with the accuracy of its model. */
+export function useForecastGroups(enabled = true) {
+  return useQuery({
+    queryKey: ['forecasts'],
+    queryFn: () => unwrap(api.GET('/api/v1/forecasts')),
+    enabled,
+    staleTime: 300_000,
+  });
+}
+
+/** Two weeks per series of a group, for the small charts. */
+export function useForecastCurves(group: string) {
+  return useQuery({
+    queryKey: ['forecast-curves', group],
+    queryFn: () => unwrap(api.GET('/api/v1/forecasts/{group}/curves', { params: { path: { group } } })),
+    staleTime: 300_000,
+    refetchInterval: 600_000,
+  });
+}
+
+export function useForecastSeries(group: string) {
+  return useQuery({
+    queryKey: ['forecast-series', group],
+    queryFn: () => unwrap(api.GET('/api/v1/forecasts/{group}/series', { params: { path: { group } } })),
+    staleTime: 300_000,
+    refetchInterval: 600_000,
   });
 }
 
@@ -245,6 +292,15 @@ export function useMapBase() {
   });
 }
 
+export function useMapRoads() {
+  return useQuery({
+    queryKey: ['map-roads'],
+    queryFn: () => unwrap(api.GET('/api/v1/map/roads')),
+    staleTime: Infinity,
+    gcTime: Infinity,
+  });
+}
+
 /** The newest value of a quantity at every place that measures it. */
 export function useLatest(quantity: string | undefined) {
   return useQuery({
@@ -311,16 +367,28 @@ export function useThresholds(id: number, lang: string) {
 }
 
 /** The newest forecast of a series by the model shown for it, and that model's evaluation. */
-export function useForecast(id: number) {
+export function useForecast(id: number, enabled = true) {
   return useQuery({
     queryKey: ['series-forecast', id],
     queryFn: () => unwrap(api.GET('/api/v1/series/{series_id}/forecast', { params: { path: { series_id: id } } })),
+    enabled,
     staleTime: 600_000,
   });
 }
 
 export type Alert = Schemas['Alert'];
 type AlertClass = 'hazard' | 'data' | 'system';
+
+/** Thresholds that the forecasts expect to be passed, the soonest first. They have not happened. */
+export function useExpected(lang: string) {
+  return useQuery({
+    queryKey: ['expected', lang],
+    queryFn: () =>
+      unwrap(api.GET('/api/v1/forecasts/warnings', { params: { query: { lang: lang === 'sl' ? 'sl' : 'en' } } })),
+    refetchInterval: 300_000,
+    staleTime: 120_000,
+  });
+}
 
 /** The open alerts of the given classes (data and system: operators only), alarms and newest first. */
 export function useAlerts(classes: AlertClass[], lang: string, enabled = true) {
@@ -333,8 +401,8 @@ export function useAlerts(classes: AlertClass[], lang: string, enabled = true) {
         }),
       ),
     enabled,
-    refetchInterval: 120_000,
-    staleTime: 60_000,
+    refetchInterval: 60_000,
+    staleTime: 30_000,
   });
 }
 
@@ -492,5 +560,67 @@ export function useMapField(id: string | null, period: string | undefined) {
     enabled: id !== null,
     staleTime: 300_000,
     refetchInterval: 600_000,
+  });
+}
+
+// ---------------------------------------------------------------- exposure and the board (plan 16)
+
+export type ExposureItem = Schemas['ExposureItem'];
+export type ExposedBuilding = Schemas['ExposedBuilding'];
+type ExposureQuery = NonNullable<paths['/api/v1/exposure']['get']['parameters']['query']>;
+type BuildingsQuery = paths['/api/v1/exposure/buildings']['get']['parameters']['query'];
+
+/** What lies in a hazard: by municipality, or by kind in the country or one municipality. Counted after an import. */
+export function useExposure(
+  hazard: NonNullable<ExposureQuery['hazard']>,
+  scenario: NonNullable<ExposureQuery['scenario']>,
+  by: NonNullable<ExposureQuery['by']>,
+  municipality: number | null = null,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['exposure', hazard, scenario, by, municipality],
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/v1/exposure', {
+          params: { query: { hazard, scenario, by, municipality: municipality ?? undefined } },
+        }),
+      ),
+    enabled,
+    staleTime: 3_600_000,
+    refetchInterval: 3_600_000,
+  });
+}
+
+/** Every single building of a municipality in a hazard. The API gives them to admins only. */
+export function useExposedBuildings(
+  hazard: NonNullable<BuildingsQuery['hazard']>,
+  scenario: NonNullable<BuildingsQuery['scenario']>,
+  municipality: number | null,
+  admin: boolean,
+) {
+  return useQuery({
+    queryKey: ['exposed-buildings', hazard, scenario, municipality],
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/v1/exposure/buildings', {
+          params: { query: { hazard, scenario, municipality: municipality!, limit: 20_000 } },
+        }),
+      ),
+    enabled: admin && municipality !== null,
+    staleTime: 3_600_000,
+  });
+}
+
+/** The events of some types since a time, for the board. */
+export function useBoardEvents(types: string[], start: string) {
+  return useQuery({
+    queryKey: ['board-events', types.join(), start],
+    queryFn: () =>
+      unwrap(api.GET('/api/v1/events', { params: { query: { type: types, start, limit: 1000 } } })) as Promise<
+        Schemas['EventPage']
+      >,
+    refetchInterval: 60_000,
+    placeholderData: (before) => before, // the next quarter of an hour must not empty the board
   });
 }

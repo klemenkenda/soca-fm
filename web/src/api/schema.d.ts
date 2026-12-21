@@ -14,7 +14,8 @@ export interface paths {
         /**
          * Alerts, the newest first
          * @description Alerts in the order they opened, the newest first. `opened_at` and `closed_at` are times of
-         *     the data, not of the machine that noticed. What the caller may not see is left out.
+         *     the data, not of the machine that noticed. What the caller may not see is left out. Warnings from
+         *     forecasts are not here but at `/forecasts/warnings`: they have not happened.
          */
         get: operations["alerts_api_v1_alerts_get"];
         put?: never;
@@ -471,7 +472,7 @@ export interface paths {
         /**
          * What there is, by domain, quantity and source
          * @description The series the caller sees counted along the catalogue's paths, and with `source` that
-         *     source's variables with the time they cover.
+         *     source's variables with the time they cover. For everybody who is logged in.
          */
         get: operations["catalogue_api_v1_catalogue_get"];
         put?: never;
@@ -785,6 +786,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/exposure/buildings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The single buildings of a municipality in a hazard
+         * @description For admins only: no public view shows a single building. A building is in a hazard by its point, not its
+         *     outline, and being in it does not say that it would be damaged. Its residents are not given: the estimate holds
+         *     for a municipality, not for a house.
+         */
+        get: operations["exposed_buildings_api_v1_exposure_buildings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecasts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is forecast, how fresh and how good
+         * @description The groups of series that are forecast on a schedule (rivers, air, sea, electricity), as far as
+         *     the caller may see their series. `skill` is from the back-tests, against the simple reference model.
+         */
+        get: operations["forecast_groups_api_v1_forecasts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecasts/warnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Thresholds that the forecasts expect to be passed
+         * @description The open warnings from forecasts, the soonest first: at most one per series, about the highest
+         *     threshold that its newest forecast passes with a probability of at least a half. `expected` says
+         *     when, how high and how probable. One ends when a later forecast no longer says so, or when the
+         *     threshold is passed in the measurements (then it is among the alerts).
+         */
+        get: operations["expected_api_v1_forecasts_warnings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecasts/{group}/curves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A week back and a week ahead of every series of a group, for small charts
+         * @description Means of three hours in lists of equal length that all begin at `start`: what was measured
+         *     (`past`) and the forecast (`p10`, `p50`, `p90`), null where there is nothing.
+         */
+        get: operations["forecast_curves_api_v1_forecasts__group__curves_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecasts/{group}/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the newest forecast says for every series of a group
+         * @description Per series the newest measurement and the median of the forecast: in 6 hours, in 24 hours, and the
+         *     highest value it reaches. The whole curve is at `/series/{series_id}/forecast`.
+         */
+        get: operations["forecast_series_api_v1_forecasts__group__series_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -881,6 +990,27 @@ export interface paths {
          *     caller may see; the climate averages are the same for all. A place without a value is empty.
          */
         get: operations["map_field_api_v1_map_fields__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/map/roads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Motorways and main roads, for a map of the country
+         * @description The public motorways, expressways and main roads as lines, simplified to about 200 m. For a
+         *     closer look there are the vector tiles (`/tiles/roads`).
+         */
+        get: operations["map_roads_api_v1_map_roads_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1357,6 +1487,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How every part of the system is
+         * @description Every part of the system, every live feed and every source the caller may see, each `ok`,
+         *     `warning`, `critical`, `off` (not expected to run) or `unknown`. `detail`, the scheduler's own
+         *     words, is filled for operators only. For everybody who is logged in. A database that does not answer is told here, not with 503.
+         */
+        get: operations["system_status_api_v1_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tiles/{layer}/{z}/{x}/{y}.mvt": {
         parameters: {
             query?: never;
@@ -1421,6 +1573,15 @@ export interface components {
             evidence: {
                 [key: string]: unknown;
             };
+            /** @description Only of a warning from a forecast. */
+            expected?: components["schemas"]["Expectation"] | null;
+            /**
+             * Kind
+             * @description The kind of rule.
+             * @example threshold
+             * @example forecast_exceedance
+             */
+            kind: string;
             /**
              * Label
              * @description What the rule is, in the caller's language.
@@ -1518,6 +1679,15 @@ export interface components {
             evidence: {
                 [key: string]: unknown;
             };
+            /** @description Only of a warning from a forecast. */
+            expected?: components["schemas"]["Expectation"] | null;
+            /**
+             * Kind
+             * @description The kind of rule.
+             * @example threshold
+             * @example forecast_exceedance
+             */
+            kind: string;
             /**
              * Label
              * @description What the rule is, in the caller's language.
@@ -1870,6 +2040,11 @@ export interface components {
          */
         DashboardFilters: {
             /**
+             * Hazard
+             * @description With one, the dashboard has a choice of hazard, for the widgets `exposure_…`.
+             */
+            hazard?: ("flood" | "landslide" | "wildfire") | null;
+            /**
              * Period
              * @default 7d
              * @enum {string}
@@ -1929,7 +2104,7 @@ export interface components {
             layout: components["schemas"]["Place"][];
             /** Widgets */
             widgets: {
-                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["TextWidget"];
+                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["TextWidget"];
             };
         };
         /** DashboardVersion */
@@ -2478,6 +2653,105 @@ export interface components {
             /** Items */
             items: components["schemas"]["EventType"][];
         };
+        /**
+         * Expectation
+         * @description What a forecast says about a threshold.
+         */
+        Expectation: {
+            /**
+             * From
+             * Format: date-time
+             * @description From when the probability is high enough.
+             */
+            from: string;
+            /**
+             * Group
+             * @example rivers
+             */
+            group: string;
+            /**
+             * Issued
+             * Format: date-time
+             * @description When the forecast was issued.
+             */
+            issued: string;
+            /** Model */
+            model: string;
+            /**
+             * Peak
+             * @description The highest value of the median forecast.
+             */
+            peak: number;
+            /**
+             * Peak Ts
+             * Format: date-time
+             */
+            peak_ts: string;
+            /**
+             * Probability
+             * @description Of being above the threshold, at the most probable time.
+             */
+            probability: number;
+        };
+        /** ExposedBuilding */
+        ExposedBuilding: {
+            /**
+             * Area M2
+             * @description Floor area.
+             */
+            area_m2?: number | null;
+            /**
+             * Building Id
+             * @description The cadastre's identifier (EID).
+             */
+            building_id: number;
+            /**
+             * Built
+             * @description Year.
+             */
+            built?: number | null;
+            /** Dwellings */
+            dwellings?: number | null;
+            /** Floors */
+            floors?: number | null;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /**
+             * Use
+             * @description Its main use.
+             * @example residential
+             */
+            use: string;
+            /**
+             * Worst
+             * @description The worst scenario it is in: every wider one holds it too.
+             * @example Q10
+             */
+            worst: string;
+        };
+        /** ExposedBuildings */
+        ExposedBuildings: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** Hazard */
+            hazard: string;
+            /** Items */
+            items: components["schemas"]["ExposedBuilding"][];
+            /** Municipality Id */
+            municipality_id: number;
+            /** Scenario */
+            scenario: string;
+            /**
+             * Total
+             * @description How many there are; `items` may hold fewer.
+             */
+            total: number;
+        };
         /** Exposure */
         Exposure: {
             /**
@@ -2497,8 +2771,36 @@ export interface components {
              * @constant
              */
             people_are: "estimate";
+            /**
+             * Refreshed At
+             * @description When this was counted: a snapshot of the registers.
+             */
+            refreshed_at?: string | null;
             /** Scenario */
             scenario: string;
+        };
+        /**
+         * ExposureBuildingsWidget
+         * @description The single buildings of the chosen municipality in the hazard; the API gives them to admins only.
+         */
+        ExposureBuildingsWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * Top
+             * @default 50
+             */
+            top: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "exposure_buildings";
         };
         /** ExposureItem */
         ExposureItem: {
@@ -2546,6 +2848,47 @@ export interface components {
             subject?: ("building" | "entity") | null;
         };
         /**
+         * ExposureMapWidget
+         * @description Municipalities coloured by what lies in the hazard the reader chose; for admins the single buildings of one.
+         */
+        ExposureMapWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "exposure_map";
+        };
+        /**
+         * ExposureRankingWidget
+         * @description The municipalities with the most in the hazard, by the measure the reader chose.
+         */
+        ExposureRankingWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * Top
+             * @default 15
+             */
+            top: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "exposure_ranking";
+        };
+        /**
          * ExposureSpec
          * @description The assumptions of the type `exposure`: what lies inside a footprint.
          */
@@ -2562,6 +2905,51 @@ export interface components {
             asset_types?: string[] | null;
             /** Footprint */
             footprint: components["schemas"]["ZoneFootprint"] | components["schemas"]["PolygonFootprint"] | components["schemas"]["BufferFootprint"];
+        };
+        /**
+         * ExposureSummaryWidget
+         * @description Buildings, estimated residents and critical facilities in the hazard, in the country or the chosen municipality.
+         */
+        ExposureSummaryWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "exposure_summary";
+        };
+        /** ForecastCurve */
+        ForecastCurve: {
+            /** P10 */
+            p10: (number | null)[];
+            /** P50 */
+            p50: (number | null)[];
+            /** P90 */
+            p90: (number | null)[];
+            /** Past */
+            past: (number | null)[];
+            /** Series Id */
+            series_id: number;
+        };
+        /** ForecastCurves */
+        ForecastCurves: {
+            /** Group */
+            group: string;
+            /** Items */
+            items: components["schemas"]["ForecastCurve"][];
+            /**
+             * Start
+             * @description The beginning of the first value of every list.
+             */
+            start?: string | null;
+            /** Step S */
+            step_s: number;
         };
         /** ForecastEvaluation */
         ForecastEvaluation: {
@@ -2588,6 +2976,75 @@ export interface components {
              * @enum {string}
              */
             origin: "backtest" | "live";
+        };
+        /** ForecastGroup */
+        ForecastGroup: {
+            /**
+             * Detail
+             * @description The scheduler's own words; operators only.
+             */
+            detail?: string | null;
+            /**
+             * Every S
+             * @description How often it is meant to.
+             */
+            every_s?: number | null;
+            /**
+             * Horizon S
+             * @description How far ahead it reaches.
+             */
+            horizon_s: number;
+            /**
+             * Id
+             * @example loader
+             */
+            id: string;
+            /**
+             * Last
+             * @description When it last did its work.
+             */
+            last?: string | null;
+            /**
+             * Model
+             * @description The model shown.
+             */
+            model: string;
+            /** Models */
+            models: string[];
+            /**
+             * N Series
+             * @description Series of the group the caller may see.
+             */
+            n_series: number;
+            /**
+             * Reason
+             * @description What kind of problem.
+             * @example late
+             * @example stale
+             * @example crash
+             */
+            reason?: string | null;
+            /** Reference */
+            reference: string;
+            /**
+             * Since
+             * @description Since when there is a problem.
+             */
+            since?: string | null;
+            /** Skill */
+            skill: components["schemas"]["ForecastSkill"][];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "warning" | "critical" | "off" | "unknown";
+            /** Title */
+            title: string;
+        };
+        /** ForecastGroups */
+        ForecastGroups: {
+            /** Items */
+            items: components["schemas"]["ForecastGroup"][];
         };
         /** ForecastLead */
         ForecastLead: {
@@ -2649,6 +3106,63 @@ export interface components {
             values: components["schemas"]["ForecastStep"][];
             /** Version */
             version: string;
+        };
+        /** ForecastSeriesItem */
+        ForecastSeriesItem: {
+            /**
+             * Highest
+             * @description The highest value of the median curve.
+             */
+            highest?: number | null;
+            /** Highest At */
+            highest_at?: string | null;
+            /** In 24H */
+            in_24h?: number | null;
+            /** In 6H */
+            in_6h?: number | null;
+            /** Measured */
+            measured?: number | null;
+            /** Measured At */
+            measured_at?: string | null;
+            /** Place */
+            place?: string | null;
+            /** Quantity */
+            quantity?: string | null;
+            /** Series Id */
+            series_id: number;
+            /** Unit */
+            unit?: string | null;
+        };
+        /** ForecastSeriesList */
+        ForecastSeriesList: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** Group */
+            group: string;
+            /** Issue Time */
+            issue_time?: string | null;
+            /** Items */
+            items: components["schemas"]["ForecastSeriesItem"][];
+            /** Model */
+            model: string;
+        };
+        /** ForecastSkill */
+        ForecastSkill: {
+            /**
+             * Lead Bucket
+             * @description First hour of the range of lead times.
+             */
+            lead_bucket: number;
+            /** N Series */
+            n_series: number;
+            /**
+             * Skill
+             * @description 0.4: the error was 40 % smaller than the reference model's.
+             */
+            skill: number;
         };
         /** ForecastStep */
         ForecastStep: {
@@ -3105,6 +3619,26 @@ export interface components {
             n: number;
             /** Source */
             source: string;
+        };
+        /** MapRoad */
+        MapRoad: {
+            /**
+             * Geometry
+             * @description GeoJSON, all roads of the kind in one MultiLineString.
+             */
+            geometry: {
+                [key: string]: unknown;
+            };
+            /**
+             * Kind
+             * @description `motorway` (with expressways) or `main`.
+             */
+            kind: string;
+        };
+        /** MapRoads */
+        MapRoads: {
+            /** Roads */
+            roads: components["schemas"]["MapRoad"][];
         };
         /** MapShape */
         MapShape: {
@@ -4665,6 +5199,175 @@ export interface components {
              * @enum {string}
              */
             type: "stat";
+        };
+        /** Status */
+        Status: {
+            /** Components */
+            components: components["schemas"]["StatusComponent"][];
+            /** Feeds */
+            feeds: components["schemas"]["StatusFeed"][];
+            /**
+             * Feeds Hidden
+             * @description Live feeds of sources the caller may not see.
+             */
+            feeds_hidden: number;
+            /**
+             * Forecasts
+             * @description The groups of forecasts, by `id` as in `/forecasts`.
+             */
+            forecasts: components["schemas"]["StatusPart"][];
+            /** Sources */
+            sources: components["schemas"]["StatusSource"][];
+            /**
+             * Time
+             * Format: date-time
+             */
+            time: string;
+        };
+        /** StatusComponent */
+        StatusComponent: {
+            /**
+             * Count
+             * @description Downloads that run now; rules that are switched on.
+             */
+            count?: number | null;
+            /**
+             * Id
+             * @example averages
+             */
+            id: string;
+            /** Parts */
+            parts: components["schemas"]["StatusPart"][];
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "store" | "compute" | "serve";
+            /**
+             * State
+             * @description The worst of its parts.
+             * @enum {string}
+             */
+            state: "ok" | "warning" | "critical" | "off" | "unknown";
+        };
+        /** StatusFeed */
+        StatusFeed: {
+            /**
+             * Detail
+             * @description The scheduler's own words; operators only.
+             */
+            detail?: string | null;
+            /**
+             * Every S
+             * @description How often it is meant to.
+             */
+            every_s?: number | null;
+            /**
+             * Id
+             * @example loader
+             */
+            id: string;
+            /**
+             * Last
+             * @description When it last did its work.
+             */
+            last?: string | null;
+            /**
+             * Only Now
+             * @description The provider shows only current data: what is missed is lost.
+             */
+            only_now: boolean;
+            /**
+             * Reason
+             * @description What kind of problem.
+             * @example late
+             * @example stale
+             * @example crash
+             */
+            reason?: string | null;
+            /**
+             * Since
+             * @description Since when there is a problem.
+             */
+            since?: string | null;
+            /** Source */
+            source: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "warning" | "critical" | "off" | "unknown";
+            /** Title */
+            title: string;
+        };
+        /**
+         * StatusPart
+         * @description One thing that can fail: a job of the scheduler, a check of the machine, work of the database.
+         */
+        StatusPart: {
+            /**
+             * Detail
+             * @description The scheduler's own words; operators only.
+             */
+            detail?: string | null;
+            /**
+             * Every S
+             * @description How often it is meant to.
+             */
+            every_s?: number | null;
+            /**
+             * Id
+             * @example loader
+             */
+            id: string;
+            /**
+             * Last
+             * @description When it last did its work.
+             */
+            last?: string | null;
+            /**
+             * Reason
+             * @description What kind of problem.
+             * @example late
+             * @example stale
+             * @example crash
+             */
+            reason?: string | null;
+            /**
+             * Since
+             * @description Since when there is a problem.
+             */
+            since?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "warning" | "critical" | "off" | "unknown";
+        };
+        /** StatusSource */
+        StatusSource: {
+            /** Domain */
+            domain?: string | null;
+            /** First Ts */
+            first_ts?: string | null;
+            /** Last Ts */
+            last_ts?: string | null;
+            /** Live */
+            live: boolean;
+            /** N Obs */
+            n_obs: number;
+            /** N Series */
+            n_series: number;
+            /** Name */
+            name: string;
+            /**
+             * State
+             * @description `off`: an archive, nothing of it is expected now.
+             * @enum {string}
+             */
+            state: "ok" | "warning" | "critical" | "off" | "unknown";
+            /** Title */
+            title: string;
         };
         /**
          * TableWidget
@@ -7095,6 +7798,8 @@ export interface operations {
                 start?: string | null;
                 /** @description Events that began before this time. */
                 end?: string | null;
+                /** @description Events with an end later than this time. With `type=official_warning` and the present time: the warnings in force and those announced. */
+                ends_after?: string | null;
                 /** @description `west,south,east,north` in degrees. */
                 bbox?: string | null;
                 /** @description Name of a source. */
@@ -7505,6 +8210,286 @@ export interface operations {
             };
         };
     };
+    exposed_buildings_api_v1_exposure_buildings_get: {
+        parameters: {
+            query: {
+                /** @description Entity id of the municipality. */
+                municipality: number;
+                /** @description The hazard. */
+                hazard?: "flood" | "landslide" | "wildfire";
+                /** @description As for `/exposure`, without `valid`. */
+                scenario?: ("Q10" | "Q100" | "Q500" | "medium" | "high" | "very_high" | "low") | null;
+                /** @description Only this main use. */
+                use?: string | null;
+                /** @description At most this many, the worst and largest first. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExposedBuildings"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    forecast_groups_api_v1_forecasts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastGroups"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    expected_api_v1_forecasts_warnings_get: {
+        parameters: {
+            query?: {
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertPage"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    forecast_curves_api_v1_forecasts__group__curves_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastCurves"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    forecast_series_api_v1_forecasts__group__series_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastSeriesList"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     health_api_v1_health_get: {
         parameters: {
             query?: never;
@@ -7713,6 +8698,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    map_roads_api_v1_map_roads_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapRoads"];
                 };
             };
             /** @description An argument cannot be used. */
@@ -9257,6 +10289,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    system_status_api_v1_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Status"];
                 };
             };
         };

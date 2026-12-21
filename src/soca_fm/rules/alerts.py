@@ -218,7 +218,7 @@ SELECT 'threshold_exceedance', so.source_id, 'alert:' || a.alert_id, a.opened_at
   FROM alert a JOIN rule r USING (rule_id) JOIN source so ON so.name = %(source)s
   LEFT JOIN series s ON s.series_id = a.series_id LEFT JOIN quantity q ON q.quantity_id = s.quantity_id
   LEFT JOIN entity e ON e.entity_id = a.entity_id
- WHERE a.alert_id = %(id)s AND a.class = 'hazard'
+ WHERE a.alert_id = %(id)s AND a.class = 'hazard' AND r.kind <> 'forecast_exceedance'  -- that did not happen (yet)
    AND EXISTS (SELECT FROM event_type WHERE code = 'threshold_exceedance')
 ON CONFLICT (source_id, ext_id) DO UPDATE SET
   t_end = EXCLUDED.t_end, severity = EXCLUDED.severity, magnitude = EXCLUDED.magnitude, attrs = EXCLUDED.attrs,
@@ -291,3 +291,12 @@ def note(conn: Conn, alert_id: int, extra: dict[str, Any]) -> None:
     """Add to the evidence of an alert."""
     conn.execute("UPDATE alert SET evidence = evidence || %s WHERE alert_id = %s AND NOT evidence @> %s",
                  [Jsonb(extra), alert_id, Jsonb(extra)])  # fmt: skip
+
+
+def renew(conn: Conn, alert_id: int, who: Subject, extra: dict[str, Any]) -> None:
+    """New words and evidence for an open alert whose matter changes while it is open (a forecast)."""
+    conn.execute(
+        "UPDATE alert SET title = %s, text = %s, evidence = evidence || %s "
+        "WHERE alert_id = %s AND state <> 'closed' AND (title <> %s OR NOT evidence @> %s)",
+        [who.title, who.text or None, Jsonb(extra), alert_id, who.title, Jsonb(extra)],
+    )

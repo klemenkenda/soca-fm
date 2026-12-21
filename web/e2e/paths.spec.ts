@@ -3,13 +3,14 @@
 // (Running a saved scenario waits for plan 14.)
 import { expect, test } from '@playwright/test';
 
-import { ALERT, ANALYST, answers, dashboards, OPERATOR, serveApi } from './api';
+import { ALERT, ANALYST, answers, board, dashboards, OPERATOR, READER, serveApi } from './api';
 
 test('the situation: a station opens its chart, with the thresholds', async ({ page }) => {
   const api = await serveApi(page, answers());
-  await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
-  // the open warnings are on the first page
+  await page.goto('/now'); // where it was before
+  await expect(page).toHaveURL(/:\d+\/$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Slovenia now' })).toBeVisible();
+  // the open warnings are on this page
   await expect(page.getByRole('link', { name: ALERT.title })).toBeVisible();
   // a station on the map opens its series
   await page
@@ -31,7 +32,7 @@ test('the situation: a station opens its chart, with the thresholds', async ({ p
 });
 
 test('the catalogue: a search finds a series, and its values come as CSV after the licence', async ({ page }) => {
-  const api = await serveApi(page, answers());
+  const api = await serveApi(page, answers(READER));
   await page.goto('/catalogue');
   await page.getByRole('searchbox', { name: /Search/ }).fill('bača');
   // the series in the list below the graph (the graph has a button of the quantity too)
@@ -64,6 +65,39 @@ test('an operator acknowledges an open alert with a note', async ({ page }) => {
   expect(api.unexpected).toEqual([]);
 });
 
+test('the alerts page also lists what the board shows, and what the forecasts expect', async ({ page }) => {
+  const api = await serveApi(page, board(answers(OPERATOR)));
+  await page.goto('/alerts');
+  const incidents = page.getByRole('region', { name: /Incidents of the last 24 hours/ });
+  await expect(incidents.getByRole('listitem').filter({ hasText: 'fire' }).first()).toBeVisible();
+  await expect(incidents.getByRole('listitem').filter({ hasText: 'traffic accident' })).toHaveCount(1);
+  await expect(page.getByRole('region', { name: 'Expected warnings' })).toContainText('probability 62%');
+  // the menu counts all three
+  await expect(page.getByRole('link', { name: /1 open, 1 warning expected, 4 incidents in 24 hours/ })).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/alerts.png', fullPage: true });
+  await page.getByRole('button', { name: 'Alarms', exact: true }).click(); // these have no level
+  await expect(incidents).toHaveCount(0);
+  expect(api.unexpected).toEqual([]);
+});
+
+test('in a narrow window the menu opens over the page with its words, also when it was minimized before', async ({
+  page,
+}) => {
+  await serveApi(page, answers());
+  await page.goto('/alerts');
+  const alerts = page.getByRole('navigation').getByRole('link', { name: /Alerts/ });
+  await page.getByRole('button', { name: 'Minimize the menu' }).click();
+  const icon = (await alerts.locator('svg').first().boundingBox())!;
+  const link = (await alerts.boundingBox())!;
+  expect(Math.abs(icon.x + icon.width / 2 - link.x - link.width / 2)).toBeLessThan(1.5); // the count does not push it
+  await page.setViewportSize({ width: 600, height: 800 });
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await expect(alerts.getByText('Alerts')).toBeInViewport();
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/narrow.png' });
+  await alerts.click();
+  await expect(alerts).toBeHidden();
+});
+
 test('the language switches every label, number and date', async ({ page }) => {
   await serveApi(page, answers());
   await page.goto('/series/2');
@@ -72,7 +106,7 @@ test('the language switches every label, number and date', async ({ page }) => {
   await page.getByRole('button', { name: 'Language and theme' }).click();
   await page.getByRole('button', { name: 'Slovensko' }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'sl');
-  await expect(page.getByRole('navigation').getByRole('link', { name: 'Katalog' })).toBeVisible();
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Zemljevid' })).toBeVisible();
   await expect(page.getByText(/21\. dec\. 2026/).first()).toBeVisible(); // dates in Slovenian
 });
 
@@ -130,6 +164,53 @@ test('an analyst builds a dashboard with five widgets in the editor; it is there
   expect(api.unexpected).toEqual([]);
 });
 
+test('operations, the overview: what works and what does not, and the details behind it', async ({ page }) => {
+  const api = await serveApi(page, answers(OPERATOR));
+  await page.goto('/ops');
+  await expect(page.getByRole('heading', { level: 1, name: '1 part needs attention' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Works Averaging/ })).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/status.png' });
+  await page.getByRole('button', { name: /Does not work Backup/ }).click();
+  const panel = page.getByRole('complementary', { name: 'Backup' });
+  await expect(panel).toContainText('Late: no successful run for too long');
+  await expect(page).toHaveURL(/open=system\.backup/); // the details have an address
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/status-open.png' });
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  // high water is a warning about the country, not a fault of the system
+  await page.getByRole('button', { name: /Needs attention Rivers and sea/ }).click();
+  await expect(page.getByRole('link', { name: ALERT.title })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /Society/ }).click();
+  await page.getByRole('link', { name: 'Eurostat' }).click();
+  await expect(page).toHaveURL(/catalogue\/sources\/eurostat/);
+  expect(api.unexpected.filter((u: string) => !u.includes('eurostat'))).toEqual([]);
+});
+
+test('forecasts: from the overview to the curve of one place', async ({ page }) => {
+  const api = await serveApi(page, answers(OPERATOR));
+  await page.goto('/ops');
+  await page.getByRole('button', { name: /Rivers 1 warning expected/ }).click();
+  const panel = page.getByRole('complementary', { name: 'Rivers' });
+  await expect(panel).toContainText('70 %');
+  // what the forecast expects, when and how probably
+  await expect(panel.getByRole('region', { name: 'Expected warnings' })).toContainText(
+    'above 173 m³/s from 22 Dec 2026, 04:00, probability 62%',
+  );
+  await panel.getByRole('link', { name: 'See the forecasts' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Forecasts' })).toBeVisible();
+  const row = page.getByRole('row', { name: /Bača pri Modreju/ });
+  await expect(row).toContainText('142.4 m³/s');
+  await expect(row.getByRole('img', { name: /a week measured and the forecast/ })).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/forecasts.png' });
+  await row.getByRole('link').click();
+  await expect(page).toHaveURL(/\/series\/2$/);
+  await expect(page.getByRole('region', { name: 'Forecast' })).toBeVisible();
+  await expect(page.getByText(/^Forecast issued 21 Dec 2026/)).toBeVisible(); // in the chart of the data
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/series-forecast.png' });
+  expect(api.unexpected).toEqual([]);
+});
+
 test('the map: accidents of three years, and one quantity at a time over the whole country', async ({ page }) => {
   const api = await serveApi(page, answers());
   await page.route(/tile\.openstreetmap\.org/, (route) => route.abort());
@@ -156,6 +237,78 @@ test('the map: accidents of three years, and one quantity at a time over the who
   await expect(page.locator('.leaflet-field-pane img')).toHaveCount(1); // the other one is gone
   await page.getByRole('radio', { name: 'none' }).check();
   await expect(legend).toHaveCount(0);
+  expect(api.unexpected).toEqual([]);
+});
+
+test('the board: the map, the risks and the way to the licences, and nothing else', async ({ page }) => {
+  const table = board(answers(OPERATOR));
+  const api = await serveApi(page, table);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/board');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  const marks = page.getByRole('list').locator('li > a > span > span'); // the names: an item itself has no size
+  await expect(marks.filter({ hasText: 'Bača pri Modreju' })).toBeVisible();
+  await expect(marks.filter({ hasText: /people/ }).first()).toBeVisible();
+  await expect(page.locator('path[data-kind=motorway]')).toBeAttached();
+  await expect(page.locator('li[data-rank=event][data-new]')).toHaveCount(3); // began just now
+  await expect(page.locator('li[data-rank=risk][data-new]')).toHaveCount(0);
+  const clock = page.locator('main time');
+  const before = await clock.innerText();
+  await expect(clock).not.toHaveText(before); // it goes by itself
+  await expect(page.getByText(/Data last refreshed/)).toBeVisible();
+  await expect(page.getByRole('navigation')).toHaveCount(0);
+  await expect(page.getByRole('button')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'SOČA-DT' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  // it fits the screen without scrolling
+  expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/board.png' });
+  // the connection goes: the board says so
+  table['GET /api/v1/ready'] = { status: 503, body: { title: 'down', status: 503 } };
+  await page.reload();
+  await expect(page.getByRole('alert')).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('link', { name: 'Data and licences' }).click();
+  await expect(page.getByRole('heading', { name: 'Data and licences' })).toBeVisible();
+  expect(api.unexpected).toEqual([]);
+});
+
+test('from the board to the data: a warning, an event, a risk; radiation comes before all', async ({ page }) => {
+  const table = board(answers(OPERATOR));
+  const dose = {
+    ...ALERT,
+    alert_id: 9,
+    level: 'alarm',
+    quantity: 'dose_rate',
+    unit: 'nSv/h',
+    last_value: 640,
+    threshold: 500,
+    place: 'Krško',
+    title: 'Krško: Dose rate above the alarm level',
+    lon: 15.5,
+    lat: 45.95,
+  };
+  const alerts = table['GET /api/v1/alerts']!.body as { items: object[] };
+  table['GET /api/v1/alerts'] = { body: { ...alerts, items: [...alerts.items, dose] } };
+  const api = await serveApi(page, table);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/board');
+  const line = page.getByRole('alert');
+  await expect(line).toContainText('RADIATION ALARM');
+  await expect(line).toContainText('Krško 640 nSv/h');
+  await expect(page.locator('li[data-urgent]')).toHaveCount(1);
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/radiation.png' });
+  await line.click();
+  await expect(page.getByRole('heading', { name: 'Krško: Dose rate above the alarm level' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'What is going on' }).getByRole('listitem').first()).toContainText(
+    'Krško',
+  ); // first in the list
+  await expect(page.getByRole('img').first()).toBeVisible(); // the curve
+  await page.getByRole('link', { name: 'Situation board' }).first().click();
+  await page.locator('li[data-rank=event] a > span:first-child').first().click();
+  await expect(page.getByRole('heading', { level: 2, name: /Within 15 km/ })).toBeVisible();
+  await page.goto('/board');
+  await page.locator('li[data-rank=risk] a > span:first-child').first().click();
+  await expect(page.getByText('A standing risk, not something happening now.')).toBeVisible();
   expect(api.unexpected).toEqual([]);
 });
 

@@ -64,7 +64,9 @@ All third-party code is bundled (no CDN), so the site works in closed networks a
 
 *State, later on 2026-12-20 (D-050): by the owner's instruction the application is served at `/` on ports 443 and 80 and the old pages are removed (11), before the map exists. Port 8443 was never taken into use.*
 
-6. **Situation** (`/`): the map, alert list, and a "now" strip (open alarms, warnings, official warnings, feeds in trouble). This replaces `/sensors/` as the landing page.
+*State, 2026-12-21 (D-087): the first page is now a board of the system's parts, forecasts, feeds and sources with a coloured sign each; the situation page (6) moved to `/now`. Forecasts have a page of their own (`/forecasts`).*
+
+6. **Situation** (`/now`): the map, alert list, and a "now" strip (open alarms, warnings, official warnings, feeds in trouble). This replaces `/sensors/` as the landing page.
 7. **Entity panel**: opens from the map or a link; name, type, position quality, the entity's series grouped by quantity with latest value, age and alert state; charts with threshold lines (texts from the API), range selector, forecast band when available, gaps drawn as gaps; relations (upstream, downstream, supplies) as links; events nearby.
 8. **Catalogue** (`/catalogue`): sources with licence and coverage; search over series and entities; series page with metadata, provenance summary and download (CSV, with a row cap and the attribution text).
 9. **Alerts** (`/alerts`): open and past, filters by class, level, area, quantity; incident grouping (plan 11 step 9); acknowledge with a note (operators).

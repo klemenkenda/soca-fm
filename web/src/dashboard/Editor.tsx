@@ -13,6 +13,7 @@ import {
   type DashboardWidget,
 } from '../api/queries';
 import { hasRole } from '../auth';
+import { HAZARDS, type Hazard } from '../components/exposure/choice';
 import { formatTime } from '../format';
 import page from '../pages/page.module.css';
 import css from './dashboard.module.css';
@@ -64,7 +65,12 @@ export function Editor({
     while (spec.widgets[`w${n}`]) n += 1;
     const id = `w${n}`;
     const { widget, w, h } = NEW[kind];
-    setSpec({ widgets: { ...spec.widgets, [id]: widget }, layout: append(spec.layout, id, w, h) });
+    setSpec({
+      widgets: { ...spec.widgets, [id]: widget },
+      layout: append(spec.layout, id, w, h),
+      // a widget on hazards follows the reader's choice of one, so the dashboard has to offer it
+      filters: kind.startsWith('exposure_') ? { ...spec.filters, hazard: spec.filters.hazard ?? 'flood' } : spec.filters,
+    });
     setSelected(id);
   };
   const remove = (id: string) => {
@@ -198,12 +204,27 @@ export function Editor({
           first={[['', t('dashboardEditor.noFilter')]]}
           onChange={setFilter}
         />
+        {spec.filters.hazard && (
+          <label className={css.field}>
+            <span>{t('exposure.hazard')}</span>
+            <select
+              value={spec.filters.hazard}
+              onChange={(e) => setSpec({ filters: { ...spec.filters, hazard: e.target.value as Hazard } })}
+            >
+              {HAZARDS.map((h) => (
+                <option key={h} value={h}>
+                  {t(`exposure.hazards.${h}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
 
       <div className={css.editor}>
         <Grid
           spec={spec}
-          filters={{ period: spec.filters.period ?? '7d', quantity: spec.filters.quantity ?? null }}
+          filters={{ period: spec.filters.period ?? '7d', quantity: spec.filters.quantity ?? null, hazard: spec.filters.hazard ?? null }}
           editing={{ selected, onSelect: setSelected, onLayout: (layout) => setSpec({ layout }) }}
         />
         <aside className={css.panel}>

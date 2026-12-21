@@ -83,6 +83,15 @@ class MapBase(Model):
     bands: list[MapBand] = Field([], description="Rounded buffers around the country, for a veil that fades outward.")
 
 
+class MapRoad(Model):
+    kind: str = Field(description="`motorway` (with expressways) or `main`.")
+    geometry: dict[str, Any] = Field(description="GeoJSON, all roads of the kind in one MultiLineString.")
+
+
+class MapRoads(Model):
+    roads: list[MapRoad]
+
+
 class MapGroup(Model):
     kind: str = Field(description="measured, forecast, model, satellite, statistic, derived or metadata.")
     source: str

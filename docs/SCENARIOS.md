@@ -7,9 +7,9 @@ When this was first written, plans 12 and 13 were not started, so it fixed only 
 | Part | State | Waits for |
 |---|---|---|
 | §1–§5 What a result is, what it may claim, indicators, limits | **Fixed** by this document | – |
-| §6 Type 1, hazard footprint → exposure | **Built** (`src/soca_fm/scenarios/exposure.py`, D-087), *experimental*; validation protocol fixed, not yet run | The flood extent of August 2023 and the damage assessment (§6.5) |
+| §6 Type 1, hazard footprint → exposure | **Built** (`src/soca_fm/scenarios/exposure.py`, D-095), *experimental*; validation protocol fixed, not yet run | The flood extent of August 2023 and the damage assessment (§6.5) |
 | §7 Type 2, road closure → accessibility | Specification **provisional**; validation protocol fixed | The road graph and how complete it is (plan 12 step 5) |
-| §8 Type 3, asset outage → cascade | Rules are in [DEPENDENCY-MODEL.md](DEPENDENCY-MODEL.md); specification **not written** | The owner's review of that document |
+| §8 Type 3, asset outage → cascade | Rules are in [DEPENDENCY-MODEL.md](DEPENDENCY-MODEL.md); specification **not written** | Nothing: the model is reviewed and `infra/graph.py` is written (D-091) |
 | §9 Type 4, changed weather → forecast difference | **Not written**; only what must be decided before its study | Forecasters and a back-test (plan 13) |
 
 "Provisional" means: the builder may start from it, and must come back to this document, not improvise, when the real data differ from what it supposes. Each supposition is marked **S**.
@@ -129,7 +129,7 @@ A type is shown as *experimental* until its level B file is merged.
 
 ## 6. Type 1: hazard footprint → exposure
 
-Built on the layers of plan 12 as they turned out to be. What the draft supposed and found otherwise is in D-087.
+Built on the layers of plan 12 as they turned out to be. What the draft supposed and found otherwise is in D-095.
 
 ### 6.1 Assumptions (`spec`)
 

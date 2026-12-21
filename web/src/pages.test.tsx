@@ -6,7 +6,9 @@ import sl from './i18n/locales/sl.json';
 import { ANONYMOUS, person, renderApp, stubApi } from './test/app';
 
 vi.mock('./components/TimeChart', () => ({
-  default: (props: { label: string; ts: string[] }) => <div data-testid="chart">{`${props.label} ${props.ts.length}`}</div>,
+  default: (props: { label: string; ts: string[]; forecast?: { ts: string[] } }) => (
+    <div data-testid="chart">{`${props.label} ${props.ts.length}${props.forecast ? `, forecast ${props.forecast.ts.length}` : ''}`}</div>
+  ),
 }));
 
 // Leaflet draws nothing in a page without layout: the test sees the dots it would draw instead
@@ -40,9 +42,14 @@ const SOURCE = {
   first_ts: '1940-01-01T00:00:00Z', last_ts: '2024-12-31T00:00:00Z',
 };
 const BASE = {
+  'GET /api/v1/events': { body: { items: [], next: null, attribution: [] } },
+  'GET /api/v1/forecasts/warnings': { body: { items: [], next: null, attribution: [] } },
   'GET /api/v1/auth/me': { body: ANONYMOUS },
   'GET /api/v1/quantities': { body: { items: [{ code: 'discharge', name: 'Discharge', unit: 'm3/s' }] } },
 };
+
+/** The catalogue is for those who are logged in. */
+const READER = { ...BASE, 'GET /api/v1/auth/me': { body: person('viewer') } };
 
 const GROUPS = [
   { domain: 'hydro', quantity: 'discharge', source: 'arso_hydro', n_series: 300, n_obs: 4_000_000 },
@@ -52,7 +59,7 @@ const GROUPS = [
 
 test('the catalogue goes from a field to a source; a search finds places and series', async () => {
   const calls = stubApi({
-    ...BASE,
+    ...READER,
     'GET /api/v1/sources': { body: { items: [SOURCE] } },
     'GET /api/v1/catalogue': { body: { groups: GROUPS } },
     'GET /api/v1/entities': { body: { items: [{ entity_id: 1049, type: 'monitoring_station', name: 'Bača pri Modreju', geom_quality: 'exact' }], attribution: [] } },
@@ -104,7 +111,7 @@ test('the catalogue goes from a field to a source; a search finds places and ser
 
 test('a person of an institution that may download is offered Parquet of the choice', async () => {
   stubApi({
-    ...BASE,
+    ...READER,
     'GET /api/v1/auth/me': { body: { ...person('viewer'), may_download: true } },
     'GET /api/v1/sources': { body: { items: [SOURCE] } },
     'GET /api/v1/catalogue': { body: { groups: GROUPS } },
@@ -126,9 +133,20 @@ test('a person of an institution that may download is offered Parquet of the cho
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
+test('a visitor sees Slovenia now and the map, not the overview or the catalogue', async () => {
+  stubApi({ ...BASE, 'GET /api/v1/auth/providers': { body: { providers: [] } } });
+  const { router } = await renderApp('/catalogue');
+  await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+  const menu = within(screen.getByRole('navigation'));
+  expect(menu.getByRole('link', { name: 'Slovenia now' })).toBeInTheDocument();
+  expect(menu.getByRole('link', { name: 'Map' })).toBeInTheDocument();
+  expect(menu.queryByRole('link', { name: 'Overview' })).not.toBeInTheDocument();
+  expect(menu.queryByRole('link', { name: 'Catalogue' })).not.toBeInTheDocument();
+});
+
 test('a source shows its licence and its series, a page at a time', async () => {
   const calls = stubApi({
-    ...BASE,
+    ...READER,
     'GET /api/v1/sources/arso_hydro': { body: SOURCE },
     'GET /api/v1/series': { body: { items: [SERIES], next: 'Mg', attribution: [CREDIT] } },
   });
@@ -188,14 +206,20 @@ test('a forecast series shows the newest run of one model and how good the model
   };
   stubApi({
     ...BASE,
-    'GET /api/v1/series/2': { body: { ...SERIES, latest: LATEST, attribution: [CREDIT], meta: {} } },
+    'GET /api/v1/series/2': {
+      body: { ...SERIES, last_ts: '2026-12-21T00:00:00Z', latest: LATEST, attribution: [CREDIT], meta: {} },
+    },
     'GET /api/v1/series/2/data': { body: DATA },
     'GET /api/v1/series/2/rules': { body: { series_id: 2, items: [] } },
     'GET /api/v1/series/2/forecast': { body: FORECAST },
   });
   await renderApp('/series/2');
   const part = within(await screen.findByRole('region', { name: 'Forecast' }));
-  expect(await part.findByTestId('chart')).toHaveTextContent('Forecast: Discharge 2');
+  // the curve is drawn on in the chart of the data, but not in a year of it, where it would be a speck
+  expect(await screen.findByTestId('chart')).toHaveTextContent(/^Discharge 3$/);
+  await userEvent.click(screen.getByRole('button', { name: '7 days' }));
+  await waitFor(() => expect(screen.getByTestId('chart')).toHaveTextContent('Discharge 3, forecast 2'));
+  expect(screen.getByText(/^Forecast issued 21 Dec 2026/)).toBeInTheDocument();
   expect(part.getByText(/last value carried forward, issued 21 Dec 2026/)).toBeInTheDocument();
   // history and the issued forecasts are two tables, never added together
   expect(part.getByRole('heading', { name: 'How good it was on history' })).toBeInTheDocument();
@@ -252,7 +276,8 @@ test('a place shows what is measured there by quantity, with the latest value, a
   expect(calls.some((c) => c.url.includes('/series/7/data'))).toBe(true);
   expect(calls.some((c) => c.url.includes('/series/2/data'))).toBe(false);
   expect(await screen.findByText('earthquake')).toBeInTheDocument();
-  expect(new URL(calls.find((c) => c.url.includes('/events'))!.url).searchParams.get('bbox')).toBe('13.6756,46.0856,13.8756,46.2256');
+  // (the menu asks for the incidents of the day, without a box)
+  expect(calls.map((c) => new URL(c.url)).filter((u) => u.pathname.endsWith('/events')).map((u) => u.searchParams.get('bbox'))).toContain('13.6756,46.0856,13.8756,46.2256');
 });
 
 function machine(name: string, role: string, now: number, more: object = {}) {
@@ -303,7 +328,7 @@ function operations(now: number) {
 test('an operator sees both machines with every disk, the database and the open problems', async () => {
   const now = Date.now() / 1000;
   stubApi({ ...BASE, 'GET /api/v1/auth/me': { body: person('operator') }, 'GET /api/v1/ops/machines': { body: operations(now) } });
-  await renderApp('/ops');
+  await renderApp('/ops/machines');
   expect(await screen.findByText('nap: no new data in 1 of 2 feeds')).toBeInTheDocument();
   const sentinel = screen.getByRole('article', { name: 'sentinel' });
   for (const disk of ['Disk D:\\', 'Disk C:\\', 'Disk E:\\']) expect(within(sentinel).getByText(disk)).toBeInTheDocument();
@@ -391,7 +416,7 @@ test('an operator sees the jobs and a log, and the loader; the navigation offers
 });
 
 test('nobody is not offered the operations page', async () => {
-  stubApi({ ...BASE, 'GET /api/v1/sources': { body: { items: [] } }, 'GET /api/v1/catalogue': { body: { groups: [] } } });
+  stubApi({ ...READER, 'GET /api/v1/sources': { body: { items: [] } }, 'GET /api/v1/catalogue': { body: { groups: [] } } });
   await renderApp('/catalogue');
   await screen.findAllByText('No data');
   const nav = within(screen.getByRole('navigation'));

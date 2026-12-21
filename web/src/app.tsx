@@ -18,7 +18,13 @@ export function routes(pages: Page[]): RouteObject[] {
       element: <Shell pages={pages} />,
       children: [
         ...pages.map((page) => {
-          const element = page.least ? <Guard least={page.least}>{page.element}</Guard> : page.element;
+          const element = page.least ? (
+            <Guard least={page.least}>
+              {page.element}
+            </Guard>
+          ) : (
+            page.element
+          );
           return page.path === '' ? { index: true, element } : { path: page.path, element };
         }),
         { path: 'login', element: <Login /> },
@@ -31,7 +37,10 @@ export function routes(pages: Page[]): RouteObject[] {
 /** What the router must be able to do for the application; the browser's and the tests' both can. */
 export type AppRouter = Parameters<typeof RouterProvider>[0]['router'];
 
-export function createApp(pages: Page[], createRouter: (routes: RouteObject[]) => AppRouter): {
+export function createApp(
+  pages: Page[],
+  createRouter: (routes: RouteObject[]) => AppRouter,
+): {
   router: AppRouter;
   client: QueryClient;
   element: ReactNode;

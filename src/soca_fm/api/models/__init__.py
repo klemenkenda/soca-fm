@@ -27,7 +27,18 @@ from .auth import (
     UserCreated,
     UserList,
 )
-from .common import Credit, Health, Problem, Ready, inlined
+from .common import (
+    Credit,
+    Health,
+    Problem,
+    Ready,
+    Status,
+    StatusComponent,
+    StatusFeed,
+    StatusPart,
+    StatusSource,
+    inlined,
+)
 from .dashboards import (
     Dashboard,
     DashboardChange,
@@ -51,8 +62,21 @@ from .events import (
     EventType,
     EventTypeList,
 )
-from .exposure import Exposure, ExposureItem
-from .forecasts import ForecastEvaluation, ForecastLead, ForecastRun, ForecastStep, SeriesForecast
+from .exposure import ExposedBuilding, ExposedBuildings, Exposure, ExposureItem
+from .forecasts import (
+    ForecastCurve,
+    ForecastCurves,
+    ForecastEvaluation,
+    ForecastGroup,
+    ForecastGroups,
+    ForecastLead,
+    ForecastRun,
+    ForecastSeriesItem,
+    ForecastSeriesList,
+    ForecastSkill,
+    ForecastStep,
+    SeriesForecast,
+)
 from .ops import OpsIngest, OpsJobs, OpsLog, OpsMachines
 from .registry import (
     Catalogue,
@@ -64,6 +88,8 @@ from .registry import (
     MapField,
     MapFieldItem,
     MapFieldList,
+    MapRoad,
+    MapRoads,
     MapSites,
     Neighbourhood,
     Quantity,
@@ -130,12 +156,21 @@ __all__ = [
     "EventSummary",
     "EventType",
     "EventTypeList",
+    "ExposedBuilding",
+    "ExposedBuildings",
     "Exposure",
     "ExposureItem",
     "FeatureCollection",
+    "ForecastCurve",
+    "ForecastCurves",
     "ForecastEvaluation",
+    "ForecastGroup",
+    "ForecastGroups",
     "ForecastLead",
     "ForecastRun",
+    "ForecastSeriesItem",
+    "ForecastSeriesList",
+    "ForecastSkill",
     "ForecastStep",
     "Grant",
     "GrantChange",
@@ -149,6 +184,8 @@ __all__ = [
     "MapField",
     "MapFieldItem",
     "MapFieldList",
+    "MapRoad",
+    "MapRoads",
     "MapSites",
     "Me",
     "Neighbourhood",
@@ -195,6 +232,11 @@ __all__ = [
     "Source",
     "SourceDetail",
     "SourcePage",
+    "Status",
+    "StatusComponent",
+    "StatusFeed",
+    "StatusPart",
+    "StatusSource",
     "Token",
     "TokenCreated",
     "TokenList",

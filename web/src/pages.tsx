@@ -2,11 +2,15 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 
 import type { Role } from './api/queries';
+import { Moved } from './components/Moved';
 import { Loading } from './components/states';
 import { AlertsPage } from './pages/AlertsPage';
+import { Board } from './pages/Board';
 import { Catalogue } from './pages/Catalogue';
 import { DashboardsPage } from './pages/DashboardsPage';
 import { EntityPage } from './pages/EntityPage';
+import { ForecastsPage } from './pages/ForecastsPage';
+import { Licences } from './pages/Licences';
 import { OpsJobs } from './pages/ops/Jobs';
 import { OpsLive } from './pages/ops/Live';
 import { OpsLoader } from './pages/ops/Loader';
@@ -15,6 +19,8 @@ import { OpsProcesses } from './pages/ops/Processes';
 import { Overview } from './pages/Overview';
 import { SeriesPage } from './pages/SeriesPage';
 import { Source } from './pages/Source';
+import { SituationPage } from './pages/SituationPage';
+import { StatusPage } from './pages/StatusPage';
 
 // the map brings Leaflet along: it is fetched when the page is opened, not with every page
 const MapPage = lazy(() => import('./pages/MapPage').then((m) => ({ default: m.MapPage })));
@@ -31,11 +37,14 @@ export interface Page {
   least?: Role;
   /** The icon beside the name in the navigation (`shell/icons.tsx`). */
   icon?: string;
+  /** The page fills the screen by itself: no menu, no frame. */
+  bare?: boolean;
   element: ReactNode;
 }
 
 export const PAGES: Page[] = [
   { path: '', label: 'nav.situation', icon: 'situation', element: <Overview /> },
+  { path: 'now', element: <Moved to="/" /> },
   {
     path: 'map',
     label: 'nav.map',
@@ -46,6 +55,7 @@ export const PAGES: Page[] = [
       </Suspense>
     ),
   },
+  { path: 'forecasts', label: 'nav.forecasts', icon: 'forecast', element: <ForecastsPage /> },
   { path: 'alerts', label: 'nav.alerts', icon: 'alert', element: <AlertsPage /> },
   { path: 'dashboards', label: 'nav.dashboards', icon: 'dashboards', element: <DashboardsPage /> },
   {
@@ -56,11 +66,15 @@ export const PAGES: Page[] = [
       </Suspense>
     ),
   },
-  { path: 'catalogue', label: 'nav.catalogue', icon: 'catalogue', element: <Catalogue /> },
-  { path: 'catalogue/sources/:name', element: <Source /> },
+  { path: 'board', label: 'nav.board', icon: 'board', bare: true, element: <Board /> },
+  { path: 'situation', label: 'nav.live', icon: 'live', element: <SituationPage /> },
+  { path: 'licences', element: <Licences /> },
+  { path: 'catalogue', label: 'nav.catalogue', least: 'viewer', icon: 'catalogue', element: <Catalogue /> },
+  { path: 'catalogue/sources/:name', least: 'viewer', element: <Source /> },
   { path: 'series/:id', element: <SeriesPage /> },
   { path: 'entities/:id', element: <EntityPage /> },
-  { path: 'ops', label: 'nav.ops', least: 'operator', icon: 'ops', element: <OpsOverview /> },
+  { path: 'ops', label: 'nav.ops', least: 'operator', icon: 'ops', element: <StatusPage /> },
+  { path: 'ops/machines', least: 'operator', element: <OpsOverview /> },
   { path: 'ops/live', least: 'operator', element: <OpsLive /> },
   { path: 'ops/processes', least: 'operator', element: <OpsProcesses /> },
   { path: 'ops/jobs', least: 'operator', element: <OpsJobs /> },

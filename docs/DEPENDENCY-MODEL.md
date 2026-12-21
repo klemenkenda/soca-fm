@@ -1,6 +1,6 @@
 # Dependency model
 
-*Draft of 2026-12-20 for [plan 12](../plan/12-entities-and-infrastructure.md) part D, step 8. **Not yet reviewed by the owner.** No code of part D merges before that review (plan 12, acceptance checks). The points the owner has to decide are in §11.*
+*Written on 2026-12-20 for [plan 12](../plan/12-entities-and-infrastructure.md) part D, step 8. **Reviewed by the owner on 2026-12-21** (D-089); the decisions are in §11.*
 
 This document says what the twin may claim about one piece of infrastructure depending on another, what each claim rests on, how a failure is followed through those dependencies, and how the result is worded. Scenario type 3 ([plan 14](../plan/14-scenarios.md) part D, [SCENARIOS.md](SCENARIOS.md)) and `infra/graph.py` are built on it.
 
@@ -49,7 +49,7 @@ Direction as stored: `supplies` goes from the supplier to what it feeds; `depend
 
 | # | Relation | From → to | Resource | How obtained | Confidence | Completeness, stated with every result |
 |---|---|---|---|---|---|---|
-| L1 | `connects` | power line → substation or plant | power | Line ends within 100 m of a substation's outline, from OpenStreetMap `power=*`; ELES line names matched where they exist | `derived` | Transmission (110 kV and above) only; lines missing from the open data make the grid look weaker than it is |
+| L1 | `connects` | power line → substation or plant | power | Lines within 200 m of a substation, both from the GURS cadastre of public infrastructure; ELES line names matched where they exist | `derived` | Transmission (110 kV and above) only; lines missing from the open data make the grid look weaker than it is |
 | L2 | `supplies` | substation → supply area | power | **Not public.** Rule in §4.1 | `assumed` | Each area is a geometric guess |
 | L2d | `supplies` | substation → supply area | power | Feeder or supply-area data given by a distribution company | `declared` | As stated by the company, with its date |
 | L3 | `depends_on` | asset → substation | power | The asset lies in the substation's supply area | that of the `supplies` link | As L2 or L2d |
@@ -64,20 +64,20 @@ There is **no assumed link for water, gas, heat or telecommunications.** Water f
 
 Public data do not say which substation feeds which customer. The rule:
 
-1. Suppliers are the substations with a side at 110 kV or above that feed a distribution network (in the open data: `power=substation` with a 110 kV voltage tag, excluding switching stations and stations of power plants). Smaller transformer stations are not used: which one hangs on which is not known either.
-2. The country is cut by the territories of the five distribution companies (municipality lists, *to verify and cite*). Inside a territory every point belongs to the nearest supplier of that company, by straight line. The resulting polygon is the supplier's `supply_area`, `geom_quality = 'approximate'`, `access_class = 'internal'`.
+1. Suppliers are the substations with a side at 110 kV or above that feed a distribution network (in the GURS cadastre of public infrastructure: stations with an object run by one of the five distribution companies, without the switchyards of power plants). Smaller transformer stations are not used: which one hangs on which is not known either.
+2. The country is cut by the territories of the five distribution companies (who runs the poles, cabinets and transformer stations of a settlement, from the same cadastre). Inside a territory every point belongs to the nearest supplier of that company, by straight line. The resulting polygon is the supplier's `supply_area`, `geom_quality = 'approximate'`, `access_class = 'internal'`.
 3. Part of each area is **contested**: the points where the second nearest supplier is less than 1.25 times as far as the nearest. There the rule is close to a coin toss. The rest is the **core**.
-4. People and assets of an assumed area are always given as a range: from the core alone to core plus contested part plus the contested parts of the neighbours that border it. The single figure, where one must be shown, is the area as drawn, with the range beside it.
+4. People of an assumed area are always given as a range: *low*, those for whom this supplier alone comes into question (the core); *drawn*, those of the area as drawn; *high*, everybody for whom it is among the nearly nearest. Residents are counted from the homes. For several suppliers out at once, *low* are those whose every possible supplier is out, *high* those with at least one.
 
 The factor 1.25 is a choice, not a measurement. It is checked, and changed if needed, against the first declared supply areas (§9).
 
-What the rule ignores, and results must say: real feeders follow roads and valleys, not straight lines; towns are fed from several substations; boundaries between companies are not sharp at their edges; the open data may lack a substation.
+What the rule ignores, and results must say: real feeders follow roads and valleys, not straight lines; towns are fed from several substations; boundaries between companies are not sharp at their edges; the cadastre may lack a substation.
 
 ### 4.2 Road access (L4)
 
 Stored relations cover only the simple case: a place whose connection to the main road network runs over one edge, or over a chain of such edges (a valley road, a bridge). Each such edge gets a `depends_on` link from the settlement and from every critical asset behind it.
 
-What several closures together do is not stored. Scenario type 2 computes it on the graph each time. The cascade calls that computation when its failed set contains more than one road edge.
+What several closures together do is not stored. Scenario type 2 computes it on the graph; **the cascade does not call it yet**, so of several closed roads it finds only what each does alone. As built (`infra/road_access.py`): a settlement counts as behind an edge when 90 % of its residents are; consecutive edges with the same places behind them are one `road_segment`; a road that ends within 2 m of another counts as joined, because a missed single access is better than an invented one; a bridge or tunnel on such a road is linked like the road itself; `minor_road` says that a forest or uncategorised road leads round.
 
 "Main network" means the largest connected part of the road graph. A place that is not connected to it in the unharmed graph is a gap in the data, not an isolated place. It is listed as "not on the graph" and left out of every count.
 
@@ -105,7 +105,7 @@ The model does not say "fails" about anything the user did not name. It says one
 
 ### 5.2 Rules
 
-1. **A failed line has no effect of its own.** Effects start when a substation is failed or `cut_off`. Most stations have more than one line, so one line down usually changes nothing; a station on a single line is `cut_off` with it.
+1. **A failed line has no effect of its own.** Effects start when a substation is failed or `cut_off`. Most stations have more than one line, so one line down usually changes nothing; a station on a single line is `cut_off` with it. The grid as known is in pieces even unharmed (one of 92 stations, one of 13, one of 3, six single ones): a station is compared with its own piece, and pieces of fewer than three stations are never called cut off. **Many lines have no name in the cadastre, and those that touch are one entity**: such an entity at more than two stations is not followed, and the answer says so (`not_followed`). Parallel circuits are not seen, so `cut_off` is found more often than it is true.
 2. **A failed power plant causes no supply loss.** Whether the country has enough generation is a question of the whole system and its imports, not of this graph. The plant is listed; nothing follows from it.
 3. **Timing.** `cut_off`, `supply_lost` and `no_road_access` begin at the moment their cause begins. `out_of_service` begins `backup_hours` later. If the stated duration ends first, `out_of_service` is not reached, and the result says the backup would have lasted.
 4. **Unknown backup.** The chain stops at `supply_lost`, marked `backup: unknown`. It is not continued as if there were none.
@@ -151,7 +151,7 @@ This replaces the columns `entity_id, fails_at, via, confidence` of plan 12 step
 
 ## 7. Wording
 
-The words are part of the model. The interface, exports and the API's text fields use these patterns and no stronger ones. Slovenian is the owner's to correct.
+The words are part of the model. The interface, exports and the API's text fields use these patterns and no stronger ones. The owner read the Slovenian and found it correct.
 
 | Case | English | Slovenian |
 |---|---|---|
@@ -186,9 +186,9 @@ Before type 3 loses the label *experimental*:
 
 | Check | Against | Passes when |
 |---|---|---|
-| The assumed areas tile each company's territory | Geometry | No gaps, no overlaps; every critical asset lies in exactly one area |
-| The transmission graph is plausible | ELES line list (names already collected) | Every named ELES line has a matching `power_line` with both ends connected; no substation is `cut_off` in the unharmed graph |
-| Single-access places are real | Ten places picked at random, by hand on a map | At least nine have indeed one road in |
+| The assumed areas tile each company's territory | Geometry | No gaps, no overlaps; every critical asset lies in exactly one area. *2026-12-21: 96 areas, 20,273 km², as much as the municipalities; 859 assets, each with one supplier; 2.11 million residents, 77 % of them in the cores* |
+| The transmission graph is plausible | ELES line list (names already collected) | Every ELES line has a matching `power_line`, or the reason is known (*19 of 27 on 2026-12-21*); no substation is `cut_off` in the unharmed graph (*holds, 2026-12-21*) |
+| Single-access places are real | Ten places picked at random, by hand on a map | At least nine have indeed one road in. ***Not done yet**: on 2026-12-21 the public servers of OpenStreetMap did not answer* |
 | The assumed areas resemble reality | The first declared supply areas from any distribution company; failing that, published notices of planned cuts if they name substation and settlements (*to verify that such notices exist in usable form*) | Reported: the share of residents whose assumed supplier equals the real one, in the core and in the contested part separately. No pass mark is set before the first comparison; the figure is published with the model, and the factor of §4.1 revisited |
 | A past outage is reproduced | The ice storm of February 2014 around Postojna and Pivka (reported: on the order of 120,000 to 150,000 households without electricity at the peak, *figures from news reports, to replace with the official report*), with a domain expert | The expert's reading of what the model gets right and wrong is written into `docs/validation/` |
 
@@ -196,24 +196,25 @@ The synthetic test of plan 12 step 10 (ten nodes, expected rows computed by hand
 
 ## 10. Access
 
-- `relation` rows of type `supplies` and `depends_on`, `supply_area` entities and every cascade result are `internal` (plan 12 pitfalls, plan 17). `connects` between entities that are public in OpenStreetMap may be `public`.
+- `relation` rows of type `supplies` and `depends_on`, `supply_area` entities and every cascade result are `internal` (plan 12 pitfalls, plan 17). `connects` between entities of the public cadastre may be `public`.
 - Declared data from an operator take the class the operator sets, never below `internal`.
 - A list of what depends on what is more sensitive than its parts. Exports of cascade results are written to `audit_log`.
 
-## 11. For the owner to decide
+## 11. What the owner decided (2026-12-21)
 
-| # | Question | Proposal in this draft |
+| # | Question | Decision |
 |---|---|---|
-| Q1 | May assumed supply areas be shown at all, before any distribution company has given data? | Yes, to roles `analyst` and above, always with range, hatching and the sentence of §7. The alternative is to show type 3 only for the first answer (§5.3) |
-| Q2 | No probabilities (§5.2 rule 8) | Agreed as proposed, until there are data |
-| Q3 | No megawatts (§6) | Agreed as proposed |
-| Q4 | Default backup hours per asset type | None without a citation. If the owner knows the rules for hospitals and care homes, they are added with their source |
-| Q5 | Water without declared data is absent, not approximated | Agreed as proposed |
-| Q6 | Slovenian wording of §7 | To be read and corrected by the owner |
+| Q1 | May assumed supply areas be shown at all, before any distribution company has given data? | Yes, to roles `analyst` and above, always with range, hatching and the sentence of §7. **Agreed** |
+| Q2 | No probabilities (§5.2 rule 8) | **Agreed**: none as long as there are no data |
+| Q3 | No megawatts (§6) | **Agreed**: nothing is guessed |
+| Q4 | Default backup hours per asset type | None. Backup is `unknown` until the operator or a cited rule says otherwise |
+| Q5 | Water without declared data is absent, not approximated | **Agreed** |
+| Q6 | Slovenian wording of §7 | **Read and correct as written** |
 
-## 12. What plan 12 has to add
+## 12. What is built (D-091)
 
-- Entity type `supply_area` (polygon, not critical).
-- `relation.attrs` keys: `confidence`, `origin_date`, `resource`, `alt_group`, `backup_hours`, `backup_confidence`, `backup_basis`. No change of the schema.
-- The importer of §4.1 and its two parts per area; how the contested part is stored is the builder's choice.
-- `cascade` with the columns of §5.5.
+- `infra/supply.py`: territories, assumed supply areas (entities `supply_area`, table `supply_area` with the core and the range, table `supply_cell` with the residents by possible suppliers), `depends_on` from assets to substations.
+- `infra/road_access.py`: single accesses (entities `road_segment`, table `road_access`).
+- `infra/graph.py`: `cascade` with the columns of §5.5, `people` for §6, `both` for the two answers of §5.3.
+- `relation.attrs` keys: `confidence`, `origin_date`, `resource`, `contested`, `distance_km`; read but not yet written, as nobody has declared any: `alt_group`, `backup_hours`, `backup_confidence`, `backup_basis`.
+- Not built: an interface or an API route. Scenario type 3 (plan 14) brings them, with the words of §7.

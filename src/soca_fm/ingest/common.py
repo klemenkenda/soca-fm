@@ -366,7 +366,8 @@ def write_notice(source: str, file: str, sha256: str | None, rows: int | None, k
 EVENT_FILES = re.compile(
     r"^raw/(?:arso_potresi/files/events\.csv|seismic/files/events_\d{4}\.csv|lightning/files/flashes_\d{4}-\d{2}\.csv"
     r"|police_accidents/files/pn\d{4}\.zip|nap/files/\d{8}/(?:events_tisa|events|roadworks)_\d{8}T\d{6}\.gz"
-    r"|sos112/files/interventions_\d{4}\.json\.gz|sos112/files/live_events\.parquet)$")
+    r"|sos112/files/interventions_\d{4}\.json\.gz|sos112/files/live_events\.parquet"
+    r"|meteoalarm/files/\d{8}/warnings_\d{8}T\d{6}\.json\.gz)$")
 
 
 def note_events_file(source: str, path: Path | str, content: bytes | None = None) -> Path | None:

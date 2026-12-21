@@ -6,7 +6,102 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-21: Plan 14, scenarios: the framework and type 1 (code)
 
-- `src/soca_fm/scenarios/`, the job `scenarios`, `/api/v1/scenario-types`, `/scenarios`, `/scenario-runs` (D-087). No migration. To deploy: pull (the supervisor starts the new job by itself) and `jobs restart api`.
+- `src/soca_fm/scenarios/`, the job `scenarios`, `/api/v1/scenario-types`, `/scenarios`, `/scenario-runs` (D-095). No migration. To deploy: pull (the supervisor starts the new job by itself) and `jobs restart api`, build `web/` (the board of parts has a tile for it).
+
+## 2026-12-21: Plan 15, the overview moved under Operations (code)
+
+- `/` is Slovenia now for everybody; `/now` leads there. The board of parts is the first tab of Operations (`/ops`), for operators; the machines moved to `/ops/machines`. To deploy: pull, build `web/`. PR #143 was deployed at 15:36.
+
+## 2026-12-21 15:46-15:50: Plan 12, official warnings deployed on sentinel
+
+- Pulled c522196 (PR #144), `jobs restart loader`, `python -m soca_fm.events types` (3 new types), `jobs restart api`, `jobs restart registry` (licence and attribution of the new source). The scheduler started `meteoalarm` itself; the first poll at 15:48 brought the warnings since 17 December. For the first minutes the API gave the source without its attribution: it keeps its table of credits for a while.
+- `gis.arso.gov.si` still answers 503: no earthquake hazard map.
+
+## 2026-12-21: Plan 12, official warnings of ARSO (code)
+
+- Connector `meteoalarm` (job of the same name, every 10 minutes) and the kind `warnings` of events: wind, rain, snow, thunderstorms, avalanches, floods, the coast, heat, cold, fire (D-094). `GET /events` takes `ends_after`. No migration. To deploy: pull, `jobs restart loader`, `jobs restart api`; the scheduler starts the new job itself.
+- `raw/meteoalarm` is in the backup to atena.
+
+## 2026-12-21: Plan 15, the menu in a narrow window (code)
+
+- The menu opened below the page; now over it, right under the bar, always with its words. The icon of Alerts is centred again in the minimized menu. A warning from a forecast says "middle forecast at most", not "up to". To deploy: pull, build `web/`. The three counts (PR #142) were deployed at 15:35.
+
+## 2026-12-21: Plan 15, three counts beside Alerts in the menu (code)
+
+- Open, expected and the incidents of the last 24 hours, each with its own look; their sum when the menu is minimized. To deploy: pull, build `web/`.
+
+## 2026-12-21 15:12: Plan 13 and 15, warnings from forecasts deployed on sentinel
+
+- Pulled b273217 (PR #137), `python -m soca_fm.rules sync` (32 rules), `jobs restart rules`, `jobs restart api`, `web/` built. Two warnings opened at the first pass: the Kamin (from 23 December, 66 %) and Hasberg (from 24 December, 52 %) gauges above the first high-water level. No notification was made.
+
+## 2026-12-21 15:00-15:10: Plan 13, weather inputs and the new issue times deployed on sentinel
+
+- Main at 221093b was already pulled; `jobs restart forecast`, `jobs restart api`. The job `ecmwf_opendata` took its half-hour period and fetched today's 00 UTC run and the 12 UTC runs of the last days at 15:01. The worker issued the slot of 08:20 UTC at once, with `chronos2_nwp` for air.
+- Scores of a back-test of air for `chronos2_nwp` (2026-11-20 to 2026-12-19, 5,692 rows) kept in `forecast_score` as origin `backtest`.
+- Found in that first run: a live run read the weather only to the end of its horizon, so the last hours ahead, which lie between values a day apart, had none (11 % of the steps; the model held the last value). Fixed in code: the read reaches a day further.
+
+## 2026-12-21: Plan 16, roads and a clock on the situation board
+
+- Deployed on sentinel: `/board` and `/licences` (14:39, pull and web build); the API with the exposure endpoints came with the restart at 15:00, and `python -m soca_fm.api.dashboards sync` then made the dashboard `exposure` (class `internal`).
+- Code: `/board` shows motorways and main roads (`GET /map/roads`), a clock with seconds, and when the loader last loaded data; warnings and events of the last hour glow, and radiation above a warning level comes before all else, with a line over the map. The board's title is SOČA-DT. A click on an icon opens the new page `/situation`: the same things as a list and a map, each with its curve, what is nearby, the measuring places around and the people at risk. To deploy: pull, `npm run build` in `web`, `jobs restart api`.
+
+## 2026-12-21 15:05: Plan 15, forecasts in the charts and the visitor's view deployed on sentinel
+
+- Pulled 221093b (PR #132, and #135 of plan 13), `jobs restart api`, `jobs restart forecast`, `web/` built. Checked as a visitor: `/status` and `/catalogue` answer 401, the curves come, air has a run of `chronos2_nwp`.
+
+## 2026-12-21: Plan 13 and 15, warnings from forecasts, incidents on the alerts page (code)
+
+- Rule kind `forecast_exceedance`: thresholds that rivers and air are expected to pass (D-093). `GET /forecasts/warnings`; shown on the first page, Slovenia now, the forecasts, the alerts and the map. No migration, no notifications. To deploy: pull, `python -m soca_fm.rules sync`, `jobs restart rules`, `jobs restart api`, build `web/`.
+- The alerts page lists the incidents of the last 24 hours, the same as the board (`/board`).
+- `/licences` is linked from the overview and from Slovenia now.
+
+## 2026-12-21 14:48-14:55: Plan 12 part D, dependencies deployed on sentinel
+
+- Pulled 313df8d (PR #129, #134), `alembic upgrade head` (0021), `infra utilities --layers power --again` (38 new substations, 114 in all), `infra dependencies`, `infra landslides`, `infra wildfire`, `infra exposure`, `jobs restart api`.
+- 96 supply areas, 858 assets linked to a substation, 751 road stretches with 1,160 links. Without a login none of them can be seen.
+
+## 2026-12-21: Plan 13, issue times of the forecasts and ECMWF fetched as it comes (code)
+
+- `targets.yaml`: the live groups are issued at 02:20, 08:20, 14:20 and 20:20 UTC. `ecmwf_opendata`: every half hour, to today's runs, with the 12 UTC run of the last days (D-092). To deploy: pull (the supervisor reloads itself and takes the new period of `ecmwf_opendata`), `jobs restart forecast`, `jobs restart api`.
+
+## 2026-12-21: Plan 12 part D, dependencies between infrastructures (code)
+
+- `infra dependencies` and `infra cascade`: what could be affected when a substation, line, road or bridge is out of service (D-091). Migration 0021. To deploy: DEPLOYMENT.md §3.14.
+
+## 2026-12-21: Plan 16, the exposure dashboard and the situation board (code)
+
+- Dashboard `exposure`: what lies in flood, landslide and wildfire areas, by municipality, and for admins the single buildings (D-090).
+- New pages `/board` (a map of Slovenia over the whole screen for a situation room) and `/licences`.
+- New: `GET /exposure/buildings` (admins), `refreshed_at` in `GET /exposure`, `python -m soca_fm.api.dashboards sync`. No migration. To deploy: DEPLOYMENT.md §3.13.
+
+## 2026-12-21: Plan 12, the dependency model is reviewed; substations that were missing (code)
+
+- `docs/DEPENDENCY-MODEL.md` reviewed by the owner, all proposals agreed; the grid comes from GURS, not OpenStreetMap (D-089).
+- `infra utilities` left out the substations that four distribution companies register without a name (Murska Sobota, Ptuj, Celje, Velenje, Kranj, ...): 114 substations instead of 76. To deploy: DEPLOYMENT.md §3.14, `infra utilities --layers power --again`, then the hazard grades and `infra exposure`.
+
+## 2026-12-21: Plan 15, what a visitor sees (code)
+
+- Without a login: Slovenia now (first page), the map, forecasts, alerts, public dashboards. The board of parts and the catalogue need a login, in the menu and in the API (`GET /status`, `GET /catalogue`: 401). See the end of D-087.
+
+## 2026-12-21: Plan 15, the forecast in the chart of the data, small curves on the forecasts page (code)
+
+- Every chart of a series up to 31 days goes on with the newest forecast: dashed, with its 10-90 % band, and a line where it was issued. Also in the map's panel, the catalogue and on dashboards.
+- `/forecasts`: a small graph in each row, a week measured and up to a week forecast (`GET /forecasts/{group}/curves`, means of 3 hours). Rivers, air and sea are forecast 3 days ahead, electricity 7.
+- `/forecasts` counted every series of a group; now only those in the newest run.
+
+## 2026-12-21 14:10: Plan 15, the board of parts and the forecasts page deployed on sentinel
+
+- Pulled a272a32 (PR #127), `jobs restart api`, `web/` built. Checked as a visitor: all parts ok but the download of history (two archives make no progress).
+
+## 2026-12-21: Plan 13, weather forecasts as inputs of a forecast (code)
+
+- `forecast/weather.py`, `covariates` in `targets.yaml`, model `chronos2_nwp`, `backtest --oracle` (D-088). Air runs and shows `chronos2_nwp`; rivers are unchanged. To deploy: pull, `jobs restart forecast`, `jobs restart api`; DEPLOYMENT.md §3.15.
+
+## 2026-12-21: Plan 15, the board of parts as the first page, and the forecasts page (code)
+
+- `/` is a board: every part of the system, forecast group, live feed and source with a green, orange or red sign, details on click. The old overview is at `/now` (D-087).
+- New page `/forecasts`: for every river, air, sea and electricity series the value now, in 6 and 24 hours and the highest ahead.
+- New: `GET /status`, `GET /forecasts`, `GET /forecasts/{group}/series`. No migration.
 
 ## 2026-12-21 06:27-06:32: Plan 12, wildfire and outages on their plants deployed on sentinel
 

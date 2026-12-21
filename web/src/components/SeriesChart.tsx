@@ -1,9 +1,9 @@
 // A series over a chosen range: the curve, what it says in words, where it is from, and the same
 // values as a file.
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useSeriesData, useThresholds, type Series } from '../api/queries';
+import { useForecast, useSeriesData, useThresholds, type Series } from '../api/queries';
 import { API } from '../auth';
 import { formatInstant, formatNumber, formatUnit } from '../format';
 import { Attribution } from './Attribution';
@@ -42,6 +42,9 @@ export function sameValueOnce<T extends { value: number; level: string; label: s
   return [...by.values()].sort((a, b) => a.value - b.value);
 }
 
+/** A forecast of some days would be a speck on a chart of a year. */
+const FORECAST_DAYS = 31;
+
 /** `days`: the range is chosen outside (a dashboard's period), and the chart has no choice of its own. */
 export function SeriesChart({ series, label, days }: { series: Series; label: string; days?: number }) {
   const { t, i18n } = useTranslation();
@@ -56,6 +59,25 @@ export function SeriesChart({ series, label, days }: { series: Series; label: st
     label: `${x.label} ${formatNumber(x.value, lang, 3)}`,
   }));
   const unit = formatUnit(series.unit);
+  const shownDays = days ?? RANGES[range];
+  const near = shownDays > 0 && shownDays <= FORECAST_DAYS;
+  const model = useForecast(series.series_id, near).data;
+  const run = near ? model?.forecast : undefined;
+  const last_ts = series.last_ts;
+  const forecast = useMemo(
+    () =>
+      // a series that went silent long ago has a forecast that lies apart from its data
+      run && run.values.length > 0 && last_ts && Date.parse(run.issue_time) - Date.parse(last_ts) < 3 * 86400_000
+        ? {
+            issued: run.issue_time,
+            ts: run.values.map((v) => v.ts),
+            value: run.values.map((v) => v.p50 ?? null),
+            min: run.values.map((v) => v.p10 ?? null),
+            max: run.values.map((v) => v.p90 ?? null),
+          }
+        : undefined,
+    [run, last_ts],
+  );
 
   return (
     <div className={css.chart}>
@@ -92,8 +114,18 @@ export function SeriesChart({ series, label, days }: { series: Series; label: st
                   lang={lang}
                   label={label}
                   lines={lines}
+                  forecast={forecast}
                 />
               </Suspense>
+              {forecast && (
+                <p className={css.forecastKey}>
+                  <span aria-hidden="true" />
+                  {t('chart.forecast', {
+                    issued: formatInstant(forecast.issued, lang),
+                    to: formatInstant(forecast.ts.at(-1)!, lang, series.time_label),
+                  })}
+                </p>
+              )}
               {lines.length > 0 && (
                 <ul className={css.lines} aria-label={t('chart.thresholds')}>
                   {sameValueOnce(thresholds.data?.items ?? []).map((x) => (

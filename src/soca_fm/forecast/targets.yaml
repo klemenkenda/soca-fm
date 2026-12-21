@@ -13,7 +13,18 @@
 #   season       steps in the main cycle: what "seasonal naive" repeats
 #   shown        the one model whose forecast the API and the pages show for these series (default:
 #                the reference); chosen by its skill in the back-tests of D-057
-#   every/offset the schedule: issue times are offset past every whole `every`, UTC. Plan 13 names an
+#   covariates   weather forecasts the models may read as known future (weather.py): a `source` whose
+#                runs are in forecast_value, and `fields`, each a `variable` of the source and `how`
+#                it is put on the steps: level (read between its values), rate (a sum counted from
+#                the start of the run, as the amount per step), speed (of `variables` u and v).
+#                The source must be named under publication_lag
+#   every/offset the schedule: issue times are offset past every whole `every`, UTC. The live groups
+#                are issued at 02:20, 08:20, 14:20 and 20:20 UTC (D-092): ECMWF's 00 and 12 UTC runs
+#                are in its bucket at about 07:35 and 19:35 and in our store within half an hour, so
+#                two issue times a day read weather eight hours old and the other two fourteen; and
+#                09:20 Slovenian winter time (10:20 in summer) gives a fresh forecast for the day.
+#                ARSO's values come every half hour, so the minute matters little to them.
+#                Plan 13 names an
 #                hourly schedule for rivers and air; every six hours is what the store can carry
 #                until it is decided what is kept of each run (D-057: rivers alone would write
 #                5 million rows a day for each model)
@@ -46,6 +57,10 @@ publication_lag:
   eles: 7h             # hourly, the newest value was 1 to 7.5 hours old
   eles_slovenija: 3h   # 15 minutes, the newest value was 1 to 3.5 hours old
   traffic: 15min
+  # ECMWF open data: a run named 00 UTC is in the public bucket at 07:34 UTC and one named 12 UTC at
+  # 19:34 (measured 2026-12-20 and 21), and in our store within half an hour. Back-tests may read a
+  # run only this long after the time it is named by: the same as the live issue of 08:20.
+  ecmwf_opendata: 8h
 
 groups:
   power:
@@ -58,7 +73,7 @@ groups:
     max_stale: 24
     season: 168          # the same hour a week earlier: working days and weekends differ
     every: 6h
-    offset: 20min
+    offset: 140min       # 02:20, 08:20, 14:20, 20:20 UTC (see `every/offset` above)
     models: [persistence, seasonal_naive, chronos2]
     shown: chronos2      # 24 to 53 % less error than seasonal naive up to three days, 12 % beyond (D-082)
     select:
@@ -83,11 +98,18 @@ groups:
     max_stale: 6
     season: 24
     every: 6h
-    offset: 20min
+    offset: 140min       # 02:20, 08:20, 14:20, 20:20 UTC (see `every/offset` above)
     # chronos2 (D-082): level with persistence in a quiet month, far better over the summer of 2020,
     # when the rivers moved; its band is the better one in both
     models: [persistence, seasonal_naive, chronos2]
     shown: chronos2
+    # at the grid point nearest to the gauge, which is not the rain over its catchment. No model of
+    # the group reads them yet: chronos2_nwp gained nothing in a quiet month (D-088); for back-tests
+    covariates:
+      source: ecmwf_opendata
+      fields:
+        rain: {variable: tp, how: rate}
+        temperature: {variable: 2t, how: level}
     select:
       - source: arso_live
         quantity: [discharge, water_level]
@@ -105,13 +127,21 @@ groups:
     max_stale: 6
     season: 24
     every: 6h
-    offset: 20min
-    models: [persistence, seasonal_naive, chronos2]
-    shown: chronos2      # 13 to 43 % less error than seasonal naive at every lead time (D-082)
+    offset: 140min       # 02:20, 08:20, 14:20, 20:20 UTC (see `every/offset` above)
+    # chronos2_nwp: Chronos-2 given ECMWF's wind, temperature and rain. 26 to 46 % less error than
+    # seasonal naive, against 15 to 43 % without the weather; its band holds 76 to 78 % as it comes (D-088)
+    models: [persistence, seasonal_naive, chronos2, chronos2_nwp]
+    shown: chronos2_nwp
     # its band held 69 % at two and three days; the factors are from the issue times of
     # 2026-11-20 to 2026-12-05 and were judged on those of the fifteen days after (D-082)
     calibration:
       chronos2: {1: 1.04, 7: 1.14, 25: 1.23, 49: 1.19}
+    covariates:
+      source: ecmwf_opendata
+      fields:
+        wind: {variables: [10u, 10v], how: speed}
+        temperature: {variable: 2t, how: level}
+        rain: {variable: tp, how: rate}
     select:
       - source: arso_live
         quantity: [pm10, pm2_5, no2, o3]
@@ -129,7 +159,7 @@ groups:
     max_stale: 6
     season: 24           # a day; the tide's own cycle of 12.4 h does not fit an hourly grid
     every: 6h
-    offset: 20min
+    offset: 140min       # 02:20, 08:20, 14:20, 20:20 UTC (see `every/offset` above)
     models: [persistence, seasonal_naive, chronos2]
     shown: chronos2      # 12 to 53 % less error than seasonal naive (D-082)
     select:

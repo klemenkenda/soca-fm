@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from .common import Model
+from .common import Credit, Model, StatusPart
 
 
 class ForecastStep(Model):
@@ -53,3 +53,59 @@ class SeriesForecast(Model):
     reference: str = Field(description="The model every skill is counted against.")
     forecast: ForecastRun | None = Field(description="The newest run; null when there is none yet.")
     evaluation: list[ForecastEvaluation]
+
+
+class ForecastSkill(Model):
+    lead_bucket: int = Field(description="First hour of the range of lead times.")
+    skill: float = Field(description="0.4: the error was 40 % smaller than the reference model's.")
+    n_series: int
+
+
+class ForecastGroup(StatusPart):
+    title: str
+    n_series: int = Field(description="Series of the group the caller may see.")
+    model: str = Field(description="The model shown.")
+    models: list[str]
+    reference: str
+    horizon_s: float = Field(description="How far ahead it reaches.")
+    skill: list[ForecastSkill]
+
+
+class ForecastGroups(Model):
+    items: list[ForecastGroup]
+
+
+class ForecastSeriesItem(Model):
+    series_id: int
+    place: str | None = None
+    quantity: str | None = None
+    unit: str | None = None
+    measured: float | None = None
+    measured_at: dt.datetime | None = None
+    in_6h: float | None = None
+    in_24h: float | None = None
+    highest: float | None = Field(None, description="The highest value of the median curve.")
+    highest_at: dt.datetime | None = None
+
+
+class ForecastSeriesList(Model):
+    group: str
+    model: str
+    issue_time: dt.datetime | None = None
+    items: list[ForecastSeriesItem]
+    attribution: list[Credit] = []
+
+
+class ForecastCurve(Model):
+    series_id: int
+    past: list[float | None]
+    p10: list[float | None]
+    p50: list[float | None]
+    p90: list[float | None]
+
+
+class ForecastCurves(Model):
+    group: str
+    start: dt.datetime | None = Field(None, description="The beginning of the first value of every list.")
+    step_s: int
+    items: list[ForecastCurve]

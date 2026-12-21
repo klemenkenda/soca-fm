@@ -36,6 +36,7 @@ const SUMMARY = {
   cells: [{ type: 'intervention_fire', lon: 14.5, lat: 46.05, n: 3 }],
 };
 const OVERVIEW = {
+  'GET /api/v1/forecasts/warnings': { body: { items: [], next: null, attribution: [] } },
   'GET /api/v1/map/base': { body: { country: null, municipalities: [], rivers: [] } },
   'GET /api/v1/quantities': { body: { items: [{ code: 'air_temperature', name: 'Air temperature', unit: 'Cel' }] } },
   'GET /api/v1/latest': {
@@ -119,7 +120,7 @@ const OPS: Page = { path: 'ops', label: 'nav.toggle', least: 'operator', element
 
 test('nobody sees the public page, with unit and time beside every number', async () => {
   stubApi({ ...PUBLIC, 'GET /api/v1/auth/me': { body: ANONYMOUS } });
-  await renderApp('/');
+  await renderApp('/now');
   const lag = (await screen.findByText('Loader lag')).parentElement!;
   expect(within(lag).getByText('12')).toBeInTheDocument();
   expect(within(lag).getByText('s')).toBeInTheDocument();
@@ -136,8 +137,8 @@ test('nobody sees the public page, with unit and time beside every number', asyn
 
 test('the overview maps the stations measured lately, counts the last day and lists what happened', async () => {
   stubApi({ ...PUBLIC, 'GET /api/v1/auth/me': { body: ANONYMOUS } });
-  await renderApp('/');
-  expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
+  await renderApp('/now');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Slovenia now' })).toBeInTheDocument();
   // two stations are fresh, the old gauge is left out
   expect(await screen.findByText('2 stations, measured in the last day')).toBeInTheDocument();
   expect(
@@ -158,12 +159,12 @@ test('the overview maps the stations measured lately, counts the last day and li
 
 test('switching the language changes labels, number format and the language of the page and of requests', async () => {
   const calls = stubApi({ ...PUBLIC, 'GET /api/v1/auth/me': { body: ANONYMOUS } });
-  await renderApp('/');
+  await renderApp('/now');
   await screen.findByText('12,340');
   await userEvent.click(screen.getByRole('button', { name: 'Language and theme' })); // the language is in a menu
   await userEvent.click(screen.getByRole('button', { name: 'Slovensko' }));
   expect(await screen.findByText('12.340')).toBeInTheDocument();
-  expect(screen.getByRole('heading', { level: 1, name: 'Pregled' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: 'Slovenija zdaj' })).toBeInTheDocument();
   expect(document.documentElement.lang).toBe('sl');
   expect(calls.at(-1)!.headers.get('Accept-Language')).toBe('sl');
 });
@@ -211,7 +212,7 @@ test('a failure offers to try again; a refusal says so', async () => {
       ? new Response(JSON.stringify({ title: 'Service Unavailable', status: 503 }), { status: 503 })
       : answer(request),
   );
-  await renderApp('/');
+  await renderApp('/now');
   expect(await screen.findByText('The database does not answer.', {}, { timeout: 8000 })).toBeInTheDocument();
   await screen.findAllByRole('button', { name: 'Try again' }, { timeout: 8000 });
   fail = false;
@@ -245,9 +246,9 @@ test('the menu can be minimized to its icons and keeps the choice', async () => 
   await renderApp('/');
   await userEvent.click(await screen.findByRole('button', { name: 'Minimize the menu' }));
   // the names stay for screen readers and in the hover
-  expect(within(screen.getByRole('navigation')).getByRole('link', { name: 'Overview' })).toHaveAttribute(
+  expect(within(screen.getByRole('navigation')).getByRole('link', { name: 'Slovenia now' })).toHaveAttribute(
     'title',
-    'Overview',
+    'Slovenia now',
   );
   expect(localStorage.getItem('soca-nav')).toBe('mini');
   await userEvent.click(screen.getByRole('button', { name: 'Expand the menu' }));

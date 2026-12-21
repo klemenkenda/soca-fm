@@ -6,14 +6,17 @@
   "nav": {
     "label": "Main menu",
     "toggle": "Menu",
-    "situation": "Overview",
+    "situation": "Slovenia now",
     "catalogue": "Catalogue",
     "ops": "Operations",
     "map": "Map",
     "minimize": "Minimize the menu",
     "expand": "Expand the menu",
     "alerts": "Alerts",
-    "dashboards": "Dashboards"
+    "dashboards": "Dashboards",
+    "forecasts": "Forecasts",
+    "board": "Situation board",
+    "live": "Situation in detail"
   },
   "header": {
     "language": "Language",
@@ -202,12 +205,13 @@
       "warning": "Warning",
       "alarm": "Alarm"
     },
-    "basis": "source"
+    "basis": "source",
+    "forecast": "Forecast issued {{issued}}, to {{to}}; the band holds the value 8 times out of 10."
   },
   "forecast": {
     "title": "Forecast",
     "run": "{{model}}, issued {{issued}}, reaching to {{to}}.",
-    "band": "The line is the forecast; the band is where the value is expected to fall 8 times out of 10.",
+    "band": "Its curve is in the chart above.",
     "none": "No current forecast of the model {{model}} is stored for this series.",
     "origin": {
       "backtest": "How good it was on history",
@@ -345,7 +349,8 @@
       "superseded": "replaced by a newer file"
     },
     "tabs": {
-      "overview": "Machines",
+      "status": "Overview",
+      "machines": "Machines",
       "live": "Live services",
       "processes": "Processes",
       "jobs": "Jobs and logs",
@@ -459,7 +464,7 @@
     "other": "Other"
   },
   "overview": {
-    "title": "Overview",
+    "title": "Slovenia now",
     "map": "Now on the map",
     "layers": "Map layer",
     "eventsLayer": "Events",
@@ -695,7 +700,8 @@
     "above": "{{value}}, more than {{limit}} is not possible",
     "below": "{{value}}, less than {{limit}} is not possible",
     "spike": "a jump of {{value}} and back",
-    "neighbour": "{{value}}, the stations near it {{median}}"
+    "neighbour": "{{value}}, the stations near it {{median}}",
+    "expected": "above {{threshold}} from {{from}}, probability {{probability}}%, middle forecast at most {{peak}}"
   },
   "alertKey": {
     "title": "What the icons mean",
@@ -732,7 +738,11 @@
       "table": "Newest events",
       "bar": "Events counted",
       "heat_calendar": "A year by days",
-      "text": "Text"
+      "text": "Text",
+      "exposure_map": "Exposure: map",
+      "exposure_summary": "Exposure: numbers",
+      "exposure_ranking": "Most exposed municipalities",
+      "exposure_buildings": "Single buildings"
     },
     "counts": {
       "open_alarms": "Open alarms",
@@ -804,5 +814,379 @@
     "conflict": "Somebody saved this dashboard in the meantime, or the name is taken. Your changes are still here.",
     "refused": "You may not save this dashboard. One for everybody is an admin's; for the others your account has to see that kind of data.",
     "failed": "The dashboard could not be saved."
+  },
+  "status": {
+    "group": {
+      "now": "Slovenia now",
+      "feeds": "Live data",
+      "sources": "Data sources",
+      "forecasts": "Forecasts",
+      "store": "Loading and storage",
+      "compute": "Rules and processing",
+      "serve": "Site and machines"
+    },
+    "allWell": "Everything works",
+    "attention_one": "{{count}} part needs attention",
+    "attention_other": "{{count}} parts need attention",
+    "silent": "The system does not answer",
+    "asOf": "State at {{time}}",
+    "close": "Close",
+    "state": {
+      "ok": "Works",
+      "warning": "Needs attention",
+      "critical": "Does not work",
+      "off": "Not expected to run",
+      "unknown": "Not known"
+    },
+    "reason": {
+      "late": "Late: no successful run for too long",
+      "stale": "No new data for too long",
+      "crash": "Keeps crashing",
+      "import": "Cannot be loaded",
+      "silent": "Gives no sign of life",
+      "database": "The database does not answer",
+      "loader_lag": "Falls behind the new files",
+      "web": "The web site does not answer",
+      "peer": "The second machine is silent",
+      "disk": "The disk is almost full",
+      "clock": "The clock is wrong",
+      "download": "Makes no progress",
+      "failed": "The last run failed",
+      "paused": "Paused by an operator"
+    },
+    "nature": {
+      "water": "Rivers and sea",
+      "air": "Air quality",
+      "radiation": "Radiation",
+      "temperature": "Temperature",
+      "other": "Other warnings"
+    },
+    "family": {
+      "water": "Water",
+      "weather": "Weather",
+      "air": "Air and environment",
+      "energy": "Energy",
+      "mobility": "Traffic and safety",
+      "earth": "Earth and satellites",
+      "society": "Society",
+      "other": "Other"
+    },
+    "component": {
+      "loader": "Loading and writing to the database",
+      "averages": "Averaging",
+      "database": "Database",
+      "registry": "Register of series and stations",
+      "events": "Counting events",
+      "scenarios": "What-if scenarios",
+      "rules": "Rules",
+      "forecast": "Computing forecasts",
+      "downloads": "Download of history",
+      "site": "Web site",
+      "lake": "Files for research",
+      "backup": "Backup",
+      "server": "Server",
+      "other": "Other services",
+      "files": "Check of files",
+      "compression": "Compression",
+      "messages": "Messages",
+      "api": "API",
+      "scheduler": "Scheduler of jobs",
+      "peer": "Second machine"
+    },
+    "about": {
+      "loader": "Reads every new file and writes its values to the database.",
+      "averages": "Keeps hourly and daily averages ready, so that long charts open at once.",
+      "database": "Holds all measurements, events and forecasts.",
+      "registry": "Keeps the list of series, stations and sources in line with what is collected.",
+      "events": "Counts events per day and municipality, as series.",
+      "scenarios": "Computes the scenarios somebody asked for: what lies inside a flood zone or a drawn area.",
+      "rules": "Compare every new value with thresholds and with what is usual, and open or close alerts.",
+      "forecast": "Computes the forecasts and compares older ones with what was then measured.",
+      "downloads": "Fetches the archives of past years, piece by piece.",
+      "site": "The pages you are looking at.",
+      "lake": "Writes the data as sorted files for research.",
+      "backup": "Copies the data once a day and fills gaps from the copy.",
+      "server": "The machine everything runs on.",
+      "other": "Services without a place of their own yet.",
+      "files": "Compares once a day the files on disk with what was loaded, so that nothing is left out.",
+      "compression": "Packs old values, so that the database stays small and fast.",
+      "messages": "Send alerts to those who subscribed to them.",
+      "api": "The interface that gives the data to this site and to other programs.",
+      "scheduler": "Starts every job at its time and watches that it ends well.",
+      "peer": "Collects the most important data in parallel, in case the first machine stops."
+    },
+    "part": {
+      "loader": "Loading new files",
+      "loader_reconcile": "Daily check of the files",
+      "lag": "Keeps up with new files",
+      "obs_1h": "Hourly averages",
+      "obs_1d": "Daily averages",
+      "averages": "Averages",
+      "answers": "Answers",
+      "compression": "Compression of old values",
+      "registry": "Update of the register",
+      "event_counts": "Daily counts",
+      "scenarios": "Computing scenarios",
+      "rules": "Checking the thresholds",
+      "notify": "Sending messages",
+      "forecast": "Computing forecasts",
+      "dashboard": "Web site",
+      "api": "API",
+      "web": "Answers visitors",
+      "lake": "Writing the files",
+      "backup": "Daily backup",
+      "pull_backup": "Filling gaps from the copy",
+      "peer_status": "Watching the second machine",
+      "peer": "The second machine answers",
+      "supervisor": "Scheduler of jobs",
+      "disk": "Free disk space",
+      "clock": "Clock"
+    },
+    "collection": "Collection",
+    "since": "since {{time}}",
+    "last": "Last done {{ago}}",
+    "every": "Planned every {{period}}",
+    "onlyNow": "The provider shows only current data: what is missed is lost.",
+    "feedsHidden_one": "{{count}} more feed is shown to those who may see its data.",
+    "feedsHidden_other": "{{count}} more feeds are shown to those who may see their data.",
+    "sourcesBad_one": "{{count}} of {{all}} needs attention",
+    "sourcesBad_other": "{{count}} of {{all}} need attention",
+    "aboutSources": "Green sources bring new data now. Grey ones are archives: nothing new is expected.",
+    "live": "Live",
+    "archive": "Archive",
+    "values": "{{n}} values",
+    "openPage": "Open the full page",
+    "openSource": "Open the source",
+    "openAlerts": "All warnings",
+    "count": {
+      "downloads_one": "{{count}} is running now.",
+      "downloads_other": "{{count}} are running now.",
+      "rules_one": "{{count}} rule is switched on.",
+      "rules_other": "{{count}} rules are switched on."
+    },
+    "alerts": {
+      "data": "Alerts on sensors",
+      "system": "Alerts on sources"
+    },
+    "aboutAlerts": {
+      "data": "Sensors that went silent, stand still or measure something impossible.",
+      "system": "Sources and jobs that do not bring what they should."
+    },
+    "openForecasts": "See the forecasts"
+  },
+  "forecasts": {
+    "title": "Forecasts",
+    "lead": "What the models expect in the next hours and days. Open a place to see the whole curve with its band.",
+    "groups": "Groups of forecasts",
+    "about": "About these forecasts",
+    "series": "Places",
+    "group": {
+      "rivers": "Rivers",
+      "air": "Air quality",
+      "sea": "Sea",
+      "power": "Electricity",
+      "weather": "Weather"
+    },
+    "newest": "The newest is of {{time}}.",
+    "noRun": "No forecast has been made yet.",
+    "skill": "On history the error was this much smaller than that of a simple reference (the same hour one cycle earlier):",
+    "search": "Find a place",
+    "place": "Place",
+    "quantity": "Quantity",
+    "allQuantities": "All quantities",
+    "now": "Now",
+    "in6": "In 6 hours",
+    "in24": "In 24 hours",
+    "highest": "Highest",
+    "showAll": "Show all {{n}}",
+    "run_one": "{{n}} series, {{horizon}} ahead, computed anew every {{every}}.",
+    "run_other": "{{n}} series, {{horizon}} ahead, computed anew every {{every}}.",
+    "curve": "Week back, week ahead",
+    "curveOf": "{{place}}, {{quantity}}: a week measured and the forecast"
+  },
+  "expected": {
+    "title": "Expected warnings",
+    "short": "Expected",
+    "none": "The forecasts expect no threshold to be passed.",
+    "count_one": "{{count}} warning expected",
+    "count_other": "{{count}} warnings expected",
+    "more_one": "and {{count}} more",
+    "more_other": "and {{count}} more"
+  },
+  "exposure": {
+    "hazard": "Hazard",
+    "hazards": {
+      "flood": "Floods",
+      "landslide": "Landslides",
+      "wildfire": "Wildfire"
+    },
+    "degree": "Degree",
+    "degrees": {
+      "flood": {
+        "Q10": "10-year flood",
+        "Q100": "100-year flood",
+        "Q500": "500-year flood"
+      },
+      "landslide": {
+        "very_high": "Very large",
+        "high": "Large or more",
+        "medium": "Medium or more"
+      },
+      "wildfire": {
+        "very_high": "Very high",
+        "high": "High or more",
+        "medium": "Medium or more",
+        "low": "Low or more"
+      }
+    },
+    "measure": "Show",
+    "measures": {
+      "people": "Residents (estimate)",
+      "people_share": "Share of residents",
+      "buildings": "Buildings",
+      "buildings_share": "Share of buildings"
+    },
+    "mapLabel": "Map of municipalities: {{hazard}}",
+    "wholeCountry": "Whole country",
+    "country": "Slovenia",
+    "municipality": "Municipality",
+    "unmapped": "not mapped",
+    "unmappedLong": "The map of this hazard does not cover this municipality. That does not mean it is safe.",
+    "partly": "Only {{share}} % of the buildings are on the hazard's map",
+    "partlyKey": "mapped in part",
+    "of": "of {{total}}",
+    "byUse": "Buildings by use",
+    "critical": "Critical facilities",
+    "counted": "Counted {{time}}",
+    "adminsOnly": "Single buildings are shown to admins only.",
+    "chooseMunicipality": "Choose a municipality on the map or in the list to see its buildings.",
+    "useOf": "Use",
+    "allUses": "all",
+    "shown": "Shown {{n}} of {{total}}, the most endangered and largest first",
+    "area": "Area (m²)",
+    "floors": "Floors",
+    "dwellings": "Dwellings",
+    "built": "Built",
+    "cadastre": "Building {{id}} in the real estate cadastre",
+    "use": {
+      "residential": "Homes",
+      "agriculture": "Farm buildings",
+      "garage": "Garages",
+      "other": "Other",
+      "industry": "Industry",
+      "commerce": "Shops and offices",
+      "culture": "Culture and sport",
+      "accommodation": "Accommodation",
+      "public": "Public administration",
+      "education": "Schools and kindergartens",
+      "utilities": "Utilities",
+      "emergency": "Emergency services",
+      "health": "Health and care",
+      "unknown": "Use not known"
+    },
+    "facility": {
+      "border_crossing": "Border crossing",
+      "power_plant": "Power plant",
+      "substation": "Substation",
+      "power_line": "Power line",
+      "gas_point": "Gas network point",
+      "dam": "Dam",
+      "gas_pipeline": "Gas pipeline",
+      "fuel_depot": "Fuel depot",
+      "bridge": "Bridge",
+      "tunnel": "Tunnel",
+      "airport": "Airport",
+      "port": "Port",
+      "hospital": "Hospital",
+      "health_centre": "Health centre",
+      "care_home": "Care home",
+      "fire_station": "Fire station",
+      "police_station": "Police station",
+      "civil_protection_unit": "Civil protection unit",
+      "water_source": "Water source",
+      "water_treatment": "Water treatment plant",
+      "wastewater_plant": "Wastewater treatment plant",
+      "telecom_site": "Telecommunications site"
+    }
+  },
+  "board": {
+    "title": "SOČA-DT",
+    "licences": "Data and licences",
+    "incomplete": "Some of the data could not be loaded: the map is not complete.",
+    "loggedOut": "Nobody is logged in: 112 interventions and road events are not on the map.",
+    "quake": "earthquake {{m}}",
+    "kind": {
+      "fire": "fire",
+      "nature": "natural disaster",
+      "crash": "traffic accident",
+      "hazmat": "hazardous substance",
+      "rescue": "rescue",
+      "closure": "road closed",
+      "nuclear": "nuclear or other event"
+    },
+    "risk": {
+      "flood": "flood risk: {{n}} people",
+      "landslide": "landslide risk: {{n}} people",
+      "wildfire": "wildfire risk: {{n}} people"
+    },
+    "loaded": "Data last refreshed: {{time}}",
+    "marks": "Warnings, events and risks",
+    "radiationAlarm": "RADIATION ALARM",
+    "radiationWarning": "RADIATION WARNING",
+    "more": "and {{n}} more"
+  },
+  "licences": {
+    "title": "Data and licences",
+    "lead": "Whose the data on this site are, and on what terms they may be used.",
+    "source": "Source",
+    "credit": "Credit",
+    "licence": "Licence",
+    "none": "not stated",
+    "terms": "terms"
+  },
+  "incidents": {
+    "title": "Incidents of the last 24 hours",
+    "none": "No incidents in the last 24 hours.",
+    "loggedOut": "Interventions and road events are shown after login.",
+    "all": "Show all {{n}}",
+    "count_one": "{{count}} incident in 24 hours",
+    "count_other": "{{count}} incidents in 24 hours"
+  },
+  "live": {
+    "title": "Situation in detail",
+    "lead": "The warnings, events and risks of the situation board, with the data behind them. Events are of the last 24 hours.",
+    "loggedOut": "You are not logged in, so 112 interventions and road events are missing.",
+    "list": "What is going on",
+    "show": "Show",
+    "shown": {
+      "all": "All",
+      "alerts": "Warnings",
+      "events": "Events",
+      "risks": "Risks"
+    },
+    "noEvents": "No events in the last 24 hours.",
+    "map": "Map of warnings and events",
+    "choose": "Choose something in the list or on the map to see its data.",
+    "gone": "This is no longer going on, or you may not see it.",
+    "past": "Past warnings",
+    "new": "new",
+    "over": "ended",
+    "ongoing": "not reported as ended",
+    "began": "Began",
+    "state": "State",
+    "road": "Road",
+    "kind": "Kind",
+    "magnitude": "Magnitude",
+    "placeUnknown": "The exact place is not known; the map shows the middle of the municipality.",
+    "station": "Measuring place",
+    "allAlerts": "All warnings",
+    "riskNote": "A standing risk, not something happening now.",
+    "exposure": "Open the exposure dashboard",
+    "around": "Within {{km}} km",
+    "nothingNear": "No other warnings or events nearby.",
+    "stations": "Nearest measuring places",
+    "noStations": "No measuring place with recent data nearby.",
+    "atRisk": "In danger areas in the municipality of {{name}}",
+    "km": "{{n}} km"
   }
 }

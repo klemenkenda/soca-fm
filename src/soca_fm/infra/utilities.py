@@ -7,7 +7,9 @@ pole and manhole; only these become entities:
 
 type               what of the cadastre
 substation         "razdelilna transformatorska postaja" of 110 kV or more: its name says so, or a
-                   line of 110 kV or more passes within ``NEAR_LINE`` of it
+                   line of 110 kV or more passes within ``NEAR_LINE`` of it. Of the points only those with
+                   such a name or run by a distribution company: the others are poles and manholes.
+                   ``attrs.register.operators`` names the companies that run it
 power_line         overhead lines of 110, 220 and 400 kV and cables of 110 kV. Sections of the same
                    name and voltage are one line; sections without a name are joined where they touch.
                    Underground "400 kV" and "220 kV" cables are left out: there are none in the
@@ -82,6 +84,10 @@ RULES = {
     "wastewater_plant": Rule(150, "Čistilna naprava", re.compile(r"\w*ČN\b|istilna naprava", re.I)),
     "airport": Rule(1500, "Letališče", re.compile(r"letali", re.I)),
 }
+# who runs the grid, by registration number: the five distribution companies and the transmission operator
+DISTRIBUTION = {"5227992": "Elektro Ljubljana", "5231698": "Elektro Maribor", "5223067": "Elektro Celje",
+                "5229839": "Elektro Primorska", "5175348": "Elektro Gorenjska"}  # fmt: skip
+OPERATORS = DISTRIBUTION | {"5427223": "ELES"}
 BORDER = "Mejna merilno regulatorska postaja"
 GAS_STATIONS = {BORDER: "border", "Kompresorska postaja": "compressor",
                 "Merilno regulatorska postaja": "metering-regulation"}  # fmt: skip
@@ -112,6 +118,7 @@ class Thing:
     wkb: bytes
     voltage: int | None = None
     group: str | None = None  # lines: sections with the same key are one line
+    operators: list[str] = dataclasses.field(default_factory=list)
 
 
 def clean(name: str | None) -> str | None:
@@ -207,15 +214,22 @@ class Archive:
 
 def _power(a: Archive) -> Iterator[Thing]:
     area = "Območje objekta elektro energetske infrastrukture"
+    runs = {part: a.managers(part) for part in ("poligoni", "tocke")}
+
+    def who(part: str, eid: str) -> list[str]:
+        return sorted(OPERATORS[m] for m in runs[part].get(eid, ()) if m in OPERATORS)
+
     for eid, kind, a1, _a2, name, g in a.objects("poligoni", [RTP, area]):
         if kind == RTP or a1 == RTP_AREA:
-            yield Thing("substation", eid, clean(name), "RTP", g)
+            yield Thing("substation", eid, clean(name), "RTP", g, operators=who("poligoni", eid))
         elif a1 == HYDRO_AREA:
             yield Thing("power_plant", eid, clean(name), "hydro", g)
     for eid, _kind, _a1, _a2, name, g in a.objects("tocke", [RTP]):
         text = clean(name)
-        if text and RULES["substation"].name.search(text):  # the other points are its manholes and poles
-            yield Thing("substation", eid, text, "RTP", g)
+        # Elektro Celje, Gorenjska, Maribor and Primorska give a station as one point without a name of its
+        # own ("Razdelilna trans.postaja", "0"); the other points are manholes and poles of a station
+        if (text and RULES["substation"].name.search(text)) or runs["tocke"].get(eid, set()) & DISTRIBUTION.keys():
+            yield Thing("substation", eid, text, "RTP", g, operators=who("tocke", eid))
     for eid, kind, _a1, a2, name, g in a.objects("linije", OVERHEAD | CABLE):
         kv = VOLTAGES.get(a2)
         if (
@@ -266,7 +280,7 @@ TYPES = {"power": ("substation", "power_line", "power_plant"), "gas": ("gas_poin
 LINES = ("power_line", "gas_pipeline")
 
 _STAGE = """
-CREATE TEMP TABLE _obj (type text, eid text, name text, kind text, voltage integer, grp text, wkb bytea, geom geometry);
+CREATE TEMP TABLE _obj (type text, eid text, name text, kind text, voltage integer, grp text, operators text[], wkb bytea, geom geometry);
 CREATE TEMP TABLE _new (n serial, type text, name text, geom geometry, attrs jsonb, codes text[], entity_id bigint)
 """
 _GEOM = f"UPDATE _obj SET geom = ST_Force2D(ST_GeomFromWKB(wkb, {SRID})); CREATE INDEX ON _obj USING gist (geom); ANALYZE _obj"
@@ -278,7 +292,8 @@ SELECT DISTINCT o.eid FROM _obj o
 """
 _CLUSTERS = """
 SELECT array_agg(eid ORDER BY eid), array_agg(name ORDER BY ST_Area(geom) DESC, eid), array_agg(DISTINCT kind),
-       ST_AsEWKB(ST_PointOnSurface((array_agg(geom ORDER BY ST_Area(geom) DESC, eid))[1])), sum(ST_Area(geom))
+       ST_AsEWKB(ST_PointOnSurface((array_agg(geom ORDER BY ST_Area(geom) DESC, eid))[1])), sum(ST_Area(geom)),
+       (SELECT array_agg(DISTINCT w ORDER BY w) FROM _obj m, unnest(m.operators) w WHERE m.type = %(type)s AND m.eid = ANY(array_agg(o.eid)))
   FROM (SELECT *, ST_ClusterDBSCAN(geom, %(near)s, 1) OVER () AS c FROM _obj WHERE type = %(type)s) o
  GROUP BY c ORDER BY min(eid)
 """
@@ -363,10 +378,14 @@ def installation_name(names: list[str | None], rule: Rule) -> str | None:
 def _install(conn: Conn, etype: str) -> list[tuple[Any, ...]]:
     rule = RULES[etype]
     out = []
-    for eids, names, kinds, point, area in conn.execute(_CLUSTERS, {"near": rule.near, "type": etype}).fetchall():
+    for eids, names, kinds, point, area, operators in conn.execute(
+        _CLUSTERS, {"near": rule.near, "type": etype}
+    ).fetchall():
         name = installation_name(names, rule)
         kind = next((k for k in GAS_STATIONS.values() if k in kinds), kinds[0])
         attrs = {"source": SOURCE, "kind": kind, "objects": len(eids), "area_m2": round(area)}
+        if operators:
+            attrs["operators"] = operators
         if name is None:
             attrs["unnamed"] = True
         out.append((etype, name or rule.fallback, point, Jsonb(attrs), eids))
@@ -397,8 +416,8 @@ def load(conn: Conn, path: Path, layer: str, again: bool = False) -> dict[str, A
     with tempfile.TemporaryDirectory() as tmp:
         archive = Archive(path, tmp)
         try:
-            n = db.copy_rows(conn, "_obj", ["type", "eid", "name", "kind", "voltage", "grp", "wkb"],
-                             ((t.type, t.eid, t.name, t.kind, t.voltage, t.group, t.wkb) for t in READERS[layer](archive)))  # fmt: skip
+            n = db.copy_rows(conn, "_obj", ["type", "eid", "name", "kind", "voltage", "grp", "operators", "wkb"],
+                             ((t.type, t.eid, t.name, t.kind, t.voltage, t.group, t.operators, t.wkb) for t in READERS[layer](archive)))  # fmt: skip
         finally:
             archive.zip.close()
     if not n:

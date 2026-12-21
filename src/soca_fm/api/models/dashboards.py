@@ -99,6 +99,32 @@ class HeatCalendarWidget(Widget):
     series: int = Field(ge=1)
 
 
+class ExposureMapWidget(Widget):
+    """Municipalities coloured by what lies in the hazard the reader chose; for admins the single buildings of one."""
+
+    type: Literal["exposure_map"]
+
+
+class ExposureSummaryWidget(Widget):
+    """Buildings, estimated residents and critical facilities in the hazard, in the country or the chosen municipality."""
+
+    type: Literal["exposure_summary"]
+
+
+class ExposureRankingWidget(Widget):
+    """The municipalities with the most in the hazard, by the measure the reader chose."""
+
+    type: Literal["exposure_ranking"]
+    top: int = Field(15, ge=1, le=50)
+
+
+class ExposureBuildingsWidget(Widget):
+    """The single buildings of the chosen municipality in the hazard; the API gives them to admins only."""
+
+    type: Literal["exposure_buildings"]
+    top: int = Field(50, ge=1, le=200)
+
+
 class TextWidget(Widget):
     """Words: paragraphs, headings, lists, bold and links in Markdown; never HTML."""
 
@@ -116,6 +142,10 @@ AnyWidget = Annotated[
     | TableWidget
     | BarWidget
     | HeatCalendarWidget
+    | ExposureMapWidget
+    | ExposureSummaryWidget
+    | ExposureRankingWidget
+    | ExposureBuildingsWidget
     | TextWidget,
     Field(discriminator="type"),
 ]
@@ -137,6 +167,9 @@ class DashboardFilters(Model):
     period: Period = "7d"
     quantity: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,63}$")] | None = Field(
         None, description="With one, the dashboard has a choice of quantity, for the widgets that say `$quantity`."
+    )
+    hazard: Literal["flood", "landslide", "wildfire"] | None = Field(
+        None, description="With one, the dashboard has a choice of hazard, for the widgets `exposure_…`."
     )
 
 
@@ -160,6 +193,8 @@ class DashboardSpec(Model):
             getattr(w, "quantity", "") == "$quantity" for w in self.widgets.values()
         ):
             raise ValueError("a widget asks for $quantity, and the dashboard has no such filter")
+        if self.filters.hazard is None and any(w.type.startswith("exposure_") for w in self.widgets.values()):
+            raise ValueError("a widget shows a hazard, and the dashboard has no such filter")
         return self
 
 

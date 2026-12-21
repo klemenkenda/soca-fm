@@ -15,3 +15,5 @@
 .lines li[data-level='alarm'] .lineKey { border-top-color: var(--rose); }
 .evaluation { margin-top: 26px; display: grid; gap: 8px; min-width: 0; overflow-x: auto; }
 .evaluation h3 { margin: 0; font-size: 14.5px; font-weight: 650; }
+.forecastKey { display: flex; align-items: center; gap: 9px; margin: 0; color: var(--muted); font-size: 12.5px; max-width: 90ch; }
+.forecastKey span { flex: none; width: 26px; height: 12px; background: repeating-linear-gradient(90deg, var(--cyan) 0 5px, transparent 5px 9px) center / 100% 2px no-repeat, var(--band); }

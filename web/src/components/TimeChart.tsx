@@ -22,6 +22,16 @@ export interface TimeChartProps {
   label: string;
   /** Horizontal lines: warning in orange, alarm in red, info grey and dashed. */
   lines?: { value: number; level: string; label: string }[];
+  /** Drawn on from the data: dashed, with its band, and a line where it was issued. */
+  forecast?: Forecast;
+}
+
+export interface Forecast {
+  issued: string;
+  ts: string[];
+  value: (number | null)[];
+  min: (number | null)[];
+  max: (number | null)[];
 }
 
 const LINE_INK: Record<string, string> = { info: '--muted', warning: '--cat-2', alarm: '--rose' };
@@ -31,7 +41,7 @@ const REACH = 1.5;
 const ZONE = 'Europe/Ljubljana';
 
 export default function TimeChart(props: TimeChartProps) {
-  const { ts, value, min, max, unit, localDay, periodS, lang, label, lines } = props;
+  const { ts, value, min, max, unit, localDay, periodS, lang, label, lines, forecast } = props;
   const host = useRef<HTMLDivElement>(null);
   const [theme] = useTheme();
 
@@ -64,8 +74,34 @@ export default function TimeChart(props: TimeChartProps) {
       const faint = { stroke: 'transparent', points: { show: false }, spanGaps: false };
       series.push({ ...faint, label: 'min' }, { ...faint, label: 'max' });
     }
+    let columns = [gapped.ts, ...gapped.columns] as uPlot.AlignedData;
+    const bands: uPlot.Band[] = band ? [{ series: [3, 2], fill: ink('--band') }] : [];
+    if (forecast) {
+      const at = series.length;
+      const faint = { stroke: 'transparent', points: { show: false }, spanGaps: false };
+      series.push(
+        {
+          label: 'forecast',
+          stroke: ink('--cyan'),
+          width: 1.8,
+          dash: [5, 4],
+          spanGaps: false,
+          points: { show: false },
+        },
+        { ...faint, label: 'forecast min' },
+        { ...faint, label: 'forecast max' },
+      );
+      bands.push({ series: [at + 2, at + 1], fill: ink('--band') });
+      // the two have their own times; `join` leaves holes that are no gaps
+      columns = uPlot.join([
+        columns,
+        [forecast.ts.map((t) => Date.parse(t) / 1000), forecast.value, forecast.min, forecast.max] as uPlot.AlignedData,
+      ]);
+    }
     // the y scale reaches to the thresholds near the data, so a coming warning is in sight
-    const known = [...value, ...(min ?? []), ...(max ?? [])].filter((v): v is number => v != null);
+    const known = [...value, ...(min ?? []), ...(max ?? []), ...(forecast?.min ?? []), ...(forecast?.max ?? [])].filter(
+      (v): v is number => v != null,
+    );
     const lo = Math.min(...known);
     const hi = Math.max(...known);
     const span = Math.max(hi - lo, Math.abs(hi) * 0.1, 1e-9);
@@ -97,6 +133,16 @@ export default function TimeChart(props: TimeChartProps) {
         ctx.fillStyle = colour;
         ctx.fillText(l.label, u.bbox.left + u.bbox.width - 4 * ratio, y - 4 * ratio);
       }
+      if (forecast) {
+        const x = Math.round(u.valToPos(Date.parse(forecast.issued) / 1000, 'x', true)) + 0.5;
+        ctx.strokeStyle = ink('--muted');
+        ctx.lineWidth = ratio;
+        ctx.setLineDash([2 * ratio, 3 * ratio]);
+        ctx.beginPath();
+        ctx.moveTo(x, u.bbox.top);
+        ctx.lineTo(x, u.bbox.top + u.bbox.height);
+        ctx.stroke();
+      }
       ctx.restore();
     };
     const plot = new uPlot(
@@ -121,9 +167,9 @@ export default function TimeChart(props: TimeChartProps) {
           },
         ],
         series,
-        bands: band ? [{ series: [3, 2], fill: ink('--band') }] : undefined,
+        bands,
       },
-      [gapped.ts, ...gapped.columns] as uPlot.AlignedData,
+      columns,
       el,
     );
     const watch = new ResizeObserver(() => plot.setSize({ width: el.clientWidth, height: 260 }));
@@ -132,7 +178,7 @@ export default function TimeChart(props: TimeChartProps) {
       watch.disconnect();
       plot.destroy();
     };
-  }, [ts, value, min, max, unit, localDay, periodS, lang, label, lines, theme]);
+  }, [ts, value, min, max, unit, localDay, periodS, lang, label, lines, forecast, theme]);
 
   return <div ref={host} role="img" aria-label={label} />;
 }

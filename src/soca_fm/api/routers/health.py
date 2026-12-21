@@ -6,17 +6,19 @@ import logging
 
 import psycopg
 import psycopg_pool
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from starlette.responses import Response
 
 from soca_fm.jobs import report
 from soca_fm.store import db as store_db
 from soca_fm.store.queries import system
 
-from .. import cache, models
+from .. import cache, models, status
+from ..deps import Database, Viewer
 
 log = logging.getLogger(__name__)
 router = APIRouter(tags=["health"])
+TTL_STATUS = 15
 
 
 @router.get("/health", response_model=models.Health, summary="The process answers")
@@ -55,4 +57,18 @@ def ready() -> Response:
         200 if body["database"] else 503,
         media_type=cache.JSON,
         headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.get("/status", response_model=models.Status, summary="How every part of the system is")
+def system_status(request: Request, db: Database, access: Viewer) -> Response:
+    """Every part of the system, every live feed and every source the caller may see, each `ok`,
+    `warning`, `critical`, `off` (not expected to run) or `unknown`. `detail`, the scheduler's own
+    words, is filled for operators only. For everybody who is logged in. A database that does not answer is told here, not with 503."""
+    return cache.respond(
+        request,
+        access,
+        ttl=TTL_STATUS,
+        build=lambda: (status.build(lambda: db.conn, access), set()),
+        extra=(access.has_scope("ops"),),
     )

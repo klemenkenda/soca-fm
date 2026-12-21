@@ -11,7 +11,7 @@ import pytest
 pytest.importorskip("yaml")
 
 from soca_fm import models  # noqa: E402
-from soca_fm.forecast import backtest, dataset, retain, run, score, targets, worker  # noqa: E402
+from soca_fm.forecast import backtest, dataset, retain, run, score, targets, weather, worker  # noqa: E402
 from soca_fm.models.base import Context, SeriesInfo  # noqa: E402
 
 H = pd.Timedelta("1h")
@@ -242,8 +242,11 @@ def test_chronos_is_given_each_series_up_to_its_newest_value_and_asked_that_much
 
     class Pipe:
         def predict_quantiles(self, inputs, prediction_length, quantile_levels, batch_size):
-            self.lengths = [len(x) for x in inputs]
-            self.asked = prediction_length
+            if isinstance(inputs[0], dict):
+                self.tasks.append((prediction_length, inputs))
+            else:
+                self.lengths = [len(x) for x in inputs]
+                self.asked = prediction_length
             steps = np.arange(1, prediction_length + 1, dtype=float)
             # a step's value is how far it is from the series' newest value; the quantiles come crossed
             crossed = np.array(quantile_levels)[::-1]
@@ -257,6 +260,7 @@ def test_chronos_is_given_each_series_up_to_its_newest_value_and_asked_that_much
     )
     monkeypatch.setitem(sys.modules, "torch", torch)
     pipe = Pipe()
+    pipe.tasks = []
     monkeypatch.setattr(chronos2, "_pipeline", lambda weights, device: pipe)
     full = np.arange(100, dtype=float)
     late, short = full.copy(), np.full(100, np.nan)
@@ -270,6 +274,238 @@ def test_chronos_is_given_each_series_up_to_its_newest_value_and_asked_that_much
     assert (np.diff(fc.values[:2], axis=2) > 0).all()  # put in order
     assert np.isnan(fc.values[2]).all()
     assert model.stats["device"] == "cpu" and model.stats["series"] == 2
+
+    # with weather: series whose newest value is equally old are asked together, the fields cut where the target ends
+    ctx = context([full, late, full, short])
+    steps = np.arange(106, dtype=float)
+    ctx.past_covariates = {"rain": np.tile(steps[:100], (4, 1))}
+    ctx.future_covariates = {"rain": np.tile(steps[100:], (4, 1))}
+    ctx.future_covariates["rain"][2] = np.nan  # no weather ahead for this one: forecast as before
+    ctx.past_covariates["rain"][0, 10:20] = np.nan  # a hole in the past is read over
+    with_weather = models.load("chronos2_nwp")
+    assert with_weather.name == "chronos2_nwp" and models.load("chronos2").name == "chronos2"
+    fc = with_weather.predict(ctx, 6, Q)
+    assert [(ahead, len(tasks)) for ahead, tasks in pipe.tasks] == [(6, 1), (10, 1)] and pipe.lengths == [100]
+    whole, cut = pipe.tasks[0][1][0], pipe.tasks[1][1][0]
+    np.testing.assert_allclose(whole["past_covariates"]["rain"], steps[:100])
+    np.testing.assert_allclose(whole["future_covariates"]["rain"], steps[100:])
+    assert len(cut["target"]) == 96 and len(cut["past_covariates"]["rain"]) == 96
+    np.testing.assert_allclose(cut["future_covariates"]["rain"], steps[96:])  # the four steps not yet measured too
+    np.testing.assert_allclose(fc.values[1, :, 1], np.arange(5, 11) + 0.5)
+    assert np.isfinite(fc.values[:3]).all() and np.isnan(fc.values[3]).all()
+    assert with_weather.stats["with_covariates"] == 2 and with_weather.stats["covariates"] == ["rain"]
+    with pytest.raises(ValueError, match="has none"):
+        with_weather.predict(context([full]), 6, Q)
+
+
+# ------------------------------------------------------------------ weather inputs
+COV = targets.Covariates(
+    "nwp",
+    (
+        targets.Field("rain", ("tp",), "rate"),
+        targets.Field("temperature", ("2t",), "level"),
+        targets.Field("wind", ("10u", "10v"), "speed"),
+    ),
+)
+PLACES = ((46.0, 14.5), (46.5, 15.5))
+
+
+def nwp_series(variables=("tp", "2t", "10u", "10v"), places=PLACES):
+    keys = [(f"nwp:{lat:.2f}_{lon:.2f}:{v}", v) for lat, lon in places for v in variables]
+    frame = pd.DataFrame({"series_id": range(100, 100 + len(keys)), "key": [k for k, _ in keys],
+                          "variable": [v for _, v in keys], "lat": np.nan, "lon": np.nan})  # fmt: skip
+    return weather.located(frame)
+
+
+def nwp_run(series, issue, hours, value):
+    """One run: ``value(variable, place, lead in hours)`` at the lead times ``hours``."""
+    issue = dataset.utc(issue)
+    out = []
+    for s in series.itertuples():
+        place = PLACES.index((s.lat, s.lon))
+        out.append(pd.DataFrame({"series_id": s.series_id, "valid_ts": [issue + h * H for h in hours],
+                                 "value": [float(value(s.variable, place, h)) for h in hours], "issue_time": issue}))  # fmt: skip
+    return pd.concat(out, ignore_index=True)
+
+
+def test_a_run_is_put_on_the_steps_by_what_each_field_is():
+    series = nwp_series()
+    total = {0: 0.0, 6: 6.0, 12: 6.0, 24: 30.0}  # a sum counted from the start of the run
+    value = {"tp": lambda p, h: total[h], "2t": lambda p, h: h + 100 * p, "10u": lambda p, h: 3, "10v": lambda p, h: 4}
+    rows_ = nwp_run(series, T0, [0, 6, 12, 24], lambda v, p, h: value[v](p, h))
+    fields = weather.expand(rows_, series, COV, H)
+    first = fields[fields["point"] == "46.000_14.500"].assign(h=lambda f: (f["e"] - T0) / H)
+    rain = first[first["field"] == "rain"].set_index("h")["value"]
+    assert list(rain.index) == list(range(1, 25))  # nothing fell "by" the start of the run: no step ends there
+    assert (rain.loc[1:6] == 1).all() and (rain.loc[7:12] == 0).all() and (rain.loc[13:24] == 2).all()
+    assert rain.sum() == 30  # what the run says fell, no more and no less
+    temperature = first[first["field"] == "temperature"].set_index("h")["value"]
+    np.testing.assert_allclose(temperature.loc[[0, 3, 18, 24]], [0, 3, 18, 24])  # along a straight line
+    assert (first[first["field"] == "wind"]["value"] == 5).all()
+    other = fields[(fields["point"] == "46.500_15.500") & (fields["field"] == "temperature")]
+    assert other["value"].min() == 100
+
+
+def daily_runs(series, days=6):
+    """Runs named at midnight of each day, ten days long; every value is the day of its run (and 100 at the second point)."""
+    start = pd.Timestamp("2026-12-01", tz="UTC")
+    hours = list(range(0, 241, 6))
+    return pd.concat(
+        [
+            nwp_run(series, start + d * pd.Timedelta("1D"), hours, lambda v, p, h, d=d: d + 1 + 100 * p)
+            for d in range(days)
+        ],
+        ignore_index=True,
+    )
+
+
+def weather_group(**kw):
+    cov = targets.Covariates("nwp", (targets.Field("temperature", ("2t",), "level"),))
+    return group(covariates=cov, horizon=48, context=96, **kw)
+
+
+def placed(series_id, lat, lon):
+    return SeriesInfo(series_id, f"s{series_id}", "src", lat=lat, lon=lon)
+
+
+def test_weather_is_the_run_that_was_out_at_the_issue_time_at_the_nearest_point(monkeypatch):
+    nwp = nwp_series(("2t",))
+    g = weather_group()
+    w = weather.from_rows(g.covariates, H, nwp, daily_runs(nwp))
+    obs = pd.concat([instants(1, n=24 * 80), instants(2, n=24 * 80), instants(3, n=24 * 80)])
+    series = [placed(1, 46.05, 14.4), placed(2, 46.4, 15.6), SeriesInfo(3, "nowhere", "src")]
+    lags = Lag(nwp="9h")
+
+    def ctx(issue, **kw):
+        return dataset.build_context(g, series, issue, reader=dataset.frame_reader(obs), lags=lags, weather=w, **kw)
+
+    early, late = ctx("2026-12-03 06:20"), ctx("2026-12-03 09:20")
+    # at 06:20 the run of that midnight was not out yet (nine hours): the future is the run of the day before
+    assert set(early.future_covariates["temperature"][0]) == {2.0}
+    assert set(late.future_covariates["temperature"][0]) == {3.0}
+    assert set(late.future_covariates["temperature"][1]) == {103.0}  # the other gauge, the other grid point
+    assert np.isnan(late.future_covariates["temperature"][2]).all()  # a series without a place has no weather
+    assert late.past_covariates["temperature"].shape == (3, 96) and late.future_covariates["temperature"].shape == (
+        3,
+        48,
+    )
+    # the past is each day's own run, never a later one: the step of 1 December 12:00 is from the run of 1 December
+    at = list(late.index).index(pd.Timestamp("2026-12-01 12:00", tz="UTC"))
+    assert late.past_covariates["temperature"][0, at] == 1.0
+    used = late.inputs["covariates"]
+    assert (used["label"], used["newest_run"], late.inputs["covariate_runs"]) == (
+        "as_issued", "2026-12-03T00:00:00+00:00", ["2026-12-03T00:00:00+00:00"])  # fmt: skip
+    assert used["without_point"] == 1 and used["farthest_point_km"] < 20
+    # a live run reads what the store holds
+    live = dataset.build_context(g, series, "2026-12-03 06:20", reader=dataset.frame_reader(obs), lags=None, weather=w)
+    assert set(live.future_covariates["temperature"][0]) == {3.0}
+
+    # the oracle reads the runs that came after and says so
+    oracle = ctx("2026-12-03 09:20", oracle=True)
+    assert oracle.inputs["covariates"]["label"] == "oracle" and oracle.inputs["covariates"]["cutoff"] is None
+    assert set(oracle.future_covariates["temperature"][0]) == {3.0, 4.0, 5.0}
+    run.check(oracle.inputs, oracle.issue_time)  # labelled: allowed, though never stored
+    p = run.Prediction(models.load("persistence"), None, oracle.inputs, 0.0)
+    with pytest.raises(weather.Leak, match="never issued"):
+        run.store(None, g, series, oracle.issue_time, p)
+
+    # a deliberate leak: later runs read, and the context not labelled an oracle
+    def too_new(fields, cutoff):
+        return fields.sort_values("issue_time", kind="stable").drop_duplicates(["field", "point", "e"], keep="last")
+
+    monkeypatch.setattr(weather, "newest", too_new)
+    with pytest.raises(weather.Leak):
+        ctx("2026-12-03 09:20")
+    # ... and one made by some other builder, that only reports what it read
+    forged = {**late.inputs, "covariate_runs": ["2026-12-04T00:00:00+00:00"]}
+    with pytest.raises(weather.Leak):
+        run.check(forged, late.issue_time)
+
+
+class Weatherman:
+    """A stand-in for a model that reads weather: the target as a straight line of one field, fitted on the context."""
+
+    name, version, kind = "weatherman", "1", "test"
+    covariates = True
+
+    def predict(self, ctx, horizon, quantiles):
+        out = np.full((len(ctx.series), horizon, len(quantiles)), np.nan)
+        for i in range(len(ctx.series)):
+            x, y, ahead = ctx.past_covariates["temperature"][i], ctx.y[i], ctx.future_covariates["temperature"][i]
+            ok = np.isfinite(x) & np.isfinite(y)
+            b, a = np.polyfit(x[ok], y[ok], 1)
+            spread = np.quantile(y[ok] - (a + b * x[ok]), quantiles)
+            out[i] = (a + b * ahead[:horizon])[:, None] + spread[None, :]
+        return models.QuantileForecast(
+            [s.series_id for s in ctx.series], ctx.future_index[:horizon], list(quantiles), out
+        )
+
+
+def weather_backtest(monkeypatch, *, oracle, label=None):
+    """Twelve days of a target that follows the weather, and daily runs that know it less well the further ahead."""
+    rng = np.random.default_rng(7)
+    start = pd.Timestamp("2026-12-01", tz="UTC")
+    hours = pd.date_range(start, periods=24 * 30, freq=H)
+    truth = pd.Series(np.cumsum(rng.normal(0, 1, len(hours))), index=hours)
+    nwp = nwp_series(("2t",), places=PLACES[:1])
+    leads = list(range(0, 241, 6))
+    runs_ = []
+    for d in range(26):
+        issue = start + d * pd.Timedelta("1D")
+        error = np.cumsum(rng.normal(0, 1.5, len(leads)))  # zero at the start of the run, wandering off after
+        known = truth.reindex([issue + h * H for h in leads]).to_numpy() + error - error[0]
+        runs_.append(pd.DataFrame({"series_id": int(nwp["series_id"][0]), "valid_ts": [issue + h * H for h in leads],
+                                   "value": known, "issue_time": issue}).dropna())  # fmt: skip
+    g = weather_group(models=("seasonal_naive", "weatherman"), min_context=48)
+    w = weather.from_rows(g.covariates, H, nwp, pd.concat(runs_, ignore_index=True))
+    y = 10 + 3 * truth + rng.normal(0, 0.2, len(truth))
+    obs = rows(1, hours, y.to_numpy())
+    series = [placed(1, 46.0, 14.5)]
+    t = dataclasses.replace(targets.load(), lags={"default": pd.Timedelta("1h"), "nwp": pd.Timedelta("9h")})
+    real = models.load
+    monkeypatch.setattr(models, "load", lambda name: Weatherman() if name == "weatherman" else real(name))
+    seen = score.truth(dataset.frame_reader(obs), series, H, hours[0], hours[-1])
+    scored = []
+    for at in pd.date_range("2026-12-08 00:20", "2026-12-20 00:20", freq="12h", tz="UTC"):
+        predictions = run.predict(
+            g, series, at, reader=dataset.frame_reader(obs), lags=t, targets=t, weather=w, oracle=oracle
+        )
+        issued = pd.concat([run.long_frame(p.model.name, at, p.forecast) for p in predictions], ignore_index=True)
+        scored.append(score.cells(issued, seen, H))
+    table = score.aggregate(pd.concat(scored, ignore_index=True), "seasonal_naive")
+    summary = {"covariates": {"label": label or ("oracle" if oracle else "as_issued")}}
+    return backtest.Result("g", summary, pd.DataFrame(), table, score.skill(table))
+
+
+def test_a_deliberate_leak_shows_in_the_skill_and_must_be_labelled_an_oracle(monkeypatch):
+    honest = weather_backtest(monkeypatch, oracle=False)
+    oracle = weather_backtest(monkeypatch, oracle=True)
+    table = backtest.against_oracle(honest, oracle, ["weatherman"]).set_index("lead_bucket")
+    # knowing the weather that came is worth a lot, and more the further ahead
+    assert (table.loc[[7, 25], "ratio"] > 1.08).all() and table.loc[25, "ratio"] > table.loc[7, "ratio"]
+    assert not table["suspect"].any()
+    # the same leak passed off as a forecast: as good as the oracle, which no forecast is
+    passed_off = weather_backtest(monkeypatch, oracle=True, label="as_issued")
+    caught = backtest.against_oracle(passed_off, oracle, ["weatherman"]).set_index("lead_bucket")
+    assert caught.loc[[7, 25], "suspect"].all()
+    with pytest.raises(ValueError, match="must be the oracle"):
+        backtest.against_oracle(honest, honest, ["weatherman"])
+    with pytest.raises(weather.Leak, match="not kept"):
+        backtest.keep_scores(None, oracle)
+
+
+def test_covariates_of_the_targets_file_name_their_source_and_its_lag():
+    t = targets.load()
+    rivers = t.group("rivers").covariates
+    assert rivers.source == "ecmwf_opendata" and t.lag("ecmwf_opendata") >= pd.Timedelta("8h")
+    assert {f.name: f.how for f in t.group("air").covariates.fields}["wind"] == "speed"
+    doc = {"quantiles": [0.1, 0.5, 0.9], "reference": "seasonal_naive", "groups": {"g": {
+        "step": "1h", "horizon": 6, "context": 96, "min_context": 48, "max_stale": 3, "season": 24, "every": "6h",
+        "models": ["seasonal_naive"], "select": [{"source": "src"}],
+        "covariates": {"source": "nwp", "fields": {"rain": {"variable": "tp", "how": "rate"}}}}}}  # fmt: skip
+    with pytest.raises(ValueError, match="publication_lag must name 'nwp'"):
+        targets.parse(doc)
+    assert targets.parse({**doc, "publication_lag": {"nwp": "9h"}}).group("g").covariates.fields[0].how == "rate"
 
 
 def test_a_band_is_widened_by_the_factor_a_backtest_gives_and_then_holds_what_it_says():
@@ -332,9 +568,11 @@ def test_every_model_of_the_targets_file_exists_and_the_file_is_sound():
         assert g.slot(pd.Timestamp("2026-12-20 21:35", tz="UTC")) <= pd.Timestamp("2026-12-20 21:35", tz="UTC")
         for sel in g.select:
             assert "open_meteo" not in sel["source"]  # non-commercial data: not in a production forecast (D-009)
+    # 02:20, 08:20, 14:20, 20:20 UTC: soon after ECMWF's runs are in the store (D-092)
     assert t.group("power").slot(pd.Timestamp("2026-12-20 21:35", tz="UTC")) == pd.Timestamp(
-        "2026-12-20 18:20", tz="UTC"
+        "2026-12-20 20:20", tz="UTC"
     )
+    assert t.group("air").slot(pd.Timestamp("2026-12-20 08:19", tz="UTC")) == pd.Timestamp("2026-12-20 02:20", tz="UTC")
     with pytest.raises(ValueError, match="no such target group"):
         t.group("weather")
 
@@ -761,3 +999,66 @@ def test_covariates_are_the_run_that_was_published_not_a_later_one(db):
     assert set(late["value"]) == {20.0} and late["valid_ts"].min() > pd.Timestamp("2026-12-02 07:20", tz="UTC")
     assert (late["issue_time"] + seven <= pd.Timestamp("2026-12-02 07:20", tz="UTC")).all()  # never a run from after
     assert dataset.as_issued([sid], "2026-11-30", hi, available_after=seven, conn=db).empty
+
+
+def test_weather_from_the_store_goes_into_runs_as_issued_and_into_backtests_with_its_label(db, monkeypatch):
+    seed(db)
+    db.execute("INSERT INTO source (name, title, domain) VALUES ('nwp', 'NWP', 'nwp')")
+    ids = [
+        db.execute(
+            "INSERT INTO series (key, source_id, variable, statistic, time_label, access_class, kind) "
+            "SELECT %s, source_id, '2t', 'instant', 'instant', 'public', 'forecast' FROM source WHERE name = 'nwp' RETURNING series_id",
+            [f"nwp:{lat:.2f}_{lon:.2f}:2t"],
+        ).fetchone()[0]
+        for lat, lon in PLACES
+    ]
+    model = db.execute(
+        "INSERT INTO model (name, version, kind) VALUES ('nwp:test', 'provider', 'nwp') RETURNING model_id"
+    ).fetchone()[0]
+    values = []
+    for day in range(1, 12):
+        issue = dt.datetime(2026, 12, day, tzinfo=dt.UTC)
+        run_id = db.execute("INSERT INTO forecast_run (model_id, issue_time) VALUES (%s, %s) RETURNING run_id",
+                            [model, issue]).fetchone()[0]  # fmt: skip
+        # every 6 hours for three days, then once a day, as the provider's runs are
+        values += [
+            (run_id, sid, issue + dt.timedelta(hours=h), -1, float(day))
+            for sid in ids
+            for h in [*range(0, 73, 6), 96, 120, 144]
+        ]
+    from soca_fm.store import db as store_db
+
+    store_db.copy_rows(db, "forecast_value", ["run_id", "series_id", "valid_ts", "q", "value"], values)
+    db.commit()
+    cov = targets.Covariates("nwp", (targets.Field("temperature", ("2t",), "level"),))
+    # 80 hours ahead: past the run's six-hourly part, where a step lies between values a day apart
+    g = db_group(covariates=cov, models=("persistence", "seasonal_naive", "weatherman"), horizon=80)
+    real = models.load
+    monkeypatch.setattr(models, "load", lambda name: Weatherman() if name == "weatherman" else real(name))
+    t = dataclasses.replace(all_targets(g), lags={"default": pd.Timedelta("1h"), "nwp": pd.Timedelta("9h")})
+    found = weather.series_of(cov, db)
+    assert sorted(found["point"]) == ["46.000_14.500", "46.500_15.500"] and set(found["series_id"]) == set(ids)
+
+    # live: stored with what was read; the runs named after the issue time are not there to be read
+    report = run.issue(g, t, "2026-12-10 12:20", now="2026-12-10 12:25", conn=db)
+    used = db.execute(
+        "SELECT inputs->'groups'->'rivers'->'covariates' FROM forecast_run WHERE run_id = %s",
+        [report["models"]["persistence"]["run_id"]],
+    ).fetchone()[0]
+    assert (used["label"], used["newest_run"], used["source"]) == ("as_issued", "2026-12-10T00:00:00+00:00", "nwp")
+    assert used["missing_ahead"] == {"temperature": 0.0} and used["farthest_point_km"] < 10
+
+    honest = backtest.run_backtest(g, t, "2026-12-05", "2026-12-08", every="12h", conn=db)
+    oracle = backtest.run_backtest(g, t, "2026-12-05", "2026-12-08", every="12h", conn=db, oracle=True)
+    assert honest.summary["covariates"] == {
+        "source": "nwp", "label": "as_issued", "fields": ["temperature"], "publication_lag": "0 days 09:00:00"}  # fmt: skip
+    assert oracle.summary["covariates"]["label"] == "oracle"
+    assert "**Oracle:**" in backtest.markdown(oracle) and "Oracle" not in backtest.markdown(honest)
+    with pytest.raises(weather.Leak):
+        backtest.keep_scores(db, oracle)
+    assert backtest.keep_scores(db, honest) == len(honest.scores)
+    # models that read no weather are not given any: nothing is fetched for them
+    plain = backtest.run_backtest(g, t, "2026-12-05", "2026-12-06", every="12h", conn=db, models=["seasonal_naive"])
+    assert plain.summary["covariates"] is None
+    with pytest.raises(ValueError, match="nothing to be an oracle of"):
+        backtest.run_backtest(db_group(), t, "2026-12-05", "2026-12-08", every="12h", conn=db, oracle=True)

@@ -344,13 +344,14 @@ Accidents, interventions, earthquakes, lightning, road events and grid outages a
 | To | Run |
 |---|---|
 | Write the event types into the database | `python -m soca_fm.events types` (the first import does it too) |
-| Read the history of one kind | `python -m soca_fm.events backfill --kind accidents` (`earthquakes`, `interventions`, `lightning`, `outages`, `road`, or `all`) |
+| Read the history of one kind | `python -m soca_fm.events backfill --kind accidents` (`earthquakes`, `interventions`, `lightning`, `outages`, `road`, `warnings`, or `all`) |
 | Read every file of a kind again after a change of its importer | `python -m soca_fm.events backfill --kind road --again` |
 | See what is in | `python -m soca_fm.events status` |
 | Link old events to their municipality and road (D-073; done on sentinel on 2026-12-21, 04:13-04:22) | `python -m soca_fm.events link` (all sources, about 10 minutes; `--source nap` for one). New events are linked as the loader writes them, so `jobs restart loader` first |
 
 - New files come through the loader: a connector that saves a raw file of events leaves a notice in `data\outbox`, like for a table. A poller writes such notices only after it was restarted with this code; until then the nightly `loader_reconcile` finds the files, for the kinds a backfill has already reached.
 - `alembic upgrade head` before the loader gets this code. Without `0010` an event file fails, its notice moves to `outbox\failed` and the scheduler shows an error; after the migration `python -m soca_fm.events backfill --kind …` reads it.
+- Official warnings (D-094): the job `meteoalarm` asks MeteoAlarm every 10 minutes and keeps a file only when a message came or went, so a quiet day without new files is normal. The job is late after an hour without a good run. While it does not run, warnings that were withdrawn still show until their end.
 - 112 interventions, NAP road events, ARSO's earthquake list and ENTSO-E outages are `restricted`: a caller sees them only with a grant on the source (§3.10).
 - Reading a file again changes nothing, so every command here may be repeated. `--again` of a polled feed (`road`) reads all its polls in their order, which takes as long as the first time.
 
@@ -388,6 +389,8 @@ The application under `web/` is the site: the job `dashboard` serves its built f
 | Serve a new build | nothing: files are read at each request |
 | Take a change of `src/soca_fm/dashboard/` into use | `python -m soca_fm.jobs restart dashboard` |
 
+- **Dashboards kept in files** (`web/dashboards/*.json`, D-090): `python -m soca_fm.api.dashboards sync` after a pull that changed one, after `jobs restart api`. It leaves a dashboard that somebody saved in the editor; `--force` overwrites it. No migration.
+- **A screen in a situation room:** open `/board` and log in; it renews itself. A session ends after 7 days at the latest; a red line at the top then says that somebody has to log in.
 - Node 24 is installed on sentinel. `web/dist` is not in git; without a build the site answers 503 "the web application is not built". **Build before the restart** that first brings this code.
 - A file of `web/dist` is sent as it is; every other address that is not listed in §3.5 gets the application's page, which reads the address itself.
 - Logging in starts in the application, goes to the provider and returns to the page the visitor came from.
@@ -498,13 +501,19 @@ Outlines and official codes of municipalities, administrative units and settleme
 - To deploy: pull, `python -m soca_fm.ingest zgs --layers fire_risk` (90 MB), `python -m soca_fm.infra wildfire` (2 minutes), `python -m soca_fm.infra eic`, `python -m soca_fm.events backfill --kind outages --again` (names), `python -m soca_fm.events link --source entsoe`, `python -m soca_fm.infra exposure`, `python -m soca_fm.jobs restart api`.
 - After an import of buildings or critical entities: `infra landslides`, `infra wildfire`, then `infra exposure`. A new unit or line in Slovenia: a row in `src/soca_fm/events/eic.csv`.
 
+**Dependencies** (D-091; deployed on sentinel on 2026-12-21, 14:48): assumed supply areas of the substations, places with a single road in, and the cascade over them (docs/DEPENDENCY-MODEL.md). Everything is of class `internal`. Comes with the substations of D-089.
+
+- To deploy: pull, `alembic upgrade head` (0021), `python -m soca_fm.infra utilities --layers power --again` (114 substations), `python -m soca_fm.infra dependencies` (3 minutes), then `infra landslides`, `infra wildfire`, `infra exposure` (new critical entities), `python -m soca_fm.jobs restart api`.
+- After an import of roads, utilities, buildings or health: `infra dependencies` again. It rebuilds the links; the areas and roads keep their entities.
+- To ask: `python -m soca_fm.infra cascade ID [ID ...] --hours 24` prints both answers, without and with the assumed links.
+
 **Vector tiles** (D-071; deployed on sentinel on 2026-12-21, 02:36): `GET /api/v1/tiles/{layer}/{z}/{x}/{y}.mvt` with the layers `roads`, `rivers`, `entities`, `floods` and `events`.
 
 - To deploy: pull, `python -m soca_fm.jobs restart api`. No migration.
 - `python -m soca_fm.infra check` measures the tiles of zoom 7 (acceptance check 7); it takes a few seconds.
 ### 3.15 Forecasts (plan 13)
 
-The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a file in `src/soca_fm/models/`. The job `forecast` runs it since 2026-12-21 (the owner's go): power, rivers, air and sea every six hours at :20, persistence, seasonal naive and Chronos-2 (D-082). Migration 0013 (`forecast_score`) is applied on sentinel since 2026-12-21, with the road network's 0014; the table stays empty until a run or `forecast score` is started.
+The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a file in `src/soca_fm/models/`. The job `forecast` runs it since 2026-12-21 (the owner's go): power, rivers, air and sea every six hours, at 02:20, 08:20, 14:20 and 20:20 UTC (D-092: soon after ECMWF's runs are in the store), persistence, seasonal naive and Chronos-2 (D-082). Migration 0013 (`forecast_score`) is applied on sentinel since 2026-12-21, with the road network's 0014; the table stays empty until a run or `forecast score` is started.
 
 | To | Run |
 |---|---|
@@ -517,9 +526,11 @@ The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a
 | Score the stored forecasts of the last days against what happened | `python -m soca_fm.forecast score` (`--days 10`; needs migration 0013) |
 | Keep the scores of a back-test (never its forecasts) so that the pages show how the model did on history | add `--keep-scores` to `backtest`: rows of `forecast_score` with origin `backtest` (migration 0016) |
 | Forecast past issue times and score them, **into files only** | `python -m soca_fm.forecast backtest --group rivers --start 2026-12-02 --end 2026-12-16 --every 6h` (`--out <folder>`; default `data\forecast\backtest\<group>\<period>`) |
+| See what a perfect weather forecast would be worth to a model that reads weather (**never** a forecast: labelled `oracle`, cannot be stored or kept) | add `--oracle` to `backtest`, with the same period and `--every` as the back-test it is compared with |
 
 - Needs the extras `db` and `forecast` (PyYAML, pyarrow); both libraries are in sentinel's environment already.
 - **Chronos-2** needs the extra `tsfm` (`torch`, `chronos-forecasting`; in sentinel's environment since D-013) and its weights in the user's Hugging Face cache, where they are; it runs on the GPU in half precision, 0.8 GB at most. If it fails the other models of the run are stored and `data\logs\forecast.log` has the error. **ETS** needs the extra `models` (`statsmodels`, installed on sentinel 2026-12-21 with `uv pip install`, which added seven packages and changed none). Do not install `statsforecast` there: it takes pandas back to 2.
+- **Weather inputs** (`covariates` of a group in `targets.yaml`, D-088): the runs of ECMWF that the job `ecmwf_opendata` loads into `forecast_value`, at each target's nearest grid point. They are read only when a model of the run reads them (`chronos2_nwp`, which runs for air). A live run reads the runs the store holds; a back-test, and a run made late, only those named at least `publication_lag.ecmwf_opendata` (9 h) before the issue time. If the weather cannot be read, the models that need none are stored and the one that does is reported as failed. Each run keeps what it read in `forecast_run.inputs.groups.<group>.covariates` (the newest run, the farthest grid point, the share missing).
 - **Band factors** (`calibration` of a group in `targets.yaml`, D-082): every back-test prints `band_factor`, by what each model's band would have had to be multiplied to hold 80 %. Take them from one period, write them into the file, and judge them by a back-test of a later period before they go live.
 - `backtest`, `targets` and `run --dry` only read the database, so they may be run from a separate worktree (§3.7, with `SOCA_FM_DATABASE_URL` in the environment and `--out` outside `data`). A back-test of rivers over two weeks, every six hours, took 3.5 minutes; of power over 53 days, 11 seconds.
 - **The queue** (D-057): for every enabled group whose issue time has come the service puts one job `run` into the queue `forecast` (key `forecast:run:<group>:<issue time>`), and from 02:00 UTC one job `score` a day, which scores the last ten issue days again, and one job `thin`. A job is done in one transaction. One that fails is tried again by the queue (three attempts, 30 s and 60 s apart); the schedule never asks twice for the same issue time, so a run that failed for good is made by hand with `run --group G --issue T`. What was asked and what came of it: `SELECT kind, payload, status, attempts, error, result FROM job WHERE queue = 'forecast' ORDER BY job_id DESC`.
@@ -529,7 +540,7 @@ The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a
 
 ### 3.16 Scenarios (plan 14)
 
-What-if runs (D-087). The API puts a run into the queue `scenario`, the supervisor's job `scenarios` computes it.
+What-if runs (D-095). The API puts a run into the queue `scenario`, the supervisor's job `scenarios` computes it.
 
 | To | Run |
 |---|---|
