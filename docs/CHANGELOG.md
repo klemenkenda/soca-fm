@@ -9,6 +9,10 @@ Times are local (CET) unless marked UTC.
 - The road counters by their speed against the usual one, and the jams reported to NAP (`GET /map/traffic`, D-098). The old layer of slow road stretches is dropped for now and is in the backlog of `PLAN.md`. To deploy: pull, build `web/`, `jobs restart api`. No migration.
 - PR #154 (passwords and groups) was deployed at about 17:08: `alembic upgrade head` (revision 0022), `jobs restart api`, `web/` built. The account `admin` was made without a password.
 
+## 2026-12-21 17:29: Plan 16, origins of the data and expected warnings on the board deployed on sentinel
+
+- Pulled 6cf737f (PR #152), `jobs restart api`, `web/` built; no migration (PR #154 with revision 0022 was live already, since 17:07). As a visitor, `/situation` names publisher, date and licence of the three hazard maps, the buildings and the residents, and `/board` shows the expected warnings. Boards open at the time need one reload by hand; later versions they load themselves.
+
 ## 2026-12-21 16:52-16:55: Plan 12, corrected single road accesses deployed on sentinel
 
 - Pulled 84f34a1 (PR #150), `python -m soca_fm.infra dependencies`: 705 stretches, 986 links, 488 settlements (546 before), 141 roads across the border. Supply areas unchanged.
