@@ -88,15 +88,15 @@ export function Board() {
       // the middle of an area is nobody's place: the icon moves aside for those that have one
       const at = freeSpot({ x, y }, r, taken, (p) => within(...unproject(p.x, p.y), o.geometry));
       taken.push({ ...at, r });
-      const kinds = [...new Set(group.map((g) => t(`official.kind.${g.hazard}`)))].join(', ');
+      const kinds = [...new Set(group.map((g) => t(`arso.kind.${g.hazard}`)))].join(', ');
       const when = o.announced
-        ? t('official.from', { time: formatSoon(o.start, lang) })
-        : o.end && t('official.until', { time: formatSoon(o.end, lang) });
-      const lines = [t('official.by', { what: kinds }), [areaOf(o, lang), when].filter(Boolean).join(', ')];
+        ? t('arso.from', { time: formatSoon(o.start, lang) })
+        : o.end && t('arso.until', { time: formatSoon(o.end, lang) });
+      const lines = [t('arso.by', { what: kinds }), [areaOf(o, lang), when].filter(Boolean).join(', ')];
       const worse = group.filter((g) => g.announced && g.severity > o.severity).sort((a, b) => b.severity - a.severity)[0];
       if (worse) {
-        const from = t('official.from', { time: formatSoon(worse.start, lang) });
-        lines.push(`${from}: ${t(`official.kind.${worse.hazard}`)}, ${t(`official.severity.${worse.severity}`)}`);
+        const from = t('arso.from', { time: formatSoon(worse.start, lang) });
+        lines.push(`${from}: ${t(`arso.kind.${worse.hazard}`)}, ${t(`arso.severity.${worse.severity}`)}`);
       }
       return { id: `o${o.id}`, ...at, r, rank: 'official', lines };
     });

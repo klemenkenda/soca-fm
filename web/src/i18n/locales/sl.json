@@ -1244,7 +1244,7 @@
     "atRisk": "Na nevarnih območjih v občini {{name}}",
     "km": "{{n}} km"
   },
-  "official": {
+  "arso": {
     "by": "ARSO: {{what}}",
     "kind": {
       "wind": "veter",

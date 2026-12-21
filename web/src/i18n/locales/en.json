@@ -1186,7 +1186,7 @@
     "atRisk": "In danger areas in the municipality of {{name}}",
     "km": "{{n}} km"
   },
-  "official": {
+  "arso": {
     "by": "ARSO: {{what}}",
     "kind": {
       "wind": "wind",

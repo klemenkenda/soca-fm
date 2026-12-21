@@ -91,7 +91,7 @@ export function SituationPage() {
         colour: SEVERITY_COLOUR[group[0]!.severity],
         dashed: group[0]!.announced,
         selected: group.some((o) => warningIds.includes(o.id)),
-        tip: [t('official.by', { what: areaOf(group[0]!, lang) }), ...group.map((o) => `${titleOf(o, t)}, ${whenOf(o, t, lang)}`)],
+        tip: [t('arso.by', { what: areaOf(group[0]!, lang) }), ...group.map((o) => `${titleOf(o, t)}, ${whenOf(o, t, lang)}`)],
       })),
     [live.official, warningIds, t, lang],
   );
@@ -160,8 +160,8 @@ export function SituationPage() {
                     <Row
                       key={`o${o.id}`}
                       icon={<OfficialIcon {...o} />}
-                      title={t('official.by', { what: t(`official.kind.${o.hazard}`) })}
-                      more={`${areaOf(o, lang)}, ${t(`official.severity.${o.severity}`)}, ${whenOf(o, t, lang)}`}
+                      title={t('arso.by', { what: t(`arso.kind.${o.hazard}`) })}
+                      more={`${areaOf(o, lang)}, ${t(`arso.severity.${o.severity}`)}, ${whenOf(o, t, lang)}`}
                       fresh={o.fresh}
                       chosen={warningIds.includes(o.id)}
                       onClick={() => choose({ warning: String(o.id) })}
@@ -250,12 +250,12 @@ const idsIn = (list: string | null) =>
     .map(Number)
     .filter((n) => Number.isInteger(n) && n > 0);
 
-const titleOf = (o: Official, t: TFunction) => `${t(`official.kind.${o.hazard}`)}, ${t(`official.severity.${o.severity}`)}`;
+const titleOf = (o: Official, t: TFunction) => `${t(`arso.kind.${o.hazard}`)}, ${t(`arso.severity.${o.severity}`)}`;
 
 /** Until when, or from when to when for one that has not begun. */
 function whenOf(o: Official, t: TFunction, lang: string): string {
-  const until = o.end ? t('official.until', { time: formatInstant(o.end, lang) }) : '';
-  return o.announced ? `${t('official.from', { time: formatInstant(o.start, lang) })} ${until}`.trim() : until;
+  const until = o.end ? t('arso.until', { time: formatInstant(o.end, lang) }) : '';
+  return o.announced ? `${t('arso.from', { time: formatInstant(o.start, lang) })} ${until}`.trim() : until;
 }
 
 function placeOf(e: LiveEvent, live: Live): string {
@@ -386,10 +386,10 @@ function OfficialDetail({ warnings, live }: { warnings: Official[]; live: Live }
               </span>
               <div>
                 <h2>
-                  {t('official.by', { what: `${t(`official.kind.${o.hazard}`)}, ${areaOf(o, lang)}` })}
+                  {t('arso.by', { what: `${t(`arso.kind.${o.hazard}`)}, ${areaOf(o, lang)}` })}
                 </h2>
                 <p>
-                  {t(`official.severity.${o.severity}`)}, {t(o.announced ? 'official.announced' : 'official.inForce')}
+                  {t(`arso.severity.${o.severity}`)}, {t(o.announced ? 'arso.announced' : 'arso.inForce')}
                 </p>
               </div>
             </header>
@@ -401,14 +401,14 @@ function OfficialDetail({ warnings, live }: { warnings: Official[]; live: Live }
                   </p>
                 ),
             )}
-            {(headline.other || text.other || advice.other) && <p className={css.quiet}>{t('official.otherLanguage')}</p>}
+            {(headline.other || text.other || advice.other) && <p className={css.quiet}>{t('arso.otherLanguage')}</p>}
             <dl className={page.facts}>
-              <dt>{t('official.validity')}</dt>
+              <dt>{t('arso.validity')}</dt>
               <dd>
                 {formatInstant(o.start, lang)}
                 {o.end && ` – ${formatInstant(o.end, lang)}`}
               </dd>
-              <dt>{t('official.issuer')}</dt>
+              <dt>{t('arso.issuer')}</dt>
               <dd>
                 {[say(o.attrs.issuer), issued && formatInstant(issued, lang)].filter(Boolean).join(', ')}
               </dd>
@@ -416,7 +416,7 @@ function OfficialDetail({ warnings, live }: { warnings: Official[]; live: Live }
             {/^https?:/.test(web) && (
               <p className={css.links}>
                 <a href={web} target="_blank" rel="noreferrer noopener">
-                  {t('official.page')}
+                  {t('arso.page')}
                 </a>
               </p>
             )}
@@ -424,9 +424,9 @@ function OfficialDetail({ warnings, live }: { warnings: Official[]; live: Live }
         );
       })}
       <section className={css.card}>
-        <h2>{t('official.inside')}</h2>
+        <h2>{t('arso.inside')}</h2>
         {alerts.length + events.length === 0 ? (
-          <p className={css.quiet}>{t('official.nothingInside')}</p>
+          <p className={css.quiet}>{t('arso.nothingInside')}</p>
         ) : (
           <ul className={css.near}>
             {alerts.map(({ alert: a }) => (
@@ -639,7 +639,7 @@ function Around({
           <ul className={css.near}>
             {official.map((o) => (
               <li key={`o${o.id}`}>
-                <Link to={`/situation?warning=${o.id}`}>{t('official.by', { what: titleOf(o, t) })}</Link>{' '}
+                <Link to={`/situation?warning=${o.id}`}>{t('arso.by', { what: titleOf(o, t) })}</Link>{' '}
                 <span>
                   {areaOf(o, lang)}, {whenOf(o, t, lang)}
                 </span>

@@ -565,8 +565,8 @@ export async function serveApi(page: Page, table: Record<string, Answer>) {
     const url = new URL(request.url());
     const key = `${request.method()} ${url.pathname}`;
     if (key === 'GET /api/v1/series/2/data') return route.fulfill({ json: DATA });
-    // ARSO's warnings are asked at the address of the events
-    const official = key === 'GET /api/v1/events' && url.searchParams.get('type') === 'official_warning';
+    // the board asks for ARSO's warnings at the address of the events, with their outlines
+    const official = key === 'GET /api/v1/events' && url.searchParams.get('format') === 'geojson';
     if (official) return route.fulfill({ json: table['official warnings']?.body ?? { type: 'FeatureCollection', features: [], attribution: [] } });
     const answer = table[key];
     if (!answer) {

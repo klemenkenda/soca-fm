@@ -40,18 +40,18 @@ export function hazardOf(type: string): OfficialHazard {
 const byWeight = (a: Official, b: Official) =>
   b.severity - a.severity || Number(a.announced) - Number(b.announced) || Date.parse(a.start) - Date.parse(b.start);
 
-/** What is in force or announced at a time. */
+/** What is in force or announced at a time; green (0) says that there is no danger. */
 export function officialOf(page: OfficialPage | undefined, now: number): Official[] {
   return (page?.features ?? [])
     .flatMap((f): Official[] => {
       const { properties: e, geometry } = f;
       const at = e.lon != null && e.lat != null ? [e.lon, e.lat] : centreOf(geometry);
-      if (!at || (e.t_end != null && Date.parse(e.t_end) <= now)) return [];
+      if (!at || !e.severity || (e.t_end != null && Date.parse(e.t_end) <= now)) return [];
       return [
         {
           id: f.id,
           hazard: hazardOf(e.type),
-          severity: Math.min(3, Math.max(1, e.severity ?? 1)) as Severity,
+          severity: Math.min(3, e.severity) as Severity,
           start: e.t_start,
           end: e.t_end ?? null,
           announced: Date.parse(e.t_start) > now,
