@@ -28,19 +28,23 @@ simply leave it out.
 
 ## Logging in and tokens
 
-People log in with Google or GitHub, by invitation only; there are no passwords and nobody registers themselves.
+People log in with GitHub, Google or a password, by invitation only; nobody registers themselves. The pages are the portal's (`/login`, `/login/code`, `/account`, `/people`).
 
 | | |
 |---|---|
 | `GET /auth/providers` | which of `google`, `github` are switched on |
 | `GET /auth/invite/{token}` | the one-time link an invited person opens; it leads to the login page |
-| `GET /auth/login`, `GET /auth/login/{provider}` | a plain login page; the start of a login at the provider |
+| `GET`, `POST /auth/invitation` | whose account the opened link is for; accept it by choosing a password |
+| `POST /auth/password/login` | log in with `login` and `password`; needs the header `X-Requested-With: soca` |
+| `POST /auth/password`, `GET /auth/account` | change one's own password; one's own account |
+| `GET /auth/login`, `GET /auth/login/{provider}` | leads to the login page; the start of a login at the provider |
 | `GET /auth/callback/{provider}` | where the provider sends the browser back; sets the session cookie |
-| `GET`, `POST /auth/second-factor` | a plain page that asks an `operator` or `admin` for the code of their authenticator app; at the first login it shows the key |
+| `GET`, `POST /auth/second-factor` | whether an `operator` or `admin` still owes the code of their authenticator app (at the first login with the key); give the code |
 | `POST /auth/logout`, `GET /auth/me` | end the session; who the caller is (also for nobody: `anonymous`) |
 | `POST /auth/link/{provider}` | a logged-in person adds the other provider |
 | `GET`, `POST /auth/tokens`, `DELETE /auth/tokens/{id}` | the caller's API tokens; the token itself is shown once, when made |
 | `GET`, `POST /auth/users`, `PATCH /auth/users/{id}`, `POST /auth/users/{id}/invite` | accounts and invitations: an admin who is logged in |
+| `GET`, `POST /auth/groups`, `PUT`, `DELETE /auth/groups/{id}`, `PUT`, `DELETE /auth/groups/{id}/members/{user_id}` | groups of people that are granted sources together: an admin who is logged in |
 | `GET`, `PUT`, `DELETE /auth/grants` | who may see which source that is not public: an admin who is logged in |
 | `DELETE /auth/users/{id}/second-factor` | forget a person's second factor (a lost phone): an admin who is logged in |
 | `GET /auth/audit` | who did what, newest first; `action=login.` for all that begin so, `before` for older rows, `format=csv`: an admin who is logged in |
@@ -49,7 +53,7 @@ People log in with Google or GitHub, by invitation only; there are no passwords 
 - A request that changes something and rides on the cookie must carry the header `X-Requested-With: soca`, or it is refused with 403. Requests with a token do not need it.
 - A token has scopes (`read`, `read:restricted`, `write:scenarios`, `ops`) and never gives more than its owner may do. Without `read:restricted` it sees public data only. A token cannot make tokens or change accounts.
 - A refused login always looks the same, whatever the cause.
-- An `operator` or `admin` is an `analyst` until the second factor is given in the session: `/auth/me` then has `pending_role`, and the login sends the browser to `/auth/second-factor` first.
+- An `operator` or `admin` is an `analyst` until the second factor is given in the session: `/auth/me` then has `pending_role`, and the login sends the browser to `/login/code` first.
 
 ## Endpoints
 

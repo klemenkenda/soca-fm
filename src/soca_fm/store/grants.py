@@ -25,6 +25,8 @@ PRIVATE = (
     "user_session",
     "login_state",
     "source_grant",
+    "user_group",
+    "user_group_member",
     "dashboard_version",  # who saved what
 )
 

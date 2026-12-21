@@ -230,7 +230,7 @@ test('logging out sends the header the API asks for and forgets what was fetched
   await renderApp('/');
   expect(await screen.findByRole('link', { name: 'Enter the code' })).toHaveAttribute(
     'href',
-    '/api/v1/auth/second-factor?next=%2F',
+    '/login/code?next=%2F',
   );
   const before = calls.length;
   await userEvent.click(screen.getByRole('button', { name: /Menu of / }));

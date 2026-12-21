@@ -28,7 +28,7 @@ export function loginUrl(provider: string, next: string): string {
   return `${API}/auth/login/${encodeURIComponent(provider)}?next=${encodeURIComponent(next)}`;
 }
 
-/** The API's own page that asks for the code of the second factor. */
-export function secondFactorUrl(next: string): string {
-  return `${API}/auth/second-factor?next=${encodeURIComponent(next)}`;
+/** The page that asks for the code of the second factor. */
+export function codePath(next: string): string {
+  return `/login/code?next=${encodeURIComponent(next)}`;
 }

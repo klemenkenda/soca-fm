@@ -1528,3 +1528,17 @@ Plan 12, part D; amends D-091. All 546 settlements said to have a single road in
 - **Gaps** up to 5 m count as joined (2 m before), of forest and uncategorised roads too. Longer ones were tried: 20 m removed 7 more wrong places and 6 right ones.
 - **Result.** 488 settlements on 705 stretches. 324 are without the mark `minor_road`; of these OpenStreetMap confirms 290 and contradicts 29 (63 of 469 before).
 - **What stays wrong.** About one unmarked place in eleven has another road on OpenStreetMap: roads that the cadastre lacks or has as not public, and gaps longer than 5 m. The confidence stays `derived`. OpenStreetMap may itself be wrong, and it does not say whether a truck gets through.
+
+## D-097: Passwords of our own beside GitHub and Google, and groups of people (2026-12-21)
+
+The owner's wish: accounts with a username and a password, and a place in the portal to manage people and put them into groups. It changes D-033, which had no passwords.
+
+- **Still by invitation only.** An admin makes the account and sends the one-time link; through it the person chooses a password or links GitHub or Google. A forgotten password is replaced the same way. Nobody but its person ever knows a password: an admin cannot set or see one in the portal. The command line has `passwd`, which asks for it at the keyboard.
+- **scrypt from the standard library** (N = 2^15, r = 8, p = 1: 32 MB for one guess), with a salt; `argon2id`, which plan 17 named, would have been a new dependency. At most four hashes are worked out at a time.
+- **At least 10 characters**, not one of the first anybody would try, without the username in it. No rules about kinds of characters and no expiry.
+- **Limits.** Ten tries in a minute from one address, as for the other logins, and ten in a quarter of an hour at one account from anywhere. The second can be used to lock somebody out of the password login for that time; GitHub still works. Counted in the API's memory: a restart forgets them.
+- **The second factor stays required** for `operator` and `admin`, however they log in.
+- **Every refusal is the same answer** and costs the same work, also for a name that does not exist. A name that nobody has is not written to the audit log: it may be a password typed into the wrong field.
+- **A new password ends the account's other sessions.**
+- **A group opens sources, a role stays with the person.** `source_grant` is for a person, an institution or a group; members see what is granted to any of these. Groups have no role: what somebody may do is read in one place.
+- **The pages belong to the portal** (`/login`, `/login/code`, `/account`, `/people`); the API answers JSON or leads there.

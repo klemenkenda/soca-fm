@@ -3,7 +3,7 @@
 // (Running a saved scenario waits for plan 14.)
 import { expect, test } from '@playwright/test';
 
-import { ALERT, ANALYST, answers, board, dashboards, OPERATOR, READER, serveApi, officialWarning } from './api';
+import { ALERT, ANALYST, answers, board, dashboards, OPERATOR, people, READER, serveApi, officialWarning } from './api';
 
 test('the situation: a station opens its chart, with the thresholds', async ({ page }) => {
   const api = await serveApi(page, answers());
@@ -415,4 +415,61 @@ test('from the board to the data: a warning, an event, a risk; radiation comes b
 
 test.skip('a saved scenario runs and its result opens', () => {
   // plan 14: there are no scenarios in the API yet
+});
+
+test('logging in with a password, and people and groups from the menu of the person', async ({ page }) => {
+  const table = people(answers());
+  const api = await serveApi(page, table);
+  await page.goto('/login?next=%2F&refused=1');
+  await expect(page.getByRole('link', { name: 'Log in with GitHub' })).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/login.png' });
+  await page.getByLabel('Username').fill('ana.novak');
+  await page.getByLabel('Password').fill('bohinjsko-jezero');
+  table['POST /api/v1/auth/password/login'] = { body: { second_factor: true } };
+  table['GET /api/v1/auth/second-factor'] = {
+    body: { state: 'enrol', key: 'AAAABBBBCCCCDDDDEEEEFFFFGGGGHHHH', uri: 'otpauth://totp/SOCA-DT:ana?secret=A' },
+  };
+  await page.getByRole('main').getByRole('button', { name: 'Log in' }).click();
+  await expect(page).toHaveURL(/\/login\/code/);
+  await expect(page.getByText('AAAA BBBB CCCC')).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/login-code.png' });
+  table['POST /api/v1/auth/second-factor'] = { body: { status: 'ok' } };
+  table['GET /api/v1/auth/me'] = { body: { ...OPERATOR, role: 'admin' } };
+  table['GET /api/v1/status'] = { body: { components: [], feeds: [], sources: [] } };
+  await page.getByLabel('Code').fill('123456');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page).toHaveURL(/:\d+\/$/);
+  await page.getByRole('button', { name: /Menu of/ }).click();
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/person-menu.png' });
+  await page.getByRole('link', { name: 'People and groups' }).click();
+  await page.getByRole('button', { name: 'eva.bralka' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Civil protection' })).toBeChecked();
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/people.png', fullPage: true });
+  await page.getByRole('button', { name: 'Groups', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Civil protection' })).toContainText('Eva Bralka');
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/groups.png', fullPage: true });
+  expect(api.unexpected).toEqual([]);
+});
+
+test('a long name among the last events breaks and leaves the column as wide as it was', async ({ page }) => {
+  const table = answers(OPERATOR);
+  const type = 'road_accident_reported_by_a_road_user';
+  table['GET /api/v1/event-types'] = {
+    body: { items: [{ type, group: type, name: 'Nesreča po obvestilu uporabnika ceste na avtocesti proti Ljubljani' }] },
+  };
+  table['GET /api/v1/events'] = {
+    body: {
+      items: [{ event_id: 5, type, source: 'nap', ext_id: '5', t_start: new Date().toISOString(), severity: 3 }],
+      next: null, attribution: [],
+    },
+  };
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await serveApi(page, table);
+  await page.goto('/');
+  const card = page.locator('section', { has: page.locator('#day-title') });
+  await expect(card.getByRole('listitem').first()).toBeVisible();
+  const [inner, whole] = await card.evaluate((el) => [el.scrollWidth - el.clientWidth, document.documentElement.scrollWidth - window.innerWidth]);
+  expect(inner).toBeLessThanOrEqual(0);
+  expect(whole).toBeLessThanOrEqual(0);
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/last-events.png' });
 });

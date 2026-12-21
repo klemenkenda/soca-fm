@@ -16,6 +16,11 @@ Times are local (CET) unless marked UTC.
 
 - `GET /alerts/areas` and one line per region on the alerts page from three places on; CAP messages with the outline of the municipality (D-095). To deploy: pull, build `web/`, restart the job `api`. No migration.
 
+## 2026-12-21: Plan 17, passwords, groups, and the login in the portal's own pages (code)
+
+- People may log in with a password besides GitHub and Google (D-097); an admin manages people and groups in the portal, in the menu of the person. The API's plain login pages are gone: `/api/v1/auth/login` leads to `/login`, and `/auth/second-factor` answers JSON. In Slovenia now the last events break into lines instead of widening the column.
+- To deploy: pull, `alembic upgrade head` (revision 0022), `jobs restart api`, build `web/`. Nothing to install. PR #149 was deployed at about 16:20.
+
 ## 2026-12-21: Plan 15, ARSO's official warnings on the other pages (code)
 
 - On the map as areas (a broken edge before they begin), with the forecasts of rivers and sea, as a tile of the overview in Operations, and on the pages of places and series that lie in a warned area. The same icons and data as on the situation board. To deploy: pull, build `web/`. PR #146 was deployed at 16:03, PR #147 at 16:07.

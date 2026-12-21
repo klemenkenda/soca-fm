@@ -37,15 +37,31 @@
   },
   "secondFactor": {
     "notice": "Vloga {{role}} zahteva drugi faktor. Dokler ne vpišete kode, delate kot analitik.",
-    "action": "Vpiši kodo"
+    "action": "Vpiši kodo",
+    "title": "Drugi faktor",
+    "enrol": "Vaša vloga zahteva drugi faktor. Ta ključ dodajte v aplikacijo za preverjanje pristnosti na telefonu in vpišite kodo, ki jo pokaže.",
+    "due": "Vpišite šestmestno kodo iz aplikacije za preverjanje pristnosti.",
+    "key": "Ključ",
+    "open": "Odpri v aplikaciji za preverjanje pristnosti na tej napravi",
+    "code": "Koda",
+    "send": "Naprej",
+    "wrong": "Koda ni bila sprejeta. Počakajte na naslednjo in poskusite znova."
   },
   "login": {
     "title": "Prijava",
-    "intro": "Prijavite se lahko, če ste dobili vabilo. Javni podatki so vidni brez prijave.",
+    "intro": "Račune odpira skrbnik. Javni podatki so vidni brez prijave. Če ste pozabili geslo, prosite skrbnika za novo povezavo.",
     "with": "Prijava z računom {{name}}",
-    "none": "Noben način prijave ni vključen.",
     "already": "Prijavljeni ste kot {{login}}.",
-    "back": "Nazaj na stanje"
+    "back": "Nazaj na stanje",
+    "or": "ali",
+    "name": "Uporabniško ime",
+    "password": "Geslo",
+    "wrong": "Uporabniško ime ali geslo ni pravo ali pa je bilo poskusov preveč. Po desetih poskusih počakajte četrt ure.",
+    "refused": "Prijava zavrnjena. Ta račun tu ni povezan z nikomer. Prosite skrbnika za vabilo.",
+    "linkUsed": "Ta povezava je že uporabljena ali je potekla. Prosite skrbnika za novo.",
+    "welcome": "Pozdravljeni, {{login}}",
+    "invited": "Izberite geslo ali povežite račun, s katerim se boste odslej prijavljali. Povezava velja enkrat.",
+    "choose": "Shrani geslo in se prijavi"
   },
   "state": {
     "loading": "Nalagam …",
@@ -1292,5 +1308,101 @@
     "otherLanguage": "ARSO je to objavil samo v angleščini.",
     "inside": "Zdaj na tem območju",
     "nothingInside": "Na tem območju ni naših opozoril in ne dogodkov."
+  },
+  "password": {
+    "new": "Novo geslo",
+    "again": "Še enkrat isto",
+    "current": "Trenutno geslo",
+    "rule": "Vsaj 10 znakov. Tri ali štiri nepovezane besede si je lahko zapomniti in težko uganiti.",
+    "not": {
+      "same": "Gesli nista enaki.",
+      "short": "Geslo je prekratko: imeti mora vsaj 10 znakov.",
+      "long": "Geslo je predolgo: največ 200 znakov.",
+      "login": "Geslo ne sme vsebovati uporabniškega imena.",
+      "common": "To geslo je med prvimi, ki bi jih kdo poskusil. Izberite drugo.",
+      "current": "Trenutno geslo ni pravo."
+    }
+  },
+  "account": {
+    "title": "Moj račun",
+    "connect": "Poveži {{name}}",
+    "change": "Sprememba gesla",
+    "first": "Izbira gesla",
+    "save": "Shrani geslo",
+    "changed": "Geslo je shranjeno. Vaše seje na drugih napravah so končane."
+  },
+  "people": {
+    "title": "Uporabniki in skupine",
+    "tab": {
+      "people": "Uporabniki",
+      "groups": "Skupine"
+    },
+    "lead": "Kdo ima račun. Vloga pove, kaj kdo sme početi; skupine odpirajo podatke, ki niso javni.",
+    "add": "Dodaj uporabnika",
+    "person": "Uporabnik",
+    "login": "Uporabniško ime",
+    "loginRule": "Črke, števke, pika, vezaj. Pozneje ga ni mogoče spremeniti.",
+    "name": "Ime in priimek",
+    "org": "Ustanova",
+    "email": "E-pošta (neobvezno)",
+    "role": "Vloga",
+    "groups": "Skupine",
+    "noGroups": "nobena",
+    "ways": "Način prijave",
+    "password": "geslo",
+    "notYet": "še nobeden",
+    "lastLogin": "Zadnja prijava",
+    "never": "nikoli",
+    "off": "izklopljen",
+    "may": {
+      "viewer": "Vidi javne podatke in kar odpirajo skupine.",
+      "analyst": "Poleg tega poganja scenarije, ureja nadzorne plošče in izvaža.",
+      "operator": "Poleg tega ureja opozorila in vidi Delovanje.",
+      "admin": "Vidi vse in upravlja uporabnike."
+    },
+    "ceiling": "Drugi podatki",
+    "ceilingHint": "Do katere stopnje: kraji, scenariji in nadzorne plošče, ki ne pripadajo nobenemu viru.",
+    "class": {
+      "public": "javno",
+      "restricted": "omejeno",
+      "internal": "interno"
+    },
+    "create": "Ustvari in pridobi povezavo",
+    "cancel": "Prekliči",
+    "done": "Končano",
+    "save": "Shrani",
+    "saved": "Shranjeno",
+    "newLink": "Nova povezava za prijavo",
+    "link": "To povezavo pošljite neposredno uporabniku {{login}}. Velja enkrat, {{days}} dni, in je prikazana samo zdaj. Z njo uporabnik izbere geslo ali poveže GitHub; morebitno staro geslo se zamenja.",
+    "linkLabel": "Enkratna povezava",
+    "copy": "Kopiraj",
+    "copied": "Kopirano",
+    "reset": "Ponastavi drugi faktor",
+    "resetSure": "Aplikacijo bo treba nastaviti znova.",
+    "disable": "Izklopi",
+    "disableSure": "Uporabnik bo takoj odjavljen.",
+    "enable": "Vklopi",
+    "groupsLead": "Člani skupine poleg javnih podatkov vidijo vire, ki so ji odprti.",
+    "addGroup": "Dodaj skupino",
+    "groupName": "Ime skupine",
+    "description": "Opis (neobvezno)",
+    "createGroup": "Ustvari skupino",
+    "noGroupsYet": "Skupin še ni.",
+    "rename": "Preimenuj",
+    "delete": "Izbriši",
+    "deleteSure": "Člani izgubijo, kar jim skupina odpira.",
+    "members": "Člani",
+    "addMember": "Dodaj člana",
+    "takeOut": "Odstrani {{name}} iz skupine",
+    "sources": "Odprti viri",
+    "addSource": "Odpri vir",
+    "upTo": "Do katere stopnje",
+    "close": "Zapri vir {{name}} za skupino",
+    "failed": {
+      "403": "To ni dovoljeno. Zadnjega skrbnika ni mogoče izklopiti niti mu spremeniti vloge.",
+      "409": "To ime je že zasedeno. Izberite drugo.",
+      "429": "Preveč poskusov. Počakajte minuto.",
+      "other": "Ni uspelo. Preverite vnos in poskusite znova."
+    }
   }
 }

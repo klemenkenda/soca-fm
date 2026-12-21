@@ -88,6 +88,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own account
+         * @description Name, institution, groups and ways to log in.
+         */
+        get: operations["own_account_api_v1_auth_account_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/audit": {
         parameters: {
             query?: never;
@@ -139,20 +159,119 @@ export interface paths {
         };
         /**
          * Who may see which source
-         * @description Every grant of a source that is not public, to a person or to an institution.
+         * @description Every grant of a source that is not public, to a person, an institution or a group.
          */
         get: operations["list_grants_api_v1_auth_grants_get"];
         /**
          * Give or change a grant
-         * @description Lets one person or every account of an institution see a source's data up to the class named.
+         * @description Lets one person, every account of an institution or every member of a group see a source's data
+         *     up to the class named.
          */
         put: operations["give_grant_api_v1_auth_grants_put"];
         post?: never;
         /**
          * Take a grant back
-         * @description Name the source and either the person or the institution.
+         * @description Name the source and the person, the institution or the group.
          */
         delete: operations["take_grant_api_v1_auth_grants_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * All groups
+         * @description Every group with its members and the sources that are open to them through it.
+         */
+        get: operations["list_groups_api_v1_auth_groups_get"];
+        put?: never;
+        /**
+         * Make a group
+         * @description An empty group. A group says what its members may see; what they may do is each one's role.
+         */
+        post: operations["create_group_api_v1_auth_groups_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/groups/{group_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rename a group
+         * @description Its name and description.
+         */
+        put: operations["change_group_api_v1_auth_groups__group_id__put"];
+        post?: never;
+        /**
+         * Delete a group
+         * @description Its members lose what they saw through it; their accounts stay.
+         */
+        delete: operations["delete_group_api_v1_auth_groups__group_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/groups/{group_id}/members/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put a person into a group
+         * @description Harmless when the person is in it already. It counts from the person's next request.
+         */
+        put: operations["add_member_api_v1_auth_groups__group_id__members__user_id__put"];
+        post?: never;
+        /**
+         * Take a person out of a group
+         * @description What the person saw through the group only is closed at the next request.
+         */
+        delete: operations["remove_member_api_v1_auth_groups__group_id__members__user_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The invitation this browser holds
+         * @description For the login page, after the one-time link was opened: whose account it is for. `usable` is
+         *     false without an invitation and for one that was used or has run out.
+         */
+        get: operations["held_invitation_api_v1_auth_invitation_get"];
+        put?: never;
+        /**
+         * Accept the invitation with a password
+         * @description Chooses the password of the account the invitation is for, spends the invitation and logs in.
+         *     422 with a `reason` for a password that is not taken; the invitation then stays good.
+         */
+        post: operations["accept_invitation_api_v1_auth_invitation_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -209,8 +328,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * A plain page with the ways to log in
-         * @description HTML, not JSON: a link per provider. It is what an invited person sees after opening the link.
+         * The login page
+         * @description The page is part of the web application; this address leads to it.
          */
         get: operations["login_page_api_v1_auth_login_get"];
         put?: never;
@@ -283,6 +402,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change the password
+         * @description One's own. An account that has a password must give the current one (403 when it is wrong); one
+         *     that logs in elsewhere chooses a first one. The person's other sessions end.
+         */
+        post: operations["change_password_api_v1_auth_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log in with a password
+         * @description Sets the session cookie. 403 for a wrong name, a wrong password, an account that is switched
+         *     off or too many tries: the same answer. `second_factor`: the role waits for the code.
+         */
+        post: operations["password_login_api_v1_auth_password_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/providers": {
         parameters: {
             query?: never;
@@ -311,17 +472,16 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * A plain page that asks for the second factor
-         * @description HTML, not JSON. The roles `operator` and `admin` give a code from an authenticator app at
-         *     every login; until then the session acts as an `analyst` (`pending_role` of `/auth/me`). At the
-         *     first login the page shows the key to add to the app.
+         * Whether the session waits for a code
+         * @description The roles `operator` and `admin` give a code from an authenticator app at every login; until
+         *     then the session acts as an `analyst` (`pending_role` of `/auth/me`). At the first login the
+         *     answer holds the key to add to the app, and the same key until it is confirmed with a code.
          */
-        get: operations["second_factor_page_api_v1_auth_second_factor_get"];
+        get: operations["second_factor_state_api_v1_auth_second_factor_get"];
         put?: never;
         /**
          * Give the second factor
-         * @description The form of the page above. It needs no header against forged requests: the cookie is not
-         *     sent with another site's form, and a forged request would have to carry a code only the person has.
+         * @description 403 for a code that is wrong or was used, and after five tries in a minute.
          */
         post: operations["give_second_factor_api_v1_auth_second_factor_post"];
         delete?: never;
@@ -390,7 +550,7 @@ export interface paths {
         put?: never;
         /**
          * Make an account for a named person
-         * @description The account cannot be used until its person logs in through an invitation. A new account sees
+         * @description The account cannot be used until its person opens the link of an invitation. A new account sees
          *     what the public sees.
          */
         post: operations["create_user_api_v1_auth_users_post"];
@@ -1793,13 +1953,6 @@ export interface components {
              */
             type: "bar";
         };
-        /** Body_give_second_factor_api_v1_auth_second_factor_post */
-        Body_give_second_factor_api_v1_auth_second_factor_post: {
-            /** Code */
-            code: string;
-            /** Next */
-            next?: string | null;
-        };
         /** Catalogue */
         Catalogue: {
             /**
@@ -2823,6 +2976,14 @@ export interface components {
              */
             type: "exposure_summary";
         };
+        /** FirstPassword */
+        FirstPassword: {
+            /**
+             * Password
+             * @description At least 10 characters, without the login in it.
+             */
+            password: string;
+        };
         /** ForecastCurve */
         ForecastCurve: {
             /** P10 */
@@ -3095,6 +3256,10 @@ export interface components {
              * Format: date-time
              */
             granted_at: string;
+            /** Group Id */
+            group_id?: number | null;
+            /** Group Name */
+            group_name?: string | null;
             /** Login */
             login?: string | null;
             /** Org */
@@ -3106,7 +3271,7 @@ export interface components {
         };
         /**
          * GrantChange
-         * @description A grant is for one person (`user_id`) or for one institution (`org`), not both.
+         * @description A grant is for one person (`user_id`), one institution (`org`) or one group (`group_id`).
          */
         GrantChange: {
             /**
@@ -3115,6 +3280,8 @@ export interface components {
              * @enum {string}
              */
             access_class: "restricted" | "internal";
+            /** Group Id */
+            group_id?: number | null;
             /** Org */
             org?: string | null;
             /**
@@ -3129,6 +3296,73 @@ export interface components {
         GrantList: {
             /** Items */
             items: components["schemas"]["Grant"][];
+        };
+        /** Group */
+        Group: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description?: string | null;
+            /** Group Id */
+            group_id: number;
+            /** Members */
+            members: components["schemas"]["GroupMember"][];
+            /** Name */
+            name: string;
+            /**
+             * Sources
+             * @description What the members may see of these sources, up to the class.
+             */
+            sources: components["schemas"]["GroupSource"][];
+        };
+        /** GroupBody */
+        GroupBody: {
+            /** Description */
+            description?: string | null;
+            /**
+             * Name
+             * @example Civil protection
+             */
+            name: string;
+        };
+        /** GroupCreated */
+        GroupCreated: {
+            /** Group Id */
+            group_id: number;
+        };
+        /** GroupList */
+        GroupList: {
+            /** Items */
+            items: components["schemas"]["Group"][];
+        };
+        /** GroupMember */
+        GroupMember: {
+            /** Login */
+            login: string;
+            /** Name */
+            name?: string | null;
+            /** User Id */
+            user_id: number;
+        };
+        /** GroupName */
+        GroupName: {
+            /** Group Id */
+            group_id: number;
+            /** Name */
+            name: string;
+        };
+        /** GroupSource */
+        GroupSource: {
+            /**
+             * Access Class
+             * @enum {string}
+             */
+            access_class: "restricted" | "internal";
+            /** Source */
+            source: string;
         };
         /** Health */
         Health: {
@@ -3340,6 +3574,14 @@ export interface components {
              * @description Open it in the same browser within ten minutes.
              */
             link: string;
+        };
+        /** LoggedInNow */
+        LoggedInNow: {
+            /**
+             * Second Factor
+             * @description The role waits for the code of the second factor.
+             */
+            second_factor: boolean;
         };
         /** MachineFacts */
         MachineFacts: {
@@ -3741,6 +3983,16 @@ export interface components {
             /** Type */
             type: string;
         };
+        /** OpenInvitation */
+        OpenInvitation: {
+            /**
+             * Login
+             * @description The account it is for.
+             */
+            login?: string | null;
+            /** Usable */
+            usable: boolean;
+        };
         /** OpsAlerts */
         OpsAlerts: {
             /** Mail Error */
@@ -3950,6 +4202,29 @@ export interface components {
             rss?: number | null;
             /** Started */
             started?: number | null;
+        };
+        /** PasswordChange */
+        PasswordChange: {
+            /**
+             * Current
+             * @description Needed when the account has a password.
+             */
+            current?: string | null;
+            /**
+             * New
+             * @description At least 10 characters, without the login in it.
+             */
+            new: string;
+        };
+        /** PasswordLogin */
+        PasswordLogin: {
+            /**
+             * Login
+             * @example ana.novak
+             */
+            login: string;
+            /** Password */
+            password: string;
         };
         /**
          * Place
@@ -4164,6 +4439,33 @@ export interface components {
             type: string;
             /** Weight */
             weight?: number | null;
+        };
+        /** SecondFactor */
+        SecondFactor: {
+            /**
+             * Key
+             * @description Only with `enrol`.
+             */
+            key?: string | null;
+            /**
+             * State
+             * @description `none`: the role needs no code; `enrol`: add the key to an app, then give its code; `due`: give the code; `ok`: given.
+             * @enum {string}
+             */
+            state: "none" | "enrol" | "due" | "ok";
+            /**
+             * Uri
+             * @description The same for an authenticator app to open. Only with `enrol`.
+             */
+            uri?: string | null;
+        };
+        /** SecondFactorCode */
+        SecondFactorCode: {
+            /**
+             * Code
+             * @example 123456
+             */
+            code: string;
         };
         /** Series */
         Series: {
@@ -5017,6 +5319,18 @@ export interface components {
             email?: string | null;
             /** Enabled */
             enabled: boolean;
+            /** Groups */
+            groups: components["schemas"]["GroupName"][];
+            /**
+             * Has Password
+             * @description Logs in with a password too. Without one and without a provider: not yet.
+             */
+            has_password: boolean;
+            /**
+             * Has Second Factor
+             * @description An authenticator app is set up.
+             */
+            has_second_factor: boolean;
             /** Last Login */
             last_login?: string | null;
             /** Login */
@@ -5027,7 +5341,7 @@ export interface components {
             org?: string | null;
             /**
              * Providers
-             * @description How this person logs in; empty: not yet linked.
+             * @description Google and GitHub, where the account is linked to one.
              */
             providers: string[];
             /**
@@ -5342,6 +5656,53 @@ export interface operations {
             };
         };
     };
+    own_account_api_v1_auth_account_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     audit_log_api_v1_auth_audit_get: {
         parameters: {
             query?: {
@@ -5404,8 +5765,6 @@ export interface operations {
             query?: {
                 code?: string | null;
                 state?: string | null;
-                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
-                lang?: ("en" | "sl") | null;
             };
             header?: never;
             path: {
@@ -5425,21 +5784,12 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
-            /** @description Logged in: on to the site, with the session cookie. */
+            /** @description Logged in: on to the site, with the session cookie. Refused: to the login page with a note. */
             303: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Refused: the login page with a note. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/html": unknown;
-                };
             };
             /** @description An argument cannot be used. */
             422: {
@@ -5583,6 +5933,7 @@ export interface operations {
                 source: string;
                 user_id?: number | null;
                 org?: string | null;
+                group_id?: number | null;
             };
             header?: never;
             path?: never;
@@ -5606,6 +5957,440 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_groups_api_v1_auth_groups_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupList"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_group_api_v1_auth_groups_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupCreated"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    change_group_api_v1_auth_groups__group_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_group_api_v1_auth_groups__group_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_member_api_v1_auth_groups__group_id__members__user_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: number;
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    remove_member_api_v1_auth_groups__group_id__members__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: number;
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    held_invitation_api_v1_auth_invitation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenInvitation"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    accept_invitation_api_v1_auth_invitation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirstPassword"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoggedInNow"];
                 };
             };
             /** @description An argument cannot be used. */
@@ -5747,25 +6532,28 @@ export interface operations {
     };
     login_page_api_v1_auth_login_get: {
         parameters: {
-            query?: {
-                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
-                lang?: ("en" | "sl") | null;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The page. */
+            /** @description Never given: the answer is 303. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": unknown;
-                    "text/html": unknown;
                 };
+            };
+            /** @description On to the page. */
+            303: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description An argument cannot be used. */
             422: {
@@ -5801,8 +6589,6 @@ export interface operations {
             query?: {
                 /** @description A path of this site to return to. */
                 next?: string | null;
-                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
-                lang?: ("en" | "sl") | null;
             };
             header?: never;
             path: {
@@ -5822,21 +6608,12 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
-            /** @description On to the provider. */
+            /** @description On to the provider; refused: to the login page with a note. */
             303: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Refused: the login page with a note. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/html": unknown;
-                };
             };
             /** @description An argument cannot be used. */
             422: {
@@ -5961,6 +6738,108 @@ export interface operations {
             };
         };
     };
+    change_password_api_v1_auth_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    password_login_api_v1_auth_password_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordLogin"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoggedInNow"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_providers_api_v1_auth_providers_get: {
         parameters: {
             query?: never;
@@ -6008,35 +6887,23 @@ export interface operations {
             };
         };
     };
-    second_factor_page_api_v1_auth_second_factor_get: {
+    second_factor_state_api_v1_auth_second_factor_get: {
         parameters: {
-            query?: {
-                next?: string | null;
-                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
-                lang?: ("en" | "sl") | null;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The page. */
+            /** @description Successful Response */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
-                    "text/html": unknown;
+                    "application/json": components["schemas"]["SecondFactor"];
                 };
-            };
-            /** @description Nothing to ask: on to the site. */
-            303: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description An argument cannot be used. */
             422: {
@@ -6069,43 +6936,24 @@ export interface operations {
     };
     give_second_factor_api_v1_auth_second_factor_post: {
         parameters: {
-            query?: {
-                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
-                lang?: ("en" | "sl") | null;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/x-www-form-urlencoded": components["schemas"]["Body_give_second_factor_api_v1_auth_second_factor_post"];
+                "application/json": components["schemas"]["SecondFactorCode"];
             };
         };
         responses: {
-            /** @description Never given: the answer is 303 to the site. */
+            /** @description Successful Response */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Accepted: on to the site. */
-            303: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not accepted: the page again. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/html": unknown;
+                    "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description An argument cannot be used. */
