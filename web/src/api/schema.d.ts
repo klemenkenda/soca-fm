@@ -680,6 +680,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events/density": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Events of a type per cell of a grid, over a longer period
+         * @description For a map of where things happen. The period ends now, or with the newest event where a source
+         *     publishes months later (the police accidents). Events without a place are counted, not drawn.
+         */
+        get: operations["event_density_api_v1_events_density_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events/summary": {
         parameters: {
             query?: never;
@@ -818,6 +839,47 @@ export interface paths {
          *     the watercourses longer than 40 km, simplified to a few thousand points (about 300 m).
          */
         get: operations["map_base_api_v1_map_base_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/map/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The quantities the map can draw everywhere
+         * @description Empty where the climate averages, which every field needs, were not built.
+         */
+        get: operations["map_fields_api_v1_map_fields_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/map/fields/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A quantity on a grid of the country
+         * @description Air temperature now and PM10 of the last day or week are estimated between the stations the
+         *     caller may see; the climate averages are the same for all. A place without a value is empty.
+         */
+        get: operations["map_field_api_v1_map_fields__id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1793,6 +1855,21 @@ export interface components {
              */
             value: (number | null)[];
         };
+        /** DensityCell */
+        DensityCell: {
+            /**
+             * Lat
+             * @description South edge of the cell.
+             */
+            lat: number;
+            /**
+             * Lon
+             * @description West edge of the cell.
+             */
+            lon: number;
+            /** N */
+            n: number;
+        };
         /** Disk */
         Disk: {
             /**
@@ -2030,6 +2107,43 @@ export interface components {
             n: number;
             /** Type */
             type: string;
+        };
+        /** EventDensity */
+        EventDensity: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * Cell Deg
+             * @description Size of a cell in degrees, both ways.
+             */
+            cell_deg: number;
+            /** Cells */
+            cells: components["schemas"]["DensityCell"][];
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /**
+             * N
+             * @description Events in all, in and around Slovenia.
+             */
+            n: number;
+            /**
+             * Start
+             * @description The beginning of the period; for all years, of the first event.
+             */
+            start: string | null;
+            /** Type */
+            type: string;
+            /**
+             * Unplaced
+             * @description Those of them without a place, which are in no cell.
+             */
+            unplaced: number;
         };
         /** EventDetail */
         EventDetail: {
@@ -2718,6 +2832,86 @@ export interface components {
              * @description Watercourses longer than 40 km.
              */
             rivers: components["schemas"]["MapShape"][];
+        };
+        /**
+         * MapField
+         * @description A quantity on a grid. `values` is base64 of one byte a cell, row by row from the north-west:
+         *     0 for no value, 1 to 255 for `min` to `max`. The rows are evenly spaced in web Mercator.
+         */
+        MapField: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * Bounds
+             * @description South-west and north-east corner, each latitude and longitude.
+             */
+            bounds: number[][];
+            /**
+             * Change
+             * @description Of a climate average: from 1961-1990 to 2015-2024.
+             */
+            change?: number | null;
+            /** Highest */
+            highest?: number | null;
+            /** Id */
+            id: string;
+            /**
+             * Lowest
+             * @description The lowest value measured at one of them.
+             */
+            lowest?: number | null;
+            /** Max */
+            max: number;
+            /**
+             * Mean
+             * @description Of a climate average: the mean of the country.
+             */
+            mean?: number | null;
+            /** Min */
+            min: number;
+            /** Nx */
+            nx: number;
+            /** Ny */
+            ny: number;
+            /** Period */
+            period: string;
+            /**
+             * Stations
+             * @description Stations it was estimated from.
+             */
+            stations?: number | null;
+            /**
+             * Time
+             * @description The newest measurement in it.
+             */
+            time?: string | null;
+            /** Unit */
+            unit: string;
+            /** Values */
+            values: string;
+        };
+        /** MapFieldItem */
+        MapFieldItem: {
+            /**
+             * Id
+             * @example air_temperature
+             */
+            id: string;
+            /**
+             * Periods
+             * @description The first is the one to start with.
+             */
+            periods: string[];
+            /** Unit */
+            unit: string;
+        };
+        /** MapFieldList */
+        MapFieldList: {
+            /** Items */
+            items: components["schemas"]["MapFieldItem"][];
         };
         /** MapGroup */
         MapGroup: {
@@ -6412,6 +6606,69 @@ export interface operations {
             };
         };
     };
+    event_density_api_v1_events_density_get: {
+        parameters: {
+            query: {
+                /** @description An event type; it stands for the types below it too. */
+                type: string;
+                /** @description Up to now. */
+                period?: "month" | "year" | "years3" | "all";
+                /** @description At least this severity. */
+                min_severity?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventDensity"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     event_summary_api_v1_events_summary_get: {
         parameters: {
             query?: {
@@ -6725,6 +6982,115 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MapBase"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    map_fields_api_v1_map_fields_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapFieldList"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    map_field_api_v1_map_fields__id__get: {
+        parameters: {
+            query?: {
+                /** @description One of the field's periods; default: its first. */
+                period?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description From `/map/fields`. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapField"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description An argument cannot be used. */

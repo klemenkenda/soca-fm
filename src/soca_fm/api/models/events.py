@@ -72,3 +72,20 @@ class EventSummary(Model):
     by_hour: list[EventHour]
     cells: list[EventCell]
     attribution: list[Credit] = []
+
+
+class DensityCell(Model):
+    lon: float = Field(description="West edge of the cell.")
+    lat: float = Field(description="South edge of the cell.")
+    n: int
+
+
+class EventDensity(Model):
+    type: str
+    start: dt.datetime | None = Field(description="The beginning of the period; for all years, of the first event.")
+    end: dt.datetime
+    cell_deg: float = Field(description="Size of a cell in degrees, both ways.")
+    n: int = Field(description="Events in all, in and around Slovenia.")
+    unplaced: int = Field(description="Those of them without a place, which are in no cell.")
+    cells: list[DensityCell]
+    attribution: list[Credit] = []

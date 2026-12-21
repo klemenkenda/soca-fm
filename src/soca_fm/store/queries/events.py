@@ -153,4 +153,78 @@ def summary(conn: Conn, access: Access, *, start: dt.datetime, end: dt.datetime)
     return {"by_hour": by_hour, "cells": cells}
 
 
-__all__ = ["CELL_DEG", "event", "events", "summary", "types", "with_children"]
+DENSITY_DEG = 0.025  # cells of the map over longer periods: about 2 km by 2.8 km
+AREA = (12.8, 45.0, 17.2, 47.2)  # Slovenia and its surroundings; an earthquake file reaches farther
+
+
+def newest(conn: Conn, access: Access, types: list[str]) -> dt.datetime | None:
+    """When the newest event of these types began: the police publish their accidents months later."""
+    clause = access.clause("e.access_class", "e.source_id")
+    row = conn.execute(
+        f"SELECT max(e.t_start) FROM event e WHERE {clause} AND e.type = ANY(%(types)s) AND e.t_start <= now()",
+        {"types": types},
+    ).fetchone()
+    return row[0] if row else None
+
+
+def density(
+    conn: Conn,
+    access: Access,
+    *,
+    types: list[str],
+    start: dt.datetime | None,
+    end: dt.datetime,
+    min_severity: int | None = None,
+) -> dict[str, Any]:
+    """Events of these types in ``[start, end]`` per cell of a ``DENSITY_DEG`` grid around Slovenia, how
+    many there were in all, how many of them have no place, and the sources they are from."""
+    where = [access.clause("e.access_class", "e.source_id"), "e.type = ANY(%(types)s)", "e.t_start <= %(end)s"]
+    if start is not None:
+        where.append("e.t_start > %(start)s")
+    if min_severity is not None:
+        where.append("e.severity >= %(min_severity)s")
+    w, s, e, n = AREA
+    params = {
+        "types": types, "start": start, "end": end, "min_severity": min_severity, "cell": DENSITY_DEG,
+        "w": w, "s": s, "e": e, "n": n,
+    }  # fmt: skip
+    rows = _rows(
+        conn,
+        f"""
+        SELECT floor(ST_X(p.pt) / %(cell)s)::int AS x, floor(ST_Y(p.pt) / %(cell)s)::int AS y, e.source_id,
+               count(*) AS n, min(e.t_start) AS first
+        FROM event e CROSS JOIN LATERAL (SELECT {_POINT} AS pt) p
+        WHERE {" AND ".join(where)}
+          AND (e.geom IS NULL OR e.geom && ST_MakeEnvelope(%(w)s, %(s)s, %(e)s, %(n)s, 4326))
+        GROUP BY 1, 2, 3
+        """,
+        params,
+    )
+    cells: dict[tuple[int, int], int] = {}
+    for r in rows:
+        if r["x"] is not None:
+            cells[r["x"], r["y"]] = cells.get((r["x"], r["y"]), 0) + r["n"]
+    return {
+        "n": sum(r["n"] for r in rows),
+        "unplaced": sum(r["n"] for r in rows if r["x"] is None),
+        "first": min((r["first"] for r in rows), default=None),
+        "sources": {r["source_id"] for r in rows},
+        "cells": [
+            {"lon": round(x * DENSITY_DEG, 3), "lat": round(y * DENSITY_DEG, 3), "n": c}
+            for (x, y), c in sorted(cells.items())
+        ],
+    }
+
+
+__all__ = [
+    "AREA",
+    "CELL_DEG",
+    "DENSITY_DEG",
+    "density",
+    "event",
+    "events",
+    "newest",
+    "summary",
+    "types",
+    "with_children",
+]

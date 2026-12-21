@@ -54,6 +54,17 @@ export interface HeatCell {
   tip: string[];
 }
 
+/** A quantity on a grid, one step of colour a cell (`fieldOf` in fields.ts). */
+export interface FieldPicture {
+  bounds: [[number, number], [number, number]];
+  nx: number;
+  ny: number;
+  /** 0: no value; else 1 to 255 along `colours` */
+  steps: Uint8Array;
+  colours: string[];
+  say: (step: number) => string;
+}
+
 const SI = L.latLngBounds([45.42, 13.37], [46.88, 16.61]);
 const WORLD: L.LatLngExpression[] = [
   [89, -179],
@@ -77,6 +88,16 @@ function tipOf(lines: string[]): HTMLElement {
 function resolve(colour: string, el: Element): string {
   const m = /^var\((--[\w-]+)\)$/.exec(colour);
   return m ? getComputedStyle(el).getPropertyValue(m[1]!).trim() || '#888' : colour;
+}
+
+/** 255 steps between colours (#rrggbb), each as red, green, blue and full opacity. */
+function rampOf(colours: string[]): number[][] {
+  const rgb = colours.map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)));
+  return Array.from({ length: 255 }, (_, k) => {
+    const at = (k / 254) * (rgb.length - 1);
+    const i = Math.min(Math.floor(at), rgb.length - 2);
+    return [...rgb[i]!.map((v, j) => Math.round(v + (rgb[i + 1]![j]! - v) * (at - i))), 255];
+  });
 }
 
 function rings(geometry: { [key: string]: unknown } | null | undefined): L.LatLngExpression[][] {
@@ -104,6 +125,7 @@ export interface AlertMark {
 
 interface Props {
   base: MapBase | undefined;
+  field?: FieldPicture;
   dots: Dot[];
   alerts?: AlertMark[];
   cells: HeatCell[];
@@ -115,7 +137,19 @@ interface Props {
   label: string;
 }
 
-export function LeafletMap({ base, dots, alerts, cells, cellDeg, selected, basemap, dark, onPick, label }: Props) {
+export function LeafletMap({
+  base,
+  field,
+  dots,
+  alerts,
+  cells,
+  cellDeg,
+  selected,
+  basemap,
+  dark,
+  onPick,
+  label,
+}: Props) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const tiles = useRef<L.TileLayer | null>(null);
@@ -143,6 +177,7 @@ export function LeafletMap({ base, dots, alerts, cells, cellDeg, selected, basem
     else m.setView(SI.getCenter(), 8);
     m.setMinZoom(m.getZoom() - 1); // one level beyond the whole country
     m.createPane('veil').style.zIndex = '350'; // above the tiles, below the data
+    m.createPane('field').style.zIndex = '360'; // above the veil, below events and places
     veil.current = L.layerGroup().addTo(m);
     heatLayer.current = L.layerGroup().addTo(m);
     dotLayer.current = L.layerGroup().addTo(m);
@@ -231,6 +266,41 @@ export function LeafletMap({ base, dots, alerts, cells, cellDeg, selected, basem
       interactive: false,
     }).addTo(group);
   }, [base, dark]);
+
+  // a quantity over the whole country: a picture stretched over its grid, and its value at the pointer
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !box.current || !field) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = field.nx;
+    canvas.height = field.ny;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const image = ctx.createImageData(field.nx, field.ny);
+    const ramp = rampOf(field.colours.map((c) => resolve(c, box.current!)));
+    field.steps.forEach((step, i) => {
+      if (step > 0) image.data.set(ramp[step - 1]!, i * 4);
+    });
+    ctx.putImageData(image, 0, 0);
+    const overlay = L.imageOverlay(canvas.toDataURL(), field.bounds, { pane: 'field', opacity: 0.72 }).addTo(m);
+    const [[south, west], [north, east]] = field.bounds;
+    const y = (lat: number) => L.CRS.EPSG3857.project(L.latLng(lat, 0)).y;
+    const tip = L.tooltip({ direction: 'right', offset: [14, 0], className: css.leafTip });
+    const over = ({ latlng }: L.LeafletMouseEvent) => {
+      const col = Math.floor(((latlng.lng - west) / (east - west)) * field.nx);
+      const row = Math.floor(((y(north) - y(latlng.lat)) / (y(north) - y(south))) * field.ny);
+      const step = col >= 0 && col < field.nx && row >= 0 && row < field.ny ? field.steps[row * field.nx + col]! : 0;
+      if (step === 0) tip.remove();
+      else tip.setLatLng(latlng).setContent(field.say(step)).addTo(m);
+    };
+    const out = () => tip.remove();
+    m.on('mousemove', over).on('mouseout movestart', out);
+    return () => {
+      m.off('mousemove', over).off('mouseout movestart', out);
+      tip.remove();
+      overlay.remove();
+    };
+  }, [field, dark]);
 
   // event grids
   useEffect(() => {

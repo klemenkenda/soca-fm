@@ -39,6 +39,7 @@ SRC = Path(__file__).resolve().parents[1] / "src" / "soca_fm"
 NO_CALLER = {
     "/health": "liveness of the process; reads nothing",
     "/ready": "the schema's revision and the loader's lag; no rows of data",
+    "/map/fields": "which maps of the whole country exist; no values",
     "/auth/providers": "which login providers are switched on, for the login page",
     "/auth/login": "the plain login page",
     "/auth/invite/{token}": "keeps an invitation in a cookie; who it is for is decided at login",
@@ -146,6 +147,7 @@ PATH_VALUES = {
     "provider": ["github"],
     "slug": ["hidden-dashboard", "public-dashboard"],
     "token": ["a" * 43],
+    "id": ["air_temperature", "pm10", "temperature_climate"],  # a field of the map
     "user_id": [1],
     "token_id": [1],
     # a vector tile: the tile of zoom 7 with Ljubljana, where the hidden things of this test are
@@ -155,7 +157,7 @@ PATH_VALUES = {
     "y": [45],
 }
 # Arguments an endpoint cannot be called without.
-REQUIRED = {"quantity": "active_power", "key": "hidden_key"}
+REQUIRED = {"quantity": "active_power", "key": "hidden_key", "type": "test_secret"}
 # Arguments that point an endpoint at hidden things; each is tried on its own.
 PROBES = {
     "source": ["sunseed"],

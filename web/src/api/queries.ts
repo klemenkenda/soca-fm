@@ -5,6 +5,7 @@ import {
   QueryClient,
   useInfiniteQuery,
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
@@ -448,8 +449,48 @@ export function useSaveDashboard() {
 export function useNewestEvents(limit: number) {
   return useQuery({
     queryKey: ['events-newest', limit],
-    queryFn: () =>
-      unwrap(api.GET('/api/v1/events', { params: { query: { limit } } })) as Promise<Schemas['EventPage']>,
+    queryFn: () => unwrap(api.GET('/api/v1/events', { params: { query: { limit } } })) as Promise<Schemas['EventPage']>,
     refetchInterval: 120_000,
+  });
+}
+
+// ---------------------------------------------------------------- the map's layers over the whole country
+export type MapField = Schemas['MapField'];
+export type LongPeriod = 'month' | 'year' | 'years3' | 'all';
+
+const dataOf = <T>(results: { data: T | undefined }[]) => results.map((r) => r.data);
+
+/** Events per cell over months and years, one answer for each type that is shown (undefined until it is there). */
+export function useEventDensities(types: string[], period: LongPeriod | null, serious: ReadonlySet<string>) {
+  return useQueries({
+    queries: types.map((type) => {
+      const min_severity = serious.has(type) ? 3 : undefined;
+      return {
+        queryKey: ['event-density', type, period, min_severity],
+        queryFn: () =>
+          unwrap(api.GET('/api/v1/events/density', { params: { query: { type, period: period!, min_severity } } })),
+        enabled: period !== null,
+        staleTime: 3600_000,
+      };
+    }),
+    combine: dataOf<Schemas['EventDensity']>, // the same array until an answer changes
+  });
+}
+
+export function useMapFields() {
+  return useQuery({
+    queryKey: ['map-fields'],
+    queryFn: () => unwrap(api.GET('/api/v1/map/fields')),
+    staleTime: 3600_000,
+  });
+}
+
+export function useMapField(id: string | null, period: string | undefined) {
+  return useQuery({
+    queryKey: ['map-field', id, period],
+    queryFn: () => unwrap(api.GET('/api/v1/map/fields/{id}', { params: { path: { id: id! }, query: { period } } })),
+    enabled: id !== null,
+    staleTime: 300_000,
+    refetchInterval: 600_000,
   });
 }
