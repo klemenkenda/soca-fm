@@ -1183,3 +1183,18 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 - One icon for lists, map and overview (`web/src/components/alerts`). The shape is what the alert regards: a triangle for a hazard, a circle for one sensor, a square for a source or the system. The symbol is its type: water, air, radiation, temperature; no signal, missing values, a flat line, out of range, a spike, far from its neighbours; collection. A warning is outlined in amber, an alarm filled in red. The alerts page explains them.
 - One line of text per rule, in the same place: a threshold alert says value and threshold; a silent sensor how long no measurement has come and when the last one was; the others the share missing, the value that stays, the limit passed, the jump, the median of the neighbours. The peak is shown for hazards only.
 - `formatNumber` writes a dash for what is no number, so that "NaN" cannot appear anywhere.
+
+## D-077: Power, gas, wastewater plants and airports from the GURS cadastre of public infrastructure (2026-12-21)
+
+**Context.** Plan 12, B7 names OpenStreetMap as the first source for the power network. The cadastre that gave the roads (D-059) also holds the electricity, gas and sewage networks and the airports, CC BY 4.0, reported by their operators.
+
+**Decision.**
+
+- **Source: the cadastre**, connector `gurs_kgi`, importer `infra/utilities.py`. Entities are made only of what a crisis view needs: substations of 110 kV and more, lines of 110, 220 and 400 kV, hydropower plants, the gas transmission network (the operator is whoever runs the border stations), municipal wastewater plants, airports. The distribution networks are not imported.
+- **One installation, one entity.** The cadastre has a row for a fence, a building and a yard; objects of one type close together are one entity, with the code of each (`gurs_gji_obj`). Sections of one line are one line by name and voltage, unnamed ones where they touch.
+- **No duplicates of other sources.** Dams of the plant connector and the border points of ENTSOG are found by place and keep their name.
+- **ELES's flow series** lead to their line by voltage and the two places (`entity_xref`, scheme `eles_line`). Both circuits of a double line lead to one geometry.
+- **`connects`** from line to substation is derived from geometry (within 200 m), marked `confidence = derived` and "transmission only, from open data". It is no operator's model of the network and says nothing about switching.
+- Rows that are plainly miscoded are left out: underground 220 and 400 kV cables (there are none), cathodic protection, gas pipes under a voltage code, abandoned objects.
+
+**Consequences.** 76 substations, 206 lines, 18 hydropower plants, 186 gas stations, 470 transmission pipelines, 324 wastewater plants, 6 airports. An installation without a usable name is called after its settlement and marked `unnamed`; lines without a name are "Vod 110 kV". A line's name may stand on part of its route only, the rest being an unnamed line. 19 of 27 flow series find their line; the others name routes the cadastre splits at stations between. Outages carry EIC codes, for which no open list was found yet. Left out: thermal plants and ports (no usable names), and the water supply, whose file GURS flags with a warning.
