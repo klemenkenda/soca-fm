@@ -29,6 +29,7 @@ import pandas as pd
 import psycopg
 
 from . import calibrate, dataset, run, score
+from . import runoff as runoff_inputs
 from . import weather as weather_inputs
 from .targets import Group, Targets, resolve
 
@@ -86,7 +87,10 @@ def run_backtest(
     weather = None
     if group.covariates and (oracle or run.reads_weather(models or group.models)):
         weather = weather_inputs.loaded(group.covariates, group.step, conn, lo, hi)
-    elif oracle:
+    runoff = None
+    if group.runoff and run.reads_runoff(models or group.models):
+        runoff = runoff_inputs.loaded(group.step * group.horizon, conn, issues[0], issues[-1])
+    if oracle and weather is None and runoff is None:
         raise ValueError(f"group {group.name} names no covariates: there is nothing to be an oracle of")
     seen = score.truth(reader, series, group.step, issues[0].floor(group.step) + group.step, hi)
     frames: list[pd.DataFrame] = []
@@ -95,7 +99,7 @@ def run_backtest(
     seconds: dict[str, float] = {}
     for at in issues:
         predictions = run.predict(group, series, at, reader=reader, lags=targets, targets=targets, only=models,
-                                  weather=weather, oracle=oracle)  # fmt: skip
+                                  weather=weather, oracle=oracle, runoff=runoff)  # fmt: skip
         issued = [run.long_frame(p.model.name, at, p.forecast) for p in predictions]
         for p in predictions:
             seconds[p.model.name] = seconds.get(p.model.name, 0.0) + p.seconds
@@ -137,6 +141,9 @@ def run_backtest(
         }
         if weather is not None
         else None,
+        "runoff": {"label": "oracle" if oracle else "as_issued", "version": runoff.gauges.version}
+        if runoff is not None
+        else None,
         "rows_read": len(rows),
         "model_seconds": {k: round(v, 2) for k, v in seconds.items()},
         # by what each model's band would have had to be multiplied to hold 80 % (calibrate.py)
@@ -145,6 +152,12 @@ def run_backtest(
         "code": run.code(),
     }
     return Result(group.name, summary, forecasts, table, score.skill(table) if len(table) else pd.DataFrame())
+
+
+def _label(summary: dict[str, Any]) -> str | None:
+    """``as_issued`` or ``oracle``; None where the models were given no forecast of the weather."""
+    label = (summary.get("covariates") or summary.get("runoff") or {}).get("label")
+    return str(label) if label else None
 
 
 def markdown(result: Result) -> str:
@@ -159,7 +172,7 @@ def markdown(result: Result) -> str:
                 "",
                 "**Oracle:** the models were given the weather forecasts of later runs. Not a forecast anyone could have made.",
             ]
-            if (s.get("covariates") or {}).get("label") == "oracle"
+            if _label(s) == "oracle"
             else []
         ),
         "",
@@ -184,7 +197,7 @@ def keep_scores(conn: psycopg.Connection[Any], result: Result) -> int:
 
     from .run import _MODEL
 
-    if (result.summary.get("covariates") or {}).get("label") == "oracle":
+    if _label(result.summary) == "oracle":
         raise weather_inputs.Leak("the scores of an oracle are not those of a forecast: they are not kept")
     with conn.transaction():
         for name in sorted(set(result.scores["model"])):
@@ -201,9 +214,9 @@ def against_oracle(honest: Result, oracle: Result, models: list[str], margin: fl
     bucket beyond the first six hours where it does not, by ``margin``: either the weather does not
     matter to the model there, or the back-test saw what it should not have. Both results must be
     of the same issue times; ``models`` are those that read covariates."""
-    if (oracle.summary.get("covariates") or {}).get("label") != "oracle":
+    if _label(oracle.summary) != "oracle":
         raise ValueError("the second result must be the oracle")
-    if (honest.summary.get("covariates") or {}).get("label") != "as_issued":
+    if _label(honest.summary) != "as_issued":
         raise ValueError("the first result must be a back-test with covariates as issued")
 
     def errors(result: Result) -> pd.Series:

@@ -32,6 +32,7 @@ from soca_fm.models.base import QuantileForecast, SeriesInfo
 from soca_fm.store import db
 
 from . import calibrate, dataset
+from . import runoff as runoff_inputs
 from . import weather as weather_inputs
 from .targets import Group, Targets, resolve
 
@@ -70,6 +71,7 @@ def predict(
     spare: Sequence[str] = (),
     weather: weather_inputs.Weather | None = None,
     oracle: bool = False,
+    runoff: runoff_inputs.Runoff | None = None,
 ) -> list[Prediction]:
     """The forecasts of every model of the group for one issue time. Series without enough
     context are left out for all models alike, so that the models are compared on the same cases.
@@ -78,8 +80,9 @@ def predict(
     taking the others with them: the failure is logged and the model has no forecast for this issue
     time. A back-test names none, so that nothing is hidden there.
 
-    ``weather``, ``oracle``: the covariates of the group, see ``dataset.build_context``."""
-    ctx = dataset.build_context(group, series, issue_time, reader=reader, lags=lags, weather=weather, oracle=oracle)
+    ``weather``, ``runoff``, ``oracle``: the covariates of the group, see ``dataset.build_context``."""
+    ctx = dataset.build_context(group, series, issue_time, reader=reader, lags=lags, weather=weather, oracle=oracle,
+                                runoff=runoff)  # fmt: skip
     check(ctx.inputs, ctx.issue_time)
     ok = dataset.usable(ctx, group)
     kept = [s for s, k in zip(ctx.series, ok, strict=True) if k]
@@ -129,18 +132,26 @@ def reads_weather(names: Sequence[str]) -> bool:
     return any(getattr(models.load(name), "covariates", False) for name in names)
 
 
+def reads_runoff(names: Sequence[str]) -> bool:
+    """Whether any of the models reads the simulated flow: the catchments are run only for those that do."""
+    return any(getattr(models.load(name), "runoff", False) for name in names)
+
+
 def check(inputs: dict[str, Any], issue_time: pd.Timestamp) -> None:
     """Refuse a context whose covariates are from after its issue time unless it is labelled an oracle.
 
     The context builder guards itself; this reads what the context says it used, so that a context
     built in some other way is held to the same rule."""
-    cov = inputs.get("covariates")
-    if not cov or cov.get("label") == "oracle":
-        return
-    named = [*inputs.get("covariate_runs", []), *([cov["newest_run"]] if cov.get("newest_run") else [])]
-    limit = min(issue_time, dataset.utc(cov["cutoff"])) if cov.get("cutoff") else None
-    if cov.get("label") != "as_issued" or limit is None or any(dataset.utc(t) > limit for t in named):
-        raise weather_inputs.Leak(f"covariates of {issue_time}: runs {named[-3:]} against a cutoff of {limit}")
+    for what in ("covariates", "runoff"):
+        cov = inputs.get(what)
+        if not cov or cov.get("label") == "oracle":
+            continue
+        named = [cov["newest_run"]] if cov.get("newest_run") else []
+        if what == "covariates":
+            named = [*inputs.get("covariate_runs", []), *named]
+        limit = min(issue_time, dataset.utc(cov["cutoff"])) if cov.get("cutoff") else None
+        if cov.get("label") != "as_issued" or limit is None or any(dataset.utc(t) > limit for t in named):
+            raise weather_inputs.Leak(f"{what} of {issue_time}: runs {named[-3:]} against a cutoff of {limit}")
 
 
 def long_frame(model: str, issue_time: pd.Timestamp, fc: QuantileForecast) -> pd.DataFrame:
@@ -198,7 +209,7 @@ def store(
     p: Prediction,
 ) -> tuple[int, int] | None:
     """Write one model's forecast of a group as issued: (run_id, rows). None: it was issued before."""
-    if p.inputs.get("covariates", {}).get("label") == "oracle":
+    if any((p.inputs.get(w) or {}).get("label") == "oracle" for w in ("covariates", "runoff")):
         raise weather_inputs.Leak("a forecast made with the weather that came was never issued: it is not stored")
     check(p.inputs, issue_time)
     with conn.transaction():
@@ -267,8 +278,17 @@ def issue(
                 except Exception:  # the models that need no weather still run
                     log.exception("group %s: no weather inputs for %s", group.name, at)
                     weather = None
+            runoff = None
+            if group.runoff and reads_runoff(todo):
+                try:
+                    with c.transaction():
+                        runoff = runoff_inputs.from_store(group.step * group.horizon, c, at)
+                        runoff_inputs.flow(runoff, at - group.step * group.context, at, at)
+                except Exception:
+                    log.exception("group %s: no runoff inputs for %s", group.name, at)
+                    runoff = None
             predictions = predict(group, series, at, reader=dataset.store_reader(c), lags=targets if late else None,
-                                  targets=targets, only=todo, weather=weather,
+                                  targets=targets, only=todo, weather=weather, runoff=runoff,
                                   spare=[m for m in todo if m != targets.reference])  # fmt: skip
             version = code()
             for p in predictions:

@@ -37,8 +37,9 @@ from soca_fm.auth import Access
 from soca_fm.models.base import Array, Context, SeriesInfo
 from soca_fm.store import db, read
 
+from . import runoff as runoff_inputs
 from . import weather as weather_inputs
-from .targets import Group
+from .targets import RUNOFF_SOURCE, Group
 
 MIN_COVERAGE = {"mean": 0.75, "median": 0.75, "min": 0.75, "max": 0.75, "sum": 1.0, "count": 1.0}
 _RULE = {"instant": "last", "mean": "mean", "median": "mean", "sum": "sum", "count": "sum", "min": "min", "max": "max"}
@@ -187,11 +188,13 @@ def build_context(
     lags: Lags | None,
     weather: weather_inputs.Weather | None = None,
     oracle: bool = False,
+    runoff: runoff_inputs.Runoff | None = None,
 ) -> Context:
     """The context of one forecast. ``lags``: None for a live run, the lag table for a past issue time.
 
     ``weather``: the provider's forecasts the group names as covariates, as they stood at the issue
-    time. ``oracle``: read later runs too, on purpose; the context then says so (weather.py)."""
+    time. ``oracle``: read later runs too, on purpose; the context then says so (weather.py). ``runoff``:
+    for river gauges, the simulated flow of their catchments and the gauges upstream (runoff.py)."""
     issue = utc(issue_time)
     step = group.step
     last = issue.floor(step)
@@ -218,7 +221,13 @@ def build_context(
         past, coming, used = weather_inputs.on_grid(weather, series, index, future, issue=issue, cutoff=cutoff)
         inputs["covariates"] = used
         inputs["covariate_runs"] = used["runs_ahead"]
-    elif oracle:
+    if runoff is not None:
+        cutoff = None if oracle else issue - lags.lag(RUNOFF_SOURCE) if lags is not None else issue
+        behind, ahead, used = runoff_inputs.on_grid(runoff, series, y, index, future, issue=issue, cutoff=cutoff)
+        past.update(behind)
+        coming.update(ahead)
+        inputs["runoff"] = used
+    if oracle and weather is None and runoff is None:
         raise ValueError("an oracle needs weather to be one of")
     return Context(group.name, issue, step, list(series), index, y, future, past_covariates=past,
                    future_covariates=coming, season=group.season, inputs=inputs)  # fmt: skip
