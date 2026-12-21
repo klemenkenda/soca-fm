@@ -2,6 +2,8 @@
 
 **Phase 3.** Depends on 04–07; forecast alerts need 11.
 
+**State, 2026-12-21, issue times:** the live groups are issued at 02:20, 08:20, 14:20 and 20:20 UTC, soon after ECMWF's runs arrive, and the ECMWF job asks every half hour, to today's runs (D-092).
+
 **State, 2026-12-21, later:** weather forecasts are inputs of a forecast (step 4, `forecast/weather.py`, D-088): ECMWF as issued at the nearest grid point, the `oracle` label and the test of a deliberate leak; Chronos-2 with weather (`chronos2_nwp`) runs and is shown for air. Four of the six acceptance checks are met.
 
 **State, 2026-12-21:** live on sentinel every six hours for power, rivers, air and sea with persistence, seasonal naive and Chronos-2 (D-082); three of the six acceptance checks are met, the fourth is a matter of six days. What follows is the state of the first part.
@@ -76,7 +78,7 @@ Keep the list in `src/soca_fm/forecast/targets.yaml` (quantity, selector, step, 
 ## E. Forecast-based warnings
 
 17. Rule kind `forecast_exceedance` (plan 11): fires when, in the newest run of the chosen model, P(value > threshold at some step within `lead_max`) ≥ `p`. Probability from the quantiles (interpolate the quantile function at the threshold). Parameters per rule: model preference order, `p`, `lead_max`, minimum skill.
-    *Done 2026-12-21 (D-092): one rule for rivers and air, p = 0.5, not yet tested against history.*
+    *Done 2026-12-21 (D-093): one rule for rivers and air, p = 0.5, not yet tested against history.*
 18. Level is at most `warning`; the alert text says it is a forecast, gives the probability, the expected time and the model. It closes when a later run drops below `p × 0.7` or when the observed alert takes over (link the two in `evidence`).
 19. Choose `p` from the back-test table to meet a stated false-alarm ratio (decide the target with the owner; start with at most one false alarm in three). Record the choice and the evidence in `docs/DECISIONS.md`.
 

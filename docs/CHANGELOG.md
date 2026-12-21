@@ -4,11 +4,19 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21 15:05: Plan 15, forecasts in the charts and the visitor's view deployed on sentinel
+
+- Pulled 221093b (PR #132, and #135 of plan 13), `jobs restart api`, `jobs restart forecast`, `web/` built. Checked as a visitor: `/status` and `/catalogue` answer 401, the curves come, air has a run of `chronos2_nwp`.
+
 ## 2026-12-21: Plan 13 and 15, warnings from forecasts, incidents on the alerts page (code)
 
-- Rule kind `forecast_exceedance`: thresholds that rivers and air are expected to pass (D-092). `GET /forecasts/warnings`; shown on the first page, Slovenia now, the forecasts, the alerts and the map. No migration, no notifications. To deploy: pull, `python -m soca_fm.rules sync`, `jobs restart rules`, `jobs restart api`, build `web/`.
+- Rule kind `forecast_exceedance`: thresholds that rivers and air are expected to pass (D-093). `GET /forecasts/warnings`; shown on the first page, Slovenia now, the forecasts, the alerts and the map. No migration, no notifications. To deploy: pull, `python -m soca_fm.rules sync`, `jobs restart rules`, `jobs restart api`, build `web/`.
 - The alerts page lists the incidents of the last 24 hours, the same as the board (`/board`).
 - `/licences` is linked from the overview and from Slovenia now.
+
+## 2026-12-21: Plan 13, issue times of the forecasts and ECMWF fetched as it comes (code)
+
+- `targets.yaml`: the live groups are issued at 02:20, 08:20, 14:20 and 20:20 UTC. `ecmwf_opendata`: every half hour, to today's runs, with the 12 UTC run of the last days (D-092). To deploy: pull (the supervisor reloads itself and takes the new period of `ecmwf_opendata`), `jobs restart forecast`, `jobs restart api`.
 
 ## 2026-12-21: Plan 12 part D, dependencies between infrastructures (code)
 
