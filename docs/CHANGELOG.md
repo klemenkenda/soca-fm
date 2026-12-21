@@ -4,6 +4,10 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 16, closed accidents leave the situation board (code)
+
+- Accidents and road closures that the road feed has ended are no longer on `/board`; `/situation` lists them as ended. 112 interventions have no end in their data and stay for 24 hours. To deploy: pull, build `web/`.
+
 ## 2026-12-21: Plan 14, scenarios: the framework and type 1 (code)
 
 - `src/soca_fm/scenarios/`, the job `scenarios`, `/api/v1/scenario-types`, `/scenarios`, `/scenario-runs` (D-098). No migration. To deploy: pull (the supervisor starts the new job by itself) and `jobs restart api`, build `web/` (the board of parts has a tile for it).
