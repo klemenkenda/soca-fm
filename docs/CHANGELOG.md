@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 14, scenarios say when facilities come from OpenStreetMap (code)
+
+- The limit `L-OSM` was only in `docs/SCENARIOS.md`; results that count fire or police stations now carry it. To deploy: pull, `jobs restart scenarios`.
+- PR #128 (scenarios, type 1) was deployed at 17:50.
+
 ## 2026-12-21 19:25: Plan 12 and 15, the map of the objects deployed on sentinel
 
 - Pulled f7152d9 (PR #168), `npm ci` and `npm run build` in `web/`, `jobs restart api`. 25,738 objects of 30 types with a place are on `/objects` for a visitor.

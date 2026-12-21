@@ -203,6 +203,18 @@ def test_a_line_belongs_to_where_it_is_inside_the_shape(world):
     assert totals(run)["assets_in_area"] == 0
 
 
+def test_facilities_from_openstreetmap_are_said_to_be(world):
+    conn, _ = world
+    conn.execute(
+        "INSERT INTO entity (type, name, geom, geom_quality, access_class, attrs) "
+        f"VALUES ('fire_station', 'Far', {point(100, 900)}, 'approximate', 'public', '{{\"origin\": \"osm:n1\"}}')"
+    )
+    run, _ = compute(conn, ZONE)
+    assert "L-OSM" in codes(run)  # none lies inside, but one may be missing from the map
+    run, _ = compute(conn, {**ZONE, "asset_types": ["hospital"]})
+    assert run["status"] == "done" and "L-OSM" not in codes(run)
+
+
 def test_a_drawn_shape_is_a_drawn_shape(world):
     conn, ids = world
     run, rows = compute(conn, ring(conn, 800, 0, 1200, 200), base="'2024-01-01Z'::timestamptz")

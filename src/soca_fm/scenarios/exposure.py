@@ -176,6 +176,12 @@ SELECT e.type, count(*) FROM entity e JOIN entity_type t ON t.code = e.type
    AND (%(area)s::bigint[] IS NULL OR e.parent_id IS NULL OR e.parent_id = ANY(%(area)s))
  GROUP BY 1 ORDER BY 1
 """
+# also where none lies inside: one that OpenStreetMap lacks is missing from the count
+_FROM_OSM = """
+SELECT EXISTS (SELECT 1 FROM entity e JOIN entity_type t ON t.code = e.type
+                WHERE e.attrs->>'origin' LIKE 'osm:%%'
+                  AND CASE WHEN %(types)s::text[] IS NULL THEN t.critical ELSE e.type = ANY(%(types)s) END)
+"""
 _ROADS = """
 WITH touched AS (
   SELECT r.edge_id, r.class, ST_Intersection(r.geom, ST_Union(s.geom)) AS geom
@@ -319,6 +325,14 @@ class Exposure:
                 "bilo poškodovano.",
             )
         ]
+        if (conn.execute(_FROM_OSM, params).fetchone() or (False,))[0]:
+            out.append(
+                limit(
+                    "L-OSM",
+                    "Some facilities come from OpenStreetMap and may be missing, out of date or slightly misplaced.",
+                    "Del objektov je iz OpenStreetMap; lahko manjkajo, so zastareli ali nekoliko zamaknjeni.",
+                )
+            )
         if isinstance(spec.footprint, ZoneFootprint):
             years = spec.footprint.scenario[1:]
             out.append(
