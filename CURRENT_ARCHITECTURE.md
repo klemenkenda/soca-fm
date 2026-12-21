@@ -97,8 +97,8 @@ There is no database. Everything that needs an index builds its own in memory or
 ### 3.3 Semantics and thresholds
 
 - `semantics.csv` (394 rows): one row per (source, variable) with wildcards: long name, quantity, unit, setting, outdoor, kind (measured / model / forecast / satellite / derived / statistic), valid range. Applied at read time; raw data is never changed.
-- `thresholds.csv` (19 rows): value, averaging period, level (limit / warning / alarm), persistence, maximum age, legal basis. Station-specific high-water levels come from the metadata (`meta:0..2`).
-- Evaluation (`thresholds.py`) is a pure function. It is called **only** from the web server's `/api/sensors/warnings`, when somebody has the sensor page open. Nothing records a warning, nothing sends one, nothing knows when one started or ended.
+- `thresholds.csv` (19 rows): value, averaging period, level (limit / warning / alarm), persistence, maximum age, legal basis. Station-specific high-water levels come from the metadata (`meta:0..2`). *Since 2026-12-21 gone: its rows are rules of `src/soca_fm/rules/rules.csv` (plan 11).*
+- Evaluation (`thresholds.py`) is a pure function. It is called **only** from the web server's `/api/sensors/warnings`, when somebody has the sensor page open. Nothing records a warning, nothing sends one, nothing knows when one started or ended. *Since 2026-12-21 gone with the table: the rules engine records alerts with their start and end, and the API serves them (`/api/v1/alerts`, `/api/v1/series/{id}/rules`; plan 11).*
 
 ### 3.4 Jobs (`src/soca_fm/jobs/`, D-023)
 
