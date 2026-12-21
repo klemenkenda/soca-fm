@@ -429,6 +429,22 @@ test('an open board loads itself again when a newer version is deployed', async 
   await expect(page.getByRole('heading', { name: 'SOČA-DT' })).toBeVisible();
 });
 
+test('an accident that its source has closed is not on the board, but still among the details', async ({ page }) => {
+  const table = board(answers(OPERATOR));
+  const { items } = table['GET /api/v1/events']!.body as { items: { event_id: number; attrs: object }[] };
+  const accident = (id: number, open: boolean, lon: number) => ({
+    ...items[2]!, event_id: id, type: 'reported_accident', source: 'nap', attrs: { open }, lon, lat: 45.8,
+  });
+  table['GET /api/v1/events'] = { body: { items: [accident(21, true, 14.2), accident(22, false, 15.4)], next: null, attribution: [] } };
+  await serveApi(page, table);
+  await page.goto('/board');
+  await expect(page.locator('a[href*="event=21"]')).toHaveCount(1);
+  await expect(page.locator('a[href*="event=22"]')).toHaveCount(0);
+  await page.goto('/situation?event=22');
+  await expect(page.getByRole('heading', { name: /^Events 2/ })).toBeVisible();
+  await expect(page.getByText('ended', { exact: true })).toBeVisible();
+});
+
 test('from the board to the data: a warning, an event, a risk; radiation comes before all', async ({ page }) => {
   const table = board(answers(OPERATOR));
   const dose = {

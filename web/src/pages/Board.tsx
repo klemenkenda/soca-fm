@@ -33,7 +33,9 @@ export function Board() {
   const problem = useWatch();
   const me = useMe();
   const roads = useMapRoads();
-  const { base, alerts, expected, official, events, risks, centres, municipalityAt, failed } = useLive(lang);
+  const { base, alerts, expected, official, events: told, risks, centres, municipalityAt, failed } = useLive(lang);
+  // an accident or a closed road that its source has ended leaves the board; /situation keeps it, as ended
+  const events = useMemo(() => told.filter((e) => !(e.over && (e.kind === 'crash' || e.kind === 'closure'))), [told]);
 
   const valueOf = useMemo(
     () => (a: Alert) => {
