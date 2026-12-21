@@ -4,12 +4,14 @@
     r = runoff.loaded(horizon, conn, first_issue, last_issue)   # a back-test: read once
     past, coming, info = runoff.on_grid(r, series, y, index, future, issue=..., cutoff=...)
 
-Two inputs come out of it:
+These inputs come out of it:
 
 ``runoff``    the flow in m3/s a small snow-and-runoff model (``_hbv.py``) gives for the gauge, over the
               context and over the hours ahead. It is run from two years before the issue time, so that
               the snow lying in the mountains, the soil and the slow flow are what the weather since
               then has made them; ahead it is driven by ECMWF's rain and temperature.
+``catchment_rain``, ``catchment_temp``, ``catchment_snow``
+              what drove it: mm an hour, °C, mm of water lying (``river_net.py`` reads them).
 ``upstream``  the measured discharge at the gauges next above, together, each against its mean over
               the context. Past only: what they will measure is not known.
 
@@ -38,7 +40,7 @@ import numpy as np
 import pandas as pd
 import psycopg
 
-from soca_fm.models.base import Array, SeriesInfo
+from soca_fm.models.base import CATCHMENT, Array, SeriesInfo
 from soca_fm.store import db
 
 from . import _hbv
@@ -183,8 +185,8 @@ def from_store(horizon: pd.Timedelta, conn: psycopg.Connection[Any] | None, issu
 
 def flow(
     r: Runoff, first: pd.Timestamp, last: pd.Timestamp, cutoff: pd.Timestamp | None
-) -> tuple[pd.DatetimeIndex, Array, Array, dict[str, Any]]:
-    """The flow (m3/s) and the snow (mm of water) of every catchment at the step ends from ``first - SPIN``
+) -> tuple[pd.DatetimeIndex, Array, dict[str, Array], dict[str, Any]]:
+    """The flow (m3/s) of every catchment, and its weather (``snow`` in mm of water, ``rain`` in mm a step, ``temp`` in °C), at the step ends from ``first - SPIN``
     (or the first run there is) to ``last``, from the newest runs named at or before ``cutoff``."""
     used = [x for x in r.runs if cutoff is None or x[0] <= cutoff]
     if not used or used[0][1] > first:
@@ -208,7 +210,8 @@ def flow(
     mm, _state, snow = _hbv.simulate(np, r.gauges.params, np.nan_to_num(rain), temp, evap)
     names = [used[k][0] for k in sorted(set(of_run[of_run >= 0].tolist()))]
     info = {"newest_run": max(names).isoformat(), "steps_without_run": int(missing.sum())}
-    return ends, mm * r.gauges.scale[:, None], snow, info
+    weather = {"rain": np.nan_to_num(rain), "temp": temp, "snow": snow}
+    return ends, mm * r.gauges.scale[:, None], weather, info
 
 
 def code_of(s: SeriesInfo) -> str | None:
@@ -245,7 +248,7 @@ def on_grid(
 ) -> tuple[dict[str, Array], dict[str, Array], dict[str, Any]]:
     """``runoff`` and ``upstream`` over the context, ``runoff`` over the steps ahead, and what was used."""
     grid = index.append(future)
-    ends, q, snow, used = flow(r, index[0], future[-1], cutoff)
+    ends, q, weather, used = flow(r, index[0], future[-1], cutoff)
     newest = pd.Timestamp(used["newest_run"])
     if cutoff is not None and newest > min(cutoff, issue):
         raise Leak(f"the runoff of {issue} was driven by a run of {newest}; the newest it may read is of {cutoff}")
@@ -257,8 +260,15 @@ def on_grid(
     which = {i: row[c] for i, s in enumerate(series) if (c := code_of(s)) in row}
     for i, k in which.items():
         values[i] = np.interp(at, middle, q[k])
+    # the weather of a catchment is that of the step an hour lies in, rain as mm an hour
+    step = np.clip(np.searchsorted(ends, grid), 0, len(ends) - 1)
+    fields = {}
+    for name, x in zip(CATCHMENT, (weather["rain"] / _hbv.STEP_H, weather["temp"], weather["snow"]), strict=True):
+        fields[name] = np.full(values.shape, np.nan)
+        for i, k in which.items():
+            fields[name][i] = x[k, step]
     now = int(np.searchsorted(ends, index[-1]))
-    lying = snow[:, min(now, len(ends) - 1)]
+    lying = weather["snow"][:, min(now, len(ends) - 1)]
     info = {
         "source": SOURCE,
         "label": "oracle" if cutoff is None else "as_issued",
@@ -271,4 +281,5 @@ def on_grid(
     length = len(index)
     above = upstream(r.gauges, series, y)
     info["with_upstream"] = int(np.isfinite(above).any(axis=1).sum())
-    return {"runoff": values[:, :length], "upstream": above}, {"runoff": values[:, length:]}, info
+    behind = {"runoff": values[:, :length], "upstream": above, **{k: v[:, :length] for k, v in fields.items()}}
+    return behind, {"runoff": values[:, length:], **{k: v[:, length:] for k, v in fields.items()}}, info
