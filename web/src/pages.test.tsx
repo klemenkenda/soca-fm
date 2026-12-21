@@ -565,7 +565,10 @@ test('somebody who is not an operator sees the hazards only, and acknowledges no
   await userEvent.click(await screen.findByRole('button', { name: /Litija: Discharge above the third/ }));
   expect(screen.queryByRole('button', { name: 'Acknowledge' })).not.toBeInTheDocument();
   expect(screen.queryByRole('group', { name: 'Kind' })).not.toBeInTheDocument();
-  expect(calls.filter((c) => c.url.includes('/alerts')).every((c) => new URL(c.url).searchParams.getAll('class').join() === 'hazard')).toBe(true);
+  // the list is asked for hazards only; /alerts/areas gives nobody anything else
+  const lists = calls.filter((c) => new URL(c.url).pathname === '/api/v1/alerts');
+  expect(lists.length).toBeGreaterThan(0);
+  expect(lists.every((c) => new URL(c.url).searchParams.getAll('class').join() === 'hazard')).toBe(true);
 });
 
 test('alerts of one series are one incident, led by the highest', async () => {

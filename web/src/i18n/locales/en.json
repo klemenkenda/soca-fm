@@ -671,6 +671,8 @@
     "refused": "Acknowledging needs an operator's session with the second factor.",
     "alsoOpen_one": "{{count}} more of the same",
     "alsoOpen_other": "{{count}} more of the same",
+    "places_one": "{{count}} place",
+    "places_other": "{{count}} places",
     "sameIncident": "Alerts of the same series",
     "lastMeasurement": "Last measurement"
   },
