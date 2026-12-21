@@ -147,6 +147,11 @@ PATH_VALUES = {
     "token": ["a" * 43],
     "user_id": [1],
     "token_id": [1],
+    # a vector tile: the tile of zoom 7 with Ljubljana, where the hidden things of this test are
+    "layer": ["entities", "events", "roads", "rivers", "floods"],
+    "z": [7],
+    "x": [69],
+    "y": [45],
 }
 # Arguments an endpoint cannot be called without.
 REQUIRED = {"quantity": "active_power", "key": "hidden_key"}

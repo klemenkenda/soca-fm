@@ -1072,3 +1072,16 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 - **The question** (`hazards.exposed`, `python -m soca_fm.infra exposed`) takes the entities of critical types (`entity_type.critical`) inside the municipality's outline that intersect a zone of the scenario. Lines count (a bridge over the river is in the zone).
 
 **Consequences.** On the map of 2026-10-27: Q10 343.0 km² in 51,621 zones, Q100 579.5 km² in 54,627, Q500 746.9 km² in 41,145; validity areas 1,817.9 km². The stored area equals the area the map states (two zones of 0.00001 m² are dropped). In Ljubljana 79 critical entities stand in Q100 zones, all bridges; the question takes 31 to 97 ms (check 5). The import takes about 8 minutes for the four layers.
+
+## D-068: Vector tiles from the API, one layer per request, built by queries rather than SQL functions (2026-12-21)
+
+**Context.** Plan 12 step 7 asks for vector tiles of every network and point layer, simplified per zoom, minor roads dropped under zoom 10, served by the API of plan 08; and for events a layer filtered by the caller's access like `GET /events`. Acceptance check 7: tiles of zoom 7 over the whole country under 500 kB each. The plan named SQL functions `tiles_entities(z, x, y, types)`.
+
+**Decision.**
+
+- **`GET /api/v1/tiles/{layer}/{z}/{x}/{y}.mvt`**, layers `roads`, `rivers`, `entities`, `floods`, `events`; one layer per request, so each is cached and refreshed on its own (the networks for 6 hours, the events for a minute, in the API's own cache, compressed like every answer).
+- **Queries in Python, not SQL functions** (`store/queries/tiles.py`): the caller's access becomes part of the query the same way as everywhere else in the API (`Access.clause`), with no migration for every change of a layer.
+- **By zoom**: roads class 1-4 under zoom 8, to 7 under 10, every public road from 10, forest roads and paths from 13; rivers wider than 10 m under 9, than 2 m under 11; entities of critical types only under 10; flood zones from 10 (at 9 one tile of Ljubljana's Q100 zones is 410 kB); events of the last 7 days (1-31). Lines and areas simplified by about a pixel.
+- **The check** (`infra/maptiles.py`, in `python -m soca_fm.infra check`) measures every tile of zoom 7 over Slovenia, all layers together, as a caller who sees everything.
+
+**Consequences.** On the laptop's copy of the registers the largest tile of zoom 7 is 317 kB, all layers together (roads 117, rivers 142, entities 59 kB). The web application does not draw the tiles yet; its client types know the route.
