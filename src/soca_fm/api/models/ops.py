@@ -74,6 +74,58 @@ class OpsIngest(Model):
     files: list[IngestFile] = Field(description="The files finished last, the newest first.")
 
 
+class FlowNode(Model):
+    id: str = Field(description="`domain:*`, `step:*`, `store:*`, `kind:*` or `access:*`.", examples=["store:lake"])
+    column: int = Field(
+        description="0 the field of the source, 1 how far its download is, 2 the store, 3 the kind, 4 who may see it."
+    )
+    records: int
+
+
+class FlowLink(Model):
+    source: str
+    target: str
+    records: int
+
+
+class FlowSource(Model):
+    source: str
+    domain: str
+    series: int
+    db: int = Field(description="Values in the database.")
+    lake: int = Field(description="Values in the lake.")
+    events: int
+    parts_done: int | None = Field(None, description="Parts of its downloads that are here; null: it has no download.")
+    parts_planned: int | None = None
+    step: str = Field(description="`complete`, `downloading`, or `live`: collected live only, nothing to download.")
+
+
+class FlowFacts(Model):
+    sources: int
+    sources_with_records: int
+    series: int
+    collected: int
+    parts_done: int = Field(
+        description="Parts of all downloads that are here (a station and a year, a month of a grid)."
+    )
+    parts_planned: int
+    downloading: list[str] = Field(description="Sources whose download is not complete.")
+    db: int
+    lake: int
+    events: int
+    hourly: int | None = Field(None, description="Rows of the hourly aggregate of the database, estimated.")
+    daily: int | None = None
+
+
+class OpsFlow(Model):
+    """The data flow in records (a value of a series or an event), as the nodes and links of a diagram."""
+
+    nodes: list[FlowNode]
+    links: list[FlowLink]
+    sources: list[FlowSource]
+    facts: FlowFacts
+
+
 class Disk(Model):
     mount: str
     total: int

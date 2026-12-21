@@ -13,10 +13,11 @@ from fastapi import APIRouter, Depends, Query
 from starlette.responses import Response
 
 from soca_fm.jobs import report
+from soca_fm.store.queries import flow as flow_queries
 from soca_fm.store.queries import ingest as ingest_queries
 from soca_fm.store.queries import system
 
-from .. import cache, models
+from .. import cache, flow, models
 from ..access import Access
 from ..deps import Database, require_scope
 from ..errors import not_found
@@ -82,6 +83,23 @@ def ingest(
             "sources": ingest_queries.by_source(db.conn, access),
             "files": ingest_queries.recent_files(db.conn, access, source=source, limit=limit),
         }
+    )
+
+
+@router.get("/flow", response_model=models.OpsFlow, summary="Where the records are, from the sources to the pages")
+def data_flow(db: Database, access: Operator) -> Response:
+    """The data flow counted in records (a value of a series, or an event): by the field of the source,
+    collected or still to download, kept in the database, the lake or the table of events, what kind of
+    record it is, and who may see it. `waiting` is an estimate from the parts the downloads still plan.
+    Sources the caller has no grant on are left out."""
+    return _private(
+        flow.build(
+            flow_queries.series_records(db.conn, access),
+            flow_queries.event_records(db.conn, access),
+            flow_queries.sources(db.conn, access),
+            (report.snapshot() or {}).get("downloads"),
+            flow_queries.aggregates(db.conn),
+        )
     )
 
 

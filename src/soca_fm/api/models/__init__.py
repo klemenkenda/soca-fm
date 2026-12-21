@@ -92,7 +92,7 @@ from .forecasts import (
     ForecastStep,
     SeriesForecast,
 )
-from .ops import OpsIngest, OpsJobs, OpsLog, OpsMachines
+from .ops import OpsFlow, OpsIngest, OpsJobs, OpsLog, OpsMachines
 from .registry import (
     Catalogue,
     Entity,
@@ -224,6 +224,7 @@ __all__ = [
     "NewToken",
     "NewUser",
     "OpenInvitation",
+    "OpsFlow",
     "OpsIngest",
     "OpsJobs",
     "OpsLog",
