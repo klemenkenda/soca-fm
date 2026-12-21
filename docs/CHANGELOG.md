@@ -144,6 +144,11 @@ Times are local (CET) unless marked UTC.
 
 - Pulled a272a32 (PR #127), `jobs restart api`, `web/` built. Checked as a visitor: all parts ok but the download of history (two archives make no progress).
 
+## 2026-12-21: Radiation: the live readings reach the store (code only; not deployed)
+
+- Seen by the owner: radiation in the store ended the day before. The provider had the readings and `radioaktivnost_live` fetched them every 30 minutes, but into `_polls/live/latest.parquet`, a rolling two-day file the loader does not read. The store got radiation only from the daily job's year tables.
+- `radioaktivnost --latest` now also writes one table per UTC day, `_polls/<day>/latest.parquet`, at every poll that brought readings of that day, and announces it to the loader. A day of the live file without a table is written too, so the first poll after deployment brings in the two days it holds. One small file per day; the live file stays as it was.
+
 ## 2026-12-21: Plan 13, weather forecasts as inputs of a forecast (code)
 
 - `forecast/weather.py`, `covariates` in `targets.yaml`, model `chronos2_nwp`, `backtest --oracle` (D-088). Air runs and shows `chronos2_nwp`; rivers are unchanged. To deploy: pull, `jobs restart forecast`, `jobs restart api`; DEPLOYMENT.md §3.15.
