@@ -19,6 +19,10 @@ adds; each automatic merge is written to ``attrs.merged_from`` and can be undone
    the centre of a settlement says nothing about distance.
 5. Road-weather stations are never merged: DARS and DRSI number and place theirs independently.
 
+A thing its provider gives no name, only a code, is called after the settlement it stands in; the code
+stays in ``entity_xref`` and ``attrs.origin``. When a thing gets another name, the titles of its alerts
+follow, as they begin with it.
+
 Entities are never deleted. When a later run merges two that already exist, the series and codes
 move to one of them and the other stays, with ``attrs.merged_into``.
 """
@@ -127,9 +131,9 @@ class Cluster:
 
 
 def _better(a: Place, b: Place) -> Place:
-    """Of two descriptions of the same code, the one with the better position."""
-    ka = (a.lat is None, _QUALITY[a.geom_quality])
-    kb = (b.lat is None, _QUALITY[b.geom_quality])
+    """Of two descriptions of the same code, the one with the better position, then the one with a name."""
+    ka = (a.lat is None, _QUALITY[a.geom_quality], a.nameless)
+    kb = (b.lat is None, _QUALITY[b.geom_quality], b.nameless)
     return b if kb < ka else a
 
 
@@ -238,9 +242,28 @@ def sync_types(conn: psycopg.Connection[Any], path: Path | None = None) -> int:
 _STAGE = """
 CREATE TEMP TABLE _entity (
   origin text PRIMARY KEY, entity_id bigint, type text, name text, lat double precision, lon double precision,
-  geom_quality text, elevation real, access_class text, attrs jsonb
+  geom_quality text, elevation real, access_class text, attrs jsonb, nameless boolean
 ) ON COMMIT DROP;
 CREATE TEMP TABLE _xref (scheme text, code text, origin text, PRIMARY KEY (scheme, code)) ON COMMIT DROP;
+"""
+
+# Farther than this from a settlement (a grid point abroad) the made-up name stays.
+_SETTLEMENT_DEG = 0.02
+_CALL = """
+UPDATE _entity n SET name = CASE WHEN n.type = 'grid_point' THEN 'Grid point at ' || p.name ELSE p.name END
+  FROM (SELECT s.origin, near.name
+          FROM _entity s CROSS JOIN LATERAL (
+               SELECT e.name, e.geom <-> ST_SetSRID(ST_MakePoint(s.lon, s.lat), 4326) AS far
+                 FROM entity e WHERE e.type = 'settlement' AND e.geom IS NOT NULL
+                ORDER BY 2 LIMIT 1) near
+         WHERE s.nameless AND s.lat IS NOT NULL AND near.far < %(limit)s) p
+ WHERE n.origin = p.origin
+"""
+_TITLES = """
+UPDATE alert a SET title = n.name || substr(a.title, length(e.name) + 1)
+  FROM _entity n JOIN entity e USING (entity_id)
+ WHERE a.entity_id = e.entity_id AND e.name <> n.name AND starts_with(a.title, e.name || ': ')
+   AND NOT coalesce((e.attrs->>'locked')::boolean, false)
 """
 
 _CREATE = """
@@ -319,17 +342,32 @@ def apply(conn: psycopg.Connection[Any], groups: list[Cluster]) -> dict[str, int
                 next((p.elevation for p in c.members if p.elevation is not None), None),
                 "internal" if any(p.access_class == "internal" for p in c.members) else h.access_class,
                 json.dumps(c.attrs(), ensure_ascii=False, sort_keys=True),
+                h.nameless,
             )
         )
     db.copy_rows(
         conn,
         "_entity",
-        ["origin", "entity_id", "type", "name", "lat", "lon", "geom_quality", "elevation", "access_class", "attrs"],
+        [
+            "origin",
+            "entity_id",
+            "type",
+            "name",
+            "lat",
+            "lon",
+            "geom_quality",
+            "elevation",
+            "access_class",
+            "attrs",
+            "nameless",
+        ],
         rows,
     )
     db.copy_rows(
         conn, "_xref", ["scheme", "code", "origin"], ((p.scheme, p.code, c.origin) for c in groups for p in c.members)
     )
+    conn.execute(_CALL, {"limit": _SETTLEMENT_DEG})
+    conn.execute(_TITLES)  # before the entities: the old name is what they begin with
     created = conn.execute(_CREATE).rowcount
     updated = conn.execute(_UPDATE, {"kept": list(KEPT_ATTRS)}).rowcount
     # codes that pointed elsewhere: their series follow, and an entity left without a code says where it went

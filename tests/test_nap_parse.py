@@ -53,3 +53,38 @@ def test_parking_with_false_utf16_declaration():
     df = nap.parse("parking", PARKING, FETCHED, {})
     assert df.series_id.tolist() == ["nap:parking:131-0005:numberOfVacantSpaces"]
     assert df.value.tolist() == [5.0]
+
+
+def names(reader, xml):
+    return nap.parse_names(reader, nap._xml(xml.encode()))
+
+
+def test_names_are_those_people_use():
+    assert nap.clean_name("CVP - Kranj - most") == "Kranj - most" and nap.clean_name("VP - Dragomer") == "Dragomer"
+    assert nap.clean_name("Terme_Olimia ") == "Terme Olimia" and nap.clean_name("Cvpetje") == "Cvpetje"
+    assert nap.clean_name("Test") is None and nap.clean_name("CVP - ") is None and nap.clean_name(None) is None
+    assert nap.clean_name("undefined") is None
+
+
+def test_names_of_road_weather_and_of_wind_by_its_position():
+    assert names("source", """<x><source><sourceIdentification>DRSI2;216</sourceIdentification><sourceName><values>
+        <value lang="sl">Pečica</value></values></sourceName></source><source><sourceIdentification>DRSI2;3</sourceIdentification>
+        <sourceName><values><value lang="sl">Test</value></values></sourceName></source></x>""") == {"216": "Pečica"}
+    assert names("position", """<x><siteMeasurements><measuredValue index="1"><measuredValue><measurementEquipmentTypeUsed>
+        <values><value lang="sl">WSS</value><value lang="sl">Ajdovščina zahod</value></values></measurementEquipmentTypeUsed>
+        <basicData><latitude>45.885986</latitude><longitude>13.887062</longitude></basicData></measuredValue></measuredValue>
+        </siteMeasurements></x>""") == {nap._spot(45.885986, 13.887062): "Ajdovščina zahod"}
+
+
+def test_names_of_sites_say_the_town_when_the_name_does_not():
+    def site(name, city, operator="Celje"):
+        return f"""<energyInfrastructureSite id="{name}"><name><values><value>{name}</value></values></name>
+            <locationReference><city><values><value>{city}</value></values></city></locationReference>
+            <operator><name><values><value>Firma</value></values></name><city><values><value>{operator}</value></values></city>
+            </operator></energyInfrastructureSite>"""
+
+    assert names("table", f"<x>{site('MOL bencinski servis', 'Prevalje')}{site('Prešernova Velenje', 'Velenje')}</x>") == {
+        "MOL bencinski servis": "MOL bencinski servis, Prevalje", "Prešernova Velenje": "Prešernova Velenje"}
+    park = """<x><hierarchyElementGeneral id="56"><name><values><value>Ravne (Kozina)</value></values></name>
+        <operator><city><values><value>Celje</value></values></city></operator></hierarchyElementGeneral></x>"""
+    assert names("table", park) == {"56": "Ravne (Kozina)"}

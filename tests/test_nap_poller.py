@@ -76,7 +76,7 @@ def test_names_on_disk_stay_and_the_latest_poll_of_a_measurement_wins(raw):
     assert {n.rsplit("_", 1)[0] for n in days} <= set(nap.DATASETS)
 
     p = poller("2026-12-19 10:15:03", weather(-2.5))
-    assert p.run(["weather_dars"], once=True) == {"weather_dars": 1} and p.session.asked == ["b2b.weather.dars.datexii33"]
+    assert p.run(["weather_dars"], once=True) == {"weather_dars": 1} and p.session.asked[0] == "b2b.weather.dars.datexii33"
     assert [f.name for f in (raw / "_polls" / "20261219").glob("*")] == ["weather_dars_101503.parquet"]
     kept = raw / "files" / "20261219" / "weather_dars_20261219T101503.gz"                 # the name as before
     assert gzip.decompress(kept.read_bytes()) == weather(-2.5)
@@ -150,3 +150,44 @@ def test_a_wrong_position_does_not_fail_the_poll():
     rec = nap.series_meta({"series_id": "nap:wind:7:speed", "station": "7", "param": "speed", "lat": 460.1,
                            "lon": 14.5}, "feed").record()
     assert "lat" not in rec and "lon" not in rec and rec["station_id"] == "7"
+
+
+NAMES = """<d2LogicalModel xmlns="http://datex2.eu/schema/2/2_0"><elaboratedData><source><sourceCountry>si</sourceCountry>
+<sourceIdentification>DARS;101</sourceIdentification><sourceName><values><value lang="sl">CVP - Pečica</value>
+<value lang="en">CVP - Pecica</value></values></sourceName></source></elaboratedData></d2LogicalModel>""".encode()
+
+
+class NamedSite(Site):
+    """The poll and the table with the names; ``names`` None: the table fails."""
+
+    names = NAMES
+
+    def get(self, url, **kw):
+        r = super().get(url, **kw)
+        if url.endswith("b2b.weather.dars"):
+            if self.names is None:
+                raise OSError("no answer")
+            r.content = self.names
+        return r
+
+
+def named(raw):
+    return [json.loads(x).get("name") for x in (raw / "series.jsonl").read_text(encoding="utf-8").splitlines()]
+
+
+def test_a_station_gets_the_providers_name_once_a_day_and_keeps_it_when_the_table_fails(raw, monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(nap.time, "monotonic", lambda: clock[0])
+    site = NamedSite(weather(-2.5))
+    p = nap.Nap(site)
+    p.run(["weather_dars"], once=True)
+    p.run(["weather_dars"], once=True)
+    assert named(raw) == ["Pečica"] and site.asked.count("b2b.weather.dars") == 1       # one question a day
+    site.names = NAMES.replace("Pečica".encode(), b"Lemberg")
+    clock[0] += nap.NAMES_EVERY
+    p.run(["weather_dars"], once=True)
+    assert named(raw) == ["Lemberg"]                                                      # the provider renamed it
+    broken = NamedSite(weather(-2.5))
+    broken.names = None
+    assert nap.Nap(broken).run(["weather_dars"], once=True) == {"weather_dars": 1}        # a new process, no table
+    assert named(raw) == ["Lemberg"]
