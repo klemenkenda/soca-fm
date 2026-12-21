@@ -6,7 +6,11 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-21: Plan 13, river forecasts read rain, snow and the gauges upstream (code)
 
-- New model `chronos2_runoff`, shown for rivers (D-101): Chronos-2 given the flow that a snow-and-runoff model of each catchment simulates from ECMWF's forecast, and the gauges next upstream. `forecast/runoff.py`, `runoff_fit.py`, `runoff.json` (151 gauges). No migration. To deploy: pull, `jobs restart forecast`, `jobs restart api`.
+- New model `chronos2_runoff`, shown for rivers (D-102): Chronos-2 given the flow that a snow-and-runoff model of each catchment simulates from ECMWF's forecast, and the gauges next upstream. `forecast/runoff.py`, `runoff_fit.py`, `runoff.json` (151 gauges). No migration. To deploy: pull, `jobs restart forecast`, `jobs restart api`.
+
+## 2026-12-21: Plan 12, fire and police stations from OpenStreetMap (code)
+
+- Connector `osm` (by hand, 5 MB) and `python -m soca_fm.infra stations` (D-101): 912 fire stations, 111 police places. An entity's page now credits the register it was made from. To deploy: pull, `python -m soca_fm.ingest osm`, `infra stations`, then `infra dependencies`, `infra landslides`, `infra wildfire`, `infra exposure`, `jobs restart api`. No migration.
 
 ## 2026-12-21: Plan 15 and 13, how good the forecasts are; a page for each model; impossible values off the map (code)
 
@@ -129,6 +133,13 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-21: Plan 13, issue times of the forecasts and ECMWF fetched as it comes (code)
 
 - `targets.yaml`: the live groups are issued at 02:20, 08:20, 14:20 and 20:20 UTC. `ecmwf_opendata`: every half hour, to today's runs, with the 12 UTC run of the last days (D-092). To deploy: pull (the supervisor reloads itself and takes the new period of `ecmwf_opendata`), `jobs restart forecast`, `jobs restart api`.
+
+## 2026-12-21: A series is shown by its own name (code only; not deployed)
+
+- Seen by the owner: the page of `eles:si:production_nuclear_nek` was titled "Electric generation, Slovenia", and the series of power generation on the forecasts page all carried one name. The registry knew what each is (`meta.name`, from `semantics.csv`); the API did not give it and the pages showed the quantity alone.
+- API: a series has `name` (in `/series`, `/series/{id}`, an entity's series and the series of a forecast group). It is our description, not the provider's record, and goes to whoever may see the series. A name that only repeats the variable or the statistic ("sum", "max" of the earthquake counts) is left out.
+- Web: one rule, `seriesLabel`: the own name where there is one, else the quantity. Used on the series page (the quantity moves beside the place), the forecasts table (its search finds names too), the catalogue's table, the map panel, the place page and the dashboard widgets. The names are in English only.
+- Registry: the production of the Krško plant that ELES publishes among its national figures (`eles:si:production_nuclear_nek`, `eles_slovenija:production_nuclear`) belongs to the plant, not to Slovenia, once the plant is known (`plants_live` code `nek`); the same way a line's flow belongs to its line. Both are now called "Production of NEK (Krško nuclear plant, whole plant)".
 
 ## 2026-12-21: Plan 12 part D, dependencies between infrastructures (code)
 

@@ -195,11 +195,11 @@ SELECT coalesce(sum(n_all - n), 0)::bigint, coalesce(sum(people_all - people), 0
    AND (%(area)s::bigint[] IS NULL OR municipality_id = ANY(%(area)s))
 """
 # whose data the numbers are made of, to credit them: zones, buildings, residents, roads, facilities, municipalities
-_SOURCES = ("gurs_kn", "census_grid", "gurs_kgi", "zzzs_rizddz", "gurs_rpe")
+_SOURCES = ("gurs_kn", "census_grid", "gurs_kgi", "zzzs_rizddz", "gurs_rpe", "osm")
 # the files behind the tables (register_import): zones, buildings, residents, roads and structures, facilities
 _REGISTERS = """
 SELECT register, file, rows FROM register_import
- WHERE split_part(register, ':', 1) IN ('drsv_hidro', 'gurs_kn', 'census_grid', 'gurs_kgi', 'zzzs_rizddz') ORDER BY register
+ WHERE split_part(register, ':', 1) IN ('drsv_hidro', 'gurs_kn', 'census_grid', 'gurs_kgi', 'zzzs_rizddz', 'osm') ORDER BY register
 """
 
 

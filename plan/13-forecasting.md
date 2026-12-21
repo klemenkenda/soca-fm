@@ -2,7 +2,7 @@
 
 **Phase 3.** Depends on 04–07; forecast alerts need 11.
 
-**State, 2026-12-21, rivers:** the rain, temperature and snow of each gauge's whole catchment and the gauges upstream are inputs of the river forecast (`chronos2_runoff`, D-101); tested on 2023 and 2024 with ECMWF as issued. An extreme flood is still far too low. Not done: the parts of the Drava, the Mura and the Kolpa abroad, a model trained on the archives as a whole.
+**State, 2026-12-21, rivers:** the rain, temperature and snow of each gauge's whole catchment and the gauges upstream are inputs of the river forecast (`chronos2_runoff`, D-102); tested on 2023 and 2024 with ECMWF as issued. An extreme flood is still far too low. Not done: the parts of the Drava, the Mura and the Kolpa abroad, a model trained on the archives as a whole.
 
 **State, 2026-12-21, issue times:** the live groups are issued at 02:20, 08:20, 14:20 and 20:20 UTC, soon after ECMWF's runs arrive, and the ECMWF job asks every half hour, to today's runs (D-092).
 

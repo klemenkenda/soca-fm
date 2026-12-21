@@ -42,7 +42,17 @@ ABROAD = 9  # of the roads up to this class that end at the border 9 of 10 go on
 OUTSIDE = -1  # the node that stands for the roads of the neighbouring countries
 REACH = 1000  # metres from an asset to the public road
 MINOR = (17, 18)  # forest road, uncategorised road
-ASSETS = ("hospital", "health_centre", "care_home", "wastewater_plant", "gas_point", "airport", "substation")
+ASSETS = (
+    "hospital",
+    "health_centre",
+    "care_home",
+    "wastewater_plant",
+    "gas_point",
+    "airport",
+    "substation",
+    "fire_station",
+    "police_station",
+)
 Edge = tuple[int, int, int, float]  # id (not 0), node, node, length
 Tree = dict[int, tuple[int, int]]  # {bridge edge: (the one before it on the way to the core or 0, the part behind it)}
 

@@ -211,6 +211,7 @@ Access test 12-18 12:40: **33/34 return data** (one sample of each kept in `soca
 | **Lightning** (EUMETSAT MTG Lightning Imager, EO:EUM:DAT:0691) | `lightning` | flashes per 10 min for Slovenia and 12 regions, plus a list of single flashes (time, position, duration, size); in-cloud and cloud-to-ground together, ~7 km pixels | 2024-07-04 → | EUMETSAT login (`_eumetsat_auth`) | ⏳ 12-19, then hourly |
 | **Official warnings** (feeds.meteoalarm.org) | `meteoalarm` | ARSO's warnings for weather, avalanches, the coast and floods, by region or river area: colour, beginning, end, text, outline. Events, no series. The feed keeps about four days, so the archive starts 2026-12-17 and grows only while the job runs | 2026-12→ (own archive) | – | ✅ |
 | **EMSC earthquakes** | `seismic` | event list for the SI box, plus daily counts and max magnitude. Outside western Slovenia, misses most events below ~M1.5; includes some quarry blasts (see 12-19 log) | 1998→ | – | ✅ |
+| **OpenStreetMap**, points of interest (Geofabrik's extract) | `osm` | fire and police stations as places (912 and 111); no series. ODbL, share-alike | snapshot 2026-12-20 | – | ✅ |
 | **Static** | `static` | NUTS 0–3 and LAU (212 municipalities) boundaries, Copernicus DEM 30 m tiles, HydroBASINS, HydroRIVERS, E-OBS elevation | – | – | ✅ |
 | CORINE land cover, EU-Hydro | 📝 | CLMS download needs a service key | | CLMS key | 📝 |
 | Published SI research datasets | `published` | see §8b | | – | ⬇️ |

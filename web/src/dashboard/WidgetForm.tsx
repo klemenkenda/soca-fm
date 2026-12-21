@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useQuantities, useSeries, useSeriesList, type DashboardWidget } from '../api/queries';
-import { plainCode } from '../format';
+import { plainCode, seriesLabel } from '../format';
 import css from './dashboard.module.css';
 import { PERIODS, type Of, type Period } from './spec';
 
@@ -111,9 +111,14 @@ function SeriesPicker({ value, onChange }: { value: number; onChange: (id: numbe
   const asked = q.trim();
   const found = useSeriesList({ q: asked }, asked.length >= 2);
   const chosen = useSeries(value, value > 0);
-  const name = (s: { place?: string | null; quantity?: string | null; variable?: string | null }) => {
+  const name = (s: {
+    place?: string | null;
+    quantity?: string | null;
+    variable?: string | null;
+    name?: string | null;
+  }) => {
     const code = s.quantity ?? s.variable ?? '';
-    return [s.place, quantities.data?.get(code)?.name ?? plainCode(code)].filter(Boolean).join(': ');
+    return [s.place, seriesLabel(s, quantities.data?.get(code)?.name ?? plainCode(code))].filter(Boolean).join(': ');
   };
   const items = asked.length >= 2 ? (found.data?.pages.flatMap((p) => p.items) ?? []) : [];
   return (

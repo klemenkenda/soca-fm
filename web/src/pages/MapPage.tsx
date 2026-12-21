@@ -56,7 +56,7 @@ import {
   formatNumber,
   formatTime,
   formatUnit,
-  plainCode,
+  plainCode, seriesLabel,
 } from '../format';
 import { useNow, useTheme } from '../hooks';
 import { Icon } from '../shell/icons';
@@ -115,7 +115,7 @@ function Drawer({ id, onClose }: { id: number; onClose: () => void }) {
   const [chosen, setChosen] = useState<number | null>(null);
   const [filter, setFilter] = useState('');
   const name = (s: SeriesWithLatest) =>
-    quantities.data?.get(s.quantity ?? '')?.name ?? plainCode(s.variable ?? s.quantity ?? s.key);
+    seriesLabel(s, quantities.data?.get(s.quantity ?? '')?.name ?? plainCode(s.variable ?? s.quantity ?? s.key));
 
   return (
     <aside className={css.drawer} aria-label={t('map.place')}>

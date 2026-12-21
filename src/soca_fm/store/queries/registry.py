@@ -129,6 +129,15 @@ def entities(
     return _rows(conn, query, params)
 
 
+def origin_ids(conn: Conn, access: Access, attrs: Row | None) -> set[int]:
+    """The source of the register an entity was made from (``attrs.origin``, "<source>:<code>"), to credit it."""
+    name = str((attrs or {}).get("origin") or "").partition(":")[0]
+    query = (
+        f"SELECT so.source_id FROM source so WHERE so.name = %s AND {access.clause('so.access_class', 'so.source_id')}"
+    )
+    return {int(i) for (i,) in conn.execute(query, [name]).fetchall()}
+
+
 def entity(conn: Conn, access: Access, entity_id: int) -> Row | None:
     """One entity with its attributes, its providers' identifiers and its relations in both directions."""
     found = _rows(
@@ -208,6 +217,7 @@ def related(
 # ------------------------------------------------------------------ series
 _SERIES = """
     SELECT s.series_id, s.key, s.source_id, so.name AS source, s.entity_id, qn.code AS quantity, s.variable,
+           NULLIF(NULLIF(s.meta ->> 'name', s.variable), s.statistic) AS name,
            s.unit, s.statistic, EXTRACT(epoch FROM s.period)::float8 AS period_s, s.time_label, s.time_source,
            s.kind, s.official, s.access_class, s.first_ts, s.last_ts, s.n_obs{place}{more}
     FROM series s JOIN source so ON so.source_id = s.source_id
