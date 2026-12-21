@@ -12,6 +12,7 @@ import { Attribution } from '../components/Attribution';
 import { EntityDrawer } from '../components/map/EntityDrawer';
 import { corners, FIRST, GROUPS, lookOf, type Look } from '../components/map/entityKinds';
 import own from '../components/map/entityMap.module.css';
+import { FLOODS_FROM, floodTiles, type Flood } from '../components/map/floodZones';
 import { BASEMAPS, LeafletMap, resolve, tipOf, type Basemap } from '../components/map/Leaflet';
 import css from '../components/map/map.module.css';
 import { useEntityLayer } from '../components/map/useEntityLayer';
@@ -27,10 +28,7 @@ const ON_KEY = 'soca-objects-on';
 const BASE_KEY = 'soca-objects-base';
 const NETWORKS = ['roads', 'rivers'] as const;
 type Network = (typeof NETWORKS)[number];
-const FLOODS = ['Q10', 'Q100', 'Q500', 'valid'] as const;
-type Flood = (typeof FLOODS)[number];
-/** Flood zones are drawn from this zoom of the map on: from afar they are too many. */
-const FLOODS_FROM = 11;
+const FLOODS: Flood[] = ['Q10', 'Q100', 'Q500', 'valid'];
 const NETWORK_COLOUR: Record<Network, string> = { roads: 'var(--dim)', rivers: 'var(--seq-4)' };
 const NONE: never[] = [];
 
@@ -172,20 +170,7 @@ export function EntityMapPage() {
     const el = map.getContainer();
     const halo = dark ? '#131e27' : '#ffffff';
     const layers: L.Layer[] = [];
-    if (flood) {
-      const colour = resolve('var(--cat-1)', el);
-      layers.push(
-        new VectorTiles(
-          {
-            url: (z, x, y) =>
-              z < FLOODS_FROM - 1 ? null : `/api/v1/tiles/floods/${z}/${x}/${y}.mvt?scenario=${flood}`,
-            style: () => ({ colour, shape: 'circle', width: 0, fill: 0.35 }),
-            halo,
-          },
-          { pane: 'overlayPane', zIndex: 1 },
-        ),
-      );
-    }
+    if (flood) layers.push(floodTiles(flood, el, dark));
     for (const n of NETWORKS) {
       if (!networks.has(n)) continue;
       const colour = resolve(NETWORK_COLOUR[n], el);

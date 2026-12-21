@@ -2,6 +2,7 @@
 // no server). A request nobody expected is answered 404 and listed, so a path that needs more says so.
 import { readFileSync } from 'node:fs';
 import type { Page, Request } from '@playwright/test';
+import { PbfWriter } from 'pbf';
 
 const CREDIT = {
   source: 'arso_hydro',
@@ -898,6 +899,29 @@ export async function serveApi(page: Page, table: Record<string, Answer>) {
     });
   });
   return { made, unexpected };
+}
+
+/** A vector tile as the database writes it: one flood zone, a square over the middle of the tile. */
+export function floodTile(): Buffer {
+  const pbf = new PbfWriter();
+  pbf.writeMessage(
+    3,
+    (_, layer) => {
+      layer.writeVarintField(15, 2);
+      layer.writeStringField(1, 'floods');
+      layer.writeMessage(
+        2,
+        (_, f) => {
+          f.writeVarintField(3, 3);
+          f.writePackedVarint(4, [9, 2048, 2048, 26, 4096, 0, 0, 4096, 4095, 0, 15]);
+        },
+        null,
+      );
+      layer.writeVarintField(5, 4096);
+    },
+    null,
+  );
+  return Buffer.from(pbf.finish());
 }
 
 /** Scenarios that are saved and run: a run is under way for two questions, then it is done. */

@@ -1,12 +1,15 @@
-// The map of a scenario: municipalities coloured by a number, the outline, the facilities; and, in the form, the
-// drawing of an outline by clicks. Leaflet draws it; loaded with the pages that show it.
+// The map of a scenario: municipalities coloured by a number, the flood zone, the outline, the facilities; and, in
+// the form, the drawing of an outline by clicks. Leaflet draws it; loaded with the pages that show it.
 import 'leaflet/dist/leaflet.css';
 
 import L from 'leaflet';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import type { MapBase } from '../../api/queries';
 import { useTheme } from '../../hooks';
+import page from '../../pages/page.module.css';
+import { FLOODS_FROM, floodTiles, type Flood } from '../map/floodZones';
 import { BASEMAPS, resolve, rings, tipOf } from '../map/Leaflet';
 import mapCss from '../map/map.module.css';
 import css from './scenarios.module.css';
@@ -25,6 +28,8 @@ export interface Facility {
 interface Props {
   base: MapBase | undefined;
   areas?: Map<number, { colour: string; tip: string[] }>;
+  /** The flood zone that was asked about, drawn once the map is near enough. */
+  zone?: Flood | null;
   outline?: Shape | null;
   facilities?: Facility[];
   /** Corners of the outline that is being drawn; with `onDraw` a click adds one. */
@@ -40,16 +45,21 @@ const NONE: never[] = [];
 export default function ScenarioMap({
   base,
   areas = NO_AREAS,
+  zone = null,
   outline,
   facilities = NONE,
   drawn = NONE,
   onDraw,
   label,
 }: Props) {
+  const { t } = useTranslation();
   const [theme] = useTheme();
   const dark = theme === 'dark';
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
+  const coloured = useRef<L.Polygon[]>([]);
+  const [near, setNear] = useState(false);
+  const [failed, setFailed] = useState(false);
   const draw = useRef(onDraw);
   useEffect(() => {
     draw.current = onDraw;
@@ -59,6 +69,7 @@ export default function ScenarioMap({
     if (!box.current) return;
     const m = L.map(box.current, { zoomSnap: 0.25, maxBounds: SI.pad(0.5), preferCanvas: true });
     m.attributionControl.setPrefix(false);
+    m.on('zoomend', () => setNear(Math.round(m.getZoom()) >= FLOODS_FROM));
     if (box.current.clientWidth > 0) m.fitBounds(SI);
     else m.setView(SI.getCenter(), 8);
     m.on('click', (e) => draw.current?.([Number(e.latlng.lng.toFixed(5)), Number(e.latlng.lat.toFixed(5))]));
@@ -87,6 +98,7 @@ export default function ScenarioMap({
     if (!m || !box.current) return;
     const group = L.layerGroup().addTo(m);
     const edge = resolve('var(--map-edge)', box.current);
+    coloured.current = [];
     for (const place of base?.municipalities ?? []) {
       const area = areas.get(place.entity_id);
       const shape = L.polygon(
@@ -99,10 +111,29 @@ export default function ScenarioMap({
           interactive: area !== undefined,
         },
       ).addTo(group);
-      if (area) shape.bindTooltip(tipOf(area.tip), { sticky: true, className: mapCss.leafTip });
+      if (!area) continue;
+      shape.bindTooltip(tipOf(area.tip), { sticky: true, className: mapCss.leafTip });
+      coloured.current.push(shape);
     }
     return () => void group.remove();
   }, [base, areas, dark]);
+
+  // the zone lies under the municipalities: they fade when it is seen. Drawn anew they would hide the facilities
+  const seen = zone !== null && near;
+  useEffect(() => {
+    for (const shape of coloured.current) shape.setStyle({ fillOpacity: seen ? 0.2 : 0.65 });
+  }, [base, areas, dark, seen]);
+
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !zone) return;
+    // not in blue as elsewhere: the residents are
+    const tiles = floodTiles(zone, m.getContainer(), dark, { tint: 'var(--cat-7)', fill: 0.6 });
+    tiles.on('loading', () => setFailed(false));
+    tiles.on('tileerror', () => setFailed(true));
+    tiles.addTo(m);
+    return () => void tiles.remove();
+  }, [zone, dark]);
 
   // the outline and the facilities lie above the municipalities; the map moves to them
   useEffect(() => {
@@ -160,5 +191,14 @@ export default function ScenarioMap({
     return () => void group.remove();
   }, [drawn, dark]);
 
-  return <div ref={box} className={css.map} data-drawing={onDraw ? '' : undefined} role="region" aria-label={label} />;
+  return (
+    <>
+      <div ref={box} className={css.map} data-drawing={onDraw ? '' : undefined} role="region" aria-label={label} />
+      {zone && (
+        <p className={`${page.hint} ${css.zoneNote}`} role="note">
+          {t(!near ? 'scenario.zoneZoomIn' : failed ? 'scenario.zoneFailed' : 'scenario.zoneDrawn')}
+        </p>
+      )}
+    </>
+  );
 }

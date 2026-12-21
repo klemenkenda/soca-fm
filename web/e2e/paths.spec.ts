@@ -11,6 +11,7 @@ import {
   answers,
   board,
   dashboards,
+  floodTile,
   fromFile,
   officialWarning,
   people,
@@ -790,6 +791,14 @@ test('an impossible value is no alert on the map, and a notice says at how many 
 test('a scenario is saved and run, its result opens with its limits, and is held against another', async ({ page }) => {
   const api = await serveApi(page, scenarios(answers(ANALYST)));
   await page.route(/arcgisonline\.com/, (route) => route.abort());
+  let broken = false;
+  const zones: string[] = [];
+  await page.route('**/api/v1/tiles/floods/**', (route) => {
+    zones.push(route.request().url());
+    return broken
+      ? route.fulfill({ status: 500 })
+      : route.fulfill({ contentType: 'application/vnd.mapbox-vector-tile', body: floodTile() });
+  });
   await page.goto('/scenarios');
   await expect(page.getByRole('link', { name: 'Celje, small flood' })).toBeVisible();
   await page.getByRole('link', { name: 'New scenario' }).click();
@@ -828,6 +837,30 @@ test('a scenario is saved and run, its result opens with its limits, and is held
   await expect(page.getByRole('row', { name: /^Celje/ })).toContainText('20,000');
   await expect(page.getByRole('row', { name: /Osnovna šola Lava/ })).toBeVisible();
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/scenario.png', fullPage: true });
+  // the flood zone is drawn when the map is near enough, and it is said when it cannot be
+  const drawn = page.getByRole('region', { name: 'Map of the result' });
+  const note = page.getByRole('note').filter({ hasText: /flood zone/ });
+  await expect(note).toContainText('Zoom in to see the zone itself');
+  expect(zones).toEqual([]);
+  await drawn.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(note).toContainText('The flood zone is drawn');
+  const painted = () =>
+    drawn.locator('canvas.leaflet-tile').evaluateAll((tiles) =>
+      tiles.some((tile) => {
+        const { width, height } = tile as HTMLCanvasElement;
+        const [, , blue, alpha] = (tile as HTMLCanvasElement)
+          .getContext('2d')!
+          .getImageData(width / 2, height / 2, 1, 1).data;
+        return blue! > 0 && alpha! > 0;
+      }),
+    );
+  await expect.poll(painted).toBe(true);
+  expect(zones.every((url) => /\/floods\/1\d\/\d+\/\d+\.mvt\?scenario=Q100$/.test(url))).toBe(true);
+  if (process.env.SHOT) await drawn.screenshot({ path: 'test-results/scenario-zone.png' });
+  broken = true;
+  await drawn.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(note).toContainText('could not be loaded');
+
   // each fetch of the places is written down as an export: one is enough
   expect(api.made.filter((r) => /scenario-runs.*format=geojson/.test(r.url()))).toHaveLength(1);
 
