@@ -152,7 +152,9 @@ def _write(conn: psycopg.Connection[Any], source: str, normals: list[NormalRecor
     source_id = sources.ensure(conn, source)
     conn.execute(_STAGE)
     db.copy_rows(conn, "_series", COLUMNS, _rows(normals))
-    n = conn.execute(statement, {"source_id": source_id, "access": sources.access_class(source), "plants": json.dumps(PLANT_OF)}).rowcount
+    n = conn.execute(
+        statement, {"source_id": source_id, "access": sources.access_class(source), "plants": json.dumps(PLANT_OF)}
+    ).rowcount
     conn.execute("DROP TABLE _series")
     return n
 

@@ -13,11 +13,23 @@
   font-size: clamp(18px, 1.9vw, 44px); font-weight: 680;
 }
 .title svg { width: 1.6em; height: 1.6em; color: var(--accent); }
+.clock { position: absolute; z-index: 2; top: calc(3.4vh + clamp(18px, 1.9vw, 44px) * 1.6); left: 1.6vw; display: grid; gap: 0.15em; font-size: clamp(12px, 0.9vw, 22px); }
+.clock time { font-size: 2.5em; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.loaded { color: var(--muted); }
 .licences { position: absolute; z-index: 2; right: 1.6vw; bottom: 1.8vh; font-size: clamp(12px, 0.8vw, 18px); color: var(--muted); }
+.banners { position: absolute; z-index: 3; top: 0; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; width: max-content; max-width: 46vw; }
 .banner {
-  position: absolute; z-index: 3; top: 0; left: 50%; transform: translateX(-50%); width: max-content; max-width: 46vw; margin: 0; padding: 0.5em 1.2em;
-  font-size: clamp(14px, 1.1vw, 28px); font-weight: 650; color: #fff; background: #b92c2c; border-radius: 0 0 10px 10px; text-align: center;
+  margin: 0; padding: 0.5em 1.2em; font-size: clamp(14px, 1.1vw, 28px); font-weight: 650; color: #fff; background: #b92c2c;
+  border-radius: 0 0 10px 10px; text-align: center;
 }
+/* radiation: over everything else */
+.urgent {
+  display: flex; gap: 1em; align-items: center; padding: 0.7em 1.4em; font-size: clamp(16px, 1.5vw, 38px); line-height: 1.25; color: #fff; text-decoration: none;
+  background: #b00020; border-radius: 0 0 14px 14px; box-shadow: 0 0 calc(var(--u) * 30) calc(var(--u) * 8) #ff2d2d; animation: alarm 1.1s ease-in-out infinite alternate;
+}
+.urgent[data-level='warning'] { background: #a34a00; box-shadow: 0 0 calc(var(--u) * 26) calc(var(--u) * 6) #ff8a1f; }
+.urgent b { display: block; font-size: 1.3em; font-weight: 750; }
+@keyframes alarm { from { filter: brightness(1); } to { filter: brightness(1.35); } }
 
 .land { fill: var(--map-land); }
 .area { fill: transparent; stroke: var(--map-edge); stroke-width: 0.5; stroke-opacity: 0.45; }
@@ -26,16 +38,50 @@
 .area[data-risk='wildfire'] { fill: color-mix(in srgb, var(--risk-wildfire) 20%, transparent); }
 .area[data-alert='warning'] { fill: color-mix(in srgb, var(--amber) 45%, transparent); stroke: var(--amber); stroke-width: 1.6; stroke-opacity: 1; }
 .area[data-alert='alarm'] { fill: color-mix(in srgb, var(--rose) 50%, transparent); stroke: var(--rose); stroke-width: 2; stroke-opacity: 1; }
+/* ARSO's areas, in ARSO's colours; a broken edge has not begun */
+.official { --of: #f2c200; fill: color-mix(in srgb, var(--of) 17%, transparent); stroke: var(--of); stroke-width: 1.5; stroke-opacity: 0.85; stroke-linejoin: round; }
+.official[data-severity='2'] { --of: #ee7a00; fill: color-mix(in srgb, var(--of) 28%, transparent); }
+.official[data-severity='3'] { --of: #cf1322; fill: color-mix(in srgb, var(--of) 38%, transparent); stroke-width: 2.4; }
+.official[data-announced] { fill: color-mix(in srgb, var(--of) 7%, transparent); stroke-dasharray: 6 4; }
 .river { fill: none; stroke: var(--field-water); stroke-width: 1; stroke-opacity: 0.4; }
+.road { fill: none; stroke: var(--muted); stroke-width: 0.7; stroke-opacity: 0.5; stroke-linejoin: round; }
+.road[data-kind='motorway'] { stroke-width: 1.8; stroke-opacity: 0.7; }
 .edge { fill: none; stroke: var(--map-edge); stroke-width: 1.8; }
 
 .marks { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
 .mark { position: absolute; width: 0; height: 0; }
+.mark > a { color: inherit; text-decoration: none; }
+.mark > a:hover .name > span:first-child { text-decoration: underline; }
+.mark > a:focus-visible { outline: none; }
+.mark > a:focus-visible .icon { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 50%; }
 .icon {
   --halo: var(--map-land); position: absolute; left: calc(-1 * var(--r)); top: calc(-1 * var(--r)); display: block;
   width: calc(2 * var(--r)); height: calc(2 * var(--r));
 }
 .icon > span, .icon > span > svg { display: block; width: 100%; height: 100%; }
+.icon > * { position: relative; }
+/* new within the hour: a steady glow and a ring that runs out from it. Only transform and opacity move, which costs a
+   screen that is on for weeks next to nothing. */
+.mark[data-new] { --glow: #ff8a1f; z-index: 1; }
+.mark[data-new][data-level='alarm'] { --glow: #ff3b3b; }
+.mark[data-new] .icon::before, .mark[data-new] .icon::after { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; }
+.mark[data-new] .icon::before {
+  box-shadow: 0 0 calc(var(--u) * 7) calc(var(--u) * 4) var(--glow), 0 0 calc(var(--u) * 22) calc(var(--u) * 10) var(--glow);
+  animation: breathe 1.8s ease-in-out infinite alternate;
+}
+.mark[data-new] .icon::after { border: calc(var(--u) * 2) solid var(--glow); animation: ring 1.8s ease-out infinite; }
+.mark[data-new] .name { font-weight: 700; }
+.mark[data-urgent] { --glow: #ff2d2d; z-index: 2; }
+.mark[data-urgent] .icon::before { box-shadow: 0 0 calc(var(--u) * 14) calc(var(--u) * 8) var(--glow), 0 0 calc(var(--u) * 48) calc(var(--u) * 24) var(--glow); animation-duration: 0.9s; }
+.mark[data-urgent] .icon::after { border-width: calc(var(--u) * 4); animation-duration: 1.1s; }
+.mark[data-urgent] .name { font-size: calc(var(--u) * 17); }
+.mark[data-rank='event'][data-new] .disc { background: #b84300; }
+.mark[data-rank='event'][data-new] .disc path { stroke: #fff; }
+@keyframes breathe { from { opacity: 0.45; } to { opacity: 1; } }
+@keyframes ring { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(2.8); } }
+@media (prefers-reduced-motion: reduce) {
+  .mark[data-new] .icon::before, .mark[data-new] .icon::after, .urgent { animation: none; }
+}
 .disc { box-sizing: border-box; padding: 17%; border-radius: 50%; }
 .disc path { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 /* live: a filled disc; a standing risk: only an outline, in the colour of its area */
@@ -43,19 +89,28 @@
 .mark[data-rank='event'] .disc path { stroke: var(--panel-solid); }
 .mark[data-rank='risk'] .disc { background: var(--panel-solid); border: calc(var(--u) * 1.6) solid var(--tone); }
 .mark[data-rank='risk'] .disc path { stroke: var(--tone); }
-.disc[data-of='flood'] { --tone: var(--risk-flood); }
-.disc[data-of='landslide'] { --tone: var(--risk-landslide); }
-.disc[data-of='wildfire'] { --tone: var(--risk-wildfire); }
-.count {
+.disc { color: var(--panel-solid); background: var(--fg); }
+.disc path { stroke: currentColor; }
+.disc[data-of='flood'], .disc[data-of='landslide'], .disc[data-of='wildfire'] { color: var(--tone); background: var(--panel-solid); border: 1.5px solid var(--tone); }
+.disc[data-of='flood'] { --tone: var(--risk-flood, var(--field-water)); }
+.disc[data-of='landslide'] { --tone: var(--risk-landslide, #96622c); }
+.disc[data-of='wildfire'] { --tone: var(--risk-wildfire, #c9541a); }
+.icon > .count {
   position: absolute; top: -30%; right: -40%; box-sizing: border-box; min-width: 1.45em; padding: 0 0.3em; font-size: calc(var(--u) * 10);
   line-height: 1.45; text-align: center; color: #fff; background: #b92c2c; border-radius: 1em;
 }
+/* its name may have three lines, which would lie on it */
+.mark[data-rank='official']:not([data-side='left']) .count { right: auto; left: -30%; }
 
 .name {
   --off: calc(var(--r) + var(--u) * 4); position: absolute; display: grid; width: max-content; font-size: calc(var(--u) * 11); line-height: 1.2; font-weight: 520;
   text-shadow: 0 0 3px var(--map-land), 0 0 3px var(--map-land), 0 0 6px var(--map-land);
 }
 .name span + span { font-weight: 400; color: var(--muted); }
+.mark[data-rank='official'] .name { font-weight: 700; }
+.mark[data-rank='official'] .name span + span { color: var(--fg); font-weight: 480; }
+.mark[data-rank='official'] .icon { filter: drop-shadow(0 0 calc(var(--u) * 1.5) var(--map-land)); }
+.mark[data-rank='official'][data-new] .icon::before, .mark[data-rank='official'][data-new] .icon::after { border-radius: 22%; }
 .mark[data-rank='alert'] .name { font-size: calc(var(--u) * 12); font-weight: 700; }
 .mark[data-rank='alert'] .name span + span { color: var(--fg); font-weight: 560; }
 .mark[data-side='right'] .name { left: var(--off); transform: translateY(-50%); }

@@ -14,9 +14,9 @@
     "expand": "Razširi meni",
     "alerts": "Opozorila",
     "dashboards": "Nadzorne plošče",
-    "status": "Pregled",
     "forecasts": "Napovedi",
-    "board": "Situacijska tabla"
+    "board": "Situacijska tabla",
+    "live": "Stanje podrobno"
   },
   "header": {
     "language": "Jezik",
@@ -37,15 +37,31 @@
   },
   "secondFactor": {
     "notice": "Vloga {{role}} zahteva drugi faktor. Dokler ne vpišete kode, delate kot analitik.",
-    "action": "Vpiši kodo"
+    "action": "Vpiši kodo",
+    "title": "Drugi faktor",
+    "enrol": "Vaša vloga zahteva drugi faktor. Ta ključ dodajte v aplikacijo za preverjanje pristnosti na telefonu in vpišite kodo, ki jo pokaže.",
+    "due": "Vpišite šestmestno kodo iz aplikacije za preverjanje pristnosti.",
+    "key": "Ključ",
+    "open": "Odpri v aplikaciji za preverjanje pristnosti na tej napravi",
+    "code": "Koda",
+    "send": "Naprej",
+    "wrong": "Koda ni bila sprejeta. Počakajte na naslednjo in poskusite znova."
   },
   "login": {
     "title": "Prijava",
-    "intro": "Prijavite se lahko, če ste dobili vabilo. Javni podatki so vidni brez prijave.",
+    "intro": "Račune odpira skrbnik. Javni podatki so vidni brez prijave. Če ste pozabili geslo, prosite skrbnika za novo povezavo.",
     "with": "Prijava z računom {{name}}",
-    "none": "Noben način prijave ni vključen.",
     "already": "Prijavljeni ste kot {{login}}.",
-    "back": "Nazaj na stanje"
+    "back": "Nazaj na stanje",
+    "or": "ali",
+    "name": "Uporabniško ime",
+    "password": "Geslo",
+    "wrong": "Uporabniško ime ali geslo ni pravo ali pa je bilo poskusov preveč. Po desetih poskusih počakajte četrt ure.",
+    "refused": "Prijava zavrnjena. Ta račun tu ni povezan z nikomer. Prosite skrbnika za vabilo.",
+    "linkUsed": "Ta povezava je že uporabljena ali je potekla. Prosite skrbnika za novo.",
+    "welcome": "Pozdravljeni, {{login}}",
+    "invited": "Izberite geslo ali povežite račun, s katerim se boste odslej prijavljali. Povezava velja enkrat.",
+    "choose": "Shrani geslo in se prijavi"
   },
   "state": {
     "loading": "Nalagam …",
@@ -359,7 +375,8 @@
       "superseded": "nadomeščeno z novejšo datoteko"
     },
     "tabs": {
-      "overview": "Strežniki",
+      "status": "Pregled",
+      "machines": "Strežniki",
       "live": "Sprotni viri",
       "processes": "Procesi",
       "jobs": "Opravila in dnevniki",
@@ -648,7 +665,7 @@
   },
   "alerts": {
     "title": "Odprta opozorila",
-    "onMap": "Pokaži na zemljevidu",
+    "onMap": "Opozorila iz meritev",
     "data": "Tudi opozorila o podatkih",
     "none": "Ni odprtih opozoril.",
     "since": "odprto {{age}}",
@@ -710,6 +727,10 @@
     "alsoOpen_two": "še {{count}} istega",
     "alsoOpen_few": "še {{count}} istega",
     "alsoOpen_other": "še {{count}} istega",
+    "places_one": "{{count}} kraj",
+    "places_two": "{{count}} kraja",
+    "places_few": "{{count}} kraji",
+    "places_other": "{{count}} krajev",
     "sameIncident": "Opozorila istega niza",
     "lastMeasurement": "Zadnja meritev"
   },
@@ -739,7 +760,8 @@
     "above": "{{value}}, več kot {{limit}} ni mogoče",
     "below": "{{value}}, manj kot {{limit}} ni mogoče",
     "spike": "skok za {{value}} in vrnitev",
-    "neighbour": "{{value}}, bližnje postaje {{median}}"
+    "neighbour": "{{value}}, bližnje postaje {{median}}",
+    "expected": "nad {{threshold}} od {{from}}, verjetnost {{probability}} %, srednja napoved največ {{peak}}"
   },
   "alertKey": {
     "title": "Kaj pomenijo ikone",
@@ -917,6 +939,7 @@
       "database": "Baza podatkov",
       "registry": "Register vrst in postaj",
       "events": "Štetje dogodkov",
+      "scenarios": "Scenariji »kaj če«",
       "rules": "Pravila",
       "forecast": "Računanje napovedi",
       "downloads": "Prenos zgodovine",
@@ -938,6 +961,7 @@
       "database": "Hrani vse meritve, dogodke in napovedi.",
       "registry": "Skrbi, da se seznam vrst, postaj in virov ujema z zbranimi podatki.",
       "events": "Šteje dogodke po dnevih in občinah ter jih shrani kot vrste.",
+      "scenarios": "Računa scenarije, ki jih kdo naroči: kaj leži na poplavnem ali narisanem območju.",
       "rules": "Vsako novo vrednost primerjajo s pragovi in z običajnim ter odprejo ali zaprejo opozorila.",
       "forecast": "Računa napovedi in starejše primerja s tem, kar je bilo potem izmerjeno.",
       "downloads": "Po delih prenaša arhive preteklih let.",
@@ -964,6 +988,7 @@
       "compression": "Stiskanje starih vrednosti",
       "registry": "Osveževanje registra",
       "event_counts": "Dnevno štetje",
+      "scenarios": "Računanje scenarijev",
       "rules": "Preverjanje pragov",
       "notify": "Pošiljanje sporočil",
       "forecast": "Računanje napovedi",
@@ -1050,6 +1075,19 @@
     "run_other": "{{n}} vrst, doseg {{horizon}}, nov izračun na {{every}}.",
     "curve": "Teden nazaj, teden naprej",
     "curveOf": "{{place}}, {{quantity}}: izmerjeni teden in napoved"
+  },
+  "expected": {
+    "title": "Pričakovana opozorila",
+    "short": "Pričakovano",
+    "none": "Napovedi ne pričakujejo prekoračitve pragov.",
+    "count_one": "{{count}} pričakovano opozorilo",
+    "count_two": "{{count}} pričakovani opozorili",
+    "count_few": "{{count}} pričakovana opozorila",
+    "count_other": "{{count}} pričakovanih opozoril",
+    "more_one": "in še {{count}}",
+    "more_two": "in še {{count}}",
+    "more_few": "in še {{count}}",
+    "more_other": "in še {{count}}"
   },
   "exposure": {
     "hazard": "Nevarnost",
@@ -1148,7 +1186,7 @@
     }
   },
   "board": {
-    "title": "Stanje v Sloveniji",
+    "title": "SOČA-DT",
     "licences": "Podatki in licence",
     "incomplete": "Dela podatkov ni bilo mogoče naložiti: zemljevid ni popoln.",
     "loggedOut": "Brez prijave: intervencij 112 in dogodkov na cestah ni na zemljevidu.",
@@ -1159,13 +1197,20 @@
       "crash": "prometna nesreča",
       "hazmat": "nevarna snov",
       "rescue": "reševanje",
-      "closure": "zapora ceste"
+      "closure": "zapora ceste",
+      "nuclear": "jedrski ali drug dogodek"
     },
     "risk": {
       "flood": "poplavno ogroženih: {{n}}",
       "landslide": "plazovno ogroženih: {{n}}",
       "wildfire": "požarno ogroženih: {{n}}"
-    }
+    },
+    "loaded": "Podatki nazadnje osveženi: {{time}}",
+    "marks": "Opozorila, dogodki in nevarnosti",
+    "radiationAlarm": "ALARM: POVIŠANO SEVANJE",
+    "radiationWarning": "OPOZORILO: POVIŠANO SEVANJE",
+    "more": "in še {{n}}",
+    "expected": "napoved: od {{time}} nad {{threshold}} ({{p}} %)"
   },
   "licences": {
     "title": "Podatki in licence",
@@ -1175,5 +1220,238 @@
     "licence": "Licenca",
     "none": "ni navedena",
     "terms": "pogoji"
+  },
+  "incidents": {
+    "title": "Dogodki zadnjih 24 ur",
+    "none": "V zadnjih 24 urah ni bilo dogodkov.",
+    "loggedOut": "Intervencije in dogodki na cestah so vidni po prijavi.",
+    "all": "Pokaži vseh {{n}}",
+    "count_one": "{{count}} dogodek v 24 urah",
+    "count_two": "{{count}} dogodka v 24 urah",
+    "count_few": "{{count}} dogodki v 24 urah",
+    "count_other": "{{count}} dogodkov v 24 urah"
+  },
+  "live": {
+    "title": "Stanje podrobno",
+    "lead": "Opozorila (ARSO, naša in napovedana), dogodki in nevarnosti s situacijske table ter podatki za njimi. Dogodki so iz zadnjih 24 ur.",
+    "loggedOut": "Niste prijavljeni, zato manjkajo intervencije 112 in dogodki na cestah.",
+    "list": "Kaj se dogaja",
+    "show": "Prikaži",
+    "shown": {
+      "all": "Vse",
+      "alerts": "Opozorila",
+      "events": "Dogodki",
+      "risks": "Nevarnosti"
+    },
+    "noEvents": "V zadnjih 24 urah ni dogodkov.",
+    "map": "Zemljevid opozoril in dogodkov",
+    "choose": "Izberite nekaj na seznamu ali zemljevidu, da vidite podatke.",
+    "gone": "To ne traja več ali pa nimate dostopa.",
+    "past": "Pretekla opozorila",
+    "new": "novo",
+    "over": "končano",
+    "ongoing": "ni sporočeno, da je končano",
+    "began": "Začetek",
+    "state": "Stanje",
+    "road": "Cesta",
+    "kind": "Vrsta",
+    "magnitude": "Magnituda",
+    "placeUnknown": "Natančen kraj ni znan; na zemljevidu je sredina občine.",
+    "station": "Merilno mesto",
+    "allAlerts": "Vsa opozorila",
+    "riskNote": "Stalna nevarnost, ne trenutni dogodek.",
+    "exposure": "Odpri ploščo o ogroženosti",
+    "around": "V krogu {{km}} km",
+    "nothingNear": "V bližini ni drugih opozoril ali dogodkov.",
+    "stations": "Najbližja merilna mesta",
+    "noStations": "V bližini ni merilnega mesta z novimi podatki.",
+    "atRisk": "Na nevarnih območjih v občini {{name}}",
+    "km": "{{n}} km",
+    "issued": "Napoved izdana"
+  },
+  "provenance": {
+    "title": "Od kod so podatki",
+    "terms": "pogoji uporabe",
+    "file": "datoteka z dne {{day}}",
+    "fetched": "preneseno {{day}}",
+    "counted": "Prešteto iz teh datotek {{time}}.",
+    "lastValue": "zadnja vrednost {{time}}",
+    "received": "prvič prejeto {{time}}",
+    "confirmed": "nazadnje videno pri viru {{time}}",
+    "measured": "Meritve",
+    "measuredHow": "Vrednosti, kot jih sporoča merilno mesto.",
+    "rule": "Opozorilo",
+    "ruleHow": "Sproži ga SOCA-DT, ko meritve ustrezajo njegovemu pravilu; podlaga pravila je navedena zgoraj. To ni uradno opozorilo.",
+    "forecast": "Napoved",
+    "forecastHow": "Izračunal jo je SOCA-DT iz meritev z modelom {{model}}, izdana {{time}}. To ni uradna napoved.",
+    "forecastWeather": "Izračunal jo je SOCA-DT iz meritev in vremenske napovedi ECMWF z modelom {{model}}, izdana {{time}}. To ni uradna napoved.",
+    "official": "Uradno opozorilo",
+    "officialHow": "Izdal ga je ARSO, prebrano je prek storitve MeteoAlarm. Besedilo, stopnja in območje so ARSO.",
+    "event": "Poročilo",
+    "eventHow": "Kot ga je sporočil vir.",
+    "eventNear": "Kot ga je sporočil vir. Kraj na zemljevidu je približen.",
+    "of": {
+      "flood": {
+        "title": "Karta poplav",
+        "how": "Območja, ki jih zalije 100-letna poplava. Karta pokriva le del države."
+      },
+      "landslide": {
+        "title": "Opozorilna karta plazov",
+        "how": "Izdelal jo je Geološki zavod Slovenije v merilu 1 : 25.000, v šestih stopnjah; tu štejeta najvišji dve. Pokaže, kje se plaz lahko sproži, ne pa, kako daleč seže."
+      },
+      "wildfire": {
+        "title": "Požarna ogroženost gozdov",
+        "how": "Štiri stopnje iz desetletnih gozdnogospodarskih načrtov; tu štejeta najvišji dve. Pove, kakšen je gozd, ne pa, kako suh je danes. Stavba šteje, če je tak gozd bliže kot 100 m; to razdaljo smo izbrali mi."
+      },
+      "buildings": {
+        "title": "Stavbe",
+        "how": "Kataster nepremičnin. Stavba šteje po eni točki, ne po obrisu."
+      },
+      "residents": {
+        "title": "Prebivalci",
+        "how": "Ocena: popis 2021 po kvadratnih kilometrih, razdeljen na stanovanja po površini."
+      }
+    }
+  },
+  "official": {
+    "title": "Uradna opozorila ARSO",
+    "failed": "Uradnih opozoril ni bilo mogoče naložiti.",
+    "more": "Kaj pravi",
+    "web": "Stran ARSO",
+    "until": "do {{to}}",
+    "ahead": "napovedano, od {{from}} do {{to}}",
+    "count_one": "{{count}} uradno opozorilo",
+    "count_two": "{{count}} uradni opozorili",
+    "count_few": "{{count}} uradna opozorila",
+    "count_other": "{{count}} uradnih opozoril",
+    "here": "Uradna opozorila ARSO za ta kraj",
+    "none": "Ni uradnih opozoril."
+  },
+  "arso": {
+    "by": "ARSO: {{what}}",
+    "kind": {
+      "wind": "veter",
+      "rain": "dež",
+      "snow": "sneg",
+      "thunderstorm": "nevihte",
+      "heat": "vročina",
+      "cold": "mraz",
+      "avalanche": "snežni plazovi",
+      "coast": "razmere na obali",
+      "fire": "požarna ogroženost",
+      "flood": "poplave",
+      "other": "drugo"
+    },
+    "severity": {
+      "1": "rumeno opozorilo",
+      "2": "oranžno opozorilo",
+      "3": "rdeče opozorilo"
+    },
+    "from": "od {{time}}",
+    "until": "do {{time}}",
+    "inForce": "v veljavi",
+    "announced": "napovedano, še ne velja",
+    "validity": "Veljavnost",
+    "issuer": "Izdal",
+    "page": "Stran ARSO",
+    "otherLanguage": "ARSO je to objavil samo v angleščini.",
+    "inside": "Zdaj na tem območju",
+    "nothingInside": "Na tem območju ni naših opozoril in ne dogodkov."
+  },
+  "password": {
+    "new": "Novo geslo",
+    "again": "Še enkrat isto",
+    "current": "Trenutno geslo",
+    "rule": "Vsaj 10 znakov. Tri ali štiri nepovezane besede si je lahko zapomniti in težko uganiti.",
+    "not": {
+      "same": "Gesli nista enaki.",
+      "short": "Geslo je prekratko: imeti mora vsaj 10 znakov.",
+      "long": "Geslo je predolgo: največ 200 znakov.",
+      "login": "Geslo ne sme vsebovati uporabniškega imena.",
+      "common": "To geslo je med prvimi, ki bi jih kdo poskusil. Izberite drugo.",
+      "current": "Trenutno geslo ni pravo."
+    }
+  },
+  "account": {
+    "title": "Moj račun",
+    "connect": "Poveži {{name}}",
+    "change": "Sprememba gesla",
+    "first": "Izbira gesla",
+    "save": "Shrani geslo",
+    "changed": "Geslo je shranjeno. Vaše seje na drugih napravah so končane."
+  },
+  "people": {
+    "title": "Uporabniki in skupine",
+    "tab": {
+      "people": "Uporabniki",
+      "groups": "Skupine"
+    },
+    "lead": "Kdo ima račun. Vloga pove, kaj kdo sme početi; skupine odpirajo podatke, ki niso javni.",
+    "add": "Dodaj uporabnika",
+    "person": "Uporabnik",
+    "login": "Uporabniško ime",
+    "loginRule": "Črke, števke, pika, vezaj. Pozneje ga ni mogoče spremeniti.",
+    "name": "Ime in priimek",
+    "org": "Ustanova",
+    "email": "E-pošta (neobvezno)",
+    "role": "Vloga",
+    "groups": "Skupine",
+    "noGroups": "nobena",
+    "ways": "Način prijave",
+    "password": "geslo",
+    "notYet": "še nobeden",
+    "lastLogin": "Zadnja prijava",
+    "never": "nikoli",
+    "off": "izklopljen",
+    "may": {
+      "viewer": "Vidi javne podatke in kar odpirajo skupine.",
+      "analyst": "Poleg tega poganja scenarije, ureja nadzorne plošče in izvaža.",
+      "operator": "Poleg tega ureja opozorila in vidi Delovanje.",
+      "admin": "Vidi vse in upravlja uporabnike."
+    },
+    "ceiling": "Drugi podatki",
+    "ceilingHint": "Do katere stopnje: kraji, scenariji in nadzorne plošče, ki ne pripadajo nobenemu viru.",
+    "class": {
+      "public": "javno",
+      "restricted": "omejeno",
+      "internal": "interno"
+    },
+    "create": "Ustvari in pridobi povezavo",
+    "cancel": "Prekliči",
+    "done": "Končano",
+    "save": "Shrani",
+    "saved": "Shranjeno",
+    "newLink": "Nova povezava za prijavo",
+    "link": "To povezavo pošljite neposredno uporabniku {{login}}. Velja enkrat, {{days}} dni, in je prikazana samo zdaj. Z njo uporabnik izbere geslo ali poveže GitHub; morebitno staro geslo se zamenja.",
+    "linkLabel": "Enkratna povezava",
+    "copy": "Kopiraj",
+    "copied": "Kopirano",
+    "reset": "Ponastavi drugi faktor",
+    "resetSure": "Aplikacijo bo treba nastaviti znova.",
+    "disable": "Izklopi",
+    "disableSure": "Uporabnik bo takoj odjavljen.",
+    "enable": "Vklopi",
+    "groupsLead": "Člani skupine poleg javnih podatkov vidijo vire, ki so ji odprti.",
+    "addGroup": "Dodaj skupino",
+    "groupName": "Ime skupine",
+    "description": "Opis (neobvezno)",
+    "createGroup": "Ustvari skupino",
+    "noGroupsYet": "Skupin še ni.",
+    "rename": "Preimenuj",
+    "delete": "Izbriši",
+    "deleteSure": "Člani izgubijo, kar jim skupina odpira.",
+    "members": "Člani",
+    "addMember": "Dodaj člana",
+    "takeOut": "Odstrani {{name}} iz skupine",
+    "sources": "Odprti viri",
+    "addSource": "Odpri vir",
+    "upTo": "Do katere stopnje",
+    "close": "Zapri vir {{name}} za skupino",
+    "failed": {
+      "403": "To ni dovoljeno. Zadnjega skrbnika ni mogoče izklopiti niti mu spremeniti vloge.",
+      "409": "To ime je že zasedeno. Izberite drugo.",
+      "429": "Preveč poskusov. Počakajte minuto.",
+      "other": "Ni uspelo. Preverite vnos in poskusite znova."
+    }
   }
 }

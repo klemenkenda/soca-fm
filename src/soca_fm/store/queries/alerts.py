@@ -11,6 +11,7 @@ Every function takes the caller's ``Access``. A caller sees an alert when
 from __future__ import annotations
 
 import datetime as dt
+import json
 from typing import Any
 
 import psycopg
@@ -24,7 +25,7 @@ Row = dict[str, Any]
 LEVELS = ("info", "warning", "alarm")
 
 _COLUMNS = """
-a.alert_id, a.class, a.level, a.state, r.code AS rule, r.label_en, r.label_sl, r.basis, r.basis_url,
+a.alert_id, a.class, a.level, a.state, r.kind, r.code AS rule, r.label_en, r.label_sl, r.basis, r.basis_url,
 a.series_id, a.entity_id, a.subject, a.title, a.text, a.opened_at, a.closed_at, a.peak_value, a.peak_ts,
 a.last_value, a.last_ts, a.evidence, a.ack_at,
 q.code AS quantity, q.name_en AS quantity_en, q.name_sl AS quantity_sl, coalesce(q.unit, s.unit) AS unit,
@@ -60,10 +61,12 @@ def alerts(
     end: dt.datetime | None = None,
     before: tuple[dt.datetime, int] | None = None,
     limit: int = 100,
+    expected: bool = False,
 ) -> list[Row]:
     """Alerts that opened in ``[start, end)``, newest first. ``state``: ``open`` (open or
     acknowledged), ``closed`` or ``all``. ``before``: (opened_at, id) of the last one of the page
-    before. What the caller may not see is left out."""
+    before. ``expected``: the warnings from forecasts instead of the alerts on what was measured.
+    What the caller may not see is left out."""
     where = [
         _SEEN.format(
             series=access.clause("s.access_class", "s.source_id"),
@@ -71,6 +74,7 @@ def alerts(
             hazard="" if access.has_scope("ops") else " AND a.class = 'hazard'",
         )
     ]
+    where.append(f"r.kind {'=' if expected else '<>'} 'forecast_exceedance'")
     params: dict[str, Any] = {"limit": limit}
     if state == "open":
         where.append("a.state <> 'closed'")
@@ -121,6 +125,48 @@ def alert(conn: Conn, access: Access, alert_id: int) -> Row | None:
         prior = _rows(conn, f"SELECT a.opened_at {_FROM} WHERE a.alert_id = %(id)s AND {seen}", {"id": int(lower)})
         found["escalated_from_at"] = prior[0]["opened_at"] if prior else None
     return found
+
+
+# The municipality a place lies in is computed, not stored (plan 12 step 3); its region is its parent.
+_MUNICIPALITY = """
+LEFT JOIN LATERAL (SELECT u.entity_id, u.name, u.parent_id, u.geom FROM entity u
+                    WHERE u.type = 'municipality' AND {seen} AND ST_Intersects(u.geom, ST_PointOnSurface(e.geom))
+                    ORDER BY u.entity_id LIMIT 1) m ON true
+"""
+OUTLINE_DEG = 0.001  # about 100 m: a municipality in some 100 points instead of 2,400
+
+
+def areas_of(conn: Conn, access: Access, entities: list[int], by: str) -> dict[int, tuple[int, str]]:
+    """{entity: (id, name) of the municipality or the region (``by``) it lies in}; a place in none,
+    such as one abroad, is left out."""
+    municipality = _MUNICIPALITY.format(seen=access.clause("u.access_class"))
+    if by == "municipality":
+        columns, region = "m.entity_id AS area_id, m.name AS area", ""
+    else:
+        columns = "r.entity_id AS area_id, r.name AS area"
+        region = (
+            "LEFT JOIN entity r ON r.entity_id = m.parent_id AND r.type = 'statistical_region' "
+            f"AND {access.clause('r.access_class')}"
+        )
+    query = f"SELECT e.entity_id, {columns} FROM entity e {municipality} {region} WHERE e.entity_id = ANY(%(ids)s)"
+    rows = _rows(conn, query, {"ids": entities})
+    return {r["entity_id"]: (r["area_id"], r["area"]) for r in rows if r["area_id"] is not None}
+
+
+def outline(conn: Conn, access: Access, entity: int) -> tuple[str, list[list[list[float]]]] | None:
+    """The municipality an entity lies in: its name and its simplified outer rings of [lon, lat]."""
+    municipality = _MUNICIPALITY.format(seen=access.clause("u.access_class"))
+    rows = _rows(
+        conn,
+        f"SELECT m.name, ST_AsGeoJSON(ST_SimplifyPreserveTopology(m.geom, {OUTLINE_DEG}), 5) AS shape "
+        f"FROM entity e {municipality} WHERE e.entity_id = %(id)s AND m.entity_id IS NOT NULL",
+        {"id": entity},
+    )
+    if not rows:
+        return None
+    shape = json.loads(rows[0]["shape"])
+    polygons = {"Polygon": [shape["coordinates"]], "MultiPolygon": shape["coordinates"]}.get(shape["type"], [])
+    return rows[0]["name"], [polygon[0] for polygon in polygons]
 
 
 def series_seen(conn: Conn, access: Access, series_id: int) -> bool:

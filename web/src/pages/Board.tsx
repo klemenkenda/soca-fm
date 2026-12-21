@@ -1,149 +1,165 @@
-// The board of a situation room (D-088): Slovenia over the whole screen, live warnings and events as icons, and the
-// municipalities with the most people at risk. Nobody touches it, so what has to be known is written beside each
-// icon: no menu, no hover, no key; only the mark, the title and the way to the licences. Drawn without background
-// tiles, so it needs no other site and owes no credit on the page itself. A red line comes up when something is wrong.
+// The board of a situation room (D-090): Slovenia over the whole screen, live warnings and events as icons, and the
+// municipalities with the most people at risk. It is read from afar, so what has to be known is written beside each
+// icon: no menu and no key; only the mark, the title, the time and the way to the licences. Whoever has a mouse clicks
+// an icon and gets the dashboard with the data behind it (`/situation`). Drawn without background tiles, so it needs
+// no other site and owes no credit on the page itself. Radiation comes before everything: a line over the map and the
+// largest mark, for as long as it lasts; then ARSO's official warnings, in ARSO's colours, then our own, and
+// then those that the forecasts expect, with a broken outline. Another line comes up when something is wrong with the board itself.
 import { useMemo, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { useAlerts, useBoardEvents, useExposure, useMapBase, useMe, type MapBase } from '../api/queries';
+import { useMapRoads, useMe, useReady, type Alert } from '../api/queries';
 import { AlertIcon } from '../components/alerts/AlertIcon';
 import { glyphOf, shapeOf } from '../components/alerts/kinds';
 import css from '../components/board/board.module.css';
-import {
-  centreOf,
-  FELT,
-  GLYPHS,
-  KIND_OF,
-  place,
-  together,
-  within,
-  type Kind,
-  type Mark,
-  type Risk,
-} from '../components/board/marks';
-import { roundPeople, START } from '../components/exposure/choice';
-import { HEIGHT, inBox, pathOf, project, WIDTH } from '../components/overview/geo';
-import { formatNumber, formatUnit } from '../format';
+import { Glyph } from '../components/board/Glyph';
+import { useLive, type LiveAlert } from '../components/board/live';
+import { place, together, within, type Mark } from '../components/board/marks';
+import { areaOf, byArea, freeSpot } from '../components/board/official';
+import { OfficialIcon } from '../components/board/OfficialIcon';
+import { roundPeople } from '../components/exposure/choice';
+import { HEIGHT, inBox, pathOf, project, unproject, WIDTH } from '../components/overview/geo';
+import { formatClock, formatNumber, formatSoon, formatTime, formatUnit } from '../format';
 import { useNow } from '../hooks';
 import { Mark as Logo } from '../shell/Shell';
 import { useWatch } from '../shell/Wall';
 
-const RISKS: Risk[] = ['flood', 'landslide', 'wildfire'];
-/** So many municipalities a risk, those with the most people. */
-const EACH = 5;
-const TYPES = Object.keys(KIND_OF);
-const HOUR = 3_600_000;
 const units = (n: number) => `calc(var(--u) * ${n})`;
-
-type Municipality = MapBase['municipalities'][number];
 
 export function Board() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const problem = useWatch();
   const me = useMe();
-  const base = useMapBase();
-  const alerts = useAlerts(['hazard'], lang);
-  const now = useNow();
-  // by the quarter of an hour: the question stays the same for a while, and so does its answer in the cache
-  const since = new Date(Math.floor((now - 24 * HOUR) / (HOUR / 4)) * (HOUR / 4)).toISOString();
-  const events = useBoardEvents(TYPES, since);
-  const flood = useExposure('flood', START.flood, 'municipality');
-  const landslide = useExposure('landslide', START.landslide, 'municipality');
-  const wildfire = useExposure('wildfire', START.wildfire, 'municipality');
+  const roads = useMapRoads();
+  const { base, alerts, expected, official, events: told, risks, centres, municipalityAt, failed } = useLive(lang);
+  // an accident or a closed road that its source has ended leaves the board; /situation keeps it, as ended
+  const events = useMemo(() => told.filter((e) => !(e.over && (e.kind === 'crash' || e.kind === 'closure'))), [told]);
 
-  const municipalities = useMemo(
-    () => new Map<number, Municipality>((base.data?.municipalities ?? []).map((m) => [m.entity_id, m])),
-    [base.data],
+  const valueOf = useMemo(
+    () => (a: Alert) => {
+      const v = a.last_value;
+      return v != null ? `${formatNumber(v, lang, v < 100 ? 1 : 0)} ${formatUnit(a.unit)}`.trim() : '';
+    },
+    [lang],
   );
-  const centres = useMemo(
-    () => new Map([...municipalities].map(([id, m]) => [id, centreOf(m.geometry)])),
-    [municipalities],
+  const urgent = alerts.filter((a) => a.urgent).map((a) => a.alert);
+  const placed = useMemo(
+    () => alerts.filter(({ alert: a }) => a.lon != null && a.lat != null && inBox(a.lon, a.lat)),
+    [alerts],
   );
-
-  const open = useMemo(
-    () =>
-      (alerts.data?.items ?? [])
-        .filter((a) => a.level !== 'info' && a.lon != null && a.lat != null && inBox(a.lon, a.lat))
-        .sort((a, b) => Number(b.level === 'alarm') - Number(a.level === 'alarm')),
-    [alerts.data],
+  /** What the forecasts expect: a mark of its own, or a line beside the warning that is open at the same place. */
+  const { coming, joined } = useMemo(() => {
+    const at = (a: Alert) => (a.entity_id != null ? `e${a.entity_id}` : `s${a.series_id}`);
+    const here = new Map(placed.map(({ alert: a }) => [at(a), a.alert_id]));
+    const coming: LiveAlert[] = [];
+    const joined = new Map<number, Alert>();
+    for (const e of expected) {
+      const { alert: a } = e;
+      if (a.lon == null || a.lat == null || !inBox(a.lon, a.lat)) continue;
+      const open = here.get(at(a));
+      if (open === undefined) coming.push(e);
+      else if (!joined.has(open)) joined.set(open, a); // the soonest
+    }
+    return { coming, joined };
+  }, [expected, placed]);
+  const urgentIds = useMemo(
+    () => new Set(alerts.filter((a) => a.urgent).map((a) => `a${a.alert.alert_id}`)),
+    [alerts],
   );
   /** municipality -> the highest level of an alert in it */
   const alarmed = useMemo(() => {
     const out = new Map<number, string>();
-    for (const a of open) {
-      const found = [...municipalities.values()].find((m) => within(a.lon!, a.lat!, m.geometry));
-      if (found && !out.has(found.entity_id)) out.set(found.entity_id, a.level); // alarms come first
+    for (const { alert: a } of placed) {
+      const id = municipalityAt(a.lon!, a.lat!)?.entity_id;
+      if (id !== undefined && out.get(id) !== 'alarm') out.set(id, a.level);
     }
     return out;
-  }, [open, municipalities]);
+  }, [placed, municipalityAt]);
 
   const live = useMemo(
     () =>
       together(
-        (events.data?.items ?? []).flatMap((e) => {
-          const kind = KIND_OF[e.type];
-          if (!kind || (kind === 'quake' && (e.magnitude ?? 0) < FELT)) return [];
-          // an incident known by its municipality only stands in the middle of it
-          const at = e.lon != null && e.lat != null ? ([e.lon, e.lat] as const) : centres.get(e.entity_id ?? 0);
-          if (!at || !inBox(at[0], at[1])) return [];
-          const [x, y] = project(at[0], at[1]);
-          return [{ id: `e${e.event_id}`, x, y, kind, magnitude: e.magnitude }];
+        events.map((e) => {
+          const [x, y] = project(e.lon, e.lat);
+          return { id: e.event.event_id, x, y, kind: e.kind, magnitude: e.event.magnitude, fresh: e.fresh };
         }),
       ),
-    [events.data, centres],
+    [events],
   );
 
-  const risks = useMemo(() => {
-    const rows = { flood: flood.data?.items, landslide: landslide.data?.items, wildfire: wildfire.data?.items };
-    const ranked = RISKS.map((risk) =>
-      (rows[risk] ?? [])
-        .filter((r) => (r.people ?? 0) > 0)
-        .sort((a, b) => b.people! - a.people!)
-        .slice(0, EACH),
-    );
-    // in turn, one of each risk, so that none takes the room of the others
-    return Array.from({ length: EACH }, (_, i) =>
-      RISKS.flatMap((risk, k) => {
-        const row = ranked[k]![i];
-        return row ? [{ id: `r${risk}-${row.municipality_id}`, risk, row }] : [];
-      }),
-    ).flat();
-  }, [flood.data, landslide.data, wildfire.data]);
+  /** ARSO's warnings, an area each; the first of an area is the one it is drawn as */
+  const areas = useMemo(() => byArea(official).filter(([o]) => inBox(o!.lon, o!.lat)), [official]);
 
   const marks = useMemo(() => {
+    const expectedLine = (a: Alert) =>
+      t('board.expected', {
+        time: formatSoon(a.expected!.from, lang),
+        threshold: a.threshold != null ? `${formatNumber(a.threshold, lang, 1)} ${formatUnit(a.unit)}`.trim() : '',
+        p: formatNumber(100 * a.expected!.probability, lang, 0),
+      });
+    const forecast = coming.map(({ alert: a }): Mark => {
+      const [x, y] = project(a.lon!, a.lat!);
+      return { id: `a${a.alert_id}`, x, y, r: 15, rank: 'alert', lines: [a.place ?? a.title, expectedLine(a)] };
+    });
+    const ours = placed.map(({ alert: a, urgent }): Mark => {
+      const [x, y] = project(a.lon!, a.lat!);
+      const next = joined.get(a.alert_id);
+      const lines = [a.place ?? a.title, valueOf(a), next ? expectedLine(next) : ''].filter(Boolean);
+      return { id: `a${a.alert_id}`, x, y, r: urgent ? 28 : 17, rank: 'alert', lines, type: urgent ? 1.5 : 1 };
+    });
+    const taken: { x: number; y: number; r: number }[] = [...ours, ...forecast, ...live.map((e) => ({ x: e.x, y: e.y, r: 11 }))];
+    const theirs = areas.map((group): Mark => {
+      const o = group[0]!;
+      const [x, y] = project(o.lon, o.lat);
+      const r = o.severity === 3 ? 20 : 15;
+      // the middle of an area is nobody's place: the icon moves aside for those that have one
+      const at = freeSpot({ x, y }, r, taken, (p) => within(...unproject(p.x, p.y), o.geometry));
+      taken.push({ ...at, r });
+      const kinds = [...new Set(group.map((g) => t(`arso.kind.${g.hazard}`)))].join(', ');
+      const when = o.announced
+        ? t('arso.from', { time: formatSoon(o.start, lang) })
+        : o.end && t('arso.until', { time: formatSoon(o.end, lang) });
+      const lines = [t('arso.by', { what: kinds }), [areaOf(o, lang), when].filter(Boolean).join(', ')];
+      const worse = group.filter((g) => g.announced && g.severity > o.severity).sort((a, b) => b.severity - a.severity)[0];
+      if (worse) {
+        const from = t('arso.from', { time: formatSoon(worse.start, lang) });
+        lines.push(`${from}: ${t(`arso.kind.${worse.hazard}`)}, ${t(`arso.severity.${worse.severity}`)}`);
+      }
+      return { id: `o${o.id}`, ...at, r, rank: 'official', lines };
+    });
+    const first = (m: Mark) => urgentIds.has(m.id);
     const all: Mark[] = [
-      ...open.map((a): Mark => {
-        const [x, y] = project(a.lon!, a.lat!);
-        const v = a.last_value;
-        const value = v != null ? `${formatNumber(v, lang, v < 100 ? 1 : 0)} ${formatUnit(a.unit)}`.trim() : '';
-        return { id: `a${a.alert_id}`, x, y, r: 17, rank: 'alert', lines: [a.place ?? a.title, value].filter(Boolean) };
-      }),
+      ...ours.filter(first),
+      ...theirs,
+      ...ours.filter((m) => !first(m)),
+      ...forecast,
       ...[...live]
-        .sort((a, b) => b.n - a.n)
+        .sort((a, b) => Number(b.fresh) - Number(a.fresh) || b.ids.length - a.ids.length) // the new ones keep their names
         .map((e): Mark => {
           const name =
             e.kind === 'quake'
               ? t('board.quake', { m: formatNumber(e.magnitude ?? 0, lang, 1) })
               : t(`board.kind.${e.kind}`);
-          return { id: e.id, x: e.x, y: e.y, r: 11, rank: 'event', lines: [name] };
+          return { id: `e${e.id}`, x: e.x, y: e.y, r: 11, rank: 'event', lines: [name] };
         }),
-      ...risks.flatMap(({ id, risk, row }): Mark[] => {
+      ...risks.flatMap(({ risk, row }): Mark[] => {
         const centre = centres.get(row.municipality_id ?? 0);
         if (!centre) return [];
         const [x, y] = project(...centre);
-        const people = roundPeople(row.people!);
-        const line = t(`board.risk.${risk}`, { n: formatNumber(people, lang) });
-        return [{ id, x, y, r: 13, rank: 'risk', lines: [row.municipality ?? '', line] }];
+        const line = t(`board.risk.${risk}`, { n: formatNumber(roundPeople(row.people!), lang) });
+        const lines = [row.municipality ?? '', line];
+        return [{ id: `r${risk}-${row.municipality_id}`, x, y, r: 13, rank: 'risk', lines }];
       }),
     ];
     return place(all, WIDTH, HEIGHT);
-  }, [open, live, risks, centres, t, lang]);
+  }, [placed, coming, joined, urgentIds, areas, live, risks, centres, valueOf, t, lang]);
 
-  const riskOf = new Map(risks.map((r) => [r.id, r]));
-  const eventOf = new Map(live.map((e) => [e.id, e]));
-  const alertOf = new Map(open.map((a) => [`a${a.alert_id}`, a]));
+  const riskOf = new Map(risks.map((r) => [`r${r.risk}-${r.row.municipality_id}`, r]));
+  const eventOf = new Map(live.map((e) => [`e${e.id}`, e]));
+  const areaOfMark = new Map(areas.map((group) => [`o${group[0]!.id}`, group]));
+  const alertOf = new Map([...placed, ...coming].map((a) => [`a${a.alert.alert_id}`, a]));
   /** municipality -> the risk whose icon stands in it */
   const tint = new Map(
     marks.flatMap((m) => {
@@ -151,9 +167,20 @@ export function Board() {
       return r ? [[r.row.municipality_id, r.risk] as const] : [];
     }),
   );
+  const dataOf = (id: string): string => {
+    const alert = alertOf.get(id);
+    if (alert) return `/situation?alert=${alert.alert.alert_id}`;
+    const area = areaOfMark.get(id);
+    if (area) return `/situation?warning=${area.map((o) => o.id).join(',')}`;
+    const event = eventOf.get(id);
+    if (event) return `/situation?event=${event.ids.join(',')}`;
+    const r = riskOf.get(id)!;
+    return `/situation?risk=${r.risk}&municipality=${r.row.municipality_id}`;
+  };
 
-  const failed = [base, alerts, events, flood, landslide, wildfire].some((q) => q.isError);
-  const line = problem ?? (failed ? t('board.incomplete') : me.data?.anonymous ? t('board.loggedOut') : null);
+  const line =
+    problem ?? (failed || roads.isError ? t('board.incomplete') : me.data?.anonymous ? t('board.loggedOut') : null);
+  const first = urgent[0];
 
   return (
     <main className={css.board} style={{ '--ratio': WIDTH / HEIGHT } as CSSProperties}>
@@ -161,15 +188,35 @@ export function Board() {
         <Logo />
         {t('board.title')}
       </h1>
-      {line && (
-        <p className={css.banner} role="alert">
-          {line}
-        </p>
+      <Clock />
+      {(first || line) && (
+        <div className={css.banners}>
+          {first && (
+            <div role="alert">
+              <Link to={`/situation?alert=${first.alert_id}`} className={css.urgent} data-level={first.level}>
+                <AlertIcon shape="hazard" glyph="radiation" level={first.level} size={56} />
+                <span>
+                  <b>{t(first.level === 'alarm' ? 'board.radiationAlarm' : 'board.radiationWarning')}</b>
+                  {urgent
+                    .slice(0, 4)
+                    .map((a) => [a.place ?? a.title, valueOf(a)].filter(Boolean).join(' '))
+                    .join(', ')}
+                  {urgent.length > 4 && ` ${t('board.more', { n: formatNumber(urgent.length - 4, lang) })}`}
+                </span>
+              </Link>
+            </div>
+          )}
+          {line && (
+            <p className={css.banner} role="alert">
+              {line}
+            </p>
+          )}
+        </div>
       )}
       <div className={css.map}>
         <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} aria-hidden="true">
-          {base.data?.country && <path className={css.land} d={pathOf(base.data.country)} />}
-          {base.data?.municipalities.map((m) => (
+          {base?.country && <path className={css.land} d={pathOf(base.country)} />}
+          {base?.municipalities.map((m) => (
             <path
               key={m.entity_id}
               className={css.area}
@@ -178,37 +225,64 @@ export function Board() {
               d={pathOf(m.geometry)}
             />
           ))}
-          {base.data?.rivers.map((r) => (
+          {/* the mildest first, so that the worst lies on top */}
+          {[...areas].reverse().map(([o]) => (
+            <path
+              key={o!.id}
+              className={css.official}
+              data-severity={o!.severity}
+              data-announced={o!.announced || undefined}
+              d={pathOf(o!.geometry)}
+            />
+          ))}
+          {base?.rivers.map((r) => (
             <path key={r.entity_id} className={css.river} d={pathOf(r.geometry)} />
           ))}
-          {base.data?.country && <path className={css.edge} d={pathOf(base.data.country)} />}
+          {roads.data?.roads.map((r) => (
+            <path key={r.kind} className={css.road} data-kind={r.kind} d={pathOf(r.geometry)} />
+          ))}
+          {base?.country && <path className={css.edge} d={pathOf(base.country)} />}
         </svg>
-        <ul className={css.marks} aria-label={t('board.title')}>
+        <ul className={css.marks} aria-label={t('board.marks')}>
           {/* the least important first, so that a warning lies on top */}
           {[...marks].reverse().map((m) => {
             const event = eventOf.get(m.id);
             const alert = alertOf.get(m.id);
+            const area = areaOfMark.get(m.id);
+            const n = event?.ids.length ?? area?.length ?? 1;
             return (
               <li
                 key={m.id}
                 className={css.mark}
                 data-rank={m.rank}
+                data-new={event?.fresh || alert?.fresh || alert?.urgent || area?.some((o) => o.fresh) || undefined}
+                data-urgent={alert?.urgent || undefined}
+                data-level={alert?.alert.level ?? (area?.[0]!.severity === 3 ? 'alarm' : undefined)}
                 data-side={m.side ?? undefined}
                 style={{ left: units(m.x), top: units(m.y), '--r': units(m.r) } as CSSProperties}
               >
-                <span className={css.icon}>
-                  {alert ? (
-                    <AlertIcon shape={shapeOf(alert)} glyph={glyphOf(alert)} level={alert.level} />
-                  ) : (
-                    <Glyph of={event?.kind ?? riskOf.get(m.id)!.risk} />
-                  )}
-                  {event && event.n > 1 && <b className={css.count}>{formatNumber(event.n, lang)}</b>}
-                </span>
-                <span className={m.side ? css.name : css.hidden}>
-                  {m.lines.map((l) => (
-                    <span key={l}>{l}</span>
-                  ))}
-                </span>
+                <Link to={dataOf(m.id)}>
+                  <span className={css.icon}>
+                    {alert ? (
+                      <AlertIcon
+                        shape={shapeOf(alert.alert)}
+                        glyph={glyphOf(alert.alert)}
+                        level={alert.alert.level}
+                        expected={!!alert.alert.expected}
+                      />
+                    ) : area ? (
+                      <OfficialIcon {...area[0]!} />
+                    ) : (
+                      <Glyph of={event?.kind ?? riskOf.get(m.id)!.risk} />
+                    )}
+                    {n > 1 && <b className={css.count}>{formatNumber(n, lang)}</b>}
+                  </span>
+                  <span className={m.side ? css.name : css.hidden}>
+                    {m.lines.map((l) => (
+                      <span key={l}>{l}</span>
+                    ))}
+                  </span>
+                </Link>
               </li>
             );
           })}
@@ -221,12 +295,17 @@ export function Board() {
   );
 }
 
-function Glyph({ of }: { of: Kind | Risk }) {
+/** By itself, so that only this is drawn again every second. */
+function Clock() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const { time, day } = formatClock(useNow(1000), lang);
+  const loaded = useReady().data?.last_loaded; // stays at the last answer when the connection is lost
   return (
-    <span className={css.disc} data-of={of}>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d={GLYPHS[of]} />
-      </svg>
-    </span>
+    <div className={css.clock}>
+      <time>{time}</time>
+      <span>{day}</span>
+      {loaded && <span className={css.loaded}>{t('board.loaded', { time: formatTime(loaded, lang) })}</span>}
+    </div>
   );
 }

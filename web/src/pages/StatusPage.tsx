@@ -6,6 +6,7 @@ import { Link, useSearchParams } from 'react-router';
 
 import {
   useAlerts,
+  useExpected,
   useForecastGroups,
   useMe,
   useStatus,
@@ -14,7 +15,11 @@ import {
   type StatusPart,
 } from '../api/queries';
 import { hasRole } from '../auth';
+import { OpsTabs } from '../components/ops/parts';
 import { AlertList } from '../components/alerts/AlertList';
+import { OfficialWarnings } from '../components/alerts/OfficialWarnings';
+import { useOfficial } from '../components/alerts/useOfficial';
+import { Expected } from '../components/alerts/Expected';
 import { glyphOf, HAZARDS } from '../components/alerts/kinds';
 import { FAMILIES, familyOf } from '../components/catalogue/fields';
 import { Failed, Loading } from '../components/states';
@@ -44,21 +49,22 @@ const PAGE_OF: Record<string, string> = {
   loader: '/ops/loader',
   files: '/ops/loader',
   registry: '/catalogue',
-  database: '/ops',
-  averages: '/ops',
-  compression: '/ops',
+  database: '/ops/machines',
+  averages: '/ops/machines',
+  compression: '/ops/machines',
   downloads: '/ops/jobs',
   lake: '/ops/jobs',
   rules: '/alerts',
   messages: '/ops/jobs',
   forecast: '/forecasts',
   events: '/map',
+  scenarios: '/ops/jobs',
   site: '/ops/processes',
   api: '/ops/processes',
   scheduler: '/ops/jobs',
-  server: '/ops',
+  server: '/ops/machines',
   backup: '/ops/jobs',
-  peer: '/ops',
+  peer: '/ops/machines',
   other: '/ops/jobs',
 };
 const STAGES = ['store', 'compute', 'serve'] as const;
@@ -69,6 +75,8 @@ export function StatusPage() {
   const status = useStatus();
   const me = useMe();
   const operator = hasRole(me.data, 'operator');
+  const expected = useExpected(lang);
+  const official = useOfficial();
   const alerts = useAlerts(operator ? ['hazard', 'data', 'system'] : ['hazard'], lang);
   const [params, setParams] = useSearchParams();
   const open = params.get('open');
@@ -83,6 +91,7 @@ export function StatusPage() {
   if (status.isError)
     return (
       <>
+        <OpsTabs />
         <header className={css.head}>
           <StateIcon state="critical" size={40} />
           <h1>{t('status.silent')}</h1>
@@ -169,6 +178,22 @@ export function StatusPage() {
         : items.length > 0
           ? 'warning'
           : 'ok';
+  // what ARSO says comes first
+  const said: Tile[] = [
+    {
+      id: 'now.official',
+      name: t('official.title'),
+      state: official.query.isError
+        ? 'unknown'
+        : official.groups.some(([o]) => o!.severity === 3)
+          ? 'critical'
+          : official.groups.length > 0
+            ? 'warning'
+            : 'ok',
+      note: official.groups.length > 0 ? t('official.count', { count: official.groups.length }) : undefined,
+      details: official.groups.length > 0 ? <OfficialWarnings /> : <p className={css.about}>{t('official.none')}</p>,
+    },
+  ];
   const nature: Tile[] = HAZARDS.flatMap((kind) => {
     const items = hazards.filter((a) => glyphOf(a) === kind);
     if (kind === 'other' && items.length === 0) return [];
@@ -210,16 +235,20 @@ export function StatusPage() {
         };
       });
 
-  const forecasts: Tile[] = data.forecasts.map((f) => ({
-    id: `forecast.${f.id}`,
-    name: t(`forecasts.group.${f.id}`, { defaultValue: f.id }),
-    state: f.state,
-    note: problem([f]),
-    details: <ForecastDetails part={f} />,
-  }));
+  // a group is orange when its computing is late, and when it expects a threshold to be passed
+  const forecasts: Tile[] = data.forecasts.map((f) => {
+    const n = expected.data?.items.filter((a) => a.expected?.group === f.id).length ?? 0;
+    return {
+      id: `forecast.${f.id}`,
+      name: t(`forecasts.group.${f.id}`, { defaultValue: f.id }),
+      state: f.state === 'ok' && n > 0 ? 'warning' : f.state,
+      note: problem([f]) ?? (n > 0 ? t('expected.count', { count: n }) : undefined),
+      details: <ForecastDetails part={f} />,
+    };
+  });
 
   const groups: { id: string; tiles: Tile[]; more?: string }[] = [
-    { id: 'now', tiles: nature },
+    { id: 'now', tiles: [...said, ...nature] },
     { id: 'forecasts', tiles: forecasts },
     ...STAGES.map((stage) => ({
       id: stage,
@@ -233,12 +262,13 @@ export function StatusPage() {
     { id: 'sources', tiles: sources },
   ];
   // the headline is about the system: high water is not a fault of it
-  const bad = [...system, ...forecasts, ...feeds].filter((x) => isBad(x.state));
+  const bad = [...system, ...data.forecasts, ...feeds].filter((x) => isBad(x.state));
   const overall: State = bad.length > 0 ? worst(bad.map((x) => x.state)) : 'ok';
   const chosen = groups.flatMap((g) => g.tiles).find((x) => x.id === open);
 
   return (
     <>
+      <OpsTabs />
       <header className={css.head}>
         <StateIcon state={overall} size={40} />
         <div>
@@ -273,6 +303,9 @@ export function StatusPage() {
           </section>
         ),
       )}
+      <p className={css.more}>
+        <Link to="/licences">{t('licences.title')}</Link>
+      </p>
       {chosen && <Panel key={chosen.id} tile={chosen} onClose={() => show(null)} />}
     </>
   );
@@ -348,6 +381,7 @@ function ForecastDetails({ part }: { part: StatusPart }) {
   return (
     <>
       <Parts parts={[part]} nameOf={() => t('status.part.forecast')} />
+      <Expected group={part.id} />
       {group && <GroupFacts group={group} />}
       <p className={css.link}>
         <Link to={`/forecasts?group=${encodeURIComponent(part.id)}`}>{t('status.openForecasts')}</Link>

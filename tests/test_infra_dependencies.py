@@ -285,7 +285,25 @@ def test_a_valley_depends_on_its_road_and_the_bridge_on_it(db):
         graph.cascade(db, [10**9], AT, timedelta(hours=1), False)
 
     # a forest road round it is said, and a new import keeps the entity
-    road(7, 5, 1, (1000, 3000), (-500, 3000), (0, 0), public=False, cls=17)
-    db.execute("DROP TABLE _home, _of, _seg, _held, _link")
-    road_access.run(db)
-    assert db.execute("SELECT entity_id, minor_road FROM road_access").fetchall() == [(segment, True)]
+    road(7, 8, 1, (1000, 3003), (-500, 3003), (0, 0), public=False, cls=17)  # begins 3 m beside node 5
+
+    def again():
+        db.execute("DROP TABLE _home, _of, _seg, _held, _link, _border")
+        got = road_access.run(db)
+        return got["border_crossings"], db.execute("SELECT entity_id, minor_road FROM road_access").fetchall()
+
+    assert again() == (0, [(segment, True)])
+    db.execute("DELETE FROM road_edge WHERE edge_id = 7")
+    assert again() == (0, [(segment, False)])
+
+    # the national border runs 10 m behind the village and beside the ring: a public path that ends there
+    # may go on, a road does
+    db.execute(
+        f"INSERT INTO entity (type, name, geom) VALUES ('municipality', 'O', ST_Multi(ST_MakePolygon(ST_MakeLine(ARRAY["
+        f"{point(-2000, -2000)}, {point(9000, -2000)}, {point(9000, 3010)}, {point(-2000, 3010)}, {point(-2000, -2000)}]))))"
+    )
+    road(8, 1, 9, (0, 0), (0, 3000))
+    db.execute("UPDATE road_edge SET class = 10 WHERE edge_id = 4")
+    assert again() == (1, [(segment, True)])
+    db.execute("UPDATE road_edge SET class = 9 WHERE edge_id = 4")
+    assert again() == (2, [])

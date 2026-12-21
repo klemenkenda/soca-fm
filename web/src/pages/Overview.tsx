@@ -15,6 +15,8 @@ import {
   type EventItem,
 } from '../api/queries';
 import { AlertList } from '../components/alerts/AlertList';
+import { OfficialWarnings } from '../components/alerts/OfficialWarnings';
+import { Expected } from '../components/alerts/Expected';
 import { Attribution } from '../components/Attribution';
 import { Activity } from '../components/overview/Activity';
 import { useEventNames } from '../components/overview/eventNames';
@@ -237,6 +239,9 @@ export function Overview() {
         </div>
         <Attribution credits={week.data?.attribution} />
       </section>
+      <p className={css.quiet}>
+        <Link to="/licences">{t('licences.title')}</Link>
+      </p>
     </>
   );
 }
@@ -264,6 +269,7 @@ function AlertsCard() {
           </span>
         )}
       </div>
+      <OfficialWarnings />
       {alerts.isPending ? (
         <p className={css.quiet}>{t('state.loading')}</p>
       ) : alerts.isError ? (
@@ -280,6 +286,7 @@ function AlertsCard() {
           )}
         </>
       )}
+      <Expected most={5} />
     </section>
   );
 }

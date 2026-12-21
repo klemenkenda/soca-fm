@@ -45,12 +45,12 @@ SELECT jsonb_build_object('ext_id', r.ext_id, 'section', r.section, 'class', r.c
 _STAGE_MUNICIPALITY = f"""
 UPDATE _event i SET entity_id = x.entity_id
   FROM (SELECT s.ext_id, ({_MUNICIPALITY.format(t="s")}) AS entity_id
-          FROM _event s WHERE s.entity_id IS NULL AND s.geom IS NOT NULL) x
+          FROM _event s WHERE s.entity_id IS NULL AND GeometryType(s.geom) = 'POINT') x
  WHERE x.ext_id = i.ext_id AND x.entity_id IS NOT NULL
 """
 _STAGE_ROAD = f"""
 UPDATE _event i SET attrs = coalesce(i.attrs, '{{}}') || jsonb_build_object('road_edge', x.road)
-  FROM (SELECT s.ext_id, ({_ROAD.format(t="s")}) AS road FROM _event s WHERE s.geom IS NOT NULL) x
+  FROM (SELECT s.ext_id, ({_ROAD.format(t="s")}) AS road FROM _event s WHERE GeometryType(s.geom) = 'POINT') x
  WHERE x.ext_id = i.ext_id AND x.road IS NOT NULL
 """
 
@@ -58,7 +58,7 @@ _BACK_MUNICIPALITY = f"""
 UPDATE event e SET entity_id = x.entity_id
   FROM (SELECT s.event_id, ({_MUNICIPALITY.format(t="s")}) AS entity_id
           FROM event s
-         WHERE s.event_id >= %(lo)s AND s.event_id < %(hi)s AND s.entity_id IS NULL AND s.geom IS NOT NULL
+         WHERE s.event_id >= %(lo)s AND s.event_id < %(hi)s AND s.entity_id IS NULL AND GeometryType(s.geom) = 'POINT'
            {{only}}) x
  WHERE x.event_id = e.event_id AND x.entity_id IS NOT NULL AND e.entity_id IS NULL
 """
@@ -66,7 +66,7 @@ _BACK_ROAD = f"""
 UPDATE event e SET attrs = e.attrs || jsonb_build_object('road_edge', x.road)
   FROM (SELECT s.event_id, ({_ROAD.format(t="s")}) AS road
           FROM event s
-         WHERE s.event_id >= %(lo)s AND s.event_id < %(hi)s AND s.geom IS NOT NULL
+         WHERE s.event_id >= %(lo)s AND s.event_id < %(hi)s AND GeometryType(s.geom) = 'POINT'
            AND s.source_id = ANY(%(road_sources)s) AND NOT s.attrs ? 'road_edge') x
  WHERE x.event_id = e.event_id AND x.road IS NOT NULL
 """

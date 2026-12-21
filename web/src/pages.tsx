@@ -2,7 +2,9 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 
 import type { Role } from './api/queries';
+import { Moved } from './components/Moved';
 import { Loading } from './components/states';
+import { AccountPage } from './pages/AccountPage';
 import { AlertsPage } from './pages/AlertsPage';
 import { Board } from './pages/Board';
 import { Catalogue } from './pages/Catalogue';
@@ -18,10 +20,14 @@ import { OpsProcesses } from './pages/ops/Processes';
 import { Overview } from './pages/Overview';
 import { SeriesPage } from './pages/SeriesPage';
 import { Source } from './pages/Source';
+import { SituationPage } from './pages/SituationPage';
 import { StatusPage } from './pages/StatusPage';
 
 // the map brings Leaflet along: it is fetched when the page is opened, not with every page
 const MapPage = lazy(() => import('./pages/MapPage').then((m) => ({ default: m.MapPage })));
+
+// only an admin opens it
+const PeoplePage = lazy(() => import('./pages/PeoplePage').then((m) => ({ default: m.PeoplePage })));
 
 // the dashboards bring their widgets and the editor along
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
@@ -33,8 +39,6 @@ export interface Page {
   label?: string;
   /** The least role that may open it; without one it is public. */
   least?: Role;
-  /** Where somebody who is not logged in is taken instead of being asked to log in. */
-  visitor?: string;
   /** The icon beside the name in the navigation (`shell/icons.tsx`). */
   icon?: string;
   /** The page fills the screen by itself: no menu, no frame. */
@@ -43,8 +47,8 @@ export interface Page {
 }
 
 export const PAGES: Page[] = [
-  { path: '', label: 'nav.status', least: 'viewer', icon: 'status', element: <StatusPage />, visitor: '/now' },
-  { path: 'now', label: 'nav.situation', icon: 'situation', element: <Overview /> },
+  { path: '', label: 'nav.situation', icon: 'situation', element: <Overview /> },
+  { path: 'now', element: <Moved to="/" /> },
   {
     path: 'map',
     label: 'nav.map',
@@ -67,12 +71,25 @@ export const PAGES: Page[] = [
     ),
   },
   { path: 'board', label: 'nav.board', icon: 'board', bare: true, element: <Board /> },
+  { path: 'situation', label: 'nav.live', icon: 'live', element: <SituationPage /> },
   { path: 'licences', element: <Licences /> },
   { path: 'catalogue', label: 'nav.catalogue', least: 'viewer', icon: 'catalogue', element: <Catalogue /> },
   { path: 'catalogue/sources/:name', least: 'viewer', element: <Source /> },
   { path: 'series/:id', element: <SeriesPage /> },
   { path: 'entities/:id', element: <EntityPage /> },
-  { path: 'ops', label: 'nav.ops', least: 'operator', icon: 'ops', element: <OpsOverview /> },
+  // these two are reached from the person's menu (`shell/Shell.tsx`)
+  { path: 'account', least: 'viewer', element: <AccountPage /> },
+  {
+    path: 'people',
+    least: 'admin',
+    element: (
+      <Suspense fallback={<Loading />}>
+        <PeoplePage />
+      </Suspense>
+    ),
+  },
+  { path: 'ops', label: 'nav.ops', least: 'operator', icon: 'ops', element: <StatusPage /> },
+  { path: 'ops/machines', least: 'operator', element: <OpsOverview /> },
   { path: 'ops/live', least: 'operator', element: <OpsLive /> },
   { path: 'ops/processes', least: 'operator', element: <OpsProcesses /> },
   { path: 'ops/jobs', least: 'operator', element: <OpsJobs /> },

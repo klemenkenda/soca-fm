@@ -19,6 +19,9 @@ export function AlertKey({ all }: { all: boolean }) {
               <AlertIcon shape="hazard" glyph="other" level={level} size={22} /> {t(`chart.level.${level}`)}
             </span>
           ))}
+          <span>
+            <AlertIcon shape="hazard" glyph="other" level="warning" size={22} expected /> {t('expected.short')}
+          </span>
         </dd>
         {all && (
           <>

@@ -33,13 +33,10 @@ export function initTheme(): void {
 }
 
 export function useTheme(): [Theme, (theme: Theme) => void] {
-  const theme = useSyncExternalStore(
-    (notify) => {
-      listeners.add(notify);
-      return () => listeners.delete(notify);
-    },
-    current,
-  );
+  const theme = useSyncExternalStore((notify) => {
+    listeners.add(notify);
+    return () => listeners.delete(notify);
+  }, current);
   const set = (next: Theme) => {
     document.documentElement.dataset.theme = next;
     try {
@@ -50,4 +47,17 @@ export function useTheme(): [Theme, (theme: Theme) => void] {
     listeners.forEach((notify) => notify());
   };
   return [theme, set];
+}
+
+const NARROW = '(max-width: 899px)';
+/** Whether the screen is too narrow for the menu beside the page (the same width as in `Shell.module.css`). */
+export function useNarrow(): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      const query = window.matchMedia?.(NARROW);
+      query?.addEventListener('change', changed);
+      return () => query?.removeEventListener('change', changed);
+    },
+    () => window.matchMedia?.(NARROW)?.matches ?? false,
+  );
 }

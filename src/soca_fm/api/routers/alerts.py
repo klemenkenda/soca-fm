@@ -29,6 +29,7 @@ from ..models.common import ERRORS, NOT_FOUND
 router = APIRouter(tags=["alerts"], responses=ERRORS)
 
 MAX = 500
+MAX_GROUPED = 5000  # every open hazard alert there can be: a group's count must not stop at a page
 _HIDDEN = ("source_id", "label_en", "label_sl", "quantity_en", "quantity_sl", "ack_at", "escalated_from_at")
 
 
@@ -66,7 +67,14 @@ def _item(row: dict[str, Any], lang: str) -> dict[str, Any]:
     if lang != "en":
         out["text"] = None
     out["acknowledged_at"] = row["ack_at"]
-    out["threshold"] = (row["evidence"] or {}).get("threshold")
+    evidence = row["evidence"] or {}
+    out["threshold"] = evidence.get("threshold")
+    coming = evidence.get("expected")
+    if coming:
+        out["expected"] = {
+            k: coming.get(k) for k in ("from", "peak", "peak_ts", "probability", "issued", "model", "group")
+        }
+        out["label"] = coming.get("label_sl" if lang == "sl" else "label_en") or out["label"]
     return out
 
 
@@ -104,7 +112,8 @@ def alerts(
     cursor: Annotated[str | None, Query(description="`next` of the page before; leave out for the first.")] = None,
 ) -> Response:
     """Alerts in the order they opened, the newest first. `opened_at` and `closed_at` are times of
-    the data, not of the machine that noticed. What the caller may not see is left out."""
+    the data, not of the machine that noticed. What the caller may not see is left out. Warnings from
+    forecasts are not here but at `/forecasts/warnings`: they have not happened."""
     before = _before(cursor)
 
     def build() -> tuple[Any, set[int]]:
@@ -127,6 +136,67 @@ def alerts(
         sources = {r["source_id"] for r in rows if r["source_id"] is not None}
         items = [_item(r, lang) for r in rows]
         return {"items": items, "next": following, "attribution": credits(request, db, sources)}, sources
+
+    return _answer(request, access, build, lang)
+
+
+@router.get("/alerts/areas", response_model=models.AlertAreas, summary="Open hazard alerts, grouped by area")
+def areas(
+    request: Request,
+    db: Database,
+    access: Caller,
+    lang: Lang,
+    by: Annotated[
+        Literal["region", "municipality"], Query(description="Statistical regions, or municipalities.")
+    ] = "region",
+    min_level: Annotated[Literal["info", "warning", "alarm"] | None, Query(description="At least this level.")] = None,
+) -> Response:
+    """One item for each quantity and area, so that forty stations in a storm are a few lines: the
+    highest level first, then the most places. The area is the one the station lies in. Only alerts
+    the caller may see are counted. Warnings from forecasts and official warnings are not here."""
+
+    def build() -> tuple[Any, set[int]]:
+        rows = queries.alerts(db.conn, access, classes=["hazard"], min_level=min_level, limit=MAX_GROUPED)
+        located = queries.areas_of(db.conn, access, sorted({r["entity_id"] for r in rows if r["entity_id"]}), by)
+        groups: dict[tuple[str | None, int | None], list[dict[str, Any]]] = {}
+        for r in rows:
+            groups.setdefault((r["quantity"], located.get(r["entity_id"], (None, None))[0]), []).append(r)
+        items = [
+            {
+                "quantity": quantity,
+                "quantity_name": (group[0]["quantity_sl"] if lang == "sl" else None) or group[0]["quantity_en"],
+                "area_id": area_id,
+                "area": located[group[0]["entity_id"]][1] if area_id is not None else None,
+                "level": max((r["level"] for r in group), key=queries.LEVELS.index),
+                "places": len({r["entity_id"] or r["subject"] for r in group}),
+                "opened_at": min(r["opened_at"] for r in group),
+                "alerts": [_item(r, lang) for r in group],
+            }
+            for (quantity, area_id), group in groups.items()
+        ]
+        items.sort(
+            key=lambda i: (-queries.LEVELS.index(i["level"]), -i["places"], i["quantity"] or "", i["area"] or "")
+        )
+        sources = {r["source_id"] for r in rows if r["source_id"] is not None}
+        return {"by": by, "items": items, "attribution": credits(request, db, sources)}, sources
+
+    return _answer(request, access, build, lang)
+
+
+@router.get(
+    "/forecasts/warnings", response_model=models.AlertPage, summary="Thresholds that the forecasts expect to be passed"
+)
+def expected(request: Request, db: Database, access: Caller, lang: Lang) -> Response:
+    """The open warnings from forecasts, the soonest first: at most one per series, about the highest
+    threshold that its newest forecast passes with a probability of at least a half. `expected` says
+    when, how high and how probable. One ends when a later forecast no longer says so, or when the
+    threshold is passed in the measurements (then it is among the alerts)."""
+
+    def build() -> tuple[Any, set[int]]:
+        rows = queries.alerts(db.conn, access, expected=True, limit=MAX)
+        sources = {r["source_id"] for r in rows if r["source_id"] is not None}
+        items = sorted((_item(r, lang) for r in rows), key=lambda a: (a.get("expected") or {}).get("from") or "")
+        return {"items": items, "next": None, "attribution": credits(request, db, sources)}, sources
 
     return _answer(request, access, build, lang)
 
@@ -207,6 +277,7 @@ def cap_message(alert_id: int, request: Request, db: Database, access: Caller) -
             lang: (notify.title(found, lang), notify.render(found, "opened", lang, site)[1]) for lang in ("sl", "en")
         }
         sources = {found["source_id"]} if found["source_id"] is not None else set()
-        return cap.message(found, texts, site, actual=notify.outbound()), sources
+        outline = queries.outline(db.conn, access, found["entity_id"]) if found["entity_id"] is not None else None
+        return cap.message(found, texts, site, actual=notify.outbound(), outline=outline), sources
 
     return _answer(request, access, build, "", media_type=cap.MEDIA_TYPE)

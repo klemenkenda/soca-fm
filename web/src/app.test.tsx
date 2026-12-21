@@ -36,6 +36,7 @@ const SUMMARY = {
   cells: [{ type: 'intervention_fire', lon: 14.5, lat: 46.05, n: 3 }],
 };
 const OVERVIEW = {
+  'GET /api/v1/forecasts/warnings': { body: { items: [], next: null, attribution: [] } },
   'GET /api/v1/map/base': { body: { country: null, municipalities: [], rivers: [] } },
   'GET /api/v1/quantities': { body: { items: [{ code: 'air_temperature', name: 'Air temperature', unit: 'Cel' }] } },
   'GET /api/v1/latest': {
@@ -131,7 +132,7 @@ test('nobody sees the public page, with unit and time beside every number', asyn
   expect(values).toHaveTextContent(/3\.4\s?m/i);
   expect(values).toHaveTextContent(/of 9\.9\s?b/i);
   expect(screen.getByText(/open to everybody/)).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login?next=%2Fnow');
+  expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login?next=%2F');
 });
 
 test('the overview maps the stations measured lately, counts the last day and lists what happened', async () => {
@@ -197,9 +198,9 @@ test('a 401 from any request leads to the login page', async () => {
     'GET /api/v1/auth/me': { body: ANONYMOUS },
     'GET /api/v1/sources': { status: 401, body: { title: 'Unauthorized', status: 401 } },
   });
-  const { router } = await renderApp('/now');
+  const { router } = await renderApp('/');
   await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
-  expect(router.state.location.search).toBe('?next=%2Fnow');
+  expect(router.state.location.search).toBe('?next=%2F');
 });
 
 test('a failure offers to try again; a refusal says so', async () => {
@@ -229,7 +230,7 @@ test('logging out sends the header the API asks for and forgets what was fetched
   await renderApp('/');
   expect(await screen.findByRole('link', { name: 'Enter the code' })).toHaveAttribute(
     'href',
-    '/api/v1/auth/second-factor?next=%2F',
+    '/login/code?next=%2F',
   );
   const before = calls.length;
   await userEvent.click(screen.getByRole('button', { name: /Menu of / }));

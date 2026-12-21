@@ -4,9 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
-import { useAlerts, useLogout, useMe } from '../api/queries';
-import { hasRole, returnPath, secondFactorUrl } from '../auth';
-import { useTheme } from '../hooks';
+import { useAlerts, useExpected, useLogout, useMe } from '../api/queries';
+import { codePath, hasRole } from '../auth';
+import { useOfficial } from '../components/alerts/useOfficial';
+import { useIncidents } from '../components/board/useIncidents';
+import { useNarrow, useTheme } from '../hooks';
 import { LANGUAGE_NAMES, LANGUAGES } from '../i18n';
 import type { Page } from '../pages';
 import { Icon } from './icons';
@@ -33,7 +35,7 @@ function initials(login: string): string {
   return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase();
 }
 
-/** The person's menu: language, theme, and for a person leaving. Closes on Escape and outside. */
+/** The person's menu: the account, for an admin people and groups, language, theme and leaving. Closes on Escape and outside. */
 function Account() {
   const { t, i18n } = useTranslation();
   const me = useMe();
@@ -71,6 +73,18 @@ function Account() {
                 {person.org && person.org !== '-' ? `, ${person.org}` : ''}
               </span>
             </div>
+          )}
+          {person && (
+            <Link to="/account" className={css.popItem} onClick={() => setOpen(false)}>
+              <Icon name="person" size={16} />
+              {t('account.title')}
+            </Link>
+          )}
+          {hasRole(me.data, 'admin') && (
+            <Link to="/people" className={css.popItem} onClick={() => setOpen(false)}>
+              <Icon name="people" size={16} />
+              {t('people.title')}
+            </Link>
           )}
           <div className={css.popRow}>
             <span className={css.popLabel}>
@@ -158,8 +172,10 @@ export function Shell({ pages }: { pages: Page[] }) {
   const me = useMe();
   const [menuOpen, setMenuOpen] = useState(false);
   // the menu can be minimized to its icons; the choice is kept in the browser
-  const [mini, setMini] = useState(() => localStorage.getItem(NAV_KEY) === 'mini');
-  useEffect(() => localStorage.setItem(NAV_KEY, mini ? 'mini' : 'full'), [mini]);
+  const [small, setMini] = useState(() => localStorage.getItem(NAV_KEY) === 'mini');
+  useEffect(() => localStorage.setItem(NAV_KEY, small ? 'mini' : 'full'), [small]);
+  // on a narrow screen the menu opens over the page, with its words
+  const mini = useNarrow() ? false : small;
   const location = useLocation();
   const here = location.pathname + location.search;
   const person = me.data && !me.data.anonymous ? me.data : undefined;
@@ -200,7 +216,7 @@ export function Shell({ pages }: { pages: Page[] }) {
                 >
                   <Icon name={page.icon ?? 'situation'} />
                   <span className={css.label}>{t(page.label!)}</span>
-                  {page.path === 'alerts' && <AlertCount />}
+                  {page.path === 'alerts' && <AlertCount mini={mini} />}
                 </NavLink>
               </li>
             ))}
@@ -239,7 +255,7 @@ export function Shell({ pages }: { pages: Page[] }) {
         {person?.pending_role && (
           <p className={css.notice} role="status">
             {t('secondFactor.notice', { role: t(`user.role.${person.pending_role}`) })}{' '}
-            <a href={secondFactorUrl(returnPath(here))}>{t('secondFactor.action')}</a>
+            <Link to={codePath(here)}>{t('secondFactor.action')}</Link>
           </p>
         )}
         <main className={css.content}>
@@ -250,21 +266,51 @@ export function Shell({ pages }: { pages: Page[] }) {
   );
 }
 
-/** The number of open warnings beside "Alerts" in the menu (the plan's alert bell), red when one is an alarm. */
-function AlertCount() {
+/** Beside "Alerts" in the menu: how many official warnings there are, how many
+ * alerts are open (both red when one is an alarm), how many the forecasts expect and how
+ * many incidents the last day had. Where the menu is only icons there is room for one number, their sum. */
+function AlertCount({ mini }: { mini: boolean }) {
   const { t, i18n } = useTranslation();
-  const alerts = useAlerts(['hazard'], i18n.language);
-  const items = alerts.data?.items ?? [];
-  if (items.length === 0) return null;
-  const alarm = items.some((a) => a.level === 'alarm');
+  const lang = i18n.language;
+  const open = useAlerts(['hazard'], lang).data?.items ?? [];
+  const expected = useExpected(lang).data?.items.length ?? 0;
+  const incidents = useIncidents().items.length;
+  const official = useOfficial().groups;
+  const counts = [
+    { of: 'official', n: official.length, text: t('official.count', { count: official.length }) },
+    { of: 'open', n: open.length, text: t('alerts.count', { count: open.length, n: open.length }) },
+    { of: 'expected', n: expected, text: t('expected.count', { count: expected }) },
+    { of: 'incidents', n: incidents, text: t('incidents.count', { count: incidents }) },
+  ].filter((c) => c.n > 0);
+  if (counts.length === 0) return null;
+  const short = (n: number) => (n > 99 ? '99+' : n);
+  const words = counts.map((c) => c.text).join(', ');
+  const alarms: Record<string, boolean> = {
+    open: open.some((a) => a.level === 'alarm'),
+    official: official.some(([o]) => o!.severity === 3),
+  };
+  const alarm = alarms.open || alarms.official || undefined;
   return (
-    <span
-      className={css.badge}
-      data-alarm={alarm || undefined}
-      title={t('alerts.count', { count: items.length, n: items.length })}
-    >
-      <span aria-hidden="true">{items.length > 99 ? '99+' : items.length}</span>
-      <span className={css.hiddenText}>{t('alerts.count', { count: items.length, n: items.length })}</span>
+    <span className={css.badges} title={words}>
+      {mini ? (
+        <span className={css.badge} data-of={counts[0]!.of} data-alarm={alarm} aria-hidden="true">
+          {short(counts.reduce((sum, c) => sum + c.n, 0))}
+        </span>
+      ) : (
+        counts.map((c) => (
+          <span
+            key={c.of}
+            className={css.badge}
+            data-of={c.of}
+            data-alarm={alarms[c.of] || undefined}
+            title={c.text}
+            aria-hidden="true"
+          >
+            {short(c.n)}
+          </span>
+        ))
+      )}
+      <span className={css.hiddenText}>{words}</span>
     </span>
   );
 }

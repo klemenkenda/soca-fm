@@ -5,10 +5,13 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 
 import { ApiError } from '../api/client';
-import { useAcknowledge, useAlertList, useMe, useQuantities, type Alert, type AlertFilter } from '../api/queries';
+import { useAcknowledge, useAlertAreas, useAlertList, useMe, useQuantities, type Alert, type AlertFilter } from '../api/queries';
 import { hasRole } from '../auth';
 import { AlertIcon } from '../components/alerts/AlertIcon';
 import { AlertKey } from '../components/alerts/AlertKey';
+import { Expected } from '../components/alerts/Expected';
+import { OfficialWarnings } from '../components/alerts/OfficialWarnings';
+import { Incidents } from '../components/alerts/Incidents';
 import { detailOf, glyphOf, lastMeasurement, shapeOf } from '../components/alerts/kinds';
 import { Attribution } from '../components/Attribution';
 import { Failed, Loading } from '../components/states';
@@ -20,6 +23,8 @@ import page from './page.module.css';
 const STATES = ['open', 'closed', 'all'] as const;
 const LEVELS = ['any', 'warning', 'alarm'] as const;
 const CLASSES = ['hazard', 'data', 'system'] as const;
+/** From this many places of one quantity in one region the alerts are one line. */
+const AREA_FROM = 3;
 const RANK: Record<string, number> = { info: 0, warning: 1, alarm: 2 };
 
 /** Alerts about one subject (a series above its first and its second high-water level) as one
@@ -62,6 +67,12 @@ export function AlertsPage() {
     lang,
   );
   const [opened, setOpened] = useState<number | null>(null);
+  const [openArea, setOpenArea] = useState<string | null>(null);
+  const areas = useAlertAreas(
+    level === 'any' ? undefined : (level as 'warning' | 'alarm'),
+    lang,
+    state === 'open' && classes.includes('hazard'),
+  );
   // the silence of a sensor grows while the page is open
   const now = useNow();
 
@@ -80,9 +91,32 @@ export function AlertsPage() {
     set('class', next.length ? next.join(',') : 'hazard');
   };
 
+  // what has no level and no quantity is left out when one is asked for
+  const beside = level !== 'alarm' && !quantity && classes.includes('hazard');
+
   const all = list.data?.pages.flatMap((p) => p.items) ?? [];
   const items = quantity ? all.filter((a) => a.quantity === quantity) : all;
-  const groups = incidents(items);
+  // a storm over many stations is one line for its region; its alerts are inside, not in the list as well
+  const storms =
+    state === 'open' && classes.includes('hazard')
+      ? (areas.data?.items ?? []).filter(
+          (g) => g.area && g.places >= AREA_FROM && (!quantity || g.quantity === quantity),
+        )
+      : [];
+  const within = new Set(storms.flatMap((g) => g.alerts.map((a) => a.alert_id)));
+  const groups = incidents(items.filter((a) => !within.has(a.alert_id)));
+  const row = ({ lead: a, others }: { lead: Alert; others: Alert[] }) => (
+    <AlertRow
+      key={a.alert_id}
+      alert={a}
+      others={others}
+      open={opened === a.alert_id}
+      onToggle={() => setOpened((o) => (o === a.alert_id ? null : a.alert_id))}
+      operator={operator}
+      quantity={a.quantity ? nameOf(a.quantity) : null}
+      now={now}
+    />
+  );
   const present = [...new Set(all.map((a) => a.quantity).filter((q): q is string => !!q))];
   const credits = new Map(list.data?.pages.flatMap((p) => p.attribution ?? []).map((c) => [c.source, c]) ?? []);
   const nameOf = (code: string) => quantities.data?.get(code)?.name ?? plainCode(code);
@@ -141,11 +175,13 @@ export function AlertsPage() {
         )}
       </div>
 
+      {state !== 'closed' && beside && <OfficialWarnings />}
+
       {list.isPending ? (
         <Loading />
       ) : list.isError ? (
         <Failed onRetry={() => void list.refetch()} />
-      ) : items.length === 0 ? (
+      ) : items.length === 0 && storms.length === 0 ? (
         <p className={page.hint}>{t(state === 'open' ? 'alerts.none' : 'alertsPage.none')}</p>
       ) : (
         <>
@@ -154,18 +190,39 @@ export function AlertsPage() {
           </p>
           <AlertKey all={operator} />
           <ul className={css.list}>
-            {groups.map(({ lead: a, others }) => (
-              <AlertRow
-                key={a.alert_id}
-                alert={a}
-                others={others}
-                open={opened === a.alert_id}
-                onToggle={() => setOpened((o) => (o === a.alert_id ? null : a.alert_id))}
-                operator={operator}
-                quantity={a.quantity ? nameOf(a.quantity) : null}
-                now={now}
-              />
-            ))}
+            {storms.map((g) => {
+              const key = `${g.quantity}|${g.area_id}`;
+              const open = openArea === key;
+              const first = g.alerts.find((a) => a.level === g.level) ?? g.alerts[0]!;
+              return (
+                <li key={key} className={css.item} data-state="open">
+                  <button
+                    type="button"
+                    className={css.head}
+                    aria-expanded={open}
+                    onClick={() => setOpenArea(open ? null : key)}
+                  >
+                    <AlertIcon shape={shapeOf(first)} glyph={glyphOf(first)} level={g.level} size={30} />
+                    <span className={css.what}>
+                      <b>
+                        {g.area}: {g.quantity_name ?? (g.quantity ? nameOf(g.quantity) : '')}
+                      </b>
+                      <small>
+                        {t(`chart.level.${g.level}`)}, {t('alertsPage.places', { count: g.places })}
+                      </small>
+                    </span>
+                    <span className={css.when}>
+                      <span className={css.status} data-state="open">
+                        {t('alertsPage.status.open')}
+                      </span>
+                      <small>{formatInstant(g.opened_at, lang)}</small>
+                    </span>
+                  </button>
+                  {open && <ul className={css.inside}>{incidents(g.alerts).map(row)}</ul>}
+                </li>
+              );
+            })}
+            {groups.map(row)}
           </ul>
           {list.hasNextPage && (
             <button
@@ -180,6 +237,8 @@ export function AlertsPage() {
           <Attribution credits={[...credits.values()]} />
         </>
       )}
+      {state === 'open' && beside && <Expected most={30} />}
+      {state !== 'closed' && beside && <Incidents />}
     </>
   );
 }

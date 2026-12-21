@@ -14,9 +14,32 @@ export interface paths {
         /**
          * Alerts, the newest first
          * @description Alerts in the order they opened, the newest first. `opened_at` and `closed_at` are times of
-         *     the data, not of the machine that noticed. What the caller may not see is left out.
+         *     the data, not of the machine that noticed. What the caller may not see is left out. Warnings from
+         *     forecasts are not here but at `/forecasts/warnings`: they have not happened.
          */
         get: operations["alerts_api_v1_alerts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/alerts/areas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open hazard alerts, grouped by area
+         * @description One item for each quantity and area, so that forty stations in a storm are a few lines: the
+         *     highest level first, then the most places. The area is the one the station lies in. Only alerts
+         *     the caller may see are counted. Warnings from forecasts and official warnings are not here.
+         */
+        get: operations["areas_api_v1_alerts_areas_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -59,6 +82,26 @@ export interface paths {
          * @description For operators. The daily reminders of the alert stop; the alert stays until its values end it.
          */
         post: operations["acknowledge_api_v1_alerts__alert_id__ack_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own account
+         * @description Name, institution, groups and ways to log in.
+         */
+        get: operations["own_account_api_v1_auth_account_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -116,20 +159,119 @@ export interface paths {
         };
         /**
          * Who may see which source
-         * @description Every grant of a source that is not public, to a person or to an institution.
+         * @description Every grant of a source that is not public, to a person, an institution or a group.
          */
         get: operations["list_grants_api_v1_auth_grants_get"];
         /**
          * Give or change a grant
-         * @description Lets one person or every account of an institution see a source's data up to the class named.
+         * @description Lets one person, every account of an institution or every member of a group see a source's data
+         *     up to the class named.
          */
         put: operations["give_grant_api_v1_auth_grants_put"];
         post?: never;
         /**
          * Take a grant back
-         * @description Name the source and either the person or the institution.
+         * @description Name the source and the person, the institution or the group.
          */
         delete: operations["take_grant_api_v1_auth_grants_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * All groups
+         * @description Every group with its members and the sources that are open to them through it.
+         */
+        get: operations["list_groups_api_v1_auth_groups_get"];
+        put?: never;
+        /**
+         * Make a group
+         * @description An empty group. A group says what its members may see; what they may do is each one's role.
+         */
+        post: operations["create_group_api_v1_auth_groups_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/groups/{group_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rename a group
+         * @description Its name and description.
+         */
+        put: operations["change_group_api_v1_auth_groups__group_id__put"];
+        post?: never;
+        /**
+         * Delete a group
+         * @description Its members lose what they saw through it; their accounts stay.
+         */
+        delete: operations["delete_group_api_v1_auth_groups__group_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/groups/{group_id}/members/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put a person into a group
+         * @description Harmless when the person is in it already. It counts from the person's next request.
+         */
+        put: operations["add_member_api_v1_auth_groups__group_id__members__user_id__put"];
+        post?: never;
+        /**
+         * Take a person out of a group
+         * @description What the person saw through the group only is closed at the next request.
+         */
+        delete: operations["remove_member_api_v1_auth_groups__group_id__members__user_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The invitation this browser holds
+         * @description For the login page, after the one-time link was opened: whose account it is for. `usable` is
+         *     false without an invitation and for one that was used or has run out.
+         */
+        get: operations["held_invitation_api_v1_auth_invitation_get"];
+        put?: never;
+        /**
+         * Accept the invitation with a password
+         * @description Chooses the password of the account the invitation is for, spends the invitation and logs in.
+         *     422 with a `reason` for a password that is not taken; the invitation then stays good.
+         */
+        post: operations["accept_invitation_api_v1_auth_invitation_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -186,8 +328,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * A plain page with the ways to log in
-         * @description HTML, not JSON: a link per provider. It is what an invited person sees after opening the link.
+         * The login page
+         * @description The page is part of the web application; this address leads to it.
          */
         get: operations["login_page_api_v1_auth_login_get"];
         put?: never;
@@ -260,6 +402,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change the password
+         * @description One's own. An account that has a password must give the current one (403 when it is wrong); one
+         *     that logs in elsewhere chooses a first one. The person's other sessions end.
+         */
+        post: operations["change_password_api_v1_auth_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log in with a password
+         * @description Sets the session cookie. 403 for a wrong name, a wrong password, an account that is switched
+         *     off or too many tries: the same answer. `second_factor`: the role waits for the code.
+         */
+        post: operations["password_login_api_v1_auth_password_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/providers": {
         parameters: {
             query?: never;
@@ -288,17 +472,16 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * A plain page that asks for the second factor
-         * @description HTML, not JSON. The roles `operator` and `admin` give a code from an authenticator app at
-         *     every login; until then the session acts as an `analyst` (`pending_role` of `/auth/me`). At the
-         *     first login the page shows the key to add to the app.
+         * Whether the session waits for a code
+         * @description The roles `operator` and `admin` give a code from an authenticator app at every login; until
+         *     then the session acts as an `analyst` (`pending_role` of `/auth/me`). At the first login the
+         *     answer holds the key to add to the app, and the same key until it is confirmed with a code.
          */
-        get: operations["second_factor_page_api_v1_auth_second_factor_get"];
+        get: operations["second_factor_state_api_v1_auth_second_factor_get"];
         put?: never;
         /**
          * Give the second factor
-         * @description The form of the page above. It needs no header against forged requests: the cookie is not
-         *     sent with another site's form, and a forged request would have to carry a code only the person has.
+         * @description 403 for a code that is wrong or was used, and after five tries in a minute.
          */
         post: operations["give_second_factor_api_v1_auth_second_factor_post"];
         delete?: never;
@@ -367,7 +550,7 @@ export interface paths {
         put?: never;
         /**
          * Make an account for a named person
-         * @description The account cannot be used until its person logs in through an invitation. A new account sees
+         * @description The account cannot be used until its person opens the link of an invitation. A new account sees
          *     what the public sees.
          */
         post: operations["create_user_api_v1_auth_users_post"];
@@ -828,6 +1011,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/forecasts/warnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Thresholds that the forecasts expect to be passed
+         * @description The open warnings from forecasts, the soonest first: at most one per series, about the highest
+         *     threshold that its newest forecast passes with a probability of at least a half. `expected` says
+         *     when, how high and how probable. One ends when a later forecast no longer says so, or when the
+         *     threshold is passed in the measurements (then it is among the alerts).
+         */
+        get: operations["expected_api_v1_forecasts_warnings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/forecasts/{group}/curves": {
         parameters: {
             query?: never;
@@ -966,6 +1172,27 @@ export interface paths {
          *     caller may see; the climate averages are the same for all. A place without a value is empty.
          */
         get: operations["map_field_api_v1_map_fields__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/map/roads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Motorways and main roads, for a map of the country
+         * @description The public motorways, expressways and main roads as lines, simplified to about 200 m. For a
+         *     closer look there are the vector tiles (`/tiles/roads`).
+         */
+        get: operations["map_roads_api_v1_map_roads_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1119,6 +1346,153 @@ export interface paths {
         get: operations["ready_api_v1_ready_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scenario-runs/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Two runs beside each other
+         * @description The totals of both and their differences, for two runs of one type.
+         */
+        get: operations["compare_api_v1_scenario_runs_compare_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scenario-runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The state of a run, and its summary once it is done
+         * @description The summary holds the assumptions, the limits and the totals. Show the limits wherever a number is shown.
+         */
+        get: operations["run_api_v1_scenario_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scenario-runs/{run_id}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The results of a run
+         * @description Per municipality, and one row per facility, always with the run's assumptions and limits. In CSV these are the
+         *     first lines, each beginning with `#`; in GeoJSON the member `run`. Taking a file is written into the audit log.
+         */
+        get: operations["results_api_v1_scenario_runs__run_id__results_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scenario-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What can be computed
+         * @description The types of scenario, the schema of their assumptions and the indicators they give.
+         */
+        get: operations["types_api_v1_scenario_types_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Saved scenarios, the newest first
+         * @description Each with the state of its newest run.
+         */
+        get: operations["scenarios_api_v1_scenarios_get"];
+        put?: never;
+        /**
+         * Save a scenario
+         * @description Its assumptions are checked and kept; nothing is computed yet. A saved scenario is not changed any more:
+         *     other assumptions are another scenario. It is seen by people with internal data.
+         */
+        post: operations["create_api_v1_scenarios_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scenarios/{scenario_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One scenario with its runs
+         * @description The assumptions and the newest runs.
+         */
+        get: operations["scenario_api_v1_scenarios__scenario_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scenarios/{scenario_id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a scenario
+         * @description Puts a run into the queue and answers at once; ask for the run until its `status` is `done` or `failed`.
+         *     Older runs stay.
+         */
+        post: operations["start_api_v1_scenarios__scenario_id__runs_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1381,6 +1755,15 @@ export interface components {
             evidence: {
                 [key: string]: unknown;
             };
+            /** @description Only of a warning from a forecast. */
+            expected?: components["schemas"]["Expectation"] | null;
+            /**
+             * Kind
+             * @description The kind of rule.
+             * @example threshold
+             * @example forecast_exceedance
+             */
+            kind: string;
             /**
              * Label
              * @description What the rule is, in the caller's language.
@@ -1443,6 +1826,63 @@ export interface components {
             /** Unit */
             unit?: string | null;
         };
+        /**
+         * AlertArea
+         * @description The open alerts of one quantity in one area, as one line.
+         */
+        AlertArea: {
+            /** Alerts */
+            alerts: components["schemas"]["Alert"][];
+            /** Area */
+            area?: string | null;
+            /**
+             * Area Id
+             * @description Id of the municipality or region; null: outside all of them.
+             */
+            area_id?: number | null;
+            /**
+             * Level
+             * @description The highest level among the alerts.
+             * @enum {string}
+             */
+            level: "info" | "warning" | "alarm";
+            /**
+             * Opened At
+             * Format: date-time
+             * @description When the first of them opened.
+             */
+            opened_at: string;
+            /**
+             * Places
+             * @description Places with an open alert. One place may have several alerts.
+             */
+            places: number;
+            /**
+             * Quantity
+             * @example discharge
+             */
+            quantity?: string | null;
+            /**
+             * Quantity Name
+             * @description In the caller's language.
+             */
+            quantity_name?: string | null;
+        };
+        /** AlertAreas */
+        AlertAreas: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "region" | "municipality";
+            /** Items */
+            items: components["schemas"]["AlertArea"][];
+        };
         /** AlertDetail */
         AlertDetail: {
             /** Acknowledged At */
@@ -1478,6 +1918,15 @@ export interface components {
             evidence: {
                 [key: string]: unknown;
             };
+            /** @description Only of a warning from a forecast. */
+            expected?: components["schemas"]["Expectation"] | null;
+            /**
+             * Kind
+             * @description The kind of rule.
+             * @example threshold
+             * @example forecast_exceedance
+             */
+            kind: string;
             /**
              * Label
              * @description What the rule is, in the caller's language.
@@ -1651,12 +2100,20 @@ export interface components {
              */
             type: "bar";
         };
-        /** Body_give_second_factor_api_v1_auth_second_factor_post */
-        Body_give_second_factor_api_v1_auth_second_factor_post: {
-            /** Code */
-            code: string;
-            /** Next */
-            next?: string | null;
+        /**
+         * BufferFootprint
+         * @description Everything within a distance of an entity, at most 2000 km2.
+         */
+        BufferFootprint: {
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "buffer";
+            /** Metres */
+            metres: number;
         };
         /** Catalogue */
         Catalogue: {
@@ -2428,6 +2885,46 @@ export interface components {
             /** Items */
             items: components["schemas"]["EventType"][];
         };
+        /**
+         * Expectation
+         * @description What a forecast says about a threshold.
+         */
+        Expectation: {
+            /**
+             * From
+             * Format: date-time
+             * @description From when the probability is high enough.
+             */
+            from: string;
+            /**
+             * Group
+             * @example rivers
+             */
+            group: string;
+            /**
+             * Issued
+             * Format: date-time
+             * @description When the forecast was issued.
+             */
+            issued: string;
+            /** Model */
+            model: string;
+            /**
+             * Peak
+             * @description The highest value of the median forecast.
+             */
+            peak: number;
+            /**
+             * Peak Ts
+             * Format: date-time
+             */
+            peak_ts: string;
+            /**
+             * Probability
+             * @description Of being above the threshold, at the most probable time.
+             */
+            probability: number;
+        };
         /** ExposedBuilding */
         ExposedBuilding: {
             /**
@@ -2500,6 +2997,12 @@ export interface components {
             items: components["schemas"]["ExposureItem"][];
             /** Municipality Id */
             municipality_id?: number | null;
+            /**
+             * Origins
+             * @description Where the numbers come from, file by file.
+             * @default []
+             */
+            origins: components["schemas"]["ExposureOrigin"][];
             /**
              * People Are
              * @default estimate
@@ -2600,6 +3103,46 @@ export interface components {
              */
             type: "exposure_map";
         };
+        /** ExposureOrigin */
+        ExposureOrigin: {
+            /**
+             * File Date
+             * @description The date of the publisher's file that was counted.
+             */
+            file_date?: string | null;
+            /**
+             * File Date Is
+             * @description `fetched`: the publisher gives no date, so this is the day the file was fetched.
+             * @default published
+             * @enum {string}
+             */
+            file_date_is: "published" | "fetched";
+            /**
+             * Imported At
+             * Format: date-time
+             */
+            imported_at: string;
+            /** Landing Url */
+            landing_url?: string | null;
+            /** Licence */
+            licence?: string | null;
+            /** Licence Url */
+            licence_url?: string | null;
+            /**
+             * Part
+             * @description What of the numbers comes from here.
+             * @enum {string}
+             */
+            part: "map" | "buildings" | "residents";
+            /** Publisher */
+            publisher?: string | null;
+            /**
+             * Source
+             * @description The identifier of the source.
+             * @example zgs
+             */
+            source: string;
+        };
         /**
          * ExposureRankingWidget
          * @description The municipalities with the most in the hazard, by the measure the reader chose.
@@ -2624,6 +3167,24 @@ export interface components {
             type: "exposure_ranking";
         };
         /**
+         * ExposureSpec
+         * @description The assumptions of the type `exposure`: what lies inside a footprint.
+         */
+        ExposureSpec: {
+            /**
+             * Area
+             * @description Entity ids of municipalities; none: the whole country.
+             */
+            area?: number[] | null;
+            /**
+             * Asset Types
+             * @description Types of entity to list; none: every critical type.
+             */
+            asset_types?: string[] | null;
+            /** Footprint */
+            footprint: components["schemas"]["ZoneFootprint"] | components["schemas"]["PolygonFootprint"] | components["schemas"]["BufferFootprint"];
+        };
+        /**
          * ExposureSummaryWidget
          * @description Buildings, estimated residents and critical facilities in the hazard, in the country or the chosen municipality.
          */
@@ -2640,6 +3201,14 @@ export interface components {
              * @enum {string}
              */
             type: "exposure_summary";
+        };
+        /** FirstPassword */
+        FirstPassword: {
+            /**
+             * Password
+             * @description At least 10 characters, without the login in it.
+             */
+            password: string;
         };
         /** ForecastCurve */
         ForecastCurve: {
@@ -2918,6 +3487,10 @@ export interface components {
              * Format: date-time
              */
             granted_at: string;
+            /** Group Id */
+            group_id?: number | null;
+            /** Group Name */
+            group_name?: string | null;
             /** Login */
             login?: string | null;
             /** Org */
@@ -2929,7 +3502,7 @@ export interface components {
         };
         /**
          * GrantChange
-         * @description A grant is for one person (`user_id`) or for one institution (`org`), not both.
+         * @description A grant is for one person (`user_id`), one institution (`org`) or one group (`group_id`).
          */
         GrantChange: {
             /**
@@ -2938,6 +3511,8 @@ export interface components {
              * @enum {string}
              */
             access_class: "restricted" | "internal";
+            /** Group Id */
+            group_id?: number | null;
             /** Org */
             org?: string | null;
             /**
@@ -2952,6 +3527,73 @@ export interface components {
         GrantList: {
             /** Items */
             items: components["schemas"]["Grant"][];
+        };
+        /** Group */
+        Group: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description?: string | null;
+            /** Group Id */
+            group_id: number;
+            /** Members */
+            members: components["schemas"]["GroupMember"][];
+            /** Name */
+            name: string;
+            /**
+             * Sources
+             * @description What the members may see of these sources, up to the class.
+             */
+            sources: components["schemas"]["GroupSource"][];
+        };
+        /** GroupBody */
+        GroupBody: {
+            /** Description */
+            description?: string | null;
+            /**
+             * Name
+             * @example Civil protection
+             */
+            name: string;
+        };
+        /** GroupCreated */
+        GroupCreated: {
+            /** Group Id */
+            group_id: number;
+        };
+        /** GroupList */
+        GroupList: {
+            /** Items */
+            items: components["schemas"]["Group"][];
+        };
+        /** GroupMember */
+        GroupMember: {
+            /** Login */
+            login: string;
+            /** Name */
+            name?: string | null;
+            /** User Id */
+            user_id: number;
+        };
+        /** GroupName */
+        GroupName: {
+            /** Group Id */
+            group_id: number;
+            /** Name */
+            name: string;
+        };
+        /** GroupSource */
+        GroupSource: {
+            /**
+             * Access Class
+             * @enum {string}
+             */
+            access_class: "restricted" | "internal";
+            /** Source */
+            source: string;
         };
         /** Health */
         Health: {
@@ -3164,6 +3806,14 @@ export interface components {
              */
             link: string;
         };
+        /** LoggedInNow */
+        LoggedInNow: {
+            /**
+             * Second Factor
+             * @description The role waits for the code of the second factor.
+             */
+            second_factor: boolean;
+        };
         /** MachineFacts */
         MachineFacts: {
             /** Boot */
@@ -3341,6 +3991,26 @@ export interface components {
             n: number;
             /** Source */
             source: string;
+        };
+        /** MapRoad */
+        MapRoad: {
+            /**
+             * Geometry
+             * @description GeoJSON, all roads of the kind in one MultiLineString.
+             */
+            geometry: {
+                [key: string]: unknown;
+            };
+            /**
+             * Kind
+             * @description `motorway` (with expressways) or `main`.
+             */
+            kind: string;
+        };
+        /** MapRoads */
+        MapRoads: {
+            /** Roads */
+            roads: components["schemas"]["MapRoad"][];
         };
         /** MapShape */
         MapShape: {
@@ -3543,6 +4213,16 @@ export interface components {
             name: string;
             /** Type */
             type: string;
+        };
+        /** OpenInvitation */
+        OpenInvitation: {
+            /**
+             * Login
+             * @description The account it is for.
+             */
+            login?: string | null;
+            /** Usable */
+            usable: boolean;
         };
         /** OpsAlerts */
         OpsAlerts: {
@@ -3754,6 +4434,29 @@ export interface components {
             /** Started */
             started?: number | null;
         };
+        /** PasswordChange */
+        PasswordChange: {
+            /**
+             * Current
+             * @description Needed when the account has a password.
+             */
+            current?: string | null;
+            /**
+             * New
+             * @description At least 10 characters, without the login in it.
+             */
+            new: string;
+        };
+        /** PasswordLogin */
+        PasswordLogin: {
+            /**
+             * Login
+             * @example ana.novak
+             */
+            login: string;
+            /** Password */
+            password: string;
+        };
         /**
          * Place
          * @description Where a widget stands, on a grid of 12 columns.
@@ -3769,6 +4472,18 @@ export interface components {
             x: number;
             /** Y */
             y: number;
+        };
+        /**
+         * PolygonFootprint
+         * @description A shape drawn by the user, at most 2000 km2.
+         */
+        PolygonFootprint: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "polygon";
+            polygon: components["schemas"]["ShapePolygon"];
         };
         /**
          * Problem
@@ -3967,6 +4682,423 @@ export interface components {
             type: string;
             /** Weight */
             weight?: number | null;
+        };
+        /** Scenario */
+        Scenario: {
+            /**
+             * Access Class
+             * @enum {string}
+             */
+            access_class: "public" | "restricted" | "internal";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description?: string | null;
+            /** May Run */
+            may_run: boolean;
+            /** Owner */
+            owner: string;
+            /**
+             * Runs
+             * @description The newest 20, the newest first.
+             */
+            runs: components["schemas"]["ScenarioRunItem"][];
+            /** Scenario Id */
+            scenario_id: number;
+            spec: components["schemas"]["ExposureSpec"];
+            /** Title */
+            title: string;
+            /** Type */
+            type: string;
+        };
+        /** ScenarioComparison */
+        ScenarioComparison: {
+            a: components["schemas"]["ScenarioRun"];
+            b: components["schemas"]["ScenarioRun"];
+            /** Items */
+            items: components["schemas"]["ScenarioDifference"][];
+        };
+        /** ScenarioDifference */
+        ScenarioDifference: {
+            a: components["schemas"]["ScenarioTotal"];
+            b: components["schemas"]["ScenarioTotal"];
+            /**
+             * Claim
+             * @enum {string}
+             */
+            claim: "count" | "computed" | "could" | "statistical";
+            /**
+             * Difference
+             * @description b less a; null when one of them may not be told.
+             */
+            difference: number | null;
+            /** Indicator */
+            indicator: string;
+            /** Unit */
+            unit: string;
+        };
+        /** ScenarioExcluded */
+        ScenarioExcluded: {
+            /**
+             * Code
+             * @example asset_without_position
+             */
+            code: string;
+            /** N */
+            n: number;
+            /**
+             * Type
+             * @description The type of entity.
+             */
+            type?: string | null;
+        };
+        /** ScenarioIndicator */
+        ScenarioIndicator: {
+            /**
+             * Additive
+             * @description Whether its rows may be added up.
+             */
+            additive: boolean;
+            /**
+             * Claim
+             * @description What stands behind the number: `count` things of a register inside a shape, `computed` worked out on a network, `could` follows over stated links, `statistical` the answer of a fitted model.
+             * @enum {string}
+             */
+            claim: "count" | "computed" | "could" | "statistical";
+            /**
+             * Code
+             * @example people_in_area
+             */
+            code: string;
+            /** Name */
+            name: string;
+            /**
+             * Unit
+             * @example persons
+             */
+            unit: string;
+        };
+        /** ScenarioKind */
+        ScenarioKind: {
+            /**
+             * Claim
+             * @enum {string}
+             */
+            claim: "count" | "computed" | "could" | "statistical";
+            /**
+             * Code
+             * @example exposure
+             */
+            code: string;
+            /**
+             * Experimental
+             * @description Not yet checked against a past event; to be said wherever it is shown.
+             */
+            experimental: boolean;
+            /** Indicators */
+            indicators: components["schemas"]["ScenarioIndicator"][];
+            /** Name */
+            name: string;
+            /**
+             * Spec Schema
+             * @description JSON Schema of `spec`.
+             */
+            spec_schema: {
+                [key: string]: unknown;
+            };
+            /** Version */
+            version: string;
+        };
+        /** ScenarioKinds */
+        ScenarioKinds: {
+            /** Items */
+            items: components["schemas"]["ScenarioKind"][];
+        };
+        /** ScenarioLimit */
+        ScenarioLimit: {
+            /**
+             * Code
+             * @example L-NOT-FORECAST
+             */
+            code: string;
+            /** En */
+            en: string;
+            /** Sl */
+            sl: string;
+        };
+        /** ScenarioListed */
+        ScenarioListed: {
+            /**
+             * Access Class
+             * @enum {string}
+             */
+            access_class: "public" | "restricted" | "internal";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description?: string | null;
+            /** Last Run Finished At */
+            last_run_finished_at?: string | null;
+            /** Last Run Id */
+            last_run_id?: number | null;
+            /** Last Run Status */
+            last_run_status?: ("queued" | "running" | "done" | "failed" | "cancelled") | null;
+            /** Owner */
+            owner: string;
+            /** Scenario Id */
+            scenario_id: number;
+            /** Title */
+            title: string;
+            /** Type */
+            type: string;
+        };
+        /** ScenarioMethod */
+        ScenarioMethod: {
+            /** Code Commit */
+            code_commit?: string | null;
+            /** Type */
+            type: string;
+            /** Version */
+            version: string;
+        };
+        /** ScenarioNew */
+        ScenarioNew: {
+            /** Description */
+            description?: string | null;
+            spec: components["schemas"]["ExposureSpec"];
+            /** Title */
+            title: string;
+            /**
+             * Type
+             * @constant
+             */
+            type: "exposure";
+        };
+        /** ScenarioPage */
+        ScenarioPage: {
+            /** Items */
+            items: components["schemas"]["ScenarioListed"][];
+            /**
+             * May Create
+             * @description Whether the caller may save and run scenarios.
+             */
+            may_create: boolean;
+            /** Next */
+            next?: string | null;
+        };
+        /** ScenarioResultRow */
+        ScenarioResultRow: {
+            /**
+             * Attrs
+             * @description `use` of buildings, `class` of roads, `type` and `inside` of facilities.
+             */
+            attrs: {
+                [key: string]: unknown;
+            };
+            /**
+             * Below
+             * @description Given in place of a value that may not be told.
+             */
+            below?: number | null;
+            /**
+             * Claim
+             * @enum {string}
+             */
+            claim: "count" | "computed" | "could" | "statistical";
+            /**
+             * Entity
+             * @description Its name.
+             */
+            entity?: string | null;
+            /**
+             * Entity Id
+             * @description The municipality or the facility the row is about.
+             */
+            entity_id?: number | null;
+            /** Indicator */
+            indicator: string;
+            /** Ts */
+            ts?: string | null;
+            /** Unit */
+            unit: string;
+            /** Value */
+            value?: number | null;
+        };
+        /** ScenarioResults */
+        ScenarioResults: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** Items */
+            items: components["schemas"]["ScenarioResultRow"][];
+            run: components["schemas"]["ScenarioRun"];
+        };
+        /** ScenarioRun */
+        ScenarioRun: {
+            /**
+             * Base Time
+             * Format: date-time
+             * @description The state of the world the run starts from.
+             */
+            base_time: string;
+            /**
+             * Error
+             * @description Why it failed.
+             */
+            error?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Scenario Id */
+            scenario_id: number;
+            /** Scenario Run Id */
+            scenario_run_id: number;
+            /** Started At */
+            started_at?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "done" | "failed" | "cancelled";
+            /** @description Given once the run is done. */
+            summary?: components["schemas"]["ScenarioSummary"] | null;
+            /** Title */
+            title: string;
+            /** Type */
+            type: string;
+        };
+        /** ScenarioRunItem */
+        ScenarioRunItem: {
+            /**
+             * Base Time
+             * Format: date-time
+             * @description The state of the world the run starts from.
+             */
+            base_time: string;
+            /**
+             * Error
+             * @description Why it failed.
+             */
+            error?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Scenario Id */
+            scenario_id: number;
+            /** Scenario Run Id */
+            scenario_run_id: number;
+            /** Started At */
+            started_at?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "done" | "failed" | "cancelled";
+        };
+        /** ScenarioRunNew */
+        ScenarioRunNew: {
+            /**
+             * Base Time
+             * @description Not in the future; now when left out. The registers are always those of today.
+             */
+            base_time?: string | null;
+        };
+        /**
+         * ScenarioSummary
+         * @description What a result may not be shown without.
+         */
+        ScenarioSummary: {
+            assumptions: components["schemas"]["ExposureSpec"];
+            /**
+             * Base Time
+             * Format: date-time
+             */
+            base_time: string;
+            /**
+             * Claim
+             * @enum {string}
+             */
+            claim: "count" | "computed" | "could" | "statistical";
+            /**
+             * Excluded
+             * @description What could not be placed and was left out.
+             */
+            excluded: components["schemas"]["ScenarioExcluded"][];
+            /** Experimental */
+            experimental: boolean;
+            /**
+             * Headline
+             * @description Totals for a row of tiles, in order.
+             */
+            headline: components["schemas"]["ScenarioTotal"][];
+            /**
+             * Inputs
+             * @description What was read: the files behind the registers, the census year.
+             */
+            inputs: {
+                [key: string]: unknown;
+            };
+            /**
+             * Limits
+             * @description Always to be shown beside the result.
+             */
+            limits: components["schemas"]["ScenarioLimit"][];
+            method: components["schemas"]["ScenarioMethod"];
+        };
+        /** ScenarioTotal */
+        ScenarioTotal: {
+            /**
+             * Below
+             * @description Show as 'fewer than' this number.
+             */
+            below?: number | null;
+            /**
+             * Claim
+             * @enum {string}
+             */
+            claim: "count" | "computed" | "could" | "statistical";
+            /** Indicator */
+            indicator: string;
+            /** Unit */
+            unit: string;
+            /**
+             * Value
+             * @description Null when it may not be told; then `below` is given.
+             */
+            value: number | null;
+        };
+        /** SecondFactor */
+        SecondFactor: {
+            /**
+             * Key
+             * @description Only with `enrol`.
+             */
+            key?: string | null;
+            /**
+             * State
+             * @description `none`: the role needs no code; `enrol`: add the key to an app, then give its code; `due`: give the code; `ok`: given.
+             * @enum {string}
+             */
+            state: "none" | "enrol" | "due" | "ok";
+            /**
+             * Uri
+             * @description The same for an authenticator app to open. Only with `enrol`.
+             */
+            uri?: string | null;
+        };
+        /** SecondFactorCode */
+        SecondFactorCode: {
+            /**
+             * Code
+             * @example 123456
+             */
+            code: string;
         };
         /** Series */
         Series: {
@@ -4354,6 +5486,22 @@ export interface components {
              * @description The provider's own name of the variable.
              */
             variable?: string | null;
+        };
+        /**
+         * ShapePolygon
+         * @description A GeoJSON polygon in WGS 84: the outer ring, then its holes; each ring ends where it began.
+         */
+        ShapePolygon: {
+            /** Coordinates */
+            coordinates: [
+                number,
+                number
+            ][][];
+            /**
+             * Type
+             * @constant
+             */
+            type: "Polygon";
         };
         /** Source */
         Source: {
@@ -4838,6 +5986,18 @@ export interface components {
             email?: string | null;
             /** Enabled */
             enabled: boolean;
+            /** Groups */
+            groups: components["schemas"]["GroupName"][];
+            /**
+             * Has Password
+             * @description Logs in with a password too. Without one and without a provider: not yet.
+             */
+            has_password: boolean;
+            /**
+             * Has Second Factor
+             * @description An authenticator app is set up.
+             */
+            has_second_factor: boolean;
             /** Last Login */
             last_login?: string | null;
             /** Login */
@@ -4848,7 +6008,7 @@ export interface components {
             org?: string | null;
             /**
              * Providers
-             * @description How this person logs in; empty: not yet linked.
+             * @description Google and GitHub, where the account is linked to one.
              */
             providers: string[];
             /**
@@ -4896,6 +6056,29 @@ export interface components {
              * @example arso_hydro
              */
             scheme: string;
+        };
+        /**
+         * ZoneFootprint
+         * @description The area of the official flood map for a return period.
+         */
+        ZoneFootprint: {
+            /**
+             * Hazard
+             * @default flood
+             * @constant
+             */
+            hazard: "flood";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "zone";
+            /**
+             * Scenario
+             * @description The return period: 10, 100 or 500 years.
+             * @enum {string}
+             */
+            scenario: "Q10" | "Q100" | "Q500";
         };
     };
     responses: never;
@@ -4945,6 +6128,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlertPage"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    areas_api_v1_alerts_areas_get: {
+        parameters: {
+            query?: {
+                /** @description Statistical regions, or municipalities. */
+                by?: "region" | "municipality";
+                /** @description At least this level. */
+                min_level?: ("info" | "warning" | "alarm") | null;
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertAreas"];
                 };
             };
             /** @description An argument cannot be used. */
@@ -5109,6 +6346,53 @@ export interface operations {
             };
         };
     };
+    own_account_api_v1_auth_account_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     audit_log_api_v1_auth_audit_get: {
         parameters: {
             query?: {
@@ -5171,8 +6455,6 @@ export interface operations {
             query?: {
                 code?: string | null;
                 state?: string | null;
-                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
-                lang?: ("en" | "sl") | null;
             };
             header?: never;
             path: {
@@ -5192,21 +6474,12 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
-            /** @description Logged in: on to the site, with the session cookie. */
+            /** @description Logged in: on to the site, with the session cookie. Refused: to the login page with a note. */
             303: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Refused: the login page with a note. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/html": unknown;
-                };
             };
             /** @description An argument cannot be used. */
             422: {
@@ -5350,6 +6623,7 @@ export interface operations {
                 source: string;
                 user_id?: number | null;
                 org?: string | null;
+                group_id?: number | null;
             };
             header?: never;
             path?: never;
@@ -5373,6 +6647,440 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_groups_api_v1_auth_groups_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupList"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_group_api_v1_auth_groups_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupCreated"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    change_group_api_v1_auth_groups__group_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_group_api_v1_auth_groups__group_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_member_api_v1_auth_groups__group_id__members__user_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: number;
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    remove_member_api_v1_auth_groups__group_id__members__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: number;
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    held_invitation_api_v1_auth_invitation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenInvitation"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    accept_invitation_api_v1_auth_invitation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirstPassword"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoggedInNow"];
                 };
             };
             /** @description An argument cannot be used. */
@@ -5514,25 +7222,28 @@ export interface operations {
     };
     login_page_api_v1_auth_login_get: {
         parameters: {
-            query?: {
-                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
-                lang?: ("en" | "sl") | null;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The page. */
+            /** @description Never given: the answer is 303. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": unknown;
-                    "text/html": unknown;
                 };
+            };
+            /** @description On to the page. */
+            303: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description An argument cannot be used. */
             422: {
@@ -5568,8 +7279,6 @@ export interface operations {
             query?: {
                 /** @description A path of this site to return to. */
                 next?: string | null;
-                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
-                lang?: ("en" | "sl") | null;
             };
             header?: never;
             path: {
@@ -5589,21 +7298,12 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
-            /** @description On to the provider. */
+            /** @description On to the provider; refused: to the login page with a note. */
             303: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Refused: the login page with a note. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/html": unknown;
-                };
             };
             /** @description An argument cannot be used. */
             422: {
@@ -5728,6 +7428,108 @@ export interface operations {
             };
         };
     };
+    change_password_api_v1_auth_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    password_login_api_v1_auth_password_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordLogin"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoggedInNow"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_providers_api_v1_auth_providers_get: {
         parameters: {
             query?: never;
@@ -5775,35 +7577,23 @@ export interface operations {
             };
         };
     };
-    second_factor_page_api_v1_auth_second_factor_get: {
+    second_factor_state_api_v1_auth_second_factor_get: {
         parameters: {
-            query?: {
-                next?: string | null;
-                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
-                lang?: ("en" | "sl") | null;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The page. */
+            /** @description Successful Response */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
-                    "text/html": unknown;
+                    "application/json": components["schemas"]["SecondFactor"];
                 };
-            };
-            /** @description Nothing to ask: on to the site. */
-            303: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description An argument cannot be used. */
             422: {
@@ -5836,43 +7626,24 @@ export interface operations {
     };
     give_second_factor_api_v1_auth_second_factor_post: {
         parameters: {
-            query?: {
-                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
-                lang?: ("en" | "sl") | null;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/x-www-form-urlencoded": components["schemas"]["Body_give_second_factor_api_v1_auth_second_factor_post"];
+                "application/json": components["schemas"]["SecondFactorCode"];
             };
         };
         responses: {
-            /** @description Never given: the answer is 303 to the site. */
+            /** @description Successful Response */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Accepted: on to the site. */
-            303: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not accepted: the page again. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/html": unknown;
+                    "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description An argument cannot be used. */
@@ -7077,6 +8848,8 @@ export interface operations {
                 start?: string | null;
                 /** @description Events that began before this time. */
                 end?: string | null;
+                /** @description Events with an end later than this time. With `type=official_warning` and the present time: the warnings in force and those announced. */
+                ends_after?: string | null;
                 /** @description `west,south,east,north` in degrees. */
                 bbox?: string | null;
                 /** @description Name of a source. */
@@ -7601,6 +9374,56 @@ export interface operations {
             };
         };
     };
+    expected_api_v1_forecasts_warnings_get: {
+        parameters: {
+            query?: {
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertPage"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     forecast_curves_api_v1_forecasts__group__curves_get: {
         parameters: {
             query?: never;
@@ -7925,6 +9748,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    map_roads_api_v1_map_roads_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapRoads"];
                 };
             };
             /** @description An argument cannot be used. */
@@ -8357,6 +10227,636 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ready"];
+                };
+            };
+        };
+    };
+    compare_api_v1_scenario_runs_compare_get: {
+        parameters: {
+            query: {
+                /** @description Id of a run. */
+                a: number;
+                /** @description Id of the run to hold against it. */
+                b: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioComparison"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description One of them has no results. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    run_api_v1_scenario_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioRun"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    results_api_v1_scenario_runs__run_id__results_get: {
+        parameters: {
+            query?: {
+                /** @description Only the rows of this indicator. */
+                indicator?: string | null;
+                /** @description `geojson`: only the rows with a place, the facilities and a drawn outline. */
+                format?: "json" | "csv" | "geojson";
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/geo+json": Record<string, never>;
+                    "application/json": components["schemas"]["ScenarioResults"];
+                    "text/csv": string;
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The run is not done. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    types_api_v1_scenario_types_get: {
+        parameters: {
+            query?: {
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioKinds"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    scenarios_api_v1_scenarios_get: {
+        parameters: {
+            query?: {
+                /** @description Items per page. */
+                limit?: number;
+                /** @description `next` of the page before; leave out for the first. */
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioPage"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_api_v1_scenarios_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScenarioNew"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Scenario"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    scenario_api_v1_scenarios__scenario_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Scenario"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    start_api_v1_scenarios__scenario_id__runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ScenarioRunNew"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioRun"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description It has a run under way. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };

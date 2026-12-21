@@ -15,5 +15,13 @@ class LoginRefused(AuthError):
         self.reason = reason  # for the audit log and the tests, never for the answer
 
 
+class WeakPassword(ValueError):
+    """A new password that is not taken. ``reason``: ``short``, ``long``, ``login`` or ``common``."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"weak password: {reason}")
+        self.reason = reason
+
+
 class Forbidden(Exception):
     """The caller is known but may not do this (the API answers 403, or 404 for data)."""

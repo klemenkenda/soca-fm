@@ -39,6 +39,7 @@ COMPONENTS: dict[str, tuple[str, tuple[str, ...]]] = {
     "messages": ("compute", ("notify",)),
     "forecast": ("compute", ("forecast",)),
     "events": ("compute", ("event_counts",)),
+    "scenarios": ("compute", ("scenarios",)),
     "site": ("serve", ("dashboard",)),
     "api": ("serve", ("api",)),
     "scheduler": ("serve", ()),

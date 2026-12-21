@@ -292,6 +292,15 @@ export function useMapBase() {
   });
 }
 
+export function useMapRoads() {
+  return useQuery({
+    queryKey: ['map-roads'],
+    queryFn: () => unwrap(api.GET('/api/v1/map/roads')),
+    staleTime: Infinity,
+    gcTime: Infinity,
+  });
+}
+
 /** The newest value of a quantity at every place that measures it. */
 export function useLatest(quantity: string | undefined) {
   return useQuery({
@@ -370,6 +379,17 @@ export function useForecast(id: number, enabled = true) {
 export type Alert = Schemas['Alert'];
 type AlertClass = 'hazard' | 'data' | 'system';
 
+/** Thresholds that the forecasts expect to be passed, the soonest first. They have not happened. */
+export function useExpected(lang: string) {
+  return useQuery({
+    queryKey: ['expected', lang],
+    queryFn: () =>
+      unwrap(api.GET('/api/v1/forecasts/warnings', { params: { query: { lang: lang === 'sl' ? 'sl' : 'en' } } })),
+    refetchInterval: 300_000,
+    staleTime: 120_000,
+  });
+}
+
 /** The open alerts of the given classes (data and system: operators only), alarms and newest first. */
 export function useAlerts(classes: AlertClass[], lang: string, enabled = true) {
   return useQuery({
@@ -381,8 +401,8 @@ export function useAlerts(classes: AlertClass[], lang: string, enabled = true) {
         }),
       ),
     enabled,
-    refetchInterval: 120_000,
-    staleTime: 60_000,
+    refetchInterval: 60_000,
+    staleTime: 30_000,
   });
 }
 
@@ -432,6 +452,21 @@ export function useAlertList(filter: AlertFilter, lang: string) {
   });
 }
 
+/** The open hazard alerts as one item per quantity and region; asked for only where it is shown. */
+export function useAlertAreas(minLevel: AlertFilter['min_level'], lang: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['alert-areas', minLevel, lang],
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/v1/alerts/areas', {
+          params: { query: { by: 'region', min_level: minLevel, lang: lang === 'sl' ? 'sl' : 'en' } },
+        }),
+      ),
+    enabled,
+    refetchInterval: 120_000,
+  });
+}
+
 /** An operator's acknowledgement of an open alert, with a note of what was seen or done. */
 export function useAcknowledge() {
   const client = useQueryClient();
@@ -440,6 +475,7 @@ export function useAcknowledge() {
       unwrap(api.POST('/api/v1/alerts/{alert_id}/ack', { params: { path: { alert_id: id } }, body: { note } })),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['alert-list'] });
+      void client.invalidateQueries({ queryKey: ['alert-areas'] });
       void client.invalidateQueries({ queryKey: ['alerts'] });
     },
   });
@@ -589,6 +625,27 @@ export function useExposedBuildings(
       ),
     enabled: admin && municipality !== null,
     staleTime: 3_600_000,
+  });
+}
+
+/** Events as GeoJSON: with their outline. */
+export interface OfficialPage {
+  features: { id: number; geometry: { [key: string]: unknown } | null; properties: Omit<EventItem, 'event_id'> }[];
+  attribution: Schemas['Credit'][];
+}
+
+/** ARSO's official warnings in force or announced at a time, with the outline of each area. */
+export function useOfficialWarnings(at: string) {
+  return useQuery({
+    queryKey: ['official-warnings', at],
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/v1/events', {
+          params: { query: { type: ['official_warning'], ends_after: at, format: 'geojson', limit: 1000 } },
+        }),
+      ) as unknown as Promise<OfficialPage>,
+    refetchInterval: 60_000,
+    placeholderData: (before) => before,
   });
 }
 

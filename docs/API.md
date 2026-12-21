@@ -28,19 +28,23 @@ simply leave it out.
 
 ## Logging in and tokens
 
-People log in with Google or GitHub, by invitation only; there are no passwords and nobody registers themselves.
+People log in with GitHub, Google or a password, by invitation only; nobody registers themselves. The pages are the portal's (`/login`, `/login/code`, `/account`, `/people`).
 
 | | |
 |---|---|
 | `GET /auth/providers` | which of `google`, `github` are switched on |
 | `GET /auth/invite/{token}` | the one-time link an invited person opens; it leads to the login page |
-| `GET /auth/login`, `GET /auth/login/{provider}` | a plain login page; the start of a login at the provider |
+| `GET`, `POST /auth/invitation` | whose account the opened link is for; accept it by choosing a password |
+| `POST /auth/password/login` | log in with `login` and `password`; needs the header `X-Requested-With: soca` |
+| `POST /auth/password`, `GET /auth/account` | change one's own password; one's own account |
+| `GET /auth/login`, `GET /auth/login/{provider}` | leads to the login page; the start of a login at the provider |
 | `GET /auth/callback/{provider}` | where the provider sends the browser back; sets the session cookie |
-| `GET`, `POST /auth/second-factor` | a plain page that asks an `operator` or `admin` for the code of their authenticator app; at the first login it shows the key |
+| `GET`, `POST /auth/second-factor` | whether an `operator` or `admin` still owes the code of their authenticator app (at the first login with the key); give the code |
 | `POST /auth/logout`, `GET /auth/me` | end the session; who the caller is (also for nobody: `anonymous`) |
 | `POST /auth/link/{provider}` | a logged-in person adds the other provider |
 | `GET`, `POST /auth/tokens`, `DELETE /auth/tokens/{id}` | the caller's API tokens; the token itself is shown once, when made |
 | `GET`, `POST /auth/users`, `PATCH /auth/users/{id}`, `POST /auth/users/{id}/invite` | accounts and invitations: an admin who is logged in |
+| `GET`, `POST /auth/groups`, `PUT`, `DELETE /auth/groups/{id}`, `PUT`, `DELETE /auth/groups/{id}/members/{user_id}` | groups of people that are granted sources together: an admin who is logged in |
 | `GET`, `PUT`, `DELETE /auth/grants` | who may see which source that is not public: an admin who is logged in |
 | `DELETE /auth/users/{id}/second-factor` | forget a person's second factor (a lost phone): an admin who is logged in |
 | `GET /auth/audit` | who did what, newest first; `action=login.` for all that begin so, `before` for older rows, `format=csv`: an admin who is logged in |
@@ -49,7 +53,7 @@ People log in with Google or GitHub, by invitation only; there are no passwords 
 - A request that changes something and rides on the cookie must carry the header `X-Requested-With: soca`, or it is refused with 403. Requests with a token do not need it.
 - A token has scopes (`read`, `read:restricted`, `write:scenarios`, `ops`) and never gives more than its owner may do. Without `read:restricted` it sees public data only. A token cannot make tokens or change accounts.
 - A refused login always looks the same, whatever the cause.
-- An `operator` or `admin` is an `analyst` until the second factor is given in the session: `/auth/me` then has `pending_role`, and the login sends the browser to `/auth/second-factor` first.
+- An `operator` or `admin` is an `analyst` until the second factor is given in the session: `/auth/me` then has `pending_role`, and the login sends the browser to `/login/code` first.
 
 ## Endpoints
 
@@ -59,6 +63,8 @@ People log in with Google or GitHub, by invitation only; there are no passwords 
 | `GET /status` | The parts of the system, the forecasts, the live feeds and the sources, each `ok`, `warning`, `critical`, `off` or `unknown`. Errors in the scheduler's own words only with scope `ops`. Needs a login. |
 | `GET /forecasts` | The groups that are forecast on a schedule: newest run, model, skill by lead time in the back-tests. |
 | `GET /forecasts/{group}/series` | Per series of a group: measured now, forecast in 6 and in 24 hours, the highest value ahead. |
+| `GET /alerts/areas` | The open hazard alerts grouped by quantity and region (`by=municipality` for municipalities): the highest level, the number of places, the alerts. |
+| `GET /forecasts/warnings` | Thresholds that the forecasts expect to be passed: when, how high, how probable. Not among `/alerts`: they have not happened. |
 | `GET /forecasts/{group}/curves` | A week back and a week ahead of every series of a group, in means of 3 hours, for small charts. |
 | `GET /sources`, `GET /sources/{name}` | Where the data comes from: licence, attribution, number and time span of series. |
 | `GET /quantities` | What is measured: code, name, canonical unit, plausible range. |
@@ -76,15 +82,21 @@ People log in with Google or GitHub, by invitation only; there are no passwords 
 | `GET /events/{id}` | One event with its geometry. |
 | `GET /dashboards`, `GET /dashboards/{slug}` | The dashboards the caller may see; one with its document: `layout`, `filters`, `widgets` (D-078). |
 | `PUT /dashboards/{slug}`, `GET /dashboards/{slug}/versions` | An analyst who is logged in saves one (`version`: the one that was edited, 0 for a new one; 409 when another was saved since) and sees its last 20 versions. |
-| `GET /exposure`, `GET /exposure/buildings` | What lies in a hazard area by municipality or by kind, with the time it was counted (`refreshed_at`); the single buildings of one municipality, for admins only (D-080, D-090). |
+| `GET /map/roads` | Motorways and main roads as lines, for a map of the whole country without tiles (D-090). |
+| `GET /exposure`, `GET /exposure/buildings` | What lies in a hazard area by municipality or by kind, with the time it was counted (`refreshed_at`) and the files behind it (`origins`: publisher, date, licence); the single buildings of one municipality, for admins only (D-080, D-090). |
 | `GET /events/density` | Events of a `type` per cell of about 2 km for a `period` of `month`, `year`, `years3` or `all`, with `min_severity`. The period ends with the newest event where a source publishes months later. |
 | `GET /map/fields`, `GET /map/fields/{id}` | The quantities the map can draw over the whole country, and one of them as a packed grid: air temperature and PM10 from the stations the caller may see, climate averages from SLOCLIM (D-081). |
+| `GET /scenario-types` | What-if computations: each type with the schema of its assumptions and its indicators (D-098). Everything about scenarios needs a login, and the right to see internal data. |
+| `GET /scenarios`, `POST /scenarios`, `GET /scenarios/{id}` | Saved assumptions, the newest first; saving one needs the scope `write:scenarios`. A saved scenario is not changed. |
+| `POST /scenarios/{id}/runs`, `GET /scenario-runs/{id}` | Ask for a run (409 while one is under way), then ask for it until `status` is `done` or `failed`. A done run has a `summary`: assumptions, method, totals and `limits`, which are shown wherever a number is. |
+| `GET /scenario-runs/{id}/results` | The rows, per municipality and per facility: `indicator`, `format=csv` or `geojson`, both with the assumptions and limits. |
+| `GET /scenario-runs/compare` | The totals of two runs `a` and `b` of one type, and their differences. |
 | `GET /events/types` | The types of events, and what severity 0 to 4 means for each. |
 
 An event carries the access class of its source: 112 interventions, NAP road events, ARSO's own earthquake list and
 ENTSO-E outages need a grant; police accidents, EMSC earthquakes and lightning are public.
 
-Alerts, forecasts, scenarios, layers, tiles, dashboards and the operators' endpoints are added by the
+Alerts, forecasts, layers, tiles, dashboards and the operators' endpoints are added by the
 plans that build them (11 to 15).
 
 ## Values come as columns

@@ -287,18 +287,20 @@ The large research sources (`copernicus_cds`, `open_meteo`, `cmems`, `published`
 
 ### 3.10 Accounts and login
 
-People log in with Google or GitHub, by invitation only (D-033, plan 17). There are no passwords of our own. Logging in works once the API runs behind the public address (§3.11): accounts can be prepared before, nobody can log in until then. The API has a plain login page of its own at `/api/v1/auth/login`, which stands in until the web application has one (plan 15). An admin who is logged in can do everything in the table below through `/api/v1/auth/*` too (docs/API.md).
+People log in with GitHub, Google or a password of our own, by invitation only (D-033, D-097, plan 17). Logging in works once the API runs behind the public address (§3.11): accounts can be prepared before, nobody can log in until then. An admin manages people and groups in the portal: the menu of the person, *People and groups*. The commands below do the same where nobody can log in yet.
 
 Once per installation:
 
-1. `alembic upgrade head` (revision 0009: identities, invitations, sessions, grants; 0011: the second factor).
+1. `alembic upgrade head` (revision 0009: identities, invitations, sessions, grants; 0011: the second factor; 0022: passwords and groups).
 2. Register an OAuth client at each provider that is wanted (GitHub only for now; Google is off until it has a client). The address to return to is `<SOCA_FM_SITE_URL>/api/v1/auth/callback/google` and `.../github`, exactly. Put the four values into `configs\secrets.env` (§7). A provider without both values is off and its button is not shown.
 3. `python -m soca_fm.auth bootstrap-admin --github <user name>`: writes the first admin by GitHub's permanent number for that name. It refuses when an admin exists.
 
 | To | Run |
 |---|---|
 | Make an account for a named person | `python -m soca_fm.auth user add <login> --name "..." --org "..." [--role viewer]` |
-| Give that person the one-time link (7 days, shown once) | `python -m soca_fm.auth invite <login>`; send the link to the person directly |
+| Give that person the one-time link (7 days, shown once) | `python -m soca_fm.auth invite <login>`; send the link to the person directly. With it they choose a password or link GitHub |
+| A forgotten password | a new link, as above; the old password is replaced when the link is used |
+| Set a password at the machine itself | `python -m soca_fm.auth passwd <login>`, in a terminal: it asks for the password and does not show it |
 | See all accounts, how they log in, when they last did | `python -m soca_fm.auth user list` |
 | Change a role, the ceiling for things without a source, the institution, or switch an account off | `python -m soca_fm.auth user set <login> [--role R] [--data-class C] [--org "..."] [--disable]` |
 | Let a person download Parquet in the catalogue | their institution is `IJS` (`--org IJS` when made, or `user set <login> --org IJS`); admins may always (D-058) |
@@ -311,7 +313,7 @@ Once per installation:
 | **Incident: cut all access now** | `python -m soca_fm.auth logout-all` (ends every session, revokes every API token). The whole procedure: `docs/INCIDENT.md` |
 
 - A role says what one may do; a grant says what one may see. A new account sees what the public sees.
-- **`operator` and `admin` need a second factor**: an authenticator app on the phone (any that does TOTP). The first login shows a key to add to the app; every login then asks for the six-digit code at `/api/v1/auth/second-factor`. Until the code is given the session is that of an `analyst`. The machine's clock must be right to within half a minute, or codes are refused.
+- **`operator` and `admin` need a second factor**: an authenticator app on the phone (any that does TOTP). The first login shows a key to add to the app; every login then asks for the six-digit code at `/login/code`. Until the code is given the session is that of an `analyst`. The machine's clock must be right to within half a minute, or codes are refused.
 - Switching an account off ends its sessions and stops its tokens at once. The last admin cannot be switched off.
 - If the admin's provider account is lost: switch the account off in the database as the owner role (`UPDATE app_user SET enabled = false WHERE role = 'admin'`), then run `bootstrap-admin` again.
 - Everything above is written to `audit_log`. The read-only role cannot read accounts, identities, sessions, invitations, tokens or grants.
@@ -344,13 +346,14 @@ Accidents, interventions, earthquakes, lightning, road events and grid outages a
 | To | Run |
 |---|---|
 | Write the event types into the database | `python -m soca_fm.events types` (the first import does it too) |
-| Read the history of one kind | `python -m soca_fm.events backfill --kind accidents` (`earthquakes`, `interventions`, `lightning`, `outages`, `road`, or `all`) |
+| Read the history of one kind | `python -m soca_fm.events backfill --kind accidents` (`earthquakes`, `interventions`, `lightning`, `outages`, `road`, `warnings`, or `all`) |
 | Read every file of a kind again after a change of its importer | `python -m soca_fm.events backfill --kind road --again` |
 | See what is in | `python -m soca_fm.events status` |
 | Link old events to their municipality and road (D-073; done on sentinel on 2026-12-21, 04:13-04:22) | `python -m soca_fm.events link` (all sources, about 10 minutes; `--source nap` for one). New events are linked as the loader writes them, so `jobs restart loader` first |
 
 - New files come through the loader: a connector that saves a raw file of events leaves a notice in `data\outbox`, like for a table. A poller writes such notices only after it was restarted with this code; until then the nightly `loader_reconcile` finds the files, for the kinds a backfill has already reached.
 - `alembic upgrade head` before the loader gets this code. Without `0010` an event file fails, its notice moves to `outbox\failed` and the scheduler shows an error; after the migration `python -m soca_fm.events backfill --kind …` reads it.
+- Official warnings (D-094): the job `meteoalarm` asks MeteoAlarm every 10 minutes and keeps a file only when a message came or went, so a quiet day without new files is normal. The job is late after an hour without a good run. While it does not run, warnings that were withdrawn still show until their end.
 - 112 interventions, NAP road events, ARSO's earthquake list and ENTSO-E outages are `restricted`: a caller sees them only with a grant on the source (§3.10).
 - Reading a file again changes nothing, so every command here may be repeated. `--again` of a polled feed (`road`) reads all its polls in their order, which takes as long as the first time.
 
@@ -500,7 +503,7 @@ Outlines and official codes of municipalities, administrative units and settleme
 - To deploy: pull, `python -m soca_fm.ingest zgs --layers fire_risk` (90 MB), `python -m soca_fm.infra wildfire` (2 minutes), `python -m soca_fm.infra eic`, `python -m soca_fm.events backfill --kind outages --again` (names), `python -m soca_fm.events link --source entsoe`, `python -m soca_fm.infra exposure`, `python -m soca_fm.jobs restart api`.
 - After an import of buildings or critical entities: `infra landslides`, `infra wildfire`, then `infra exposure`. A new unit or line in Slovenia: a row in `src/soca_fm/events/eic.csv`.
 
-**Dependencies** (D-091; deployed on sentinel on 2026-12-21, 14:48): assumed supply areas of the substations, places with a single road in, and the cascade over them (docs/DEPENDENCY-MODEL.md). Everything is of class `internal`. Comes with the substations of D-089.
+**Dependencies** (D-091; deployed on sentinel on 2026-12-21, 14:48): assumed supply areas of the substations, places with a single road in (corrected at 16:55, D-096), and the cascade over them (docs/DEPENDENCY-MODEL.md). Everything is of class `internal`. Comes with the substations of D-089.
 
 - To deploy: pull, `alembic upgrade head` (0021), `python -m soca_fm.infra utilities --layers power --again` (114 substations), `python -m soca_fm.infra dependencies` (3 minutes), then `infra landslides`, `infra wildfire`, `infra exposure` (new critical entities), `python -m soca_fm.jobs restart api`.
 - After an import of roads, utilities, buildings or health: `infra dependencies` again. It rebuilds the links; the areas and roads keep their entities.
@@ -536,6 +539,18 @@ The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a
 - **What a page shows** (`GET /api/v1/series/{id}/forecast`, the section Forecast of a series' page): the newest run of one model, the one its group names as `shown` in `targets.yaml`, with the band from the 10th to the 90th percentile; below it that model's evaluation on the series by lead time, history (origin `backtest`) and issued forecasts (origin `live`) apart. After a change of `targets.yaml`: `jobs restart forecast` and `jobs restart api`.
 - **What is kept** (the owner, 2026-12-21, D-057; `retention` in `targets.yaml`): a run stays whole for 90 days. After that only its median at the lead times 1, 3, 6, 12, 24, 48 and 72 h stays, for good, and the run says so in `forecast_run.inputs.thinned`. Nothing else ever changes or deletes a stored forecast (D-005), and a thinned run is not scored again: its rows in `forecast_score` stay. Providers' forecasts and scenario runs are not thinned.
 - A run made for an issue time older than one period of the group's schedule knows only what had been published by then (the publication lags of `targets.yaml`), and says so in `forecast_run.inputs`.
+
+### 3.16 Scenarios (plan 14)
+
+What-if runs (D-098). The API puts a run into the queue `scenario`, the supervisor's job `scenarios` computes it.
+
+| To | Run |
+|---|---|
+| The service: looks into the queue every two seconds | `python -m soca_fm.scenarios worker` (`--once`: one pass). After a change of `src/soca_fm/scenarios/`: `jobs restart scenarios` and `jobs restart api` |
+
+- A run that stays `queued` means that the job `scenarios` does not run. A run that failed says why in `scenario_run.error`; `data\logs\scenarios.log` has the trace. It is not tried again by itself: ask for a new run.
+- A run whose worker was stopped is taken up again at the next start, three starts at most.
+- The numbers follow the registers: after an import of zones, buildings or facilities (§3.14) old runs keep their results and name the files they were made from; new runs see the new ones.
 
 ## 4. atena
 

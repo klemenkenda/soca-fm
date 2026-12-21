@@ -42,6 +42,8 @@ const SOURCE = {
   first_ts: '1940-01-01T00:00:00Z', last_ts: '2024-12-31T00:00:00Z',
 };
 const BASE = {
+  'GET /api/v1/events': { body: { items: [], next: null, attribution: [] } },
+  'GET /api/v1/forecasts/warnings': { body: { items: [], next: null, attribution: [] } },
   'GET /api/v1/auth/me': { body: ANONYMOUS },
   'GET /api/v1/quantities': { body: { items: [{ code: 'discharge', name: 'Discharge', unit: 'm3/s' }] } },
 };
@@ -274,7 +276,8 @@ test('a place shows what is measured there by quantity, with the latest value, a
   expect(calls.some((c) => c.url.includes('/series/7/data'))).toBe(true);
   expect(calls.some((c) => c.url.includes('/series/2/data'))).toBe(false);
   expect(await screen.findByText('earthquake')).toBeInTheDocument();
-  expect(new URL(calls.find((c) => c.url.includes('/events'))!.url).searchParams.get('bbox')).toBe('13.6756,46.0856,13.8756,46.2256');
+  // (the menu asks for the incidents of the day, without a box)
+  expect(calls.map((c) => new URL(c.url)).filter((u) => u.pathname.endsWith('/events')).map((u) => u.searchParams.get('bbox'))).toContain('13.6756,46.0856,13.8756,46.2256');
 });
 
 function machine(name: string, role: string, now: number, more: object = {}) {
@@ -325,7 +328,7 @@ function operations(now: number) {
 test('an operator sees both machines with every disk, the database and the open problems', async () => {
   const now = Date.now() / 1000;
   stubApi({ ...BASE, 'GET /api/v1/auth/me': { body: person('operator') }, 'GET /api/v1/ops/machines': { body: operations(now) } });
-  await renderApp('/ops');
+  await renderApp('/ops/machines');
   expect(await screen.findByText('nap: no new data in 1 of 2 feeds')).toBeInTheDocument();
   const sentinel = screen.getByRole('article', { name: 'sentinel' });
   for (const disk of ['Disk D:\\', 'Disk C:\\', 'Disk E:\\']) expect(within(sentinel).getByText(disk)).toBeInTheDocument();
@@ -562,7 +565,10 @@ test('somebody who is not an operator sees the hazards only, and acknowledges no
   await userEvent.click(await screen.findByRole('button', { name: /Litija: Discharge above the third/ }));
   expect(screen.queryByRole('button', { name: 'Acknowledge' })).not.toBeInTheDocument();
   expect(screen.queryByRole('group', { name: 'Kind' })).not.toBeInTheDocument();
-  expect(calls.filter((c) => c.url.includes('/alerts')).every((c) => new URL(c.url).searchParams.getAll('class').join() === 'hazard')).toBe(true);
+  // the list is asked for hazards only; /alerts/areas gives nobody anything else
+  const lists = calls.filter((c) => new URL(c.url).pathname === '/api/v1/alerts');
+  expect(lists.length).toBeGreaterThan(0);
+  expect(lists.every((c) => new URL(c.url).searchParams.getAll('class').join() === 'hazard')).toBe(true);
 });
 
 test('alerts of one series are one incident, led by the highest', async () => {

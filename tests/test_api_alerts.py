@@ -15,6 +15,7 @@ xmlschema = pytest.importorskip("xmlschema")
 from fastapi.testclient import TestClient  # noqa: E402
 from test_api import V1, app, insider, twin  # noqa: E402, F401  (fixtures)
 
+from soca_fm.api import models  # noqa: E402
 from soca_fm.rules import cap, table  # noqa: E402
 
 CAP_XSD = Path(__file__).parent / "fixtures" / "cap" / "CAP-v1.2.xsd"
@@ -190,3 +191,99 @@ def test_cap_is_actual_once_outbound_is_approved():
         and info.findtext("cap:urgency", namespaces=NS) == "Immediate"
     )
     assert info.findtext("cap:area/cap:areaDesc", namespaces=NS) == "Slovenia"
+
+
+def test_warnings_from_forecasts_have_their_own_address(app, alerts, twin):  # noqa: F811
+    """They have not happened: the list of alerts, and who counts it, leaves them out."""
+    said = {
+        "threshold": 50,
+        "expected": {"rule": "x", "label_en": "daily limit", "label_sl": "dnevna meja", "from": "2026-12-22T00:00:00+00:00",
+                     "peak": 61.5, "peak_ts": "2026-12-22T09:00:00+00:00", "probability": 0.62,
+                     "issued": "2026-12-21T12:20:00+00:00", "model": "chronos2", "group": "air", "skill": 0.3},
+    }  # fmt: skip
+    with twin.connect() as conn:
+        rule = conn.execute("SELECT rule_id FROM rule WHERE code = 'forecast_threshold'").fetchone()[0]
+        made = conn.execute(
+            "INSERT INTO alert (rule_id, class, level, series_id, entity_id, subject, opened_at, title, evidence) "
+            "SELECT %s, class, 'warning', series_id, entity_id, subject, opened_at, title || ' (forecast)', %s FROM alert "
+            "WHERE alert_id = ANY(%s) RETURNING alert_id, title",
+            [rule, json.dumps(said), [alerts["warning"], alerts["internal"]]],
+        ).fetchall()
+    assert len(made) == 2
+    app.state.cache.clear()
+    anybody = TestClient(app)
+    assert not any("forecast" in t for t in titles(anybody.get(V1 + "/alerts", params={"state": "all"})))
+    (one,) = models.AlertPage.model_validate(
+        anybody.get(V1 + "/forecasts/warnings").json()
+    ).items  # not the hidden series'
+    assert one.kind == "forecast_exceedance" and one.expected.probability == 0.62 and one.label == "daily limit"
+    assert one.expected.from_.isoformat() == "2026-12-22T00:00:00+00:00"
+    assert anybody.get(V1 + f"/cap/{one.alert_id}").status_code == 404
+
+
+@pytest.fixture
+def land(twin, alerts):  # noqa: F811
+    """A region with two municipalities: "West" around place 1, "East" around place 2, which gets an open alert."""
+    with twin.connect() as conn:
+        conn.execute(
+            "INSERT INTO entity_type (code, name_en, name_sl, geom_kind) VALUES ('statistical_region', 'r', 'r', 'polygon'), "
+            "('municipality', 'm', 'm', 'polygon') ON CONFLICT DO NOTHING"
+        )
+        x1, y1 = conn.execute("SELECT ST_X(geom), ST_Y(geom) FROM entity WHERE entity_id = 1").fetchone()
+
+        def add(kind, name, parent, box, access="public"):
+            return conn.execute(
+                "INSERT INTO entity (type, name, parent_id, geom, access_class) "
+                "VALUES (%s, %s, %s, ST_MakeEnvelope(%s, %s, %s, %s, 4326), %s) RETURNING entity_id",
+                [kind, name, parent, *box, access],
+            ).fetchone()[0]
+
+        region = add("statistical_region", "Region", None, (x1 - 0.2, y1 - 0.1, x1 + 0.2, y1 + 0.1))
+        west = add("municipality", "West", region, (x1 - 0.1, y1 - 0.1, x1 + 0.1, y1 + 0.1))
+        east = add("municipality", "East", region, (x1 + 0.1, y1 - 0.1, x1 + 0.2, y1 + 0.1))
+        conn.execute(
+            "UPDATE entity SET geom = ST_SetSRID(ST_MakePoint(%s, %s), 4326) WHERE entity_id = 2", [x1 + 0.15, y1]
+        )
+        conn.execute("UPDATE alert SET state = 'open', closed_at = NULL WHERE alert_id = %s", [alerts["ended"]])
+    return {"region": region, "west": west, "east": east}
+
+
+def _areas(client, **params):
+    r = client.get(V1 + "/alerts/areas", params=params)
+    assert r.status_code == 200, r.text
+    page = models.AlertAreas.model_validate(r.json())
+    return {(i.quantity, i.area): i for i in page.items}
+
+
+def test_open_hazards_are_grouped_by_quantity_and_area(app, alerts, land, insider):  # noqa: F811
+    anybody = TestClient(app)
+    pm10 = _areas(anybody)[("pm10", "Region")]
+    assert pm10.area_id == land["region"] and pm10.level == "alarm"
+    assert pm10.places == 2 and len(pm10.alerts) == 3  # a place with two steps of the ladder counts once
+    by = _areas(anybody, by="municipality")
+    assert by[("pm10", "West")].places == 1 and by[("pm10", "East")].level == "warning"
+    assert set(_areas(anybody, by="municipality", min_level="alarm")) == {("pm10", "West")}
+    every = [a.alert_id for i in _areas(anybody).values() for a in i.alerts]
+    assert len(every) == len(set(every)) == len(anybody.get(V1 + "/alerts").json()["items"])  # none lost or doubled
+    # the list's own rules: nothing hidden, and no data or system alerts even for operators
+    assert "SECRET" not in anybody.get(V1 + "/alerts/areas").text
+    assert "SECRET-alert-internal" in insider.get(V1 + "/alerts/areas").text
+    operator = TestClient(app, headers={"Authorization": "Bearer ops"}).get(V1 + "/alerts/areas")
+    assert operator.headers["cache-control"] == "no-store" and "SECRET" not in operator.text
+
+
+def test_a_place_outside_every_municipality_is_a_group_without_an_area(app, alerts):  # noqa: F811
+    (pm10,) = [i for (q, _), i in _areas(TestClient(app)).items() if q == "pm10"]
+    assert pm10.area is None and pm10.area_id is None and pm10.places == 1
+
+
+def test_cap_has_the_outline_of_the_municipality(app, alerts, land):  # noqa: F811
+    root = _cap(TestClient(app), alerts["warning"])
+    sl, en = root.findall("cap:info/cap:area", NS)
+    assert sl.findtext("cap:areaDesc", namespaces=NS).endswith(", občina West")
+    assert en.findtext("cap:areaDesc", namespaces=NS).endswith(", municipality of West")
+    assert en.find("cap:circle", NS) is None
+    points = en.findtext("cap:polygon", namespaces=NS).split()
+    assert len(points) == 5 and points[0] == points[-1]  # closed
+    lat, lon = map(float, points[0].split(","))
+    assert 40 < lat < 50 and 10 < lon < 20  # latitude first

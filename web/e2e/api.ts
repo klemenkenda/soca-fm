@@ -86,6 +86,25 @@ export const ALERT = {
   basis_url: 'https://example.org/hw',
   text: 'Above 128 m3/s.',
 };
+/** The same place, expected to pass its next level tomorrow. */
+export const EXPECTED = {
+  ...ALERT,
+  alert_id: 70,
+  kind: 'forecast_exceedance',
+  rule: 'forecast_threshold',
+  title: 'Bača pri Modreju: Discharge expected above the third high-water level',
+  threshold: 173,
+  last_value: 181,
+  expected: {
+    from: '2026-12-22T03:00:00Z',
+    peak: 181,
+    peak_ts: '2026-12-22T06:00:00Z',
+    probability: 0.62,
+    issued: '2026-12-21T06:20:00Z',
+    model: 'chronos2',
+    group: 'rivers',
+  },
+};
 const SI = {
   type: 'Polygon',
   coordinates: [
@@ -231,12 +250,43 @@ export const OPERATOR = {
 export const READER = { ...OPERATOR, login: 'eva.bralka', role: 'viewer', scopes: ['read'] };
 export const ANALYST = { ...OPERATOR, login: 'jan.analitik', role: 'analyst', scopes: ['read'] };
 
+const made = '2026-12-21T08:00:00Z';
+const PERSON = {
+  email: null, data_class: 'public', enabled: true, created_at: made, last_login: made, providers: [],
+  has_password: true, has_second_factor: false, groups: [],
+};
+/** People and their groups, as an admin sees them. */
+export function people(table: Record<string, Answer>) {
+  const duty = { group_id: 1, name: 'Civil protection' };
+  table['GET /api/v1/auth/users'] = {
+    body: {
+      items: [
+        { ...PERSON, user_id: 1, login: 'ana.novak', name: 'Ana Novak', org: 'IJS', role: 'admin', providers: ['github'], has_second_factor: true },
+        { ...PERSON, user_id: 2, login: 'eva.bralka', name: 'Eva Bralka', org: 'URSZR', role: 'viewer', groups: [duty] },
+        { ...PERSON, user_id: 3, login: 'jan.analitik', name: 'Jan Analitik', org: 'ARSO', role: 'analyst', has_password: false, last_login: null },
+      ],
+    },
+  };
+  table['GET /api/v1/auth/groups'] = {
+    body: {
+      items: [
+        {
+          ...duty, description: 'Who is on duty', created_at: made,
+          members: [{ user_id: 2, login: 'eva.bralka', name: 'Eva Bralka' }],
+          sources: [{ source: 'arso_hydro', access_class: 'restricted' }],
+        },
+      ],
+    },
+  };
+  return table;
+}
+
 type Answer = { status?: number; body: unknown; type?: string };
 
 export function answers(me: object = ANONYMOUS): Record<string, Answer> {
   return {
     'GET /api/v1/auth/me': { body: me },
-    'GET /api/v1/auth/providers': { body: { items: [] } },
+    'GET /api/v1/auth/providers': { body: { providers: ['github'] } },
     'GET /api/v1/quantities': {
       body: {
         items: [
@@ -305,6 +355,8 @@ export function answers(me: object = ANONYMOUS): Record<string, Answer> {
         ],
       },
     },
+    'GET /api/v1/alerts/areas': { body: { by: 'region', items: [], attribution: [CREDIT] } },
+    'GET /api/v1/forecasts/warnings': { body: { items: [EXPECTED], next: null, attribution: [CREDIT] } },
     'GET /api/v1/forecasts/rivers/curves': {
       body: {
         group: 'rivers',
@@ -499,9 +551,16 @@ export function board(table: Record<string, Answer>): Record<string, Answer> {
     return { entity_id: i + 1, name, geometry: { type: 'Polygon', coordinates: [[[x, y], [x + 0.5, y], [x + 0.5, y + 0.3], [x, y + 0.3], [x, y]]] } };
   });
   table['GET /api/v1/map/base'] = { body: { country: SI, municipalities, rivers: [], bands: [] } };
+  table['GET /api/v1/map/roads'] = {
+    body: { roads: [{ kind: 'motorway', geometry: { type: 'MultiLineString', coordinates: [[[13.9, 45.7], [14.5, 46.05], [15.6, 46.5]]] } }] },
+  };
   table['GET /api/v1/exposure'] = {
     body: {
-      hazard: 'flood', scenario: 'Q100', people_are: 'estimate', attribution: [CREDIT],
+      hazard: 'flood', scenario: 'Q100', people_are: 'estimate', attribution: [CREDIT], refreshed_at: '2026-12-21T13:52:20Z',
+      origins: [
+        { part: 'map', source: 'zgs', publisher: 'Zavod za gozdove Slovenije (ZGS)', landing_url: 'https://prostor.zgs.gov.si/pregledovalnik/', licence: 'No licence is named.', licence_url: 'https://prostor.zgs.gov.si/help', file_date: '2026-12-21', file_date_is: 'fetched', imported_at: '2026-12-21T13:50:25Z' },
+        { part: 'buildings', source: 'gurs_kn', publisher: 'GURS', landing_url: 'https://podatki.gov.si/dataset/kataster-nepremicnin', licence: 'CC BY 4.0. GURS general terms: name the source', licence_url: 'https://www.e-prostor.gov.si/', file_date: '2026-12-19', file_date_is: 'published', imported_at: '2026-12-21T04:03:05Z' },
+      ],
       items: names.map((name, i) => ({ municipality_id: i + 1, municipality: name, n: 100, n_all: 1000, people: 9000 - i * 500, people_all: 20000 })),
     },
   };
@@ -518,6 +577,20 @@ export function board(table: Record<string, Answer>): Record<string, Answer> {
   return table;
 }
 
+/** An official warning of ARSO over some of the municipalities of `board`, `from` and `to` in hours from now. */
+export function officialWarning(id: number, type: string, severity: number, from: number, to: number, attrs: object = {}) {
+  const at = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+  return {
+    type: 'Feature', id,
+    geometry: { type: 'Polygon', coordinates: [[[13.9, 45.65], [15, 45.65], [15, 46.3], [13.9, 46.3], [13.9, 45.65]]] },
+    properties: {
+      type, source: 'meteoalarm', ext_id: String(id), t_start: at(from), t_end: at(to), lon: 14.45, lat: 45.97, geom_quality: 'approximate',
+      entity_id: null, severity, magnitude: null, first_seen: at(-5), last_seen: at(-5),
+      attrs: { office: 'weather', area: 'jugozahod', area_en: 'South-West', issuer: 'ARSO vreme', issued: at(-6), web: 'https://meteo.arso.gov.si/', ...attrs },
+    },
+  };
+}
+
 /** Answers the page's requests to the API from the table; returns the requests made and those nobody expected. */
 export async function serveApi(page: Page, table: Record<string, Answer>) {
   const made: Request[] = [];
@@ -528,6 +601,9 @@ export async function serveApi(page: Page, table: Record<string, Answer>) {
     const url = new URL(request.url());
     const key = `${request.method()} ${url.pathname}`;
     if (key === 'GET /api/v1/series/2/data') return route.fulfill({ json: DATA });
+    // the board asks for ARSO's warnings at the address of the events, with their outlines
+    const official = key === 'GET /api/v1/events' && url.searchParams.get('format') === 'geojson';
+    if (official) return route.fulfill({ json: table['official warnings']?.body ?? { type: 'FeatureCollection', features: [], attribution: [] } });
     const answer = table[key];
     if (!answer) {
       unexpected.push(key);

@@ -306,6 +306,87 @@ def _streak(times: pd.DatetimeIndex, above: np.ndarray, step_: pd.Timedelta | No
     return out
 
 
+@dataclasses.dataclass(frozen=True)
+class Expected:
+    """What a forecast says about one threshold rule."""
+
+    threshold: float
+    p: float  # the highest probability, over the steps ahead, of being above
+    first: pd.Timestamp  # the first step at which it is at least the asked one; else the step of the highest
+    peak: float  # the highest value of the median curve (of the means the rule compares)
+    peak_ts: pd.Timestamp
+
+
+def _chance(x: np.ndarray, qs: np.ndarray, value: float) -> np.ndarray:
+    """P(above ``value``) per row of quantiles; outside the outermost quantiles only a bound is known."""
+    out = np.empty(len(x))
+    for i, row in enumerate(np.maximum.accumulate(x, axis=1)):
+        certain = row[0] == row[-1]  # measured, not forecast
+        if value < row[0]:
+            out[i] = 1.0 if certain else 1 - qs[0]
+        elif value >= row[-1]:
+            out[i] = 0.0 if certain else 1 - qs[-1]
+        else:
+            out[i] = 1 - np.interp(value, row, qs)
+    return out
+
+
+def expected(
+    past: pd.DataFrame, ahead: pd.DataFrame, rule: Rule, series: Series, now: pd.Timestamp, least: float
+) -> Expected | None:
+    """A threshold rule held against a forecast; None when it does not hold for the series or nothing is ahead.
+
+    ``past``: ``ts``, ``value`` as measured; ``ahead``: index ``ts``, one column per quantile (0.1, 0.5 ...).
+    For a mean over hours the quantiles of the hours are averaged, as if a high hour were followed by
+    high hours: the band of the mean is then rather too wide than too narrow. Of ``persist`` periods on
+    end the least probable counts.
+    """
+    h = how(rule, series)
+    value = threshold_of(rule, series)
+    if h not in ("direct", "mean") or value is None or ahead.empty:
+        return None
+    qs = np.array(sorted(ahead.columns), dtype=float)
+    period = PERIODS[rule.period]
+    f = ahead[list(qs)].clip(lower=series.valid_min, upper=series.valid_max)
+    if period is not None and not past.empty:
+        before = past[past["ts"] < f.index[0]].drop_duplicates("ts", keep="last").set_index("ts")["value"].astype(float)
+        f = pd.concat([pd.DataFrame({q: before for q in qs}), f])
+    f = f.sort_index().dropna()
+    f.index = pd.DatetimeIndex(f.index) + known_after(series)
+    if f.empty:
+        return None
+    if h == "mean":
+        assert period is not None
+        hours = pd.Series((~pd.Series(f.index.floor("h")).duplicated()).to_numpy(dtype=float), index=f.index)
+        enough = hours.rolling(pd.Timedelta(period)).sum() >= rule.min_coverage * (pd.Timedelta(period) / HOUR)
+        f = f.rolling(pd.Timedelta(period)).mean()[enough]
+        if f.empty:
+            return None
+    times = pd.DatetimeIndex(f.index)
+    p = _chance(f.to_numpy(), qs, value)
+    one = p.copy()
+    for k in range(1, rule.persist):
+        assert period is not None
+        at = times - k * pd.Timedelta(period)
+        i = times.searchsorted(at, side="right") - 1
+        ok = (i >= 0) & (at - times[np.clip(i, 0, None)] < HOUR)
+        p = np.where(ok, np.minimum(p, one[np.clip(i, 0, None)]), 0.0)
+    coming = np.flatnonzero(times > now)
+    if not len(coming):
+        return None
+    median = f.to_numpy()[:, int(np.argmin(np.abs(qs - 0.5)))]
+    top = coming[int(np.argmax(p[coming]))]
+    high = coming[int(np.argmax(median[coming]))]
+    over = coming[p[coming] >= least]
+    return Expected(
+        threshold=value,
+        p=float(p[top]),
+        first=times[over[0] if len(over) else top],
+        peak=float(median[high]),
+        peak_ts=times[high],
+    )
+
+
 _WHAT = {
     "en": {"": "a reading", "1h": "the mean of an hour", "8h": "the mean of the last 8 hours",
            "1d": "the mean of a day", "persist": "{n} periods on end", "hold": "above for {t}",

@@ -47,7 +47,7 @@ test('the first page can be used within 2 seconds', async ({ page }, info) => {
       for (const task of list.getEntries()) window.busyUntil = task.startTime + task.duration;
     }).observe({ type: 'longtask', buffered: true });
   });
-  await page.goto('/now'); // the heavier of the first two pages
+  await page.goto('/');
   const seen = await page.waitForFunction(() => {
     const stations = document.querySelectorAll('svg[role="img"] g circle').length;
     return stations >= 200 && performance.now();
@@ -87,7 +87,7 @@ test('the map pans and zooms at 60 frames a second with its default layers', asy
   await page.goto('/map');
   const map = page.getByRole('region', { name: /map/i }).first();
   await expect(map).toBeVisible();
-  await expect(page.locator('.leaflet-marker-icon')).toHaveCount(40);
+  await expect(page.locator('.leaflet-marker-icon')).toHaveCount(41);
   await page.waitForTimeout(500);
   const box = (await map.boundingBox())!;
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];

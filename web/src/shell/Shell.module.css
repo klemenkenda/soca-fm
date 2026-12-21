@@ -104,8 +104,13 @@
 
 @media (max-width: 899px) {
   .minimize { display: none; }
-  .shell { flex-direction: column; }
-  .side { display: none; position: static; width: auto; height: auto; flex: none; border-right: 0; border-bottom: 1px solid var(--line); }
+  .shell { position: relative; flex-direction: column; }
+  /* over the page, right under the bar; above the map's own layers */
+  .side {
+    display: none; position: absolute; top: 56px; left: 0; right: 0; z-index: 1200; width: auto; height: auto;
+    max-height: calc(100dvh - 56px); overflow-y: auto; border-right: 0; border-bottom: 1px solid var(--line);
+    box-shadow: 0 12px 28px rgb(0 0 0 / 0.25);
+  }
   .side[data-open] { display: flex; }
   .side .brand { display: none; }
   .bar {
@@ -121,15 +126,20 @@
   .menuButton span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .notice { padding: 10px 16px; }
   .content { padding: 22px 16px 48px; }
-  .shell:has(.side[data-open]) .main { order: -1; }
 }
-/* the count of open warnings beside "Alerts": amber, red when one is an alarm; on the icon when the menu is small */
+/* beside "Alerts": open (amber, red when one is an alarm), expected (a broken outline, as its icon) and the
+   incidents of the day (dark, as their icons); their sum on the icon when the menu is small */
 .nav a { position: relative; }
+.badges { display: inline-flex; gap: 4px; margin-left: auto; }
+.side[data-mini] .badges { position: absolute; top: 0; right: 0; margin: 0; }
 .badge {
-  margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; font-size: 11.5px; font-weight: 700; line-height: 20px;
+  box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 6px; font-size: 11.5px; font-weight: 700; line-height: 20px;
   text-align: center; color: #fff; background: var(--amber); border-radius: 999px; font-variant-numeric: tabular-nums;
 }
-.badge[data-alarm] { background: var(--rose); }
+.badge[data-of='official'] { color: var(--amber); background: var(--warn-wash); box-shadow: inset 0 0 0 1.5px var(--amber); }
+.badge[data-of='expected'] { color: var(--amber); background: none; border: 1.5px dashed var(--amber); line-height: 17px; }
+.badge[data-of='incidents'] { color: var(--panel-solid); background: var(--fg); }
+.badge[data-alarm] { color: #fff; background: var(--rose); }
 .hiddenText { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .side[data-mini] .badge { position: absolute; top: 2px; right: 6px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; }
 @media print { .side, .bar, .notice { display: none !important; } .shell { display: block; } .main { margin: 0; } }

@@ -25,6 +25,20 @@ class ExposureItem(Model):
     area_all_m2: int | None = None
 
 
+class ExposureOrigin(Model):
+    part: Literal["map", "buildings", "residents"] = Field(description="What of the numbers comes from here.")
+    source: str = Field(description="The identifier of the source.", examples=["zgs"])
+    publisher: str | None = None
+    landing_url: str | None = None
+    licence: str | None = None
+    licence_url: str | None = None
+    file_date: dt.date | None = Field(None, description="The date of the publisher's file that was counted.")
+    file_date_is: Literal["published", "fetched"] = Field(
+        "published", description="`fetched`: the publisher gives no date, so this is the day the file was fetched."
+    )
+    imported_at: dt.datetime
+
+
 class Exposure(Model):
     hazard: str
     scenario: str
@@ -32,6 +46,7 @@ class Exposure(Model):
     people_are: Literal["estimate"] = "estimate"
     refreshed_at: dt.datetime | None = Field(None, description="When this was counted: a snapshot of the registers.")
     items: list[ExposureItem]
+    origins: list[ExposureOrigin] = Field([], description="Where the numbers come from, file by file.")
     attribution: list[Credit] = []
 
 

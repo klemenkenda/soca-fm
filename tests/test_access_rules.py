@@ -41,7 +41,9 @@ NO_CALLER = {
     "/ready": "the schema's revision and the loader's lag; no rows of data",
     "/map/fields": "which maps of the whole country exist; no values",
     "/auth/providers": "which login providers are switched on, for the login page",
-    "/auth/login": "the plain login page",
+    "/auth/login": "leads to the login page",
+    "/auth/password/login": "a login: the caller is not yet anybody",
+    "/auth/invitation": "whose account the invitation in the cookie is for; the holder of the link knows it",
     "/auth/invite/{token}": "keeps an invitation in a cookie; who it is for is decided at login",
     "/auth/login/{provider}": "start of a login: the caller is not yet anybody",
     "/auth/callback/{provider}": "end of a login: the caller is not yet anybody",
@@ -156,9 +158,18 @@ PATH_VALUES = {
     "z": [7],
     "x": [69],
     "y": [45],
+    "scenario_id": ["hidden_scenario"],
+    "run_id": ["hidden_run"],
 }
 # Arguments an endpoint cannot be called without.
-REQUIRED = {"municipality": "public_entity", "quantity": "active_power", "key": "hidden_key", "type": "test_secret"}
+REQUIRED = {
+    "municipality": "public_entity",
+    "quantity": "active_power",
+    "key": "hidden_key",
+    "type": "test_secret",
+    "a": "hidden_run",
+    "b": "hidden_run",
+}
 # Arguments that point an endpoint at hidden things; each is tried on its own.
 PROBES = {
     "source": ["sunseed"],
@@ -169,6 +180,7 @@ PROBES = {
     "has_quantity": ["active_power"],
     "type": ["meter", "test_secret"],
     "format": ["geojson", "csv"],
+    "indicator": ["people_in_area"],
     "direction": ["in"],
     "depth": [5],
     "start": [DAY1],
@@ -211,6 +223,23 @@ def hidden(twin):  # noqa: F811
             {"spec": json.dumps({"layout": [], "filters": {}, "widgets": {}})},
         )
 
+        # a scenario that has run: its title, its assumptions and a result
+        limits = [{"code": "L", "en": "x", "sl": "x"}]
+        summary = {"assumptions": {"footprint": {"kind": "zone", "scenario": "Q100"}}, "base_time": "2026-01-01T00:00:00Z",
+                   "method": {"type": "exposure", "version": "1"}, "claim": "count", "experimental": True, "inputs": {},
+                   "limits": limits, "headline": [], "excluded": []}  # fmt: skip
+        conn.execute(
+            "WITH s AS (INSERT INTO scenario (type, title, spec, owner) VALUES ('exposure', 'SECRET-scenario', %s, 'x') RETURNING scenario_id), "
+            "r AS (INSERT INTO scenario_run (scenario_id, status, base_time, summary) SELECT scenario_id, 'done', now(), %s FROM s "
+            "RETURNING scenario_run_id) INSERT INTO scenario_result (scenario_run_id, indicator, value, attrs, geom) "
+            "SELECT scenario_run_id, 'people_in_area', 1, %s, ST_SetSRID(ST_MakePoint(14.5, 46), 4326) FROM r",
+            [
+                json.dumps(summary["assumptions"]),
+                json.dumps(summary),
+                json.dumps({"claim": "count", "use": "SECRET-result"}),
+            ],
+        )
+
         def ids(query):
             return [r[0] for r in conn.execute(query).fetchall()]
 
@@ -223,6 +252,8 @@ def hidden(twin):  # noqa: F811
             "hidden_alert": ids("SELECT alert_id FROM alert WHERE title LIKE 'SECRET-alert-%' ORDER BY 1"),
             "public_alert": ids("SELECT alert_id FROM alert WHERE title NOT LIKE 'SECRET%' ORDER BY 1 LIMIT 1"),
             "public_event": ids("SELECT event_id FROM event WHERE access_class = 'public' ORDER BY 1"),
+            "hidden_scenario": ids("SELECT scenario_id FROM scenario"),
+            "hidden_run": ids("SELECT scenario_run_id FROM scenario_run"),
             "hidden_key": ids("SELECT key FROM series WHERE access_class <> 'public' ORDER BY 1 LIMIT 1"),
         }
         words = (
@@ -237,6 +268,8 @@ def hidden(twin):  # noqa: F811
                 "SECRET-alert-data",
                 "SECRET-alert-system",
                 "SECRET-dashboard",
+                "SECRET-scenario",
+                "SECRET-result",
             ]
         )
         nobody = auth.users.create(conn, auth.Access.system(), "nobody", "No Grants", "Elsewhere")
@@ -335,7 +368,10 @@ def test_without_grants_no_get_endpoint_gives_anything_hidden(app, hidden, monke
             assert not leaked, f"{what} shows {leaked}"
             if names_hidden and "/auth/" not in url and "/ops/" not in url:
                 # 422: an argument was refused before anything was looked up, the same for any id
-                assert r.status_code in (404, 422), f"{what}: a hidden thing must answer as one that does not exist"
+                allowed = (401, 404, 422) if "/scenario" in url and who == "anonymous" else (404, 422)
+                assert r.status_code in allowed, f"{what}: a hidden thing must answer as one that does not exist"
+            if "/scenario" in url and who == "anonymous":
+                assert r.status_code == 401, what  # nothing of scenarios without a login, whatever is named
             if "/ops/" in url:
                 assert r.status_code in (401, 403), what
     assert n_calls > 400

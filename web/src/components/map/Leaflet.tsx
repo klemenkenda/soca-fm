@@ -118,12 +118,27 @@ export interface AlertMark {
   lon: number;
   lat: number;
   level: string;
+  /** From a forecast. */
+  expected?: boolean;
   shape: Shape;
   glyph: Glyph;
   tip: string[];
 }
 
+/** An area to click on, such as that of an official warning. */
+export interface Area {
+  ids: number[];
+  geometry: { [key: string]: unknown } | null;
+  colour: string;
+  /** a broken edge: not begun yet */
+  dashed: boolean;
+  selected: boolean;
+  tip: string[];
+}
+
 interface Props {
+  areas?: Area[];
+  onPickArea?: (ids: number[]) => void;
   base: MapBase | undefined;
   field?: FieldPicture;
   dots: Dot[];
@@ -138,6 +153,8 @@ interface Props {
 }
 
 export function LeafletMap({
+  areas,
+  onPickArea,
   base,
   field,
   dots,
@@ -157,10 +174,13 @@ export function LeafletMap({
   const dotLayer = useRef<L.LayerGroup | null>(null);
   const heatLayer = useRef<L.LayerGroup | null>(null);
   const alertLayer = useRef<L.LayerGroup | null>(null);
+  const areaLayer = useRef<L.LayerGroup | null>(null);
   const pick = useRef(onPick);
+  const pickArea = useRef(onPickArea);
   useEffect(() => {
     pick.current = onPick;
-  }, [onPick]);
+    pickArea.current = onPickArea;
+  }, [onPick, onPickArea]);
 
   // the map itself, once
   useEffect(() => {
@@ -179,6 +199,7 @@ export function LeafletMap({
     m.createPane('veil').style.zIndex = '350'; // above the tiles, below the data
     m.createPane('field').style.zIndex = '360'; // above the veil, below events and places
     veil.current = L.layerGroup().addTo(m);
+    areaLayer.current = L.layerGroup().addTo(m);
     heatLayer.current = L.layerGroup().addTo(m);
     dotLayer.current = L.layerGroup().addTo(m);
     m.createPane('alerts').style.zIndex = '620'; // above the places, below the tooltips
@@ -324,6 +345,29 @@ export function LeafletMap({
     }
   }, [cells, cellDeg]);
 
+  // areas, under everything that has a place (on the same canvas, or that would catch their clicks)
+  useEffect(() => {
+    const group = areaLayer.current;
+    if (!group) return;
+    group.clearLayers();
+    for (const a of areas ?? []) {
+      L.polygon(
+        rings(a.geometry).map((r) => [r]),
+        {
+          color: a.colour,
+          weight: a.selected ? 4 : 1.8,
+          dashArray: a.dashed ? '6 5' : undefined,
+          fillColor: a.colour,
+          fillOpacity: a.dashed ? 0.07 : 0.2,
+        },
+      )
+        .bindTooltip(tipOf(a.tip), { sticky: true, className: css.leafTip })
+        .on('click', () => pickArea.current?.(a.ids))
+        .addTo(group)
+        .bringToBack();
+    }
+  }, [areas]);
+
   // the places
   useEffect(() => {
     const group = dotLayer.current;
@@ -365,7 +409,7 @@ export function LeafletMap({
     group.clearLayers();
     for (const a of [...(alerts ?? [])].sort((x, y) => (x.level === 'alarm' ? 1 : 0) - (y.level === 'alarm' ? 1 : 0))) {
       const icon = L.divIcon({
-        className: `${css.alertMark} ${levelClass(a.level)}`,
+        className: `${css.alertMark} ${levelClass(a.level, a.expected)}`,
         html: alertSvg(a.shape, a.glyph, 30),
         iconSize: [30, 30],
         iconAnchor: [15, 17],

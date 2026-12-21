@@ -7,6 +7,7 @@ import { Link, useParams } from 'react-router';
 import type { Schemas } from '../api/client';
 import { useEntity, useEventsNear, useMe, useQuantities } from '../api/queries';
 import { hasRole } from '../auth';
+import { OfficialWarnings } from '../components/alerts/OfficialWarnings';
 import { Attribution } from '../components/Attribution';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
@@ -101,6 +102,7 @@ export function EntityPage() {
           return (
             <>
               <h1>{data.name}</h1>
+              <OfficialWarnings at={data} />
               <dl className={css.facts}>
                 <dt>{t('entity.type')}</dt>
                 <dd>{t(`entityType.${data.type}`, { defaultValue: plainCode(data.type) })}</dd>

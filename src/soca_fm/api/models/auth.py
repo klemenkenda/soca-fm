@@ -22,6 +22,42 @@ class Providers(Model):
     providers: list[str] = Field(description="Ways to log in that are switched on.", examples=[["google", "github"]])
 
 
+class PasswordLogin(Model):
+    login: str = Field(min_length=1, max_length=60, examples=["ana.novak"])
+    password: str = Field(min_length=1, max_length=200)
+
+
+class FirstPassword(Model):
+    password: str = Field(max_length=1000, description="At least 10 characters, without the login in it.")
+
+
+class PasswordChange(Model):
+    current: str | None = Field(None, max_length=1000, description="Needed when the account has a password.")
+    new: str = Field(max_length=1000, description="At least 10 characters, without the login in it.")
+
+
+class LoggedInNow(Model):
+    second_factor: bool = Field(description="The role waits for the code of the second factor.")
+
+
+class OpenInvitation(Model):
+    usable: bool
+    login: str | None = Field(None, description="The account it is for.")
+
+
+class SecondFactor(Model):
+    state: Literal["none", "enrol", "due", "ok"] = Field(
+        description="`none`: the role needs no code; `enrol`: add the key to an app, then give its code; "
+        "`due`: give the code; `ok`: given."
+    )
+    key: str | None = Field(None, description="Only with `enrol`.")
+    uri: str | None = Field(None, description="The same for an authenticator app to open. Only with `enrol`.")
+
+
+class SecondFactorCode(Model):
+    code: str = Field(max_length=12, examples=["123456"])
+
+
 class Me(Model):
     """Who the caller is. For nobody: `anonymous` is true and the rest is empty."""
 
@@ -66,6 +102,11 @@ class TokenCreated(Model):
     token: str = Field(description="Send it as `Authorization: Bearer <token>`. It is not shown again.")
 
 
+class GroupName(Model):
+    group_id: int
+    name: str
+
+
 class User(Model):
     user_id: int
     login: str
@@ -77,7 +118,10 @@ class User(Model):
     enabled: bool
     created_at: dt.datetime
     last_login: dt.datetime | None = None
-    providers: list[str] = Field(description="How this person logs in; empty: not yet linked.")
+    providers: list[str] = Field(description="Google and GitHub, where the account is linked to one.")
+    has_password: bool = Field(description="Logs in with a password too. Without one and without a provider: not yet.")
+    has_second_factor: bool = Field(description="An authenticator app is set up.")
+    groups: list[GroupName]
 
 
 class UserList(Model):
@@ -115,6 +159,39 @@ class Invitation(Model):
     valid_days: int = Field(examples=[7])
 
 
+class GroupMember(Model):
+    user_id: int
+    login: str
+    name: str | None = None
+
+
+class GroupSource(Model):
+    source: str
+    access_class: Literal["restricted", "internal"]
+
+
+class Group(Model):
+    group_id: int
+    name: str
+    description: str | None = None
+    created_at: dt.datetime
+    members: list[GroupMember]
+    sources: list[GroupSource] = Field(description="What the members may see of these sources, up to the class.")
+
+
+class GroupList(Model):
+    items: list[Group]
+
+
+class GroupBody(Model):
+    name: str = Field(min_length=1, max_length=80, examples=["Civil protection"])
+    description: str | None = Field(None, max_length=300)
+
+
+class GroupCreated(Model):
+    group_id: int
+
+
 class LinkStart(Model):
     link: str = Field(description="Open it in the same browser within ten minutes.")
 
@@ -124,6 +201,8 @@ class Grant(Model):
     org: str | None = None
     user_id: int | None = None
     login: str | None = None
+    group_id: int | None = None
+    group_name: str | None = None
     source: str
     access_class: Literal["restricted", "internal"]
     granted_at: dt.datetime
@@ -134,11 +213,12 @@ class GrantList(Model):
 
 
 class GrantChange(Model):
-    """A grant is for one person (`user_id`) or for one institution (`org`), not both."""
+    """A grant is for one person (`user_id`), one institution (`org`) or one group (`group_id`)."""
 
     source: str = Field(examples=["eles"])
     user_id: int | None = None
     org: str | None = Field(None, min_length=1, max_length=120)
+    group_id: int | None = None
     access_class: Literal["restricted", "internal"] = "restricted"
 
 

@@ -219,7 +219,10 @@ def _num(x: Any) -> str:
 def title(a: dict[str, Any], lang: str) -> str:
     # the stored title is English; Slovenian is put together from the place, the quantity and the label
     if lang == "sl" and a.get("place") and a.get("quantity_en") and a.get("label_sl"):
-        return f"{a['place']}: {a.get('quantity_sl') or a['quantity_en']}: {a['label_sl']}"
+        what = a["label_sl"]
+        if coming := (a.get("evidence") or {}).get("expected"):
+            what = f"napovedano nad pragom ({coming['label_sl']})"
+        return f"{a['place']}: {a.get('quantity_sl') or a['quantity_en']}: {what}"
     return str(a["title"])
 
 

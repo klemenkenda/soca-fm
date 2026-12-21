@@ -8,6 +8,9 @@
 Who gets in (D-033): an identity that is already bound to an enabled account; or any identity that
 comes with an unused invitation, which binds it to the invitation's account. Everybody else is
 refused with one message, and nothing is created. Identities are never matched by e-mail address.
+
+A password is the third way: ``with_password`` for somebody who has one, ``accept_with_password`` for
+an invited person who chooses one.
 """
 
 from __future__ import annotations
@@ -19,7 +22,7 @@ from typing import Any
 import psycopg
 
 from . import access as access_
-from . import audit, invitations, providers, secret, sessions
+from . import audit, invitations, passwords, providers, secret, sessions
 from .access import Access
 from .errors import LoginRefused
 
@@ -71,13 +74,15 @@ def begin(conn: Conn, provider: str, next_path: str | None = None, invitation: s
     return LoginStart(chosen.authorize_url(state, nonce, verifier), state)
 
 
-def _refuse(conn: Conn, provider: str, why: str, ip: str | None, subject: str | None = None) -> LoginRefused:
+def _refuse(
+    conn: Conn, provider: str, why: str, ip: str | None, subject: str | None = None, object: str | None = None
+) -> LoginRefused:
     """Record a refusal so that it survives the caller's rollback, and make the exception."""
     conn.rollback()
     detail = {"provider": provider[:20], "why": why}
     if subject:
         detail["subject"] = subject
-    audit.write(conn, None, "login.refused", detail=detail, ip=ip)
+    audit.write(conn, None, "login.refused", object, detail, ip)
     conn.commit()
     return LoginRefused(why)
 
@@ -143,12 +148,67 @@ def finish(
         "WHERE identity_id = %s",
         [identity.login_hint, identity.email, identity.email_verified, identity_id],
     )
+    return _enter(conn, user_id, identity_id, provider, ip, user_agent, next_path, invited)
+
+
+def _enter(
+    conn: Conn,
+    user_id: int,
+    identity_id: int | None,
+    way: str,
+    ip: str | None,
+    user_agent: str | None,
+    next_path: str | None,
+    invited: bool,
+) -> LoginResult:
+    """The session, once it is known who came. Commits."""
     conn.execute("UPDATE app_user SET last_login = now() WHERE user_id = %s", [user_id])
     sid = sessions.start(conn, user_id, identity_id, ip, user_agent)
-    audit.write(conn, user_id, "login.ok", detail={"provider": provider}, ip=ip)
+    audit.write(conn, user_id, "login.ok", detail={"provider": way}, ip=ip)
     who = access_.for_user(conn, user_id, session=secret.digest(sid), second_factor=False)
     conn.commit()
     return LoginResult(sid, who, safe_path(next_path), invited)
+
+
+def with_password(
+    conn: Conn, login: str, password: str, ip: str | None = None, user_agent: str | None = None
+) -> LoginResult:
+    """A login with the account's name (its case does not matter) and password. Raises LoginRefused, the
+    same for every cause. What was typed as the name is not written down: it may be a password."""
+    login = login.strip()
+    rows = conn.execute(
+        "SELECT user_id, password_hash, enabled FROM app_user WHERE lower(login) = lower(%s)", [login]
+    ).fetchall()
+    conn.commit()  # no transaction stays open while the hash is worked out
+    found = rows[0] if len(rows) == 1 else None
+    object = f"user:{found[0]}" if found else None
+    if not passwords.limiter.allow(object or f"login:{secret.digest(login.casefold())}"):
+        raise _refuse(conn, "password", "too many tries", ip, object=object)
+    right = passwords.matches(password, found[1] if found else None)
+    if found is None or not right:
+        raise _refuse(conn, "password", "wrong", ip, object=object)
+    if not found[2]:
+        raise _refuse(conn, "password", "disabled", ip, object=object)
+    return _enter(conn, found[0], None, "password", ip, user_agent, None, False)
+
+
+def accept_with_password(
+    conn: Conn, invitation: str, password: str, ip: str | None = None, user_agent: str | None = None
+) -> LoginResult:
+    """An invited person chooses a password, and is logged in. The link is then spent; for an account
+    that had a password this is how a forgotten one is replaced. Raises LoginRefused for a link that
+    is no longer good, WeakPassword (the link stays good) for a password that is not taken."""
+    token_hash = secret.digest(invitation)
+    user_id = invitations.usable(conn, token_hash)
+    if user_id is not None:
+        row = conn.execute("SELECT login FROM app_user WHERE user_id = %s", [user_id]).fetchone()
+        assert row is not None
+        passwords.check(password, row[0])
+        user_id = invitations.spend(conn, token_hash)
+    if user_id is None:
+        raise _refuse(conn, "password", "invitation", ip)
+    passwords.put(conn, user_id, user_id, password, ip)
+    return _enter(conn, user_id, None, "password", ip, user_agent, None, True)
 
 
 def link(conn: Conn, by: Access, provider: str, next_path: str | None = None) -> LoginStart:

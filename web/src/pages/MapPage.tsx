@@ -8,6 +8,7 @@ import { Link, useSearchParams } from 'react-router';
 import type { Schemas } from '../api/client';
 import {
   useAlerts,
+  useExpected,
   useEntity,
   useEventDensities,
   useMe,
@@ -22,10 +23,21 @@ import {
   type LongPeriod,
   type MapSite,
 } from '../api/queries';
+import { OfficialWarnings } from '../components/alerts/OfficialWarnings';
+import { useOfficial } from '../components/alerts/useOfficial';
+import { areaOf, byArea, SEVERITY_COLOUR } from '../components/board/official';
 import { AlertIcon } from '../components/alerts/AlertIcon';
 import { detailOf, glyphOf, shapeOf } from '../components/alerts/kinds';
 import { colourOf, FAMILIES, familyOf, type Family } from '../components/catalogue/fields';
-import { BASEMAPS, LeafletMap, type AlertMark, type Basemap, type Dot, type HeatCell } from '../components/map/Leaflet';
+import {
+  BASEMAPS,
+  LeafletMap,
+  type AlertMark,
+  type Area,
+  type Basemap,
+  type Dot,
+  type HeatCell,
+} from '../components/map/Leaflet';
 import { FieldLegend } from '../components/map/FieldLegend';
 import { busy, fieldOf } from '../components/map/fields';
 import css from '../components/map/map.module.css';
@@ -37,6 +49,7 @@ import {
   formatInstant,
   formatLocalDay,
   formatNumber,
+  formatTime,
   formatUnit,
   plainCode, seriesLabel,
 } from '../format';
@@ -301,28 +314,58 @@ export function MapPage() {
         }),
     [sites.data, passes, visibleGroup, familyOfSource, t, lang, now, selected],
   );
+  const [showExpected, setShowExpected] = useState(true);
+  const expected = useExpected(lang);
   const alertItems = useMemo(() => alerts.data?.items ?? [], [alerts.data]);
+  const coming = useMemo(() => expected.data?.items ?? [], [expected.data]);
   const marks: AlertMark[] = useMemo(
     () =>
-      showAlerts
-        ? alertItems
-            .filter((a) => a.lat != null && a.lon != null)
-            .map((a) => ({
-              id: a.alert_id,
-              place: a.entity_id ?? null,
-              lat: a.lat!,
-              lon: a.lon!,
-              level: a.level,
-              shape: shapeOf(a),
-              glyph: glyphOf(a),
-              tip: [
-                `${t(`chart.level.${a.level}`)}: ${a.title}`,
-                detailOf(a, t, lang, now),
-                t('alerts.since', { age: formatAge((now - Date.parse(a.opened_at)) / 1000, lang) }),
-              ].filter(Boolean),
-            }))
+      // what is expected lies under what is measured at the same place
+      [...(showExpected ? coming : []), ...(showAlerts ? alertItems : [])]
+        .filter((a) => a.lat != null && a.lon != null)
+        .map((a) => ({
+          id: a.alert_id,
+          place: a.entity_id ?? null,
+          lat: a.lat!,
+          lon: a.lon!,
+          level: a.level,
+          shape: shapeOf(a),
+          glyph: glyphOf(a),
+          expected: !!a.expected,
+          tip: [
+            `${a.expected ? t('expected.short') : t(`chart.level.${a.level}`)}: ${a.title}`,
+            detailOf(a, t, lang, now),
+            a.expected ? '' : t('alerts.since', { age: formatAge((now - Date.parse(a.opened_at)) / 1000, lang) }),
+          ].filter(Boolean),
+        })),
+    [showAlerts, showExpected, alertItems, coming, t, lang, now],
+  );
+  // ARSO's warnings are for areas: the outline in the colour of the warning, broken before it begins
+  const [showOfficial, setShowOfficial] = useState(true);
+  const official = useOfficial();
+  const areas: Area[] = useMemo(
+    () =>
+      showOfficial
+        ? byArea(official.items).map((group) => ({
+            ids: group.map((o) => o.id),
+            geometry: group[0]!.geometry,
+            colour: SEVERITY_COLOUR[group[0]!.severity],
+            dashed: group[0]!.announced,
+            selected: false,
+            tip: [
+              t('arso.by', { what: areaOf(group[0]!, lang) }),
+              ...group.map(
+                (o) =>
+                  `${t(`arso.kind.${o.hazard}`)}, ${t(`arso.severity.${o.severity}`)}, ` +
+                  t(o.announced ? 'official.ahead' : 'official.until', {
+                    from: formatTime(o.start, lang),
+                    to: o.end ? formatTime(o.end, lang) : '',
+                  }),
+              ),
+            ],
+          }))
         : [],
-    [showAlerts, alertItems, t, lang, now],
+    [showOfficial, official.items, t, lang],
   );
   const placesShown = useMemo(
     () =>
@@ -507,9 +550,19 @@ export function MapPage() {
         <section className={css.block} aria-labelledby="alerts-title">
           <h2 id="alerts-title">{t('alerts.title')}</h2>
           <label className={css.check}>
+            <input type="checkbox" checked={showOfficial} onChange={(e) => setShowOfficial(e.target.checked)} />
+            <span className={css.srcName}>{t('official.title')}</span>
+            <span className={css.n}>{formatNumber(official.groups.length, lang)}</span>
+          </label>
+          <label className={css.check}>
             <input type="checkbox" checked={showAlerts} onChange={(e) => setShowAlerts(e.target.checked)} />
             <span className={css.srcName}>{t('alerts.onMap')}</span>
             <span className={css.n}>{formatNumber(alertItems.length, lang)}</span>
+          </label>
+          <label className={css.check}>
+            <input type="checkbox" checked={showExpected} onChange={(e) => setShowExpected(e.target.checked)} />
+            <span className={css.srcName}>{t('expected.title')}</span>
+            <span className={css.n}>{formatNumber(coming.length, lang)}</span>
           </label>
           {operator && (
             <label className={css.check}>
@@ -517,6 +570,9 @@ export function MapPage() {
               <span className={css.srcName}>{t('alerts.data')}</span>
             </label>
           )}
+          <div className={css.official}>
+            <OfficialWarnings />
+          </div>
           {alerts.isSuccess && alertItems.length === 0 && <p className={css.hint}>{t('alerts.none')}</p>}
           {alertItems.length > 0 && (
             <ul className={css.alerts}>
@@ -741,6 +797,7 @@ export function MapPage() {
           base={base.data}
           dots={dots}
           alerts={marks}
+          areas={areas}
           cells={cells}
           cellDeg={cellDeg}
           field={picture}
