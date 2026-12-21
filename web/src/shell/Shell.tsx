@@ -6,6 +6,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
 import { useAlerts, useExpected, useLogout, useMe } from '../api/queries';
 import { hasRole, returnPath, secondFactorUrl } from '../auth';
+import { useOfficial } from '../components/alerts/useOfficial';
 import { useIncidents } from '../components/board/useIncidents';
 import { useNarrow, useTheme } from '../hooks';
 import { LANGUAGE_NAMES, LANGUAGES } from '../i18n';
@@ -253,7 +254,8 @@ export function Shell({ pages }: { pages: Page[] }) {
   );
 }
 
-/** Beside "Alerts" in the menu: how many are open (red when one is an alarm), how many the forecasts expect and how
+/** Beside "Alerts" in the menu: how many official warnings there are, how many
+ * alerts are open (both red when one is an alarm), how many the forecasts expect and how
  * many incidents the last day had. Where the menu is only icons there is room for one number, their sum. */
 function AlertCount({ mini }: { mini: boolean }) {
   const { t, i18n } = useTranslation();
@@ -261,7 +263,9 @@ function AlertCount({ mini }: { mini: boolean }) {
   const open = useAlerts(['hazard'], lang).data?.items ?? [];
   const expected = useExpected(lang).data?.items.length ?? 0;
   const incidents = useIncidents().items.length;
+  const official = useOfficial().items;
   const counts = [
+    { of: 'official', n: official.length, text: t('official.count', { count: official.length }) },
     { of: 'open', n: open.length, text: t('alerts.count', { count: open.length, n: open.length }) },
     { of: 'expected', n: expected, text: t('expected.count', { count: expected }) },
     { of: 'incidents', n: incidents, text: t('incidents.count', { count: incidents }) },
@@ -269,7 +273,11 @@ function AlertCount({ mini }: { mini: boolean }) {
   if (counts.length === 0) return null;
   const short = (n: number) => (n > 99 ? '99+' : n);
   const words = counts.map((c) => c.text).join(', ');
-  const alarm = open.some((a) => a.level === 'alarm') || undefined;
+  const alarms: Record<string, boolean> = {
+    open: open.some((a) => a.level === 'alarm'),
+    official: official.some((w) => w.severity >= 3),
+  };
+  const alarm = alarms.open || alarms.official || undefined;
   return (
     <span className={css.badges} title={words}>
       {mini ? (
@@ -282,7 +290,7 @@ function AlertCount({ mini }: { mini: boolean }) {
             key={c.of}
             className={css.badge}
             data-of={c.of}
-            data-alarm={c.of === 'open' ? alarm : undefined}
+            data-alarm={alarms[c.of] || undefined}
             title={c.text}
             aria-hidden="true"
           >

@@ -1188,5 +1188,20 @@
     "noStations": "No measuring place with recent data nearby.",
     "atRisk": "In danger areas in the municipality of {{name}}",
     "km": "{{n}} km"
+  },
+  "official": {
+    "title": "Official warnings of ARSO",
+    "failed": "The official warnings could not be loaded.",
+    "more": "What it says",
+    "web": "ARSO's page",
+    "until": "until {{to}}",
+    "ahead": "announced, from {{from}} to {{to}}",
+    "severity": {
+      "1": "yellow",
+      "2": "orange",
+      "3": "red"
+    },
+    "count_one": "{{count}} official warning",
+    "count_other": "{{count}} official warnings"
   }
 }

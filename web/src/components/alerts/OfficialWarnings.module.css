@@ -1,0 +1,14 @@
+.section { margin: 0 0 22px; }
+.section h3 { margin: 0 0 8px; font-size: 14.5px; font-weight: 650; }
+/* the colour of the warning as ARSO gives it, always with its word */
+.colour::before {
+  content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 2px;
+  background: var(--of); box-shadow: 0 0 0 1px var(--line-strong);
+}
+.colour[data-severity='1'] { --of: #ffd400; }
+.colour[data-severity='2'] { --of: #ff8c00; }
+.colour[data-severity='3'] { --of: #d7191c; }
+.more { margin-top: 4px; font-size: 13px; }
+.more summary { cursor: pointer; color: var(--accent-strong); }
+.more p { margin: 6px 0; max-width: 75ch; }
+@media print { .colour::before { print-color-adjust: exact; } }
