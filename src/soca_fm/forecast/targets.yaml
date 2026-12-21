@@ -84,7 +84,8 @@ groups:
     season: 24
     every: 6h
     offset: 20min
-    models: [persistence, seasonal_naive]
+    # chronos2 since 2026-12-21 (D-074): its median is no better than persistence, its band is far better
+    models: [persistence, seasonal_naive, chronos2]
     shown: persistence
     select:
       - source: arso_live
@@ -104,8 +105,12 @@ groups:
     season: 24
     every: 6h
     offset: 20min
-    models: [persistence, seasonal_naive]
-    shown: seasonal_naive
+    models: [persistence, seasonal_naive, chronos2]
+    shown: chronos2      # 13 to 43 % less error than seasonal naive at every lead time (D-074)
+    # its band held 69 % at two and three days; the factors are from the issue times of
+    # 2026-11-20 to 2026-12-05 and were judged on those of the fifteen days after (D-074)
+    calibration:
+      chronos2: {1: 1.04, 7: 1.14, 25: 1.23, 49: 1.19}
     select:
       - source: arso_live
         quantity: [pm10, pm2_5, no2, o3]

@@ -303,6 +303,26 @@ def test_a_band_is_widened_by_the_factor_a_backtest_gives_and_then_holds_what_it
             "models": ["seasonal_naive"], "select": [{"source": "src"}], "calibration": {"seasonal_naive": {2: 1.5}}}}})  # fmt: skip
 
 
+def test_a_model_that_fails_does_not_take_the_others_with_it_where_that_is_allowed(monkeypatch):
+    class Broken:
+        name, version, kind = "broken", "1", "tsfm"
+
+        def predict(self, ctx, horizon, quantiles):
+            raise RuntimeError("the GPU is busy")
+
+    real = models.load
+    monkeypatch.setattr(models, "load", lambda name: Broken() if name == "broken" else real(name))
+    g = group(models=("seasonal_naive", "broken"))
+    reader = dataset.frame_reader(instants())
+    t = dataclasses.replace(targets.load(), quantiles=(0.1, 0.5, 0.9))
+    info = [SeriesInfo(1, "a", "src")]
+    at = T0 + pd.Timedelta("9D")
+    got = run.predict(g, info, at, reader=reader, lags=None, targets=t, spare=["broken"])
+    assert [p.model.name for p in got] == ["seasonal_naive"]
+    with pytest.raises(RuntimeError, match="busy"):  # a back-test hides nothing
+        run.predict(g, info, at, reader=reader, lags=None, targets=t)
+
+
 def test_every_model_of_the_targets_file_exists_and_the_file_is_sound():
     t = targets.load()
     assert t.reference == "seasonal_naive" and {0.01, 0.1, 0.5, 0.9, 0.99} <= set(t.quantiles)
