@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21 14:48-14:55: Plan 12 part D, dependencies deployed on sentinel
+
+- Pulled 313df8d (PR #129, #134), `alembic upgrade head` (0021), `infra utilities --layers power --again` (38 new substations, 114 in all), `infra dependencies`, `infra landslides`, `infra wildfire`, `infra exposure`, `jobs restart api`.
+- 96 supply areas, 858 assets linked to a substation, 751 road stretches with 1,160 links. Without a login none of them can be seen.
+
 ## 2026-12-21: Plan 12 part D, dependencies between infrastructures (code)
 
 - `infra dependencies` and `infra cascade`: what could be affected when a substation, line, road or bridge is out of service (D-091). Migration 0021. To deploy: DEPLOYMENT.md §3.14.
