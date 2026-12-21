@@ -12,6 +12,17 @@ Times are local (CET) unless marked UTC.
 - The dashboards page no longer tells a visitor "no dashboards" under two cards.
 - To deploy: pull, `jobs restart api`, then build `web/` (in this order: the new pages need the new endpoints). No migration.
 
+## 2026-12-21: Plan 15, a gap in the chart in place of an impossible value (deployed on sentinel)
+
+- A value outside the range of its quantity is not drawn: the curve has a gap, and a note under the chart says how many were left out. An hour or a day goes out whole when its lowest or highest value is impossible. Stored values, range alerts and the files to download stay as they are.
+- PR #171: pull, `web/` built. No migration.
+
+## 2026-12-21: Plan 15, models compared on the same forecasts (deployed on sentinel)
+
+- On the page of a model, the models of a group are compared only on the forecasts that every one of them made (same series, day and lead time). The accuracy by quantity still uses all back-tests of the model (D-100).
+- No R2 for a series whose spread is below a thousandth of its size; a negative one is shown as "below 0".
+- PR #166: pull, `jobs restart api`, `web/` built. No migration.
+
 ## 2026-12-21 19:55: Plan 13, the net for floods deployed on sentinel
 
 - Pulled 13d6c15 (PR #172), `npm ci` and `npm run build` in `web/`, `jobs restart forecast` and `api`. `river_mix` is the river forecast shown. `forecast run --group rivers` once by hand: 322 series for the 14:20 UTC issue time, so that the pages did not wait for the 20:20 UTC run.
