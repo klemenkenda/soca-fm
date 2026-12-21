@@ -38,6 +38,11 @@
 .area[data-risk='wildfire'] { fill: color-mix(in srgb, var(--risk-wildfire) 20%, transparent); }
 .area[data-alert='warning'] { fill: color-mix(in srgb, var(--amber) 45%, transparent); stroke: var(--amber); stroke-width: 1.6; stroke-opacity: 1; }
 .area[data-alert='alarm'] { fill: color-mix(in srgb, var(--rose) 50%, transparent); stroke: var(--rose); stroke-width: 2; stroke-opacity: 1; }
+/* ARSO's areas, in ARSO's colours; a broken edge has not begun */
+.official { --of: #f2c200; fill: color-mix(in srgb, var(--of) 17%, transparent); stroke: var(--of); stroke-width: 1.5; stroke-opacity: 0.85; stroke-linejoin: round; }
+.official[data-severity='2'] { --of: #ee7a00; fill: color-mix(in srgb, var(--of) 28%, transparent); }
+.official[data-severity='3'] { --of: #cf1322; fill: color-mix(in srgb, var(--of) 38%, transparent); stroke-width: 2.4; }
+.official[data-announced] { fill: color-mix(in srgb, var(--of) 7%, transparent); stroke-dasharray: 6 4; }
 .river { fill: none; stroke: var(--field-water); stroke-width: 1; stroke-opacity: 0.4; }
 .road { fill: none; stroke: var(--muted); stroke-width: 0.7; stroke-opacity: 0.5; stroke-linejoin: round; }
 .road[data-kind='motorway'] { stroke-width: 1.8; stroke-opacity: 0.7; }
@@ -94,12 +99,18 @@
   position: absolute; top: -30%; right: -40%; box-sizing: border-box; min-width: 1.45em; padding: 0 0.3em; font-size: calc(var(--u) * 10);
   line-height: 1.45; text-align: center; color: #fff; background: #b92c2c; border-radius: 1em;
 }
+/* its name may have three lines, which would lie on it */
+.mark[data-rank='official']:not([data-side='left']) .count { right: auto; left: -30%; }
 
 .name {
   --off: calc(var(--r) + var(--u) * 4); position: absolute; display: grid; width: max-content; font-size: calc(var(--u) * 11); line-height: 1.2; font-weight: 520;
   text-shadow: 0 0 3px var(--map-land), 0 0 3px var(--map-land), 0 0 6px var(--map-land);
 }
 .name span + span { font-weight: 400; color: var(--muted); }
+.mark[data-rank='official'] .name { font-weight: 700; }
+.mark[data-rank='official'] .name span + span { color: var(--fg); font-weight: 480; }
+.mark[data-rank='official'] .icon { filter: drop-shadow(0 0 calc(var(--u) * 1.5) var(--map-land)); }
+.mark[data-rank='official'][data-new] .icon::before, .mark[data-rank='official'][data-new] .icon::after { border-radius: 22%; }
 .mark[data-rank='alert'] .name { font-size: calc(var(--u) * 12); font-weight: 700; }
 .mark[data-rank='alert'] .name span + span { color: var(--fg); font-weight: 560; }
 .mark[data-side='right'] .name { left: var(--off); transform: translateY(-50%); }

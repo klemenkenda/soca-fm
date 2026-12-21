@@ -34,6 +34,7 @@
 .card { margin: 0; padding: 20px 22px; font-size: 14px; }
 .card[data-level='warning'] { border-color: var(--amber); }
 .card[data-level='alarm'] { border-color: var(--rose); }
+.card .quiet + dl { margin-top: 12px; }
 .card h2 { margin: 0; font-size: 17px; font-weight: 650; }
 .card h3 { margin: 20px 0 8px; font-size: 14px; font-weight: 650; }
 .head { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }

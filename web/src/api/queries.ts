@@ -612,6 +612,27 @@ export function useExposedBuildings(
   });
 }
 
+/** Events as GeoJSON: with their outline. */
+export interface OfficialPage {
+  features: { id: number; geometry: { [key: string]: unknown } | null; properties: Omit<EventItem, 'event_id'> }[];
+  attribution: Schemas['Credit'][];
+}
+
+/** ARSO's official warnings in force or announced at a time, with the outline of each area. */
+export function useOfficialWarnings(at: string) {
+  return useQuery({
+    queryKey: ['official-warnings', at],
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/v1/events', {
+          params: { query: { type: ['official_warning'], ends_after: at, format: 'geojson', limit: 1000 } },
+        }),
+      ) as unknown as Promise<OfficialPage>,
+    refetchInterval: 60_000,
+    placeholderData: (before) => before,
+  });
+}
+
 /** The events of some types since a time, for the board. */
 export function useBoardEvents(types: string[], start: string) {
   return useQuery({

@@ -71,8 +71,8 @@ export interface Mark extends Point {
   lines: string[];
   /** half the size of the icon */
   r: number;
-  /** alerts are always drawn; an event may lose its name; a standing risk gives way altogether */
-  rank: 'alert' | 'event' | 'risk';
+  /** warnings, ARSO's and ours, always keep their name; an event may lose it; a standing risk gives way altogether */
+  rank: 'official' | 'alert' | 'event' | 'risk';
   /** the size of its name against the others' */
   type?: number;
 }
@@ -111,7 +111,7 @@ export function place(marks: Mark[], width: number, height: number): Placed[] {
     });
     if (risk && !side) continue;
     if (risk) taken.push(iconBox(m));
-    const chosen = side ?? (m.rank === 'alert' ? 'right' : null);
+    const chosen = side ?? (m.rank === 'alert' || m.rank === 'official' ? 'right' : null);
     if (chosen) taken.push(nameBox(m, chosen));
     out.push({ ...m, side: chosen });
   }

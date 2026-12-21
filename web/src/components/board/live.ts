@@ -6,6 +6,7 @@ import {
   useBoardEvents,
   useExposure,
   useMapBase,
+  useOfficialWarnings,
   type Alert,
   type EventItem,
   type ExposureItem,
@@ -16,6 +17,7 @@ import { glyphOf } from '../alerts/kinds';
 import { START } from '../exposure/choice';
 import { inBox } from '../overview/geo';
 import { centreOf, kindOf, SHOWN_TYPES, within, type Kind, type Risk } from './marks';
+import { officialOf } from './official';
 
 const HOUR = 3_600_000;
 /** What began, or was first told, less than this ago is new. */
@@ -65,9 +67,11 @@ export function useLive(lang: string) {
   const alertQuery = useAlerts(['hazard'], lang);
   const now = useNow();
   // by the quarter of an hour: the question stays the same for a while, and so does its answer in the cache
-  const since = new Date(Math.floor((now - 24 * HOUR) / (HOUR / 4)) * (HOUR / 4)).toISOString();
+  const quarter = Math.floor(now / (HOUR / 4)) * (HOUR / 4);
+  const since = new Date(quarter - 24 * HOUR).toISOString();
   const minute = Math.floor(now / 60_000) * 60_000; // what is new is judged by the minute
   const eventQuery = useBoardEvents(SHOWN_TYPES, since);
+  const officialQuery = useOfficialWarnings(new Date(quarter).toISOString());
   const flood = useExposure('flood', START.flood, 'municipality');
   const landslide = useExposure('landslide', START.landslide, 'municipality');
   const wildfire = useExposure('wildfire', START.wildfire, 'municipality');
@@ -97,6 +101,8 @@ export function useLive(lang: string) {
         })),
     [alertQuery.data, minute],
   );
+
+  const official = useMemo(() => officialOf(officialQuery.data, minute), [officialQuery.data, minute]);
 
   const events = useMemo(
     () =>
@@ -133,18 +139,19 @@ export function useLive(lang: string) {
     ).flat();
   }, [flood.data, landslide.data, wildfire.data]);
 
-  const queries = [base, alertQuery, eventQuery, flood, landslide, wildfire];
+  const queries = [base, alertQuery, eventQuery, officialQuery, flood, landslide, wildfire];
   return {
     base: base.data,
     now,
     alerts,
+    official,
     events,
     risks,
     centres,
     municipalities,
     municipalityAt,
-    credits: [...(alertQuery.data?.attribution ?? []), ...(eventQuery.data?.attribution ?? [])],
-    loading: alertQuery.isPending || eventQuery.isPending,
+    credits: [alertQuery, officialQuery, eventQuery].flatMap((q) => q.data?.attribution ?? []),
+    loading: alertQuery.isPending || eventQuery.isPending || officialQuery.isPending,
     failed: queries.some((q) => q.isError),
   };
 }

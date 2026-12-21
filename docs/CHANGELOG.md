@@ -32,6 +32,14 @@ Times are local (CET) unless marked UTC.
 - Scores of a back-test of air for `chronos2_nwp` (2026-11-20 to 2026-12-19, 5,692 rows) kept in `forecast_score` as origin `backtest`.
 - Found in that first run: a live run read the weather only to the end of its horizon, so the last hours ahead, which lie between values a day apart, had none (11 % of the steps; the model held the last value). Fixed in code: the read reaches a day further.
 
+## 2026-12-21: Plan 16, ARSO's official warnings on the situation board (code)
+
+- `/board` and `/situation` show ARSO's warnings (D-094) before our own, after radiation: areas and icons in ARSO's colours, those only announced with a broken edge. `/situation` gives ARSO's words. Visitors are no longer told that there were no events when they only cannot see them. To deploy: pull, build `web/`.
+
+## 2026-12-21 15:46-15:48: Plan 16, roads, clock and the dashboard behind the board deployed on sentinel
+
+- Pulled 63df2fc (PR #139), `jobs restart api`, `web/` built. `/board` and `/situation` looked at as a visitor.
+
 ## 2026-12-21: Plan 16, roads and a clock on the situation board
 
 - Deployed on sentinel: `/board` and `/licences` (14:39, pull and web build); the API with the exposure endpoints came with the restart at 15:00, and `python -m soca_fm.api.dashboards sync` then made the dashboard `exposure` (class `internal`).

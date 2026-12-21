@@ -3,7 +3,7 @@
 // (Running a saved scenario waits for plan 14.)
 import { expect, test } from '@playwright/test';
 
-import { ALERT, ANALYST, answers, board, dashboards, OPERATOR, READER, serveApi } from './api';
+import { ALERT, ANALYST, answers, board, dashboards, OPERATOR, READER, serveApi, officialWarning } from './api';
 
 test('the situation: a station opens its chart, with the thresholds', async ({ page }) => {
   const api = await serveApi(page, answers());
@@ -269,6 +269,36 @@ test('the board: the map, the risks and the way to the licences, and nothing els
   await expect(page.getByRole('alert')).toBeVisible({ timeout: 15_000 });
   await page.getByRole('link', { name: 'Data and licences' }).click();
   await expect(page.getByRole('heading', { name: 'Data and licences' })).toBeVisible();
+  expect(api.unexpected).toEqual([]);
+});
+
+test("ARSO's warnings: one mark for an area, before our own, and its words behind it", async ({ page }) => {
+  const table = board(answers(OPERATOR));
+  table['official warnings'] = {
+    body: {
+      type: 'FeatureCollection', attribution: [{ source: 'meteoalarm', title: 'MeteoAlarm', attribution: 'Vir: ARSO, prek EUMETNET MeteoAlarm', licence: 'CC BY 4.0' }],
+      features: [
+        officialWarning(71, 'warning_wind', 3, -2, 6, { headline_en: 'Severe wind', text_en: 'Gusts up to 130 km/h.', advice_en: 'Stay indoors.' }),
+        officialWarning(72, 'warning_snow', 1, 10, 20, { headline_sl: 'Sneg' }),
+        officialWarning(73, 'warning_rain', 1, -9, -1), // over
+      ],
+    },
+  };
+  const api = await serveApi(page, table);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/board');
+  const mark = page.locator('li[data-rank=official]');
+  await expect(mark).toHaveCount(1);
+  await expect(mark).toContainText('ARSO: wind, snow');
+  await expect(mark).toContainText('South-West, until');
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/official.png' });
+  await mark.locator('a > span:first-child').click();
+  await expect(page).toHaveURL(/warning=71,72|warning=71%2C72/);
+  await expect(page.getByText('Gusts up to 130 km/h.')).toBeVisible();
+  await expect(page.getByText('announced, not in force yet')).toBeVisible();
+  await expect(page.getByText('ARSO wrote this in Slovenian only.')).toHaveCount(1);
+  await expect(page.getByText(/prek EUMETNET MeteoAlarm/)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'What is going on' }).getByRole('listitem').first()).toContainText('ARSO: wind');
   expect(api.unexpected).toEqual([]);
 });
 

@@ -19,6 +19,13 @@ export function formatTime(instant: string | number | Date, lang: string): strin
   );
 }
 
+/** A time in the coming days, short: "Tue 14:00". */
+export function formatSoon(instant: string, lang: string): string {
+  return new Intl.DateTimeFormat(locale(lang), { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: ZONE }).format(
+    new Date(instant),
+  );
+}
+
 /** A clock on the wall: the time with seconds and the day with its name, in Slovenian time. */
 export function formatClock(now: number, lang: string): { time: string; day: string } {
   const say = (how: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale(lang), { ...how, timeZone: ZONE }).format(now);
