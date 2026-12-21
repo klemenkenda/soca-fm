@@ -1,13 +1,15 @@
 // The widgets on their grid; in the editor each has a handle to move it and a corner to resize it,
 // for the mouse, a finger and the arrow keys.
-import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
+import { useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { DashboardSpec, DashboardWidget } from '../api/queries';
+import { CreditsBelow } from '../components/Attribution';
 import css from './dashboard.module.css';
 import { useSeen } from './inView';
 import { COLUMNS, moveTo, resizeTo, type Place } from './layout';
 import type { Filters } from './spec';
+import { tonesOf } from './tones';
 import { Widget } from './widgets';
 
 /** The height of a row and the gap between two, as in dashboard.module.css. */
@@ -66,6 +68,7 @@ export function Grid({ spec, filters, editing, picture }: {
   const drag = useRef<{ id: string; way: Way; x: number; y: number; from: Place[] } | null>(null);
 
   const numbers = numbersOf(spec);
+  const tones = tonesOf(spec);
 
   const begin = (way: Way, id: string) => (e: PointerEvent<HTMLButtonElement>) => {
     e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -99,6 +102,7 @@ export function Grid({ spec, filters, editing, picture }: {
   const dragging = { onPointerMove: go, onPointerUp: end, onPointerCancel: end };
 
   return (
+    <CreditsBelow>
     <div ref={box} className={css.grid} data-editing={editing ? true : undefined} data-picture={picture || undefined}>
       {spec.layout.map((p) => {
         const w = spec.widgets[p.id];
@@ -110,7 +114,13 @@ export function Grid({ spec, filters, editing, picture }: {
             className={css.widget}
             data-type={w.type}
             data-selected={editing?.selected === p.id || undefined}
-            style={{ gridColumn: `${p.x + 1} / span ${p.w}`, gridRow: `${p.y + 1} / span ${p.h}` }}
+            style={
+              {
+                gridColumn: `${p.x + 1} / span ${p.w}`,
+                gridRow: `${p.y + 1} / span ${p.h}`,
+                '--tone': tones.get(p.id),
+              } as CSSProperties
+            }
           >
             {editing && (
               <button
@@ -149,5 +159,6 @@ export function Grid({ spec, filters, editing, picture }: {
         );
       })}
     </div>
+    </CreditsBelow>
   );
 }

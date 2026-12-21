@@ -232,7 +232,9 @@
       "alarm": "Alarm"
     },
     "basis": "source",
-    "forecast": "Forecast issued {{issued}}, to {{to}}; the band holds the value 8 times out of 10."
+    "forecast": "Forecast issued {{issued}}, to {{to}}; the band holds the value 8 times out of 10.",
+    "weather": "Dashed: ECMWF's forecast issued {{issued}}, to {{to}}, a point every 12 hours, for a grid point {{km}} km away; not corrected for the station.",
+    "peak": "Forecast: highest {{value}}, {{time}}."
   },
   "forecast": {
     "title": "Forecast",
@@ -1130,6 +1132,7 @@
   "dashboard": {
     "title": "Dashboards",
     "lead": "Pages put together from maps, charts and lists, for a place, a river or a duty.",
+    "warnings": "Warnings, open and expected",
     "none": "There are no other dashboards you may see. Some are shown only after you log in.",
     "new": "New dashboard",
     "edit": "Edit",
@@ -1579,6 +1582,7 @@
     "useOf": "Use",
     "allUses": "all",
     "shown": "Shown {{n}} of {{total}}, the most endangered and largest first",
+    "showAll": "Show all {{n}}",
     "area": "Area (m²)",
     "floors": "Floors",
     "dwellings": "Dwellings",

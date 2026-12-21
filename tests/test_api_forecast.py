@@ -133,6 +133,45 @@ def test_a_chart_carries_the_newest_run_unless_it_is_of_a_year(app, forecasts, m
     assert without["forecast"] is None and without["data"]["ts"] == near["data"]["ts"]
 
 
+def test_a_station_we_do_not_forecast_has_the_weather_of_the_nearest_grid_point(app, forecasts):  # noqa: F811
+    with store_db.connect() as conn:
+        quantity = "(SELECT quantity_id FROM quantity WHERE code = 'air_temperature')"
+        station, lon, lat = conn.execute(
+            f"SELECT s.series_id, ST_X(e.geom), ST_Y(e.geom) FROM series s JOIN entity e USING (entity_id) WHERE s.unit = 'Cel' "
+            f"AND s.kind = 'measured' AND s.access_class = 'public' AND s.quantity_id = {quantity} ORDER BY 1 LIMIT 1"
+        ).fetchone()
+        source = conn.execute(
+            "INSERT INTO source (name, title, domain, access_class) VALUES ('ecmwf_opendata', 'ECMWF', 'nwp', 'public') RETURNING source_id"
+        ).fetchone()[0]
+        model = conn.execute(
+            "INSERT INTO model (name, version, kind) VALUES ('ecmwf_opendata:ifs/0p25', 'provider', 'nwp') RETURNING model_id"
+        ).fetchone()[0]
+        run = conn.execute(
+            "INSERT INTO forecast_run (model_id, issue_time) VALUES (%s, '2026-12-16T00:00Z') RETURNING run_id", [model]
+        ).fetchone()[0]
+        for north, kelvin in ((0.1, 280.15), (0.2, 290.15)):  # the nearer one counts
+            point = conn.execute(
+                "INSERT INTO series (key, source_id, variable, unit, kind, access_class) VALUES (%s, %s, '2t', 'K', 'forecast', 'public') "
+                "RETURNING series_id",
+                [f"ecmwf:{lat + north:.2f}_{lon:.2f}:2t", source],
+            ).fetchone()[0]
+            for h in (0, 12, 24, 240):
+                conn.execute(
+                    "INSERT INTO forecast_value (run_id, series_id, valid_ts, q, value) VALUES "
+                    "(%s, %s, '2026-12-16T00:00Z'::timestamptz + make_interval(hours => %s), -1, %s)",
+                    [run, point, h, kelvin],
+                )
+    anybody = TestClient(app)
+    chart = ok(anybody.get(V1 + f"/series/{station}/chart"), models.SeriesChart)
+    assert chart["weather_km"] == pytest.approx(11.1, abs=0.7) and chart["forecast"]["kind"] == "nwp"
+    assert [v["p50"] for v in chart["forecast"]["values"]] == [
+        pytest.approx(7.0)
+    ] * 3  # Celsius; ten days on is too far
+    assert "ecmwf_opendata" in [c["source"] for c in chart["data"]["attribution"]]  # its licence asks for it
+    ours = ok(anybody.get(V1 + f"/series/{PM10}/chart"))
+    assert ours["weather_km"] is None and ours["forecast"]["kind"] == "baseline"
+
+
 def test_another_model_may_be_asked_for_and_what_is_not_forecast_says_so(app, forecasts, insider):  # noqa: F811
     anybody = TestClient(app)
     other = ok(anybody.get(V1 + f"/series/{PM10}/forecast", params={"model": "seasonal_naive"}), models.SeriesForecast)

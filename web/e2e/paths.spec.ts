@@ -319,6 +319,17 @@ for (const slug of ['rivers', 'air', 'weather', 'energy', 'events'])
     for (const year of await page.locator('section[data-type="heat_calendar"]').all())
       await expect(year.getByRole('img')).toBeVisible();
     await page.waitForLoadState('networkidle');
+    // no widget scrolls by itself; whose the data are is said once, at the bottom; no files here
+    for (const widget of await widgets.all()) {
+      const over = await widget.evaluate((el) =>
+        [el, ...el.children].map((x) => [x.scrollHeight - x.clientHeight, x.scrollWidth - x.clientWidth]),
+      );
+      expect(Math.max(...over.flat()), `${await widget.getAttribute('data-type')} overflows`).toBeLessThanOrEqual(1);
+    }
+    await expect(widgets.locator('[data-credits]')).toHaveCount(0);
+    await expect(page.locator('main [data-credits]')).toHaveCount(1);
+    await expect(page.getByText(/as CSV/)).toHaveCount(0);
+    if (process.env.SHOT) await page.screenshot({ path: `test-results/${slug}.png`, fullPage: true });
     const calls = api.made.map((r) => r.url().replace(/^.*\/api\/v1/, ''));
     test.info().annotations.push({ type: 'calls', description: `${calls.length}` });
     expect(calls.length, calls.join('\n')).toBeLessThanOrEqual(15);

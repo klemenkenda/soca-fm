@@ -9,15 +9,17 @@ from fastapi import APIRouter, Query, Request
 from starlette.responses import Response
 
 from soca_fm.rules import engine
+from soca_fm.store.queries import forecasts as by_group
 
 from .. import cache, models
-from ..deps import Caller, Database, Lang
+from ..deps import Caller, Database, Lang, credits
 from ..errors import Problem
 from ..models.common import ERRORS, NOT_FOUND
 from . import data, forecasts, series
 
 router = APIRouter(tags=["series"], responses=ERRORS)
 
+WEATHER_AHEAD = dt.timedelta(days=5)
 FORECAST_DAYS = 31  # a forecast of some days would be a speck on a chart of a year
 
 
@@ -47,7 +49,9 @@ def series_chart(
 ) -> Response:
     """The series with its latest value, its values over the last `days` before that value, its
     thresholds and its newest forecast: the answers of `/series/{series_id}`, `/data`, `/rules` and
-    `/forecast` together. `forecast` is null when nothing forecasts the series, and for more than 31 days."""
+    `/forecast` together. A temperature or wind that we do not forecast has ECMWF's forecast for the nearest
+    grid point, and `weather_km` says how far that is. `forecast` is null when there is neither, and for
+    more than 31 days."""
 
     def build() -> tuple[Any, list[int]]:
         about, sources = series.one(request, db, access, series_id=series_id)  # not found: not the caller's to see
@@ -58,13 +62,19 @@ def series_chart(
             "data": curve,
             "rules": engine.series_rules(db.conn, series_id, lang),
             "forecast": None,
+            "weather_km": None,
         }
-        if days <= FORECAST_DAYS:
-            try:
-                serve = forecasts.serving()
-            except Problem:  # this server has no forecasts: the measured curve is shown without one
-                return body, sources
-            body["forecast"] = serve.of_series(db.conn, series_id, evaluated=False)["forecast"]
+        if days > FORECAST_DAYS:
+            return body, sources
+        try:
+            ours = forecasts.serving().of_series(db.conn, series_id, evaluated=False)
+        except Problem:  # this server has no forecasts of ours
+            ours = {"group": None, "forecast": None}
+        body["forecast"] = ours["forecast"]
+        if ours["group"] is None and (ecmwf := by_group.weather_ahead(db.conn, access, series_id, WEATHER_AHEAD)):
+            body["forecast"], body["weather_km"] = ecmwf["forecast"], ecmwf["km"]
+            sources = [*sources, ecmwf["source_id"]]
+            curve["attribution"] = credits(request, db, sources)
         return body, sources
 
     return cache.respond(request, access, ttl=cache.TTL_DATA_OPEN, live=True, build=build, extra=(lang,))
