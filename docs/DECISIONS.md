@@ -1481,3 +1481,14 @@ Before this, ECMWF was the input worst served. The job asked every twelve hours,
 
 **Consequences.** The count of issue times in a row for the plan's live check goes on over the change (one interval is two hours longer). Back-tests of periods before today have only 00 UTC runs, so they are slightly harder on a model that reads weather than the live schedule is. 12 UTC runs add about 32,000 rows a day to `forecast_value`.
 
+## D-093: Warnings from forecasts, kept apart from what was measured (2026-12-21)
+
+Plan 13, steps 17 and 18: rule kind `forecast_exceedance`, one rule (`forecast_threshold`) for rivers and air.
+
+- **What it holds against what.** The newest forecast of the model shown for a group against the threshold rules that already exist for the series (high water, limits of air quality). It has no numbers of its own, so a changed threshold changes both.
+- **When.** The probability of being above the threshold at some step within 7 days (or as far as the forecast reaches) is at least 0.5: more likely than not. It is read from the quantiles; beyond the outermost quantile only that bound is known, so a forecast never says more than 90 or 99 %. The probability is of the most probable single step, not of the whole period, so it is rather too low.
+- **0.5 is not tuned.** It has not been tested against history; the back-tests score the forecast, not the warnings. Hits and false alarms are to be counted before anybody relies on it.
+- **Means and days on end** use the measured hours before the forecast. The quantiles of the hours are averaged, as if they moved together: the band of a mean is rather too wide.
+- **One per series**, about the highest threshold expected, renewed at every run. It ends when a later run falls below 0.35, when the measured alert opens (`evidence.measured_alert`), or when there is no forecast for 8 hours.
+- **Kept apart.** Level at most `warning`; not in `GET /alerts` but in `GET /forecasts/warnings`; no event, no CAP message, no notification. On screen a broken outline and the word "expected". A visitor sees it where they see the series.
+- **The alerts page also lists the incidents that the board shows** (fires, accidents, closed roads, felt earthquakes of the last 24 hours). They are reports of others, not alerts of the rules: no level, nobody acknowledges them. The municipalities at risk on the board are a standing exposure, not something that happens, and are not listed.

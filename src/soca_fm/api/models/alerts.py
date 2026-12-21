@@ -10,6 +10,20 @@ from pydantic import Field
 from .common import Credit, Model
 
 
+class Expectation(Model):
+    """What a forecast says about a threshold."""
+
+    from_: dt.datetime = Field(alias="from", description="From when the probability is high enough.")
+    peak: float = Field(description="The highest value of the median forecast.")
+    peak_ts: dt.datetime
+    probability: float = Field(description="Of being above the threshold, at the most probable time.")
+    issued: dt.datetime = Field(description="When the forecast was issued.")
+    model: str
+    group: str = Field(examples=["rivers"])
+
+    model_config = {**Model.model_config, "populate_by_name": True}
+
+
 class Alert(Model):
     alert_id: int
     cls: Literal["system", "data", "hazard"] = Field(
@@ -17,6 +31,7 @@ class Alert(Model):
     )
     level: Literal["info", "warning", "alarm"]
     state: Literal["open", "acknowledged", "closed"]
+    kind: str = Field(description="The kind of rule.", examples=["threshold", "forecast_exceedance"])
     rule: str = Field(examples=["dose_rate_warning"])
     label: str = Field(description="What the rule is, in the caller's language.", examples=["warning level"])
     title: str = Field(examples=["Ljubljana: Dose rate above the warning level"])
@@ -35,6 +50,7 @@ class Alert(Model):
     last_value: float | None = None
     last_ts: dt.datetime | None = None
     threshold: float | None = None
+    expected: Expectation | None = Field(None, description="Only of a warning from a forecast.")
     acknowledged_at: dt.datetime | None = None
     evidence: dict[str, Any] = Field(
         description="What the rule judged by: threshold, how it was compared, why it ended."

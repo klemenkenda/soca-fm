@@ -96,6 +96,26 @@
             "title": "Evidence",
             "type": "object"
           },
+          "expected": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Expectation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only of a warning from a forecast."
+          },
+          "kind": {
+            "description": "The kind of rule.",
+            "examples": [
+              "threshold",
+              "forecast_exceedance"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "label": {
             "description": "What the rule is, in the caller's language.",
             "examples": [
@@ -287,6 +307,7 @@
           "class",
           "level",
           "state",
+          "kind",
           "rule",
           "label",
           "title",
@@ -386,6 +407,26 @@
             "title": "Evidence",
             "type": "object"
           },
+          "expected": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Expectation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only of a warning from a forecast."
+          },
+          "kind": {
+            "description": "The kind of rule.",
+            "examples": [
+              "threshold",
+              "forecast_exceedance"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "label": {
             "description": "What the rule is, in the caller's language.",
             "examples": [
@@ -577,6 +618,7 @@
           "class",
           "level",
           "state",
+          "kind",
           "rule",
           "label",
           "title",
@@ -2715,6 +2757,61 @@
           "items"
         ],
         "title": "EventTypeList",
+        "type": "object"
+      },
+      "Expectation": {
+        "additionalProperties": false,
+        "description": "What a forecast says about a threshold.",
+        "properties": {
+          "from": {
+            "description": "From when the probability is high enough.",
+            "format": "date-time",
+            "title": "From",
+            "type": "string"
+          },
+          "group": {
+            "examples": [
+              "rivers"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "issued": {
+            "description": "When the forecast was issued.",
+            "format": "date-time",
+            "title": "Issued",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "peak": {
+            "description": "The highest value of the median forecast.",
+            "title": "Peak",
+            "type": "number"
+          },
+          "peak_ts": {
+            "format": "date-time",
+            "title": "Peak Ts",
+            "type": "string"
+          },
+          "probability": {
+            "description": "Of being above the threshold, at the most probable time.",
+            "title": "Probability",
+            "type": "number"
+          }
+        },
+        "required": [
+          "from",
+          "peak",
+          "peak_ts",
+          "probability",
+          "issued",
+          "model",
+          "group"
+        ],
+        "title": "Expectation",
         "type": "object"
       },
       "ExposedBuilding": {
@@ -8965,7 +9062,7 @@
   "paths": {
     "/api/v1/alerts": {
       "get": {
-        "description": "Alerts in the order they opened, the newest first. `opened_at` and `closed_at` are times of\nthe data, not of the machine that noticed. What the caller may not see is left out.",
+        "description": "Alerts in the order they opened, the newest first. `opened_at` and `closed_at` are times of\nthe data, not of the machine that noticed. What the caller may not see is left out. Warnings from\nforecasts are not here but at `/forecasts/warnings`: they have not happened.",
         "operationId": "alerts_api_v1_alerts_get",
         "parameters": [
           {
@@ -13622,6 +13719,82 @@
         "summary": "What is forecast, how fresh and how good",
         "tags": [
           "forecasts"
+        ]
+      }
+    },
+    "/api/v1/forecasts/warnings": {
+      "get": {
+        "description": "The open warnings from forecasts, the soonest first: at most one per series, about the highest\nthreshold that its newest forecast passes with a probability of at least a half. `expected` says\nwhen, how high and how probable. One ends when a later forecast no longer says so, or when the\nthreshold is passed in the measurements (then it is among the alerts).",
+        "operationId": "expected_api_v1_forecasts_warnings_get",
+        "parameters": [
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Thresholds that the forecasts expect to be passed",
+        "tags": [
+          "alerts"
         ]
       }
     },

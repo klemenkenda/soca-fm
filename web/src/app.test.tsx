@@ -36,6 +36,7 @@ const SUMMARY = {
   cells: [{ type: 'intervention_fire', lon: 14.5, lat: 46.05, n: 3 }],
 };
 const OVERVIEW = {
+  'GET /api/v1/forecasts/warnings': { body: { items: [], next: null, attribution: [] } },
   'GET /api/v1/map/base': { body: { country: null, municipalities: [], rivers: [] } },
   'GET /api/v1/quantities': { body: { items: [{ code: 'air_temperature', name: 'Air temperature', unit: 'Cel' }] } },
   'GET /api/v1/latest': {

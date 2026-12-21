@@ -78,6 +78,7 @@ Keep the list in `src/soca_fm/forecast/targets.yaml` (quantity, selector, step, 
 ## E. Forecast-based warnings
 
 17. Rule kind `forecast_exceedance` (plan 11): fires when, in the newest run of the chosen model, P(value > threshold at some step within `lead_max`) ≥ `p`. Probability from the quantiles (interpolate the quantile function at the threshold). Parameters per rule: model preference order, `p`, `lead_max`, minimum skill.
+    *Done 2026-12-21 (D-093): one rule for rivers and air, p = 0.5, not yet tested against history.*
 18. Level is at most `warning`; the alert text says it is a forecast, gives the probability, the expected time and the model. It closes when a later run drops below `p × 0.7` or when the observed alert takes over (link the two in `evidence`).
 19. Choose `p` from the back-test table to meet a stated false-alarm ratio (decide the target with the owner; start with at most one false alarm in three). Record the choice and the evidence in `docs/DECISIONS.md`.
 

@@ -700,7 +700,8 @@
     "above": "{{value}}, more than {{limit}} is not possible",
     "below": "{{value}}, less than {{limit}} is not possible",
     "spike": "a jump of {{value}} and back",
-    "neighbour": "{{value}}, the stations near it {{median}}"
+    "neighbour": "{{value}}, the stations near it {{median}}",
+    "expected": "above {{threshold}} from {{from}}, probability {{probability}}%, up to {{peak}}"
   },
   "alertKey": {
     "title": "What the icons mean",
@@ -1000,6 +1001,15 @@
     "curve": "Week back, week ahead",
     "curveOf": "{{place}}, {{quantity}}: a week measured and the forecast"
   },
+  "expected": {
+    "title": "Expected warnings",
+    "short": "Expected",
+    "none": "The forecasts expect no threshold to be passed.",
+    "count_one": "{{count}} warning expected",
+    "count_other": "{{count}} warnings expected",
+    "more_one": "and {{count}} more",
+    "more_other": "and {{count}} more"
+  },
   "exposure": {
     "hazard": "Hazard",
     "hazards": {
@@ -1130,6 +1140,12 @@
     "licence": "Licence",
     "none": "not stated",
     "terms": "terms"
+  },
+  "incidents": {
+    "title": "Incidents of the last 24 hours",
+    "none": "No incidents in the last 24 hours.",
+    "loggedOut": "Interventions and road events are shown after login.",
+    "all": "Show all {{n}}"
   },
   "live": {
     "title": "Situation in detail",

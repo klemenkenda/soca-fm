@@ -15,9 +15,8 @@ import { useNow } from '../../hooks';
 import { glyphOf } from '../alerts/kinds';
 import { START } from '../exposure/choice';
 import { inBox } from '../overview/geo';
-import { centreOf, FELT, KIND_OF, within, type Kind, type Risk } from './marks';
+import { centreOf, kindOf, SHOWN_TYPES, within, type Kind, type Risk } from './marks';
 
-const TYPES = Object.keys(KIND_OF);
 const HOUR = 3_600_000;
 /** What began, or was first told, less than this ago is new. */
 const NEW = HOUR;
@@ -68,7 +67,7 @@ export function useLive(lang: string) {
   // by the quarter of an hour: the question stays the same for a while, and so does its answer in the cache
   const since = new Date(Math.floor((now - 24 * HOUR) / (HOUR / 4)) * (HOUR / 4)).toISOString();
   const minute = Math.floor(now / 60_000) * 60_000; // what is new is judged by the minute
-  const eventQuery = useBoardEvents(TYPES, since);
+  const eventQuery = useBoardEvents(SHOWN_TYPES, since);
   const flood = useExposure('flood', START.flood, 'municipality');
   const landslide = useExposure('landslide', START.landslide, 'municipality');
   const wildfire = useExposure('wildfire', START.wildfire, 'municipality');
@@ -102,8 +101,8 @@ export function useLive(lang: string) {
   const events = useMemo(
     () =>
       (eventQuery.data?.items ?? []).flatMap((event): LiveEvent[] => {
-        const kind = KIND_OF[event.type];
-        if (!kind || (kind === 'quake' && (event.magnitude ?? 0) < FELT)) return [];
+        const kind = kindOf(event);
+        if (!kind) return [];
         // an incident known by its municipality only stands in the middle of it
         const at =
           event.lon != null && event.lat != null

@@ -8,6 +8,7 @@ import { Link, useSearchParams } from 'react-router';
 import type { Schemas } from '../api/client';
 import {
   useAlerts,
+  useExpected,
   useEntity,
   useEventDensities,
   useMe,
@@ -301,28 +302,31 @@ export function MapPage() {
         }),
     [sites.data, passes, visibleGroup, familyOfSource, t, lang, now, selected],
   );
+  const [showExpected, setShowExpected] = useState(true);
+  const expected = useExpected(lang);
   const alertItems = useMemo(() => alerts.data?.items ?? [], [alerts.data]);
+  const coming = useMemo(() => expected.data?.items ?? [], [expected.data]);
   const marks: AlertMark[] = useMemo(
     () =>
-      showAlerts
-        ? alertItems
-            .filter((a) => a.lat != null && a.lon != null)
-            .map((a) => ({
-              id: a.alert_id,
-              place: a.entity_id ?? null,
-              lat: a.lat!,
-              lon: a.lon!,
-              level: a.level,
-              shape: shapeOf(a),
-              glyph: glyphOf(a),
-              tip: [
-                `${t(`chart.level.${a.level}`)}: ${a.title}`,
-                detailOf(a, t, lang, now),
-                t('alerts.since', { age: formatAge((now - Date.parse(a.opened_at)) / 1000, lang) }),
-              ].filter(Boolean),
-            }))
-        : [],
-    [showAlerts, alertItems, t, lang, now],
+      // what is expected lies under what is measured at the same place
+      [...(showExpected ? coming : []), ...(showAlerts ? alertItems : [])]
+        .filter((a) => a.lat != null && a.lon != null)
+        .map((a) => ({
+          id: a.alert_id,
+          place: a.entity_id ?? null,
+          lat: a.lat!,
+          lon: a.lon!,
+          level: a.level,
+          shape: shapeOf(a),
+          glyph: glyphOf(a),
+          expected: !!a.expected,
+          tip: [
+            `${a.expected ? t('expected.short') : t(`chart.level.${a.level}`)}: ${a.title}`,
+            detailOf(a, t, lang, now),
+            a.expected ? '' : t('alerts.since', { age: formatAge((now - Date.parse(a.opened_at)) / 1000, lang) }),
+          ].filter(Boolean),
+        })),
+    [showAlerts, showExpected, alertItems, coming, t, lang, now],
   );
   const placesShown = useMemo(
     () =>
@@ -510,6 +514,11 @@ export function MapPage() {
             <input type="checkbox" checked={showAlerts} onChange={(e) => setShowAlerts(e.target.checked)} />
             <span className={css.srcName}>{t('alerts.onMap')}</span>
             <span className={css.n}>{formatNumber(alertItems.length, lang)}</span>
+          </label>
+          <label className={css.check}>
+            <input type="checkbox" checked={showExpected} onChange={(e) => setShowExpected(e.target.checked)} />
+            <span className={css.srcName}>{t('expected.title')}</span>
+            <span className={css.n}>{formatNumber(coming.length, lang)}</span>
           </label>
           {operator && (
             <label className={css.check}>

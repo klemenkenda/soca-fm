@@ -14,7 +14,8 @@ export interface paths {
         /**
          * Alerts, the newest first
          * @description Alerts in the order they opened, the newest first. `opened_at` and `closed_at` are times of
-         *     the data, not of the machine that noticed. What the caller may not see is left out.
+         *     the data, not of the machine that noticed. What the caller may not see is left out. Warnings from
+         *     forecasts are not here but at `/forecasts/warnings`: they have not happened.
          */
         get: operations["alerts_api_v1_alerts_get"];
         put?: never;
@@ -828,6 +829,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/forecasts/warnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Thresholds that the forecasts expect to be passed
+         * @description The open warnings from forecasts, the soonest first: at most one per series, about the highest
+         *     threshold that its newest forecast passes with a probability of at least a half. `expected` says
+         *     when, how high and how probable. One ends when a later forecast no longer says so, or when the
+         *     threshold is passed in the measurements (then it is among the alerts).
+         */
+        get: operations["expected_api_v1_forecasts_warnings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/forecasts/{group}/curves": {
         parameters: {
             query?: never;
@@ -1402,6 +1426,15 @@ export interface components {
             evidence: {
                 [key: string]: unknown;
             };
+            /** @description Only of a warning from a forecast. */
+            expected?: components["schemas"]["Expectation"] | null;
+            /**
+             * Kind
+             * @description The kind of rule.
+             * @example threshold
+             * @example forecast_exceedance
+             */
+            kind: string;
             /**
              * Label
              * @description What the rule is, in the caller's language.
@@ -1499,6 +1532,15 @@ export interface components {
             evidence: {
                 [key: string]: unknown;
             };
+            /** @description Only of a warning from a forecast. */
+            expected?: components["schemas"]["Expectation"] | null;
+            /**
+             * Kind
+             * @description The kind of rule.
+             * @example threshold
+             * @example forecast_exceedance
+             */
+            kind: string;
             /**
              * Label
              * @description What the rule is, in the caller's language.
@@ -2448,6 +2490,46 @@ export interface components {
         EventTypeList: {
             /** Items */
             items: components["schemas"]["EventType"][];
+        };
+        /**
+         * Expectation
+         * @description What a forecast says about a threshold.
+         */
+        Expectation: {
+            /**
+             * From
+             * Format: date-time
+             * @description From when the probability is high enough.
+             */
+            from: string;
+            /**
+             * Group
+             * @example rivers
+             */
+            group: string;
+            /**
+             * Issued
+             * Format: date-time
+             * @description When the forecast was issued.
+             */
+            issued: string;
+            /** Model */
+            model: string;
+            /**
+             * Peak
+             * @description The highest value of the median forecast.
+             */
+            peak: number;
+            /**
+             * Peak Ts
+             * Format: date-time
+             */
+            peak_ts: string;
+            /**
+             * Probability
+             * @description Of being above the threshold, at the most probable time.
+             */
+            probability: number;
         };
         /** ExposedBuilding */
         ExposedBuilding: {
@@ -7588,6 +7670,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ForecastGroups"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    expected_api_v1_forecasts_warnings_get: {
+        parameters: {
+            query?: {
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertPage"];
                 };
             };
             /** @description An argument cannot be used. */
