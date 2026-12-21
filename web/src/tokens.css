@@ -110,3 +110,13 @@ a:hover { color: var(--accent-strong); text-decoration: underline; text-underlin
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* print and PDF (plan 15 step 25): the content of the page on white, without the menu and the controls */
+@media print {
+  :root { color-scheme: light; --bg: #ffffff; --panel: #ffffff; --panel-2: #ffffff; }
+  body { background: #fff !important; }
+  button, input, select, textarea, [role='group'] { display: none !important; }
+  main { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+  section, figure, li, tr { break-inside: avoid; }
+  a { color: inherit !important; text-decoration: none !important; }
+}

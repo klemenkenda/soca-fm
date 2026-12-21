@@ -1104,7 +1104,19 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 
 **Consequences.** Deployment needs `registry sync --source nap --force` (the new range of the wind sensor height), `rules sync` (the new rules and the source `soca_rules`) and `jobs restart rules`. The 247 open alerts on the wind sensor height and the 4 on gas end by themselves at the next pass. The fuel prices of 0.001 and the counts of charging points remain for the registry (plan 05).
 
-## D-070: Vector tiles from the API, one layer per request, built by queries rather than SQL functions (2026-12-21)
+## D-070: Wall mode, print and a list of the map's places (2026-12-21)
+
+**Context.** Plan 15 steps 22 (wall mode), 24 (a list alternative for map content) and 25 (print). There are no dashboards yet (plan 16), so the wall cycles pages.
+
+**Decision.**
+
+- **Wall mode.** `?kiosk=1` on any page shows it without the menu, at 1.3 times the size. It goes through the overview, the alerts and the map in turn every 60 s (`cycle=overview,alerts,map`, `every=` in seconds, at least 15; `cycle=none` stays). It polls also while the tab is hidden, asks the browser to keep the screen on, refetches when the connection returns, and shows a red line when the connection is lost or `/ready` says the loader is more than 30 minutes behind.
+- **Print.** `@media print` drops the menu, the buttons and the map's panels, and keeps sections, figures and rows whole on a page. Each page prints its content; dashboards will use it.
+- **The map as a list.** The layers panel lists the places shown (by name, at most 300, the search narrows), each a button that opens the place: everything on the map is reachable without panning.
+
+**Consequences.** When dashboards exist, the wall cycles them instead of pages.
+
+## D-071: Vector tiles from the API, one layer per request, built by queries rather than SQL functions (2026-12-21)
 
 **Context.** Plan 12 step 7 asks for vector tiles of every network and point layer, simplified per zoom, minor roads dropped under zoom 10, served by the API of plan 08; and for events a layer filtered by the caller's access like `GET /events`. Acceptance check 7: tiles of zoom 7 over the whole country under 500 kB each. The plan named SQL functions `tiles_entities(z, x, y, types)`.
 

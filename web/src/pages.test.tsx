@@ -416,6 +416,9 @@ test('the map shows measured places first, filters them, and opens a place besid
   await userEvent.type(screen.getByRole('searchbox', { name: 'Search places' }), 'zzz');
   expect(screen.getByText('0 places on the map')).toBeInTheDocument();
   await userEvent.clear(screen.getByRole('searchbox', { name: 'Search places' }));
+  // the places on the map are also a list, for the keyboard
+  await userEvent.click(screen.getByText('The places shown, as a list'));
+  expect(screen.getAllByRole('button', { name: /Litija/ }).length).toBeGreaterThan(0);
   // open warnings are listed beside the map, with their level in words
   await userEvent.click(screen.getByRole('checkbox', { name: /Live only/ }));
   const warning = await screen.findByRole('button', { name: /Litija: Discharge above the third high-water level/ });
@@ -497,4 +500,29 @@ test('alerts of one series are one incident, led by the highest', async () => {
     [3, []],
     [4, []],
   ]);
+});
+
+test('a wall shows the page alone, larger, says when the data are stale, and goes on to the next page', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    stubApi({
+      ...BASE,
+      'GET /api/v1/alerts': { body: { items: [ALERT], next: null, attribution: [] } },
+      'GET /api/v1/ready': { body: { status: 'ok', database: true, last_loaded: '2026-12-21T01:00:00Z', loader_lag_s: 7200, supervisor_age_s: 5 } },
+      'GET /api/v1/map/sites': { body: { sites: [], unplaced: [] } },
+      'GET /api/v1/map/base': { body: { country: null, municipalities: [], rivers: [], bands: [] } },
+      'GET /api/v1/sources': { body: { items: [] } },
+      'GET /api/v1/events/types': { body: { items: [] } },
+      'GET /api/v1/events/summary': { body: { cells: [], cell_deg: 0.05, days: 1 } },
+    });
+    const { router } = await renderApp('/alerts?kiosk=1&cycle=alerts,map&every=15');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Alerts' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('The data are stale: the newest was loaded 2 hours ago.');
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(router.state.location.pathname).toBe('/map');
+    expect(router.state.location.search).toBe('?kiosk=1&cycle=alerts%2Cmap&every=15');
+  } finally {
+    vi.useRealTimers();
+  }
 });

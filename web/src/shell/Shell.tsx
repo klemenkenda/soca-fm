@@ -11,6 +11,7 @@ import { LANGUAGE_NAMES, LANGUAGES } from '../i18n';
 import type { Page } from '../pages';
 import { Icon } from './icons';
 import css from './Shell.module.css';
+import { isWall, Wall } from './Wall';
 
 function Mark() {
   return (
@@ -163,6 +164,13 @@ export function Shell({ pages }: { pages: Page[] }) {
   const here = location.pathname + location.search;
   const person = me.data && !me.data.anonymous ? me.data : undefined;
   const visible = pages.filter((page) => page.label && hasRole(me.data, page.least));
+
+  if (isWall(location.search))
+    return (
+      <Wall>
+        <Outlet />
+      </Wall>
+    );
 
   return (
     <div className={css.shell}>
