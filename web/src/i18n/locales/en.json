@@ -582,7 +582,6 @@
     "data": "Also alerts on the data",
     "none": "No open warnings.",
     "since": "opened {{age}}",
-    "value": "{{value}} {{unit}}, threshold {{threshold}}",
     "count_one": "{{n}} open",
     "count_other": "{{n}} open",
     "countAlarms_one": "{{n}} open, {{alarms}} alarms",
@@ -616,7 +615,6 @@
     "none": "No alerts with these choices.",
     "count_one": "{{n}} alert",
     "count_other": "{{n}} alerts",
-    "threshold": "threshold {{value}}",
     "status": {
       "open": "open",
       "acknowledged": "acknowledged",
@@ -634,10 +632,45 @@
     "refused": "Acknowledging needs an operator's session with the second factor.",
     "alsoOpen_one": "{{count}} more of the same",
     "alsoOpen_other": "{{count}} more of the same",
-    "sameIncident": "Alerts of the same series"
+    "sameIncident": "Alerts of the same series",
+    "lastMeasurement": "Last measurement"
   },
   "wall": {
     "offline": "No connection to the twin: what you see may be old. Trying again …",
     "stale": "The data are stale: the newest was loaded {{age}}."
+  },
+  "alertKind": {
+    "water": "high water",
+    "air": "air pollution",
+    "radiation": "radiation",
+    "temperature": "temperature",
+    "other": "other hazard",
+    "silent": "no measurements",
+    "gap": "many values missing",
+    "flatline": "the value does not change",
+    "range": "value outside the valid range",
+    "spike": "a sudden jump and back",
+    "neighbour": "far from the stations near it",
+    "system": "collection of the data"
+  },
+  "alertDetail": {
+    "threshold": "{{value}}, threshold {{threshold}}",
+    "silent": "no measurement for {{duration}}",
+    "gap": "{{share}}% of the values of the last day missing",
+    "flatline": "the value stays at {{value}}",
+    "above": "{{value}}, more than {{limit}} is not possible",
+    "below": "{{value}}, less than {{limit}} is not possible",
+    "spike": "a jump of {{value}} and back",
+    "neighbour": "{{value}}, the stations near it {{median}}"
+  },
+  "alertKey": {
+    "title": "What the icons mean",
+    "level": "Severity",
+    "shape": "What it regards",
+    "hazard": "a hazard in nature",
+    "sensor": "one sensor",
+    "source": "a whole source or the system",
+    "hazards": "Hazard",
+    "faults": "Trouble with a sensor"
   }
 }

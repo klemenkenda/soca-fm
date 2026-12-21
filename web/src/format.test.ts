@@ -1,4 +1,4 @@
-import { axisLabel, formatAge, formatCompact, formatDay, formatNumber, formatTime } from './format';
+import { axisLabel, formatAge, formatCompact, formatDay, formatNumber, formatTime, formatDuration } from './format';
 
 test('numbers follow the language', () => {
   expect(formatNumber(12345.6, 'sl')).toBe('12.345,6');
@@ -132,4 +132,10 @@ test('snow and rain keep their few large values: most stations have none, and th
   expect(amount(-5)).toBe(false); // outside the valid range all the same
   // what went wrong: judged like a temperature, everything above 0.8 cm was a broken sensor
   expect(snow.filter(plausible(snow, 0, 1000))).toHaveLength(59);
+});
+
+test('what is no number is a dash, and a duration is in the units people use', () => {
+  expect(formatNumber(NaN, 'sl')).toBe('–');
+  expect(formatDuration(5 * 3600, 'sl')).toBe('5 ur');
+  expect(formatDuration(3 * 86400, 'en')).toBe('3 days');
 });

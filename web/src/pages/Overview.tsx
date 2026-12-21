@@ -17,6 +17,8 @@ import {
   type EventItem,
   type LatestItem,
 } from '../api/queries';
+import { AlertIcon } from '../components/alerts/AlertIcon';
+import { detailOf, glyphOf, shapeOf } from '../components/alerts/kinds';
 import { Attribution } from '../components/Attribution';
 import { Activity } from '../components/overview/Activity';
 import {
@@ -30,6 +32,7 @@ import {
   sequential,
   type Classes,
 } from '../components/overview/geo';
+import { useNow } from '../hooks';
 import css from '../components/overview/overview.module.css';
 import { BAR_MAX, SloveniaMap, type Cell, type Station } from '../components/overview/SloveniaMap';
 import { formatAge, formatNumber, formatTime, formatUnit } from '../format';
@@ -418,6 +421,7 @@ function AlertsCard() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const alerts = useAlerts(['hazard'], lang);
+  const now = useNow();
   const items = alerts.data?.items ?? [];
   const alarms = items.filter((a) => a.level === 'alarm').length;
   return (
@@ -447,17 +451,11 @@ function AlertsCard() {
           <ul className={css.alerts}>
             {items.slice(0, 6).map((a) => (
               <li key={a.alert_id}>
-                <span className={css.tri} data-level={a.level} aria-hidden="true" />
+                <AlertIcon shape={shapeOf(a)} glyph={glyphOf(a)} level={a.level} />
                 <span className={css.alertText}>
                   {a.entity_id != null ? <Link to={`/map?place=${a.entity_id}`}>{a.title}</Link> : a.title}
                   <small>
-                    {t(`chart.level.${a.level}`)}
-                    {a.last_value != null &&
-                      `, ${t('alerts.value', {
-                        value: formatNumber(a.last_value, lang, 3),
-                        threshold: formatNumber(a.threshold ?? NaN, lang, 3),
-                        unit: formatUnit(a.unit),
-                      })}`}
+                    {t(`chart.level.${a.level}`)}, {detailOf(a, t, lang, now)}
                   </small>
                 </span>
               </li>

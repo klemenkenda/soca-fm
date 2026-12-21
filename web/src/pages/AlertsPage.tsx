@@ -7,9 +7,13 @@ import { Link, useSearchParams } from 'react-router';
 import { ApiError } from '../api/client';
 import { useAcknowledge, useAlertList, useMe, useQuantities, type Alert, type AlertFilter } from '../api/queries';
 import { hasRole } from '../auth';
+import { AlertIcon } from '../components/alerts/AlertIcon';
+import { AlertKey } from '../components/alerts/AlertKey';
+import { detailOf, glyphOf, lastMeasurement, shapeOf } from '../components/alerts/kinds';
 import { Attribution } from '../components/Attribution';
 import { Failed, Loading } from '../components/states';
 import { formatInstant, formatNumber, formatUnit, plainCode } from '../format';
+import { useNow } from '../hooks';
 import css from './AlertsPage.module.css';
 import page from './page.module.css';
 
@@ -58,6 +62,8 @@ export function AlertsPage() {
     lang,
   );
   const [opened, setOpened] = useState<number | null>(null);
+  // the silence of a sensor grows while the page is open
+  const now = useNow();
 
   const set = (key: string, value: string | null) =>
     setParams(
@@ -146,6 +152,7 @@ export function AlertsPage() {
           <p className={css.count}>
             {t('alertsPage.count', { count: items.length, n: formatNumber(items.length, lang) })}
           </p>
+          <AlertKey all={operator} />
           <ul className={css.list}>
             {groups.map(({ lead: a, others }) => (
               <AlertRow
@@ -156,6 +163,7 @@ export function AlertsPage() {
                 onToggle={() => setOpened((o) => (o === a.alert_id ? null : a.alert_id))}
                 operator={operator}
                 quantity={a.quantity ? nameOf(a.quantity) : null}
+                now={now}
               />
             ))}
           </ul>
@@ -183,6 +191,7 @@ function AlertRow({
   onToggle,
   operator,
   quantity,
+  now,
 }: {
   alert: Alert;
   others: Alert[];
@@ -190,23 +199,23 @@ function AlertRow({
   onToggle: () => void;
   operator: boolean;
   quantity: string | null;
+  now: number;
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const unit = formatUnit(a.unit);
   const value = (v: number | null | undefined) =>
     v == null ? '' : `${formatNumber(v, lang, 3)}${unit ? ` ${unit}` : ''}`;
+  const last = lastMeasurement(a);
   const status = a.state === 'closed' ? 'closed' : a.acknowledged_at ? 'acknowledged' : 'open';
   return (
     <li className={css.item} data-state={status}>
       <button type="button" className={css.head} aria-expanded={open} onClick={onToggle}>
-        <span className={css.tri} data-level={a.level} aria-hidden="true" />
+        <AlertIcon shape={shapeOf(a)} glyph={glyphOf(a)} level={a.level} size={30} />
         <span className={css.what}>
           <b>{a.title}</b>
           <small>
-            {t(`chart.level.${a.level}`)}, {t(`alertsPage.classes.${a.class}`)}
-            {a.last_value != null && `, ${value(a.last_value)}`}
-            {a.threshold != null && ` (${t('alertsPage.threshold', { value: value(a.threshold) })})`}
+            {t(`chart.level.${a.level}`)}, {detailOf(a, t, lang, now)}
             {others.length > 0 && `; ${t('alertsPage.alsoOpen', { count: others.length })}`}
           </small>
         </span>
@@ -219,12 +228,12 @@ function AlertRow({
       </button>
       {open && (
         <div className={css.body}>
-          {a.text && <p>{a.text}</p>}
+          {a.text && !last && <p>{a.text}</p>}
           {others.length > 0 && (
             <ul className={css.others} aria-label={t('alertsPage.sameIncident')}>
               {others.map((o) => (
                 <li key={o.alert_id}>
-                  <span className={css.tri} data-level={o.level} aria-hidden="true" />
+                  <AlertIcon shape={shapeOf(o)} glyph={glyphOf(o)} level={o.level} size={20} />
                   {o.title}, {t(`chart.level.${o.level}`)}, {formatInstant(o.opened_at, lang)}
                   {operator && o.state === 'open' && !o.acknowledged_at && <Acknowledge id={o.alert_id} compact />}
                 </li>
@@ -246,7 +255,14 @@ function AlertRow({
                 <dd>{formatInstant(a.acknowledged_at, lang)}</dd>
               </>
             )}
-            {a.peak_value != null && (
+            {last && (
+              <>
+                <dt>{t('alertsPage.lastMeasurement')}</dt>
+                <dd>{formatInstant(last, lang)}</dd>
+              </>
+            )}
+            {/* only a threshold's peak is a measurement: the other rules count hours, shares or repeats */}
+            {a.class === 'hazard' && a.peak_value != null && (
               <>
                 <dt>{t('alertsPage.peak')}</dt>
                 <dd>

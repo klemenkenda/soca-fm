@@ -6,7 +6,9 @@ export function locale(lang: string): string {
   return LOCALES[lang] ?? 'en-GB';
 }
 
+/** A number as people read it; a dash for what is no number: "NaN" is never shown. */
 export function formatNumber(value: number, lang: string, maxDigits = 2): string {
+  if (!Number.isFinite(value)) return '–';
   return new Intl.NumberFormat(locale(lang), { maximumFractionDigits: maxDigits }).format(value);
 }
 
@@ -40,6 +42,19 @@ export function formatAge(seconds: number, lang: string): string {
   if (size < 90 * 60) return format.format(-Math.round(seconds / 60), 'minute');
   if (size < 36 * 3600) return format.format(-Math.round(seconds / 3600), 'hour');
   return format.format(-Math.round(seconds / 86400), 'day');
+}
+
+/** "5 hours", "5 ur": how long something lasted. */
+export function formatDuration(seconds: number, lang: string): string {
+  const size = Math.max(0, seconds);
+  const [n, unit] =
+    size < 90 * 60 ? [size / 60, 'minute'] : size < 36 * 3600 ? [size / 3600, 'hour'] : [size / 86400, 'day'];
+  return new Intl.NumberFormat(locale(lang), {
+    style: 'unit',
+    unit,
+    unitDisplay: 'long',
+    maximumFractionDigits: 0,
+  }).format(n);
 }
 
 /** Units as the registry writes them (UCUM in plain letters), as people write them. */

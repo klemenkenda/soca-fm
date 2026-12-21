@@ -1173,3 +1173,13 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 - **People in an area** (`population.residents`): a cell partly inside counts by the part of its area. Good for municipalities; for an area narrower than a cell, such as a flood zone, a rough estimate that must be called one.
 
 **Consequences.** 20,980 cells, 13,379 with residents, 2,108,912 people: 65 fewer than SURS's 2,108,977 for the same day. Ljubljana comes out at 294,110 (SURS: 294,464). The figures are of 1 January 2021 and place people at their registered residence, not where they are by day.
+
+## D-076: Icons of alerts by what they regard, type and severity; each rule says its own numbers (2026-12-21)
+
+**Context.** Every alert was the same triangle, and an alert on a sensor without data read "threshold NaN" on the map (owner, 2026-12-21). `last_value` means something else for each rule: a measurement for a threshold, but hours, a share or a count of repeats for the rules on the data.
+
+**Decision.**
+
+- One icon for lists, map and overview (`web/src/components/alerts`). The shape is what the alert regards: a triangle for a hazard, a circle for one sensor, a square for a source or the system. The symbol is its type: water, air, radiation, temperature; no signal, missing values, a flat line, out of range, a spike, far from its neighbours; collection. A warning is outlined in amber, an alarm filled in red. The alerts page explains them.
+- One line of text per rule, in the same place: a threshold alert says value and threshold; a silent sensor how long no measurement has come and when the last one was; the others the share missing, the value that stays, the limit passed, the jump, the median of the neighbours. The peak is shown for hazards only.
+- `formatNumber` writes a dash for what is no number, so that "NaN" cannot appear anywhere.

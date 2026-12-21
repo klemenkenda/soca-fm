@@ -614,7 +614,6 @@
     "data": "Tudi opozorila o podatkih",
     "none": "Ni odprtih opozoril.",
     "since": "odprto {{age}}",
-    "value": "{{value}} {{unit}}, prag {{threshold}}",
     "count_one": "{{n}} odprto",
     "count_two": "{{n}} odprti",
     "count_few": "{{n}} odprta",
@@ -654,7 +653,6 @@
     "count_two": "{{n}} opozorili",
     "count_few": "{{n}} opozorila",
     "count_other": "{{n}} opozoril",
-    "threshold": "prag {{value}}",
     "status": {
       "open": "odprto",
       "acknowledged": "potrjeno",
@@ -674,10 +672,45 @@
     "alsoOpen_two": "še {{count}} istega",
     "alsoOpen_few": "še {{count}} istega",
     "alsoOpen_other": "še {{count}} istega",
-    "sameIncident": "Opozorila istega niza"
+    "sameIncident": "Opozorila istega niza",
+    "lastMeasurement": "Zadnja meritev"
   },
   "wall": {
     "offline": "Ni povezave z dvojčkom: prikazano je lahko staro. Poskušam znova …",
     "stale": "Podatki so zastareli: najnovejši so bili naloženi {{age}}."
+  },
+  "alertKind": {
+    "water": "visoka voda",
+    "air": "onesnažen zrak",
+    "radiation": "sevanje",
+    "temperature": "temperatura",
+    "other": "druga nevarnost",
+    "silent": "ni meritev",
+    "gap": "manjka veliko vrednosti",
+    "flatline": "vrednost se ne spreminja",
+    "range": "vrednost zunaj veljavnega območja",
+    "spike": "nenaden skok in vrnitev",
+    "neighbour": "daleč od bližnjih postaj",
+    "system": "zbiranje podatkov"
+  },
+  "alertDetail": {
+    "threshold": "{{value}}, prag {{threshold}}",
+    "silent": "brez meritev: {{duration}}",
+    "gap": "manjka {{share}} % vrednosti zadnjega dne",
+    "flatline": "vrednost ostaja {{value}}",
+    "above": "{{value}}, več kot {{limit}} ni mogoče",
+    "below": "{{value}}, manj kot {{limit}} ni mogoče",
+    "spike": "skok za {{value}} in vrnitev",
+    "neighbour": "{{value}}, bližnje postaje {{median}}"
+  },
+  "alertKey": {
+    "title": "Kaj pomenijo ikone",
+    "level": "Resnost",
+    "shape": "Na kaj se nanaša",
+    "hazard": "nevarnost v naravi",
+    "sensor": "en merilnik",
+    "source": "cel vir ali sistem",
+    "hazards": "Nevarnost",
+    "faults": "Težava z merilnikom"
   }
 }
