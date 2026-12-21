@@ -50,30 +50,44 @@
         "h": 5
       },
       {
-        "id": "nuclear",
+        "id": "offtake",
         "x": 0,
         "y": 7,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "production",
+        "x": 6,
+        "y": 7,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "nuclear",
+        "x": 0,
+        "y": 12,
         "w": 4,
         "h": 5
       },
       {
         "id": "hydro",
         "x": 4,
-        "y": 7,
+        "y": 12,
         "w": 4,
         "h": 5
       },
       {
         "id": "coal",
         "x": 8,
-        "y": 7,
+        "y": 12,
         "w": 4,
         "h": 5
       },
       {
         "id": "note",
         "x": 0,
-        "y": 12,
+        "y": 17,
         "w": 12,
         "h": 2
       }
@@ -118,6 +132,18 @@
         "title_en": "Day-ahead price",
         "title_sl": "Cena za dan vnaprej"
       },
+      "offtake": {
+        "type": "timeseries",
+        "series_key": "eles:si:offtake_actual",
+        "title_en": "Offtake from the grid, with our forecast (ELES)",
+        "title_sl": "Odjem iz omrežja z našo napovedjo (ELES)"
+      },
+      "production": {
+        "type": "timeseries",
+        "series_key": "eles:si:production_actual",
+        "title_en": "Production, with our forecast (ELES)",
+        "title_sl": "Proizvodnja z našo napovedjo (ELES)"
+      },
       "nuclear": {
         "type": "timeseries",
         "series_key": "ec:si:public_power:nuclear",
@@ -138,8 +164,8 @@
       },
       "note": {
         "type": "text",
-        "md_en": "**How to read this.** The data come from Energy-Charts and are up to a day old. The price is the market's for the next day, not what a household pays.",
-        "md_sl": "**Kako brati.** Podatki so s strani Energy-Charts in stari do enega dneva. Cena je tržna za naslednji dan, ne cena za gospodinjstva."
+        "md_en": "**How to read this.** The dashed part of a curve is our own forecast for a week, not an official one. ELES's data are shown only to those who may see them; the others come from Energy-Charts and are up to a day old. The price is the market's for the next day, not what a household pays.",
+        "md_sl": "**Kako brati.** Črtkani del krivulje je naša napoved za en teden, ne uradna. Podatke ELES vidijo le tisti, ki imajo dostop; drugi so s strani Energy-Charts in stari do enega dneva. Cena je tržna za naslednji dan, ne cena za gospodinjstva."
       }
     }
   }

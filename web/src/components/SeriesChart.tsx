@@ -94,8 +94,18 @@ export function SeriesChart({ series, label }: { series: Series; label: string }
 
 export const hasNoValue = (answer: SeriesData) => answer.value.every((v) => v == null);
 
+/** The highest middle value of a forecast after the last measured one. */
+function highestAhead(forecast: { ts: string[]; value: (number | null)[] } | undefined, last: string | null | undefined) {
+  let top: { v: number; ts: string } | undefined;
+  forecast?.value.forEach((v, i) => {
+    const ts = forecast.ts[i]!;
+    if (v != null && (!last || Date.parse(ts) > Date.parse(last)) && (!top || v > top.v)) top = { v, ts };
+  });
+  return top;
+}
+
 /** The curve with its lines and its forecast, what it says in words, and the file. */
-export function Curve({ series, label, stored, start, end, rules, run }: {
+export function Curve({ series, label, stored, start, end, rules, run, weatherKm, inDashboard }: {
   series: Series;
   label: string;
   stored: SeriesData;
@@ -103,6 +113,10 @@ export function Curve({ series, label, stored, start, end, rules, run }: {
   end: string;
   rules: SeriesRule[];
   run?: ForecastRun | null;
+  /** The forecast is ECMWF's, for a grid point this far away. */
+  weatherKm?: number | null;
+  /** Without the file to download: that is on the page of the series. */
+  inDashboard?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
@@ -148,14 +162,17 @@ export function Curve({ series, label, stored, start, end, rules, run }: {
   const highs = (answer.max ?? answer.value).filter((v): v is number => v != null);
   const last = present.at(-1);
   const number = (v: number) => `${formatNumber(v, lang, 3)}${unit ? ` ${unit}` : ''}`;
+  const peak = inDashboard ? highestAhead(forecast, last_ts) : undefined;
   const csv = `${API}/series/${series.series_id}/data?${new URLSearchParams({ format: 'csv', start, end, resolution: answer.resolution })}`;
   const download = (
     <>
-      <p className={css.download}>
-        <Download href={csv} sources={[series.source]}>
-          {t('chart.csv', { count: answer.ts.length })}
-        </Download>
-      </p>
+      {!inDashboard && (
+        <p className={css.download}>
+          <Download href={csv} sources={[series.source]}>
+            {t('chart.csv', { count: answer.ts.length })}
+          </Download>
+        </p>
+      )}
       <Attribution credits={answer.attribution} />
     </>
   );
@@ -184,12 +201,21 @@ export function Curve({ series, label, stored, start, end, rules, run }: {
         />
       </Suspense>
       {leftOut}
+      {peak && weatherKm == null && (
+        <p className={css.peak}>
+          {t('chart.peak', {
+            value: number(Number(peak.v.toPrecision(3))), // a forecast is not known to more
+            time: formatInstant(peak.ts, lang, series.time_label),
+          })}
+        </p>
+      )}
       {forecast && (
         <p className={css.forecastKey}>
           <span aria-hidden="true" />
-          {t('chart.forecast', {
+          {t(weatherKm == null ? 'chart.forecast' : 'chart.weather', {
             issued: formatInstant(forecast.issued, lang),
             to: formatInstant(forecast.ts.at(-1)!, lang, series.time_label),
+            km: formatNumber(weatherKm ?? 0, lang, 0),
           })}
         </p>
       )}

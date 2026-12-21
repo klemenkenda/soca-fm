@@ -51,8 +51,12 @@ export default function TimeChart(props: TimeChartProps) {
     const seconds = ts.map((t) => Date.parse(t) / 1000);
     const band = !!(min && max);
     const gapped = withGaps(seconds, band ? [value, min!, max!] : [value], periodS);
-    const css = getComputedStyle(document.documentElement);
+    const css = getComputedStyle(el);
     const ink = (name: string) => css.getPropertyValue(name).trim();
+    // a dashboard gives every series a colour of its own (`--tone`)
+    const tone = /^#[0-9a-f]{6}$/i.exec(ink('--tone'))?.[0];
+    const line = tone ?? ink('--cyan');
+    const bandFill = tone ? `${tone}33` : ink('--band');
     const zone = localDay ? 'UTC' : ZONE;
     // the labels follow the range that is drawn, not the ticks: a narrow chart may have one tick only
     const tick = (plot: uPlot, splits: number[]) => {
@@ -68,30 +72,37 @@ export default function TimeChart(props: TimeChartProps) {
     };
     const series: uPlot.Series[] = [
       {},
-      { label, stroke: ink('--cyan'), width: 1.6, spanGaps: false, points: { show: gapped.ts.length < 80 } },
+      {
+        label,
+        stroke: line,
+        width: tone ? 2 : 1.6,
+        spanGaps: false,
+        points: { show: gapped.ts.length < 80 },
+        ...(tone && { fill: `${tone}1f`, fillTo: (u: uPlot) => u.scales.y?.min ?? 0 }),
+      },
     ];
     if (band) {
       const faint = { stroke: 'transparent', points: { show: false }, spanGaps: false };
       series.push({ ...faint, label: 'min' }, { ...faint, label: 'max' });
     }
     let columns = [gapped.ts, ...gapped.columns] as uPlot.AlignedData;
-    const bands: uPlot.Band[] = band ? [{ series: [3, 2], fill: ink('--band') }] : [];
+    const bands: uPlot.Band[] = band ? [{ series: [3, 2], fill: bandFill }] : [];
     if (forecast) {
       const at = series.length;
       const faint = { stroke: 'transparent', points: { show: false }, spanGaps: false };
       series.push(
         {
           label: 'forecast',
-          stroke: ink('--cyan'),
-          width: 1.8,
+          stroke: line,
+          width: tone ? 2.2 : 1.8,
           dash: [5, 4],
           spanGaps: false,
-          points: { show: false },
+          points: { show: forecast.ts.length < 20 }, // far apart: the line between them says nothing
         },
         { ...faint, label: 'forecast min' },
         { ...faint, label: 'forecast max' },
       );
-      bands.push({ series: [at + 2, at + 1], fill: ink('--band') });
+      bands.push({ series: [at + 2, at + 1], fill: bandFill });
       // the two have their own times; `join` leaves holes that are no gaps
       columns = uPlot.join([
         columns,

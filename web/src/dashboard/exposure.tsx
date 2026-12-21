@@ -34,6 +34,8 @@ import dash from './dashboard.module.css';
 
 const RiskMap = lazy(() => import('../components/exposure/RiskMap'));
 
+/** Buildings listed before the reader asks for all: a long list would push the rest of the page away. */
+const FIRST = 14;
 /** Below this part of its buildings on the hazard's map a municipality is marked as mapped in part. */
 const WHOLE = 0.95;
 /** The colour of a building by its place among the degrees, the worst first. */
@@ -355,6 +357,7 @@ export function ExposureBuildings({ first, top }: { first: Hazard; top: number }
   const { choice, admin, query } = useBuildings(first);
   const { hazard, municipality, building, set } = choice;
   const [use, setUse] = useState('');
+  const [whole, setWhole] = useState(false);
   const say = (code: string) => t(`exposure.use.${code}`, { defaultValue: plainCode(code) });
   if (!admin) return <p className={dash.quiet}>{t('exposure.adminsOnly')}</p>;
   if (!municipality) return <p className={dash.quiet}>{t('exposure.chooseMunicipality')}</p>;
@@ -396,7 +399,7 @@ export function ExposureBuildings({ first, top }: { first: Hazard; top: number }
                   </tr>
                 </thead>
                 <tbody>
-                  {found.slice(0, top).map((b) => (
+                  {found.slice(0, whole ? top : Math.min(top, FIRST)).map((b) => (
                     <tr key={b.building_id} data-chosen={b.building_id === building || undefined}>
                       <td>
                         <button
@@ -417,6 +420,11 @@ export function ExposureBuildings({ first, top }: { first: Hazard; top: number }
                   ))}
                 </tbody>
               </table>
+            )}
+            {!whole && Math.min(top, found.length) > FIRST && (
+              <button type="button" className={css.link} onClick={() => setWhole(true)}>
+                {t('exposure.showAll', { n: n(Math.min(top, found.length)) })}
+              </button>
             )}
             <Attribution credits={d.attribution} />
           </>

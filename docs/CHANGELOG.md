@@ -4,6 +4,17 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 16, dashboards with more colour and with the forecasts (code)
+
+- Asked by the owner: a widget no longer scrolls by itself, the rows grow with what they hold; sources and licences are named once, at the bottom of the page; no files to download in a dashboard (the title of a chart leads to the page of its series, which has them); every series has a colour of its own.
+- Forecasts: a chart says the highest value expected; `alert_list` also shows the thresholds the forecasts expect to be passed; `energy` has two more charts, offtake and production of ELES with our forecast for a week (restricted: only for who may see ELES).
+- `GET /series/{id}/chart`: a measured air temperature or wind that we do not forecast comes with ECMWF's newest run at the nearest grid point, 5 days ahead, a point every 12 hours, as issued; `weather_km` is the distance.
+- To deploy: pull, `jobs restart api`, `python -m soca_fm.api.dashboards sync`, build `web/`. No migration.
+
+## 2026-12-21 22:55: Plan 16, fewer API calls of a dashboard deployed on sentinel
+
+- Pulled ede7fc8 (PR #176), `jobs restart api`, then `npm ci` and `npm run build` in `web/`. Looked at live as a visitor only: `/dashboards`, `/board` and `/situation` without errors.
+
 ## 2026-12-21: Plan 12, symbols no longer cut off at tile edges (code)
 
 - A vector tile also holds what lies up to 20 px beyond its edge (buffer 160 of 4096, was 64), and things are looked for in the tile widened by that much. A symbol near the edge of a tile is drawn by the next tile as well, instead of being cut in half on the map of objects and the other maps of vector tiles.
