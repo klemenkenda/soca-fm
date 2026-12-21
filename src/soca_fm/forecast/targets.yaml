@@ -100,10 +100,11 @@ groups:
     every: 6h
     offset: 140min       # 02:20, 08:20, 14:20, 20:20 UTC (see `every/offset` above)
     # chronos2_runoff (D-102): Chronos-2 given the flow a snow-and-runoff model of the catchment simulates
-    # from ECMWF's rain and temperature, and the gauges next upstream (runoff.py). chronos2, the gauge's
-    # own record alone, stays beside it to show what the weather adds
-    models: [persistence, seasonal_naive, chronos2, chronos2_runoff]
-    shown: chronos2_runoff
+    # from ECMWF's rain and temperature, and the gauges next upstream (runoff.py). river_mix (D-104): the
+    # same moved towards a net fitted on thirty years of days, floods first (river_net.py). chronos2, the
+    # gauge's own record alone, is no longer run: its back-tests stay in forecast_score
+    models: [persistence, seasonal_naive, chronos2_runoff, river_mix]
+    shown: river_mix
     runoff: true
     # at the grid point nearest to the gauge, which is not the rain over its catchment. No model of
     # the group reads these: chronos2_nwp gained nothing in a quiet month (D-088); for back-tests

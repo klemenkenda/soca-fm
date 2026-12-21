@@ -238,4 +238,4 @@ def test_the_file_of_the_gauges_is_sound():
         assert (g.params[name] <= hi * 1.001).all()
     assert (g.scale > 0).all() and ((g.rain > 0.5) & (g.rain < 2)).all() and (np.abs(g.temp) < 6).all()
     rivers = targets.load().group("rivers")
-    assert rivers.runoff and rivers.shown == "chronos2_runoff"
+    assert rivers.runoff and "chronos2_runoff" in rivers.models and rivers.shown == "river_mix"

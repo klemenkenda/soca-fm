@@ -23,6 +23,10 @@ import pandas as pd
 
 Array = np.ndarray[Any, np.dtype[np.float64]]
 
+# inputs of the river gauges (forecast/runoff.py): read only by the models that name them
+RIVER = ("runoff", "upstream")
+CATCHMENT = ("catchment_rain", "catchment_temp", "catchment_snow")
+
 
 @dataclasses.dataclass(frozen=True)
 class SeriesInfo:
