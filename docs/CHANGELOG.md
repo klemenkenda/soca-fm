@@ -12,6 +12,12 @@ The two registers were downloaded to a laptop and imported into a local database
 - `infra/health.py`, `python -m soca_fm.infra health`: 31 hospitals (27 public, as NIJZ counts), 60 health centres, 385 pharmacies, 252 care homes; 724 of 728 placed at their house number (D-064).
 - To deploy: DEPLOYMENT.md §3.14, "Health and care".
 
+## 2026-12-21: threshold lines on the charts, better scales on the overview (code, D-065)
+
+- Earlier on 2026-12-21, deployed on sentinel: #83 (overview and map; `jobs restart api` and `jobs restart dashboard`) and #84 (minimizing the menu and the layers, full screen; build only).
+- New: `place` on series; the lines of `/series/{id}/rules` on the charts; plausible values and better classes on the overview, bars for snow and precipitation.
+- To deploy: pull, `jobs restart api`, build `web/`.
+
 ## 2026-12-21: Web application: the time axis of a chart shows the day (code only; not deployed)
 
 - A chart in the narrow panel of the map has room for one tick. The label format was chosen from the distance between the first and the last tick, which is then zero, so three days of values stood over a single label "00:00" and read as one night. The format now follows the range that is drawn (`format.axisLabel`, with a test).

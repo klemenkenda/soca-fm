@@ -17,7 +17,12 @@ export interface Station {
   /** what a hover says */
   tip: ReactNode;
   href?: string;
+  /** drawn as a bar of this height (0 to 1 of the scale) instead of a dot */
+  bar?: number;
 }
+
+/** The tallest bar, in map units (the map is 1000 wide). */
+export const BAR_MAX = 60;
 
 export interface Cell {
   lon: number;
@@ -83,7 +88,21 @@ export function SloveniaMap({ base, stations = [], cells = [], cellDeg = 0.05, l
                 onClick={() => s.href && navigate(s.href)}
               >
                 <circle cx={x} cy={y} r={14} className={css.hit} />
-                <circle cx={x} cy={y} r={6.5} fill={s.colour} />
+                {s.bar === undefined ? (
+                  <circle cx={x} cy={y} r={6.5} fill={s.colour} />
+                ) : s.bar <= 0 ? (
+                  <circle cx={x} cy={y} r={2.5} className={css.zero} />
+                ) : (
+                  <rect
+                    className={css.bar}
+                    x={x - 4.5}
+                    y={y - 3 - BAR_MAX * Math.min(1.15, s.bar)}
+                    width={9}
+                    height={3 + BAR_MAX * Math.min(1.15, s.bar)}
+                    rx={2}
+                    fill={s.colour}
+                  />
+                )}
               </g>
             );
           })}

@@ -7,3 +7,9 @@
 .ranges button[aria-pressed='true'] { color: var(--fg); background: var(--panel-solid); box-shadow: 0 1px 2px rgba(14, 34, 48, 0.12); }
 .summary { margin: 0; color: var(--muted); font-size: 13px; max-width: 80ch; }
 .download { margin: 0; font-size: 13px; }
+.lines { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--muted); }
+.lines li { display: flex; align-items: center; gap: 7px; }
+.lineKey { width: 18px; border-top: 2px solid var(--muted); }
+.lines li[data-level='info'] .lineKey { border-top-style: dashed; border-top-width: 1px; }
+.lines li[data-level='warning'] .lineKey { border-top: 2px dashed var(--cat-2); }
+.lines li[data-level='alarm'] .lineKey { border-top-color: var(--rose); }
