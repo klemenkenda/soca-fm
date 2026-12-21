@@ -429,6 +429,16 @@ def test_no_place_is_called_by_a_bare_code(groups):
     called, _ = normalise.place_of("nap", record | {"name": "Pečica"})
     assert called and (called.name, called.code, called.nameless) == ("Pečica", "216", False)
     assert entities.clusters([normalise.place_of("nap", record)[0], called])[0].head == called
+    for source, dataset in (("published", "sloclim_v2"), ("eobs", "eobs")):
+        point = {
+            "dataset": dataset,
+            "point_id": "g0.25_46.545_16.495",
+            "point_name": "SI031",
+            "lat": 46.545,
+            "lon": 16.495,
+        }
+        there, _ = normalise.place_of(source, point)
+        assert there and (there.name, there.nameless) == ("Grid point 46.55 N 16.50 E", True), source
     every, _ = normalise.place_of("nap", {"series_id": "nap:ev:SI:total", "dataset": "ev", "station": "SI"})
     assert every and every.name == "All charging sites in Slovenia"
 
