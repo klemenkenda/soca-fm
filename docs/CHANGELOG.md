@@ -16,6 +16,12 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-21: Plan 12, population grid (code)
 
+## 2026-12-21: icons of alerts by subject, type and severity; no "NaN" (code, D-076)
+
+- To deploy: pull, build `web/`; no restart.
+
+## 2026-12-21: Plan 12, population grid (code only; nothing is deployed)
+
 - Connector `census_grid`, migration 0017 (`pop_grid`), `python -m soca_fm.infra population` (D-075). To deploy: DEPLOYMENT.md §3.14, "Population".
 
 ## 2026-12-21: Slovenian names of quantities; alert titles in Slovenian (code)

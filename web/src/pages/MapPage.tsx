@@ -18,6 +18,8 @@ import {
   useSources,
   type MapSite,
 } from '../api/queries';
+import { AlertIcon } from '../components/alerts/AlertIcon';
+import { detailOf, glyphOf, shapeOf } from '../components/alerts/kinds';
 import { colourOf, FAMILIES, familyOf, type Family } from '../components/catalogue/fields';
 import { BASEMAPS, LeafletMap, type AlertMark, type Basemap, type Dot, type HeatCell } from '../components/map/Leaflet';
 import css from '../components/map/map.module.css';
@@ -284,15 +286,11 @@ export function MapPage() {
               lat: a.lat!,
               lon: a.lon!,
               level: a.level,
+              shape: shapeOf(a),
+              glyph: glyphOf(a),
               tip: [
                 `${t(`chart.level.${a.level}`)}: ${a.title}`,
-                a.last_value != null
-                  ? t('alerts.value', {
-                      value: formatNumber(a.last_value, lang, 3),
-                      threshold: formatNumber(a.threshold ?? NaN, lang, 3),
-                      unit: formatUnit(a.unit),
-                    })
-                  : '',
+                detailOf(a, t, lang, now),
                 t('alerts.since', { age: formatAge((now - Date.parse(a.opened_at)) / 1000, lang) }),
               ].filter(Boolean),
             }))
@@ -478,10 +476,10 @@ export function MapPage() {
                     disabled={a.entity_id == null}
                     onClick={() => a.entity_id != null && pick(a.entity_id)}
                   >
-                    <span className={css.tri} data-level={a.level} aria-hidden="true" />
+                    <AlertIcon shape={shapeOf(a)} glyph={glyphOf(a)} level={a.level} size={24} />
                     <span>{a.title}</span>
                     <small>
-                      {t(`chart.level.${a.level}`)},{' '}
+                      {t(`chart.level.${a.level}`)}, {detailOf(a, t, lang, now)},{' '}
                       {t('alerts.since', { age: formatAge((now - Date.parse(a.opened_at)) / 1000, lang) })}
                     </small>
                   </button>
