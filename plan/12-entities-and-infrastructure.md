@@ -63,7 +63,7 @@ Each dataset enters through a **connector** like any other source (`ingest/<name
 
 *B6 is built (D-075): Eurostat's Census 2021 grid of 1 km, the counts SURS reported (`pop_grid`); SURS's own finer grid has no open download that was found.*
 
-*B4 is begun otherwise (D-064): hospitals, health centres, pharmacies and care homes come from RIZDDZ, the official register of providers of health care, placed with GURS's register of addresses; not from OpenStreetMap. A hospital is an institution, as NIJZ counts. Schools, kindergartens, fire and police stations wait for their registers.*
+*B4 is begun otherwise (D-064): hospitals, health centres, pharmacies and care homes come from RIZDDZ, the official register of providers of health care, placed with GURS's register of addresses; not from OpenStreetMap. A hospital is an institution, as NIJZ counts. Schools, kindergartens, fire and police stations wait for their registers; schools are set aside by the owner (2026-12-21).*
 
 *B2 is half built (D-055): the lines of the DRSV hydrography (CC BY 4.0), 406,871 segments with direction of flow. The catchments are DRSV's hydrographic areas in four levels (D-083), each the land draining directly into its stretch.*
 
@@ -116,10 +116,13 @@ For each: connector → importer → `entity` (+ `entity_xref` with the register
 12. Precomputed exposure: materialised view `exposure_static(hazard, scenario, level, municipality_id, entity_type, n_entities, people, building_area_m2)` from intersections of `hazard_zone` with point entities, `pop_grid` and `building`. Refresh when a layer changes. This makes the standard questions instant; ad-hoc polygons are computed on request (plan 14).
     *Built (D-080) as a table that `infra exposure` refreshes, for floods; `GET /api/v1/exposure`.*
 13. Cost coefficients: table `unit_cost(asset_class, hazard, level, eur_per_unit, unit, basis, basis_url)`: replacement or damage cost per m² of building by use, per km of road by class, per affected person-day. **Every row needs a citable basis** (national damage-assessment methodology, published studies). Without a basis, no row: the dashboards then show counts and areas, not euros.
+    *Set aside by the owner on 2026-12-21.*
 
 ## F. Official warnings (moved here from plan 10, D-038)
 
 14. **Official warnings** (new connector, `ingest/arso_warnings.py`): ARSO publishes weather and hydrological warnings per region; *verify the current feed address and format (CAP XML is expected) before writing the parser*. Store the raw CAP file per poll (bronze), one event per (region, hazard, validity), type `official_warning` and its sub-types (they are in `events/event_types.csv` already). Poll every 10–15 minutes through the ARSO gate. The importer is one more kind in `events/files.py` (`KINDS`), with its file pattern in `ingest/common.EVENT_FILES`; link each event to the region or municipality entities of part B. These are shown first wherever our own alerts are shown (PLAN.md O-5); plan 11, step 18 reads them.
+
+    *Built (D-094) on MeteoAlarm's feed, which carries ARSO's weather, avalanche and flood warnings in one place under CC BY 4.0: connector `ingest/meteoalarm.py`, reader `events/warnings.py`. An outline in place of a link to an entity. Showing them first beside our own alerts is the web's part (plan 15).*
 
 ## G. Events and entities (moved here from plan 10, D-045)
 

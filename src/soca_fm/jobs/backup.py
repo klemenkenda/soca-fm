@@ -36,7 +36,7 @@ from . import common as C
 # relative to data/: never copied (rebuilt from the rest, or scratch)
 SKIP = ("dashboard/series_store", "dashboard/tiles", "_cache", "lake")
 # relative to data/: live feeds and short-lived provider archives, plus our own records
-PRECIOUS = ("raw/nap", "raw/traffic", "raw/plants_live", "raw/arso_live", "raw/arso_hydro", "raw/arso_potresi",
+PRECIOUS = ("raw/nap", "raw/traffic", "raw/plants_live", "raw/arso_live", "raw/arso_hydro", "raw/arso_potresi", "raw/meteoalarm",
             "raw/sos112", "raw/radioaktivnost", "raw/goriva", "raw/ecmwf_opendata", "raw/lightning",
             "jobs", "provenance")
 LOCAL_ONLY = ("private",)                 # weekly copy on this machine, never sent to another one

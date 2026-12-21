@@ -1492,3 +1492,16 @@ Plan 13, steps 17 and 18: rule kind `forecast_exceedance`, one rule (`forecast_t
 - **One per series**, about the highest threshold expected, renewed at every run. It ends when a later run falls below 0.35, when the measured alert opens (`evidence.measured_alert`), or when there is no forecast for 8 hours.
 - **Kept apart.** Level at most `warning`; not in `GET /alerts` but in `GET /forecasts/warnings`; no event, no CAP message, no notification. On screen a broken outline and the word "expected". A visitor sees it where they see the series.
 - **The alerts page also lists the incidents that the board shows** (fires, accidents, closed roads, felt earthquakes of the last 24 hours). They are reports of others, not alerts of the rules: no level, nobody acknowledges them. The municipalities at risk on the board are a standing exposure, not something that happens, and are not listed.
+
+## D-094: Official warnings come from MeteoAlarm; a missing message means withdrawn (2026-12-21)
+
+Plan 12, step 14. Connector `meteoalarm`, reader `events/warnings.py`.
+
+- **One feed, not ARSO's pages.** MeteoAlarm's feed for Slovenia carries the messages of both of ARSO's services, weather (with avalanches and the coast) and waters (floods by river area), with the outline of each area, under CC BY 4.0. ARSO's own files hold the weather only, one file per region and hazard, and no licence is stated with them. So the connector is not called `arso_warnings` and does not pass the ARSO gate.
+- **One event per office, hazard, area and beginning.** A message that changes the colour or the end changes the event. Green says "no warning" and makes no event.
+- **A message missing before its end was replaced or withdrawn.** The feed drops a replaced message at once and keeps one that ran out for about four days. The event ends at the poll that no longer has it (`ended_early`); one that had not begun is deleted. An answer that is not a list of warnings is an error and ends nothing.
+- **Every 10 minutes**, kept only when a message came or went.
+- **An area, not a place.** The outline is stored; the event is tied to no municipality, because it covers many. Municipalities are found by the map (`bbox`). `GET /events?type=official_warning&ends_after=<now>` gives what is in force or announced.
+- **The words are the office's own**, not translated: the waters write in English only.
+- **Ours stay apart.** These events are not alerts of our rules and close or open none.
+- Set aside by the owner on the same day: schools (B4) and damage in euros (step 13).
