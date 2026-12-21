@@ -4,6 +4,10 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 13, river forecasts read rain, snow and the gauges upstream (code)
+
+- New model `chronos2_runoff`, shown for rivers (D-101): Chronos-2 given the flow that a snow-and-runoff model of each catchment simulates from ECMWF's forecast, and the gauges next upstream. `forecast/runoff.py`, `runoff_fit.py`, `runoff.json` (151 gauges). No migration. To deploy: pull, `jobs restart forecast`, `jobs restart api`.
+
 ## 2026-12-21: Plan 15 and 13, how good the forecasts are; a page for each model; impossible values off the map (code)
 
 - The table of forecasts is narrower: place with quantity, curve, now and highest, and the accuracy (R2, RMSE, error in percent). Each model has a page, `/forecasts/models/<name>` (`GET /forecasts/models/{model}`, D-100).

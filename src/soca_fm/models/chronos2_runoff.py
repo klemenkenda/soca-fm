@@ -1,4 +1,4 @@
-"""Chronos-2 for river gauges, given what comes down the river (plan 13; D-098).
+"""Chronos-2 for river gauges, given what comes down the river (plan 13; D-101).
 
 The mean, quantile by quantile, of three forecasts of the same pretrained model, nothing trained:
 

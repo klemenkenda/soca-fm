@@ -99,7 +99,7 @@ groups:
     season: 24
     every: 6h
     offset: 140min       # 02:20, 08:20, 14:20, 20:20 UTC (see `every/offset` above)
-    # chronos2_runoff (D-098): Chronos-2 given the flow a snow-and-runoff model of the catchment simulates
+    # chronos2_runoff (D-101): Chronos-2 given the flow a snow-and-runoff model of the catchment simulates
     # from ECMWF's rain and temperature, and the gauges next upstream (runoff.py). chronos2, the gauge's
     # own record alone, stays beside it to show what the weather adds
     models: [persistence, seasonal_naive, chronos2, chronos2_runoff]
