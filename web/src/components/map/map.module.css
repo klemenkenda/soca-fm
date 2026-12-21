@@ -128,3 +128,7 @@
 .tri { width: 14px; height: 12px; margin-top: 3px; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .tri[data-level='warning'] { background: var(--cat-2); }
 .tri[data-level='alarm'] { background: var(--rose); }
+@media print { .side, .strip, .tools, .basemaps { display: none !important; } .page { display: block; height: auto; } .mapArea { height: 18cm; } }
+.asList { margin: 4px 0 6px; font-size: 13px; }
+.asList summary { cursor: pointer; color: var(--accent); width: max-content; }
+.asList ul { margin-top: 6px; }

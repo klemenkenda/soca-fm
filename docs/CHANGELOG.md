@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: wall mode, print, the map's places as a list (code, D-070)
+
+- Deployed on sentinel earlier: #98 (the alerts page; build only).
+- To deploy: pull, build `web/`; no restart.
+
 ## 2026-12-21: the alerts page and the count of open warnings (code, D-068)
 
 - Deployed on sentinel earlier: #96 (snow and rain bars; build only).

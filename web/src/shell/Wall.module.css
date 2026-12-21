@@ -1,0 +1,7 @@
+.wall { min-height: 100vh; background: var(--bg); }
+/* larger type and marks for a screen read from across a room */
+.content { zoom: 1.3; padding: 18px 26px; max-width: none; }
+.banner {
+  position: sticky; top: 0; z-index: 3000; margin: 0; padding: 12px 24px; font-size: 20px; font-weight: 700;
+  color: #fff; background: var(--rose); text-align: center;
+}

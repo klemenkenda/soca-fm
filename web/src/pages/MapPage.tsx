@@ -299,6 +299,13 @@ export function MapPage() {
         : [],
     [showAlerts, alertItems, t, lang, now],
   );
+  const placesShown = useMemo(
+    () =>
+      (sites.data?.sites ?? [])
+        .filter((s) => passes(s) || s.entity_id === selected)
+        .sort((a, b) => a.name.localeCompare(b.name, lang)),
+    [sites.data, passes, selected, lang],
+  );
   const unplaced = useMemo(() => (sites.data?.unplaced ?? []).filter(passes), [sites.data, passes]);
   const liveCount = useMemo(() => (sites.data?.sites ?? []).filter((s) => isLive(s, now)).length, [sites.data, now]);
 
@@ -429,6 +436,23 @@ export function MapPage() {
           </label>
         </div>
         <p className={css.shown}>{t('map.shown', { count: dots.length, n: formatNumber(dots.length, lang) })}</p>
+        {/* the places on the map as a list, for the keyboard and screen readers (plan 15 step 24) */}
+        <details className={css.asList}>
+          <summary>{t('map.asList')}</summary>
+          <ul className={css.unplaced}>
+            {placesShown.slice(0, 300).map((s) => (
+              <li key={s.entity_id}>
+                <button type="button" aria-pressed={s.entity_id === selected} onClick={() => pick(s.entity_id)}>
+                  <span className={css.srcName}>{s.name}</span>
+                  <span className={css.n}>{formatNumber(s.n_series, lang)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {placesShown.length > 300 && (
+            <p className={css.hint}>{t('map.listMore', { n: formatNumber(placesShown.length - 300, lang) })}</p>
+          )}
+        </details>
 
         <section className={css.block} aria-labelledby="alerts-title">
           <h2 id="alerts-title">{t('alerts.title')}</h2>
