@@ -74,7 +74,9 @@ People log in with GitHub, Google or a password, by invitation only; nobody regi
 | `GET /entities/{id}/related` | The entities reached along relations: `type`, `depth` (1 to 5), `direction`. |
 | `GET /series` | Series by `source`, `quantity`, `entity`, `kind`, `official`, `q` (key). |
 | `GET /series/{id}`, `GET /series/by-key` | One series with its latest value. |
+| `GET /series/latest` | Several series (`id`, repeated, up to 100) with their latest values; what the caller may not see is left out. |
 | `GET /series/{id}/data` | Its values: `start`, `end`, `resolution` (`auto`, `raw`, `1h`, `1d`), `max_points`, `format=csv`. |
+| `GET /series/{id}/chart` | What a chart of it shows, in one answer: the series, its values over the last `days` before its last value (`max_points`), its thresholds and its newest forecast (up to 31 days). |
 | `POST /data/query` | The values of up to 50 series over one range. |
 | `GET /latest` | The newest value of a `quantity` at every entity, with `bbox` and `type`: what a map draws. |
 | `GET /ops/jobs`, `GET /ops/jobs/{name}/log`, `GET /ops/ingest` | For operators (scope `ops`): the scheduler's record, the end of a job's log, what the loader did lately. Never cached. |

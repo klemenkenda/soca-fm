@@ -216,10 +216,15 @@ def evaluation(conn: psycopg.Connection[Any], series_id: int, model: str) -> lis
 
 
 def of_series(
-    conn: psycopg.Connection[Any], series_id: int, model: str | None = None, targets: Targets | None = None
+    conn: psycopg.Connection[Any],
+    series_id: int,
+    model: str | None = None,
+    targets: Targets | None = None,
+    *,
+    evaluated: bool = True,
 ) -> dict[str, Any]:
     """The forecast of a series as the API gives it. ``forecast`` is None when no group forecasts the
-    series, or no run of the model holds it yet."""
+    series, or no run of the model holds it yet. Without ``evaluated`` the evaluation is left empty."""
     t = targets or load()
     group = group_of(conn, series_id, targets)
     body: dict[str, Any] = {
@@ -249,5 +254,6 @@ def of_series(
             "step": str(g.step),
             "values": list(steps.values()),
         }
-    body["evaluation"] = evaluation(conn, series_id, name)
+    if evaluated:
+        body["evaluation"] = evaluation(conn, series_id, name)
     return body

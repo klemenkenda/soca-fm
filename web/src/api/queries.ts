@@ -224,6 +224,16 @@ export function useSeries(id: number, enabled = true) {
   });
 }
 
+/** Several series with their latest values, in one call. */
+export function useLatestOf(ids: number[]) {
+  return useQuery({
+    queryKey: ['series-latest', ids],
+    queryFn: () => unwrap(api.GET('/api/v1/series/latest', { params: { query: { id: ids } } })),
+    refetchInterval: 60_000,
+    placeholderData: (before) => before, // in the editor another number joins them
+  });
+}
+
 export function useSeriesData(id: number, start: string, end: string) {
   return useQuery({
     queryKey: ['series-data', id, start, end],
@@ -235,6 +245,22 @@ export function useSeriesData(id: number, start: string, end: string) {
       ) as Promise<SeriesData>,
     staleTime: 60_000,
     placeholderData: (before) => before, // the old curve stays while another range loads
+  });
+}
+
+/** All that a chart of the last `days` of a series shows, in one call. */
+export function useSeriesChart(id: number, days: number, lang: string, maxPoints = 1500) {
+  return useQuery({
+    queryKey: ['series-chart', id, days, lang, maxPoints],
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/v1/series/{series_id}/chart', {
+          params: { path: { series_id: id }, query: { days, max_points: maxPoints, lang: lang === 'sl' ? 'sl' : 'en' } },
+        }),
+      ),
+    refetchInterval: 60_000,
+    // the old curve stays while another range loads, but never under the name of another series
+    placeholderData: (before) => (before?.series.series_id === id ? before : undefined),
   });
 }
 
@@ -370,6 +396,7 @@ export function useMapSites() {
 }
 
 export type SeriesRule = Schemas['SeriesRule'];
+export type ForecastRun = Schemas['ForecastRun'];
 
 /** The warning and alarm lines of a series, from the alert rules. */
 export function useThresholds(id: number, lang: string) {

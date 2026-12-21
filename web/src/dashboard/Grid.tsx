@@ -39,10 +39,19 @@ function past(layout: Place[], p: Place, down: boolean): number {
   return above.length ? Math.max(...above) : 0;
 }
 
+/** The series whose newest value a widget shows as a number. */
+function numbersOf(spec: DashboardSpec): number[] {
+  const ids = spec.layout.flatMap((p) => {
+    const w = spec.widgets[p.id];
+    return w?.type === 'stat' && !w.count && w.series ? [w.series] : [];
+  });
+  return [...new Set(ids)].sort((a, b) => a - b);
+}
+
 /** The widget from the moment it comes into view. */
-function InTime({ widget, filters }: { widget: DashboardWidget; filters: Filters }) {
+function InTime(props: { widget: DashboardWidget; filters: Filters; numbers: number[] }) {
   const { ref, seen } = useSeen<HTMLDivElement>();
-  return seen ? <Widget widget={widget} filters={filters} /> : <div ref={ref} className={css.unseen} />;
+  return seen ? <Widget {...props} /> : <div ref={ref} className={css.unseen} />;
 }
 
 export function Grid({ spec, filters, editing, picture }: {
@@ -55,6 +64,8 @@ export function Grid({ spec, filters, editing, picture }: {
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: string; way: Way; x: number; y: number; from: Place[] } | null>(null);
+
+  const numbers = numbersOf(spec);
 
   const begin = (way: Way, id: string) => (e: PointerEvent<HTMLButtonElement>) => {
     e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -118,7 +129,11 @@ export function Grid({ spec, filters, editing, picture }: {
             )}
             {/* while it is edited a click chooses the widget, it does not follow its links */}
             <div className={css.inside} inert={editing ? true : undefined}>
-              {picture ? <Widget widget={w} filters={filters} /> : <InTime widget={w} filters={filters} />}
+              {picture ? (
+                <Widget widget={w} filters={filters} numbers={numbers} />
+              ) : (
+                <InTime widget={w} filters={filters} numbers={numbers} />
+              )}
             </div>
             {editing && (
               <button
