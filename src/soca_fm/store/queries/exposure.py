@@ -2,10 +2,14 @@
 
 The table holds sums of buildings and of public entities only (``infra/exposure.py``), so its rows have no
 class; the municipality's name comes from ``entity`` and is asked for with the caller's ``Access``.
+
+``buildings`` gives single buildings, and only to a caller who sees everything (an admin): plan 12 allows no
+single building in a public view (D-088).
 """
 
 from __future__ import annotations
 
+import datetime as dt
 from typing import Any, Literal
 
 import psycopg
@@ -23,6 +27,14 @@ SCENARIOS = {
     "flood": ("Q100", "Q10", "Q500", "valid"),
     "landslide": ("high", "very_high", "medium", "valid"),
     "wildfire": ("high", "very_high", "medium", "low"),
+}
+
+# what a single building can be in, the worst first; each holds those before it. Floods by zone, the others by the
+# least grade of ``hazard_at`` (as ``infra.landslides`` and ``infra.wildfire`` have them; a test compares)
+FLOODS = ("Q10", "Q100", "Q500")
+GRADES = {
+    "landslide": {"very_high": 5, "high": 4, "medium": 3},
+    "wildfire": {"very_high": 4, "high": 3, "medium": 2, "low": 1},
 }
 
 _SUMS = """
@@ -66,3 +78,68 @@ def source_ids(conn: Conn, access: Access, hazard: str) -> list[int]:
         [list(SOURCES.get(hazard, ()))],
     ).fetchall()
     return [int(r[0]) for r in rows]
+
+
+def refreshed_at(conn: Conn, hazard: str) -> dt.datetime | None:
+    """When the sums were counted: they are a snapshot, made after an import."""
+    row = conn.execute("SELECT max(refreshed_at) FROM exposure_static WHERE hazard = %s", [hazard]).fetchone()
+    return row[0] if row else None
+
+
+def single_scenarios(hazard: str) -> tuple[str, ...]:
+    """The scenarios a single building can be asked for in, the worst first."""
+    return FLOODS if hazard == "flood" else tuple(GRADES[hazard])
+
+
+def buildings(
+    conn: Conn,
+    access: Access,
+    *,
+    hazard: str,
+    scenario: str,
+    municipality: int,
+    use: str | None = None,
+    limit: int = 1000,
+) -> tuple[list[Row], int] | None:
+    """The buildings of a municipality in a hazard, the worst and then the largest first, and how many there are.
+    None when there is no such municipality. Residents are left out: they are an estimate that holds for a
+    municipality, not for a house."""
+    if not access.everything:
+        raise PermissionError("single buildings are for admins")
+    names = single_scenarios(hazard)
+    asked = names[: names.index(scenario) + 1]
+    params: dict[str, Any] = {"hazard": hazard, "municipality": municipality, "use": use, "limit": limit}
+    if hazard == "flood":
+        params["asked"] = list(asked)
+        hit = """SELECT b.building_id, min(array_position(%(asked)s::text[], h.scenario)) AS worst
+                   FROM building b JOIN hazard_zone h ON ST_Intersects(h.geom, b.geom)
+                  WHERE b.municipality_id = %(municipality)s AND h.hazard = 'flood' AND h.scenario = ANY(%(asked)s)
+                  GROUP BY 1"""
+    else:
+        grades = GRADES[hazard]
+        params["least"] = grades[scenario]
+        params["top"] = max(grades.values())
+        hit = """SELECT b.building_id, (%(top)s - a.grade + 1) AS worst
+                   FROM building b JOIN hazard_at a ON a.ref_id = b.building_id
+                  WHERE b.municipality_id = %(municipality)s AND a.hazard = %(hazard)s AND a.subject = 'building'
+                    AND a.grade >= %(least)s"""
+    with conn.cursor(row_factory=dict_row) as cur:
+        known = cur.execute(
+            f"SELECT 1 FROM entity m WHERE m.entity_id = %s AND m.type = 'municipality' AND {access.clause('m.access_class')}",
+            [municipality],
+        ).fetchone()
+        if known is None:
+            return None
+        rows = cur.execute(
+            f"""WITH hit AS ({hit})
+                SELECT b.building_id, ST_X(b.geom) AS lon, ST_Y(b.geom) AS lat, b.use, round(b.area_m2)::int AS area_m2,
+                       b.floors, b.dwellings, b.built, hit.worst, count(*) OVER () AS total
+                  FROM hit JOIN building b USING (building_id)
+                 WHERE %(use)s::text IS NULL OR b.use = %(use)s
+                 ORDER BY hit.worst, b.area_m2 DESC NULLS LAST, b.building_id LIMIT %(limit)s""",
+            params,
+        ).fetchall()
+    total = int(rows[0]["total"]) if rows else 0
+    return [
+        {**{k: v for k, v in r.items() if k not in ("total", "worst")}, "worst": names[r["worst"] - 1]} for r in rows
+    ], total
