@@ -10,6 +10,24 @@ Times are local (CET) unless marked UTC.
 - To deploy: pull, `jobs restart api`, `python -m soca_fm.api.dashboards sync`, build `web/`. No migration.
 - PR #156 (closed accidents leave the board) was deployed at 17:59: pulled f1a8296, `web/` built.
 
+## 2026-12-21 19:25: Plan 12 and 15, the map of the objects deployed on sentinel
+
+- Pulled f7152d9 (PR #168), `npm ci` and `npm run build` in `web/`, `jobs restart api`. 25,738 objects of 30 types with a place are on `/objects` for a visitor.
+- Before it, at 19:09: dc3c28d (PR #164) and `infra exposure`, now quick, with the fire and police stations counted.
+
+## 2026-12-21: Plan 12 and 15, a map of the objects (code)
+
+- New page `/objects` ("Zemljevid objektov"): every type of entity with its number, on the map from vector tiles, with roads, rivers and flood zones; search by name; the facts and ties of a chosen object; what has no position and what there is nothing of yet (D-103).
+- API: `GET /entities/types`; tiles of entities take areas and every zoom when types are named; tiles have an allowance of their own.
+- Web: two new packages, `@mapbox/vector-tile` and `pbf`. To deploy: pull, `jobs restart api`, in `web/` `npm ci` and `npm run build`.
+
+## 2026-12-21: Operations: the data flow in colour, with a guess of what still waits (code only; not deployed)
+
+- Asked by the owner after the first page: more colour, and the data still to be loaded, speculated.
+- A band has the colour of the field of its source (the catalogue's families, `--field-*`), all the way from the source to who may see it; a legend names the colours, and pointing at one lights its bands. `GET /api/v1/ops/flow` gives every link its `domain`.
+- `step:waiting`, drawn hatched and marked with ≈: a guess of the records the downloads still plan. A download's parts are weighed by the rows of the loaded files of its own product (the ledger's rows per file whose name begins with a word of the command: `halfhourly`, `daily`, `recent`); else by the smallest such figure of the source; else, for a source of the lake, by its records per part that is here. On sentinel: about 1.5 billion waiting beside 1.15 billion here, 1.2 billion of it `arso_meteo`. Scaling a whole source by its parts had given 8.5 billion. A download with nothing to go by is named under the diagram.
+- To deploy: pull, `jobs restart api`, build the web application.
+
 ## 2026-12-21 18:53: Plan 15 and 14, the pages of what-if scenarios deployed on sentinel
 
 - `/scenarios`: the list, a new one (flood zone, drawn area, surroundings of a place), the result with its limits, map and files, and two results side by side. For people who are logged in; saving and running needs the scope `write:scenarios`. With them all boxes of plan 15 are ticked. No scenario has been run there yet.
@@ -33,6 +51,11 @@ Times are local (CET) unless marked UTC.
 - Records still to download are not drawn. The downloads count parts (a station and a year, a month of a grid) that differ in size by orders of magnitude; scaling records by parts gave 8.5 billion for `arso_meteo` alone. The page gives the parts instead.
 - Web: `/ops/data` (tab "Data flow"), a diagram drawn in SVG without a new library (`flowLayout.ts`, `Sankey.tsx`): one colour, every node named with its count, a band or node under the pointer is told in words below; the same numbers follow as two tables. English and Slovenian.
 - To deploy: pull, `jobs restart api`, build the web application.
+
+## 2026-12-21 18:28: Plan 12, fire and police stations deployed on sentinel
+
+- Pulled bf7cc03 (PR #158, and #138 of another session, whose web build is its own), `ingest osm`, `infra stations` (912 and 111), `registry sync`, `jobs restart api`, `infra dependencies` (804 single road accesses, of them for 93 fire stations and 17 police places), `infra landslides`, `infra wildfire`, `infra exposure`.
+- `infra exposure` had become slow (more than ten minutes): each pipeline of up to the whole country was compared as one line with every flood zone. The lines are cut into short pieces now: half a minute on a trial copy.
 
 ## 2026-12-21: Plan 12, fire and police stations from OpenStreetMap (code)
 

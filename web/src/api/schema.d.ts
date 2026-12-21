@@ -799,6 +799,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/entities/types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The types of entities, counted
+         * @description Every type there is a word for, with how many entities of it the caller sees and how many of
+         *     them have a place: what a map can show, and what is still missing.
+         */
+        get: operations["entity_types_api_v1_entities_types_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/entities/{entity_id}": {
         parameters: {
             query?: never;
@@ -1275,7 +1296,8 @@ export interface paths {
          * Where the records are, from the sources to the pages
          * @description The data flow counted in records (a value of a series, or an event): by the field of the source,
          *     collected or still to download, kept in the database, the lake or the table of events, what kind of
-         *     record it is, and who may see it. `waiting` is an estimate from the parts the downloads still plan.
+         *     record it is, and who may see it. `step:waiting` is a guess of the records the downloads still plan:
+         *     their parts, weighed by the rows of the files of the same product that are here.
          *     Sources the caller has no grant on are left out.
          */
         get: operations["data_flow_api_v1_ops_flow_get"];
@@ -2665,6 +2687,62 @@ export interface components {
             /** Next */
             next?: string | null;
         };
+        /** EntityType */
+        EntityType: {
+            /**
+             * Code
+             * @example fire_station
+             */
+            code: string;
+            /**
+             * Critical
+             * @description Counted as a critical place in the exposure to hazards.
+             */
+            critical: boolean;
+            /**
+             * Geom Kind
+             * @description What it is on a map: point, line or polygon.
+             */
+            geom_kind: string;
+            /**
+             * N
+             * @description Entities of this type that the caller sees; 0 also when there are some that they may not see.
+             */
+            n: number;
+            /**
+             * N Placed
+             * @description Those of them that have a place on the map.
+             */
+            n_placed: number;
+            /**
+             * Name
+             * @description In the caller's language.
+             * @example Fire station
+             */
+            name?: string | null;
+            /**
+             * Sources
+             * @description The registers they were made from (see `attribution`).
+             * @default []
+             */
+            sources: string[];
+        };
+        /** EntityTypeList */
+        EntityTypeList: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** Items */
+            items: components["schemas"]["EntityType"][];
+            /**
+             * Networks
+             * @description Tile layers that are not entities, with who to credit.
+             * @default []
+             */
+            networks: components["schemas"]["MapNetwork"][];
+        };
         /** Event */
         Event: {
             /**
@@ -3322,9 +3400,24 @@ export interface components {
             sources: number;
             /** Sources With Records */
             sources_with_records: number;
+            /**
+             * Waiting
+             * @description Records the downloads still plan: a guess, see `step:waiting`.
+             */
+            waiting: number;
+            /**
+             * Waiting Unknown
+             * @description Downloads for which no guess could be made.
+             */
+            waiting_unknown: string[];
         };
         /** FlowLink */
         FlowLink: {
+            /**
+             * Domain
+             * @description The field of the source the records come from: a band keeps it all the way.
+             */
+            domain: string;
             /** Records */
             records: number;
             /** Source */
@@ -3336,7 +3429,7 @@ export interface components {
         FlowNode: {
             /**
              * Column
-             * @description 0 the field of the source, 1 how far its download is, 2 the store, 3 the kind, 4 who may see it.
+             * @description 0 the field of the source, 1 how far its download is (`step:waiting`: not here yet), 2 the store, 3 the kind, 4 who may see it.
              */
             column: number;
             /**
@@ -3380,6 +3473,11 @@ export interface components {
              * @description `complete`, `downloading`, or `live`: collected live only, nothing to download.
              */
             step: string;
+            /**
+             * Waiting
+             * @description Records its downloads still plan, a guess; 0: none, or no guess could be made.
+             */
+            waiting: number;
         };
         /**
          * ForecastAccuracy
@@ -4233,6 +4331,20 @@ export interface components {
             n: number;
             /** Source */
             source: string;
+        };
+        /** MapNetwork */
+        MapNetwork: {
+            /**
+             * Layer
+             * @description A layer of `/tiles/{layer}/...`.
+             * @enum {string}
+             */
+            layer: "roads" | "rivers" | "floods";
+            /**
+             * Sources
+             * @default []
+             */
+            sources: string[];
         };
         /** MapRoad */
         MapRoad: {
@@ -9195,6 +9307,56 @@ export interface operations {
                         type: "FeatureCollection";
                     };
                     "application/json": components["schemas"]["EntityPage"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    entity_types_api_v1_entities_types_get: {
+        parameters: {
+            query?: {
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityTypeList"];
                 };
             };
             /** @description An argument cannot be used. */

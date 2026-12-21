@@ -2309,6 +2309,105 @@
         "title": "EntityPage",
         "type": "object"
       },
+      "EntityType": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "examples": [
+              "fire_station"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "critical": {
+            "description": "Counted as a critical place in the exposure to hazards.",
+            "title": "Critical",
+            "type": "boolean"
+          },
+          "geom_kind": {
+            "description": "What it is on a map: point, line or polygon.",
+            "title": "Geom Kind",
+            "type": "string"
+          },
+          "n": {
+            "description": "Entities of this type that the caller sees; 0 also when there are some that they may not see.",
+            "title": "N",
+            "type": "integer"
+          },
+          "n_placed": {
+            "description": "Those of them that have a place on the map.",
+            "title": "N Placed",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In the caller's language.",
+            "examples": [
+              "Fire station"
+            ],
+            "title": "Name"
+          },
+          "sources": {
+            "default": [],
+            "description": "The registers they were made from (see `attribution`).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "geom_kind",
+          "critical",
+          "n",
+          "n_placed"
+        ],
+        "title": "EntityType",
+        "type": "object"
+      },
+      "EntityTypeList": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EntityType"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "networks": {
+            "default": [],
+            "description": "Tile layers that are not entities, with who to credit.",
+            "items": {
+              "$ref": "#/components/schemas/MapNetwork"
+            },
+            "title": "Networks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "EntityTypeList",
+        "type": "object"
+      },
       "Event": {
         "additionalProperties": false,
         "properties": {
@@ -3746,6 +3845,19 @@
           "sources_with_records": {
             "title": "Sources With Records",
             "type": "integer"
+          },
+          "waiting": {
+            "description": "Records the downloads still plan: a guess, see `step:waiting`.",
+            "title": "Waiting",
+            "type": "integer"
+          },
+          "waiting_unknown": {
+            "description": "Downloads for which no guess could be made.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Waiting Unknown",
+            "type": "array"
           }
         },
         "required": [
@@ -3753,6 +3865,8 @@
           "sources_with_records",
           "series",
           "collected",
+          "waiting",
+          "waiting_unknown",
           "parts_done",
           "parts_planned",
           "downloading",
@@ -3766,6 +3880,11 @@
       "FlowLink": {
         "additionalProperties": false,
         "properties": {
+          "domain": {
+            "description": "The field of the source the records come from: a band keeps it all the way.",
+            "title": "Domain",
+            "type": "string"
+          },
           "records": {
             "title": "Records",
             "type": "integer"
@@ -3782,6 +3901,7 @@
         "required": [
           "source",
           "target",
+          "domain",
           "records"
         ],
         "title": "FlowLink",
@@ -3791,7 +3911,7 @@
         "additionalProperties": false,
         "properties": {
           "column": {
-            "description": "0 the field of the source, 1 how far its download is, 2 the store, 3 the kind, 4 who may see it.",
+            "description": "0 the field of the source, 1 how far its download is (`step:waiting`: not here yet), 2 the store, 3 the kind, 4 who may see it.",
             "title": "Column",
             "type": "integer"
           },
@@ -3872,6 +3992,11 @@
             "description": "`complete`, `downloading`, or `live`: collected live only, nothing to download.",
             "title": "Step",
             "type": "string"
+          },
+          "waiting": {
+            "description": "Records its downloads still plan, a guess; 0: none, or no guess could be made.",
+            "title": "Waiting",
+            "type": "integer"
           }
         },
         "required": [
@@ -3881,7 +4006,8 @@
           "db",
           "lake",
           "events",
-          "step"
+          "step",
+          "waiting"
         ],
         "title": "FlowSource",
         "type": "object"
@@ -6099,6 +6225,34 @@
           "n"
         ],
         "title": "MapGroup",
+        "type": "object"
+      },
+      "MapNetwork": {
+        "additionalProperties": false,
+        "properties": {
+          "layer": {
+            "description": "A layer of `/tiles/{layer}/...`.",
+            "enum": [
+              "roads",
+              "rivers",
+              "floods"
+            ],
+            "title": "Layer",
+            "type": "string"
+          },
+          "sources": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "layer"
+        ],
+        "title": "MapNetwork",
         "type": "object"
       },
       "MapRoad": {
@@ -16029,6 +16183,82 @@
         ]
       }
     },
+    "/api/v1/entities/types": {
+      "get": {
+        "description": "Every type there is a word for, with how many entities of it the caller sees and how many of\nthem have a place: what a map can show, and what is still missing.",
+        "operationId": "entity_types_api_v1_entities_types_get",
+        "parameters": [
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityTypeList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The types of entities, counted",
+        "tags": [
+          "entities"
+        ]
+      }
+    },
     "/api/v1/entities/{entity_id}": {
       "get": {
         "description": "The entity, its geometry, its providers' identifiers, the entities it relates to, and its\nseries, each with the latest value.",
@@ -18128,7 +18358,7 @@
     },
     "/api/v1/ops/flow": {
       "get": {
-        "description": "The data flow counted in records (a value of a series, or an event): by the field of the source,\ncollected or still to download, kept in the database, the lake or the table of events, what kind of\nrecord it is, and who may see it. `waiting` is an estimate from the parts the downloads still plan.\nSources the caller has no grant on are left out.",
+        "description": "The data flow counted in records (a value of a series, or an event): by the field of the source,\ncollected or still to download, kept in the database, the lake or the table of events, what kind of\nrecord it is, and who may see it. `step:waiting` is a guess of the records the downloads still plan:\ntheir parts, weighed by the rows of the files of the same product that are here.\nSources the caller has no grant on are left out.",
         "operationId": "data_flow_api_v1_ops_flow_get",
         "responses": {
           "200": {
@@ -20497,7 +20727,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "maxLength": 500,
+                  "maxLength": 1500,
                   "type": "string"
                 },
                 {

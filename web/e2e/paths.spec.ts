@@ -195,7 +195,7 @@ test('the language switches every label, number and date', async ({ page }) => {
   await page.getByRole('button', { name: 'Language and theme' }).click();
   await page.getByRole('button', { name: 'Slovensko' }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'sl');
-  await expect(page.getByRole('navigation').getByRole('link', { name: 'Zemljevid' })).toBeVisible();
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Zemljevid', exact: true })).toBeVisible();
   await expect(page.getByText(/21\. dec\. 2026/).first()).toBeVisible(); // dates in Slovenian
 });
 

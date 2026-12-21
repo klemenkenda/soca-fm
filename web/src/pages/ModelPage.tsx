@@ -8,6 +8,7 @@ import { Answer } from '../components/states';
 import css from '../components/status/status.module.css';
 import { StateIcon } from '../components/status/StateIcon';
 import { formatDay, formatDuration, formatNumber, formatTime, formatUnit, plainCode } from '../format';
+import { r2Text } from '../components/r2';
 import page from './page.module.css';
 
 type Group = ForecastModel['groups'][number];
@@ -74,14 +75,29 @@ function OfGroup({ group, model }: { group: Group; model: ForecastModel }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const quantities = useQuantities(lang);
-  const leads = [...new Set(group.models.map((m) => m.lead_bucket))].sort((a, b) => a - b);
+  const leads = [...new Set(group.quantities.map((q) => q.lead_bucket))].sort((a, b) => a - b);
+  const compared = [...new Set(group.models.map((m) => m.lead_bucket))].sort((a, b) => a - b);
   const names = [...new Set(group.models.map((m) => m.model))];
   const codes = [...new Set(group.quantities.map((q) => q.quantity ?? ''))];
   const own = group.models.filter((m) => m.model === model.name);
   const percent = (v: number, signed = false) =>
     `${signed && v > 0 ? '+' : ''}${formatNumber(100 * v, lang, Math.abs(v) < 0.1 ? 1 : 0)} %`;
-  const r2 = (v: number | null | undefined) => (v == null ? '–' : `R² ${formatNumber(v, lang, 2)}`);
-  const head = (first: string) => (
+  const r2 = (v: number | null | undefined) => (v == null ? '–' : `R² ${r2Text(v, lang, t)}`);
+  const period = (rows: { first: string; last: string; n: number }[]) => ({
+    from: formatDay(rows.map((m) => m.first).sort()[0]!, lang),
+    to: formatDay(
+      rows
+        .map((m) => m.last)
+        .sort()
+        .at(-1)!,
+      lang,
+    ),
+    n: formatNumber(
+      rows.reduce((sum, m) => sum + m.n, 0),
+      lang,
+    ),
+  });
+  const head = (first: string, leads: number[]) => (
     <thead>
       <tr>
         <th>{first}</th>
@@ -117,7 +133,7 @@ function OfGroup({ group, model }: { group: Group; model: ForecastModel }) {
           <Link to={`/forecasts?group=${encodeURIComponent(group.id)}`}>{t('model.places')}</Link>
         </p>
       </div>
-      {own.length === 0 ? (
+      {group.quantities.length === 0 ? (
         <p className={page.hint}>{t('model.notTried')}</p>
       ) : (
         <>
@@ -125,7 +141,7 @@ function OfGroup({ group, model }: { group: Group; model: ForecastModel }) {
             <h3>{t('model.byQuantity')}</h3>
             <div className={page.scroll}>
               <table className={`${page.table} ${css.leads}`}>
-                {head(t('forecasts.quantity'))}
+                {head(t('forecasts.quantity'), leads)}
                 <tbody>
                   {codes.map((code) => {
                     const mine = group.quantities.filter((q) => (q.quantity ?? '') === code);
@@ -161,65 +177,53 @@ function OfGroup({ group, model }: { group: Group; model: ForecastModel }) {
                 </tbody>
               </table>
             </div>
+            <p className={css.reading}>{t('model.period', period(group.quantities))}</p>
           </div>
-          <div className={page.group}>
-            <h3>{t('model.beside')}</h3>
-            <div className={page.scroll}>
-              <table className={`${page.table} ${css.leads}`}>
-                {head(t('model.model'))}
-                <tbody>
-                  {names.map((n) => {
-                    const name = t(`forecast.model.${n}`, { defaultValue: n });
-                    return (
-                      <tr key={n} className={n === model.name ? css.own : undefined}>
-                        <td>
-                          {n === model.name ? (
-                            <b>{name}</b>
-                          ) : (
-                            <Link to={`/forecasts/models/${encodeURIComponent(n)}`}>{name}</Link>
-                          )}
-                        </td>
-                        {leads.map((b) => {
-                          const m = group.models.find((x) => x.model === n && x.lead_bucket === b);
-                          return (
-                            <td key={b}>
-                              <span className={css.r2}>{r2(m?.r2)}</span>
-                              {m?.skill != null && n !== model.reference && (
-                                <span className={page.sub}>
-                                  {t('model.skillIs', { skill: percent(m.skill, true) })}
-                                </span>
-                              )}
-                              {m?.coverage_80 != null && (
-                                <span className={page.sub}>
-                                  {t('model.coverageIs', { share: percent(m.coverage_80) })}
-                                </span>
-                              )}
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+          {own.length > 0 && (
+            <div className={page.group}>
+              <h3>{t('model.beside')}</h3>
+              <div className={page.scroll}>
+                <table className={`${page.table} ${css.leads}`}>
+                  {head(t('model.model'), compared)}
+                  <tbody>
+                    {names.map((n) => {
+                      const name = t(`forecast.model.${n}`, { defaultValue: n });
+                      return (
+                        <tr key={n} className={n === model.name ? css.own : undefined}>
+                          <td>
+                            {n === model.name ? (
+                              <b>{name}</b>
+                            ) : (
+                              <Link to={`/forecasts/models/${encodeURIComponent(n)}`}>{name}</Link>
+                            )}
+                          </td>
+                          {compared.map((b) => {
+                            const m = group.models.find((x) => x.model === n && x.lead_bucket === b);
+                            return (
+                              <td key={b}>
+                                <span className={css.r2}>{r2(m?.r2)}</span>
+                                {m?.skill != null && n !== model.reference && (
+                                  <span className={page.sub}>
+                                    {t('model.skillIs', { skill: percent(m.skill, true) })}
+                                  </span>
+                                )}
+                                {m?.coverage_80 != null && (
+                                  <span className={page.sub}>
+                                    {t('model.coverageIs', { share: percent(m.coverage_80) })}
+                                  </span>
+                                )}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <p className={css.reading}>{t('model.same', period(own))}</p>
             </div>
-            <p className={css.reading}>
-              {t('model.period', {
-                from: formatDay(own.map((m) => m.first).sort()[0]!, lang),
-                to: formatDay(
-                  own
-                    .map((m) => m.last)
-                    .sort()
-                    .at(-1)!,
-                  lang,
-                ),
-                n: formatNumber(
-                  own.reduce((sum, m) => sum + m.n, 0),
-                  lang,
-                ),
-              })}
-            </p>
-          </div>
+          )}
         </>
       )}
       {group.runs.length > 0 && (

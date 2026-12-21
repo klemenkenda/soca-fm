@@ -129,6 +129,34 @@ def entities(
     return _rows(conn, query, params)
 
 
+def entity_types(conn: Conn, access: Access) -> list[Row]:
+    """Every type of the vocabulary with how many entities the caller sees of it, how many of them have
+    a place, and the names of the registers they were made from (``attrs``). A type of which there is
+    nothing, or nothing for this caller, has 0: the two are not told apart."""
+    return _rows(
+        conn,
+        f"""
+        SELECT t.code, t.name_en, t.name_sl, t.geom_kind, t.critical, coalesce(n.n, 0) AS n,
+               coalesce(n.n_placed, 0) AS n_placed, coalesce(n.origins, '{{}}') AS origins
+        FROM entity_type t
+        LEFT JOIN (SELECT e.type, count(*) AS n, count(e.geom) AS n_placed,
+                          array_remove(array_agg(DISTINCT split_part(e.attrs->>'origin', ':', 1))
+                                       || array_agg(DISTINCT e.attrs->'register'->>'source'), NULL) AS origins
+                   FROM entity e WHERE {access.clause("e.access_class")} GROUP BY e.type) n ON n.type = t.code
+        ORDER BY t.code
+        """,
+    )
+
+
+def source_ids(conn: Conn, access: Access, names: Sequence[str]) -> dict[str, int]:
+    """{name: source_id} of the sources of these names that the caller may see."""
+    query = (
+        "SELECT so.name, so.source_id FROM source so "
+        f"WHERE so.name = ANY(%s) AND {access.clause('so.access_class', 'so.source_id')}"
+    )
+    return {str(n): int(i) for n, i in conn.execute(query, [list(names)]).fetchall()}
+
+
 def origin_ids(conn: Conn, access: Access, attrs: Row | None) -> set[int]:
     """The source of the register an entity was made from (``attrs.origin``, "<source>:<code>"), to credit it."""
     name = str((attrs or {}).get("origin") or "").partition(":")[0]

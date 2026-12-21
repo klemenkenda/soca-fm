@@ -1583,6 +1583,8 @@ The owner asked which model makes a forecast and how good it is, in numbers peop
 - **In a row of the table:** back-tests only, the first 24 hours ahead. Live scores are not mixed in.
 - **Percent** is the mean absolute error over the mean measured value, and only where zero means none: not for levels and temperatures.
 - **On the page of a model** the numbers of a group are medians over its series. The skill stays the geometric mean of D-057.
+- **Models beside each other** are compared only on the forecasts that every model tried in the group made. The models were tried on different periods (the river model with rain and snow in a calm December, Chronos-2 in the summer of 2020 too), and over all of their own forecasts the better one looked worse.
+- **No R2** for a series whose spread is below a thousandth of its size: there is nothing to explain. Below 0 only "below 0" is shown.
 - **What R2 hides.** A slow river has a high R2 with any model, the simplest too. The page of a model therefore shows it beside the other models, and says so.
 
 ## D-101: Fire and police stations come from OpenStreetMap (2026-12-21)
@@ -1638,3 +1640,15 @@ Hourly in the summer of 2020, with ERA5-Land in place of a forecast (so better w
 **Tried and not taken:** the simulated flow alone (better in wet years, worse than Chronos-2 from the second day in summer); the logarithm of the flow (runs away on small streams). The weights of the three were chosen on the same periods as shown; the wet years and the live scores to come are the fairer test.
 
 **Consequences.** A run of the group reads two years of ECMWF runs at each issue time. If they cannot be read, or ECMWF is silent for days, `chronos2_runoff` has no forecast for that issue time and the others are stored. The run keeps the snow of each catchment at the issue time (`inputs.groups.rivers.runoff.snow_mm`). 28 days of hourly context hold few floods to learn from; a longer one is to be tried as the hourly record grows.
+
+## D-103: A map of the objects themselves, drawn from our own vector tiles (2026-12-21)
+
+The owner asked for a page like the map, without sensor data, that shows every entity the twin can depict, "so that we are aware of all that is possible".
+
+- **`/objects`**, open to everybody, each caller seeing what their role allows. Every type of the vocabulary is listed: counted, with those that have no position, and at the end the types of which there is nothing (the two reasons, no data and no permission, are not told apart, so that nothing is given away).
+- **No measurement is on it.** Measuring places are there as places, folded and off at first; what is measured is on the object's own page.
+- **Vector tiles, on Leaflet.** The answers as GeoJSON hold at most 5,000 objects; bridges, settlements and pipelines are more or heavier. The tiles of plan 12 step 7 are decoded with `@mapbox/vector-tile` and `pbf` (BSD) and drawn on a canvas; the map library stays the one the portal has.
+- **Tiles of types asked for by name** hold areas too, and at every zoom; without names the old rule stays (critical types from afar, no areas). What is smaller than about three pixels is a point, or a bridge would vanish from afar.
+- **Tiles are counted apart** in the requests per minute, five times the allowance: a visitor without a login has 60 a minute, which one look around the map would use up.
+- **Colour is the group, shape is the type** (`web/src/components/map/entityKinds.ts`). A type added to the vocabulary shows in the last group until it is named there.
+

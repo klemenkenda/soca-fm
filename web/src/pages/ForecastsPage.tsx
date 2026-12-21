@@ -24,6 +24,7 @@ import { SmallCurve } from '../components/status/SmallCurve';
 import { StateIcon } from '../components/status/StateIcon';
 import css from '../components/status/status.module.css';
 import { formatDuration, formatNumber, formatTime, formatUnit, plainCode, seriesLabel } from '../format';
+import { r2Text } from '../components/r2';
 import page from './page.module.css';
 
 /** ARSO's warnings that speak of what a group forecasts. */
@@ -116,7 +117,7 @@ function Accuracy({ accuracy, unit }: { accuracy: ForecastSeriesItem['accuracy']
   const rmse = `${formatNumber(Number(accuracy.rmse.toPrecision(2)), lang, 3)} ${formatUnit(unit)}`;
   return (
     <>
-      {accuracy.r2 != null && <span className={css.r2}>{`R² ${formatNumber(accuracy.r2, lang, 2)}`}</span>}
+      {accuracy.r2 != null && <span className={css.r2}>{`R² ${r2Text(accuracy.r2, lang, t)}`}</span>}
       <span className={page.sub}>{t('forecasts.rmse', { value: rmse })}</span>
       {accuracy.share != null && (
         <span className={page.sub}>
@@ -150,9 +151,7 @@ function GroupSeries({ group }: { group: string }) {
         const found = data.items.filter(
           (s) =>
             (!quantity || s.quantity === quantity) &&
-            `${s.place ?? ''} ${s.name ?? ''}`
-              .toLocaleLowerCase(lang)
-              .includes(search.trim().toLocaleLowerCase(lang)),
+            `${s.place ?? ''} ${s.name ?? ''}`.toLocaleLowerCase(lang).includes(search.trim().toLocaleLowerCase(lang)),
         );
         const rows = all ? found : found.slice(0, SHOWN);
         return (
@@ -207,7 +206,10 @@ function GroupSeries({ group }: { group: string }) {
                             {curveOf.has(s.series_id) && (
                               <SmallCurve
                                 curve={curveOf.get(s.series_id)!}
-                                label={t('forecasts.curveOf', { place: s.place ?? '', quantity: seriesLabel(s, nameOf(s.quantity)) })}
+                                label={t('forecasts.curveOf', {
+                                  place: s.place ?? '',
+                                  quantity: seriesLabel(s, nameOf(s.quantity)),
+                                })}
                               />
                             )}
                           </td>

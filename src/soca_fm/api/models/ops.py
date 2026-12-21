@@ -77,7 +77,7 @@ class OpsIngest(Model):
 class FlowNode(Model):
     id: str = Field(description="`domain:*`, `step:*`, `store:*`, `kind:*` or `access:*`.", examples=["store:lake"])
     column: int = Field(
-        description="0 the field of the source, 1 how far its download is, 2 the store, 3 the kind, 4 who may see it."
+        description="0 the field of the source, 1 how far its download is (`step:waiting`: not here yet), 2 the store, 3 the kind, 4 who may see it."
     )
     records: int
 
@@ -85,6 +85,7 @@ class FlowNode(Model):
 class FlowLink(Model):
     source: str
     target: str
+    domain: str = Field(description="The field of the source the records come from: a band keeps it all the way.")
     records: int
 
 
@@ -98,6 +99,7 @@ class FlowSource(Model):
     parts_done: int | None = Field(None, description="Parts of its downloads that are here; null: it has no download.")
     parts_planned: int | None = None
     step: str = Field(description="`complete`, `downloading`, or `live`: collected live only, nothing to download.")
+    waiting: int = Field(description="Records its downloads still plan, a guess; 0: none, or no guess could be made.")
 
 
 class FlowFacts(Model):
@@ -105,6 +107,8 @@ class FlowFacts(Model):
     sources_with_records: int
     series: int
     collected: int
+    waiting: int = Field(description="Records the downloads still plan: a guess, see `step:waiting`.")
+    waiting_unknown: list[str] = Field(description="Downloads for which no guess could be made.")
     parts_done: int = Field(
         description="Parts of all downloads that are here (a station and a year, a month of a grid)."
     )
