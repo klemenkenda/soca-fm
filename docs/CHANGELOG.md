@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21 23:17: Plan 15 and 14, the flood zone on the map of a scenario's result, deployed on sentinel
+
+- A result on an official flood zone draws the zone of its return period, from zoom 11 on, in violet (the residents' scale is blue); the municipalities fade so that it is seen. A note says when to zoom in, that only the coloured municipalities are counted, and when the zone could not be loaded.
+- From the tiles the API had already. The layer is shared with `/objects` (`web/src/components/map/floodZones.ts`). No scenario has been looked at with it on sentinel yet.
+- PR #178: pulled 60cf7ef, `web/` built. No migration, no restart.
+
 ## 2026-12-21: Plan 13, live station rain without gaps (code)
 
 - `arso_live` now also stores `tp_12h_acc`, ARSO's running total of rain since 06 or 18 UTC. `rr_val` is the rain of the station's own interval: 84 of about 100 stations report every 10 minutes and are polled every 30, so it held 890 of the 2,586 mm that fell at them between polls from 18 to 21 December. The other 16 report every 30 minutes and lose nothing.
