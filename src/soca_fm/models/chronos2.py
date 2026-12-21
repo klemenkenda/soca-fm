@@ -35,7 +35,11 @@ def _pipeline(weights: str, device: str) -> Any:
         if (weights, device) not in _pipelines:
             from chronos import BaseChronosPipeline
 
-            _pipelines[weights, device] = BaseChronosPipeline.from_pretrained(weights, device_map=device)
+            try:  # the weights already on this machine, without asking the hub whether they are the newest
+                pipe = BaseChronosPipeline.from_pretrained(weights, device_map=device, local_files_only=True)
+            except OSError:
+                pipe = BaseChronosPipeline.from_pretrained(weights, device_map=device)
+            _pipelines[weights, device] = pipe
         return _pipelines[weights, device]
 
 

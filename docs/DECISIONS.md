@@ -1225,3 +1225,45 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 - **Pan and zoom**: 2000 places, the veil, the background and 40 alerts. The usual frame takes no longer than 1/60 s, and nine of ten no longer than two of them.
 
 **Consequences.** On the development machine: interactive after 1.1 to 1.4 s; frames of 16.7 ms. The background tiles are answered by the test, so the speed of their servers is not in these numbers.
+
+## D-080: Forecasting, second part: Chronos-2 and ETS, bands that hold what they say, which model runs and which is shown (2026-12-21)
+
+The owner asked that the gap to plan 13's acceptance checks be closed. This records what was built for it, what was measured, and what follows from the numbers.
+
+**Models.** Two more behind the interface of D-057, each one file in `src/soca_fm/models/`:
+
+- `chronos2`: Chronos-2 as it comes (zero-shot), each series alone, no covariates yet. On sentinel's GPU in half precision; against full precision its values differ by 0.02 % in the median case and 1.4 % at the 99th percentile. One forecast of all 326 river series takes 0.2 s and **0.78 GB** of GPU memory at its peak (power 0.47 GB): far under the 9 GB of the plan. The weights are read from the machine's cache, without asking the hub.
+- `ets`: exponential smoothing with additive errors and the daily cycle, with no trend or a damped one by AICc. With `statsmodels`, not `statsforecast` as the plan says: `statsforecast` would take pandas from 3 back to 2 in the environment that runs the whole corpus. It fits a series in about 0.04 s.
+
+A context that ends in values not yet published is cut at its newest value and forecast that much further, in every model alike.
+
+**Back-tests** (read-only on sentinel's database, every six hours, 2026-11-20 to 2026-12-20, 120 issue times; skill is one minus the model's mean absolute error over that of seasonal naive, the geometric mean over series; coverage is how often the 10-90 % band held the measured value):
+
+| Rivers, 326 series | 1-6 h | 7-24 h | 25-48 h | 49-72 h | coverage |
+|---|---:|---:|---:|---:|---|
+| persistence | +0.62 | +0.21 | +0.13 | +0.06 | 87 to 90 % |
+| Chronos-2 | +0.60 | +0.16 | +0.08 | +0.03 | 73 to 79 % |
+| ETS | -0.33 | -1.27 | -0.63 | -0.59 | 86 to 93 % |
+| seasonal naive | 0 | 0 | 0 | 0 | 87 to 92 % |
+
+| Air, 48 series | 1-6 h | 7-24 h | 25-48 h | 49-72 h | coverage |
+|---|---:|---:|---:|---:|---|
+| Chronos-2 | +0.43 | +0.15 | +0.17 | +0.16 | 69 to 76 % |
+| ETS | +0.33 | +0.03 | +0.03 | -0.05 | 79 to 95 % |
+| persistence | +0.32 | 0.00 | +0.01 | -0.07 | 70 to 77 % |
+| seasonal naive | 0 | 0 | 0 | 0 | 70 to 73 % |
+
+Chronos-2 on the other two groups: sea (3 series, the same 30 days) +0.53, +0.19, +0.14, +0.12 with 74 to 78 % coverage; power (6 series, daily issue times of six months to 2026-12-20) +0.53, +0.47, +0.34, +0.24 and +0.12 at four to seven days, with 72 to 75 % coverage up to three days and 69.6 % beyond.
+
+What the numbers say:
+
+- **Air, power, sea:** Chronos-2 is better than both naive forecasts at every lead time. It runs there and is the model shown.
+- **Rivers:** in the median Chronos-2 does not beat persistence, so by the rule of D-057 (a model for rivers must beat both) persistence stays the model shown. Its band is the far better one though (pinball skill +0.77, +0.45, +0.29, +0.12 against +0.65, +0.21, +0.08, -0.01), and the band is what a warning will be made from, so it runs for rivers too and collects live scores. The month had little high water; nothing here says how either does on a flood wave. That needs the precipitation forecast as a covariate (step 4) and the event scores (step 16).
+- **ETS** is worse than naive on rivers and no better than persistence on air. It stays in the code for back-tests and runs nowhere.
+
+**Bands.** A band that is too narrow or too wide is corrected by one factor per lead bucket, by which every quantile is moved from the median (`forecast/calibrate.py`): the 80th percentile, over the cells of a back-test, of how many half-widths the measured value lay from the median. The factors are written by hand into `targets.yaml` (`calibration` of a group), are kept with each run's inputs, and every back-test reports them (`band_factor` in its summary). The median is never moved. Used once so far: Chronos-2 on air held 69 % at two and three days; with the factors of the first fifteen days (1.04, 1.14, 1.23, 1.19) it held 76, 80, 81 and 77 % on the fifteen days after, which it had not seen. Rivers were left alone: inside the range over the month, and the factors of the first half (below 1) would have been wrong for the second. Power beyond three days (69.6 %) is at the edge and is left as it is until there are live scores.
+
+**A live run** no longer fails as a whole when a model other than the reference fails (GPU busy, library missing): the failure is logged, that model has no forecast for that issue time, the others are stored. A back-test still stops at any error. A run keeps what its model cost (`inputs.groups.<group>.model`: seconds, device, GPU peak).
+
+**Open.** Weather covariates and the test of a deliberate leak (step 4, first acceptance check); event scores and forecast rules with the replay of August 2023 (steps 16 to 19); the live check of 24 issue times is due on 2026-12-27.
+
