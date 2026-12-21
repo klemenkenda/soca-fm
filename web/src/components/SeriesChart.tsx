@@ -7,6 +7,7 @@ import { useSeriesData, useThresholds, type Series } from '../api/queries';
 import { API } from '../auth';
 import { formatInstant, formatNumber, formatUnit } from '../format';
 import { Attribution } from './Attribution';
+import { Download } from './Download';
 import css from './SeriesChart.module.css';
 import { Answer, Loading } from './states';
 
@@ -24,6 +25,23 @@ function span(series: Series, range: Range): { start: string; end: string } {
   return { start: start.toISOString(), end: end.toISOString() };
 }
 
+const RANK: Record<string, number> = { info: 0, warning: 1, alarm: 2 };
+
+/** One line where two thresholds say the same number (a warning and an alarm both at 90): the
+ * higher level is drawn, and its label names both. */
+export function sameValueOnce<T extends { value: number; level: string; label: string }>(items: T[]): T[] {
+  const by = new Map<number, T>();
+  for (const x of items) {
+    const before = by.get(x.value);
+    if (!before) by.set(x.value, x);
+    else {
+      const [hi, lo] = (RANK[x.level] ?? 0) > (RANK[before.level] ?? 0) ? [x, before] : [before, x];
+      by.set(x.value, { ...hi, label: `${hi.label} / ${lo.label}` });
+    }
+  }
+  return [...by.values()].sort((a, b) => a.value - b.value);
+}
+
 export function SeriesChart({ series, label }: { series: Series; label: string }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
@@ -31,7 +49,7 @@ export function SeriesChart({ series, label }: { series: Series; label: string }
   const { start, end } = span(series, range);
   const data = useSeriesData(series.series_id, start, end);
   const thresholds = useThresholds(series.series_id, lang);
-  const lines = (thresholds.data?.items ?? []).map((x) => ({
+  const lines = sameValueOnce(thresholds.data?.items ?? []).map((x) => ({
     value: x.value,
     level: x.level,
     label: `${x.label} ${formatNumber(x.value, lang, 3)}`,
@@ -75,7 +93,7 @@ export function SeriesChart({ series, label }: { series: Series; label: string }
               </Suspense>
               {lines.length > 0 && (
                 <ul className={css.lines} aria-label={t('chart.thresholds')}>
-                  {(thresholds.data?.items ?? []).map((x) => (
+                  {sameValueOnce(thresholds.data?.items ?? []).map((x) => (
                     <li key={x.rule} data-level={x.level}>
                       <span className={css.lineKey} aria-hidden="true" />
                       {t(`chart.level.${x.level}`)}: {x.label}, {number(x.value)}
@@ -103,9 +121,9 @@ export function SeriesChart({ series, label }: { series: Series; label: string }
                 {answer.resolution !== 'raw' && ` ${t(`chart.resolution.${answer.resolution}`)}`}
               </p>
               <p className={css.download}>
-                <a href={csv} download>
+                <Download href={csv} sources={[series.source]}>
                   {t('chart.csv', { count: answer.ts.length })}
-                </a>
+                </Download>
               </p>
               <Attribution credits={answer.attribution} />
             </>

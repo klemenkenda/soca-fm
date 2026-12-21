@@ -6,6 +6,7 @@ import { downloadUrl, useCatalogue, useMe, useQuantities, useSeriesList, useSour
 import { Coverage } from '../components/catalogue/Coverage';
 import { colourOf, familyOf } from '../components/catalogue/fields';
 import flow from '../components/catalogue/catalogue.module.css';
+import { Download } from '../components/Download';
 import { SeriesTable } from '../components/SeriesTable';
 import { Answer } from '../components/states';
 import { formatCompact, formatDay, formatNumber, plainCode } from '../format';
@@ -104,7 +105,7 @@ export function Source() {
             <div className={flow.actions}>
               <h2>{t('source.itsSeries')}</h2>
               {me.data?.may_download && data.n_series > 0 && (
-                <a className={flow.download} href={downloadUrl({ source: name })} download>
+                <Download className={flow.download} href={downloadUrl({ source: name })} sources={[name]}>
                   {t('catalogue.download')}{' '}
                   <small>
                     {t('catalogue.downloadSize', {
@@ -112,7 +113,7 @@ export function Source() {
                       values: formatCompact(data.n_obs, lang),
                     })}
                   </small>
-                </a>
+                </Download>
               )}
             </div>
             <SeriesTable list={series} />

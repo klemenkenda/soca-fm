@@ -86,3 +86,50 @@ test('a broken sensor stays out of the scale; temperature classes step evenly th
   // with a broken value the edges would have spread over a hundred degrees
   expect(c.edges.at(-1)! - c.edges[0]!).toBeLessThan(20);
 });
+
+test('a first look at a series: numbers, spread, a typical day, completeness by year', async () => {
+  const { summarise, histogram, profile, completeness } = await import('./components/explore/stats');
+  const ts = ['2024-01-01T00:00:00Z', '2024-01-01T12:00:00Z', '2024-01-02T00:00:00Z', '2024-01-02T12:00:00Z'];
+  const s = summarise(ts, [1, 3, null, 5])!;
+  expect(s).toMatchObject({ n: 3, missing: 1, mean: 3, min: 1, max: 5, maxAt: ts[3] });
+  expect(s.q.p50).toBe(3);
+  // a stray value goes into the last bin, it does not stretch the bins
+  const values = [...Array.from({ length: 1000 }, (_, i) => i / 100), 1e6];
+  const bins = histogram(values);
+  expect(bins.length).toBeLessThanOrEqual(25);
+  expect(bins.reduce((a, b) => a + b.n, 0)).toBe(1001);
+  expect(bins.at(-1)!.to).toBeLessThan(20);
+  // hours of the local day: midnight UTC is 1 o'clock in Ljubljana in winter
+  expect(profile(ts, [1, 3, 2, 5], 'hour', 'Europe/Ljubljana').map((p) => [p.key, p.mean])).toEqual([
+    [1, 1.5],
+    [13, 4],
+  ]);
+  expect(completeness(['2023-12-31T00:00:00Z', '2024-01-01T00:00:00Z'], [1, null])).toEqual([
+    { year: 2023, share: 1 / 365, days: 1 },
+    { year: 2024, share: 0, days: 0 },
+  ]);
+});
+
+test('two thresholds at the same number are one line of the higher level, naming both', async () => {
+  const { sameValueOnce } = await import('./components/SeriesChart');
+  const lines = sameValueOnce([
+    { value: 90, level: 'warning', label: 'information threshold' },
+    { value: 50, level: 'info', label: 'limit' },
+    { value: 90, level: 'alarm', label: 'alert threshold' },
+  ]);
+  expect(lines).toEqual([
+    { value: 50, level: 'info', label: 'limit' },
+    { value: 90, level: 'alarm', label: 'alert threshold / information threshold' },
+  ]);
+});
+
+test('snow and rain keep their few large values: most stations have none, and those that have are the news', async () => {
+  const { plausible } = await import('./components/overview/geo');
+  // the snow of 21 Dec 2026: 59 stations without, eight with, up to 164 cm on Kanin
+  const snow = [...Array<number>(59).fill(0), 1, 1, 1, 7, 23, 31, 44, 164];
+  const amount = plausible(snow, 0, 1000, false);
+  expect(snow.filter(amount)).toHaveLength(67);
+  expect(amount(-5)).toBe(false); // outside the valid range all the same
+  // what went wrong: judged like a temperature, everything above 0.8 cm was a broken sensor
+  expect(snow.filter(plausible(snow, 0, 1000))).toHaveLength(59);
+});

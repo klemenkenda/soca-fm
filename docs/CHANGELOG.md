@@ -4,13 +4,24 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: snow and rain bars on the overview showed nothing (code, fix of D-065)
+
+- The check for broken sensors (eight median deviations from the median) was applied to every layer. Snow and rain are zero at most stations, so the median and its deviation were zero and every station with snow or rain was left out: 8 of 67 snow stations, up to 164 cm on Kanin. The check now holds for temperatures only; amounts keep the valid range alone. Test with that day's snow.
+- Deployed on sentinel earlier today: #94 (first look, open warnings, licence dialog; build only).
+
+## 2026-12-21: first look at a series, open warnings, licence before downloads (code, D-066)
+
+- Deployed on sentinel earlier today: #86 (threshold lines, scales on the overview; pull, `jobs restart api`, build).
+- New in the web application only: the first look below a series in the catalogue, descriptions and map links of series, open warnings on the overview and the map, the licence dialog before every download, one line where two thresholds share a number.
+- To deploy: pull, build `web/`; no restart.
+
 ## 2026-12-21: Plan 12, flood zones (code only; nothing is deployed)
 
 The flood map was downloaded to a laptop and imported into a local database for the trial.
 
 - `ingest/drsv_hidro.py`: the layers `flood_q10`, `flood_q100`, `flood_q500`, `flood_valid` (DRSV's integral flood hazard map, CC BY 4.0). `infra/shapefile.py` reads polygons.
 - Migration **0015**: `hazard_zone`.
-- `infra/hazards.py`, `python -m soca_fm.infra floods` and `exposed`: Q100 579.5 km² in 54,627 zones, as the map states; in Ljubljana 79 critical entities (bridges) in Q100 zones, found in 31 to 97 ms (D-066).
+- `infra/hazards.py`, `python -m soca_fm.infra floods` and `exposed`: Q100 579.5 km² in 54,627 zones, as the map states; in Ljubljana 79 critical entities (bridges) in Q100 zones, found in 31 to 97 ms (D-067).
 - To deploy: DEPLOYMENT.md §3.14, "Flood zones".
 
 ## 2026-12-21: Plan 13, what is kept of a forecast run (code only; nothing runs)

@@ -1045,7 +1045,21 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 
 **Consequences.** A new threshold rule shows on the charts of its series without a change to the pages.
 
-## D-066: Flood zones from DRSV's integral flood hazard map, in hazard_zone (2026-12-21)
+## D-066: A first look at a series in the catalogue; open warnings on the overview and the map; the licence before every download (2026-12-21)
+
+**Context.** The owner asked for an exploratory analysis below a series chosen in the catalogue, for a description beside the key of a series as the old site had, for "show on the map", for the alerts to be shown, and for the user to agree to the licence of the data before a download, as a dialog.
+
+**Decision.**
+
+- **First look.** Choosing a series in the catalogue's list (the choice is in the address, `?series=`) shows below the list its chart with the threshold lines and, from the last year of the series (at the finest resolution under 20 000 values): the number of values and the share missing, mean and standard deviation, median, the range of the middle 90 %, the lowest and highest with their days; the spread of the values as bars with the threshold lines; a typical day by hour of local time (only when every hour has at least seven values); a typical year by month (over the whole history by day when it is longer than a year); the share of each year's days that have a value. Worked out in the browser from what `/series/{id}/data` returns; the threshold logic stays in the API (plan 15, pitfalls).
+- **Description of a series.** The list says where (the place, linked to its page, with a pin to it on the map) and what (statistic and period, "official"), then the key.
+- **Show on the map.** `/map?place=<entity>` opens the place's panel and draws its dot whatever the layers say; linked from the list, the first look, the series page and the place page.
+- **Open warnings.** The overview has a card of the open hazard alerts, alarms first, each a link to its place on the map. The map draws them as triangles (warning amber, alarm red: the status colours, with the level in words in the tooltip and the list) above the places, with a list in the layers panel; operators may add the alerts on the data. From `GET /alerts` (D-063).
+- **Licence before a download.** Every download (Parquet of a choice, of a source or of a series, CSV of a chart) opens a dialog with the licence of each source in the file, its link and how to cite it; the file is fetched only after the box "I will use these data under the licences above and cite the sources" is ticked. Asked every time: one file may hold other sources than the last. Nothing is recorded on the server.
+
+**Consequences.** The old site's warning layer and site profiles are back (plan 15, the list of old features). The agreement is a statement of the person in the browser, not a record; a record per download would need a table and is not made.
+
+## D-067: Flood zones from DRSV's integral flood hazard map, in hazard_zone (2026-12-21)
 
 **Context.** Plan 12 part E asks for a table of hazard zones, subdivided for fast intersection, with river floods from DRSV first, and acceptance check 5 asks that "entities of critical types inside Q100 flood zones in municipality X" answer in under 200 ms. DRSV publishes the integral flood hazard map (IKPN, CC BY 4.0 on OPSI) on the same server as the hydrography (D-055): the areas flooded at the 10-, 100- and 500-year flow as shapefiles (61 to 93 MB each), and the areas where its results are valid.
 

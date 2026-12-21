@@ -445,7 +445,7 @@ Outlines and official codes of municipalities, administrative units and settleme
 - Needs the municipalities of register B1 (the entities' parents); no migration.
 - The entities are `restricted` while the licence of the register's publication is not stated (D-064).
 
-**Flood zones** (D-066; **not deployed yet**): the integral flood hazard map of DRSV in `hazard_zone`, and the critical entities in it.
+**Flood zones** (D-067; **not deployed yet**): the integral flood hazard map of DRSV in `hazard_zone`, and the critical entities in it.
 
 | To | Run |
 |---|---|
@@ -459,7 +459,7 @@ Outlines and official codes of municipalities, administrative units and settleme
 - `python -m soca_fm.ingest drsv_hidro` without `--layers` now fetches the flood layers too.
 ### 3.15 Forecasts (plan 13)
 
-The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a file in `src/soca_fm/models/`. **Nothing of it is a service yet.** Migration 0013 (`forecast_score`) is applied on sentinel since 2026-12-21, with the road network's 0014; the table stays empty until a run or `forecast score` is started.
+The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a file in `src/soca_fm/models/`. The job `forecast` runs it since 2026-12-21 (the owner's go): power, rivers, air and sea every six hours at :20, persistence and seasonal naive. Migration 0013 (`forecast_score`) is applied on sentinel since 2026-12-21, with the road network's 0014; the table stays empty until a run or `forecast score` is started.
 
 | To | Run |
 |---|---|
@@ -467,7 +467,7 @@ The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a
 | Forecast a group for its newest issue time **without storing anything** | `python -m soca_fm.forecast run --group power --dry` |
 | Forecast and store (once per model and issue time; a second run changes nothing) | `python -m soca_fm.forecast run --group power`, or `--due` for every enabled group |
 | See what the service would ask the queue for now (nothing is queued) | `python -m soca_fm.forecast due` |
-| The service of the queue `forecast`: asks for what is due, does it, sleeps a minute | `python -m soca_fm.forecast worker` (`--once`: one pass). **Not in `jobs/services.py` yet**: it starts storing forecasts, which waits for the owner (D-057) |
+| The service of the queue `forecast`: asks for what is due, does it, sleeps a minute | `python -m soca_fm.forecast worker` (`--once`: one pass); it is the supervisor's job `forecast`. After a change of `src/soca_fm/forecast/`, `src/soca_fm/models/` or `targets.yaml`: `jobs restart forecast` |
 | See how many rows the retention would delete from old runs, deleting nothing | `python -m soca_fm.forecast thin --dry` (without `--dry` it thins; the service asks for it once a day) |
 | Score the stored forecasts of the last days against what happened | `python -m soca_fm.forecast score` (`--days 10`; needs migration 0013) |
 | Forecast past issue times and score them, **into files only** | `python -m soca_fm.forecast backtest --group rivers --start 2026-12-02 --end 2026-12-16 --every 6h` (`--out <folder>`; default `data\forecast\backtest\<group>\<period>`) |
@@ -476,7 +476,6 @@ The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a
 - `backtest`, `targets` and `run --dry` only read the database, so they may be run from a separate worktree (§3.7, with `SOCA_FM_DATABASE_URL` in the environment and `--out` outside `data`). A back-test of rivers over two weeks, every six hours, took 3.5 minutes; of power over 53 days, 11 seconds.
 - **The queue** (D-057): for every enabled group whose issue time has come the service puts one job `run` into the queue `forecast` (key `forecast:run:<group>:<issue time>`), and from 02:00 UTC one job `score` a day, which scores the last ten issue days again, and one job `thin`. A job is done in one transaction. One that fails is tried again by the queue (three attempts, 30 s and 60 s apart); the schedule never asks twice for the same issue time, so a run that failed for good is made by hand with `run --group G --issue T`. What was asked and what came of it: `SELECT kind, payload, status, attempts, error, result FROM job WHERE queue = 'forecast' ORDER BY job_id DESC`.
 - **What is kept** (the owner, 2026-12-21, D-057; `retention` in `targets.yaml`): a run stays whole for 90 days. After that only its median at the lead times 1, 3, 6, 12, 24, 48 and 72 h stays, for good, and the run says so in `forecast_run.inputs.thinned`. Nothing else ever changes or deletes a stored forecast (D-005), and a thinned run is not scored again: its rows in `forecast_score` stay. Providers' forecasts and scenario runs are not thinned.
-- Do not run `run` without `--dry`, nor `worker`, on sentinel before the owner says live runs may start.
 - A run made for an issue time older than one period of the group's schedule knows only what had been published by then (the publication lags of `targets.yaml`), and says so in `forecast_run.inputs`.
 
 ## 4. atena

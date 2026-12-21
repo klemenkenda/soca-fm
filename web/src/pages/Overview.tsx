@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 
 import {
+  useAlerts,
   useEventSummary,
   useEventTypes,
   useLatest,
@@ -47,7 +48,9 @@ const LAYERS = [
 /** How each layer's values are shown: cold and warm around 0 °C, even steps, quantiles, or bars of the amount. */
 const DIVERGING = new Set(['air_temperature']);
 const EVEN = new Set(['water_temperature']);
-const BARS: Record<string, string> = { snow_depth: 'var(--seq-2)', precipitation: 'var(--seq-4)' };
+/** Values that gather around a typical one, so a value far from it is a broken sensor. */
+const NEAR = new Set(['air_temperature', 'water_temperature']);
+const BARS: Record<string, string> = { snow_depth: 'var(--seq-3)', precipitation: 'var(--seq-5)' };
 /** A station's value older than this is not on the map: it would not be "now". */
 const FRESH_S = 26 * 3600;
 
@@ -140,9 +143,10 @@ export function Overview() {
       recentOnes.map((s) => s.value),
       quantity?.valid_min,
       quantity?.valid_max,
+      NEAR.has(layer),
     );
     return [recentOnes.filter((s) => ok(s.value)), recentOnes.filter((s) => !ok(s.value))];
-  }, [recentOnes, quantity]);
+  }, [recentOnes, quantity, layer]);
   const classes = useMemo(() => {
     const values = fresh.map((s) => s.value);
     return DIVERGING.has(layer) ? diverging(values) : EVEN.has(layer) ? even(values) : sequential(values);
@@ -334,46 +338,49 @@ export function Overview() {
           {!isEvents && <Attribution credits={latest.data?.attribution} />}
         </section>
 
-        <section className={css.card} aria-labelledby="day-title">
-          <div className={css.cardHead}>
-            <h2 id="day-title">{t('overview.lastDay')}</h2>
-          </div>
-          {dayGroups.length === 0 ? (
-            <p className={css.quiet}>{day.isPending ? t('state.loading') : t('overview.noEvents')}</p>
-          ) : (
-            <ul className={css.kinds}>
-              {dayGroups.map(([g, n]) => (
-                <li key={g}>
-                  <span className={css.kindName}>{nameOf(g)}</span>
-                  <span className={css.kindBar}>
-                    <span style={{ width: `${(100 * n) / dayMax}%` }} />
-                  </span>
-                  <span className={css.kindCount}>{formatNumber(n, lang)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <h3 className={css.subhead}>{t('overview.recent')}</h3>
-          {notable.length === 0 ? (
-            <p className={css.quiet}>{recent.isPending ? t('state.loading') : t('overview.noEvents')}</p>
-          ) : (
-            <ul className={css.events}>
-              {notable.map((e) => (
-                <li key={e.event_id}>
-                  <span className={css.eventName}>{nameOf(e.type)}</span>
-                  <span className={css.eventWhen}>
-                    {formatAge((recent.dataUpdatedAt - new Date(e.t_start).getTime()) / 1000, lang)}
-                  </span>
-                  {e.severity != null && e.severity >= 3 && (
-                    <span className={css.severity} data-level={e.severity}>
-                      {t('overview.severity', { n: e.severity })}
+        <div className={css.stack}>
+          <AlertsCard />
+          <section className={css.card} aria-labelledby="day-title">
+            <div className={css.cardHead}>
+              <h2 id="day-title">{t('overview.lastDay')}</h2>
+            </div>
+            {dayGroups.length === 0 ? (
+              <p className={css.quiet}>{day.isPending ? t('state.loading') : t('overview.noEvents')}</p>
+            ) : (
+              <ul className={css.kinds}>
+                {dayGroups.map(([g, n]) => (
+                  <li key={g}>
+                    <span className={css.kindName}>{nameOf(g)}</span>
+                    <span className={css.kindBar}>
+                      <span style={{ width: `${(100 * n) / dayMax}%` }} />
                     </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+                    <span className={css.kindCount}>{formatNumber(n, lang)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <h3 className={css.subhead}>{t('overview.recent')}</h3>
+            {notable.length === 0 ? (
+              <p className={css.quiet}>{recent.isPending ? t('state.loading') : t('overview.noEvents')}</p>
+            ) : (
+              <ul className={css.events}>
+                {notable.map((e) => (
+                  <li key={e.event_id}>
+                    <span className={css.eventName}>{nameOf(e.type)}</span>
+                    <span className={css.eventWhen}>
+                      {formatAge((recent.dataUpdatedAt - new Date(e.t_start).getTime()) / 1000, lang)}
+                    </span>
+                    {e.severity != null && e.severity >= 3 && (
+                      <span className={css.severity} data-level={e.severity}>
+                        {t('overview.severity', { n: e.severity })}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
       </div>
 
       <section className={css.card} aria-labelledby="week-title">
@@ -403,5 +410,66 @@ export function Overview() {
         <Attribution credits={week.data?.attribution} />
       </section>
     </>
+  );
+}
+
+/** The open warnings of hazards, alarms first: what is happening now, each a link to its place on the map. */
+function AlertsCard() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const alerts = useAlerts(['hazard'], lang);
+  const items = alerts.data?.items ?? [];
+  const alarms = items.filter((a) => a.level === 'alarm').length;
+  return (
+    <section className={css.card} aria-labelledby="alerts-title">
+      <div className={css.cardHead}>
+        <h2 id="alerts-title">{t('alerts.title')}</h2>
+        {items.length > 0 && (
+          <span className={css.count}>
+            {alarms > 0
+              ? t('alerts.countAlarms', {
+                  count: items.length,
+                  n: formatNumber(items.length, lang),
+                  alarms: formatNumber(alarms, lang),
+                })
+              : t('alerts.count', { count: items.length, n: formatNumber(items.length, lang) })}
+          </span>
+        )}
+      </div>
+      {alerts.isPending ? (
+        <p className={css.quiet}>{t('state.loading')}</p>
+      ) : alerts.isError ? (
+        <p className={css.quiet}>{t('state.failed')}</p>
+      ) : items.length === 0 ? (
+        <p className={css.quiet}>{t('alerts.none')}</p>
+      ) : (
+        <>
+          <ul className={css.alerts}>
+            {items.slice(0, 6).map((a) => (
+              <li key={a.alert_id}>
+                <span className={css.tri} data-level={a.level} aria-hidden="true" />
+                <span className={css.alertText}>
+                  {a.entity_id != null ? <Link to={`/map?place=${a.entity_id}`}>{a.title}</Link> : a.title}
+                  <small>
+                    {t(`chart.level.${a.level}`)}
+                    {a.last_value != null &&
+                      `, ${t('alerts.value', {
+                        value: formatNumber(a.last_value, lang, 3),
+                        threshold: formatNumber(a.threshold ?? NaN, lang, 3),
+                        unit: formatUnit(a.unit),
+                      })}`}
+                  </small>
+                </span>
+              </li>
+            ))}
+          </ul>
+          {items.length > 6 && (
+            <p className={css.more}>
+              <Link to="/map">{t('alerts.all', { n: formatNumber(items.length, lang) })}</Link>
+            </p>
+          )}
+        </>
+      )}
+    </section>
   );
 }
