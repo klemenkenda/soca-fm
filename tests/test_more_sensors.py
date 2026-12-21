@@ -1,4 +1,5 @@
 import pandas as pd
+import pytest
 
 from soca_fm.ingest import elektro_ljubljana, eles, radioaktivnost, sensor_community
 
@@ -66,6 +67,57 @@ def test_radioaktivnost_latest_is_one_query_and_keeps_two_days(tmp_path, monkeyp
     assert radioaktivnost.poll_latest(Site(), now) == 1
     assert calls == [([7, 8], ["DoseRate"], True)]
     assert pd.read_parquet(f)["value"].tolist() == [2.0, 90.0]      # old one dropped, corrected one replaced
+
+
+def test_radioaktivnost_latest_hands_its_readings_to_the_loader(tmp_path, monkeypatch):
+    """The live file is not a table the loader reads. Each poll also writes one table per UTC day and
+    announces it; the first poll brings in every day the live file holds."""
+    import datetime as dt
+    import json
+
+    import pandas as pd
+
+    from soca_fm.ingest import common
+    monkeypatch.setattr(common, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path / "raw")
+    monkeypatch.setattr(common, "PROVENANCE_DIR", tmp_path / "prov")
+    monkeypatch.setattr(common, "OUTBOX_DIR", tmp_path / "outbox")
+    monkeypatch.delenv("SOCA_FM_NO_OUTBOX", raising=False)
+    d = tmp_path / "raw" / "radioaktivnost"
+    (d / "_polls" / "live").mkdir(parents=True)
+    (d / "series.jsonl").write_text(json.dumps({"series_id": "radioaktivnost:7:DoseRate", "variable": "DoseRate",
+                                                "station_id": "7"}), encoding="utf-8")
+    pd.DataFrame({"series_id": "radioaktivnost:7:DoseRate", "value": [1.0, 2.0],
+                  "timestamp": pd.to_datetime(["2026-12-18T20:00Z", "2026-12-19T10:00Z"])}).to_parquet(
+        d / "_polls" / "live" / "latest.parquet")
+
+    class Site:
+        def __init__(self, at, value):
+            self.at, self.value = at, value
+
+        def query(self, ids, cols, a, b, by_station=False):
+            return [{"ID_MeasurementPoint": 7, "DateTimeGraph": self.at, "MinutePart": 30, "_001_Avg_DoseRate": self.value}]
+
+    def notices():
+        return sorted(json.loads(p.read_text(encoding="utf-8"))["path"] for p in (tmp_path / "outbox").glob("*.json"))
+
+    now = dt.datetime(2026, 12, 19, 18, tzinfo=dt.timezone.utc)
+    assert radioaktivnost.poll_latest(Site("2026-12-19T18:30:00+01:00", 90.0), now) == 1
+    days = {p.parent.name: pd.read_parquet(p) for p in (d / "_polls").glob("2*/latest.parquet")}
+    assert sorted(days) == ["20261218", "20261219"]                 # the day before had no table yet: it comes too
+    assert days["20261218"]["value"].tolist() == [1.0] and days["20261219"]["value"].tolist() == [2.0, 90.0]
+    tables = [n for n in notices() if "/live/" not in n]
+    assert tables == ["raw/radioaktivnost/_polls/20261218/latest.parquet", "raw/radioaktivnost/_polls/20261219/latest.parquet"]
+
+    # the next poll: only the day it brought readings for is written and announced again, with all of that day
+    assert radioaktivnost.poll_latest(Site("2026-12-19T19:00:00+01:00", 91.0), now + dt.timedelta(minutes=30)) == 1
+    assert pd.read_parquet(d / "_polls" / "20261219" / "latest.parquet")["value"].tolist() == [2.0, 90.0, 91.0]
+    again = [n for n in notices() if "/live/" not in n]
+    assert again.count("raw/radioaktivnost/_polls/20261219/latest.parquet") == 2
+    assert again.count("raw/radioaktivnost/_polls/20261218/latest.parquet") == 1
+    loader = pytest.importorskip("soca_fm.store.loader")
+    m = loader.TABLE.match(again[-1])
+    assert m and m["source"] == "radioaktivnost" and m["day"] == "20261219" and m["name"] == "latest"
 
 
 def test_fuel_snapshot_has_a_key_of_its_own():
