@@ -15,6 +15,10 @@ Times are local (CET) unless marked UTC.
 - The road counters by their speed against the usual one, and the jams reported to NAP (`GET /map/traffic`, D-099). The old layer of slow road stretches is dropped for now and is in the backlog of `PLAN.md`. To deploy: pull, build `web/`, `jobs restart api`. No migration.
 - PR #154 (passwords and groups) was deployed at about 17:08: `alembic upgrade head` (revision 0022), `jobs restart api`, `web/` built. The account `admin` was made without a password.
 
+## 2026-12-21: Plan 16, closed accidents leave the situation board (code)
+
+- Accidents and road closures that the road feed has ended are no longer on `/board`; `/situation` lists them as ended. 112 interventions have no end in their data and stay for 24 hours. To deploy: pull, build `web/`.
+
 ## 2026-12-21: Plan 14, scenarios: the framework and type 1 (code)
 
 - `src/soca_fm/scenarios/`, the job `scenarios`, `/api/v1/scenario-types`, `/scenarios`, `/scenario-runs` (D-098). No migration. To deploy: pull (the supervisor starts the new job by itself) and `jobs restart api`, build `web/` (the board of parts has a tile for it).
