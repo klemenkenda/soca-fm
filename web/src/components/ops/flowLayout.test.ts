@@ -34,3 +34,15 @@ test('the nodes of a column are stacked to one scale and the bands fill them', (
 test('an empty diagram is drawn as nothing', () => {
   expect(layout([], [], 500, 200)).toMatchObject({ boxes: [], bands: [] });
 });
+
+test('bands of two groups between the same nodes lie side by side', () => {
+  const two = [
+    { source: 'domain:a', target: 'store:db', records: 30, group: 'water' },
+    { source: 'domain:a', target: 'store:db', records: 20, group: 'energy' },
+  ];
+  const { bands } = layout(nodes.slice(0, 3), two, 512, 216);
+  expect(bands.map((b) => b.key)).toEqual(['domain:a>store:db>energy', 'domain:a>store:db>water']);
+  expect(bands[0]!.path.startsWith(`M${NODE_W},0 `)).toBe(true);
+  expect(bands[1]!.path.startsWith(`M${NODE_W},${bands[1]!.path.split(',')[1]!.split(' ')[0]}`)).toBe(true);
+  expect(bands[1]!.path).not.toBe(bands[0]!.path);
+});

@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Operations: the data flow in colour, with a guess of what still waits (code only; not deployed)
+
+- Asked by the owner after the first page: more colour, and the data still to be loaded, speculated.
+- A band has the colour of the field of its source (the catalogue's families, `--field-*`), all the way from the source to who may see it; a legend names the colours, and pointing at one lights its bands. `GET /api/v1/ops/flow` gives every link its `domain`.
+- `step:waiting`, drawn hatched and marked with ≈: a guess of the records the downloads still plan. A download's parts are weighed by the rows of the loaded files of its own product (the ledger's rows per file whose name begins with a word of the command: `halfhourly`, `daily`, `recent`); else by the smallest such figure of the source; else, for a source of the lake, by its records per part that is here. On sentinel: about 1.5 billion waiting beside 1.15 billion here, 1.2 billion of it `arso_meteo`. Scaling a whole source by its parts had given 8.5 billion. A download with nothing to go by is named under the diagram.
+- To deploy: pull, `jobs restart api`, build the web application.
+
 ## 2026-12-21 18:53: Plan 15 and 14, the pages of what-if scenarios deployed on sentinel
 
 - `/scenarios`: the list, a new one (flood zone, drawn area, surroundings of a place), the result with its limits, map and files, and two results side by side. For people who are logged in; saving and running needs the scope `write:scenarios`. With them all boxes of plan 15 are ticked. No scenario has been run there yet.
