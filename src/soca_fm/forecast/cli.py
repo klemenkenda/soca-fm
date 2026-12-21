@@ -14,6 +14,7 @@
 ``run`` is idempotent: a group is stored once for a model and an issue time. ``backtest`` reads the
 database and writes files only (default: ``data/forecast/backtest/<group>/<start>_<end>``); with
 ``--keep-scores`` its scores, never its forecasts, also go to ``forecast_score`` as origin 'backtest'.
+``backtest --oracle`` gives the models the weather that came (later runs of the provider) and says so.
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ import pandas as pd
 from soca_fm.config import get_settings
 from soca_fm.store import db
 
-from . import backtest, dataset, retain, run, score, targets, worker
+from . import backtest, dataset, retain, run, score, targets, weather, worker
 
 log = logging.getLogger("soca_fm.forecast")
 
@@ -79,7 +80,8 @@ def _dry(g: targets.Group, t: targets.Targets, issue: str | None) -> dict[str, o
     with db.connect() as conn:
         series = targets.resolve(g, conn)
         lags = t if now - at > g.every else None
-        predictions = run.predict(g, series, at, reader=dataset.store_reader(conn), lags=lags, targets=t)
+        w = weather.from_store(g.covariates, g.step, conn) if g.covariates else None
+        predictions = run.predict(g, series, at, reader=dataset.store_reader(conn), lags=lags, targets=t, weather=w)
     out: dict[str, object] = {"group": g.name, "issue_time": at.isoformat(), "series": len(series), "stored": False}
     for p in predictions:
         v = p.forecast.values
@@ -136,10 +138,13 @@ def cmd_backtest(args: argparse.Namespace) -> int:
             conn=conn,
             models=args.models or None,
             keep_forecasts=args.forecasts,
+            oracle=args.oracle,
         )
     name = f"{pd.Timestamp(args.start):%Y%m%d}_{pd.Timestamp(args.end):%Y%m%d}"
     out = Path(args.out) if args.out else get_settings().data_dir / "forecast" / "backtest" / g.name / name
     backtest.save(result, out)
+    if args.keep_scores and args.oracle:
+        raise SystemExit("the scores of an oracle are never kept")
     if args.keep_scores:
         with db.connect() as conn:
             print(json.dumps({"scores_kept": backtest.keep_scores(conn, result)}))
@@ -178,6 +183,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--models", nargs="*")
     p.add_argument("--out")
     p.add_argument("--forecasts", action="store_true", help="keep every forecast value in a file too (large)")
+    p.add_argument("--oracle", action="store_true",
+                   help="give the models the weather forecasts of later runs: how much a perfect one would be worth")  # fmt: skip
     p.add_argument("--keep-scores", action="store_true", help="write the scores to forecast_score as origin 'backtest'")
     p.set_defaults(f=cmd_backtest)
     args = ap.parse_args(argv)

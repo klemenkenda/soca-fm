@@ -29,6 +29,7 @@ import pandas as pd
 import psycopg
 
 from . import calibrate, dataset, run, score
+from . import weather as weather_inputs
 from .targets import Group, Targets, resolve
 
 log = logging.getLogger(__name__)
@@ -65,8 +66,12 @@ def run_backtest(
     conn: psycopg.Connection[Any],
     models: list[str] | None = None,
     keep_forecasts: bool = True,
+    oracle: bool = False,
 ) -> Result:
-    """``keep_forecasts=False``: every issue time is scored as soon as it is forecast and its values are
+    """``oracle``: give the models the weather forecasts of later runs in place of those that were out
+    at each issue time (weather.py). The result is labelled so and its scores cannot be kept.
+
+    ``keep_forecasts=False``: every issue time is scored as soon as it is forecast and its values are
     let go, so that a year of a large group fits in memory; the result then has no forecasts."""
     began = time.perf_counter()
     issues = issue_times(group, start, end, every)
@@ -78,13 +83,19 @@ def run_backtest(
     hi = issues[-1].floor(group.step) + group.step * group.horizon
     rows = dataset.store_reader(conn)(dataset.all_ids(series), lo, hi)
     reader = dataset.frame_reader(rows)
+    weather = None
+    if group.covariates:
+        weather = weather_inputs.loaded(group.covariates, group.step, conn, lo, hi)
+    elif oracle:
+        raise ValueError(f"group {group.name} names no covariates: there is nothing to be an oracle of")
     seen = score.truth(reader, series, group.step, issues[0].floor(group.step) + group.step, hi)
     frames: list[pd.DataFrame] = []
     scored: list[pd.DataFrame] = []
     forecast_series: list[int] = []
     seconds: dict[str, float] = {}
     for at in issues:
-        predictions = run.predict(group, series, at, reader=reader, lags=targets, targets=targets, only=models)
+        predictions = run.predict(group, series, at, reader=reader, lags=targets, targets=targets, only=models,
+                                  weather=weather, oracle=oracle)  # fmt: skip
         issued = [run.long_frame(p.model.name, at, p.forecast) for p in predictions]
         for p in predictions:
             seconds[p.model.name] = seconds.get(p.model.name, 0.0) + p.seconds
@@ -118,6 +129,14 @@ def run_backtest(
         "publication_lag": {
             src: str(targets.lag(src)) for src in sorted({x.source for s in series for x in (s, *s.history)})
         },
+        "covariates": {
+            "source": group.covariates.source,
+            "label": "oracle" if oracle else "as_issued",
+            "fields": [f.name for f in group.covariates.fields],
+            "publication_lag": str(targets.lag(group.covariates.source)),
+        }
+        if group.covariates
+        else None,
         "rows_read": len(rows),
         "model_seconds": {k: round(v, 2) for k, v in seconds.items()},
         # by what each model's band would have had to be multiplied to hold 80 % (calibrate.py)
@@ -135,6 +154,14 @@ def markdown(result: Result) -> str:
         f"Back-test of group `{s['group']}`: {s['issue_times']} issue times from {s['start']} to {s['end']}, "
         f"every {s['every']}; {s['series_forecast_min']} to {s['series_forecast_max']} of {s['series_selected']} series "
         f"forecast; horizon {s['horizon']} steps of {s['step']}. Skill is against `{s['reference']}`.",
+        *(
+            [
+                "",
+                "**Oracle:** the models were given the weather forecasts of later runs. Not a forecast anyone could have made.",
+            ]
+            if (s.get("covariates") or {}).get("label") == "oracle"
+            else []
+        ),
         "",
         "| model | lead | series | cells | skill (MAE) | skill (pinball) | coverage of 10-90 % |",
         "|---|---|---:|---:|---:|---:|---:|",
@@ -157,11 +184,37 @@ def keep_scores(conn: psycopg.Connection[Any], result: Result) -> int:
 
     from .run import _MODEL
 
+    if (result.summary.get("covariates") or {}).get("label") == "oracle":
+        raise weather_inputs.Leak("the scores of an oracle are not those of a forecast: they are not kept")
     with conn.transaction():
         for name in sorted(set(result.scores["model"])):
             m = models.load(name)
             conn.execute(_MODEL, [m.name, m.version, m.kind])
         return score.write(conn, result.group, result.scores, origin="backtest")
+
+
+def against_oracle(honest: Result, oracle: Result, models: list[str], margin: float = 0.02) -> pd.DataFrame:
+    """Per model and lead bucket: the error of a back-test over that of its oracle, and what looks wrong.
+
+    A model that reads weather forecasts must do worse with those that were out at the time than
+    with the weather of later runs, and the more so the longer the lead. ``suspect`` marks a
+    bucket beyond the first six hours where it does not, by ``margin``: either the weather does not
+    matter to the model there, or the back-test saw what it should not have. Both results must be
+    of the same issue times; ``models`` are those that read covariates."""
+    if (oracle.summary.get("covariates") or {}).get("label") != "oracle":
+        raise ValueError("the second result must be the oracle")
+    if (honest.summary.get("covariates") or {}).get("label") != "as_issued":
+        raise ValueError("the first result must be a back-test with covariates as issued")
+
+    def errors(result: Result) -> pd.Series:
+        t = result.scores[result.scores["model"].isin(models) & (result.scores["n"] > 0)]
+        total = (t["mae"] * t["n"]).groupby([t["model"], t["lead_bucket"]]).sum()
+        return total / t.groupby(["model", "lead_bucket"])["n"].sum()
+
+    out = pd.DataFrame({"mae": errors(honest), "mae_oracle": errors(oracle)}).dropna().reset_index()
+    out["ratio"] = out["mae"] / out["mae_oracle"]
+    out["suspect"] = (out["lead_bucket"] > 1) & (out["ratio"] < 1 + margin)
+    return out
 
 
 def save(result: Result, directory: Path) -> Path:
