@@ -1,6 +1,6 @@
 // The catalogue: what data there is, followed from a field through a quantity and a source to the
 // variables, with the series that match and, for those who may, the download of them as Parquet.
-import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 
@@ -10,12 +10,15 @@ import {
   useEntitySearch,
   useMe,
   useQuantities,
+  useSeries,
   useSeriesList,
   useSources,
 } from '../api/queries';
 import { Flow, Legend, type Dim, type Selection } from '../components/catalogue/Flow';
 import { colourOf, familyOf } from '../components/catalogue/fields';
 import flow from '../components/catalogue/catalogue.module.css';
+import { Download } from '../components/Download';
+import { Explore } from '../components/explore/Explore';
 import { SeriesTable } from '../components/SeriesTable';
 import { Answer } from '../components/states';
 import { formatCompact, formatDay, formatNumber, plainCode } from '../format';
@@ -44,6 +47,23 @@ export function Catalogue() {
   const filter = { ...selection, q: searching ? q : undefined };
   const chosen = searching || Object.keys(selection).length > 0;
   const series = useSeriesList(filter, chosen);
+  // a series chosen in the list is looked at below it; the choice is in the address, to be shared
+  const picked = params.get('series') ? Number(params.get('series')) : null;
+  const pickedSeries = useSeries(picked ?? 0, picked != null);
+  const explore = useRef<HTMLDivElement>(null);
+  const choose = (id: number | null) =>
+    setParams(
+      (before) => {
+        const p = new URLSearchParams(before);
+        if (id == null || p.get('series') === String(id)) p.delete('series');
+        else p.set('series', String(id));
+        return p;
+      },
+      { replace: true },
+    );
+  useEffect(() => {
+    if (pickedSeries.data) explore.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  }, [pickedSeries.data]);
 
   // the search follows typing after a short pause, and keeps the choices made in the graph
   useEffect(() => {
@@ -175,7 +195,11 @@ export function Catalogue() {
           <div className={flow.actions}>
             <h2>{t('catalogue.matching')}</h2>
             {me.data?.may_download && nSeries > 0 && (
-              <a className={flow.download} href={downloadUrl(filter)} download>
+              <Download
+                className={flow.download}
+                href={downloadUrl(filter)}
+                sources={variable && selection.source ? [selection.source] : inSelection.map((g) => g.source)}
+              >
                 {t('catalogue.download')}{' '}
                 <small>
                   {t('catalogue.downloadSize', {
@@ -183,10 +207,16 @@ export function Catalogue() {
                     values: formatCompact(nObs, lang),
                   })}
                 </small>
-              </a>
+              </Download>
             )}
           </div>
-          <SeriesTable list={series} />
+          <p className={css.hint}>{t('explore.hint')}</p>
+          <SeriesTable list={series} picked={picked} onPick={(s) => choose(s.series_id)} />
+          <div ref={explore}>
+            {picked != null && pickedSeries.data && (
+              <Explore key={picked} series={pickedSeries.data} onClose={() => choose(null)} />
+            )}
+          </div>
           {searching && (
             <section className={css.section}>
               <h2>{t('catalogue.places')}</h2>

@@ -7,15 +7,43 @@ import type { Schemas } from '../api/client';
 import { useQuantities } from '../api/queries';
 import { formatDay, formatNumber, formatPeriod, formatUnit, plainCode } from '../format';
 import css from '../pages/page.module.css';
+import { Icon } from '../shell/icons';
 import { Attribution } from './Attribution';
 import { Failed, Loading, NoData } from './states';
 
 type List = UseInfiniteQueryResult<InfiniteData<Schemas['SeriesPage']>>;
 
-export function SeriesTable({ list }: { list: List }) {
+/** What a series is, in words: its statistic and period, then its place. */
+export function useDescribe() {
+  const { t } = useTranslation();
+  return (series: Schemas['Series']) =>
+    [
+      [
+        t(`statistic.${series.statistic}`, { defaultValue: plainCode(series.statistic) }),
+        series.period_s ? formatPeriod(series.period_s) : '',
+      ]
+        .filter(Boolean)
+        .join(', '),
+      series.official ? t('series.officialShort') : '',
+    ]
+      .filter(Boolean)
+      .join('; ');
+}
+
+export function SeriesTable({
+  list,
+  picked,
+  onPick,
+}: {
+  list: List;
+  /** where a list lets one choose a series to look at below it: the chosen one */
+  picked?: number | null;
+  onPick?: (series: Schemas['Series']) => void;
+}) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const quantities = useQuantities(lang);
+  const describe = useDescribe();
   if (list.isPending) return <Loading />;
   if (list.isError) return <Failed onRetry={() => void list.refetch()} />;
   const items = list.data.pages.flatMap((page) => page.items);
@@ -29,8 +57,7 @@ export function SeriesTable({ list }: { list: List }) {
           <thead>
             <tr>
               <th>{t('series.quantity')}</th>
-              <th>{t('series.key')}</th>
-              <th>{t('series.period')}</th>
+              <th>{t('series.description')}</th>
               <th>{t('source.coverage')}</th>
               <th className={css.num}>{t('series.values')}</th>
             </tr>
@@ -39,14 +66,53 @@ export function SeriesTable({ list }: { list: List }) {
             {items.map((series) => {
               const code = series.quantity ?? series.variable ?? '';
               const unit = formatUnit(series.unit);
+              const name = quantities.data?.get(code)?.name ?? plainCode(code);
+              const chosen = picked === series.series_id;
               return (
-                <tr key={series.series_id}>
+                <tr
+                  key={series.series_id}
+                  aria-current={chosen || undefined}
+                  className={chosen ? css.picked : undefined}
+                >
                   <td>
-                    <Link to={`/series/${series.series_id}`}>{quantities.data?.get(code)?.name ?? plainCode(code)}</Link>
+                    {onPick ? (
+                      <button
+                        type="button"
+                        className={css.pick}
+                        aria-pressed={chosen}
+                        onClick={() => onPick(series)}
+                        title={t('explore.pick')}
+                      >
+                        {name}
+                      </button>
+                    ) : (
+                      <Link to={`/series/${series.series_id}`}>{name}</Link>
+                    )}
                     {unit && <span className={css.sub}>{unit}</span>}
                   </td>
-                  <td className={css.key}>{series.key}</td>
-                  <td>{formatPeriod(series.period_s)}</td>
+                  <td>
+                    {series.place ? (
+                      <span className={css.placeCell}>
+                        {series.entity_id != null ? (
+                          <Link to={`/entities/${series.entity_id}`}>{series.place}</Link>
+                        ) : (
+                          series.place
+                        )}
+                        {series.entity_id != null && (
+                          <Link
+                            className={css.mapLink}
+                            to={`/map?place=${series.entity_id}`}
+                            title={t('explore.onMap')}
+                            aria-label={t('explore.onMapOf', { place: series.place })}
+                          >
+                            <Icon name="pin" size={14} />
+                          </Link>
+                        )}
+                      </span>
+                    ) : null}
+                    <span className={css.sub}>{describe(series)}</span>
+                    <span className={`${css.sub} ${css.key}`}>{series.key}</span>
+                  </td>
                   <td>
                     {series.first_ts && series.last_ts
                       ? `${formatDay(series.first_ts, lang)} – ${formatDay(series.last_ts, lang)}`
@@ -60,7 +126,12 @@ export function SeriesTable({ list }: { list: List }) {
         </table>
       </div>
       {list.hasNextPage && (
-        <button type="button" className={`${css.button} ${css.more}`} disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
+        <button
+          type="button"
+          className={`${css.button} ${css.more}`}
+          disabled={list.isFetchingNextPage}
+          onClick={() => void list.fetchNextPage()}
+        >
           {t('list.more')}
         </button>
       )}

@@ -113,3 +113,18 @@
 .seriesName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .seriesValue { font-variant-numeric: tabular-nums; }
 .seriesMeta { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
+/* open alerts: a triangle with a white edge, orange or red, the level also in its tooltip and the list */
+.alertMark { background: var(--map-land); clip-path: polygon(50% 0, 100% 100%, 0 100%); cursor: pointer; }
+.alertMark::after { content: ''; position: absolute; inset: 3px 3px 1.5px; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.warning::after { background: var(--amber); }
+.alarm::after { background: var(--rose); }
+.alerts { display: grid; gap: 2px; max-height: 240px; margin: 8px 0 0; padding: 0; overflow-y: auto; list-style: none; }
+.alerts button {
+  display: grid; grid-template-columns: 16px 1fr; gap: 2px 8px; width: 100%; padding: 6px 8px; font: inherit; font-size: 13px;
+  text-align: left; color: var(--fg); background: none; border: 0; border-radius: var(--radius-s); cursor: pointer;
+}
+.alerts button:hover, .alerts button[aria-pressed='true'] { background: var(--accent-wash); }
+.alerts small { grid-column: 2; color: var(--muted); font-size: 12px; }
+.tri { width: 14px; height: 12px; margin-top: 3px; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.tri[data-level='warning'] { background: var(--cat-2); }
+.tri[data-level='alarm'] { background: var(--rose); }

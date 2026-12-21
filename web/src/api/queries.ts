@@ -156,8 +156,9 @@ export function useEntity(id: number, lang: string) {
   });
 }
 
-export function useSeries(id: number) {
+export function useSeries(id: number, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['series', id],
     queryFn: () => unwrap(api.GET('/api/v1/series/{series_id}', { params: { path: { series_id: id } } })),
     refetchInterval: 60_000,
@@ -305,5 +306,39 @@ export function useThresholds(id: number, lang: string) {
         }),
       ),
     staleTime: 3_600_000,
+  });
+}
+
+export type Alert = Schemas['Alert'];
+type AlertClass = 'hazard' | 'data' | 'system';
+
+/** The open alerts of the given classes (data and system: operators only), alarms and newest first. */
+export function useAlerts(classes: AlertClass[], lang: string, enabled = true) {
+  return useQuery({
+    queryKey: ['alerts', classes.join(','), lang],
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/v1/alerts', {
+          params: { query: { state: 'open', class: classes, limit: 500, lang: lang === 'sl' ? 'sl' : 'en' } },
+        }),
+      ),
+    enabled,
+    refetchInterval: 120_000,
+    staleTime: 60_000,
+  });
+}
+
+/** Values of a series for looking at it as a whole: the finest resolution that stays under the limit. */
+export function useSeriesSample(id: number, start: string, end: string, maxPoints: number, enabled = true) {
+  return useQuery({
+    queryKey: ['series-sample', id, start, end, maxPoints],
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/v1/series/{series_id}/data', {
+          params: { path: { series_id: id }, query: { start, end, resolution: 'auto', max_points: maxPoints } },
+        }),
+      ) as Promise<SeriesData>,
+    enabled,
+    staleTime: 300_000,
   });
 }

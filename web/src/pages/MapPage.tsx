@@ -7,7 +7,9 @@ import { Link, useSearchParams } from 'react-router';
 
 import type { Schemas } from '../api/client';
 import {
+  useAlerts,
   useEntity,
+  useMe,
   useEventSummary,
   useEventTypes,
   useMapBase,
@@ -17,7 +19,7 @@ import {
   type MapSite,
 } from '../api/queries';
 import { colourOf, FAMILIES, familyOf, type Family } from '../components/catalogue/fields';
-import { BASEMAPS, LeafletMap, type Basemap, type Dot, type HeatCell } from '../components/map/Leaflet';
+import { BASEMAPS, LeafletMap, type AlertMark, type Basemap, type Dot, type HeatCell } from '../components/map/Leaflet';
 import css from '../components/map/map.module.css';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
@@ -165,6 +167,12 @@ export function MapPage() {
   const types = useEventTypes(lang);
   const [days, setDays] = useState(1);
   const summary = useEventSummary(days);
+  // open alerts: warnings of hazards for everybody; operators may add the alerts on the data
+  const me = useMe();
+  const operator = me.data?.role === 'operator' || me.data?.role === 'admin';
+  const [showAlerts, setShowAlerts] = useState(true);
+  const [dataAlerts, setDataAlerts] = useState(false);
+  const alerts = useAlerts(operator && dataAlerts ? ['hazard', 'data'] : ['hazard'], lang);
 
   const [saved, setSaved] = useState<Set<string> | null>(readOff);
   const [open, setOpen] = useState<Set<string>>(() => new Set(['measured']));
@@ -245,21 +253,51 @@ export function MapPage() {
 
   const dots: Dot[] = useMemo(
     () =>
-      (sites.data?.sites ?? []).filter(passes).map((s) => {
-        const g = visibleGroup(s)!;
-        return {
-          id: s.entity_id,
-          lon: s.lon!,
-          lat: s.lat!,
-          colour: colourOf(familyOfSource(g.source)),
-          tip: [
-            s.name,
-            t('map.seriesCount', { count: s.n_series, n: formatNumber(s.n_series, lang) }),
-            s.last_ts ? t('map.newest', { age: formatAge((now - Date.parse(s.last_ts)) / 1000, lang) }) : '',
-          ].filter(Boolean),
-        };
-      }),
-    [sites.data, passes, visibleGroup, familyOfSource, t, lang, now],
+      // a place asked for in the address is shown whatever the layers say
+      (sites.data?.sites ?? [])
+        .filter((s) => passes(s) || s.entity_id === selected)
+        .map((s) => {
+          const g = visibleGroup(s) ?? s.groups[0]!;
+          return {
+            id: s.entity_id,
+            lon: s.lon!,
+            lat: s.lat!,
+            colour: colourOf(familyOfSource(g.source)),
+            tip: [
+              s.name,
+              t('map.seriesCount', { count: s.n_series, n: formatNumber(s.n_series, lang) }),
+              s.last_ts ? t('map.newest', { age: formatAge((now - Date.parse(s.last_ts)) / 1000, lang) }) : '',
+            ].filter(Boolean),
+          };
+        }),
+    [sites.data, passes, visibleGroup, familyOfSource, t, lang, now, selected],
+  );
+  const alertItems = useMemo(() => alerts.data?.items ?? [], [alerts.data]);
+  const marks: AlertMark[] = useMemo(
+    () =>
+      showAlerts
+        ? alertItems
+            .filter((a) => a.lat != null && a.lon != null)
+            .map((a) => ({
+              id: a.alert_id,
+              place: a.entity_id ?? null,
+              lat: a.lat!,
+              lon: a.lon!,
+              level: a.level,
+              tip: [
+                `${t(`chart.level.${a.level}`)}: ${a.title}`,
+                a.last_value != null
+                  ? t('alerts.value', {
+                      value: formatNumber(a.last_value, lang, 3),
+                      threshold: formatNumber(a.threshold ?? NaN, lang, 3),
+                      unit: formatUnit(a.unit),
+                    })
+                  : '',
+                t('alerts.since', { age: formatAge((now - Date.parse(a.opened_at)) / 1000, lang) }),
+              ].filter(Boolean),
+            }))
+        : [],
+    [showAlerts, alertItems, t, lang, now],
   );
   const unplaced = useMemo(() => (sites.data?.unplaced ?? []).filter(passes), [sites.data, passes]);
   const liveCount = useMemo(() => (sites.data?.sites ?? []).filter((s) => isLive(s, now)).length, [sites.data, now]);
@@ -391,6 +429,43 @@ export function MapPage() {
           </label>
         </div>
         <p className={css.shown}>{t('map.shown', { count: dots.length, n: formatNumber(dots.length, lang) })}</p>
+
+        <section className={css.block} aria-labelledby="alerts-title">
+          <h2 id="alerts-title">{t('alerts.title')}</h2>
+          <label className={css.check}>
+            <input type="checkbox" checked={showAlerts} onChange={(e) => setShowAlerts(e.target.checked)} />
+            <span className={css.srcName}>{t('alerts.onMap')}</span>
+            <span className={css.n}>{formatNumber(alertItems.length, lang)}</span>
+          </label>
+          {operator && (
+            <label className={css.check}>
+              <input type="checkbox" checked={dataAlerts} onChange={(e) => setDataAlerts(e.target.checked)} />
+              <span className={css.srcName}>{t('alerts.data')}</span>
+            </label>
+          )}
+          {alerts.isSuccess && alertItems.length === 0 && <p className={css.hint}>{t('alerts.none')}</p>}
+          {alertItems.length > 0 && (
+            <ul className={css.alerts}>
+              {alertItems.slice(0, 100).map((a) => (
+                <li key={a.alert_id}>
+                  <button
+                    type="button"
+                    aria-pressed={a.entity_id != null && a.entity_id === selected}
+                    disabled={a.entity_id == null}
+                    onClick={() => a.entity_id != null && pick(a.entity_id)}
+                  >
+                    <span className={css.tri} data-level={a.level} aria-hidden="true" />
+                    <span>{a.title}</span>
+                    <small>
+                      {t(`chart.level.${a.level}`)},{' '}
+                      {t('alerts.since', { age: formatAge((now - Date.parse(a.opened_at)) / 1000, lang) })}
+                    </small>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
         <ul className={css.tree} role="tree" aria-label={t('map.layers')}>
           {KINDS.filter((k) => tree.has(k)).map((kind) => {
@@ -535,6 +610,7 @@ export function MapPage() {
         <LeafletMap
           base={base.data}
           dots={dots}
+          alerts={marks}
           cells={cells}
           cellDeg={summary.data?.cell_deg ?? 0.05}
           selected={selected}

@@ -64,3 +64,14 @@
 .problems li[data-level='critical'] { border-left-color: var(--rose); }
 .problems li[data-level='warning'] { border-left-color: var(--amber); }
 .problems small { display: block; margin-top: 4px; color: var(--muted); }
+.pick {
+  padding: 0; font: inherit; font-weight: 600; color: var(--accent); text-align: left; background: none; border: 0;
+  cursor: pointer;
+}
+.pick:hover { text-decoration: underline; }
+.pick[aria-pressed='true'] { color: var(--fg); }
+.pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+.picked td { background: var(--accent-wash); }
+.placeCell { display: inline-flex; align-items: center; gap: 6px; }
+.mapLink { display: inline-grid; place-items: center; width: 22px; height: 22px; color: var(--muted); border-radius: 4px; }
+.mapLink:hover { color: var(--accent); background: var(--chip); }

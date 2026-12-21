@@ -46,6 +46,8 @@ All third-party code is bundled (no CDN), so the site works in closed networks a
 
 *State, 2026-12-20 (D-047): the catalogue (8), the entity panel (7) and the operations page (10) are built on what the API serves today. Still open in them: threshold lines, alert state and forecast bands in the entity panel (the API has none yet: plans 11 and 13); the entity panel opens from the catalogue's search, not from a map; names of quantities come in English where the registry has no Slovenian name. The situation page (6) and the alerts page (9) wait for tiles and for plan 11. No old page is deleted yet (11).*
 
+*State, 2026-12-21, later (D-065, D-066): charts draw the threshold lines of plan 11; the open warnings are on the overview and the map (triangles, the level in words; operators may add the alerts on the data); a series chosen in the catalogue gets a first look below the list (numbers of the last year, the spread with the warning lines, a typical day, a typical year, completeness by year); series are described by their place and statistic, with a link to the place on the map; every download asks for the licences of its sources first. Still open: the alerts page with acknowledging (9), forecast bands.*
+
 *State, 2026-12-21 (D-062): the overview is the first page (map with layers, the last day's events, a week of events by hour) and the map page of the old site is back on Leaflet.*
 
 *State, 2026-12-20, later at night (D-060): the whole application has a new look: light and analytical, a sidebar, the language and theme in the person's menu, fields coloured by family.*
@@ -110,18 +112,19 @@ All third-party code is bundled (no CDN), so the site works in closed networks a
     | Catalogue: sources, series search, metadata, CSV | in the application (catalogue, series page) |
     | Chart of a series | in the application (series page, entity panel) |
     | Jobs, alerts, log tails | in the application (Operations, role operator) |
-    | Sensor map, site panel | dropped for now; returns with step C |
-    | Warnings above thresholds on the map | dropped for now; plan 11 and step C |
-    | Heatmaps (ten layers, D-024) | dropped; no plan brings them back as they were (owner to say) |
+    | Sensor map, site panel | in the application (map page with its tree of layers and the panel of a place, D-062; on Leaflet, not yet the tiles of step C) |
+    | Warnings above thresholds on the map | in the application (open warnings on the map and the overview, threshold lines on the charts, D-065, D-066) |
+    | Heatmaps (ten layers, D-024) | in part: the event layers of the map are heatmaps of a day or a week (D-062); the other layers as they were: owner to say |
     | "Still to download": progress, rates, limits per command | dropped from view; the code is kept (`dashboard/progress.py`), to return through `/api/v1/ops` or go |
     | Growth of the collection over time, disk, versions | dropped; data health is plan 14 (Grafana) |
-    | Catalogue: coverage picture and value profiles per source | dropped; plan 16 |
+    | Catalogue: coverage picture and value profiles per source | in the application (coverage picture of a source, D-058; the profile of a series in the catalogue's first look, D-066) |
     | "Rescan now" | gone with the inventory scan; the registry job replaces it |
 - [ ] All user-visible strings come from the locale files (lint rule: no string literals in JSX outside tests); switching language changes every label, number and date format.
 - [ ] A new dashboard with five widgets can be created in the editor and reloaded without code changes.
 - [ ] Playwright paths pass: open situation → click station → see chart with threshold; search catalogue → download CSV; acknowledge an alert; run a saved scenario and open its result; switch language.
 - [ ] Budgets in step 23 hold in CI.
-- [ ] Works with JavaScript CDN domains blocked.
+- [x] Works with JavaScript CDN domains blocked.
+  - *2026-12-21: all code and the fonts are bundled (`web/dist` loads only its own `/assets`); the content security policy allows scripts from the site only. The background maps are pictures from Esri and OpenStreetMap: without them the map keeps the outline of the country and the places, drawn from the API.*
 
 ## Pitfalls
 

@@ -98,7 +98,8 @@ export function EntityPage() {
                       {data.elevation_m != null && `, ${formatNumber(data.elevation_m, lang, 0)} m`}{' '}
                       <span className={css.chip} data-level={data.geom_quality === 'exact' ? 'ok' : 'warning'}>
                         {t(`geomQuality.${data.geom_quality}`)}
-                      </span>
+                      </span>{' '}
+                      <Link to={`/map?place=${data.entity_id}`}>{t('explore.onMap')}</Link>
                     </dd>
                   </>
                 )}
