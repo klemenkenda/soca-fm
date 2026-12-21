@@ -13,3 +13,5 @@
 .lines li[data-level='info'] .lineKey { border-top-style: dashed; border-top-width: 1px; }
 .lines li[data-level='warning'] .lineKey { border-top: 2px dashed var(--cat-2); }
 .lines li[data-level='alarm'] .lineKey { border-top-color: var(--rose); }
+.evaluation { margin-top: 26px; display: grid; gap: 8px; min-width: 0; overflow-x: auto; }
+.evaluation h3 { margin: 0; font-size: 14.5px; font-weight: 650; }

@@ -6,6 +6,7 @@ import { downloadUrl, useMe, useQuantities, useSeries } from '../api/queries';
 import flow from '../components/catalogue/catalogue.module.css';
 import { Download } from '../components/Download';
 import { SeriesChart } from '../components/SeriesChart';
+import { SeriesForecast } from '../components/SeriesForecast';
 import { Answer } from '../components/states';
 import { Value } from '../components/Value';
 import { formatInstant, formatNumber, formatPeriod, formatUnit, plainCode } from '../format';
@@ -54,6 +55,7 @@ export function SeriesPage() {
                 </div>
                 <SeriesChart series={data} label={name} />
               </div>
+              <SeriesForecast series={data} label={name} />
               <section className={css.section}>
                 <h2>{t('series.about')}</h2>
                 <dl className={css.facts}>

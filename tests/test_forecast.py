@@ -605,6 +605,18 @@ def test_a_backtest_reads_only_and_scores_like_the_live_path(db, tmp_path):
     }
     assert "| seasonal_naive | 1-6 h |" in (out / "skill.md").read_text(encoding="utf-8")
 
+    # its scores may be kept, as scores of a back-test; its forecasts never are
+    n = backtest.keep_scores(db, result)
+    assert n == len(result.scores) and backtest.keep_scores(db, result) == n  # again: the same rows
+    kept = db.execute("SELECT origin, count(*) FROM forecast_score GROUP BY 1").fetchall()
+    assert kept == [("backtest", n)] and db.execute("SELECT count(*) FROM forecast_value").fetchone()[0] == 0
+    assert db.execute("SELECT count(*) FROM model").fetchone()[0] == 2
+    # live scores of the same days stand beside them
+    run.issue(g, t, "2026-12-07 00:20", now="2026-12-10 12:25", conn=db)
+    live = score.stored(g, t, "2026-12-07", "2026-12-07", db)
+    both = dict(db.execute("SELECT origin, count(*) FROM forecast_score GROUP BY 1").fetchall())
+    assert both == {"backtest": n, "live": len(live)} and len(live) > 0
+
 
 def test_covariates_are_the_run_that_was_published_not_a_later_one(db):
     seed(db)

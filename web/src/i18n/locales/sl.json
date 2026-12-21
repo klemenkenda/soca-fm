@@ -210,6 +210,42 @@
     },
     "basis": "vir"
   },
+  "forecast": {
+    "title": "Napoved",
+    "run": "{{model}}, izdana {{issued}}, sega do {{to}}.",
+    "band": "Črta je napoved; v pasu se vrednost pričakuje v 8 primerih od 10.",
+    "none": "Za to časovno vrsto ni shranjene trenutne napovedi modela {{model}}.",
+    "origin": {
+      "backtest": "Kako dobra je bila na zgodovini",
+      "live": "Kako dobre so bile izdane napovedi"
+    },
+    "period_one": "Napovedi, izdane od {{from}} do {{to}}, v {{count}} dnevu, primerjane z izmerjenim.",
+    "period_two": "Napovedi, izdane od {{from}} do {{to}}, v {{count}} dneh, primerjane z izmerjenim.",
+    "period_few": "Napovedi, izdane od {{from}} do {{to}}, v {{count}} dneh, primerjane z izmerjenim.",
+    "period_other": "Napovedi, izdane od {{from}} do {{to}}, v {{count}} dneh, primerjane z izmerjenim.",
+    "against": "Uspešnost je izračunana glede na model »{{reference}}« na istih napovedih.",
+    "isReference": "To je preprosti model, s katerim se primerjajo vsi drugi.",
+    "lead": "Čas vnaprej",
+    "error": "Povprečna napaka ({{unit}})",
+    "referenceError": "Povprečna napaka modela »{{reference}}«",
+    "skill": "Uspešnost",
+    "coverage": "Znotraj pasu",
+    "n": "Primerjanih vrednosti",
+    "reading": "Uspešnost nad 0 % pomeni manjšo napako kot pri preprostem modelu; pas naj bi zajel približno 80 % izmerjenih vrednosti.",
+    "leads": {
+      "1": "1–6 h",
+      "7": "7–24 h",
+      "25": "25–48 h",
+      "49": "49–72 h",
+      "73": "4–7 dni",
+      "169": "8–30 dni",
+      "721": "več kot 30 dni"
+    },
+    "model": {
+      "persistence": "zadnja vrednost, prenesena naprej",
+      "seasonal_naive": "isti čas en cikel prej"
+    }
+  },
   "entity": {
     "name": "Ime",
     "type": "Vrsta",

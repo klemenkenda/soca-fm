@@ -969,6 +969,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/series/{series_id}/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The forecast of a series and how good it has been
+         * @description The newest run of one model for the series: the median with the band from the 10th to the
+         *     90th percentile. With it the model's evaluation on this series, by lead time and kept apart by
+         *     origin: `backtest` is the model tried on history, `live` the forecasts as they were issued.
+         *     Skill is counted against the reference model on the same forecasts. A series that nothing
+         *     forecasts answers with `forecast` null and an empty evaluation.
+         */
+        get: operations["series_forecast_api_v1_series__series_id__forecast_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/series/{series_id}/rules": {
         parameters: {
             query?: never;
@@ -1862,6 +1886,111 @@ export interface components {
         EventTypeList: {
             /** Items */
             items: components["schemas"]["EventType"][];
+        };
+        /** ForecastEvaluation */
+        ForecastEvaluation: {
+            /**
+             * Days
+             * @description Days on which a scored forecast was issued.
+             */
+            days: number;
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /** Leads */
+            leads: components["schemas"]["ForecastLead"][];
+            /**
+             * Origin
+             * @description backtest: the model tried on history. live: the forecasts as they were issued.
+             * @enum {string}
+             */
+            origin: "backtest" | "live";
+        };
+        /** ForecastLead */
+        ForecastLead: {
+            /**
+             * Coverage 80
+             * @description Share of measured values inside the band from p10 to p90.
+             */
+            coverage_80: number | null;
+            /**
+             * Lead
+             * @example 7-24 h
+             */
+            lead: string;
+            /**
+             * Lead Bucket
+             * @description First hour of the range of lead times.
+             */
+            lead_bucket: number;
+            /**
+             * Mae
+             * @description Mean absolute error of the forecast, in the unit of the series.
+             */
+            mae: number | null;
+            /**
+             * Mae Reference
+             * @description The same for the reference model, on the same forecasts.
+             */
+            mae_reference: number | null;
+            /**
+             * N
+             * @description Forecast values compared with what was measured.
+             */
+            n: number;
+            /**
+             * Skill
+             * @description 1 - mae / mae_reference: above 0 is better than the reference.
+             */
+            skill: number | null;
+        };
+        /** ForecastRun */
+        ForecastRun: {
+            /**
+             * Issue Time
+             * Format: date-time
+             * @description When the forecast was issued; it knows nothing later.
+             */
+            issue_time: string;
+            /**
+             * Kind
+             * @example baseline
+             */
+            kind: string;
+            /**
+             * Step
+             * @example 0 days 01:00:00
+             */
+            step: string;
+            /** Values */
+            values: components["schemas"]["ForecastStep"][];
+            /** Version */
+            version: string;
+        };
+        /** ForecastStep */
+        ForecastStep: {
+            /** P10 */
+            p10?: number | null;
+            /**
+             * P50
+             * @description The forecast: the median.
+             */
+            p50?: number | null;
+            /** P90 */
+            p90?: number | null;
+            /**
+             * Ts
+             * Format: date-time
+             * @description The time the value is for, labelled as the series' own values are.
+             */
+            ts: string;
         };
         /** Grant */
         Grant: {
@@ -2963,6 +3092,35 @@ export interface components {
              * @description The provider's own name of the variable.
              */
             variable?: string | null;
+        };
+        /** SeriesForecast */
+        SeriesForecast: {
+            /** Evaluation */
+            evaluation: components["schemas"]["ForecastEvaluation"][];
+            /** @description The newest run; null when there is none yet. */
+            forecast: components["schemas"]["ForecastRun"] | null;
+            /**
+             * Group
+             * @description The group of targets that forecasts the series; null: none does.
+             */
+            group: string | null;
+            /**
+             * Model
+             * @description The model shown.
+             */
+            model: string | null;
+            /**
+             * Models
+             * @description The models that forecast the series.
+             */
+            models: string[];
+            /**
+             * Reference
+             * @description The model every skill is counted against.
+             */
+            reference: string;
+            /** Series Id */
+            series_id: number;
         };
         /** SeriesPage */
         SeriesPage: {
@@ -6343,6 +6501,67 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SeriesData"];
                     "text/csv": string;
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    series_forecast_api_v1_series__series_id__forecast_get: {
+        parameters: {
+            query?: {
+                /** @description Another model than the one shown for the series; one of `models`. */
+                model?: string | null;
+            };
+            header?: never;
+            path: {
+                series_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesForecast"];
                 };
             };
             /** @description No such thing, or not one the caller may see. */

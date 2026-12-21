@@ -1,0 +1,132 @@
+"""What the API shows of the forecasts: for one series, the newest run of one model and how that
+model has done on the series so far (plan 13 part G).
+
+One model is shown for a series: the one its group names as ``shown`` in targets.yaml, unless the
+caller asks for another. The evaluation is read from ``forecast_score`` and kept apart by origin:
+``backtest`` (the model tried on history, scores kept by ``forecast backtest --keep-scores``) and
+``live`` (the stored runs, scored every day).
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from typing import Any
+
+import psycopg
+
+from . import score
+from .targets import Targets, load, resolve
+
+BAND = (100, 500, 900)  # the quantiles a chart draws: the 10-90 % band and the median
+_TTL_S = 900.0
+_lock = threading.Lock()
+_groups: tuple[float, dict[int, str]] = (0.0, {})
+
+
+def group_of(conn: psycopg.Connection[Any], series_id: int, targets: Targets | None = None) -> str | None:
+    """The enabled group that forecasts the series. The membership is read from the registry at most
+    every quarter of an hour."""
+    global _groups
+    t = targets or load()
+    with _lock:
+        at, found = _groups
+        if targets is not None or time.monotonic() - at > _TTL_S or not found:
+            found = {}
+            for g in t.groups.values():
+                if g.enabled:
+                    for s in resolve(g, conn):
+                        found.setdefault(s.series_id, g.name)
+            if targets is None:
+                _groups = (time.monotonic(), found)
+    return found.get(series_id)
+
+
+_MODELS = """
+SELECT DISTINCT m.name FROM forecast_score s JOIN model m USING (model_id) WHERE s.series_id = %(id)s
+UNION
+SELECT m.name FROM model m WHERE m.name = ANY(%(of_group)s)
+ORDER BY 1
+"""
+_RUN = """
+SELECT r.run_id, r.issue_time, m.name, m.version, m.kind
+  FROM forecast_run r JOIN model m USING (model_id)
+ WHERE r.scenario_run_id IS NULL AND r.status = 'done' AND r.inputs->'groups' ? %(group)s AND m.name = %(model)s
+   AND NOT r.inputs ? 'thinned'
+   AND EXISTS (SELECT 1 FROM forecast_value v WHERE v.run_id = r.run_id AND v.series_id = %(id)s)
+ ORDER BY r.issue_time DESC LIMIT 1
+"""
+_VALUES = """
+SELECT valid_ts, q, value FROM forecast_value
+ WHERE run_id = %(run)s AND series_id = %(id)s AND q = ANY(%(q)s) ORDER BY valid_ts, q
+"""
+_SCORES = """
+SELECT s.origin, s.lead_bucket, sum(s.n)::bigint AS n, sum(s.mae * s.n) / sum(s.n) AS mae,
+       sum(s.mae_ref * s.n) / sum(s.n) AS mae_reference, sum(s.coverage_80 * s.n) / sum(s.n) AS coverage_80,
+       min(s.issue_date) AS first, max(s.issue_date) AS last, count(DISTINCT s.issue_date) AS days
+  FROM forecast_score s JOIN model m USING (model_id)
+ WHERE s.series_id = %(id)s AND m.name = %(model)s AND s.n > 0
+ GROUP BY 1, 2 ORDER BY 1, 2
+"""
+
+
+def evaluation(conn: psycopg.Connection[Any], series_id: int, model: str) -> list[dict[str, Any]]:
+    """Per origin: the period and, by lead time, the error of the median, the reference's error on
+    the same forecasts, the skill (1 - error / reference's error) and how often the 10-90 % band held."""
+    out: dict[str, dict[str, Any]] = {}
+    for origin, bucket, n, mae, ref, cover, first, last, days in conn.execute(
+        _SCORES, {"id": series_id, "model": model}
+    ):
+        part = out.setdefault(origin, {"origin": origin, "first": first, "last": last, "days": 0, "leads": []})
+        part["first"], part["last"] = min(part["first"], first), max(part["last"], last)
+        part["days"] = max(part["days"], days)
+        part["leads"].append(
+            {
+                "lead_bucket": bucket,
+                "lead": score.LEAD_LABEL.get(bucket, str(bucket)),
+                "n": n,
+                "mae": mae,
+                "mae_reference": ref,
+                "skill": None if not ref else 1 - mae / ref,
+                "coverage_80": cover,
+            }
+        )
+    return [out[k] for k in sorted(out)]  # backtest, then live
+
+
+def of_series(
+    conn: psycopg.Connection[Any], series_id: int, model: str | None = None, targets: Targets | None = None
+) -> dict[str, Any]:
+    """The forecast of a series as the API gives it. ``forecast`` is None when no group forecasts the
+    series, or no run of the model holds it yet."""
+    t = targets or load()
+    group = group_of(conn, series_id, targets)
+    body: dict[str, Any] = {
+        "series_id": series_id,
+        "group": group,
+        "model": None,
+        "models": [],
+        "reference": t.reference,
+        "forecast": None,
+        "evaluation": [],
+    }
+    if group is None:
+        return body
+    g = t.groups[group]
+    name = model or g.shown or t.reference
+    body["model"] = name
+    body["models"] = [r[0] for r in conn.execute(_MODELS, {"id": series_id, "of_group": list(g.models)})]
+    run = conn.execute(_RUN, {"group": group, "model": name, "id": series_id}).fetchone()
+    if run is not None:
+        steps: dict[Any, dict[str, Any]] = {}
+        for ts, q, value in conn.execute(_VALUES, {"run": run[0], "id": series_id, "q": list(BAND)}):
+            steps.setdefault(ts, {"ts": ts})[{100: "p10", 500: "p50", 900: "p90"}[q]] = value
+        body["forecast"] = {
+            "issue_time": run[1],
+            "version": run[3],
+            "kind": run[4],
+            "step": str(g.step),
+            "values": list(steps.values()),
+        }
+    body["evaluation"] = evaluation(conn, series_id, name)
+    return body

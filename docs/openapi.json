@@ -2079,6 +2079,227 @@
         "title": "EventTypeList",
         "type": "object"
       },
+      "ForecastEvaluation": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "description": "Days on which a scored forecast was issued.",
+            "title": "Days",
+            "type": "integer"
+          },
+          "first": {
+            "format": "date",
+            "title": "First",
+            "type": "string"
+          },
+          "last": {
+            "format": "date",
+            "title": "Last",
+            "type": "string"
+          },
+          "leads": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastLead"
+            },
+            "title": "Leads",
+            "type": "array"
+          },
+          "origin": {
+            "description": "backtest: the model tried on history. live: the forecasts as they were issued.",
+            "enum": [
+              "backtest",
+              "live"
+            ],
+            "title": "Origin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "origin",
+          "first",
+          "last",
+          "days",
+          "leads"
+        ],
+        "title": "ForecastEvaluation",
+        "type": "object"
+      },
+      "ForecastLead": {
+        "additionalProperties": false,
+        "properties": {
+          "coverage_80": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Share of measured values inside the band from p10 to p90.",
+            "title": "Coverage 80"
+          },
+          "lead": {
+            "examples": [
+              "7-24 h"
+            ],
+            "title": "Lead",
+            "type": "string"
+          },
+          "lead_bucket": {
+            "description": "First hour of the range of lead times.",
+            "title": "Lead Bucket",
+            "type": "integer"
+          },
+          "mae": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Mean absolute error of the forecast, in the unit of the series.",
+            "title": "Mae"
+          },
+          "mae_reference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same for the reference model, on the same forecasts.",
+            "title": "Mae Reference"
+          },
+          "n": {
+            "description": "Forecast values compared with what was measured.",
+            "title": "N",
+            "type": "integer"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "1 - mae / mae_reference: above 0 is better than the reference.",
+            "title": "Skill"
+          }
+        },
+        "required": [
+          "lead_bucket",
+          "lead",
+          "n",
+          "mae",
+          "mae_reference",
+          "skill",
+          "coverage_80"
+        ],
+        "title": "ForecastLead",
+        "type": "object"
+      },
+      "ForecastRun": {
+        "additionalProperties": false,
+        "properties": {
+          "issue_time": {
+            "description": "When the forecast was issued; it knows nothing later.",
+            "format": "date-time",
+            "title": "Issue Time",
+            "type": "string"
+          },
+          "kind": {
+            "examples": [
+              "baseline"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "step": {
+            "examples": [
+              "0 days 01:00:00"
+            ],
+            "title": "Step",
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastStep"
+            },
+            "title": "Values",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issue_time",
+          "version",
+          "kind",
+          "step",
+          "values"
+        ],
+        "title": "ForecastRun",
+        "type": "object"
+      },
+      "ForecastStep": {
+        "additionalProperties": false,
+        "properties": {
+          "p10": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P10"
+          },
+          "p50": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The forecast: the median.",
+            "title": "P50"
+          },
+          "p90": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P90"
+          },
+          "ts": {
+            "description": "The time the value is for, labelled as the series' own values are.",
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ts"
+        ],
+        "title": "ForecastStep",
+        "type": "object"
+      },
       "Grant": {
         "additionalProperties": false,
         "properties": {
@@ -4889,6 +5110,81 @@
           "access_class"
         ],
         "title": "SeriesDetail",
+        "type": "object"
+      },
+      "SeriesForecast": {
+        "additionalProperties": false,
+        "properties": {
+          "evaluation": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastEvaluation"
+            },
+            "title": "Evaluation",
+            "type": "array"
+          },
+          "forecast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastRun"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest run; null when there is none yet."
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The group of targets that forecasts the series; null: none does.",
+            "title": "Group"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The model shown.",
+            "title": "Model"
+          },
+          "models": {
+            "description": "The models that forecast the series.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "reference": {
+            "description": "The model every skill is counted against.",
+            "title": "Reference",
+            "type": "string"
+          },
+          "series_id": {
+            "title": "Series Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "series_id",
+          "group",
+          "model",
+          "models",
+          "reference",
+          "forecast",
+          "evaluation"
+        ],
+        "title": "SeriesForecast",
         "type": "object"
       },
       "SeriesPage": {
@@ -11088,6 +11384,98 @@
         "summary": "The values of a series",
         "tags": [
           "data"
+        ]
+      }
+    },
+    "/api/v1/series/{series_id}/forecast": {
+      "get": {
+        "description": "The newest run of one model for the series: the median with the band from the 10th to the\n90th percentile. With it the model's evaluation on this series, by lead time and kept apart by\norigin: `backtest` is the model tried on history, `live` the forecasts as they were issued.\nSkill is counted against the reference model on the same forecasts. A series that nothing\nforecasts answers with `forecast` null and an empty evaluation.",
+        "operationId": "series_forecast_api_v1_series__series_id__forecast_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "series_id",
+            "required": true,
+            "schema": {
+              "title": "Series Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Another model than the one shown for the series; one of `models`.",
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Another model than the one shown for the series; one of `models`.",
+              "title": "Model"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesForecast"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The forecast of a series and how good it has been",
+        "tags": [
+          "forecasts"
         ]
       }
     },

@@ -36,9 +36,7 @@ from soca_fm.store import db
 from . import dataset
 from .targets import Group, Targets, resolve
 
-# First hour of each bucket. The last two are reached only by the daily groups on the archives,
-# which are back-tested into files: the table forecast_score admits the first five (migration 0013),
-# enough for a stored forecast of up to seven days.
+# First hour of each bucket. The last two are reached only by the daily groups on the archives.
 LEAD_BUCKETS = (1, 7, 25, 49, 73, 169, 721)
 LEAD_LABEL = {1: "1-6 h", 7: "7-24 h", 25: "25-48 h", 49: "49-72 h", 73: "4-7 d", 169: "8-30 d", 721: "31 d +"}
 KEYS = ["model", "series_id", "issue_date", "lead_bucket"]
@@ -174,10 +172,10 @@ SELECT m.name AS model, v.series_id, r.issue_time, v.valid_ts, v.q, v.value
    AND r.issue_time >= %(lo)s AND r.issue_time < %(hi)s AND v.series_id = ANY(%(ids)s) AND v.q > 0
 """
 _UPSERT = """
-INSERT INTO forecast_score AS s (model_id, series_id, issue_date, lead_bucket, target_group, {metrics})
-SELECT m.model_id, t.series_id, t.issue_date, t.lead_bucket, %(group)s, {values}
+INSERT INTO forecast_score AS s (model_id, series_id, issue_date, lead_bucket, origin, target_group, {metrics})
+SELECT m.model_id, t.series_id, t.issue_date, t.lead_bucket, %(origin)s, %(group)s, {values}
   FROM _score t JOIN LATERAL (SELECT model_id FROM model WHERE name = t.model ORDER BY model_id DESC LIMIT 1) m ON true
-ON CONFLICT (model_id, series_id, issue_date, lead_bucket) DO UPDATE SET
+ON CONFLICT (model_id, series_id, issue_date, lead_bucket, origin) DO UPDATE SET
   target_group = EXCLUDED.target_group, {sets}, scored_at = now()
 """
 
@@ -206,7 +204,9 @@ def stored(group: Group, targets: Targets, since: Any, until: Any, conn: psycopg
     return table
 
 
-def write(conn: psycopg.Connection[Any], group: str, table: pd.DataFrame) -> int:
+def write(conn: psycopg.Connection[Any], group: str, table: pd.DataFrame, origin: str = "live") -> int:
+    """Rows of ``forecast_score``. ``origin``: 'live' for stored runs, 'backtest' for a back-test's scores
+    (migration 0015); the two are kept apart and never added together."""
     if not len(table):
         return 0
     columns = [*KEYS, *METRICS]
@@ -224,4 +224,4 @@ def write(conn: psycopg.Connection[Any], group: str, table: pd.DataFrame) -> int
             values=", ".join("t." + c for c in METRICS),
             sets=", ".join(f"{c} = EXCLUDED.{c}" for c in METRICS),
         )
-        return int(conn.execute(sql, {"group": group}).rowcount)
+        return int(conn.execute(sql, {"group": group, "origin": origin}).rowcount)

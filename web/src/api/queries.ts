@@ -309,6 +309,15 @@ export function useThresholds(id: number, lang: string) {
   });
 }
 
+/** The newest forecast of a series by the model shown for it, and that model's evaluation. */
+export function useForecast(id: number) {
+  return useQuery({
+    queryKey: ['series-forecast', id],
+    queryFn: () => unwrap(api.GET('/api/v1/series/{series_id}/forecast', { params: { path: { series_id: id } } })),
+    staleTime: 600_000,
+  });
+}
+
 export type Alert = Schemas['Alert'];
 type AlertClass = 'hazard' | 'data' | 'system';
 

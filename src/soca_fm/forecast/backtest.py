@@ -145,6 +145,23 @@ def markdown(result: Result) -> str:
     return "\n".join(lines)
 
 
+def keep_scores(conn: psycopg.Connection[Any], result: Result) -> int:
+    """The scores of a back-test into ``forecast_score`` with origin 'backtest'; never its forecasts.
+
+    A model that was never run live gets its row in ``model`` here. Scores of the same model, series,
+    issue day and lead bucket from an earlier back-test are replaced.
+    """
+    from soca_fm import models
+
+    from .run import _MODEL
+
+    with conn.transaction():
+        for name in sorted(set(result.scores["model"])):
+            m = models.load(name)
+            conn.execute(_MODEL, [m.name, m.version, m.kind])
+        return score.write(conn, result.group, result.scores, origin="backtest")
+
+
 def save(result: Result, directory: Path) -> Path:
     directory.mkdir(parents=True, exist_ok=True)
     if len(result.forecasts):

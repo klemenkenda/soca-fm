@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 13, the forecast of a series and its evaluation in the API and on the page (code; migration 0015)
+
+- The owner asked that the forecast of one model be shown with its evaluation over history. `GET /api/v1/series/{id}/forecast` gives the newest run of the model shown for the series (`shown` in `targets.yaml`: persistence for rivers, seasonal naive for power, air and sea) and its scores by lead time; the series page draws it under the chart, with one table for history and one for the issued forecasts.
+- Migration **0015**: `forecast_score.origin` (`live` or `backtest`), part of the key, and the lead buckets beyond a week. `forecast backtest --keep-scores` writes a back-test's scores, never its forecasts, with origin `backtest`.
+- To deploy: pull, `alembic upgrade head`, `jobs restart forecast`, `jobs restart api`, build `web/`; then the back-tests with `--keep-scores` for the groups that run.
+
 ## 2026-12-21: first look at a series, open warnings, licence before downloads (code, D-066)
 
 - Deployed on sentinel earlier today: #86 (threshold lines, scales on the overview; pull, `jobs restart api`, build).
