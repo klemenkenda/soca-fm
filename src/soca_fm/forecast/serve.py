@@ -117,7 +117,7 @@ def of_model(conn: psycopg.Connection[Any], access: Access, name: str, now: dt.d
     out = []
     for g in mine:
         c = t.groups[g["id"]]
-        whole, quantities = queries.evaluation(conn, access, c.name, list(c.models))
+        whole, quantities = queries.evaluation(conn, access, c.name, name, list(c.models))
         runs = []
         for issued, made, i in conn.execute(_RUNS, {"group": c.name, "model": name, "n": RUNS_SHOWN}):
             i = i if isinstance(i, dict) else {}
@@ -146,7 +146,7 @@ def of_model(conn: psycopg.Connection[Any], access: Access, name: str, now: dt.d
                 "weather": [f.name for f in c.covariates.fields] if c.covariates and _reads_weather(name) else [],
                 "band_widened": bool(c.calibration.get(name)),
                 "models": whole,
-                "quantities": [q for q in quantities if q["model"] == name],
+                "quantities": quantities,
                 "runs": runs,
             }
         )
@@ -177,16 +177,14 @@ _VALUES = """
 SELECT valid_ts, q, value FROM forecast_value
  WHERE run_id = %(run)s AND series_id = %(id)s AND q = ANY(%(q)s) ORDER BY valid_ts, q
 """
-_SCORES = """
-SELECT s.origin, s.lead_bucket, sum(s.n)::bigint AS n, sum(s.mae * s.n) / sum(s.n) AS mae,
-       sqrt(sum(s.rmse ^ 2 * s.n) / sum(s.n)) AS rmse,
-       1 - sum(s.rmse ^ 2 * s.n) FILTER (WHERE s.y_var IS NOT NULL)
-           / nullif(sum((s.y_var + s.y_mean ^ 2) * s.n) - sum(s.y_mean * s.n) ^ 2
-                    / nullif(sum(s.n) FILTER (WHERE s.y_var IS NOT NULL), 0), 0) AS r2,
-       sum(s.mae_ref * s.n) / sum(s.n) AS mae_reference, sum(s.coverage_80 * s.n) / sum(s.n) AS coverage_80,
-       min(s.issue_date) AS first, max(s.issue_date) AS last, count(DISTINCT s.issue_date) AS days
-  FROM forecast_score s JOIN model m USING (model_id)
- WHERE s.series_id = %(id)s AND m.name = %(model)s AND s.n > 0
+_SCORES = f"""
+SELECT f.origin, f.lead_bucket, sum(f.n)::bigint AS n, sum(f.mae * f.n) / sum(f.n) AS mae,
+       sqrt(sum(f.rmse ^ 2 * f.n) / sum(f.n)) AS rmse,
+       {queries.R2} AS r2,
+       sum(f.mae_ref * f.n) / sum(f.n) AS mae_reference, sum(f.coverage_80 * f.n) / sum(f.n) AS coverage_80,
+       min(f.issue_date) AS first, max(f.issue_date) AS last, count(DISTINCT f.issue_date) AS days
+  FROM forecast_score f JOIN model m USING (model_id)
+ WHERE f.series_id = %(id)s AND m.name = %(model)s AND f.n > 0
  GROUP BY 1, 2 ORDER BY 1, 2
 """
 

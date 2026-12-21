@@ -273,6 +273,7 @@
     "rmse": "RMSE ({{unit}})",
     "r2": "R²",
     "aboutModel": "O modelu: {{model}}",
+    "belowZero": "pod 0",
     "modelShort": {
       "chronos2": "Nevronska mreža, ki se je učila na množici časovnih vrst; tu se uporablja brez dodatnega učenja.",
       "chronos2_nwp": "Nevronska mreža, ki se je učila na množici časovnih vrst; tu bere tudi vremensko napoved.",
@@ -1445,6 +1446,7 @@
     "skillIs": "{{skill}} glede na primerjalni model",
     "coverageIs": "{{share}} znotraj pasu",
     "period": "Preizkušeno na napovedih, izdanih med {{from}} in {{to}}, ne za vsak dan vmes; z izmerjenimi smo primerjali {{n}} vrednosti. Vsak model je videl le tisto, kar je bilo tedaj znano.",
+    "same": "Vsi modeli na istih napovedih, izdanih med {{from}} in {{to}}: samo na tistih, ki jih je naredil vsak od njih. Z izmerjenim je bilo primerjanih {{n}} vrednosti tega modela.",
     "runs": "Zadnji izračuni",
     "issued": "Napoved z dne",
     "made": "Izračunano",

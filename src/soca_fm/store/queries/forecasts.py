@@ -66,12 +66,18 @@ def skill(conn: Conn, access: Access, group: str, model: str) -> list[Row]:
 
 
 # the pieces of an accuracy, from rows of forecast_score `f`: the error of the median, R2 against the mean of
-# what was measured, and the error in percent of that mean. Rows without y_var have no R2.
-_ERRORS = """
+# what was measured, and the error in percent of that mean. Rows without y_var have no R2, and neither has a
+# series that hardly moves (spread below a thousandth of its size): there is nothing to explain, and what is
+# left of the subtraction would give any number.
+R2 = """
+CASE WHEN sum((f.y_var + f.y_mean ^ 2) * f.n) - sum(f.y_mean * f.n) ^ 2
+          / nullif(sum(f.n) FILTER (WHERE f.y_var IS NOT NULL), 0) > 1e-6 * sum((f.y_var + f.y_mean ^ 2) * f.n)
+     THEN 1 - sum(f.rmse ^ 2 * f.n) FILTER (WHERE f.y_var IS NOT NULL)
+          / (sum((f.y_var + f.y_mean ^ 2) * f.n) - sum(f.y_mean * f.n) ^ 2
+             / nullif(sum(f.n) FILTER (WHERE f.y_var IS NOT NULL), 0)) END"""
+_ERRORS = f"""
 sum(f.n) AS n, sum(f.mae * f.n) / sum(f.n) AS mae, sqrt(sum(f.rmse ^ 2 * f.n) / sum(f.n)) AS rmse,
-1 - sum(f.rmse ^ 2 * f.n) FILTER (WHERE f.y_var IS NOT NULL)
-    / nullif(sum((f.y_var + f.y_mean ^ 2) * f.n) - sum(f.y_mean * f.n) ^ 2
-             / nullif(sum(f.n) FILTER (WHERE f.y_var IS NOT NULL), 0), 0) AS r2,
+{R2} AS r2,
 sum(f.y_mean * f.n) / nullif(sum(f.n) FILTER (WHERE f.y_var IS NOT NULL), 0) AS y_mean,
 sum(f.mae_ref * f.n) / sum(f.n) AS mae_ref, sum(f.coverage_80 * f.n) / sum(f.n) AS coverage_80
 """
@@ -99,31 +105,44 @@ def accuracy(conn: Conn, access: Access, group: str, model: str) -> dict[int, Ro
     return {r["series_id"]: {k: r[k] for k in keep} for r in _rows(conn, query, values)}
 
 
-def evaluation(conn: Conn, access: Access, group: str, models: list[str]) -> tuple[list[Row], list[Row]]:
-    """The back-tests of a group's models: per model and lead time over all series, and the same per
-    quantity with the errors in its unit. Every number is the median over the series, but the skill,
+def evaluation(conn: Conn, access: Access, group: str, model: str, models: list[str]) -> tuple[list[Row], list[Row]]:
+    """The back-tests of a group's models beside each other, per lead time over all series, and those of
+    ``model`` per quantity with the errors in its unit. Beside each other only on the forecasts that every
+    model tried in the group made (the same series, day and lead time): one tried in a calm month alone and one
+    tried in a flood too cannot be compared otherwise. By quantity on all that the model made. Every number is the median over the series, but the skill,
     which is 1 minus the geometric mean of the ratios (so that a big river does not decide it)."""
     query = f"""
-        WITH x AS (
-          SELECT m.name AS model, f.series_id, f.lead_bucket, min(f.issue_date) AS first, max(f.issue_date) AS last, {_ERRORS}
+        WITH f AS MATERIALIZED (
+          SELECT m.name AS model, f.series_id, f.issue_date, f.lead_bucket, f.n, f.mae, f.rmse, f.y_mean, f.y_var,
+                 f.mae_ref, f.coverage_80
           FROM forecast_score f JOIN model m USING (model_id) JOIN series s ON s.series_id = f.series_id
           WHERE f.target_group = %(group)s AND m.name = ANY(%(models)s) AND f.origin = 'backtest' AND f.n > 0
-            AND {access.clause("s.access_class", "s.source_id")}
-          GROUP BY 1, 2, 3)
-        SELECT x.model, q.code AS quantity, min(s.unit) AS unit, x.lead_bucket, count(*) AS n_series, sum(x.n)::bigint AS n,
-               min(x.first) AS first, max(x.last) AS last,
+            AND {access.clause("s.access_class", "s.source_id")}),
+        shared AS (
+          SELECT series_id, issue_date, lead_bucket FROM f GROUP BY 1, 2, 3
+          HAVING count(DISTINCT model) = (SELECT count(DISTINCT model) FROM f)),
+        x AS (
+          SELECT true AS whole, f.model, f.series_id, f.lead_bucket, min(f.issue_date) AS first, max(f.issue_date) AS last,
+                 {_ERRORS}
+          FROM f JOIN shared USING (series_id, issue_date, lead_bucket) GROUP BY f.model, f.series_id, f.lead_bucket
+          UNION ALL
+          SELECT false, f.model, f.series_id, f.lead_bucket, min(f.issue_date), max(f.issue_date), {_ERRORS}
+          FROM f WHERE f.model = %(model)s GROUP BY f.model, f.series_id, f.lead_bucket)
+        SELECT x.whole, x.model, CASE WHEN NOT x.whole THEN q.code END AS quantity, min(s.unit) AS unit, x.lead_bucket,
+               count(*) AS n_series, sum(x.n)::bigint AS n, min(x.first) AS first, max(x.last) AS last,
                percentile_cont(0.5) WITHIN GROUP (ORDER BY x.mae) AS mae,
                percentile_cont(0.5) WITHIN GROUP (ORDER BY x.rmse) AS rmse,
                percentile_cont(0.5) WITHIN GROUP (ORDER BY x.r2) AS r2,
                percentile_cont(0.5) WITHIN GROUP (ORDER BY x.mae / x.y_mean)
                  FILTER (WHERE x.y_mean > 0 AND q.code <> ALL(%(no_percent)s)) AS share,
                1 - exp(avg(ln(x.mae / x.mae_ref)) FILTER (WHERE x.mae > 0 AND x.mae_ref > 0)) AS skill,
-               sum(x.coverage_80 * x.n) / sum(x.n) AS coverage_80, grouping(q.code) = 1 AS whole
+               sum(x.coverage_80 * x.n) / sum(x.n) AS coverage_80
         FROM x JOIN series s USING (series_id) LEFT JOIN quantity q ON q.quantity_id = s.quantity_id
-        GROUP BY GROUPING SETS ((x.model, x.lead_bucket), (x.model, x.lead_bucket, q.code))
-        ORDER BY x.model, q.code, x.lead_bucket
+        GROUP BY 1, 2, 3, x.lead_bucket
+        ORDER BY 2, 3, x.lead_bucket
     """
-    rows = _rows(conn, query, {"group": group, "models": models, "no_percent": list(NO_PERCENT)})
+    values = {"group": group, "model": model, "models": models, "no_percent": list(NO_PERCENT)}
+    rows = _rows(conn, query, values)
     whole = [r for r in rows if r["whole"]]
     for r in rows:
         del r["whole"]

@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 
 import { useForecast, type Series } from '../api/queries';
 import { formatDay, formatInstant, formatNumber, formatUnit } from '../format';
+import { r2Text } from './r2';
 import page from '../pages/page.module.css';
 import css from './SeriesChart.module.css';
 
@@ -66,7 +67,7 @@ export function SeriesForecast({ series }: { series: Series }) {
                   <td>{t(`forecast.leads.${lead.lead_bucket}`, { defaultValue: lead.lead })}</td>
                   <td className={page.num}>{lead.mae == null ? '–' : formatNumber(lead.mae, lang, 3)}</td>
                   <td className={page.num}>{lead.rmse == null ? '–' : formatNumber(lead.rmse, lang, 3)}</td>
-                  <td className={page.num}>{lead.r2 == null ? '–' : formatNumber(lead.r2, lang, 2)}</td>
+                  <td className={page.num}>{r2Text(lead.r2, lang, t)}</td>
                   {data.model !== data.reference && <td className={page.num}>{percent(lead.skill, true)}</td>}
                   <td className={page.num}>{percent(lead.coverage_80)}</td>
                   <td className={page.num}>{formatNumber(lead.n, lang)}</td>
