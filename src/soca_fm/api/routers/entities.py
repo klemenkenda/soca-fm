@@ -99,7 +99,7 @@ def entity(entity_id: int, request: Request, db: Database, access: Caller) -> Re
         if found is None:
             raise not_found("entity")
         rows = registry.series(db.conn, access, entity=entity_id, limit=500, latest=True)
-        sources = {r["source_id"] for r in rows} | registry.origin_ids(db.conn, found["attrs"])
+        sources = {r["source_id"] for r in rows} | registry.origin_ids(db.conn, access, found["attrs"])
         found["geometry"] = shape.geometry(found["geometry"])
         found["series"] = [shape.series(r, latest=True) for r in rows]
         found["attribution"] = credits(request, db, sources)
