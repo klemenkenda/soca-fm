@@ -493,7 +493,7 @@ Outlines and official codes of municipalities, administrative units and settleme
 
 - To deploy: pull, `python -m soca_fm.ingest drsv_hidro --layers areas,area_objects` (48 MB), `python -m soca_fm.infra reservoirs` (seconds), `python -m soca_fm.infra landslides` and `python -m soca_fm.infra exposure` (dams are critical entities), `python -m soca_fm.jobs restart api`. The job `registry` links the series by itself within half an hour.
 
-**Wildfire and outages** (D-086; **not deployed yet**): the fire risk of the forest within 100 m of every building and critical entity (`hazard_at`), and ENTSO-E's outages linked to their plant or line.
+**Wildfire and outages** (D-086; deployed on sentinel on 2026-12-21, 06:27): the fire risk of the forest within 100 m of every building and critical entity (`hazard_at`), and ENTSO-E's outages linked to their plant or line.
 
 - To deploy: pull, `python -m soca_fm.ingest zgs --layers fire_risk` (90 MB), `python -m soca_fm.infra wildfire` (2 minutes), `python -m soca_fm.infra eic`, `python -m soca_fm.events backfill --kind outages --again` (names), `python -m soca_fm.events link --source entsoe`, `python -m soca_fm.infra exposure`, `python -m soca_fm.jobs restart api`.
 - After an import of buildings or critical entities: `infra landslides`, `infra wildfire`, then `infra exposure`. A new unit or line in Slovenia: a row in `src/soca_fm/events/eic.csv`.
