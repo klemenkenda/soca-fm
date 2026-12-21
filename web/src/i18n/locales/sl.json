@@ -441,7 +441,8 @@
       "live": "Sprotni viri",
       "processes": "Procesi",
       "jobs": "Opravila in dnevniki",
-      "loader": "Nalaganje"
+      "loader": "Nalaganje",
+      "flow": "Tok podatkov"
     },
     "machines": "Strežniki",
     "levels": {
@@ -546,6 +547,81 @@
       "top": "Največ pomnilnika na strežniku",
       "command": "Ukaz",
       "name": "Program"
+    },
+    "flow": {
+      "title": "Tok podatkov",
+      "lead": "Vsak zapis, ki je tukaj, od vira do tega, kdo ga sme videti. Zapis je ena vrednost niza ali en dogodek; širina traku je število zapisov, ki jih nosi.",
+      "note": "Narisani so samo zapisi, ki so že tukaj. Kar prenosi še načrtujejo, se šteje v delih (postaja in leto, mesec mreže), ki se po velikosti preveč razlikujejo, da bi jih pretvorili v zapise. Urna in dnevna povprečja nastanejo iz vrednosti v bazi in niso narisana kot lastni zapisi.",
+      "column": {
+        "0": "Področje vira",
+        "1": "Prenos vira",
+        "2": "Shranjeno v",
+        "3": "Vrsta zapisa",
+        "4": "Kdo ga sme videti"
+      },
+      "domain": {
+        "meteo": "Vreme",
+        "nwp": "Vremenski modeli",
+        "marine": "Morje",
+        "energy": "Energija",
+        "environment": "Okolje",
+        "mixed": "Več področij",
+        "hydro": "Vode",
+        "safety": "Varnost",
+        "aq": "Kakovost zraka",
+        "mobility": "Mobilnost",
+        "earth_observation": "Opazovanje Zemlje",
+        "socio": "Družba",
+        "calendar": "Koledar",
+        "satellite": "Sateliti",
+        "geo": "Zemlja",
+        "static": "Registri",
+        "other": "Drugo"
+      },
+      "step": {
+        "complete": "Vir v celoti prenesen",
+        "downloading": "Vir se še prenaša",
+        "live": "Samo sprotno zbiranje"
+      },
+      "store": {
+        "db": "Baza",
+        "lake": "Podatkovno jezero",
+        "event": "Tabela dogodkov"
+      },
+      "kind": {
+        "measured": "Meritve senzorjev",
+        "model": "Vrednosti modelov",
+        "forecast": "Napovedi",
+        "derived": "Izpeljane vrednosti",
+        "statistic": "Statistike",
+        "satellite": "Satelitske vrednosti",
+        "metadata": "Opisi",
+        "event": "Dogodki",
+        "other": "Drugo"
+      },
+      "access": {
+        "public": "Vsi",
+        "restricted": "Prijavljeni uporabniki",
+        "internal": "Samo uporabniki z dovoljenjem"
+      },
+      "fact": {
+        "sources": "Viri z zapisi",
+        "ofSources": "od {{count}} znanih virov",
+        "collected": "Zapisov tukaj",
+        "inSeries": "v {{series}} nizih",
+        "parts": "Prenosi opravljeni",
+        "ofParts": "{{done}} od {{planned}} delov",
+        "hourly": "Urna povprečja",
+        "daily": "in {{rows}} dnevnih"
+      },
+      "stages": "Stopnje v številkah",
+      "stage": "Stopnja",
+      "what": "Kaj",
+      "records": "Zapisi",
+      "share": "Delež",
+      "bySource": "Po virih",
+      "parts": "Deli tukaj / načrtovani",
+      "series": "Nizi"
     }
   },
   "field": {

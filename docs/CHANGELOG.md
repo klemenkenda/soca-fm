@@ -10,6 +10,13 @@ Times are local (CET) unless marked UTC.
 - To deploy: pull, `jobs restart api`, `python -m soca_fm.api.dashboards sync`, build `web/`. No migration.
 - PR #156 (closed accidents leave the board) was deployed at 17:59: pulled f1a8296, `web/` built.
 
+## 2026-12-21 18:53: Plan 15 and 14, the pages of what-if scenarios deployed on sentinel
+
+- `/scenarios`: the list, a new one (flood zone, drawn area, surroundings of a place), the result with its limits, map and files, and two results side by side. For people who are logged in; saving and running needs the scope `write:scenarios`. With them all boxes of plan 15 are ticked. No scenario has been run there yet.
+- The flood zone is not drawn on the result's map: the web has no vector tiles yet. The municipalities are coloured by the residents inside it.
+- The highest value of a forecast is one still ahead. The backfill of R2 is mended and was run once: `python -m soca_fm.forecast measured`.
+- PR #159: pull, `jobs restart api`, `web/` built.
+
 ## 2026-12-21 18:34: Plan 13, rivers with rain, snow and the gauges upstream deployed on sentinel
 
 - Pulled 7accc38 (PR #160), `jobs restart forecast` and `api`. `forecast run --group rivers` once by hand at 18:38, so that the pages did not wait for the 20:20 UTC run: `chronos2_runoff` for the 14:20 UTC issue time, made with what had been measured by then. Scores of a back-test of 2 to 17 December kept as history (82,802 rows, all four models).
@@ -19,6 +26,14 @@ Times are local (CET) unless marked UTC.
 
 - New model `chronos2_runoff`, shown for rivers (D-102): Chronos-2 given the flow that a snow-and-runoff model of each catchment simulates from ECMWF's forecast, and the gauges next upstream. `forecast/runoff.py`, `runoff_fit.py`, `runoff.json` (151 gauges). No migration. To deploy: pull, `jobs restart forecast`, `jobs restart api`.
 
+## 2026-12-21: Operations: a page of the data flow (code only; not deployed)
+
+- Asked by the owner: one page that shows where the records are, from the sources to what a user may see, as a Sankey diagram.
+- API: `GET /api/v1/ops/flow` (scope `ops`). A record is a value of a series (the registry's `n_obs`, database and lake) or an event. Five columns: the field of the source, how far the source's download is (complete, still downloading, collected live only), where the record is kept (database, lake, events table), its kind (sensor readings, model values, forecasts, ...), and who may see it. With a line per source (parts of its downloads here and planned) and the estimated rows of `obs_1h` and `obs_1d`. Three small scans; about three seconds on sentinel.
+- Records still to download are not drawn. The downloads count parts (a station and a year, a month of a grid) that differ in size by orders of magnitude; scaling records by parts gave 8.5 billion for `arso_meteo` alone. The page gives the parts instead.
+- Web: `/ops/data` (tab "Data flow"), a diagram drawn in SVG without a new library (`flowLayout.ts`, `Sankey.tsx`): one colour, every node named with its count, a band or node under the pointer is told in words below; the same numbers follow as two tables. English and Slovenian.
+- To deploy: pull, `jobs restart api`, build the web application.
+
 ## 2026-12-21: Plan 12, fire and police stations from OpenStreetMap (code)
 
 - Connector `osm` (by hand, 5 MB) and `python -m soca_fm.infra stations` (D-101): 912 fire stations, 111 police places. An entity's page now credits the register it was made from. To deploy: pull, `python -m soca_fm.ingest osm`, `infra stations`, then `infra dependencies`, `infra landslides`, `infra wildfire`, `infra exposure`, `jobs restart api`. No migration.
@@ -27,7 +42,7 @@ Times are local (CET) unless marked UTC.
 
 - The table of forecasts is narrower: place with quantity, curve, now and highest, and the accuracy (R2, RMSE, error in percent). Each model has a page, `/forecasts/models/<name>` (`GET /forecasts/models/{model}`, D-100).
 - A newest value outside the range of its quantity is not shown as a number, but marked ("no price" for fuel); the place stays with its other values. On the map a notice says at how many places. A map of one quantity leaves such a place out. Stored values and the range alerts stay as they are.
-- To deploy: pull, `alembic upgrade head` (revision 0023), `python -m soca_fm.forecast measured` once, `jobs restart api`, `jobs restart forecast`, build `web/`.
+- PR #157 was deployed at 18:21: revision 0023, `api` and `forecast` restarted, `web/` built. `python -m soca_fm.forecast measured` failed there (one temporary table for two groups) and changed nothing.
 
 ## 2026-12-21: Plan 15, traffic now on the map (code)
 

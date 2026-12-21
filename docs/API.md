@@ -77,6 +77,7 @@ People log in with GitHub, Google or a password, by invitation only; nobody regi
 | `POST /data/query` | The values of up to 50 series over one range. |
 | `GET /latest` | The newest value of a `quantity` at every entity, with `bbox` and `type`: what a map draws. |
 | `GET /ops/jobs`, `GET /ops/jobs/{name}/log`, `GET /ops/ingest` | For operators (scope `ops`): the scheduler's record, the end of a job's log, what the loader did lately. Never cached. |
+| `GET /ops/flow` | For operators (scope `ops`): the data flow in records (a value of a series, or an event) as the nodes and links of a diagram: field of the source, how far its download is, where the record is kept, what kind it is, who may see it; with a line per source and the size of the hourly and daily aggregates. |
 
 | `GET /events` | What happened, newest first: by `type` (a type stands for the types below it), `start`, `end` (of the event's beginning), `bbox`, `source`, `entity`, `min_severity`, `open` (road events still listed). `format=geojson` for a FeatureCollection (up to 5000 features). |
 | `GET /events/{id}` | One event with its geometry. |
