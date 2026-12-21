@@ -10,7 +10,7 @@ from starlette.responses import Response
 from soca_fm.store.queries import registry
 
 from .. import cache, models, shape
-from ..deps import Caller, Database, Page, box, credits, get_page
+from ..deps import Caller, Database, Lang, Page, box, credits, get_page, named
 from ..errors import Problem, not_found
 from ..models.common import ERRORS, NOT_FOUND, inlined
 
@@ -82,6 +82,34 @@ def entities(
 
     media_type = "application/geo+json" if geo else cache.JSON
     return cache.respond(request, access, ttl=cache.TTL_LIST, build=build, media_type=media_type)
+
+
+# the tile layers that hold no entities, with the connector each was read from
+NETWORKS = {"roads": "gurs_kgi", "rivers": "drsv_hidro", "floods": "drsv_hidro"}
+
+
+@router.get("/entities/types", response_model=models.EntityTypeList, summary="The types of entities, counted")
+def entity_types(request: Request, db: Database, access: Caller, lang: Lang) -> Response:
+    """Every type there is a word for, with how many entities of it the caller sees and how many of
+    them have a place: what a map can show, and what is still missing."""
+
+    def build() -> tuple[Any, list[int]]:
+        rows = registry.entity_types(db.conn, access)
+        ids = registry.source_ids(
+            db.conn, access, sorted({o for r in rows for o in r["origins"]} | {*NETWORKS.values()})
+        )
+        items = [
+            {
+                **{k: r[k] for k in ("code", "geom_kind", "critical", "n", "n_placed")},
+                "name": named(r, lang),
+                "sources": sorted(o for o in r["origins"] if o in ids),
+            }
+            for r in rows
+        ]
+        networks = [{"layer": k, "sources": [s] if s in ids else []} for k, s in NETWORKS.items()]
+        return {"items": items, "networks": networks, "attribution": credits(request, db, ids.values())}, []
+
+    return cache.respond(request, access, ttl=cache.TTL_LIST, build=build, extra=(lang,))
 
 
 @router.get(

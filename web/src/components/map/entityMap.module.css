@@ -1,0 +1,16 @@
+/* What the map of objects has beyond the map page's own style (map.module.css). */
+.sign { flex: none; }
+.group + .group { margin-top: 6px; }
+.types { list-style: none; margin: 0; padding: 0 0 0 24px; }
+.types [data-off] { color: var(--muted); cursor: default; }
+.lack { margin: -4px 0 4px 45px; color: var(--muted); font-size: 12px; }
+.flood { display: grid; gap: 4px; margin: 10px 0 8px; }
+.missing { margin: 0; font-size: 13px; line-height: 1.6; }
+.found { margin: 6px 0 0; border: 1px solid var(--line); border-radius: var(--radius-s); }
+.facts { margin: 0 0 18px; font-size: 13.5px; }
+.facts > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.ties { margin-bottom: 16px; }
+.ties h3 { margin: 0 0 4px; font-size: 14px; font-weight: 650; }
+.ties h3::first-letter { text-transform: uppercase; }

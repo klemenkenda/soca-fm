@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 12 and 15, a map of the objects (code)
+
+- New page `/objects` ("Zemljevid objektov"): every type of entity with its number, on the map from vector tiles, with roads, rivers and flood zones; search by name; the facts and ties of a chosen object; what has no position and what there is nothing of yet (D-103).
+- API: `GET /entities/types`; tiles of entities take areas and every zoom when types are named; tiles have an allowance of their own.
+- Web: two new packages, `@mapbox/vector-tile` and `pbf`. To deploy: pull, `jobs restart api`, in `web/` `npm ci` and `npm run build`.
+
 ## 2026-12-21 18:53: Plan 15 and 14, the pages of what-if scenarios deployed on sentinel
 
 - `/scenarios`: the list, a new one (flood zone, drawn area, surroundings of a place), the result with its limits, map and files, and two results side by side. For people who are logged in; saving and running needs the scope `write:scenarios`. With them all boxes of plan 15 are ticked. No scenario has been run there yet.
