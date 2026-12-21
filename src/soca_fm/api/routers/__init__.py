@@ -4,6 +4,7 @@ from . import (
     alerts,
     auth,
     catalogue,
+    dashboards,
     data,
     entities,
     events,
@@ -34,6 +35,7 @@ ALL = [
     events.router,
     alerts.router,
     forecasts.router,
+    dashboards.router,
     auth.router,
     ops.router,
 ]

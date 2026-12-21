@@ -144,6 +144,7 @@ PATH_VALUES = {
     "alert_id": ["hidden_alert", "public_alert"],
     "name": ["sunseed", "arso_live", "loader"],  # a source; a job of the scheduler
     "provider": ["github"],
+    "slug": ["hidden-dashboard", "public-dashboard"],
     "token": ["a" * 43],
     "user_id": [1],
     "token_id": [1],
@@ -200,6 +201,13 @@ def hidden(twin):  # noqa: F811
             "     AS v(code, cls, series_id, entity_id, subject, title) JOIN rule r ON r.code = v.code"
         )
 
+        conn.execute(
+            "INSERT INTO dashboard (slug, title_en, title_sl, access_class, spec) VALUES "
+            "('hidden-dashboard', 'SECRET-dashboard', 'SECRET-dashboard', 'internal', %(spec)s), "
+            "('public-dashboard', 'Open', 'Open', 'public', %(spec)s)",
+            {"spec": json.dumps({"layout": [], "filters": {}, "widgets": {}})},
+        )
+
         def ids(query):
             return [r[0] for r in conn.execute(query).fetchall()]
 
@@ -219,7 +227,14 @@ def hidden(twin):  # noqa: F811
             + ids("SELECT name FROM entity WHERE access_class <> 'public'")
             + ids("SELECT key FROM series WHERE access_class <> 'public' ORDER BY 1 LIMIT 3")
             + ids("SELECT ext_id FROM event WHERE access_class <> 'public'")
-            + ["SECRET-note-a", "SECRET-note-b", "SECRET-alert-hazard", "SECRET-alert-data", "SECRET-alert-system"]
+            + [
+                "SECRET-note-a",
+                "SECRET-note-b",
+                "SECRET-alert-hazard",
+                "SECRET-alert-data",
+                "SECRET-alert-system",
+                "SECRET-dashboard",
+            ]
         )
         nobody = auth.users.create(conn, auth.Access.system(), "nobody", "No Grants", "Elsewhere")
         root = auth.users.create(conn, auth.Access.system(), "root", "Root", "Here", role="admin")

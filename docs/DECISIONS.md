@@ -1199,6 +1199,33 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 
 **Consequences.** 76 substations, 206 lines, 18 hydropower plants, 186 gas stations, 470 transmission pipelines, 324 wastewater plants, 6 airports. An installation without a usable name is called after its settlement and marked `unnamed`; lines without a name are "Vod 110 kV". A line's name may stand on part of its route only, the rest being an unnamed line. 19 of 27 flow series find their line; the others name routes the cadastre splits at stations between. Outages carry EIC codes, for which no open list was found yet. Left out: thermal plants and ports (no usable names), and the water supply, whose file GURS flags with a warning.
 
+## D-078: Dashboards are documents checked by the API; the editor writes the same document (2026-12-21)
+
+**Context.** Plan 15 part D: new dashboards by configuration, not by programming, with an editor for analysts.
+
+**Decision.**
+
+- **One schema, the API's.** The Pydantic model `DashboardSpec` (`api/models/dashboards.py`) is the definition; the application has its types from `docs/openapi.json`, as for every answer. The plan's second copy in `web/src/dashboard/schema.json` is not made: two copies differ sooner or later. The API refuses a document whose widgets overlap, leave the 12 columns, have no place, or refer to a filter the dashboard does not have.
+- **Nine widgets**: map of a quantity, chart of a series, one number (the newest value, or open alarms or warnings), open warnings, ranking of places, newest events, events counted by kind or day, a year by days, text. They draw with the parts of the overview and the series page. `scenario_compare` comes with plan 14.
+- **Filters** are the period and one quantity, both in the address. A filter by area waits until the API can select by area.
+- **Who.** `analyst` and `admin` make and change dashboards, logged in in the browser (an API token cannot). One that everybody sees is an admin's to make and to change. A dashboard gives no access to data: each widget asks the API as the person looking.
+- **Versions.** Whoever saves says which version they edited; if another was saved since, the answer is 409 and the editor keeps the changes on the page. The last 20 versions are kept (migration 0018) and any of them can be brought back in the editor. There is no deletion yet.
+- **Text widgets** know headings, lists, bold and links, made into elements by 70 lines of our own. HTML stays text, and only `http(s)` and our own pages can be linked.
+- **The layout** is ours too (`web/src/dashboard/layout.ts`): a widget put on another pushes it down, holes close. Moving and resizing work with the mouse, a finger and the arrow keys. A library for it would bring its own styles and no keyboard.
+
+**Consequences.** Wall mode takes dashboards in turn too: `?kiosk=1&cycle=overview,d:rivers`. Playwright builds a dashboard with five widgets, saves it and finds it after a reload.
+
+## D-079: The time budgets are measured in the page by Playwright, not by Lighthouse (2026-12-21)
+
+**Context.** Plan 15 step 23 asks for the first page to be interactive within 2 s on a mid laptop and for the map to pan and zoom at 60 frames a second, checked in CI with Lighthouse. Lighthouse measures the loading of a page, not a map that is being moved, and it would be a second driver of the browser beside Playwright.
+
+**Decision.** `web/e2e/budgets.spec.ts` measures both in the built application, with the answers of `web/e2e/heavy.ts`, as many places, outlines and alerts as sentinel answered on this day, rounded up.
+
+- **Interactive**: every station is on the map and the last task that would have kept a click waiting (over 50 ms) is over. The processor is slowed to half and the line to 10 Mbit/s with 40 ms.
+- **Pan and zoom**: 2000 places, the veil, the background and 40 alerts. The usual frame takes no longer than 1/60 s, and nine of ten no longer than two of them.
+
+**Consequences.** On the development machine: interactive after 1.1 to 1.4 s; frames of 16.7 ms. The background tiles are answered by the test, so the speed of their servers is not in these numbers.
+
 ## D-080: Buildings without their owners, residents estimated per building, exposure counted in advance (2026-12-21)
 
 **Context.** Plan 12, B5 asks for the buildings with use and floor area, step 12 for what lies in the hazard zones per municipality. A census cell of 1 km is wider than most flood zones, so the share of a cell's area says little about the people in a zone.

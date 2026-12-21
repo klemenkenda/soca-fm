@@ -4,10 +4,26 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: time and frame-rate budgets in CI (code, D-079)
+
+- `web/e2e/budgets.spec.ts` runs with the end-to-end paths. Nothing to deploy.
+
+## 2026-12-21: dashboards and their editor (code, D-077; migration 0018)
+
+## 2026-12-21: dashboards and their editor (code, D-078; migration 0018)
+
+- `GET /dashboards`, `GET /dashboards/{slug}`, its versions, `PUT /dashboards/{slug}`; the pages `/dashboards` and `/dashboards/{slug}` with the editor.
+- To deploy: pull, `alembic upgrade head` (0018: a column and a table, at once), restart `api`, build `web/`.
+- CI: the database tests of alerts, rules, messages and dashboards now run against PostgreSQL; the first three were skipped there until now.
+
+## 2026-12-21 04:31: icons of alerts and Slovenian names deployed on sentinel
+
+- Pulled `main` at #111, `registry sync`, `jobs restart api`, `jobs restart notify`, `web/` built.
+
 ## 2026-12-21: Plan 12, buildings and exposure (code only; nothing is deployed)
 
-- Connector `gurs_kn`, migration 0018 (`building`, `exposure_static`), `infra buildings`, `infra exposure`, `GET /api/v1/exposure` (D-080). To deploy: DEPLOYMENT.md §3.14.
-- Flood zones: 2,064 of 433,609 pieces touched themselves after the change to WGS 84, and a query that met one could fail. The importer now repairs them; migration 0018 repairs the stored ones (78 m2 of change in all).
+- Connector `gurs_kn`, migration 0019 (`building`, `exposure_static`), `infra buildings`, `infra exposure`, `GET /api/v1/exposure` (D-080). To deploy: DEPLOYMENT.md §3.14.
+- Flood zones: 2,064 of 433,609 pieces touched themselves after the change to WGS 84, and a query that met one could fail. The importer now repairs them; migration 0019 repairs the stored ones (78 m2 of change in all).
 
 ## 2026-12-21 04:45: Plan 12, power, gas, wastewater and airports deployed on sentinel
 

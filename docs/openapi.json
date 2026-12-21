@@ -587,6 +587,64 @@
         "title": "AlertDetail",
         "type": "object"
       },
+      "AlertListWidget": {
+        "additionalProperties": false,
+        "description": "The open alerts on hazards.",
+        "properties": {
+          "min_level": {
+            "default": "warning",
+            "enum": [
+              "info",
+              "warning",
+              "alarm"
+            ],
+            "title": "Min Level",
+            "type": "string"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "top": {
+            "default": 10,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Top",
+            "type": "integer"
+          },
+          "type": {
+            "const": "alert_list",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "AlertListWidget",
+        "type": "object"
+      },
       "AlertPage": {
         "additionalProperties": false,
         "properties": {
@@ -734,6 +792,63 @@
           "items"
         ],
         "title": "AuditPage",
+        "type": "object"
+      },
+      "BarWidget": {
+        "additionalProperties": false,
+        "description": "Events of the last days counted by type or by day.",
+        "properties": {
+          "by": {
+            "default": "type",
+            "enum": [
+              "type",
+              "day"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "days": {
+            "default": 7,
+            "maximum": 31.0,
+            "minimum": 1.0,
+            "title": "Days",
+            "type": "integer"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "bar",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "BarWidget",
         "type": "object"
       },
       "Body_give_second_factor_api_v1_auth_second_factor_post": {
@@ -986,6 +1101,402 @@
           "title"
         ],
         "title": "Credit",
+        "type": "object"
+      },
+      "Dashboard": {
+        "additionalProperties": false,
+        "properties": {
+          "access_class": {
+            "enum": [
+              "public",
+              "restricted",
+              "internal"
+            ],
+            "title": "Access Class",
+            "type": "string"
+          },
+          "may_edit": {
+            "description": "Whether the caller may save a new version.",
+            "title": "May Edit",
+            "type": "boolean"
+          },
+          "slug": {
+            "examples": [
+              "rivers"
+            ],
+            "title": "Slug",
+            "type": "string"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/DashboardSpec"
+          },
+          "title": {
+            "description": "In the language asked for, else in the other.",
+            "title": "Title",
+            "type": "string"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "access_class",
+          "version",
+          "updated_at",
+          "may_edit",
+          "spec"
+        ],
+        "title": "Dashboard",
+        "type": "object"
+      },
+      "DashboardChange": {
+        "additionalProperties": false,
+        "properties": {
+          "access_class": {
+            "default": "internal",
+            "description": "Who sees that it exists. `public` is an admin's to give.",
+            "enum": [
+              "public",
+              "restricted",
+              "internal"
+            ],
+            "title": "Access Class",
+            "type": "string"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/DashboardSpec"
+          },
+          "title_en": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title En",
+            "type": "string"
+          },
+          "title_sl": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title Sl",
+            "type": "string"
+          },
+          "version": {
+            "description": "The version that was edited; 0 for a new dashboard.",
+            "minimum": 0.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "title_en",
+          "title_sl",
+          "version",
+          "spec"
+        ],
+        "title": "DashboardChange",
+        "type": "object"
+      },
+      "DashboardFilters": {
+        "additionalProperties": false,
+        "description": "What a filter starts with; the choice of a reader is in the address.",
+        "properties": {
+          "period": {
+            "default": "7d",
+            "enum": [
+              "1d",
+              "7d",
+              "30d",
+              "1y"
+            ],
+            "title": "Period",
+            "type": "string"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With one, the dashboard has a choice of quantity, for the widgets that say `$quantity`.",
+            "title": "Quantity"
+          }
+        },
+        "title": "DashboardFilters",
+        "type": "object"
+      },
+      "DashboardItem": {
+        "additionalProperties": false,
+        "properties": {
+          "access_class": {
+            "enum": [
+              "public",
+              "restricted",
+              "internal"
+            ],
+            "title": "Access Class",
+            "type": "string"
+          },
+          "may_edit": {
+            "description": "Whether the caller may save a new version.",
+            "title": "May Edit",
+            "type": "boolean"
+          },
+          "slug": {
+            "examples": [
+              "rivers"
+            ],
+            "title": "Slug",
+            "type": "string"
+          },
+          "title": {
+            "description": "In the language asked for, else in the other.",
+            "title": "Title",
+            "type": "string"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "access_class",
+          "version",
+          "updated_at",
+          "may_edit"
+        ],
+        "title": "DashboardItem",
+        "type": "object"
+      },
+      "DashboardList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "may_create": {
+            "title": "May Create",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "may_create"
+        ],
+        "title": "DashboardList",
+        "type": "object"
+      },
+      "DashboardSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "filters": {
+            "$ref": "#/components/schemas/DashboardFilters"
+          },
+          "layout": {
+            "items": {
+              "$ref": "#/components/schemas/Place"
+            },
+            "maxItems": 40,
+            "title": "Layout",
+            "type": "array"
+          },
+          "widgets": {
+            "maxProperties": 40,
+            "patternProperties": {
+              "^[a-z][a-z0-9]{0,15}$": {
+                "discriminator": {
+                  "mapping": {
+                    "alert_list": "#/components/schemas/AlertListWidget",
+                    "bar": "#/components/schemas/BarWidget",
+                    "heat_calendar": "#/components/schemas/HeatCalendarWidget",
+                    "map": "#/components/schemas/MapWidget",
+                    "ranking": "#/components/schemas/RankingWidget",
+                    "stat": "#/components/schemas/StatWidget",
+                    "table": "#/components/schemas/TableWidget",
+                    "text": "#/components/schemas/TextWidget",
+                    "timeseries": "#/components/schemas/TimeseriesWidget"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/MapWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/TimeseriesWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StatWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AlertListWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RankingWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/TableWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/BarWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/HeatCalendarWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/TextWidget"
+                  }
+                ]
+              }
+            },
+            "title": "Widgets",
+            "type": "object"
+          }
+        },
+        "required": [
+          "layout",
+          "filters",
+          "widgets"
+        ],
+        "title": "DashboardSpec",
+        "type": "object"
+      },
+      "DashboardVersion": {
+        "additionalProperties": false,
+        "properties": {
+          "saved_at": {
+            "format": "date-time",
+            "title": "Saved At",
+            "type": "string"
+          },
+          "saved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved By"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/DashboardSpec"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "saved_at",
+          "spec"
+        ],
+        "title": "DashboardVersion",
+        "type": "object"
+      },
+      "DashboardVersions": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardVersion"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "DashboardVersions",
         "type": "object"
       },
       "DataQuery": {
@@ -2625,6 +3136,53 @@
         "title": "Health",
         "type": "object"
       },
+      "HeatCalendarWidget": {
+        "additionalProperties": false,
+        "description": "The daily means of a series over the last year, a cell a day.",
+        "properties": {
+          "series": {
+            "minimum": 1.0,
+            "title": "Series",
+            "type": "integer"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "heat_calendar",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "series"
+        ],
+        "title": "HeatCalendarWidget",
+        "type": "object"
+      },
       "IngestFile": {
         "additionalProperties": false,
         "properties": {
@@ -3486,6 +4044,54 @@
           "unplaced"
         ],
         "title": "MapSites",
+        "type": "object"
+      },
+      "MapWidget": {
+        "additionalProperties": false,
+        "description": "The newest value of a quantity at every place.",
+        "properties": {
+          "quantity": {
+            "description": "A quantity code, or `$quantity`: the dashboard's filter.",
+            "pattern": "^(\\$quantity|[a-z][a-z0-9_]{0,63})$",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "map",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "quantity"
+        ],
+        "title": "MapWidget",
         "type": "object"
       },
       "Me": {
@@ -4391,6 +4997,50 @@
         "title": "OtherProcess",
         "type": "object"
       },
+      "Place": {
+        "additionalProperties": false,
+        "description": "Where a widget stands, on a grid of 12 columns.",
+        "properties": {
+          "h": {
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "H",
+            "type": "integer"
+          },
+          "id": {
+            "pattern": "^[a-z][a-z0-9]{0,15}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "w": {
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "W",
+            "type": "integer"
+          },
+          "x": {
+            "exclusiveMaximum": 12.0,
+            "minimum": 0.0,
+            "title": "X",
+            "type": "integer"
+          },
+          "y": {
+            "maximum": 500.0,
+            "minimum": 0.0,
+            "title": "Y",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "x",
+          "y",
+          "w",
+          "h"
+        ],
+        "title": "Place",
+        "type": "object"
+      },
       "Problem": {
         "additionalProperties": true,
         "description": "A failure, as RFC 9457 problem JSON (`application/problem+json`).",
@@ -4628,6 +5278,69 @@
           "series"
         ],
         "title": "QueryData",
+        "type": "object"
+      },
+      "RankingWidget": {
+        "additionalProperties": false,
+        "description": "The places with the highest (or lowest) newest value of a quantity.",
+        "properties": {
+          "order": {
+            "default": "highest",
+            "enum": [
+              "highest",
+              "lowest"
+            ],
+            "title": "Order",
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^(\\$quantity|[a-z][a-z0-9_]{0,63})$",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "top": {
+            "default": 10,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Top",
+            "type": "integer"
+          },
+          "type": {
+            "const": "ranking",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "quantity"
+        ],
+        "title": "RankingWidget",
         "type": "object"
       },
       "Ready": {
@@ -6024,6 +6737,246 @@
           "items"
         ],
         "title": "SourcePage",
+        "type": "object"
+      },
+      "StatWidget": {
+        "additionalProperties": false,
+        "description": "One number: the newest value of a series, or a count of open alerts.",
+        "properties": {
+          "count": {
+            "anyOf": [
+              {
+                "enum": [
+                  "open_alarms",
+                  "open_warnings"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count"
+          },
+          "series": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Series"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "stat",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "StatWidget",
+        "type": "object"
+      },
+      "TableWidget": {
+        "additionalProperties": false,
+        "description": "The newest events.",
+        "properties": {
+          "source": {
+            "const": "events",
+            "default": "events",
+            "title": "Source",
+            "type": "string"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "top": {
+            "default": 10,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Top",
+            "type": "integer"
+          },
+          "type": {
+            "const": "table",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "TableWidget",
+        "type": "object"
+      },
+      "TextWidget": {
+        "additionalProperties": false,
+        "description": "Words: paragraphs, headings, lists, bold and links in Markdown; never HTML.",
+        "properties": {
+          "md_en": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Md En",
+            "type": "string"
+          },
+          "md_sl": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Md Sl",
+            "type": "string"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "text",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "TextWidget",
+        "type": "object"
+      },
+      "TimeseriesWidget": {
+        "additionalProperties": false,
+        "description": "A series over the dashboard's period, with its thresholds.",
+        "properties": {
+          "period": {
+            "anyOf": [
+              {
+                "enum": [
+                  "1d",
+                  "7d",
+                  "30d",
+                  "1y"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own period; without one that of the dashboard.",
+            "title": "Period"
+          },
+          "series": {
+            "minimum": 1.0,
+            "title": "Series",
+            "type": "integer"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "timeseries",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "series"
+        ],
+        "title": "TimeseriesWidget",
         "type": "object"
       },
       "Token": {
@@ -8822,6 +9775,374 @@
         "summary": "What there is, by domain, quantity and source",
         "tags": [
           "catalogue"
+        ]
+      }
+    },
+    "/api/v1/dashboards": {
+      "get": {
+        "description": "Without their documents: names for a menu.",
+        "operationId": "dashboards_api_v1_dashboards_get",
+        "parameters": [
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The dashboards the caller may see",
+        "tags": [
+          "dashboards"
+        ]
+      }
+    },
+    "/api/v1/dashboards/{slug}": {
+      "get": {
+        "description": "Where its widgets stand, what each shows and the filters they start with. The values are\nfetched by whoever draws it, with that person's rights.",
+        "operationId": "dashboard_api_v1_dashboards__slug__get",
+        "parameters": [
+          {
+            "description": "The dashboard's name in addresses.",
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "description": "The dashboard's name in addresses.",
+              "examples": [
+                "rivers"
+              ],
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$",
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "One dashboard with its document",
+        "tags": [
+          "dashboards"
+        ]
+      },
+      "put": {
+        "description": "For analysts and above, logged in. `version` is the version that was edited, 0 for a new one:\nwhen it is not the newest any more, nothing is saved. A dashboard for everybody (`public`) is made\nand changed by an admin. The last 20 versions are kept.",
+        "operationId": "save_api_v1_dashboards__slug__put",
+        "parameters": [
+          {
+            "description": "The dashboard's name in addresses.",
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "description": "The dashboard's name in addresses.",
+              "examples": [
+                "rivers"
+              ],
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$",
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DashboardChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "409": {
+            "description": "The name is taken, or somebody saved in the meantime."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Save a dashboard, new or changed",
+        "tags": [
+          "dashboards"
+        ]
+      }
+    },
+    "/api/v1/dashboards/{slug}/versions": {
+      "get": {
+        "description": "For analysts and above: the last 20, the newest first, each with its document. Saving an old\ndocument again brings it back as a new version.",
+        "operationId": "versions_api_v1_dashboards__slug__versions_get",
+        "parameters": [
+          {
+            "description": "The dashboard's name in addresses.",
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "description": "The dashboard's name in addresses.",
+              "examples": [
+                "rivers"
+              ],
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$",
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardVersions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The last versions of a dashboard",
+        "tags": [
+          "dashboards"
         ]
       }
     },

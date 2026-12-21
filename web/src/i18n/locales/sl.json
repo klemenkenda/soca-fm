@@ -12,7 +12,8 @@
     "map": "Zemljevid",
     "minimize": "Pomanjšaj meni",
     "expand": "Razširi meni",
-    "alerts": "Opozorila"
+    "alerts": "Opozorila",
+    "dashboards": "Nadzorne plošče"
   },
   "header": {
     "language": "Jezik",
@@ -712,5 +713,103 @@
     "source": "cel vir ali sistem",
     "hazards": "Nevarnost",
     "faults": "Težava z merilnikom"
+  },
+  "dashboard": {
+    "title": "Nadzorne plošče",
+    "lead": "Strani, sestavljene iz zemljevidov, grafov in seznamov: za kraj, reko ali dežurstvo.",
+    "none": "Ni še nadzornih plošč, ki bi jih lahko videli.",
+    "new": "Nova plošča",
+    "edit": "Uredi",
+    "period": "Obdobje",
+    "periods": {
+      "1d": "1 dan",
+      "7d": "7 dni",
+      "30d": "30 dni",
+      "1y": "1 leto"
+    },
+    "quantity": "Količina",
+    "empty": "Ta plošča še nima gradnikov.",
+    "updated": "shranjeno {{time}}",
+    "types": {
+      "map": "Zemljevid količine",
+      "timeseries": "Graf niza",
+      "stat": "Ena številka",
+      "alert_list": "Odprta opozorila",
+      "ranking": "Najvišji ali najnižji kraji",
+      "table": "Najnovejši dogodki",
+      "bar": "Število dogodkov",
+      "heat_calendar": "Leto po dnevih",
+      "text": "Besedilo"
+    },
+    "counts": {
+      "open_alarms": "Odprti alarmi",
+      "open_warnings": "Odprta opozorila"
+    },
+    "asOf": "Podatki: {{time}}",
+    "rankingTitle": {
+      "highest": "{{quantity}}: najvišje",
+      "lowest": "{{quantity}}: najnižje"
+    },
+    "calendarTitle": "{{name}}, zadnje leto po dnevih",
+    "calendarCell": "{{day}}: {{value}}",
+    "calendarText": "Najnižji dan {{min}}, najvišji dan {{max}}, dni z vrednostmi: {{n}}.",
+    "barDays": "Šteto dni: {{n}}",
+    "unset": "Izberite, kaj gradnik prikazuje.",
+    "now": "Zdaj"
+  },
+  "dashboardEditor": {
+    "titleEn": "Naslov v angleščini",
+    "titleSl": "Naslov v slovenščini",
+    "slug": "Ime v naslovu strani",
+    "access": "Kdo jo vidi",
+    "accesses": {
+      "public": "vsi",
+      "restricted": "osebe z dostopom do omejenih podatkov",
+      "internal": "osebe z dostopom do internih podatkov"
+    },
+    "quantityFilter": "Bralec izbira količino, na začetku",
+    "noFilter": "brez izbire količine",
+    "add": "Dodaj gradnik",
+    "save": "Shrani",
+    "saving": "Shranjujem …",
+    "cancel": "Zapusti brez shranjevanja",
+    "discard": "Zavržem spremembe?",
+    "discardYes": "Zavrzi",
+    "discardNo": "Urejaj naprej",
+    "settings": "Nastavitve gradnika",
+    "pick": "Izberite gradnik in določite, kaj prikazuje.",
+    "remove": "Odstrani gradnik",
+    "move": "Premakni {{name}}: povlecite ali uporabite puščice",
+    "resize": "Spremeni velikost {{name}}: povlecite ali uporabite puščice",
+    "ownTitleEn": "Lasten naslov v angleščini",
+    "ownTitleSl": "Lasten naslov v slovenščini",
+    "filterChoice": "kar izbere bralec",
+    "series": "Niz",
+    "seriesSearch": "Iskanje nizov po kraju ali ključu",
+    "chosen": "Izbrano: {{name}}",
+    "shows": "Prikazuje",
+    "newest": "zadnjo vrednost niza",
+    "minLevel": "Od ravni",
+    "top": "Koliko",
+    "order": "Vrstni red",
+    "highest": "najprej najvišje",
+    "lowest": "najprej najnižje",
+    "by": "Šteto po",
+    "byType": "vrsti dogodka",
+    "byDay": "dnevu",
+    "days": "Dni",
+    "sharedPeriod": "kot na plošči",
+    "textEn": "Besedilo v angleščini",
+    "textSl": "Besedilo v slovenščini",
+    "textHint": "Markdown: # naslov, - seznam, **krepko**, [povezava](https://…)",
+    "versions": "Prejšnje različice",
+    "bring": "Vrni različico {{version}}",
+    "versionLine": "Različica {{version}}, {{time}}, {{who}}",
+    "brought": "Na strani je različica {{version}}. Shranite jo, da ostane.",
+    "needTitle": "Vpišite naslov plošče v obeh jezikih in ime za naslov strani.",
+    "unfinished": "Nekateri gradniki še ne povedo, kaj prikazujejo.",
+    "conflict": "Nekdo je ploščo medtem shranil ali pa je ime že zasedeno. Vaše spremembe so še tu.",
+    "refused": "Te plošče ne morete shraniti. Ploščo za vse ureja administrator; za druge mora vaš račun videti to vrsto podatkov.",
+    "failed": "Plošče ni bilo mogoče shraniti."
   }
 }

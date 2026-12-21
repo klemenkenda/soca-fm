@@ -392,6 +392,7 @@ The application under `web/` is the site: the job `dashboard` serves its built f
 - A file of `web/dist` is sent as it is; every other address that is not listed in §3.5 gets the application's page, which reads the address itself.
 - Logging in starts in the application, goes to the provider and returns to the page the visitor came from.
 - atena does not run the job `dashboard`, so nothing of this exists there.
+- Dashboards (D-078) are rows of the table `dashboard`, made in the application under Dashboards by an `analyst` or `admin`; one for everybody only by an `admin`. They are in the database's backup.
 - Not shown any more, until the plans that bring them back: the sensor map and its warnings (plan 15 step C), the heatmaps, the table "still to download" with rates and limits, the growth chart. See plan 15, acceptance checks.
 - Left on disk by the old pages, used by nothing: `data\dashboard\series_store` (19.5 GB), `filecache.pkl`, `inventory.json`, `history.jsonl`, `profiles\`, `heatmaps\`. Deleting them needs the owner's yes.
 
@@ -473,7 +474,7 @@ Outlines and official codes of municipalities, administrative units and settleme
 
 **Buildings and exposure** (D-080; **not deployed yet**): the table `building` (1.17 million rows, about 250 MB) and `exposure_static`, the sums per municipality behind `GET /api/v1/exposure`.
 
-- To deploy: pull, `alembic upgrade head` (0018), `python -m soca_fm.ingest gurs_kn` (reads 694 MB into a temporary file, keeps about 100 MB without the owners' tables), `python -m soca_fm.infra buildings` (2 minutes), `python -m soca_fm.infra exposure` (2-3 minutes), `python -m soca_fm.jobs restart api`.
+- To deploy: pull, `alembic upgrade head` (0019), `python -m soca_fm.ingest gurs_kn` (reads 694 MB into a temporary file, keeps about 100 MB without the owners' tables), `python -m soca_fm.infra buildings` (2 minutes), `python -m soca_fm.infra exposure` (2-3 minutes), `python -m soca_fm.jobs restart api`.
 - After an import of flood zones, buildings, the population grid or critical entities: `infra exposure` again. After a new population grid: `infra buildings --again` first.
 - **Never store GURS's building archive as published**: it names the owners. Always fetch it with the connector.
 

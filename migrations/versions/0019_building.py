@@ -1,11 +1,11 @@
 """Buildings and what hazards reach (plan 12, B5 and step 12).
 
-Revision 0018, after 0017. ``building`` is a table of its own, not entities: 1.2 million rows. It serves
+Revision 0019, after 0018. ``building`` is a table of its own, not entities: 1.2 million rows. It serves
 sums only; a single building is not shown in a public view. It also repairs the pieces of ``hazard_zone``
 that became invalid by their change to WGS 84.
 
-Revision ID: 0018
-Revises: 0017
+Revision ID: 0019
+Revises: 0018
 """
 
 from __future__ import annotations
@@ -14,8 +14,8 @@ from alembic import op
 
 from soca_fm.store import grants
 
-revision = "0018"
-down_revision = "0017"
+revision = "0019"
+down_revision = "0018"
 branch_labels = None
 depends_on = None
 

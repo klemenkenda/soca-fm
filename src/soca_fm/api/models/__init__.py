@@ -28,6 +28,16 @@ from .auth import (
     UserList,
 )
 from .common import Credit, Health, Problem, Ready
+from .dashboards import (
+    Dashboard,
+    DashboardChange,
+    DashboardItem,
+    DashboardList,
+    DashboardSpec,
+    DashboardVersion,
+    DashboardVersions,
+    Slug,
+)
 from .data import DataQuery, DataSeries, LatestItem, LatestPage, QueryData, SeriesData
 from .events import Event, EventCell, EventDetail, EventHour, EventPage, EventSummary, EventType, EventTypeList
 from .exposure import Exposure, ExposureItem
@@ -61,6 +71,13 @@ __all__ = [
     "AuditPage",
     "Catalogue",
     "Credit",
+    "Dashboard",
+    "DashboardChange",
+    "DashboardItem",
+    "DashboardList",
+    "DashboardSpec",
+    "DashboardVersion",
+    "DashboardVersions",
     "DataQuery",
     "DataSeries",
     "Done",
@@ -113,6 +130,7 @@ __all__ = [
     "SeriesPage",
     "SeriesRule",
     "SeriesRules",
+    "Slug",
     "Source",
     "SourceDetail",
     "SourcePage",
