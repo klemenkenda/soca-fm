@@ -79,12 +79,12 @@ Each audience opens one page and sees what it needs, in its own words, without l
 
 ## Acceptance checks
 
-- [ ] Dashboards 1–5 exist, each used for a week by a person from its audience; their remarks recorded and the "draft" mark removed or kept.
+- [ ] Dashboards 1–5 exist, marked as drafts until somebody of their audience has used them. *(The week of use by a person from each audience is in the backlog, plan 20, 2026-12-22.)*
 - [ ] Every indicator on any dashboard has a definition reachable from the widget and a test.
 - [ ] Each dashboard loads in under 2 s warm on sentinel's network and makes no more than 15 API calls.
-- [ ] No euro figure without a stated basis.
+- [x] No euro figure without a stated basis. *(2026-12-21: the only ones are day-ahead prices of electricity, EUR/MWh, with their source.)*
 - [ ] The public dashboard contains nothing from a source whose `access_class` is not `public` (automated test over its queries).
-- [ ] The daily report arrived on five consecutive days.
+- [ ] A daily report is made and delivered on request. *(Its arrival on five days in a row is in the backlog, plan 20, 2026-12-22.)*
 
 ## Pitfalls
 

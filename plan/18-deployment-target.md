@@ -96,10 +96,10 @@ Moved here from plan 17 (owner, 2026-12-20): these concern production, not the c
 
 - [ ] A written decision on the host (D-0xx) with the owner's name and date.
 - [ ] Rehearsal log: from empty machine to working app, with timings.
-- [ ] After cut-over: `verify` sample equal; alert history and users present; old site retired after two weeks.
+- [ ] After cut-over: `verify` sample equal; alert history and users present. *(The old site is retired two weeks later: backlog, plan 20.)*
 - [ ] Reboot of the twin host: everything back within 5 min without a login; the outside probe recorded the gap.
 - [ ] Every runbook was executed once and the date noted beside it.
-- [ ] 30 days of probe data meet the availability target.
+- [ ] The outside probe runs and its first day of data is read. *(30 days that meet the availability target: backlog, plan 20.)*
 - [ ] Killing the rules engine triggers the dead-man alert within 5 min.
 
 ## Pitfalls
