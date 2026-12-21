@@ -279,6 +279,14 @@ The reasoning is in [plan/00 §6](plan/00-conventions-and-hints.md): Fable for d
 | 21 Anomaly detection | ⚪ | Opus (rule kind, attribution); Sonnet (baseline job, endpoints, chart band) | **Fable: evaluation design before any rule is enabled** | No labels exist; a detector tuned on its own alerts looks good while it is not ([plan/21](plan/21-anomaly-detection.md)) |
 | 20 Hardening | ⚪ | Sonnet (measurements); Opus (anything that stops a service) | owner present for every deliberate outage | The long tests and deliberate faults, collected so that they do not hold up development ([plan/20](plan/20-hardening.md)) |
 
+## 7a. Backlog: left to do, not in a plan's checks
+
+Things put off on purpose. An item leaves the list when it is done or dropped by the owner.
+
+| Item | What it needs | From |
+|---|---|---|
+| **Slow traffic on whole road stretches**, as on the old map: speed on every stretch that takes twice the usual time or more, now, over 24 hours and over a week | NAP's table with the shapes of about 107,000 stretches (about 3 GB), fetched once and reduced to the shapes; the travel times are collected already | Plan 15; D-099, owner 2026-12-21 |
+
 ## 8. Decisions that are yours
 
 None of these blocks phase 0 or the start of phase 1.

@@ -191,6 +191,7 @@ ALLOWED_WRITES = {
     ("provenance", "run", "write_text"),
     ("published", "download", "open:wb"), ("published", "write_dataset_record", "write_text"),
     ("radioaktivnost", "poll_latest", "to_parquet"),
+    ("radioaktivnost", "stage_days", "to_parquet"),
     ("sensor_community", "sensors", "write_text"),
     ("sos112", "run_live", "to_parquet"),
     ("static_layers", "_download", "open:wb"),

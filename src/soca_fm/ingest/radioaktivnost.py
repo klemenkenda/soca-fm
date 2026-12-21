@@ -23,11 +23,13 @@ import logging
 import os
 import re
 import time
+from pathlib import Path
 
 import pandas as pd
 
 from .chunks import SKIPPED, Chunk, run_chunks
 from .common import RateLimiter, get_session, record_retrieval, source_dir, write_series_meta
+from .common import _replace as replace_file  # atomic, patient with a reader on Windows
 from .contract import Alias, Connector, Options, Product
 from .meta import SeriesMeta
 
@@ -183,8 +185,34 @@ def poll_latest(site: Site, now: dt.datetime) -> int:
                 raise
             time.sleep(0.5)
     record_retrieval(NAME, path, chunk="_polls/latest", df=new)
+    stage_days(df, new)
     log.info("%s: %d readings, %d of %d stations in the last %d h", NAME, len(new), new["series_id"].nunique(), len(ids), POLL_H)
     return len(new)
+
+
+def stage_days(df: pd.DataFrame, new: pd.DataFrame) -> list[Path]:
+    """Hand the readings to the loader: one table per UTC day, ``_polls/<day>/latest.parquet``, written
+    again at every poll that brought readings of that day (the loader takes the newest content; the
+    latest value wins). ``df`` is the live file after the poll, ``new`` what this poll brought. A day of
+    the live file that has no table yet is written too, so the first poll brings in all it holds.
+
+    Without this the store saw radiation only once a day, through the year tables of the archive job."""
+    root = source_dir(NAME) / "_polls"
+    day_of = df["timestamp"].dt.strftime("%Y%m%d")
+    days = set(new["timestamp"].dt.strftime("%Y%m%d")) | {d for d in set(day_of) if not (root / d / "latest.parquet").exists()}
+    out = []
+    for day in sorted(days):
+        rows = df[day_of == day]
+        if rows.empty:
+            continue
+        path = root / day / "latest.parquet"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name("latest.parquet.part")
+        rows.to_parquet(tmp, index=False)
+        replace_file(tmp, path)
+        record_retrieval(NAME, path, chunk=f"_polls/{day}/latest", df=rows)
+        out.append(path)
+    return out
 
 
 def cached_stations() -> list[dict]:

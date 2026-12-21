@@ -41,6 +41,7 @@ from .targets import Group, Targets, lead_bucket, resolve
 LEAD_LABEL = {1: "1-6 h", 7: "7-24 h", 25: "25-48 h", 49: "49-72 h", 73: "4-7 d", 169: "8-30 d", 721: "31 d +"}
 KEYS = ["model", "series_id", "issue_date", "lead_bucket"]
 METRICS = ["n", "n_all", "mae", "rmse", "pinball_avg", "crps_approx", "coverage_80", "mae_ref", "pinball_ref"]
+METRICS += ["y_mean", "y_var"]  # of the measured values in the ``n`` cells: for R2 and errors in percent
 
 
 def crps_weights(levels: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
@@ -104,6 +105,8 @@ def aggregate(cell: pd.DataFrame, reference: str) -> pd.DataFrame:
             "coverage_80": g["in_80"].mean(),
             "mae_ref": g["abs_ref"].mean(),
             "pinball_ref": g["pinball_ref"].mean(),
+            "y_mean": g["y"].mean(),
+            "y_var": g["y"].var(ddof=0),
         }
     )
     out = out.join(all_cells, how="outer")
@@ -214,7 +217,7 @@ def write(conn: psycopg.Connection[Any], group: str, table: pd.DataFrame, origin
         conn.execute(
             "CREATE TEMP TABLE IF NOT EXISTS _score (model text, series_id integer, issue_date date, lead_bucket smallint, "
             "n integer, n_all integer, mae float8, rmse float8, pinball_avg float8, crps_approx float8, coverage_80 float8, "
-            "mae_ref float8, pinball_ref float8) ON COMMIT DELETE ROWS"
+            "mae_ref float8, pinball_ref float8, y_mean float8, y_var float8) ON COMMIT DELETE ROWS"
         )
         conn.execute("TRUNCATE _score")
         clean = table[columns].astype(object).where(table[columns].notna(), None)
@@ -225,3 +228,55 @@ def write(conn: psycopg.Connection[Any], group: str, table: pd.DataFrame, origin
             sets=", ".join(f"{c} = EXCLUDED.{c}" for c in METRICS),
         )
         return int(conn.execute(sql, {"group": group, "origin": origin}).rowcount)
+
+
+# ------------------------------------------------------------------ scores kept before y_mean and y_var
+LAST_LEAD_H = {1: 6, 7: 24, 25: 48, 49: 72, 73: 168, 169: 720, 721: 2160}  # the last hour of each bucket
+_BARE = """
+SELECT DISTINCT series_id, issue_date, lead_bucket FROM forecast_score
+ WHERE target_group = %(group)s AND series_id = ANY(%(ids)s) AND n > 0 AND y_var IS NULL
+"""
+
+
+def measured(group: Group, conn: psycopg.Connection[Any]) -> int:
+    """Fill ``y_mean`` and ``y_var`` of the scores that have none, and say how many rows got them.
+
+    The cells of those scores are gone, so the values are those measured in the hours that the
+    forecasts of that day could reach in the bucket (issued at any time of the day, UTC), not only
+    those compared. Scores made since carry the exact ones."""
+    series = resolve(group, conn)
+    bare = db.fetch_df(_BARE, {"group": group.name, "ids": [s.series_id for s in series]}, conn=conn)
+    if not len(bare):
+        return 0
+    bare["day"] = pd.to_datetime(bare["issue_date"], utc=True)
+    days = bare["day"].drop_duplicates().sort_values()
+    done = 0
+    # stretches of days without a long gap, at most a month each: what is read at once stays small
+    parts = ((days.diff() > pd.Timedelta("7D")) | (days.dt.month != days.dt.month.shift())).cumsum()
+    for _, some in days.groupby(parts):
+        rows = bare[bare["day"].isin(some)]
+        reach = pd.Timedelta(hours=24 + max(LAST_LEAD_H[b] for b in rows["lead_bucket"].unique()))
+        seen = truth(dataset.store_reader(conn), series, group.step, some.min(), some.max() + reach)
+        wide = seen.pivot(index="e", columns="series_id", values="y")
+        out = []
+        for (day, bucket), part in rows.groupby(["day", "lead_bucket"]):
+            window = wide.loc[
+                day + pd.Timedelta(hours=int(bucket)) : day + pd.Timedelta(hours=24 + LAST_LEAD_H[bucket])
+            ]
+            mean, var = window.mean(), window.var(ddof=0)
+            for s in part["series_id"]:
+                if s in mean.index and np.isfinite(mean[s]):
+                    out.append((int(s), day.date(), int(bucket), float(mean[s]), float(var[s])))
+        with conn.transaction():
+            conn.execute(
+                "CREATE TEMP TABLE _measured (series_id int, issue_date date, lead_bucket smallint, y_mean float8, "
+                "y_var float8) ON COMMIT DROP"
+            )
+            db.copy_rows(conn, "_measured", ["series_id", "issue_date", "lead_bucket", "y_mean", "y_var"], out)
+            done += conn.execute(
+                "UPDATE forecast_score s SET y_mean = t.y_mean, y_var = t.y_var FROM _measured t "
+                "WHERE s.series_id = t.series_id AND s.issue_date = t.issue_date AND s.lead_bucket = t.lead_bucket "
+                "AND s.target_group = %s AND s.n > 0 AND s.y_var IS NULL",
+                [group.name],
+            ).rowcount
+    return done

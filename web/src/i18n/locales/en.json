@@ -239,7 +239,6 @@
     "isReference": "This is the simple model that every other model is compared with.",
     "lead": "Time ahead",
     "error": "Mean error ({{unit}})",
-    "referenceError": "Mean error of \"{{reference}}\"",
     "skill": "Skill",
     "coverage": "Inside the band",
     "n": "Values compared",
@@ -255,7 +254,18 @@
     },
     "model": {
       "persistence": "last value carried forward",
-      "seasonal_naive": "same time one cycle earlier"
+      "seasonal_naive": "same time one cycle earlier",
+      "chronos2": "Chronos-2",
+      "chronos2_nwp": "Chronos-2 with the weather forecast"
+    },
+    "rmse": "RMSE ({{unit}})",
+    "r2": "R²",
+    "aboutModel": "About the model: {{model}}",
+    "modelShort": {
+      "chronos2": "A neural network that learned from many time series and is used here without further training.",
+      "chronos2_nwp": "A neural network that learned from many time series; here it also reads the weather forecast.",
+      "persistence": "The newest measured value stays as it is.",
+      "seasonal_naive": "The value of the same time one cycle earlier."
     }
   },
   "entity": {
@@ -506,8 +516,6 @@
     "eventCount_other": "{{n}} events",
     "severity": "severity {{n}}",
     "behind": "behind",
-    "implausible_one": "{{n}} implausible value left out",
-    "implausible_other": "{{n}} implausible values left out",
     "barHint": "bar height: amount (a third of the map's); a dot: none"
   },
   "map": {
@@ -589,6 +597,34 @@
     "fieldPeriod": "Period of the map",
     "fieldAbout": "How it is made, and licences",
     "fieldSources": "Sources: {{names}}"
+  },
+  "possible": {
+    "leftOut_one": "{{n}} place is not shown: its newest value is outside the possible range.",
+    "leftOut_other": "{{n}} places are not shown: their newest values are outside the possible range.",
+    "marked_one": "At {{n}} place a value is not shown: it is outside the possible range.",
+    "marked_other": "At {{n}} places a value is not shown: it is outside the possible range.",
+    "which": "Which ones",
+    "short": "outside the possible range",
+    "noPrice": "no price",
+    "here": "The newest value is outside the range that is possible for this quantity. It is not shown here; the chart and the files keep it as it came from the source."
+  },
+  "traffic": {
+    "title": "Traffic now",
+    "show": "Road counters and jams",
+    "slowCount": "{{n}} slow",
+    "pace": {
+      "standing": "Almost standing, below half the usual speed",
+      "slow": "Slow, 50 to 75 % of the usual speed",
+      "slower": "A little slower, 75 to 90 %",
+      "free": "At the usual speed",
+      "unknown": "Too few vehicles to say"
+    },
+    "speed": "{{now}} km/h, usually {{usual}} km/h",
+    "flow_one": "{{n}} vehicle an hour",
+    "flow_other": "{{n}} vehicles an hour",
+    "jam": "Reported traffic jam",
+    "where": "Where traffic is slow",
+    "note": "Measured at the counters, which are read every 15 minutes; between them only reported jams are known. The usual speed is that of free traffic in the last 14 days."
   },
   "licence": {
     "title": "Licence of the data",
@@ -1013,14 +1049,101 @@
     "quantity": "Quantity",
     "allQuantities": "All quantities",
     "now": "Now",
-    "in6": "In 6 hours",
-    "in24": "In 24 hours",
     "highest": "Highest",
     "showAll": "Show all {{n}}",
     "run_one": "{{n}} series, {{horizon}} ahead, computed anew every {{every}}.",
     "run_other": "{{n}} series, {{horizon}} ahead, computed anew every {{every}}.",
     "curve": "Week back, week ahead",
-    "curveOf": "{{place}}, {{quantity}}: a week measured and the forecast"
+    "curveOf": "{{place}}, {{quantity}}: a week measured and the forecast",
+    "values": "Measured and expected",
+    "accuracy": "Accuracy on history",
+    "accuracyNote": "The accuracy is that of the first 24 hours of a forecast, tried on history. R² is 1 for a perfect forecast and 0 for one no better than the mean of the series. RMSE is the usual size of the error. The error in percent is of the mean measured value; levels and temperatures have none, because their zero is a convention.",
+    "notTried": "not tried on history yet",
+    "rmse": "RMSE {{value}}",
+    "share": "mean error {{share}}",
+    "model": "The values are predicted by the model",
+    "seriesCount_one": "{{count}} series",
+    "seriesCount_other": "{{count}} series"
+  },
+  "model": {
+    "noAbout": "This model has no description yet.",
+    "kind": "Kind",
+    "training": "Learned from",
+    "reads": "Given",
+    "origin": "Made by",
+    "card": "its page",
+    "version": "Name and version",
+    "kinds": {
+      "tsfm": "pretrained neural network for time series",
+      "baseline": "simple reference model, nothing is learned"
+    },
+    "about": {
+      "chronos2": "A large neural network for time series. It sees the past weeks of a series and gives the most likely course ahead, with a band that should hold the value 8 times out of 10. It knows nothing of rivers or air: it continues the pattern it sees.",
+      "chronos2_nwp": "The same network as Chronos-2, also given ECMWF's forecast of the weather, so that it can see a change of the weather coming.",
+      "persistence": "The newest measured value is taken to stay as it is. Hard to beat for the next hours of a calm river, poor for anything with a daily rhythm.",
+      "seasonal_naive": "The value at the same time one cycle earlier: yesterday, or a week ago for electricity. Every other model is measured against this one: a model that is not better is of no use."
+    },
+    "trained": {
+      "chronos2": "Many time series collected by its makers. It was not trained on Slovenian data by us.",
+      "chronos2_nwp": "Many time series collected by its makers. It was not trained on Slovenian data by us.",
+      "persistence": "Nothing",
+      "seasonal_naive": "Nothing"
+    },
+    "input": {
+      "chronos2": "The past values of the one series it forecasts",
+      "chronos2_nwp": "The past values of the series, and the ECMWF weather forecast at the nearest grid point",
+      "persistence": "The newest value; the band comes from how much the series moved before",
+      "seasonal_naive": "The value one cycle earlier; the band comes from how much such values differed before"
+    },
+    "from": {
+      "chronos2": "Amazon, published with open weights,",
+      "chronos2_nwp": "Amazon, published with open weights,",
+      "persistence": "A textbook method, our own code",
+      "seasonal_naive": "A textbook method, our own code"
+    },
+    "reading": "How to read the numbers",
+    "terms": {
+      "r2": "R²",
+      "rmse": "RMSE",
+      "share": "Mean error in percent",
+      "skill": "Against the reference",
+      "coverage": "Inside the band"
+    },
+    "means": {
+      "r2": "How much of the variation of a series the forecast explains. 1: perfect; 0: no better than the mean; below 0: worse. A slow river has a high R² with any model, so compare the models with each other.",
+      "rmse": "The usual size of the error in the unit of the series; large misses count more.",
+      "share": "The mean absolute error in percent of the mean measured value.",
+      "skill": "How much smaller (+) or larger (-) the mean error is than that of the simple reference on the same forecasts.",
+      "coverage": "How often the measured value lay inside the 80 % band. About 80 % is right; less means that the band is too narrow."
+    },
+    "shown": "This is the model whose forecast the portal shows.",
+    "notShown": "It runs beside the model shown, for comparison.",
+    "context": "The model sees the last {{context}}.",
+    "weather": "It reads the weather forecast of: {{fields}}.",
+    "field": {
+      "wind": "wind",
+      "temperature": "temperature",
+      "rain": "rain"
+    },
+    "widened": "Its band is widened by a factor from the tests on history, because it was too narrow.",
+    "places": "Forecasts by place",
+    "notTried": "Not tried on history yet.",
+    "byQuantity": "Accuracy by quantity and time ahead, median of the series",
+    "beside": "Beside the other models",
+    "model": "Model",
+    "skillIs": "{{skill}} against the reference",
+    "coverageIs": "{{share}} inside the band",
+    "period": "Tried on forecasts issued between {{from}} and {{to}}, not on every day between; {{n}} values were compared with what was measured. Each model saw only what was known at the time.",
+    "runs": "Newest runs",
+    "issued": "Forecast of",
+    "made": "Computed",
+    "seconds": "Took",
+    "values": "Values",
+    "device": "On",
+    "devices": {
+      "cuda": "graphics card",
+      "cpu": "processor"
+    }
   },
   "expected": {
     "title": "Expected warnings",
