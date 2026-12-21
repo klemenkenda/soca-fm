@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: atena takes over single feeds of ARSO (code)
+
+- Until now atena collected `arso_live` only when sentinel was silent as a whole. Now sentinel hands over the feeds it has not got for 1.5 of their periods, and takes them back when it has them (D-108). New field `hand_over` in `GET /api/v1/ready`.
+- To deploy: pull on sentinel, `jobs restart api`; pull on atena. The supervisors start again by themselves. No migration, `web/` need not be built (only its types changed).
+
 ## 2026-12-22: Plan 16, year calendars of air and electricity (code)
 
 - `air`: a calendar of the daily PM10 in Ljubljana, from the European Environment Agency's hourly values (the series of ARSO's live feed begin on 2026-12-11). `energy`: a calendar of the daily load in place of the chart of lignite, so that the dashboard stays at 15 calls.

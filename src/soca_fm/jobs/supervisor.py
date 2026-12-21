@@ -5,6 +5,7 @@ records of the jobs. Jobs outlive the supervisor, so restarting it does not inte
 """
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import json
 import logging
@@ -21,6 +22,7 @@ from pathlib import Path
 from . import common as C
 from .alerts import Alerts
 from .machine import Machine
+from .pull_backup import period
 from .services import BROKEN, Service, lanes, services
 
 TICK_S = 15
@@ -34,6 +36,7 @@ CLOCK_URLS = ("https://www.cloudflare.com", "https://www.google.com", "https://w
 CLOCK_EVERY_S = 3600
 CLOCK_WARN_S, CLOCK_CRIT_S = 30, 120
 LAG_EVERY_S, LAG_MIN = 60, 15         # notices that wait for the loader longer than 15 min are a problem
+HAND_OVER = 1.5                       # a feed silent for this many of its periods is given to atena (D-108)
 DB_EVERY_S, DB_FAILS = 60, 3          # the database is asked once a minute; three silent minutes are a problem
 log = logging.getLogger("soca_fm.jobs")
 
@@ -156,8 +159,32 @@ def loader_lag(now: float) -> tuple[int, float]:
     return n, max(0.0, now - oldest)
 
 
-def sentinel_age(site: str) -> float | None:
-    """Seconds since sentinel's supervisor gave a sign of life, as its web site says.
+def arso_paused(now: float) -> bool:
+    """ARSO refused this machine, or drops it through atena too: nobody else asks in its place (``_arso_net``)."""
+    from ..ingest._arso_net import load_state
+    try:
+        return load_state()["paused_until"] > now
+    except (OSError, ValueError, KeyError, TypeError):
+        return True                              # unknown: rather a hole in a feed than atena blocked as well
+
+
+def hand_over(jobs: dict[str, dict], now: float, since: float) -> dict[str, list[str]]:
+    """{service: feeds} that sentinel cannot get at the moment and atena should: only of the services
+    atena stands by for. The time before ``since`` (start of supervision) does not count."""
+    out = {}
+    for s in services("sentinel"):
+        j = jobs.get(s.name) or {}
+        if "standby" not in s.on.split(",") or not j or j.get("paused"):
+            continue
+        silent = [f for f in s.feeds
+                  if now - max(j.get("feeds", {}).get(f, 0), since) > HAND_OVER * period(f"{s.name}/_polls/{f}")]
+        if silent and not (s.name.startswith("arso") and arso_paused(now)):
+            out[s.name] = silent
+    return out
+
+
+def sentinel_says(site: str) -> tuple[float | None, dict[str, list[str]]]:
+    """(seconds since sentinel's supervisor gave a sign of life, the feeds it hands over), as its web site says.
 
     Asked of the API first (``/api/v1/ready``, which says it also with status 503, when only the
     database is down), then of the old site's ``/api/jobs`` for a sentinel that does not say it
@@ -171,11 +198,12 @@ def sentinel_age(site: str) -> float | None:
                 raise
             body = json.loads(e.read().decode("utf-8"))
         if "supervisor_age_s" in body:
-            return body["supervisor_age_s"]
+            given = body.get("hand_over")
+            return body["supervisor_age_s"], given if isinstance(given, dict) else {}
     except (urllib.error.HTTPError, ValueError, AttributeError, TypeError):
         pass                                    # no API there, or an older one: the old address
     with urllib.request.urlopen(site + "/api/jobs", timeout=30) as r:
-        return json.loads(r.read().decode("utf-8")).get("age_s")
+        return json.loads(r.read().decode("utf-8")).get("age_s"), {}
 
 
 class Supervisor:
@@ -299,7 +327,18 @@ class Supervisor:
 
     # -------------------------------------------------------------- live services
     def waits_for_peer(self, s: Service) -> bool:
-        return self.role != "sentinel" and "standby" in s.on.split(",") and self.peer.get("ok", True)
+        return self.duty(s) is None
+
+    def duty(self, s: Service) -> Service | None:
+        """The service as this machine has to run it now. None: sentinel does it. On atena a standby
+        service runs whole while sentinel is down, and with the feeds sentinel hands over else."""
+        if self.role == "sentinel" or "standby" not in s.on.split(",") or not self.peer.get("ok", True):
+            return s
+        given = (self.peer.get("hand_over") or {}).get(s.name) or []
+        feeds = {f: limit for f, limit in s.feeds.items() if f in given}      # only names this machine knows
+        if not feeds:
+            return None
+        return s if len(feeds) == len(s.feeds) else dataclasses.replace(s, args=f"{s.args} --feeds {','.join(feeds)}", feeds=feeds)
 
     def live(self, now: float) -> None:
         for s in services(self.role):
@@ -314,7 +353,19 @@ class Supervisor:
                 j["last_start"] = None
                 j["asked"] = now                 # not a crash
             j["paused"] = (C.CONTROL / f"pause-{s.name}").exists()
-            j["standby"] = self.waits_for_peer(s)
+            duty = self.duty(s)
+            j["standby"] = duty is None
+            if duty is not None and self.role != "sentinel" and "standby" in s.on.split(","):
+                if running and j.get("duty", s.args) != duty.args:      # other feeds than before
+                    self.stop(s.name, j)
+                    running, j["asked"] = False, now
+                if j.get("duty") != duty.args:
+                    log.info("%s: taking over from sentinel: %s", s.name, ", ".join(duty.feeds))
+                    j["watched_from"] = j["asked"] = now
+                j["duty"], s = duty.args, duty
+            elif duty is None:
+                if j.pop("duty", None):
+                    log.info("%s: sentinel has its feeds again", s.name)
             if j["paused"] or j["standby"]:
                 if running:
                     self.stop(s.name, j)
@@ -497,15 +548,16 @@ class Supervisor:
             self.peer = {"name": "sentinel", "fails": 0, "why": "SOCA_FM_SITE_URL is not set", "ok": True,
                          "seen": self.peer.get("seen")}
             return
-        why = None
+        why, given = None, self.peer.get("hand_over") or {}                  # no answer: as it was
         try:
-            age = sentinel_age(SITE)                                         # its own clock: ours differs
+            age, given = sentinel_says(SITE)                                 # its own clock: ours differs
             if age is None or age > 600:
                 why = "The web site answers, but the job supervisor has stopped"
         except Exception as e:
             why = f"{SITE} does not answer ({type(e).__name__})"
         fails = 0 if why is None else self.peer.get("fails", 0) + 1
         self.peer = {"name": "sentinel", "fails": fails, "why": why, "ok": fails < 4,          # ~8 minutes
+                     "hand_over": given,
                      "seen": now if why is None else self.peer.get("seen")}
 
     # -------------------------------------------------------------- main loop
@@ -524,7 +576,7 @@ class Supervisor:
                 j["health"] = "ok"
                 j["watched_from"] = now          # its limits count from the moment it takes over
                 continue
-            p = problems(s, j, now, max(self.since, j.get("watched_from") or 0))
+            p = problems(self.duty(s) or s, j, now, max(self.since, j.get("watched_from") or 0))
             j["health"] = ("critical" if any(x["level"] == "critical" for x in p.values()) else "warning" if p else "ok")
             found.update(p)
         for c, d in self.down.items():
@@ -547,6 +599,7 @@ class Supervisor:
         C.write_json(C.STATE, {
             "at": now, "host": socket.gethostname(), "role": self.role, "pid": os.getpid(), "started": self.started,
             "since": self.since, "boot": self.boot, "free_gb": self.free_gb, "clock_offset_s": self.clock, "services": info,
+            "hand_over": hand_over(self.jobs, now, self.since) if self.role == "sentinel" else {},
             "jobs": {k: self.jobs[k] for k in info}, "downloads": self.down, "alerts": self.alerts.dump(), "peer": self.peer})
 
 

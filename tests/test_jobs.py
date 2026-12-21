@@ -229,6 +229,85 @@ def test_atena_takes_over_when_sentinel_is_silent(jobdir, monkeypatch):
     assert not sup.waits_for_peer(arso) and "sentinel is down" == sup.surroundings(1001.0)["peer"]["title"]
 
 
+def test_sentinel_hands_over_the_feeds_it_cannot_get(jobdir, monkeypatch):
+    now = 1e6
+    monkeypatch.setattr(S, "arso_paused", lambda now: False)
+    good = {"aq": now - 5 * H, "aq_daily": now - 5 * H, "meteo": now - 35 * 60, "hydro": now - 60}
+    jobs = {"arso_live": {"feeds": good}, "nap": {"feeds": {}}}         # nap: atena polls it anyway
+    assert S.hand_over(jobs, now, 0) == {}                              # a poll that is a little late is none
+    jobs["arso_live"]["feeds"] = {**good, "meteo": now - 46 * 60}
+    assert S.hand_over(jobs, now, 0) == {"arso_live": ["meteo"]}
+    assert S.hand_over(jobs, now, now - 600) == {}                      # just started: give it time
+    assert S.hand_over({"arso_live": {**jobs["arso_live"], "paused": True}}, now, 0) == {}      # paused by a person
+    assert S.hand_over({}, now, 0) == {}
+    monkeypatch.setattr(S, "arso_paused", lambda now: True)             # refused by ARSO: atena must not be next
+    assert S.hand_over(jobs, now, 0) == {}
+
+
+def test_arso_paused_reads_the_gate(tmp_path, monkeypatch):
+    from soca_fm.ingest import common
+    monkeypatch.setattr(common, "CACHE_DIR", tmp_path)
+    assert not S.arso_paused(1000.0)                                    # no request yet
+    (tmp_path / "arso_net.json").write_text(json.dumps({"paused_until": 2000.0, "reason": "HTTP 403"}))
+    assert S.arso_paused(1000.0) and not S.arso_paused(2001.0)
+    (tmp_path / "arso_net.json").write_text("{")
+    assert S.arso_paused(1000.0)                                        # not known: leave ARSO alone
+
+
+def test_the_supervisor_writes_what_it_hands_over_and_the_report_reads_it(jobdir, monkeypatch):
+    from soca_fm.jobs import report
+    assert report.hand_over() == {}
+    monkeypatch.setattr(S, "arso_paused", lambda now: False)
+    now = time.time()
+    for role, expected in (("sentinel", {"arso_live": ["meteo"]}), ("atena", {})):
+        sup = S.Supervisor(role)
+        sup.since = now - 10 * H
+        sup.jobs = {s.name: {"feeds": {}} for s in S.services(role)}
+        sup.jobs["arso_live"]["feeds"] = {"aq": now, "aq_daily": now, "hydro": now, "meteo": now - H}
+        sup.save(now)
+        assert report.hand_over() == expected
+
+
+def test_atena_takes_over_single_feeds_and_gives_them_back(jobdir, monkeypatch):
+    from soca_fm.ingest import arso_live, cli
+    sup, started, stopped = S.Supervisor("atena"), [], []
+    arso = next(s for s in SERVICES if s.name == "arso_live")
+    monkeypatch.setattr(S, "services", lambda role: [arso])
+    monkeypatch.setattr(sup, "by_hand", lambda args: None)
+    monkeypatch.setattr(sup, "start", lambda job, args: started.append(args))
+    monkeypatch.setattr(sup, "follow", lambda name, j, now: j.get("state") == "running")
+    real_stop = sup.stop
+    monkeypatch.setattr(sup, "stop", lambda name, j: (stopped.append(j.get("duty")), real_stop(name, j)))
+    monkeypatch.setattr(C, "kill", lambda pid: None)
+
+    def step(now, peer):
+        sup.peer = {"ok": True, **peer}
+        sup.live(now)
+        return sup.jobs["arso_live"]
+
+    assert step(1000.0, {})["standby"] and not started
+    j = step(1100.0, {"hand_over": {"arso_live": ["meteo"], "nap": ["wind"]}})
+    assert not j["standby"] and started == [arso.args + " --feeds meteo"] and j["watched_from"] == 1100.0
+    step(1200.0, {"hand_over": {"arso_live": ["meteo"]}})
+    assert len(started) == 1                                            # the same feeds: it goes on
+    # the feeds it did not take are not its problem; the one it took is
+    late = {"feeds": {"meteo": 0}}
+    assert S.problems(sup.duty(arso), late, 1e6, 0)["stale:arso_live"]["title"].endswith("1 of 1 feeds")
+    step(1300.0, {"hand_over": {"arso_live": ["hydro", "meteo"]}})      # one more: started again with both
+    assert started[1:] == [arso.args + " --feeds meteo,hydro"] and len(stopped) == 1
+    step(1400.0, {"ok": False, "hand_over": {"arso_live": ["meteo"]}})   # sentinel is down altogether: all feeds
+    assert started[2:] == [arso.args] and len(stopped) == 2
+    j = step(1500.0, {})
+    assert j["standby"] and len(stopped) == 3 and len(started) == 3 and "duty" not in j
+    assert len(j.get("restarts", [])) < S.CRASHES                       # changes of duty are no crashes
+    assert step(1600.0, {"hand_over": {"arso_live": ["unknown"]}})["standby"]     # a feed this code does not know
+    command = started[1].split("soca_fm.ingest arso_live ")[1].split()
+    assert cli.parse_command(arso_live, command)[1].only == ("meteo", "hydro")
+    sentinel = S.Supervisor("sentinel")
+    sentinel.peer = {"ok": True, "hand_over": {"arso_live": ["meteo"]}}
+    assert sentinel.duty(arso) is arso
+
+
 def test_atena_asks_the_api_for_sentinels_sign_of_life_and_the_old_site_if_it_must(monkeypatch):
     import http.server
     import threading
@@ -252,19 +331,19 @@ def test_atena_asks_the_api_for_sentinels_sign_of_life_and_the_old_site_if_it_mu
     site = f"http://127.0.0.1:{server.server_address[1]}"
     try:
         answers.update({"/api/v1/ready": (200, {"status": "ok", "supervisor_age_s": 12.5}), "/api/jobs": (200, {"age_s": 99})})
-        assert S.sentinel_age(site) == 12.5
+        assert S.sentinel_says(site) == (12.5, {})                 # an API that knows of no hand-over yet
         # the database is down: the API still says how the supervisor is, with status 503
         answers["/api/v1/ready"] = (503, {"status": "unavailable", "supervisor_age_s": 700})
-        assert S.sentinel_age(site) == 700
+        assert S.sentinel_says(site)[0] == 700
         answers["/api/v1/ready"] = (200, {"status": "ok", "supervisor_age_s": None})
-        assert S.sentinel_age(site) is None                      # the API knows of no supervisor: that is the answer
+        assert S.sentinel_says(site)[0] is None                    # the API knows of no supervisor: that is the answer
         # an API that does not say it yet, none at all, or one the site cannot reach: the old address
         for old in ((200, {"status": "ok"}), (404, {}), (502, {})):
             answers["/api/v1/ready"] = old
-            assert S.sentinel_age(site) == 99
+            assert S.sentinel_says(site) == (99, {})
         del answers["/api/jobs"]
         with pytest.raises(urllib.error.HTTPError):
-            S.sentinel_age(site)
+            S.sentinel_says(site)
         monkeypatch.setattr(S, "SITE", site)
         answers.update({"/api/v1/ready": (200, {"supervisor_age_s": 5})})
         sup = S.Supervisor("atena")
@@ -273,6 +352,12 @@ def test_atena_asks_the_api_for_sentinels_sign_of_life_and_the_old_site_if_it_mu
         answers["/api/v1/ready"] = (200, {"supervisor_age_s": 601})
         sup.ask_sentinel(1100.0)
         assert "supervisor has stopped" in sup.peer["why"] and sup.peer["fails"] == 1
+        answers["/api/v1/ready"] = (200, {"supervisor_age_s": 5, "hand_over": {"arso_live": ["meteo"]}})
+        sup.ask_sentinel(1200.0)
+        assert sup.peer["ok"] and sup.peer["hand_over"] == {"arso_live": ["meteo"]}
+        answers["/api/v1/ready"] = (502, {})
+        sup.ask_sentinel(1300.0)
+        assert sup.peer["ok"] and sup.peer["hand_over"] == {"arso_live": ["meteo"]}      # no answer: as it was
     finally:
         server.shutdown()
         server.server_close()

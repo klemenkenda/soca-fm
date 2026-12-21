@@ -1776,3 +1776,16 @@ The owner: "road segments do not show in my objects chart, it says that 155,357 
 - **Name: the road and the settlement** at the middle of the section: "A2 near Hrušica", "Main road G2-106 near Ribnica". Local roads are "Local road near ...", as their numbers are on no sign. Sections of one road in one settlement have the same name; the map tells them apart.
 - **On the map of objects by zoom**, as the roads are: motorways, expressways and main roads from afar, then regional roads, all from zoom 12. The panel says so.
 - **Not in `/map/sites`:** the map of measurements would have to load 155,377 more places at once.
+
+## D-108: atena takes over single feeds that sentinel cannot get (2026-12-22)
+
+On 21 December the ssh key of sentinel stopped working at 22:29. The weather of ARSO comes over atena since ARSO's server does not answer sentinel, so it stopped, until 00:07. atena stood by, as D-023 has it, for a sentinel that is silent as a whole; this one was collecting everything else. The owner had expected atena to step in.
+
+**Decision.** Sentinel's supervisor names the live feeds it has not got for 1.5 of their periods, of the services atena stands by for (only `arso_live` today), and `/api/v1/ready` gives them as `hand_over`. atena, which asks that address every 2 minutes, runs the service with those feeds only, and stops when they are no longer named.
+
+- **Sentinel decides**, because it knows why a feed is missing. Nothing is handed over while ARSO refuses sentinel or drops it through atena too (the pause of the gate, `_arso_net`), so that atena is not blocked as well, nor while a person has paused the job.
+- **Not both all the time**: ARSO blocks who asks too often, and atena is the way round it.
+- **How a poll gets into the archive** is unchanged: `pull_backup` takes what falls into a hole of sentinel's own polls (D-023). It needs the same ssh key. Without it the polls wait on atena, for up to 14 days.
+- When the site does not answer, atena stays with what it was last told, until after about 8 minutes it takes over everything.
+
+**What it does not do.** The first 45 minutes of a failure stay a hole of up to an hour or so for weather and rivers: the feeds show only the present.
