@@ -201,6 +201,77 @@ def test_a_model_gives_nothing_rather_than_quantiles_from_a_handful_of_values():
         models.load("crystal_ball")
 
 
+def test_ets_follows_the_daily_cycle_from_the_newest_known_value_and_reads_over_gaps():
+    pytest.importorskip("statsforecast")
+    rng = np.random.default_rng(2)
+    t = np.arange(240)
+    wave = 10 + 5 * np.sin(2 * np.pi * t / 24) + rng.normal(scale=0.3, size=240)
+    holes, late, empty = wave.copy(), wave.copy(), np.full(240, np.nan)
+    holes[100:110] = np.nan
+    late[-3:] = np.nan  # the forecast starts three hours after the newest value
+    model = models.load("ets")
+    fc = model.predict(context([wave, holes, late, empty]), 6, [0.01, 0.1, 0.5, 0.9, 0.99])
+    truth = 10 + 5 * np.sin(2 * np.pi * (240 + np.arange(6)) / 24)
+    for row in range(3):
+        assert np.abs(fc.values[row, :, 2] - truth).max() < 1.0
+        assert (np.diff(fc.values[row], axis=1) > 0).all()  # the quantiles are in order
+    assert np.isnan(fc.values[3]).all()
+    assert model.stats["series"] == 3 and model.stats["failed"] == 0
+
+
+def test_chronos_is_given_each_series_up_to_its_newest_value_and_asked_that_much_further(monkeypatch):
+    """The model itself is not run here: a stand-in answers with the position of each step."""
+    import contextlib
+    import sys
+    import types
+
+    from soca_fm.models import chronos2
+
+    class Tensor:
+        def __init__(self, a):
+            self.a = a
+
+        def float(self):
+            return self
+
+        def cpu(self):
+            return self
+
+        def numpy(self):
+            return self.a
+
+    class Pipe:
+        def predict_quantiles(self, inputs, prediction_length, quantile_levels, batch_size):
+            self.lengths = [len(x) for x in inputs]
+            self.asked = prediction_length
+            steps = np.arange(1, prediction_length + 1, dtype=float)
+            # a step's value is how far it is from the series' newest value; the quantiles come crossed
+            crossed = np.array(quantile_levels)[::-1]
+            return [Tensor((steps[:, None] + crossed[None, :])[None]) for _ in inputs], None
+
+    torch = types.SimpleNamespace(
+        cuda=types.SimpleNamespace(is_available=lambda: False),
+        inference_mode=contextlib.nullcontext,
+        autocast=lambda *a, **k: contextlib.nullcontext(),
+        float16="float16",
+    )
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    pipe = Pipe()
+    monkeypatch.setattr(chronos2, "_pipeline", lambda weights, device: pipe)
+    full = np.arange(100, dtype=float)
+    late, short = full.copy(), np.full(100, np.nan)
+    late[-4:] = np.nan
+    short[-10:] = 1.0  # too few values to forecast from
+    model = models.load("chronos2")
+    fc = model.predict(context([full, late, short]), 6, Q)
+    assert pipe.lengths == [100, 96] and pipe.asked == 10
+    np.testing.assert_allclose(fc.values[0, :, 1], np.arange(1, 7) + 0.5)
+    np.testing.assert_allclose(fc.values[1, :, 1], np.arange(5, 11) + 0.5)  # four steps further from its value
+    assert (np.diff(fc.values[:2], axis=2) > 0).all()  # put in order
+    assert np.isnan(fc.values[2]).all()
+    assert model.stats["device"] == "cpu" and model.stats["series"] == 2
+
+
 def test_every_model_of_the_targets_file_exists_and_the_file_is_sound():
     t = targets.load()
     assert t.reference == "seasonal_naive" and {0.01, 0.1, 0.5, 0.9, 0.99} <= set(t.quantiles)

@@ -92,7 +92,8 @@ def predict(
             fc = tidy(model.predict(ctx, group.horizon, quantiles), kept)
         else:
             fc = QuantileForecast([], ctx.future_index, quantiles, np.empty((0, group.horizon, len(quantiles))))
-        out.append(Prediction(model, fc, inputs, time.perf_counter() - t))
+        cost = getattr(model, "stats", None)  # what the model says the forecast cost (time, GPU memory)
+        out.append(Prediction(model, fc, {**inputs, "model": cost} if cost else inputs, time.perf_counter() - t))
     return out
 
 
