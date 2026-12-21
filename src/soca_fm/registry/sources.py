@@ -29,6 +29,7 @@ ACCESS: dict[str, tuple[str, str]] = {
     "energy_charts": ("public", "CC BY 4.0"),
     "eurostat": ("public", "CC BY 4.0"),
     "gurs_rpe": ("public", "CC BY 4.0, GURS general terms"),
+    "census_grid": ("public", "CC BY 4.0, Eurostat's reuse policy"),
     "drsv_hidro": ("public", "CC BY 4.0, stated in the dataset's record on OPSI"),
     "gurs_kgi": ("public", "CC BY 4.0, GURS general terms"),
     "gurs_rn": ("public", "CC BY 4.0, GURS general terms"),
