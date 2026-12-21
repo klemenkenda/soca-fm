@@ -130,6 +130,35 @@ test('an analyst builds a dashboard with five widgets in the editor; it is there
   expect(api.unexpected).toEqual([]);
 });
 
+test('the map: accidents of three years, and one quantity at a time over the whole country', async ({ page }) => {
+  const api = await serveApi(page, answers());
+  await page.route(/tile\.openstreetmap\.org/, (route) => route.abort());
+  await page.goto('/map');
+  await page.getByRole('combobox', { name: 'Period' }).selectOption('3 years');
+  const asked = page.waitForRequest((r) => r.url().includes('/events/density') && r.url().includes('min_severity=3'));
+  await page.getByRole('checkbox', { name: /Traffic accident/ }).check();
+  await expect(page.getByText(/Police accidents from .* to 30 Jun 2026/)).toBeVisible();
+  await page.getByRole('checkbox', { name: /only with dead/ }).check();
+  await asked;
+
+  await page.getByRole('radio', { name: 'Air temperature now' }).check();
+  const legend = page.getByRole('region', { name: 'Legend' });
+  await expect(legend).toContainText('From 88 stations');
+  await expect(page.locator('.leaflet-field-pane img')).toHaveCount(1);
+  // the value under the pointer
+  const map = (await page.getByRole('region', { name: 'Map', exact: true }).boundingBox())!;
+  await page.mouse.move(map.x + map.width / 2, map.y + map.height / 2);
+  await expect(page.locator('.leaflet-tooltip')).toContainText('°C');
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/field.png' });
+
+  await page.getByRole('radio', { name: 'Yearly precipitation' }).check();
+  await expect(legend).toContainText('Mean of the country 1,410 mm');
+  await expect(page.locator('.leaflet-field-pane img')).toHaveCount(1); // the other one is gone
+  await page.getByRole('radio', { name: 'none' }).check();
+  await expect(legend).toHaveCount(0);
+  expect(api.unexpected).toEqual([]);
+});
+
 test.skip('a saved scenario runs and its result opens', () => {
   // plan 14: there are no scenarios in the API yet
 });

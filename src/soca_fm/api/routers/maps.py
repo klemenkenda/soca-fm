@@ -2,17 +2,22 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import json
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Request
+import numpy as np
+from fastapi import APIRouter, Path, Query, Request
 from starlette.responses import Response
 
+from soca_fm import fields
+from soca_fm.store.queries import fields as stations
 from soca_fm.store.queries import registry
 
 from .. import cache, models
-from ..deps import Caller, Database
-from ..models.common import ERRORS
+from ..deps import Caller, Database, credits
+from ..errors import Problem, not_found
+from ..models.common import ERRORS, NOT_FOUND
 
 router = APIRouter(tags=["map"], responses=ERRORS)
 
@@ -47,5 +52,88 @@ def map_sites(request: Request, db: Database, access: Caller) -> Response:
 
     def build() -> tuple[Any, list[int]]:
         return registry.map_sites(db.conn, access), []
+
+    return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
+
+
+SLOCLIM = {
+    "source": "published",
+    "title": "SLOCLIM v2",
+    "attribution": "SLOCLIM v2, daily gridded precipitation and temperature for Slovenia",
+    "licence": "CC BY 4.0",
+    "licence_url": "https://doi.org/10.5281/zenodo.20661640",
+}
+# whose stations a field is made of: networks of the authorities, not sensors of citizens
+STATIONS = {"air_temperature": ["arso_live", "nap"], "pm10": ["arso_live"]}
+RANGE = {"air_temperature": (-40.0, 45.0), "pm10": (0.0, 1000.0)}
+PM10_LIMIT = 50.0  # the daily limit value: the scale reaches it always, so that clean air looks clean
+
+
+@router.get("/map/fields", response_model=models.MapFieldList, summary="The quantities the map can draw everywhere")
+def map_fields() -> dict[str, Any]:
+    """Empty where the climate averages, which every field needs, were not built."""
+    offered = fields.FIELDS.values() if fields.climate() is not None else ()
+    return {"items": [{"id": f.id, "unit": f.unit, "periods": list(f.periods)} for f in offered]}
+
+
+@router.get(
+    "/map/fields/{id}",
+    response_model=models.MapField,
+    summary="A quantity on a grid of the country",
+    responses=NOT_FOUND,
+)
+def map_field(
+    id: Annotated[str, Path(description="From `/map/fields`.", examples=["air_temperature"])],
+    request: Request,
+    db: Database,
+    access: Caller,
+    period: Annotated[str | None, Query(description="One of the field's periods; default: its first.")] = None,
+) -> Response:
+    """Air temperature now and PM10 of the last day or week are estimated between the stations the
+    caller may see; the climate averages are the same for all. A place without a value is empty."""
+    field, c = fields.FIELDS.get(id), fields.climate()
+    if field is None or c is None:
+        raise not_found("field")
+    when = period or field.periods[0]
+    if when not in field.periods:
+        raise Problem(422, f"period is one of {', '.join(field.periods)}.")
+
+    def build() -> tuple[Any, set[int]]:
+        head = {"id": id, "period": when, "unit": field.unit}
+        if id.endswith("_climate"):
+            return {**head, **fields.climate_field(id, when, c), "attribution": [SLOCLIM]}, set()
+        now = dt.datetime.now(dt.UTC)
+        if id == "air_temperature":
+            rows = stations.newest(db.conn, access, id, STATIONS[id], now - dt.timedelta(hours=2))
+        else:
+            days = 1 if when == "day" else 7  # at least half of the hours
+            rows = stations.means(db.conn, access, id, STATIONS[id], now - dt.timedelta(days=days), 12 * days)
+        low, high = RANGE[id]
+        rows = [r for r in rows if low <= r["value"] <= high]
+        lat, lon, v = (np.array([r[k] for r in rows], float) for k in ("lat", "lon", "value"))
+        used, own = np.ones(len(rows), bool), []
+        if id == "air_temperature":
+            found = fields.temperature(lat, lon, v, now.month, c)
+            if found is None:
+                raise Problem(404, "Too few stations have reported in the last two hours.")
+            grid, used = found
+            scale = (float(np.floor(np.nanmin(grid))), float(np.ceil(np.nanmax(grid))))
+            own = [SLOCLIM]
+        else:
+            if not rows:
+                raise Problem(404, "No station has enough recent values.")
+            grid = fields.interpolate(lat, lon, v, c["lat"], c["lon"], reach_km=fields.REACH_KM)
+            scale = (0.0, max(PM10_LIMIT, float(v.max())))
+        kept = [r for r, u in zip(rows, used, strict=True) if u]
+        sources = {r["source_id"] for r in kept}
+        return {
+            **head,
+            **fields.packed(grid, c["lat"], c["lon"], *scale),
+            "stations": len(kept),
+            "lowest": float(v[used].min()),
+            "highest": float(v[used].max()),
+            "time": max(r["ts"] for r in kept),
+            "attribution": [*credits(request, db, sources), *own],
+        }, sources
 
     return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)

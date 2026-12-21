@@ -99,6 +99,20 @@ const SI = {
   ],
 };
 
+/** A quantity on a small grid, rising from the south-west to the north-east. */
+const field = (id: string, period: string, unit: string, min: number, max: number) => ({
+  id, period, unit, min, max, nx: 40, ny: 25,
+  bounds: [[45.42, 13.37], [46.88, 16.61]],
+  values: Buffer.from(Array.from({ length: 1000 }, (_, i) => 1 + Math.round(((24 - Math.floor(i / 40) + (i % 40)) / 63) * 254))).toString('base64'),
+  stations: id === 'air_temperature' ? 88 : null,
+  lowest: id === 'air_temperature' ? -5.1 : null,
+  highest: id === 'air_temperature' ? 8.7 : null,
+  time: id === 'air_temperature' ? '2026-12-21T06:00:00Z' : null,
+  mean: id === 'air_temperature' ? null : 1410,
+  change: id === 'air_temperature' ? null : -35,
+  attribution: [CREDIT],
+});
+
 export const ANONYMOUS = { anonymous: true, via: 'anonymous', scopes: [], sees_everything: false };
 export const OPERATOR = {
   anonymous: false,
@@ -167,7 +181,32 @@ export function answers(me: object = ANONYMOUS): Record<string, Answer> {
         attribution: [],
       },
     },
-    'GET /api/v1/events/types': { body: { items: [] } },
+    'GET /api/v1/events/types': {
+      body: {
+        items: [
+          { code: 'traffic_accident', parent: null, name: 'Traffic accident', severity_scale: null },
+          { code: 'earthquake', parent: null, name: 'Earthquake', severity_scale: null },
+        ],
+      },
+    },
+    'GET /api/v1/events/density': {
+      body: {
+        type: 'traffic_accident', start: '2023-06-30T00:00:00Z', end: '2026-06-30T00:00:00Z', cell_deg: 0.025, n: 61, unplaced: 1,
+        cells: Array.from({ length: 60 }, (_, i) => ({ lon: 14 + (i % 10) * 0.025, lat: 45.8 + Math.floor(i / 10) * 0.025, n: i + 1 })),
+        attribution: [],
+      },
+    },
+    'GET /api/v1/map/sites': { body: { sites: [], unplaced: [] } },
+    'GET /api/v1/map/fields': {
+      body: {
+        items: [
+          { id: 'air_temperature', unit: 'Cel', periods: ['now'] },
+          { id: 'precipitation_climate', unit: 'mm', periods: ['1991_2020', '1961_1990', '2015_2024'] },
+        ],
+      },
+    },
+    'GET /api/v1/map/fields/air_temperature': { body: field('air_temperature', 'now', 'Cel', -6, 9) },
+    'GET /api/v1/map/fields/precipitation_climate': { body: field('precipitation_climate', '1991_2020', 'mm', 700, 3200) },
     'GET /api/v1/events': { body: { items: [], next: null, attribution: [] } },
     'GET /api/v1/alerts': { body: { items: [ALERT], next: null, attribution: [CREDIT] } },
     'POST /api/v1/alerts/7/ack': { body: { ...ALERT, acknowledged_at: new Date().toISOString() } },

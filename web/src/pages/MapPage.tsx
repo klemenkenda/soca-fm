@@ -9,23 +9,29 @@ import type { Schemas } from '../api/client';
 import {
   useAlerts,
   useEntity,
+  useEventDensities,
   useMe,
   useEventSummary,
   useEventTypes,
   useMapBase,
+  useMapField,
+  useMapFields,
   useMapSites,
   useQuantities,
   useSources,
+  type LongPeriod,
   type MapSite,
 } from '../api/queries';
 import { AlertIcon } from '../components/alerts/AlertIcon';
 import { detailOf, glyphOf, shapeOf } from '../components/alerts/kinds';
 import { colourOf, FAMILIES, familyOf, type Family } from '../components/catalogue/fields';
 import { BASEMAPS, LeafletMap, type AlertMark, type Basemap, type Dot, type HeatCell } from '../components/map/Leaflet';
+import { FieldLegend } from '../components/map/FieldLegend';
+import { fieldOf } from '../components/map/fields';
 import css from '../components/map/map.module.css';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
-import { formatAge, formatCompact, formatInstant, formatNumber, formatUnit, plainCode } from '../format';
+import { formatAge, formatCompact, formatDay, formatInstant, formatNumber, formatUnit, plainCode } from '../format';
 import { useNow, useTheme } from '../hooks';
 import { Icon } from '../shell/icons';
 
@@ -51,6 +57,9 @@ const EVENT_LAYERS = [
   'roadworks',
   'grid_outage',
 ];
+/** How far back the event layers go: the last days from the summary, longer from one answer per layer. */
+const EVENT_PERIODS = ['day', 'week', 'month', 'year', 'years3', 'all'] as const;
+type EventPeriod = (typeof EVENT_PERIODS)[number];
 const LIVE_S = 48 * 3600;
 const OFF_KEY = 'soca-map-off';
 const BASE_KEY = 'soca-map-base';
@@ -167,8 +176,14 @@ export function MapPage() {
   const base = useMapBase();
   const sources = useSources(lang);
   const types = useEventTypes(lang);
-  const [days, setDays] = useState(1);
-  const summary = useEventSummary(days);
+  const [eventPeriod, setEventPeriod] = useState<EventPeriod>('day');
+  const long: LongPeriod | null = eventPeriod === 'day' || eventPeriod === 'week' ? null : eventPeriod;
+  const summary = useEventSummary(eventPeriod === 'week' ? 7 : 1);
+  // one quantity at a time over the whole country: two scales on each other cannot be read (D-024)
+  const fields = useMapFields();
+  const [fieldId, setFieldId] = useState<string | null>(null);
+  const [fieldPeriod, setFieldPeriod] = useState<string>();
+  const field = useMapField(fieldId, fieldPeriod);
   // open alerts: warnings of hazards for everybody; operators may add the alerts on the data
   const me = useMe();
   const operator = me.data?.role === 'operator' || me.data?.role === 'admin';
@@ -181,6 +196,10 @@ export function MapPage() {
   const [search, setSearch] = useState('');
   const [liveOnly, setLiveOnly] = useState(false);
   const [heat, setHeat] = useState<Set<string>>(new Set());
+  const [seriousOnly, setSeriousOnly] = useState(false);
+  const shownLayers = useMemo(() => EVENT_LAYERS.filter((g) => heat.has(g)), [heat]);
+  const serious = useMemo(() => new Set(seriousOnly ? ['traffic_accident'] : []), [seriousOnly]);
+  const densityData = useEventDensities(long ? shownLayers : [], long, serious);
   const [basemap, setBasemap] = useState<Basemap>(() => {
     const b = localStorage.getItem(BASE_KEY);
     return b && b in BASEMAPS ? (b as Basemap) : 'osm'; // OpenStreetMap unless chosen otherwise
@@ -327,19 +346,24 @@ export function MapPage() {
     return by;
   }, [summary.data, groupOf]);
   const cells: HeatCell[] = useMemo(() => {
-    if (!summary.data || heat.size === 0) return [];
-    const by = new Map<string, { lon: number; lat: number; group: string; n: number }>();
-    for (const c of summary.data.cells) {
-      const group = groupOf(c.type);
-      if (!heat.has(group)) continue;
-      const k = `${group}|${c.lon}|${c.lat}`;
-      const cell = by.get(k) ?? { lon: c.lon, lat: c.lat, group, n: 0 };
-      cell.n += c.n;
-      by.set(k, cell);
+    const found: { lon: number; lat: number; group: string; n: number }[] = [];
+    if (long) {
+      for (const d of densityData) for (const c of d?.cells ?? []) found.push({ ...c, group: d!.type });
+    } else {
+      const by = new Map<string, (typeof found)[number]>();
+      for (const c of summary.data?.cells ?? []) {
+        const group = groupOf(c.type);
+        if (!heat.has(group)) continue;
+        const k = `${group}|${c.lon}|${c.lat}`;
+        const cell = by.get(k) ?? { lon: c.lon, lat: c.lat, group, n: 0 };
+        cell.n += c.n;
+        by.set(k, cell);
+      }
+      found.push(...by.values());
     }
     const max = new Map<string, number>();
-    for (const c of by.values()) max.set(c.group, Math.max(max.get(c.group) ?? 1, c.n));
-    return [...by.values()].map((c) => ({
+    for (const c of found) max.set(c.group, Math.max(max.get(c.group) ?? 1, c.n));
+    return found.map((c) => ({
       lon: c.lon,
       lat: c.lat,
       colour: `var(--cat-${EVENT_LAYERS.indexOf(c.group) + 1})`,
@@ -348,7 +372,21 @@ export function MapPage() {
     }));
     // eventName reads types.data, which groupOf already follows
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [summary.data, heat, groupOf, t, lang]);
+  }, [summary.data, long, densityData, heat, groupOf, t, lang]);
+  const cellDeg = (long ? densityData.find(Boolean)?.cell_deg : summary.data?.cell_deg) ?? 0.05;
+  /** What is known of a layer's number: of a long period only once the layer is on. */
+  const totalOf = (g: string) => (long ? densityData.find((d) => d?.type === g)?.n : (eventTotals.get(g) ?? 0));
+  const police = long ? densityData.find((d) => d?.type === 'traffic_accident') : undefined;
+  const picture = useMemo(
+    () =>
+      field.data && field.data.id === fieldId
+        ? fieldOf(
+            field.data,
+            (v) => `${formatNumber(v, lang, field.data.unit === 'mm' ? 0 : 1)} ${formatUnit(field.data.unit)}`,
+          )
+        : undefined,
+    [field.data, fieldId, lang],
+  );
 
   const pick = useCallback(
     (id: number) =>
@@ -572,13 +610,18 @@ export function MapPage() {
         <section className={css.block}>
           <div className={css.blockHead}>
             <h2>{t('map.events')}</h2>
-            <div className={css.segment} role="group" aria-label={t('map.period')}>
-              {[1, 7].map((d) => (
-                <button key={d} type="button" aria-pressed={days === d} onClick={() => setDays(d)}>
-                  {t(d === 1 ? 'map.day' : 'map.week')}
-                </button>
+            <select
+              className={css.period}
+              aria-label={t('map.period')}
+              value={eventPeriod}
+              onChange={(e) => setEventPeriod(e.target.value as EventPeriod)}
+            >
+              {EVENT_PERIODS.map((p) => (
+                <option key={p} value={p}>
+                  {t(`map.periods.${p}`)}
+                </option>
               ))}
-            </div>
+            </select>
           </div>
           <ul className={css.heat}>
             {EVENT_LAYERS.filter((g) => types.data?.has(g)).map((g, i) => (
@@ -603,12 +646,63 @@ export function MapPage() {
                     data-i={i}
                   />
                   <span className={css.srcName}>{eventName(g)}</span>
-                  <span className={css.n}>{formatNumber(eventTotals.get(g) ?? 0, lang)}</span>
+                  <span className={css.n}>{totalOf(g) === undefined ? '' : formatNumber(totalOf(g)!, lang)}</span>
                 </label>
+                {g === 'traffic_accident' && long && heat.has(g) && (
+                  <label className={`${css.check} ${css.sub}`}>
+                    <input type="checkbox" checked={seriousOnly} onChange={(e) => setSeriousOnly(e.target.checked)} />
+                    <span className={css.srcName}>{t('map.seriousOnly')}</span>
+                  </label>
+                )}
               </li>
             ))}
           </ul>
+          {police && police.start && (
+            <p className={css.hint}>
+              {t('map.policeUntil', { from: formatDay(police.start, lang), to: formatDay(police.end, lang) })}
+              {police.unplaced > 0 && ` ${t('map.eventsUnplaced', { n: formatNumber(police.unplaced, lang) })}`}
+            </p>
+          )}
         </section>
+
+        {(fields.data?.items.length ?? 0) > 0 && (
+          <section className={css.block} aria-labelledby="fields-title">
+            <h2 id="fields-title">{t('map.fields')}</h2>
+            <ul className={css.heat}>
+              {[null, ...fields.data!.items].map((f) => (
+                <li key={f?.id ?? ''}>
+                  <label className={css.check}>
+                    <input
+                      type="radio"
+                      name="field"
+                      checked={fieldId === (f?.id ?? null)}
+                      onChange={() => {
+                        setFieldId(f?.id ?? null);
+                        setFieldPeriod(f?.periods[0]);
+                      }}
+                    />
+                    <span className={css.srcName}>{f ? t(`map.field.${f.id}`) : t('map.noField')}</span>
+                  </label>
+                  {f && f.id === fieldId && f.periods.length > 1 && (
+                    <div className={`${css.segment} ${css.sub}`} role="group" aria-label={t('map.period')}>
+                      {[...f.periods].sort().map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          aria-pressed={fieldPeriod === p}
+                          onClick={() => setFieldPeriod(p)}
+                        >
+                          {t(`map.periods.${p}`)}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {field.isError && <p className={css.hint}>{t('map.fieldNone')}</p>}
+          </section>
+        )}
 
         {unplaced.length > 0 && (
           <section className={css.block}>
@@ -634,7 +728,8 @@ export function MapPage() {
           dots={dots}
           alerts={marks}
           cells={cells}
-          cellDeg={summary.data?.cell_deg ?? 0.05}
+          cellDeg={cellDeg}
+          field={picture}
           selected={selected}
           basemap={basemap}
           dark={theme === 'dark'}
@@ -659,6 +754,7 @@ export function MapPage() {
             </button>
           ))}
         </div>
+        {fieldId && field.data && picture && <FieldLegend field={field.data} />}
         {sites.isPending && <p className={css.wait}>{t('state.loading')}</p>}
       </div>
 

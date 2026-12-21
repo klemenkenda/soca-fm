@@ -39,7 +39,18 @@ from .dashboards import (
     Slug,
 )
 from .data import DataQuery, DataSeries, LatestItem, LatestPage, QueryData, SeriesData
-from .events import Event, EventCell, EventDetail, EventHour, EventPage, EventSummary, EventType, EventTypeList
+from .events import (
+    DensityCell,
+    Event,
+    EventCell,
+    EventDensity,
+    EventDetail,
+    EventHour,
+    EventPage,
+    EventSummary,
+    EventType,
+    EventTypeList,
+)
 from .exposure import Exposure, ExposureItem
 from .forecasts import ForecastEvaluation, ForecastLead, ForecastRun, ForecastStep, SeriesForecast
 from .ops import OpsIngest, OpsJobs, OpsLog, OpsMachines
@@ -50,6 +61,9 @@ from .registry import (
     EntityPage,
     FeatureCollection,
     MapBase,
+    MapField,
+    MapFieldItem,
+    MapFieldList,
     MapSites,
     Neighbourhood,
     Quantity,
@@ -80,12 +94,14 @@ __all__ = [
     "DashboardVersions",
     "DataQuery",
     "DataSeries",
+    "DensityCell",
     "Done",
     "Entity",
     "EntityDetail",
     "EntityPage",
     "Event",
     "EventCell",
+    "EventDensity",
     "EventDetail",
     "EventHour",
     "EventPage",
@@ -108,6 +124,9 @@ __all__ = [
     "LatestPage",
     "LinkStart",
     "MapBase",
+    "MapField",
+    "MapFieldItem",
+    "MapFieldList",
     "MapSites",
     "Me",
     "Neighbourhood",

@@ -4,11 +4,19 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: longer periods and maps over the whole country (code, D-081)
+
+- Map: events of 30 days, 1 year, 3 years and all years, serious accidents alone; air temperature now, PM10, yearly precipitation and mean temperature of three periods. `GET /events/density`, `GET /map/fields`, `GET /map/fields/{id}`.
+- `docs/INVENTORY.md` comes from the database (`python -m soca_fm.registry inventory`); `python -m soca_fm.ingest inventory`, which scanned the files, is gone.
+- To deploy: pull, `python -m soca_fm.fields.climate` once, restart `api`, build `web/`. No migration.
+
+## 2026-12-21: dashboards deployed on sentinel
+
+- Pulled `main` at #113, `alembic upgrade head` (0018), `jobs restart api`, `web/` built.
+
 ## 2026-12-21: time and frame-rate budgets in CI (code, D-079)
 
 - `web/e2e/budgets.spec.ts` runs with the end-to-end paths. Nothing to deploy.
-
-## 2026-12-21: dashboards and their editor (code, D-077; migration 0018)
 
 ## 2026-12-21: dashboards and their editor (code, D-078; migration 0018)
 

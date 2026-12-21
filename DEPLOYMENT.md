@@ -393,8 +393,9 @@ The application under `web/` is the site: the job `dashboard` serves its built f
 - Logging in starts in the application, goes to the provider and returns to the page the visitor came from.
 - atena does not run the job `dashboard`, so nothing of this exists there.
 - Dashboards (D-078) are rows of the table `dashboard`, made in the application under Dashboards by an `analyst` or `admin`; one for everybody only by an `admin`. They are in the database's backup.
-- Not shown any more, until the plans that bring them back: the sensor map and its warnings (plan 15 step C), the heatmaps, the table "still to download" with rates and limits, the growth chart. See plan 15, acceptance checks.
-- Left on disk by the old pages, used by nothing: `data\dashboard\series_store` (19.5 GB), `filecache.pkl`, `inventory.json`, `history.jsonl`, `profiles\`, `heatmaps\`. Deleting them needs the owner's yes.
+- Maps over the whole country (D-081) need the climate averages: `python -m soca_fm.fields.climate`, once. It reads `data/raw/published/files/sloclim_v2` and writes `data/fields/climate.npz`; needs `h5py`. Without the file the map does not offer them. The API sees a new file at once.
+- `docs/INVENTORY.md` is written from the database: `python -m soca_fm.registry inventory --out <file>`, then commit it from a working copy that is not the live one.
+- Not shown any more: the table "still to download" with rates and limits, the growth chart, slow traffic from NAP's vehicle data. See plan 15, acceptance checks.
 
 ### 3.14 Registers (plan 12)
 

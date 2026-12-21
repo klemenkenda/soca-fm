@@ -1666,6 +1666,32 @@
         "title": "DataSeries",
         "type": "object"
       },
+      "DensityCell": {
+        "additionalProperties": false,
+        "properties": {
+          "lat": {
+            "description": "South edge of the cell.",
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "description": "West edge of the cell.",
+            "title": "Lon",
+            "type": "number"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lon",
+          "lat",
+          "n"
+        ],
+        "title": "DensityCell",
+        "type": "object"
+      },
       "Disk": {
         "additionalProperties": false,
         "properties": {
@@ -2218,6 +2244,74 @@
           "n"
         ],
         "title": "EventCell",
+        "type": "object"
+      },
+      "EventDensity": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "cell_deg": {
+            "description": "Size of a cell in degrees, both ways.",
+            "title": "Cell Deg",
+            "type": "number"
+          },
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/DensityCell"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "n": {
+            "description": "Events in all, in and around Slovenia.",
+            "title": "N",
+            "type": "integer"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The beginning of the period; for all years, of the first event.",
+            "title": "Start"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "unplaced": {
+            "description": "Those of them without a place, which are in no cell.",
+            "title": "Unplaced",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "type",
+          "start",
+          "end",
+          "cell_deg",
+          "n",
+          "unplaced",
+          "cells"
+        ],
+        "title": "EventDensity",
         "type": "object"
       },
       "EventDetail": {
@@ -3894,6 +3988,196 @@
           "rivers"
         ],
         "title": "MapBase",
+        "type": "object"
+      },
+      "MapField": {
+        "additionalProperties": false,
+        "description": "A quantity on a grid. `values` is base64 of one byte a cell, row by row from the north-west:\n0 for no value, 1 to 255 for `min` to `max`. The rows are evenly spaced in web Mercator.",
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "bounds": {
+            "description": "South-west and north-east corner, each latitude and longitude.",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Bounds",
+            "type": "array"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a climate average: from 1961-1990 to 2015-2024.",
+            "title": "Change"
+          },
+          "highest": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Highest"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "lowest": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The lowest value measured at one of them.",
+            "title": "Lowest"
+          },
+          "max": {
+            "title": "Max",
+            "type": "number"
+          },
+          "mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a climate average: the mean of the country.",
+            "title": "Mean"
+          },
+          "min": {
+            "title": "Min",
+            "type": "number"
+          },
+          "nx": {
+            "title": "Nx",
+            "type": "integer"
+          },
+          "ny": {
+            "title": "Ny",
+            "type": "integer"
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "stations": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Stations it was estimated from.",
+            "title": "Stations"
+          },
+          "time": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest measurement in it.",
+            "title": "Time"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "values": {
+            "title": "Values",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "period",
+          "unit",
+          "bounds",
+          "nx",
+          "ny",
+          "min",
+          "max",
+          "values"
+        ],
+        "title": "MapField",
+        "type": "object"
+      },
+      "MapFieldItem": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "examples": [
+              "air_temperature"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "periods": {
+            "description": "The first is the one to start with.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "unit",
+          "periods"
+        ],
+        "title": "MapFieldItem",
+        "type": "object"
+      },
+      "MapFieldList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MapFieldItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "MapFieldList",
         "type": "object"
       },
       "MapGroup": {
@@ -11405,6 +11689,122 @@
         ]
       }
     },
+    "/api/v1/events/density": {
+      "get": {
+        "description": "For a map of where things happen. The period ends now, or with the newest event where a source\npublishes months later (the police accidents). Events without a place are counted, not drawn.",
+        "operationId": "event_density_api_v1_events_density_get",
+        "parameters": [
+          {
+            "description": "An event type; it stands for the types below it too.",
+            "in": "query",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "description": "An event type; it stands for the types below it too.",
+              "examples": [
+                "traffic_accident"
+              ],
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Up to now.",
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "year",
+              "description": "Up to now.",
+              "enum": [
+                "month",
+                "year",
+                "years3",
+                "all"
+              ],
+              "title": "Period",
+              "type": "string"
+            }
+          },
+          {
+            "description": "At least this severity.",
+            "in": "query",
+            "name": "min_severity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 4,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "At least this severity.",
+              "title": "Min Severity"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventDensity"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Events of a type per cell of a grid, over a longer period",
+        "tags": [
+          "events"
+        ]
+      }
+    },
     "/api/v1/events/summary": {
       "get": {
         "description": "Counts of the events that began in the last ``days`` days, per type and hour and per type and\ncell of a grid: what a heatmap of activity needs, without the events themselves.",
@@ -11927,6 +12327,154 @@
           }
         },
         "summary": "The country, its municipalities and larger rivers",
+        "tags": [
+          "map"
+        ]
+      }
+    },
+    "/api/v1/map/fields": {
+      "get": {
+        "description": "Empty where the climate averages, which every field needs, were not built.",
+        "operationId": "map_fields_api_v1_map_fields_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapFieldList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The quantities the map can draw everywhere",
+        "tags": [
+          "map"
+        ]
+      }
+    },
+    "/api/v1/map/fields/{id}": {
+      "get": {
+        "description": "Air temperature now and PM10 of the last day or week are estimated between the stations the\ncaller may see; the climate averages are the same for all. A place without a value is empty.",
+        "operationId": "map_field_api_v1_map_fields__id__get",
+        "parameters": [
+          {
+            "description": "From `/map/fields`.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "From `/map/fields`.",
+              "examples": [
+                "air_temperature"
+              ],
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "One of the field's periods; default: its first.",
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "One of the field's periods; default: its first.",
+              "title": "Period"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapField"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "A quantity on a grid of the country",
         "tags": [
           "map"
         ]

@@ -7,7 +7,7 @@
 
 The arguments of a connector are built from its ``SPEC`` (contract.py): the common ones
 (``--start --end --only --force --once --dry-run``), its own options, and the older spellings
-as hidden aliases. Modules that are not connectors (inventory, provenance) keep their own parser.
+as hidden aliases. Modules that are not connectors (provenance) keep their own parser.
 """
 from __future__ import annotations
 
