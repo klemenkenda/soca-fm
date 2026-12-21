@@ -208,6 +208,7 @@ def related(
 # ------------------------------------------------------------------ series
 _SERIES = """
     SELECT s.series_id, s.key, s.source_id, so.name AS source, s.entity_id, qn.code AS quantity, s.variable,
+           NULLIF(NULLIF(s.meta ->> 'name', s.variable), s.statistic) AS name,
            s.unit, s.statistic, EXTRACT(epoch FROM s.period)::float8 AS period_s, s.time_label, s.time_source,
            s.kind, s.official, s.access_class, s.first_ts, s.last_ts, s.n_obs{place}{more}
     FROM series s JOIN source so ON so.source_id = s.source_id

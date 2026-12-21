@@ -13,7 +13,7 @@ import { SeriesForecast } from '../components/SeriesForecast';
 import { Answer } from '../components/states';
 import states from '../components/states.module.css';
 import { Value } from '../components/Value';
-import { formatInstant, formatNumber, formatPeriod, formatUnit, plainCode } from '../format';
+import { formatInstant, formatNumber, formatPeriod, formatUnit, plainCode, seriesLabel } from '../format';
 import css from './page.module.css';
 
 export function SeriesPage() {
@@ -35,12 +35,14 @@ export function SeriesPage() {
       <Answer query={series}>
         {(data) => {
           const code = data.quantity ?? data.variable ?? '';
-          const name = quantities.data?.get(code)?.name ?? plainCode(code);
+          const quantity = quantities.data?.get(code)?.name ?? plainCode(code);
+          const name = seriesLabel(data, quantity);
+          const lead = [data.place, name === quantity ? null : quantity].filter(Boolean).join(' · ');
           const wrong = impossible(data.latest?.value, data.unit, quantities.data?.get(code));
           return (
             <>
               <h1>{name}</h1>
-              {data.place && <p className={css.lead}>{data.place}</p>}
+              {lead && <p className={css.lead}>{lead}</p>}
               {data.entity_id != null && <OfficialWarningsAt entity={data.entity_id} />}
               <div className={css.card}>
                 <div className={css.cardHead}>

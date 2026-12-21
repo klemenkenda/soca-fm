@@ -73,7 +73,7 @@ COLUMNS = {  # csv column -> (variable, covariate_type, label)
                           "Day-ahead forecast of offtake from the transmission grid"),
     "dejanski_prevzem": ("offtake_actual", "target",
                          "Actual offtake from the transmission grid"),
-    "nek": ("production_nuclear_nek", "past", "Production of NEK (Krsko nuclear plant, whole plant)"),
+    "nek": ("production_nuclear_nek", "past", "Production of NEK (Krško nuclear plant, whole plant)"),
     "termo": ("production_thermal", "past", "Production of thermal plants on the transmission grid"),
     "hidro": ("production_hydro", "past", "Production of hydro plants on the transmission grid"),
 }

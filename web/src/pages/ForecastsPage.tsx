@@ -23,7 +23,7 @@ import { Answer, NoData } from '../components/states';
 import { SmallCurve } from '../components/status/SmallCurve';
 import { StateIcon } from '../components/status/StateIcon';
 import css from '../components/status/status.module.css';
-import { formatDuration, formatNumber, formatTime, formatUnit, plainCode } from '../format';
+import { formatDuration, formatNumber, formatTime, formatUnit, plainCode, seriesLabel } from '../format';
 import page from './page.module.css';
 
 /** ARSO's warnings that speak of what a group forecasts. */
@@ -150,7 +150,9 @@ function GroupSeries({ group }: { group: string }) {
         const found = data.items.filter(
           (s) =>
             (!quantity || s.quantity === quantity) &&
-            (s.place ?? '').toLocaleLowerCase(lang).includes(search.trim().toLocaleLowerCase(lang)),
+            `${s.place ?? ''} ${s.name ?? ''}`
+              .toLocaleLowerCase(lang)
+              .includes(search.trim().toLocaleLowerCase(lang)),
         );
         const rows = all ? found : found.slice(0, SHOWN);
         return (
@@ -198,14 +200,14 @@ function GroupSeries({ group }: { group: string }) {
                       return (
                         <tr key={s.series_id}>
                           <td>
-                            <Link to={`/series/${s.series_id}`}>{s.place ?? nameOf(s.quantity)}</Link>
-                            {s.place && <span className={page.sub}>{nameOf(s.quantity)}</span>}
+                            <Link to={`/series/${s.series_id}`}>{s.place ?? seriesLabel(s, nameOf(s.quantity))}</Link>
+                            {s.place && <span className={page.sub}>{seriesLabel(s, nameOf(s.quantity))}</span>}
                           </td>
                           <td className={css.curveCell}>
                             {curveOf.has(s.series_id) && (
                               <SmallCurve
                                 curve={curveOf.get(s.series_id)!}
-                                label={t('forecasts.curveOf', { place: s.place ?? '', quantity: nameOf(s.quantity) })}
+                                label={t('forecasts.curveOf', { place: s.place ?? '', quantity: seriesLabel(s, nameOf(s.quantity)) })}
                               />
                             )}
                           </td>

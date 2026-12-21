@@ -73,7 +73,7 @@ TABLES = {   # dataset -> (table, id column, {source id: (variable, label)})
         "B04": ("production_gas", "Natural gas production"), "B06": ("production_oil", "Gas oil production"),
         "B10": ("production_pumped_storage", "Avce pumped-storage production"),
         "B11": ("production_hydro", "Hydro production"),
-        "B14": ("production_nuclear", "Krsko nuclear production (whole plant)"),
+        "B14": ("production_nuclear", "Production of NEK (Krško nuclear plant, whole plant)"),
         "B15": ("production_other_renewable", "Other renewable production"),
         "B16": ("production_solar", "Solar production"), "B17": ("production_waste", "Waste incineration production"),
         "B19": ("production_wind", "Wind production"),

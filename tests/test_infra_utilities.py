@@ -255,6 +255,25 @@ def test_the_registry_gives_a_flow_series_to_its_line_and_keeps_it_there(db):
     assert dict(db.execute("SELECT key, entity_id FROM series").fetchall()) == {keys[0]: ids[1], keys[1]: ids[0]}
 
 
+def test_the_registry_gives_the_production_of_one_plant_to_the_plant(db):
+    """ELES publishes Krško's production among its national figures; it is not Slovenia's production."""
+    entities.sync_types(db)
+    ids = [
+        db.execute("INSERT INTO entity (type, name) VALUES (%s, %s) RETURNING entity_id", row).fetchone()[0]
+        for row in (("country", "Slovenia"), ("power_plant", "Nuclear power plant Krško"))
+    ]
+    db.execute("INSERT INTO entity_xref (entity_id, scheme, code) VALUES (%s, 'iso3166', 'SI')", [ids[0]])
+    from soca_fm.registry import series
+
+    keys = ("eles:si:production_nuclear_nek", "eles:si:production_hydro")
+    normals = series.normalised("eles", [{"series_id": k, "variable": k.split(":")[-1], "unit": "MW"} for k in keys])
+    series.sync(db, "eles", normals)  # the plant is not known yet: the country's, as before
+    assert set(dict(db.execute("SELECT key, entity_id FROM series").fetchall()).values()) == {ids[0]}
+    db.execute("INSERT INTO entity_xref (entity_id, scheme, code) VALUES (%s, 'plants_live', 'nek')", [ids[1]])
+    series.sync(db, "eles", normals)
+    assert dict(db.execute("SELECT key, entity_id FROM series").fetchall()) == {keys[0]: ids[1], keys[1]: ids[0]}
+
+
 def test_a_station_of_a_distribution_company_needs_no_name(ready):
     """Four of the five companies register a station as one point called "0" or "Razdelilna trans.postaja"."""
     db, tmp = ready

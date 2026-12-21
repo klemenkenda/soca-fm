@@ -126,6 +126,13 @@ Times are local (CET) unless marked UTC.
 
 - `targets.yaml`: the live groups are issued at 02:20, 08:20, 14:20 and 20:20 UTC. `ecmwf_opendata`: every half hour, to today's runs, with the 12 UTC run of the last days (D-092). To deploy: pull (the supervisor reloads itself and takes the new period of `ecmwf_opendata`), `jobs restart forecast`, `jobs restart api`.
 
+## 2026-12-21: A series is shown by its own name (code only; not deployed)
+
+- Seen by the owner: the page of `eles:si:production_nuclear_nek` was titled "Electric generation, Slovenia", and the series of power generation on the forecasts page all carried one name. The registry knew what each is (`meta.name`, from `semantics.csv`); the API did not give it and the pages showed the quantity alone.
+- API: a series has `name` (in `/series`, `/series/{id}`, an entity's series and the series of a forecast group). It is our description, not the provider's record, and goes to whoever may see the series. A name that only repeats the variable or the statistic ("sum", "max" of the earthquake counts) is left out.
+- Web: one rule, `seriesLabel`: the own name where there is one, else the quantity. Used on the series page (the quantity moves beside the place), the forecasts table (its search finds names too), the catalogue's table, the map panel, the place page and the dashboard widgets. The names are in English only.
+- Registry: the production of the Krško plant that ELES publishes among its national figures (`eles:si:production_nuclear_nek`, `eles_slovenija:production_nuclear`) belongs to the plant, not to Slovenia, once the plant is known (`plants_live` code `nek`); the same way a line's flow belongs to its line. Both are now called "Production of NEK (Krško nuclear plant, whole plant)".
+
 ## 2026-12-21: Plan 12 part D, dependencies between infrastructures (code)
 
 - `infra dependencies` and `infra cascade`: what could be affected when a substation, line, road or bridge is out of service (D-091). Migration 0021. To deploy: DEPLOYMENT.md §3.14.
