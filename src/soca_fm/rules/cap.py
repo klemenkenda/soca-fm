@@ -7,8 +7,8 @@ One alert gives one message, as it stands now:
     closed                 msgType Cancel, naming the message of the alert in ``references``
 
 ``status`` is ``Test`` until hazard alerts may go outside the team (``SOCA_FM_RULES_OUTBOUND``), then
-``Actual``. Both languages are in the message, one ``info`` each. The area is a circle of
-``RADIUS_KM`` around the station; the polygon of its municipality waits for ``located_in`` (plan 12).
+``Actual``. Both languages are in the message, one ``info`` each. The area is the outline of the
+municipality the station lies in, or a circle of ``RADIUS_KM`` around a station that lies in none.
 
 The element order is the order of the schema (OASIS CAP-v1.2.xsd): the tests validate against it.
 """
@@ -28,6 +28,7 @@ LOCAL = ZoneInfo("Europe/Ljubljana")
 # CAP's categories by the setting of a quantity
 CATEGORY = {"dose_rate": "CBRNE", "discharge": "Met", "water_level": "Met"}
 LANGUAGES = {"sl": "sl-SI", "en": "en-US"}
+_IN = {"en": "{place}, municipality of {name}", "sl": "{place}, občina {name}"}
 _EVENT = {
     "en": "{quantity}: {label}",
     "sl": "{quantity}: {label}",
@@ -55,11 +56,18 @@ def identifier(sender: str, alert_id: int, kind: str) -> str:
     return f"{sender}.alert.{alert_id}.{kind.lower()}"
 
 
-def message(a: dict[str, Any], texts: dict[str, tuple[str, str]], site: str = "", actual: bool = False) -> bytes:
+def message(
+    a: dict[str, Any],
+    texts: dict[str, tuple[str, str]],
+    site: str = "",
+    actual: bool = False,
+    outline: tuple[str, list[list[list[float]]]] | None = None,
+) -> bytes:
     """The CAP document of alert ``a``.
 
     ``a``: a row of ``store.queries.alerts.alert`` (``escalated_from_at``: the opening time of the
     alert it rose from, if the caller may see it). ``texts``: per language, the headline and the description.
+    ``outline``: ``store.queries.alerts.outline`` of the alert's place.
     """
     sender = sender_of(site)
     closed = a["state"] == "closed" and a.get("closed_at") is not None
@@ -112,7 +120,13 @@ def message(a: dict[str, Any], texts: dict[str, tuple[str, str]], site: str = ""
             add(p, "valueName", "threshold")
             add(p, "value", f"{threshold:g}" + (f" {a['unit']}" if a.get("unit") else ""))
         area = add(info, "area")
-        add(area, "areaDesc", a.get("place") or "Slovenia")
+        place = a.get("place") or "Slovenia"
+        if outline and outline[1]:
+            add(area, "areaDesc", _IN[lang].format(place=place, name=outline[0]))
+            for ring in outline[1]:
+                add(area, "polygon", " ".join(f"{lat:.5f},{lon:.5f}" for lon, lat in ring))
+            continue
+        add(area, "areaDesc", place)
         if a.get("lat") is not None and a.get("lon") is not None:
             add(area, "circle", f"{a['lat']:.5f},{a['lon']:.5f} {RADIUS_KM}")
     return bytes(ET.tostring(root, encoding="utf-8", xml_declaration=True))

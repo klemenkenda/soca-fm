@@ -65,6 +65,35 @@ test('an operator acknowledges an open alert with a note', async ({ page }) => {
   expect(api.unexpected).toEqual([]);
 });
 
+test('many stations of one region are one line that opens to its alerts', async ({ page }) => {
+  const table = answers();
+  const alerts = [101, 102, 103].map((id) => ({
+    ...ALERT,
+    alert_id: id,
+    entity_id: id,
+    subject: `series:${id}`,
+    title: `Station ${id}: high water`,
+  }));
+  const area = { quantity: ALERT.quantity, quantity_name: 'Discharge', area_id: 900, area: 'Goriška' };
+  table['GET /api/v1/alerts'] = { body: { items: [ALERT, ...alerts], next: null, attribution: [] } };
+  table['GET /api/v1/alerts/areas'] = {
+    body: {
+      by: 'region',
+      items: [{ ...area, level: ALERT.level, places: 3, opened_at: ALERT.opened_at, alerts }],
+      attribution: [],
+    },
+  };
+  const api = await serveApi(page, table);
+  await page.goto('/alerts');
+  const line = page.getByRole('button', { name: /Goriška: Discharge.*3 places/ });
+  await expect(line).toBeVisible();
+  await expect(page.getByRole('button', { name: new RegExp(ALERT.title) })).toBeVisible(); // on its own
+  await expect(page.getByText('Station 101: high water')).toHaveCount(0);
+  await line.click();
+  await expect(page.getByRole('button', { name: /Station \d+: high water/ })).toHaveCount(3);
+  expect(api.unexpected).toEqual([]);
+});
+
 test('the alerts page also lists what the board shows, and what the forecasts expect', async ({ page }) => {
   const table = board(answers(OPERATOR));
   table['official warnings'] = {

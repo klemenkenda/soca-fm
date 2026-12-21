@@ -452,6 +452,21 @@ export function useAlertList(filter: AlertFilter, lang: string) {
   });
 }
 
+/** The open hazard alerts as one item per quantity and region; asked for only where it is shown. */
+export function useAlertAreas(minLevel: AlertFilter['min_level'], lang: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['alert-areas', minLevel, lang],
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/v1/alerts/areas', {
+          params: { query: { by: 'region', min_level: minLevel, lang: lang === 'sl' ? 'sl' : 'en' } },
+        }),
+      ),
+    enabled,
+    refetchInterval: 120_000,
+  });
+}
+
 /** An operator's acknowledgement of an open alert, with a note of what was seen or done. */
 export function useAcknowledge() {
   const client = useQueryClient();
@@ -460,6 +475,7 @@ export function useAcknowledge() {
       unwrap(api.POST('/api/v1/alerts/{alert_id}/ack', { params: { path: { alert_id: id } }, body: { note } })),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['alert-list'] });
+      void client.invalidateQueries({ queryKey: ['alert-areas'] });
       void client.invalidateQueries({ queryKey: ['alerts'] });
     },
   });

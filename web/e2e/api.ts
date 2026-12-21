@@ -324,6 +324,7 @@ export function answers(me: object = ANONYMOUS): Record<string, Answer> {
         ],
       },
     },
+    'GET /api/v1/alerts/areas': { body: { by: 'region', items: [], attribution: [CREDIT] } },
     'GET /api/v1/forecasts/warnings': { body: { items: [EXPECTED], next: null, attribution: [CREDIT] } },
     'GET /api/v1/forecasts/rivers/curves': {
       body: {

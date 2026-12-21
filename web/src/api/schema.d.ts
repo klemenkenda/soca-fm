@@ -26,6 +26,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/alerts/areas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open hazard alerts, grouped by area
+         * @description One item for each quantity and area, so that forty stations in a storm are a few lines: the
+         *     highest level first, then the most places. The area is the one the station lies in. Only alerts
+         *     the caller may see are counted. Warnings from forecasts and official warnings are not here.
+         */
+        get: operations["areas_api_v1_alerts_areas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/alerts/{alert_id}": {
         parameters: {
             query?: never;
@@ -1496,6 +1518,63 @@ export interface components {
             title: string;
             /** Unit */
             unit?: string | null;
+        };
+        /**
+         * AlertArea
+         * @description The open alerts of one quantity in one area, as one line.
+         */
+        AlertArea: {
+            /** Alerts */
+            alerts: components["schemas"]["Alert"][];
+            /** Area */
+            area?: string | null;
+            /**
+             * Area Id
+             * @description Id of the municipality or region; null: outside all of them.
+             */
+            area_id?: number | null;
+            /**
+             * Level
+             * @description The highest level among the alerts.
+             * @enum {string}
+             */
+            level: "info" | "warning" | "alarm";
+            /**
+             * Opened At
+             * Format: date-time
+             * @description When the first of them opened.
+             */
+            opened_at: string;
+            /**
+             * Places
+             * @description Places with an open alert. One place may have several alerts.
+             */
+            places: number;
+            /**
+             * Quantity
+             * @example discharge
+             */
+            quantity?: string | null;
+            /**
+             * Quantity Name
+             * @description In the caller's language.
+             */
+            quantity_name?: string | null;
+        };
+        /** AlertAreas */
+        AlertAreas: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "region" | "municipality";
+            /** Items */
+            items: components["schemas"]["AlertArea"][];
         };
         /** AlertDetail */
         AlertDetail: {
@@ -5045,6 +5124,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlertPage"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    areas_api_v1_alerts_areas_get: {
+        parameters: {
+            query?: {
+                /** @description Statistical regions, or municipalities. */
+                by?: "region" | "municipality";
+                /** @description At least this level. */
+                min_level?: ("info" | "warning" | "alarm") | null;
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertAreas"];
                 };
             };
             /** @description An argument cannot be used. */
