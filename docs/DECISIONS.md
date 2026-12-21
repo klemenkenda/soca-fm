@@ -1115,3 +1115,16 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 - **The map as a list.** The layers panel lists the places shown (by name, at most 300, the search narrows), each a button that opens the place: everything on the map is reachable without panning.
 
 **Consequences.** When dashboards exist, the wall cycles them instead of pages.
+
+## D-071: Vector tiles from the API, one layer per request, built by queries rather than SQL functions (2026-12-21)
+
+**Context.** Plan 12 step 7 asks for vector tiles of every network and point layer, simplified per zoom, minor roads dropped under zoom 10, served by the API of plan 08; and for events a layer filtered by the caller's access like `GET /events`. Acceptance check 7: tiles of zoom 7 over the whole country under 500 kB each. The plan named SQL functions `tiles_entities(z, x, y, types)`.
+
+**Decision.**
+
+- **`GET /api/v1/tiles/{layer}/{z}/{x}/{y}.mvt`**, layers `roads`, `rivers`, `entities`, `floods`, `events`; one layer per request, so each is cached and refreshed on its own (the networks for 6 hours, the events for a minute, in the API's own cache, compressed like every answer).
+- **Queries in Python, not SQL functions** (`store/queries/tiles.py`): the caller's access becomes part of the query the same way as everywhere else in the API (`Access.clause`), with no migration for every change of a layer.
+- **By zoom**: roads class 1-4 under zoom 8, to 7 under 10, every public road from 10, forest roads and paths from 13; rivers wider than 10 m under 9, than 2 m under 11; entities of critical types only under 10; flood zones from 10 (at 9 one tile of Ljubljana's Q100 zones is 410 kB); events of the last 7 days (1-31). Lines and areas simplified by about a pixel.
+- **The check** (`infra/maptiles.py`, in `python -m soca_fm.infra check`) measures every tile of zoom 7 over Slovenia, all layers together, as a caller who sees everything.
+
+**Consequences.** On the laptop's copy of the registers the largest tile of zoom 7 is 317 kB, all layers together (roads 117, rivers 142, entities 59 kB). The web application does not draw the tiles yet; its client types know the route.

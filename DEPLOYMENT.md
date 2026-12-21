@@ -446,7 +446,7 @@ Outlines and official codes of municipalities, administrative units and settleme
 - Needs the municipalities of register B1 (the entities' parents); no migration.
 - The entities are `restricted` while the licence of the register's publication is not stated (D-064).
 
-**Flood zones** (D-067; **not deployed yet**): the integral flood hazard map of DRSV in `hazard_zone`, and the critical entities in it.
+**Flood zones** (D-067; deployed on sentinel on 2026-12-21, 02:07-02:22, migration 0015): the integral flood hazard map of DRSV in `hazard_zone`, and the critical entities in it.
 
 | To | Run |
 |---|---|
@@ -458,6 +458,11 @@ Outlines and official codes of municipalities, administrative units and settleme
 - Order at the first deployment: `alembic upgrade head` (revision 0015: the table `hazard_zone`), the download, `infra floods`.
 - `hazard_zone` takes about 700 MB in the database (430 thousand pieces); `--again` leaves the old rows to vacuum.
 - `python -m soca_fm.ingest drsv_hidro` without `--layers` now fetches the flood layers too.
+
+**Vector tiles** (D-071; **not deployed yet**): `GET /api/v1/tiles/{layer}/{z}/{x}/{y}.mvt` with the layers `roads`, `rivers`, `entities`, `floods` and `events`.
+
+- To deploy: pull, `python -m soca_fm.jobs restart api`. No migration.
+- `python -m soca_fm.infra check` measures the tiles of zoom 7 (acceptance check 7); it takes a few seconds.
 ### 3.15 Forecasts (plan 13)
 
 The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a file in `src/soca_fm/models/`. The job `forecast` runs it since 2026-12-21 (the owner's go): power, rivers, air and sea every six hours at :20, persistence and seasonal naive. Migration 0013 (`forecast_score`) is applied on sentinel since 2026-12-21, with the road network's 0014; the table stays empty until a run or `forecast score` is started.

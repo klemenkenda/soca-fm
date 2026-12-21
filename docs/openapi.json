@@ -11310,6 +11310,154 @@
           "sources"
         ]
       }
+    },
+    "/api/v1/tiles/{layer}/{z}/{x}/{y}.mvt": {
+      "get": {
+        "description": "One layer of the map in the tile grid of web maps (EPSG:3857). What each layer holds at which\nzoom is in ``soca_fm.store.queries.tiles``; the entities and the events are those the caller may see.",
+        "operationId": "tile_api_v1_tiles__layer___z___x___y__mvt_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "layer",
+            "required": true,
+            "schema": {
+              "enum": [
+                "roads",
+                "rivers",
+                "entities",
+                "floods",
+                "events"
+              ],
+              "title": "Layer",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "z",
+            "required": true,
+            "schema": {
+              "maximum": 16,
+              "minimum": 0,
+              "title": "Z",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "x",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "X",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "y",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Y",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "entities: comma-separated entity types",
+            "in": "query",
+            "name": "types",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "entities: comma-separated entity types",
+              "title": "Types"
+            }
+          },
+          {
+            "description": "floods: the scenario",
+            "in": "query",
+            "name": "scenario",
+            "required": false,
+            "schema": {
+              "default": "Q100",
+              "description": "floods: the scenario",
+              "enum": [
+                "Q10",
+                "Q100",
+                "Q500",
+                "valid"
+              ],
+              "title": "Scenario",
+              "type": "string"
+            }
+          },
+          {
+            "description": "events: those that began in the last days",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "events: those that began in the last days",
+              "maximum": 31,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.mapbox-vector-tile": {}
+            },
+            "description": "A Mapbox Vector Tile (empty when nothing is in it)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "A vector tile of one layer",
+        "tags": [
+          "map"
+        ]
+      }
     }
   }
 }

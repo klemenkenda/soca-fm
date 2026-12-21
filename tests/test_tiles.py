@@ -1,0 +1,98 @@
+"""Plan 12 step 7: vector tiles of the networks, the entities, the flood zones and the events
+(``soca_fm.store.queries.tiles``, ``GET /api/v1/tiles/...``, ``soca_fm.infra.maptiles``).
+
+A tile is checked by what its bytes hold: the layer's name and the names of its features are
+strings in the protocol buffer, so a feature that is in it can be found and one that is not cannot.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from soca_fm.auth.access import Access
+from soca_fm.infra import maptiles
+from soca_fm.registry import entities
+from soca_fm.store.queries import tiles
+
+LJUBLJANA = (14.506, 46.051)
+Z7 = (7, 69, 45)  # the tile of zoom 7 with Ljubljana
+Z12 = (12, *tiles.covering(12, *LJUBLJANA, *LJUBLJANA)[0])
+
+
+@pytest.fixture
+def map_data(db):
+    entities.sync_types(db)
+    for name, cls, dx in (("AVTOCESTA A1", 1, 0.0), ("LOKALNA CESTA", 9, 0.01), ("GOZDNA POT", 17, 0.02)):
+        db.execute(
+            "INSERT INTO road_edge (edge_id, ext_id, part, src_node, dst_node, class, public_road, name, length_m, geom) "
+            "VALUES ((SELECT coalesce(max(edge_id), 0) + 1 FROM road_edge), %s, 0, 1, 2, %s, %s, %s, 1000, "
+            "ST_SetSRID(ST_MakeLine(ST_MakePoint(%s, %s), ST_MakePoint(%s, %s)), 4326))",
+            [
+                name,
+                cls,
+                cls <= 13,
+                name,
+                LJUBLJANA[0] + dx,
+                LJUBLJANA[1],
+                LJUBLJANA[0] + dx + 0.005,
+                LJUBLJANA[1] + 0.005,
+            ],
+        )
+    for etype, name, access_class in (("bridge", "MOST NA SAVI", "public"), ("hospital", "UKC LJUBLJANA", "restricted"),
+                                      ("pharmacy", "LEKARNA CENTER", "public")):  # fmt: skip
+        db.execute(
+            "INSERT INTO entity (type, name, geom, access_class) VALUES (%s, %s, ST_SetSRID(ST_MakePoint(%s, %s), 4326), %s)",
+            [etype, name, *LJUBLJANA, access_class],
+        )
+    db.execute(
+        "INSERT INTO hazard_zone (hazard, scenario, zone_id, source, geom) VALUES ('flood', 'Q100', 'IKPN_Q100_7', 'drsv_hidro', "
+        "ST_Multi(ST_Buffer(ST_SetSRID(ST_MakePoint(%s, %s), 4326), 0.002)))",
+        list(LJUBLJANA),
+    )
+    return db
+
+
+def test_the_grid_and_its_tiles():
+    assert tiles.covering(7, *maptiles.SLOVENIA) == [(68, 45), (69, 45)]
+    assert tiles.valid(0, 0, 0) and not tiles.valid(3, 8, 0) and not tiles.valid(17, 0, 0)
+    assert tiles.pixel_m(7) == pytest.approx(76.4, abs=0.1)
+
+
+def test_roads_by_zoom(map_data):
+    z7 = tiles.tile(map_data, Access.anonymous(), "roads", *Z7)
+    assert b"roads" in z7 and b"AVTOCESTA A1" in z7 and b"LOKALNA CESTA" not in z7
+    z12 = tiles.tile(map_data, Access.anonymous(), "roads", *Z12)
+    assert b"LOKALNA CESTA" in z12 and b"GOZDNA POT" not in z12  # paths from z 13
+    assert b"GOZDNA POT" in tiles.tile(
+        map_data,
+        Access.anonymous(),
+        "roads",
+        13,
+        *tiles.covering(13, LJUBLJANA[0] + 0.02, LJUBLJANA[1], LJUBLJANA[0] + 0.02, LJUBLJANA[1])[0],
+    )
+
+
+def test_entities_only_as_the_caller_may_see_them(map_data):
+    anon = tiles.tile(map_data, Access.anonymous(), "entities", *Z12)
+    assert b"MOST NA SAVI" in anon and b"LEKARNA CENTER" in anon and b"UKC LJUBLJANA" not in anon
+    everyone = tiles.tile(map_data, Access.system(), "entities", *Z12)
+    assert b"UKC LJUBLJANA" in everyone
+    z7 = tiles.tile(map_data, Access.system(), "entities", *Z7)
+    assert b"UKC LJUBLJANA" in z7 and b"LEKARNA CENTER" not in z7  # under z 10 only critical types
+    only = tiles.tile(map_data, Access.system(), "entities", *Z12, types=["pharmacy"])
+    assert b"LEKARNA CENTER" in only and b"MOST NA SAVI" not in only
+
+
+def test_floods_from_zoom_ten_and_empty_tiles(map_data):
+    assert tiles.tile(map_data, Access.anonymous(), "floods", *Z7) == b""
+    assert b"IKPN_Q100_7" in tiles.tile(map_data, Access.anonymous(), "floods", *Z12)
+    assert tiles.tile(map_data, Access.anonymous(), "floods", *Z12, scenario="Q500") == b""
+    assert tiles.tile(map_data, Access.anonymous(), "roads", 12, 0, 0) == b""  # far from Slovenia
+    with pytest.raises(ValueError, match="no tile"):
+        tiles.tile(map_data, Access.anonymous(), "roads", 3, 9, 0)
+
+
+def test_the_check_measures_every_tile_of_zoom_seven(map_data):
+    c = maptiles.check(map_data)
+    assert c["tiles"] == 2 and 0 < c["largest_bytes"] < c["limit_bytes"]
+    assert c["per_tile"]["7/69/45"]["roads"] > 0 and c["per_tile"]["7/68/45"]["roads"] == 0
