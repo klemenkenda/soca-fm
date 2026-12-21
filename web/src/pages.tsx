@@ -4,10 +4,12 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import type { Role } from './api/queries';
 import { Loading } from './components/states';
 import { AlertsPage } from './pages/AlertsPage';
+import { Board } from './pages/Board';
 import { Catalogue } from './pages/Catalogue';
 import { DashboardsPage } from './pages/DashboardsPage';
 import { EntityPage } from './pages/EntityPage';
 import { ForecastsPage } from './pages/ForecastsPage';
+import { Licences } from './pages/Licences';
 import { OpsJobs } from './pages/ops/Jobs';
 import { OpsLive } from './pages/ops/Live';
 import { OpsLoader } from './pages/ops/Loader';
@@ -33,6 +35,8 @@ export interface Page {
   least?: Role;
   /** The icon beside the name in the navigation (`shell/icons.tsx`). */
   icon?: string;
+  /** The page fills the screen by itself: no menu, no frame. */
+  bare?: boolean;
   element: ReactNode;
 }
 
@@ -60,6 +64,8 @@ export const PAGES: Page[] = [
       </Suspense>
     ),
   },
+  { path: 'board', label: 'nav.board', icon: 'board', bare: true, element: <Board /> },
+  { path: 'licences', element: <Licences /> },
   { path: 'catalogue', label: 'nav.catalogue', icon: 'catalogue', element: <Catalogue /> },
   { path: 'catalogue/sources/:name', element: <Source /> },
   { path: 'series/:id', element: <SeriesPage /> },

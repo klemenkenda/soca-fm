@@ -1,5 +1,6 @@
 // The document of a dashboard, as the API's schema has it, and what the editor starts a widget with.
 import type { DashboardSpec, DashboardWidget } from '../api/queries';
+import type { Hazard } from '../components/exposure/choice';
 
 export const PERIODS = { '1d': 1, '7d': 7, '30d': 30, '1y': 365 } as const;
 export type Period = keyof typeof PERIODS;
@@ -8,6 +9,8 @@ export const isPeriod = (text: string | null): text is Period => text != null &&
 export interface Filters {
   period: Period;
   quantity: string | null;
+  /** The hazard an exposure dashboard starts with. */
+  hazard: Hazard | null;
 }
 
 export type Kind = DashboardWidget['type'];
@@ -24,6 +27,10 @@ export const NEW: { [K in Kind]: { widget: Of<K>; w: number; h: number } } = {
   bar: { widget: { type: 'bar', by: 'type', days: 7 }, w: 4, h: 4 },
   heat_calendar: { widget: { type: 'heat_calendar', series: 0 }, w: 12, h: 3 },
   text: { widget: { type: 'text', md_en: '', md_sl: '' }, w: 4, h: 2 },
+  exposure_map: { widget: { type: 'exposure_map' }, w: 8, h: 8 },
+  exposure_summary: { widget: { type: 'exposure_summary' }, w: 4, h: 8 },
+  exposure_ranking: { widget: { type: 'exposure_ranking', top: 15 }, w: 5, h: 7 },
+  exposure_buildings: { widget: { type: 'exposure_buildings', top: 50 }, w: 7, h: 7 },
 };
 export const KINDS = Object.keys(NEW) as Kind[];
 

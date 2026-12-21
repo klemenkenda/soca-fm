@@ -253,3 +253,18 @@ def test_the_registry_gives_a_flow_series_to_its_line_and_keeps_it_there(db):
     series.sync(db, "eles", normals)
     assert series.sync(db, "eles", normals) == 0
     assert dict(db.execute("SELECT key, entity_id FROM series").fetchall()) == {keys[0]: ids[1], keys[1]: ids[0]}
+
+
+def test_a_station_of_a_distribution_company_needs_no_name(ready):
+    """Four of the five companies register a station as one point called "0" or "Razdelilna trans.postaja"."""
+    db, tmp = ready
+    points = [
+        ("P1", 3, 0, 0, 1, "Razdelilna trans.postaja", (0, 100)),  # beside a line of 110 kV
+        ("P2", 3, 0, 0, 1, "0", (0, 9000)),  # of a lower voltage: no such line near it
+        ("P3", 3, 0, 0, 1, None, (5000, 100)),  # the transmission operator's: a pole or a manhole
+    ]
+    lines = [("L1", 1, 0, 1, 1, "Vas-Gora", [(0, 0), (9000, 0)])]
+    path = layer(tmp, "power", {"tocke": points, "linije": lines}, {"P1": "5223067", "P2": "5231698", "P3": "5427223"})
+    assert utilities.load(db, path, "power")["substation"] == 1
+    register = named(db, "substation")["RTP"]
+    assert register["operators"] == ["Elektro Celje"] and register["unnamed"] is True

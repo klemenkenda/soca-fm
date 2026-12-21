@@ -244,6 +244,13 @@ function Fields({ widget: w, onChange, hasFilter }: Props<DashboardWidget> & { h
           />
         </>
       );
+    case 'exposure_map':
+    case 'exposure_summary':
+      return null;
+    case 'exposure_ranking':
+      return top(w.top ?? 15, (n) => onChange({ ...w, top: n }));
+    case 'exposure_buildings':
+      return top(w.top ?? 50, (n) => onChange({ ...w, top: n }));
     case 'text':
       return (
         <>

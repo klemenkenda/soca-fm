@@ -1415,3 +1415,28 @@ What the numbers say:
 
 **Consequences.** A live run of air reads about a month of ECMWF runs at each issue time. If the weather cannot be read, or ECMWF's runs stop arriving for more than ten days, `chronos2_nwp` has no forecast for that issue time and the page shows its last one; the other models are stored as before.
 
+## D-089: The dependency model is agreed; the grid comes from the GURS cadastre (2026-12-21)
+
+**Context.** `docs/DEPENDENCY-MODEL.md` (D-043) waited for the owner's review. It took substations from OpenStreetMap; meanwhile the cadastre is imported (D-077). Checking the cadastre's substations for the supply areas showed none in the whole north-east.
+
+**Decision.**
+
+- The owner agreed to all proposals of §11: assumed supply areas are shown to analysts and above, always as a range and marked; no probabilities; no megawatts; no default backup hours, backup is "unknown"; no water without declared data; the Slovenian wording stands.
+- Substations and lines come from GURS, not OpenStreetMap.
+- **Correction of the import of utilities:** four of the five distribution companies register a substation as a single point called "Razdelilna trans.postaja" or "0". The importer took points by name only and dropped them. A point run by a distribution company now counts, if a line of 110 kV or more passes within 200 m as before. `attrs.register.operators` names the companies that run a station, by their registration numbers in the cadastre.
+
+**Consequences.** 114 substations instead of 76, and 277 connections instead of 220. A company with several stations in one settlement gives them the same name ("RTP Maribor"), marked `unnamed`. Counts of critical entities in hazard areas made before the correction lack 38 stations.
+
+## D-090: The exposure dashboard, single buildings for admins only, and a situation board without controls (2026-12-21)
+
+**Context.** The first dashboard of plan 16 is number 9, exposure: its data are ready (D-080 to D-086) and the scenarios of plan 14 need the same view. The owner wants two entries: a classical dashboard that also shows which particular buildings are endangered, and a map over the whole screen for a situation room, with nothing on it but the mark, the title and a link to the licences.
+
+**Decision.**
+
+- **Four widgets** (`exposure_map`, `exposure_summary`, `exposure_ranking`, `exposure_buildings`) follow one choice of hazard, degree, measure and municipality, kept in the address. A dashboard with them needs `filters.hazard`.
+- **Single buildings are for admins**: `GET /exposure/buildings` asks for the role and for access to every class of data. The sums per municipality stay public. A building is listed with its use, size and age and the worst degree that reaches it; residents are not, because the estimate does not hold for a house.
+- **"Not mapped" is not zero.** Municipalities outside the flood or landslide map are grey, those covered in part have a dashed edge and say how much is covered.
+- **Definitions in files**: `web/dashboards/*.json`, loaded with `python -m soca_fm.api.dashboards sync`. What somebody has saved in the editor is left alone unless `--force` is given.
+- **The board** (`/board`) is a page of its own, not a dashboard on the wall. It draws its own map, so no tile service has to be reached or credited; `/licences` credits every source. Live things (open hazard alerts, events of the last 24 hours) are filled; standing risks are outlined and worded as risk, five municipalities a hazard at most, and give way where there is no room. Residents are rounded to two figures. A red line appears only when something is wrong: no connection, missing data, nobody logged in.
+
+**Consequences.** The board of a logged-out screen lacks 112 interventions and road events and says so; a session ends after 7 days at the latest, so a screen in a room has to be logged in again. The dashboard is marked as a draft: nobody of its audience has used it yet (plan 16 step 1).

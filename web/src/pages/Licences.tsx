@@ -1,0 +1,57 @@
+// Whose the data are and on what terms: every source the reader may see. The board, which has no room for credits,
+// leads here.
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+
+import { useSources } from '../api/queries';
+import { Answer } from '../components/states';
+import css from './page.module.css';
+
+const isWeb = (url: string | null | undefined): url is string => !!url && /^https?:\/\//i.test(url);
+
+export function Licences() {
+  const { t, i18n } = useTranslation();
+  const sources = useSources(i18n.language);
+  return (
+    <>
+      <h1>{t('licences.title')}</h1>
+      <p className={css.lead}>{t('licences.lead')}</p>
+      <Answer query={sources}>
+        {(page) => (
+          <div className={css.scroll}>
+            <table className={css.table}>
+              <thead>
+                <tr>
+                  <th>{t('licences.source')}</th>
+                  <th>{t('licences.credit')}</th>
+                  <th>{t('licences.licence')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {page.items.map((s) => (
+                  <tr key={s.name}>
+                    <td>
+                      <Link to={`/catalogue/sources/${s.name}`}>{s.title}</Link>
+                      {s.publisher && <span className={css.sub}>{s.publisher}</span>}
+                    </td>
+                    <td>{s.attribution ?? s.publisher ?? s.title}</td>
+                    <td>
+                      {s.licence ?? t('licences.none')}
+                      {isWeb(s.licence_url) && (
+                        <span className={css.sub}>
+                          <a href={s.licence_url} rel="noreferrer noopener" target="_blank">
+                            {t('licences.terms')}
+                          </a>
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Answer>
+    </>
+  );
+}

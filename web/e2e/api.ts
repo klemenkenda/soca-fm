@@ -473,6 +473,34 @@ export function dashboards(table: Record<string, Answer>): Record<string, Answer
   return table;
 }
 
+/** What the board asks besides: municipalities in a grid with people at risk in them, and a day's events. */
+export function board(table: Record<string, Answer>): Record<string, Answer> {
+  const names = ['Celje', 'Kranj', 'Ljubljana', 'Maribor', 'Novo mesto', 'Ptuj', 'Velenje', 'Krško', 'Tolmin', 'Idrija', 'Kočevje', 'Sevnica'];
+  const at = (i: number) => [13.9 + (i % 4) * 0.55, 45.65 + Math.floor(i / 4) * 0.35] as const;
+  const municipalities = names.map((name, i) => {
+    const [x, y] = at(i);
+    return { entity_id: i + 1, name, geometry: { type: 'Polygon', coordinates: [[[x, y], [x + 0.5, y], [x + 0.5, y + 0.3], [x, y + 0.3], [x, y]]] } };
+  });
+  table['GET /api/v1/map/base'] = { body: { country: SI, municipalities, rivers: [], bands: [] } };
+  table['GET /api/v1/exposure'] = {
+    body: {
+      hazard: 'flood', scenario: 'Q100', people_are: 'estimate', attribution: [CREDIT],
+      items: names.map((name, i) => ({ municipality_id: i + 1, municipality: name, n: 100, n_all: 1000, people: 9000 - i * 500, people_all: 20000 })),
+    },
+  };
+  const event = (id: number, type: string, i: number) => ({
+    event_id: id, type, source: 'sos112', ext_id: String(id), t_start: new Date().toISOString(), lon: at(i)[0] + 0.1, lat: at(i)[1] + 0.2,
+    geom_quality: 'approximate', entity_id: i + 1, severity: 1, magnitude: null, attrs: {}, first_seen: new Date().toISOString(), last_seen: new Date().toISOString(),
+  });
+  table['GET /api/v1/events'] = {
+    body: {
+      items: [event(1, 'intervention_fire', 1), event(2, 'intervention_fire', 1), event(3, 'intervention_transport', 6), event(4, 'intervention_natural', 9)],
+      next: null, attribution: [CREDIT],
+    },
+  };
+  return table;
+}
+
 /** Answers the page's requests to the API from the table; returns the requests made and those nobody expected. */
 export async function serveApi(page: Page, table: Record<string, Answer>) {
   const made: Request[] = [];

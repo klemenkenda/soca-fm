@@ -178,3 +178,36 @@ def test_exposure_counts_each_building_once_beside_the_total(town):
     assert (rows["hospital"]["subject"], rows["hospital"]["n"], rows["hospital"]["people"]) == ("entity", 1, None)
     by = queries.exposure(db, Anybody(), hazard="flood", scenario="Q100", by="municipality")
     assert [(r["municipality"], r["n"], r["n_all"], r["people"]) for r in by] == [("Dol", 1, 4, 68)]
+
+
+def test_single_buildings_are_for_who_sees_everything_and_say_the_worst(town):
+    from soca_fm.auth import Access
+    from soca_fm.infra import landslides, wildfire
+
+    for hazard, scenarios in (("landslide", landslides.SCENARIOS), ("wildfire", wildfire.SCENARIOS)):
+        assert queries.GRADES[hazard] == {s: g for s, g in scenarios.items() if s != "valid"}
+    db, tmp, mid = town
+    buildings.run(db, tmp)
+    # house 2 also in the smaller flood; houses 1 and 3 on landslide grades 5 and 4
+    db.execute(
+        "INSERT INTO hazard_zone (hazard, scenario, zone_id, source, attrs, geom) SELECT hazard, 'Q10', zone_id, source, attrs, geom "
+        "FROM hazard_zone WHERE zone_id = 'a'"
+    )
+    db.execute(
+        "INSERT INTO hazard_at (hazard, subject, ref_id, grade) VALUES ('landslide', 'building', 1, 5), ('landslide', 'building', 3, 4)"
+    )
+    with pytest.raises(PermissionError):
+        queries.buildings(db, Access.anonymous(), hazard="flood", scenario="Q100", municipality=mid)
+    admin = Access(user_id=1, role="admin", via="session", everything=True)
+
+    def ask(**kw):
+        rows, total = queries.buildings(db, admin, municipality=mid, **kw)
+        return [(r["building_id"], r["worst"]) for r in rows], total
+
+    assert ask(hazard="flood", scenario="Q100") == ([(2, "Q10")], 1)  # once, though in three zones
+    assert ask(hazard="landslide", scenario="high") == ([(1, "very_high"), (3, "high")], 2)
+    assert ask(hazard="landslide", scenario="high", limit=1) == ([(1, "very_high")], 2)
+    assert ask(hazard="landslide", scenario="very_high") == ([(1, "very_high")], 1)
+    assert ask(hazard="landslide", scenario="high", use="education") == ([(3, "high")], 1)
+    assert "people" not in queries.buildings(db, admin, municipality=mid, hazard="flood", scenario="Q100")[0][0]
+    assert queries.buildings(db, admin, hazard="flood", scenario="Q100", municipality=mid + 999) is None

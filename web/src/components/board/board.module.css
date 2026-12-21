@@ -1,0 +1,65 @@
+/* The board fills the screen and shows nothing else. --u is one unit of the map (1000 wide): icons and names are
+   measured in it, so they keep their proportion to the map on every screen, and `place` can keep them apart. */
+.board {
+  --w: min(100vw, calc(100vh * var(--ratio))); --u: calc(var(--w) / 1000);
+  --risk-flood: var(--field-water); --risk-landslide: #96622c; --risk-wildfire: #c9541a;
+  position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; overflow: hidden; background: var(--bg); color: var(--fg);
+}
+:global([data-theme='dark']) .board { --risk-landslide: #c99559; --risk-wildfire: #f08a4b; }
+.map { position: relative; width: var(--w); height: calc(var(--w) / var(--ratio)); }
+.map > svg { display: block; width: 100%; height: 100%; }
+.title {
+  position: absolute; z-index: 2; top: 2.2vh; left: 1.6vw; display: flex; align-items: center; gap: 0.5em; margin: 0;
+  font-size: clamp(18px, 1.9vw, 44px); font-weight: 680;
+}
+.title svg { width: 1.6em; height: 1.6em; color: var(--accent); }
+.licences { position: absolute; z-index: 2; right: 1.6vw; bottom: 1.8vh; font-size: clamp(12px, 0.8vw, 18px); color: var(--muted); }
+.banner {
+  position: absolute; z-index: 3; top: 0; left: 50%; transform: translateX(-50%); width: max-content; max-width: 46vw; margin: 0; padding: 0.5em 1.2em;
+  font-size: clamp(14px, 1.1vw, 28px); font-weight: 650; color: #fff; background: #b92c2c; border-radius: 0 0 10px 10px; text-align: center;
+}
+
+.land { fill: var(--map-land); }
+.area { fill: transparent; stroke: var(--map-edge); stroke-width: 0.5; stroke-opacity: 0.45; }
+.area[data-risk='flood'] { fill: color-mix(in srgb, var(--risk-flood) 20%, transparent); }
+.area[data-risk='landslide'] { fill: color-mix(in srgb, var(--risk-landslide) 20%, transparent); }
+.area[data-risk='wildfire'] { fill: color-mix(in srgb, var(--risk-wildfire) 20%, transparent); }
+.area[data-alert='warning'] { fill: color-mix(in srgb, var(--amber) 45%, transparent); stroke: var(--amber); stroke-width: 1.6; stroke-opacity: 1; }
+.area[data-alert='alarm'] { fill: color-mix(in srgb, var(--rose) 50%, transparent); stroke: var(--rose); stroke-width: 2; stroke-opacity: 1; }
+.river { fill: none; stroke: var(--field-water); stroke-width: 1; stroke-opacity: 0.4; }
+.edge { fill: none; stroke: var(--map-edge); stroke-width: 1.8; }
+
+.marks { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+.mark { position: absolute; width: 0; height: 0; }
+.icon {
+  --halo: var(--map-land); position: absolute; left: calc(-1 * var(--r)); top: calc(-1 * var(--r)); display: block;
+  width: calc(2 * var(--r)); height: calc(2 * var(--r));
+}
+.icon > span, .icon > span > svg { display: block; width: 100%; height: 100%; }
+.disc { box-sizing: border-box; padding: 17%; border-radius: 50%; }
+.disc path { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+/* live: a filled disc; a standing risk: only an outline, in the colour of its area */
+.mark[data-rank='event'] .disc { background: var(--fg); box-shadow: 0 0 0 calc(var(--u) * 1.5) var(--map-land); }
+.mark[data-rank='event'] .disc path { stroke: var(--panel-solid); }
+.mark[data-rank='risk'] .disc { background: var(--panel-solid); border: calc(var(--u) * 1.6) solid var(--tone); }
+.mark[data-rank='risk'] .disc path { stroke: var(--tone); }
+.disc[data-of='flood'] { --tone: var(--risk-flood); }
+.disc[data-of='landslide'] { --tone: var(--risk-landslide); }
+.disc[data-of='wildfire'] { --tone: var(--risk-wildfire); }
+.count {
+  position: absolute; top: -30%; right: -40%; box-sizing: border-box; min-width: 1.45em; padding: 0 0.3em; font-size: calc(var(--u) * 10);
+  line-height: 1.45; text-align: center; color: #fff; background: #b92c2c; border-radius: 1em;
+}
+
+.name {
+  --off: calc(var(--r) + var(--u) * 4); position: absolute; display: grid; width: max-content; font-size: calc(var(--u) * 11); line-height: 1.2; font-weight: 520;
+  text-shadow: 0 0 3px var(--map-land), 0 0 3px var(--map-land), 0 0 6px var(--map-land);
+}
+.name span + span { font-weight: 400; color: var(--muted); }
+.mark[data-rank='alert'] .name { font-size: calc(var(--u) * 12); font-weight: 700; }
+.mark[data-rank='alert'] .name span + span { color: var(--fg); font-weight: 560; }
+.mark[data-side='right'] .name { left: var(--off); transform: translateY(-50%); }
+.mark[data-side='left'] .name { right: var(--off); transform: translateY(-50%); text-align: right; }
+.mark[data-side='below'] .name { top: var(--off); transform: translateX(-50%); text-align: center; }
+.mark[data-side='above'] .name { bottom: var(--off); transform: translateX(-50%); text-align: center; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

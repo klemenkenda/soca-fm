@@ -4,6 +4,17 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 16, the exposure dashboard and the situation board (code)
+
+- Dashboard `exposure`: what lies in flood, landslide and wildfire areas, by municipality, and for admins the single buildings (D-090).
+- New pages `/board` (a map of Slovenia over the whole screen for a situation room) and `/licences`.
+- New: `GET /exposure/buildings` (admins), `refreshed_at` in `GET /exposure`, `python -m soca_fm.api.dashboards sync`. No migration. To deploy: DEPLOYMENT.md §3.13.
+
+## 2026-12-21: Plan 12, the dependency model is reviewed; substations that were missing (code)
+
+- `docs/DEPENDENCY-MODEL.md` reviewed by the owner, all proposals agreed; the grid comes from GURS, not OpenStreetMap (D-089).
+- `infra utilities` left out the substations that four distribution companies register without a name (Murska Sobota, Ptuj, Celje, Velenje, Kranj, ...): 114 substations instead of 76. To deploy: DEPLOYMENT.md §3.14, `infra utilities --layers power --again`, then the hazard grades and `infra exposure`.
+
 ## 2026-12-21: Radiation: the live readings reach the store (code only; not deployed)
 
 - Seen by the owner: radiation in the store ended the day before. The provider had the readings and `radioaktivnost_live` fetched them every 30 minutes, but into `_polls/live/latest.parquet`, a rolling two-day file the loader does not read. The store got radiation only from the daily job's year tables.

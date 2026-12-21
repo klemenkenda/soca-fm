@@ -4,15 +4,16 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from starlette.responses import Response
 
 from soca_fm.store.queries import exposure as queries
 
 from .. import cache, models
-from ..deps import Caller, Database, credits
-from ..errors import Problem
-from ..models.common import ERRORS
+from ..access import Access
+from ..deps import Caller, Database, credits, require_role
+from ..errors import Problem, not_found
+from ..models.common import ERRORS, NOT_FOUND
 
 router = APIRouter(tags=["map"], responses=ERRORS)
 
@@ -57,6 +58,61 @@ def exposure(
             "scenario": scenario,
             "municipality_id": municipality,
             "people_are": "estimate",
+            "refreshed_at": queries.refreshed_at(db.conn, hazard),
+            "items": rows,
+            "attribution": credits(request, db, sources),
+        }, sources
+
+    return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
+
+
+def _admin(access: Annotated[Access, Depends(require_role("admin"))]) -> Access:
+    """An admin; a token of an admin only with the scope that lets it see more than public data."""
+    if not access.everything:
+        raise Problem(403, "This needs a token with the scope read:restricted.")
+    return access
+
+
+@router.get(
+    "/exposure/buildings",
+    response_model=models.ExposedBuildings,
+    summary="The single buildings of a municipality in a hazard",
+    responses=NOT_FOUND,
+)
+def exposed_buildings(
+    request: Request,
+    db: Database,
+    access: Annotated[Access, Depends(_admin)],
+    municipality: Annotated[int, Query(description="Entity id of the municipality.")],
+    hazard: Annotated[Literal["flood", "landslide", "wildfire"], Query(description="The hazard.")] = "flood",
+    scenario: Annotated[
+        Literal["Q10", "Q100", "Q500", "medium", "high", "very_high", "low"] | None,
+        Query(description="As for `/exposure`, without `valid`."),
+    ] = None,
+    use: Annotated[str | None, Query(max_length=40, description="Only this main use.", examples=["education"])] = None,
+    limit: Annotated[int, Query(ge=1, le=20000, description="At most this many, the worst and largest first.")] = 1000,
+) -> Response:
+    """For admins only: no public view shows a single building. A building is in a hazard by its point, not its
+    outline, and being in it does not say that it would be damaged. Its residents are not given: the estimate holds
+    for a municipality, not for a house."""
+    names = queries.single_scenarios(hazard)
+    asked = scenario or queries.SCENARIOS[hazard][0]
+    if asked not in names:
+        raise Problem(422, f"For single buildings {hazard} has the scenarios {', '.join(names)}.")
+
+    def build() -> tuple[Any, list[int]]:
+        found = queries.buildings(
+            db.conn, access, hazard=hazard, scenario=asked, municipality=municipality, use=use, limit=limit
+        )
+        if found is None:
+            raise not_found("municipality")
+        rows, total = found
+        sources = queries.source_ids(db.conn, access, hazard)
+        return {
+            "hazard": hazard,
+            "scenario": asked,
+            "municipality_id": municipality,
+            "total": total,
             "items": rows,
             "attribution": credits(request, db, sources),
         }, sources

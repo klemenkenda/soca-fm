@@ -4,6 +4,10 @@
 
 **Suggested model:** Sonnet for writing dashboard definitions, indicator SQL and Grafana boards. Opus for defining the derived indicators (part B) so that each has an unambiguous formula. The interviews in step 1 are the owner's; Fable or Opus can prepare the interview guide and turn notes into requirements.
 
+## State
+
+Begun on 2026-12-21, not deployed. Built: dashboard 9 `exposure` without the saved scenarios (they need plan 14), marked as a draft, and a situation board at `/board`, which was not in this plan (D-090). Dashboards are files in `web/dashboards/`. Open: the conversations of step 1, the indicators of part B, the other dashboards.
+
 ## Goal
 
 Each audience opens one page and sees what it needs, in its own words, without learning the system. Every dashboard is a stored definition (plan 15 part D) over indicators with written formulas.
