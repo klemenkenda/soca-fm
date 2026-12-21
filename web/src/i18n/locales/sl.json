@@ -649,8 +649,8 @@
     },
     "flow": {
       "title": "Tok podatkov",
-      "lead": "Vsak zapis, ki je tukaj, od vira do tega, kdo ga sme videti. Zapis je ena vrednost niza ali en dogodek; širina traku je število zapisov, ki jih nosi.",
-      "note": "Narisani so samo zapisi, ki so že tukaj. Kar prenosi še načrtujejo, se šteje v delih (postaja in leto, mesec mreže), ki se po velikosti preveč razlikujejo, da bi jih pretvorili v zapise. Urna in dnevna povprečja nastanejo iz vrednosti v bazi in niso narisana kot lastni zapisi.",
+      "lead": "Vsak zapis, od vira do tega, kdo ga sme videti. Zapis je ena vrednost niza ali en dogodek; širina traku je število zapisov, ki jih nosi, barva pa področje vira.",
+      "note": "Črtkani trak je ocena tega, kar prenosi še načrtujejo: njihovi deli (postaja in leto, mesec mreže), uteženi z vrsticami datotek istega produkta, ki so že tukaj. Lahko je zelo netočna. Deleži prvih dveh stolpcev so od vseh zapisov, tukaj in čakajočih; ostali od zapisov, ki so tukaj. Urna in dnevna povprečja nastanejo iz vrednosti v bazi in niso narisana kot lastni zapisi.",
       "column": {
         "0": "Področje vira",
         "1": "Prenos vira",
@@ -680,7 +680,8 @@
       "step": {
         "complete": "Vir v celoti prenesen",
         "downloading": "Vir se še prenaša",
-        "live": "Samo sprotno zbiranje"
+        "live": "Samo sprotno zbiranje",
+        "waiting": "Še za prenos (ocena)"
       },
       "store": {
         "db": "Baza",
@@ -711,7 +712,9 @@
         "parts": "Prenosi opravljeni",
         "ofParts": "{{done}} od {{planned}} delov",
         "hourly": "Urna povprečja",
-        "daily": "in {{rows}} dnevnih"
+        "daily": "in {{rows}} dnevnih",
+        "waiting": "Še za prenos",
+        "guess": "ocena iz načrtovanih delov"
       },
       "stages": "Stopnje v številkah",
       "stage": "Stopnja",
@@ -720,7 +723,8 @@
       "share": "Delež",
       "bySource": "Po virih",
       "parts": "Deli tukaj / načrtovani",
-      "series": "Nizi"
+      "series": "Nizi",
+      "noGuess": "Ocene ni bilo mogoče narediti za: {{list}}."
     }
   },
   "field": {

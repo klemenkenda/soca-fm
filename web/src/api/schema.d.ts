@@ -1296,7 +1296,8 @@ export interface paths {
          * Where the records are, from the sources to the pages
          * @description The data flow counted in records (a value of a series, or an event): by the field of the source,
          *     collected or still to download, kept in the database, the lake or the table of events, what kind of
-         *     record it is, and who may see it. `waiting` is an estimate from the parts the downloads still plan.
+         *     record it is, and who may see it. `step:waiting` is a guess of the records the downloads still plan:
+         *     their parts, weighed by the rows of the files of the same product that are here.
          *     Sources the caller has no grant on are left out.
          */
         get: operations["data_flow_api_v1_ops_flow_get"];
@@ -3387,9 +3388,24 @@ export interface components {
             sources: number;
             /** Sources With Records */
             sources_with_records: number;
+            /**
+             * Waiting
+             * @description Records the downloads still plan: a guess, see `step:waiting`.
+             */
+            waiting: number;
+            /**
+             * Waiting Unknown
+             * @description Downloads for which no guess could be made.
+             */
+            waiting_unknown: string[];
         };
         /** FlowLink */
         FlowLink: {
+            /**
+             * Domain
+             * @description The field of the source the records come from: a band keeps it all the way.
+             */
+            domain: string;
             /** Records */
             records: number;
             /** Source */
@@ -3401,7 +3417,7 @@ export interface components {
         FlowNode: {
             /**
              * Column
-             * @description 0 the field of the source, 1 how far its download is, 2 the store, 3 the kind, 4 who may see it.
+             * @description 0 the field of the source, 1 how far its download is (`step:waiting`: not here yet), 2 the store, 3 the kind, 4 who may see it.
              */
             column: number;
             /**
@@ -3445,6 +3461,11 @@ export interface components {
              * @description `complete`, `downloading`, or `live`: collected live only, nothing to download.
              */
             step: string;
+            /**
+             * Waiting
+             * @description Records its downloads still plan, a guess; 0: none, or no guess could be made.
+             */
+            waiting: number;
         };
         /**
          * ForecastAccuracy

@@ -3808,6 +3808,19 @@
           "sources_with_records": {
             "title": "Sources With Records",
             "type": "integer"
+          },
+          "waiting": {
+            "description": "Records the downloads still plan: a guess, see `step:waiting`.",
+            "title": "Waiting",
+            "type": "integer"
+          },
+          "waiting_unknown": {
+            "description": "Downloads for which no guess could be made.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Waiting Unknown",
+            "type": "array"
           }
         },
         "required": [
@@ -3815,6 +3828,8 @@
           "sources_with_records",
           "series",
           "collected",
+          "waiting",
+          "waiting_unknown",
           "parts_done",
           "parts_planned",
           "downloading",
@@ -3828,6 +3843,11 @@
       "FlowLink": {
         "additionalProperties": false,
         "properties": {
+          "domain": {
+            "description": "The field of the source the records come from: a band keeps it all the way.",
+            "title": "Domain",
+            "type": "string"
+          },
           "records": {
             "title": "Records",
             "type": "integer"
@@ -3844,6 +3864,7 @@
         "required": [
           "source",
           "target",
+          "domain",
           "records"
         ],
         "title": "FlowLink",
@@ -3853,7 +3874,7 @@
         "additionalProperties": false,
         "properties": {
           "column": {
-            "description": "0 the field of the source, 1 how far its download is, 2 the store, 3 the kind, 4 who may see it.",
+            "description": "0 the field of the source, 1 how far its download is (`step:waiting`: not here yet), 2 the store, 3 the kind, 4 who may see it.",
             "title": "Column",
             "type": "integer"
           },
@@ -3934,6 +3955,11 @@
             "description": "`complete`, `downloading`, or `live`: collected live only, nothing to download.",
             "title": "Step",
             "type": "string"
+          },
+          "waiting": {
+            "description": "Records its downloads still plan, a guess; 0: none, or no guess could be made.",
+            "title": "Waiting",
+            "type": "integer"
           }
         },
         "required": [
@@ -3943,7 +3969,8 @@
           "db",
           "lake",
           "events",
-          "step"
+          "step",
+          "waiting"
         ],
         "title": "FlowSource",
         "type": "object"
@@ -18294,7 +18321,7 @@
     },
     "/api/v1/ops/flow": {
       "get": {
-        "description": "The data flow counted in records (a value of a series, or an event): by the field of the source,\ncollected or still to download, kept in the database, the lake or the table of events, what kind of\nrecord it is, and who may see it. `waiting` is an estimate from the parts the downloads still plan.\nSources the caller has no grant on are left out.",
+        "description": "The data flow counted in records (a value of a series, or an event): by the field of the source,\ncollected or still to download, kept in the database, the lake or the table of events, what kind of\nrecord it is, and who may see it. `step:waiting` is a guess of the records the downloads still plan:\ntheir parts, weighed by the rows of the files of the same product that are here.\nSources the caller has no grant on are left out.",
         "operationId": "data_flow_api_v1_ops_flow_get",
         "responses": {
           "200": {
