@@ -9,6 +9,7 @@
     python -m soca_fm.forecast due                         what the service would ask for now (nothing is queued)
     python -m soca_fm.forecast run --group power --dry     ... nothing is stored; the forecast is summarised
     python -m soca_fm.forecast score [--group G] [--days N]   score the stored forecasts of the last N issue days
+    python -m soca_fm.forecast measured [--group G]        mean and spread of the measured values, for scores kept without them
     python -m soca_fm.forecast backtest --group power --start 2026-11-01 --end 2026-12-01 [--every 24h] [--out DIR] [--forecasts]
 
 ``run`` is idempotent: a group is stored once for a model and an issue time. ``backtest`` reads the
@@ -108,6 +109,14 @@ def cmd_score(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_measured(args: argparse.Namespace) -> int:
+    t = targets.load()
+    with db.connect() as conn:
+        for g in _groups(t, args.group, True):
+            print(json.dumps({"group": g.name, "rows": score.measured(g, conn)}), flush=True)
+    return 0
+
+
 def cmd_worker(args: argparse.Namespace) -> int:
     worker.run(passes=1 if args.once else None)
     return 0
@@ -168,6 +177,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--group")
     p.add_argument("--days", type=int, default=10, help="issue days to score again, counted back from today")
     p.set_defaults(f=cmd_score)
+    p = sub.add_parser("measured", help="fill the mean and spread of the measured values into scores without them")
+    p.add_argument("--group")
+    p.set_defaults(f=cmd_measured)
     p = sub.add_parser("worker", help="the service of the queue forecast")
     p.add_argument("--once", action="store_true", help="one pass, then exit")
     p.set_defaults(f=cmd_worker)

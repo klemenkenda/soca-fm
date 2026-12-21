@@ -67,8 +67,8 @@ def forecasts(twin, monkeypatch):  # noqa: F811
         for origin, name, day, bucket, n, mae, ref, cover in rows:
             conn.execute(
                 "INSERT INTO forecast_score (model_id, series_id, issue_date, lead_bucket, origin, target_group, n, n_all, "
-                "mae, mae_ref, coverage_80) VALUES (%s, %s, %s, %s, %s, 'air', %s, %s, %s, %s, %s)",
-                [ids[name], PM10, day, bucket, origin, n, n, mae, ref, cover],
+                "mae, mae_ref, coverage_80, rmse, y_mean, y_var) VALUES (%s, %s, %s, %s, %s, 'air', %s, %s, %s, %s, %s, %s, %s, %s)",
+                [ids[name], PM10, day, bucket, origin, n, n, mae, ref, cover, 1.5 * mae, 20.0 if n < 30 else 28.0, 64.0],
             )
     return ids
 
@@ -89,6 +89,8 @@ def test_a_series_shows_the_newest_run_of_one_model_and_its_evaluation(app, fore
     assert (first["lead"], first["n"]) == ("1-6 h", 40)
     assert first["mae"] == pytest.approx(3.5) and first["mae_reference"] == pytest.approx(4.0)  # weighted by n
     assert first["skill"] == pytest.approx(0.125) and first["coverage_80"] == pytest.approx(0.65)
+    # squared errors 9 and 36 over 10 and 30 values, against a spread of 64 around the two days' own means
+    assert first["rmse"] == pytest.approx((29.25) ** 0.5) and first["r2"] == pytest.approx(1 - 29.25 / (64 + 12))
     assert second["lead"] == "7-24 h" and second["skill"] == pytest.approx(-1.0)  # worse than the reference
     assert live["origin"] == "live" and live["leads"][0]["skill"] == pytest.approx(
         0.5
@@ -119,6 +121,11 @@ def test_the_groups_are_listed_with_their_state_and_what_they_say(app, forecasts
     said = ok(anybody.get(V1 + "/forecasts/air/series"), models.ForecastSeriesList)
     (row,) = said["items"]
     assert row["series_id"] == PM10 and row["highest"] == 21.0 and row["in_6h"] is None  # it reaches three hours
+    good = row["accuracy"]
+    assert (good["n"], good["first"], good["last"]) == (60, "2026-11-01", "2026-11-02")  # the first 24 hours, back-tests only
+    mse, mean = (10 * 9 + 30 * 36 + 20 * 81) / 60, (10 * 20 + 30 * 28 + 20 * 20) / 60
+    assert good["rmse"] == pytest.approx(mse**0.5) and good["r2"] == pytest.approx(1 - mse / (64 + 16))
+    assert good["share"] == pytest.approx((10 * 2 + 30 * 4 + 20 * 6) / 60 / mean)
     assert anybody.get(V1 + "/forecasts/nothing/series").status_code == 404
     assert anybody.get(V1 + "/forecasts/nothing/curves").status_code == 404
 
@@ -134,3 +141,25 @@ def test_the_groups_are_listed_with_their_state_and_what_they_say(app, forecasts
     assert ok(anybody.get(V1 + "/forecasts"))["items"] == []
     assert anybody.get(V1 + "/forecasts/air/series").status_code == 404
     assert anybody.get(V1 + "/forecasts/air/curves").status_code == 404
+
+
+def test_a_model_has_a_page_with_its_accuracy_beside_the_others(app, forecasts, twin):  # noqa: F811
+    anybody = TestClient(app)
+    body = ok(anybody.get(V1 + "/forecasts/models/persistence"), models.ForecastModel)
+    assert (body["version"], body["kind"], body["reference"]) == ("1", "baseline", "seasonal_naive")
+    (air,) = body["groups"]
+    assert air["shown"] is True and air["context_s"] == 48 * 3600 and air["weather"] == []
+    assert [(m["model"], m["lead_bucket"]) for m in air["models"]] == [
+        ("persistence", 1), ("persistence", 7), ("seasonal_naive", 1)]  # fmt: skip
+    assert air["models"][0]["skill"] == pytest.approx(0.125) and air["models"][0]["n"] == 40
+    assert {q["model"] for q in air["quantities"]} == {"persistence"}
+    first = air["quantities"][0]
+    assert first["quantity"] == "pm10" and first["mae"] == pytest.approx(3.5) and first["n_series"] == 1
+    assert [r["issue_time"][:16] for r in air["runs"]] == ["2026-12-16T06:20", "2026-12-16T00:20"]
+    other = ok(anybody.get(V1 + "/forecasts/models/seasonal_naive"), models.ForecastModel)
+    assert other["groups"][0]["shown"] is False
+    assert anybody.get(V1 + "/forecasts/models/nothing").status_code == 404
+    with twin.connect() as conn:
+        conn.execute("UPDATE series SET access_class = 'internal' WHERE series_id = %s", [PM10])
+    app.state.cache.clear()
+    assert anybody.get(V1 + "/forecasts/models/persistence").status_code == 404

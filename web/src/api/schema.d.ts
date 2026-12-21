@@ -1011,6 +1011,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/forecasts/models/{model}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A model: where and how it is run, and how good it was
+         * @description For every group the model forecasts: what it is given and how often, its accuracy in the back-tests
+         *     beside the other models of the group and by quantity, and its newest runs.
+         */
+        get: operations["forecast_model_api_v1_forecasts_models__model__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/forecasts/warnings": {
         parameters: {
             query?: never;
@@ -1065,7 +1086,7 @@ export interface paths {
         /**
          * What the newest forecast says for every series of a group
          * @description Per series the newest measurement and the median of the forecast: in 6 hours, in 24 hours, and the
-         *     highest value it reaches. The whole curve is at `/series/{series_id}/forecast`.
+         *     highest value it reaches, with the accuracy of the model on history. The whole curve is at `/series/{series_id}/forecast`.
          */
         get: operations["forecast_series_api_v1_forecasts__group__series_get"];
         put?: never;
@@ -3051,6 +3072,52 @@ export interface components {
              */
             password: string;
         };
+        /**
+         * ForecastAccuracy
+         * @description How good the model was on history (back-tests), over the first 24 hours of its forecasts.
+         */
+        ForecastAccuracy: {
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /**
+             * Mae
+             * @description Mean absolute error, in the unit of the series.
+             */
+            mae?: number | null;
+            /**
+             * N
+             * @description Forecast values compared with what was measured.
+             */
+            n: number;
+            /**
+             * R2
+             * @description 1 - squared error / spread of the measured values: 1 is perfect.
+             */
+            r2?: number | null;
+            /**
+             * Rmse
+             * @description Root mean square error, in the unit of the series.
+             */
+            rmse?: number | null;
+            /**
+             * Share
+             * @description mae over the mean of the measured values; null where zero is a convention (levels, temperature).
+             */
+            share?: number | null;
+            /**
+             * Skill
+             * @description 1 - mae / mae of the reference model.
+             */
+            skill?: number | null;
+        };
         /** ForecastCurve */
         ForecastCurve: {
             /** P10 */
@@ -3206,10 +3273,33 @@ export interface components {
              */
             n: number;
             /**
+             * R2
+             * @description 1 - squared error / spread of the measured values: 1 is perfect.
+             */
+            r2?: number | null;
+            /**
+             * Rmse
+             * @description Root mean square error, in the unit of the series.
+             */
+            rmse?: number | null;
+            /**
              * Skill
              * @description 1 - mae / mae_reference: above 0 is better than the reference.
              */
             skill: number | null;
+        };
+        /** ForecastModel */
+        ForecastModel: {
+            /** Groups */
+            groups: components["schemas"]["ModelGroup"][];
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Reference */
+            reference: string;
+            /** Version */
+            version: string;
         };
         /** ForecastRun */
         ForecastRun: {
@@ -3236,6 +3326,8 @@ export interface components {
         };
         /** ForecastSeriesItem */
         ForecastSeriesItem: {
+            /** @description Null: the model was not tried on this series. */
+            accuracy?: components["schemas"]["ForecastAccuracy"] | null;
             /**
              * Highest
              * @description The highest value of the median curve.
@@ -3985,6 +4077,167 @@ export interface components {
              * @example session
              */
             via: string;
+        };
+        /** ModelGroup */
+        ModelGroup: {
+            /**
+             * Band Widened
+             * @description Whether its band is widened so that it holds what it says.
+             */
+            band_widened: boolean;
+            /**
+             * Context S
+             * @description How much of the past the model is given.
+             */
+            context_s: number;
+            /** Every S */
+            every_s: number;
+            /** Horizon S */
+            horizon_s: number;
+            /** Id */
+            id: string;
+            /**
+             * Models
+             * @description All models of the group in the back-tests, to compare.
+             */
+            models: components["schemas"]["ModelLead"][];
+            /** N Series */
+            n_series: number;
+            /**
+             * Quantities
+             * @description This model by quantity.
+             */
+            quantities: components["schemas"]["ModelQuantityLead"][];
+            /** Runs */
+            runs: components["schemas"]["ModelRun"][];
+            /**
+             * Season S
+             * @description The main cycle of the group.
+             */
+            season_s: number;
+            /**
+             * Shown
+             * @description Whether this model's forecast is the one shown for the group.
+             */
+            shown: boolean;
+            /** State */
+            state: string;
+            /** Step S */
+            step_s: number;
+            /** Title */
+            title: string;
+            /**
+             * Weather
+             * @description Fields of the weather forecast the model reads.
+             */
+            weather: string[];
+        };
+        /** ModelLead */
+        ModelLead: {
+            /** Coverage 80 */
+            coverage_80?: number | null;
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /**
+             * Lead Bucket
+             * @description First hour of the range of lead times.
+             */
+            lead_bucket: number;
+            /** Model */
+            model: string;
+            /** N */
+            n: number;
+            /** N Series */
+            n_series: number;
+            /**
+             * R2
+             * @description The median over the series.
+             */
+            r2?: number | null;
+            /** Skill */
+            skill?: number | null;
+        };
+        /** ModelQuantityLead */
+        ModelQuantityLead: {
+            /** Coverage 80 */
+            coverage_80?: number | null;
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /**
+             * Lead Bucket
+             * @description First hour of the range of lead times.
+             */
+            lead_bucket: number;
+            /**
+             * Mae
+             * @description The median over the series, in `unit`.
+             */
+            mae?: number | null;
+            /** Model */
+            model: string;
+            /** N */
+            n: number;
+            /** N Series */
+            n_series: number;
+            /** Quantity */
+            quantity?: string | null;
+            /**
+             * R2
+             * @description The median over the series.
+             */
+            r2?: number | null;
+            /** Rmse */
+            rmse?: number | null;
+            /**
+             * Share
+             * @description mae over the mean of the measured values.
+             */
+            share?: number | null;
+            /** Skill */
+            skill?: number | null;
+            /** Unit */
+            unit?: string | null;
+        };
+        /** ModelRun */
+        ModelRun: {
+            /** Device */
+            device?: string | null;
+            /**
+             * Issue Time
+             * Format: date-time
+             */
+            issue_time: string;
+            /**
+             * Made At
+             * Format: date-time
+             */
+            made_at: string;
+            /**
+             * Seconds
+             * @description How long the model computed.
+             */
+            seconds?: number | null;
+            /**
+             * Values
+             * @description Values stored, all quantiles.
+             */
+            values?: number | null;
         };
         /** Neighbourhood */
         Neighbourhood: {
@@ -8811,6 +9064,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ForecastGroups"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    forecast_model_api_v1_forecasts_models__model__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastModel"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description An argument cannot be used. */

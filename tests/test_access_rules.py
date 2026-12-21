@@ -150,6 +150,7 @@ PATH_VALUES = {
     "slug": ["hidden-dashboard", "public-dashboard"],
     "token": ["a" * 43],
     "group": ["rivers", "air"],  # of forecasts
+    "model": ["chronos2"],
     "id": ["air_temperature", "pm10", "temperature_climate"],  # a field of the map
     "user_id": [1],
     "token_id": [1],

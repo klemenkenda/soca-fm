@@ -1,6 +1,7 @@
 // About the forecast of a series (its curve is in the series' chart): which model and run, and how
 // that model has done on this series, on history (a back-test) and on the forecasts it issued.
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 
 import { useForecast, type Series } from '../api/queries';
 import { formatDay, formatInstant, formatNumber, formatUnit } from '../format';
@@ -52,12 +53,9 @@ export function SeriesForecast({ series }: { series: Series }) {
               <tr>
                 <th>{t('forecast.lead')}</th>
                 <th className={page.num}>{t('forecast.error', { unit })}</th>
-                {data.model !== data.reference && (
-                  <>
-                    <th className={page.num}>{t('forecast.referenceError', { reference })}</th>
-                    <th className={page.num}>{t('forecast.skill')}</th>
-                  </>
-                )}
+                <th className={page.num}>{t('forecast.rmse', { unit })}</th>
+                <th className={page.num}>{t('forecast.r2')}</th>
+                {data.model !== data.reference && <th className={page.num}>{t('forecast.skill')}</th>}
                 <th className={page.num}>{t('forecast.coverage')}</th>
                 <th className={page.num}>{t('forecast.n')}</th>
               </tr>
@@ -67,14 +65,9 @@ export function SeriesForecast({ series }: { series: Series }) {
                 <tr key={lead.lead_bucket}>
                   <td>{t(`forecast.leads.${lead.lead_bucket}`, { defaultValue: lead.lead })}</td>
                   <td className={page.num}>{lead.mae == null ? '–' : formatNumber(lead.mae, lang, 3)}</td>
-                  {data.model !== data.reference && (
-                    <>
-                      <td className={page.num}>
-                        {lead.mae_reference == null ? '–' : formatNumber(lead.mae_reference, lang, 3)}
-                      </td>
-                      <td className={page.num}>{percent(lead.skill, true)}</td>
-                    </>
-                  )}
+                  <td className={page.num}>{lead.rmse == null ? '–' : formatNumber(lead.rmse, lang, 3)}</td>
+                  <td className={page.num}>{lead.r2 == null ? '–' : formatNumber(lead.r2, lang, 2)}</td>
+                  {data.model !== data.reference && <td className={page.num}>{percent(lead.skill, true)}</td>}
                   <td className={page.num}>{percent(lead.coverage_80)}</td>
                   <td className={page.num}>{formatNumber(lead.n, lang)}</td>
                 </tr>
@@ -84,6 +77,11 @@ export function SeriesForecast({ series }: { series: Series }) {
         </div>
       ))}
       {data.evaluation.length > 0 && <p className={css.summary}>{t('forecast.reading')}</p>}
+      {data.model && (
+        <p className={css.summary}>
+          <Link to={`/forecasts/models/${encodeURIComponent(data.model)}`}>{t('forecast.aboutModel', { model })}</Link>
+        </p>
+      )}
     </section>
   );
 }

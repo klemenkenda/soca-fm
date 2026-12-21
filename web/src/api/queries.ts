@@ -569,6 +569,17 @@ export function useMapFields() {
   });
 }
 
+export type ForecastModel = Schemas['ForecastModel'];
+export type ForecastSeriesItem = Schemas['ForecastSeriesItem'];
+
+export function useForecastModel(model: string) {
+  return useQuery({
+    queryKey: ['forecast-model', model],
+    queryFn: () => unwrap(api.GET('/api/v1/forecasts/models/{model}', { params: { path: { model } } })),
+    staleTime: 300_000,
+  });
+}
+
 export type MapTraffic = Schemas['MapTraffic'];
 
 /** Traffic now: counted speeds against the usual ones, and reported jams. Empty for who may not see them. */
