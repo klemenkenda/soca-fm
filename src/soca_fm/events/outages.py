@@ -12,6 +12,8 @@ everything the source has: an outage that a later download no longer shows is de
 
 from __future__ import annotations
 
+import csv
+from functools import lru_cache
 from pathlib import Path
 
 import pandas as pd
@@ -21,6 +23,13 @@ from .store import Parsed, band
 SOURCE = "entsoe"
 MW = (10.0, 50.0, 150.0, 400.0)  # severity 0 below 10 MW, ... 4 from 400 MW (generation units only)
 HOUR = pd.Timedelta(hours=1)
+
+
+@lru_cache(maxsize=1)
+def codes() -> dict[str, dict[str, str]]:
+    """``eic.csv``: what is behind the codes of Slovenia (see ``soca_fm.infra.eic``)."""
+    with (Path(__file__).parent / "eic.csv").open(encoding="utf-8", newline="") as f:
+        return {r["eic"]: r for r in csv.DictReader(f)}
 
 
 def parse(paths: list[Path]) -> Parsed:
@@ -59,6 +68,7 @@ def parse(paths: list[Path]) -> Parsed:
             "magnitude": runs["top"].where(unit).to_numpy(),
             "attrs": [
                 {"asset": a, "eic": e, "series": k, "time_precision": "hour"}
+                | ({"name": codes()[e]["name"]} if e in codes() else {})
                 for a, e, k in zip(asset, eic, runs["key"], strict=True)
             ],
         }
@@ -75,4 +85,4 @@ UPDATE event e SET attrs = e.attrs || jsonb_build_object('name', r.meta->>'unit_
    AND e.attrs->>'name' IS DISTINCT FROM r.meta->>'unit_name'
 """
 
-__all__ = ["NAMES", "SOURCE", "parse"]
+__all__ = ["NAMES", "SOURCE", "codes", "parse"]

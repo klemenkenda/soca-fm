@@ -1346,3 +1346,15 @@ In a summer with storms Chronos-2 beats both naive forecasts at every lead time,
 - **ELES's flow series** (19 of 27) get the power line as their entity instead of the country. The registry does this itself, since it writes the field at every run.
 
 **Consequences.** 125 reservoirs (31.1 km2) and 68 dams, 36 of them at a known reservoir. The register states no height, volume or owner, and does not hold the concrete dams of the river power plants as dams; those are in the store as power plants. What would be flooded if a dam broke is not known from open data.
+
+## D-086: Wildfire as the worst forest within 100 m; outages belong to their plant or line (2026-12-21)
+
+**Context.** Part E asks for a wildfire layer. The Forest Service classes every forest section in four degrees of fire risk; the catalogue's record names no download, but its public web feature service has the layer. Step 15 left ENTSO-E's outages without a plant or line: the list of EIC codes had not been found.
+
+**Decision.**
+
+- **Connector `zgs`** takes the layer from the service. No licence is named; the viewer's manual says that the data are public through these services and that the source must be named. So the source is `public`, with that reason on record.
+- **The degree belongs to the forest.** For a building or a critical entity the worst forest within 100 m counts. The 100 m are ours, not the Forest Service's. The scale is turned round in `hazard_at`: 4 is the worst, as with landslides. Scenarios: `very_high`, `high`, `medium`, `low` (any forest that near).
+- **EIC codes**: `events/eic.csv`, kept by hand from ENTSO-E's public lists, names 53 codes of Slovenia and what they are here. Šoštanj, TE-TOL, Brestanica and Avče were in no register: they are entities now, in their municipality but without a position, so no hazard counts them.
+
+**Consequences.** 61,913 buildings have forest of high or very high fire risk within 100 m, 25,938 of them very high. The degree is part of ten-year plans: it says how a forest is, not how dry it is today. Outages of foreign lines stay without an entity. Beričevo-Kleče, Podlog-Žerjavinec and Heviz-Cirkovce have a name only: the cadastre holds no line of that name.

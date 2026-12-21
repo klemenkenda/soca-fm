@@ -4,11 +4,20 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
-## 2026-12-21: Plan 12, reservoirs and dams; flow series on their power lines (code only; nothing is deployed)
+## 2026-12-21: Plan 12, wildfire and outages on their plants (code only; nothing is deployed)
+
+- Connector `zgs`, `infra wildfire`, `GET /api/v1/exposure?hazard=wildfire`; `infra eic` and `events/eic.csv` (D-086). To deploy: DEPLOYMENT.md §3.14.
+
+## 2026-12-21 05:43-05:55: Plan 12, daily event counts, reservoirs and dams deployed on sentinel
+
+- Pulled 950efe1 (PR #122): the job `event_counts` started by itself and wrote 1,920 series, 13.5 million values. All 333,355 accidents are in the country's count; November and December 2025 have no value.
+- Pulled b2cfe53 (PR #123): 125 reservoirs, 68 dams; landslides and exposure worked out again; `jobs restart api`.
+
+## 2026-12-21: Plan 12, reservoirs and dams; flow series on their power lines (code)
 
 - `python -m soca_fm.infra reservoirs`; the registry links `eles:line_flow:*` to the line (D-085). To deploy: DEPLOYMENT.md §3.14.
 
-## 2026-12-21: Plan 12, events counted per day and municipality (code only; nothing is deployed)
+## 2026-12-21: Plan 12, events counted per day and municipality (code)
 
 - `python -m soca_fm.events counts` and the job `event_counts` (D-084). To deploy: DEPLOYMENT.md §3.14.
 

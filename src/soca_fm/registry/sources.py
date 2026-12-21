@@ -48,6 +48,7 @@ ACCESS: dict[str, tuple[str, str]] = {
     "sunseed": ("internal", "smart meters of households; no licence text with the data"),
     "atena": ("internal", "crawls of 2014 and 2020 with licences that were never settled"),
     "zzzs_rizddz": ("restricted", "public register by law, but the licence of its publication is not stated"),
+    "zgs": ("public", "no licence named; the manual allows use when the source is named"),
     "sos112": ("restricted", "licence not stated; 112 detail needs a login (O-4)"),
     "arso_potresi": ("restricted", "licence of the event feed not stated"),
     "borzen": ("restricted", "licence not stated by the publisher"),

@@ -17,9 +17,13 @@ Conn = psycopg.Connection[Any]
 Row = dict[str, Any]
 # the connectors behind the numbers: zones, buildings, residents
 _BEHIND = ("drsv_hidro", "gurs_kn", "census_grid")
-SOURCES = {"flood": _BEHIND, "landslide": _BEHIND}
+SOURCES = {"flood": _BEHIND, "landslide": _BEHIND, "wildfire": ("zgs", *_BEHIND[1:])}
 # hazard -> its scenarios; the first is the one answered when none is asked for
-SCENARIOS = {"flood": ("Q100", "Q10", "Q500", "valid"), "landslide": ("high", "very_high", "medium", "valid")}
+SCENARIOS = {
+    "flood": ("Q100", "Q10", "Q500", "valid"),
+    "landslide": ("high", "very_high", "medium", "valid"),
+    "wildfire": ("high", "very_high", "medium", "low"),
+}
 
 _SUMS = """
 sum(x.n)::bigint AS n, sum(x.n_all)::bigint AS n_all,
