@@ -6,6 +6,7 @@
     python -m soca_fm.infra downstream NAME                      the gauges below a gauge, in order
     python -m soca_fm.infra roads [--again]                      the GURS road network -> road_edge, bridges, tunnels
     python -m soca_fm.infra route LON LAT LON LAT                the shortest way on the public roads, in km
+    python -m soca_fm.infra health [--again]                     RIZDDZ -> hospitals, health centres, pharmacies, care homes
     python -m soca_fm.infra check                                the numbers of plan 12's checks
 
 The raw files come from their connectors first (``python -m soca_fm.ingest gurs_rpe``,
@@ -22,7 +23,7 @@ from soca_fm.config import get_settings
 from soca_fm.registry import entities
 from soca_fm.store import db
 
-from . import rivers, roads, units
+from . import health, rivers, roads, units
 
 log = logging.getLogger("soca_fm.infra")
 
@@ -44,6 +45,8 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("route", help="the shortest way on the public roads between two points")
     for name in ("lon1", "lat1", "lon2", "lat2"):
         p.add_argument(name, type=float)
+    p = sub.add_parser("health", help="hospitals, health centres, pharmacies and care homes of RIZDDZ")
+    p.add_argument("--again", action="store_true", help="import the files even if the database holds them already")
     sub.add_parser("check", help="the numbers of the acceptance checks")
     a = ap.parse_args(argv)
     if not logging.getLogger().handlers:
@@ -81,6 +84,21 @@ def main(argv: list[str] | None = None) -> int:
         elif a.cmd == "route":
             km = roads.route_km(conn, (a.lon1, a.lat1), (a.lon2, a.lat2))
             print("no way between the two points" if km is None else f"{km:.1f} km")
+        elif a.cmd == "health":
+            entities.sync_types(conn)
+            done = health.run(conn, get_settings().data_dir, a.again)
+            log.info("[health] %s", done)
+            print(json.dumps(done, ensure_ascii=False))
         else:
-            print(json.dumps({**units.check(conn), "rivers": rivers.check(conn), "roads": roads.check(conn)}))
+            print(
+                json.dumps(
+                    {
+                        **units.check(conn),
+                        "rivers": rivers.check(conn),
+                        "roads": roads.check(conn),
+                        "health": health.check(conn),
+                    },
+                    ensure_ascii=False,
+                )
+            )
     return 0

@@ -1,0 +1,65 @@
+"""GURS's download application JGP (https://ipi.eprostor.gov.si/jgp/): the whole country's files
+of a register, as GURS prepares them about weekly.
+
+The application's own interface is used as the application uses it: ``<product>/result`` names
+the prepared file and its date, ``<product>/file`` gives a short-lived address of it. Used by the
+connectors ``gurs_kgi`` (cadastre of public infrastructure) and ``gurs_rn`` (register of addresses).
+A file is kept under the date in its name, ``<layer>_<yyyymmdd>.zip``; a file of that date on disk
+is not fetched again, so nothing on disk is overwritten.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from typing import Any
+
+from .common import save_raw, source_dir
+
+BASE = "https://ipi.eprostor.gov.si/jgp-service-api/display-views/groups/"
+FILTER = {"filterParam": "DRZAVA", "filterValue": "1"}  # the whole country
+_DATE = re.compile(r"_(\d{8})\.zip$")
+log = logging.getLogger(__name__)
+
+
+def api(group: int) -> str:
+    """The address of one group's composite products."""
+    return f"{BASE}{group}/composite-products/"
+
+
+def file_name(layer: str, published: str) -> str:
+    return f"{layer}_{published}.zip"
+
+
+def prepared(sess: Any, source: str, url: str, layer: str) -> tuple[str, int | None]:
+    """(the date in the name of the file GURS has prepared, its size in bytes). ``url`` is the
+    product's address, ``.../composite-products/<id>/``."""
+    r = sess.get(url + "result", params=FILTER, timeout=120)
+    r.raise_for_status()
+    js = r.json()
+    name = str((js.get("file") or {}).get("name") or "")
+    m = _DATE.search(name)
+    if js.get("statusText") != "OK" or not m:
+        raise RuntimeError(f"[{source}] {layer}: no prepared file ({js.get('statusText')!r}, {name!r})")
+    size = js.get("fileSize")
+    return m.group(1), int(size) if size else None
+
+
+def fetch(sess: Any, source: str, url: str, layer: str) -> str | None:
+    """Download the prepared file of one product unless it is on disk. Returns the file name
+    written, None when it was there already."""
+    published, size = prepared(sess, source, url, layer)
+    name = file_name(layer, published)
+    if (source_dir(source) / "files" / name).exists():
+        log.info("[%s] %s: %s is on disk already", source, layer, name)
+        return None
+    r = sess.get(url + "file", params=FILTER, timeout=120)
+    r.raise_for_status()
+    with sess.get(r.json()["url"], stream=True, timeout=900) as f:
+        f.raise_for_status()
+        data = b"".join(f.iter_content(1 << 20))  # about 100 MB: it fits in memory
+    if size is not None and size != len(data):
+        raise RuntimeError(f"[{source}] {layer}: {len(data)} bytes read, {size} announced")
+    save_raw(data, source, name)
+    log.info("[%s] %s: %s, %.1f MB", source, layer, name, len(data) / 1e6)
+    return name

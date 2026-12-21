@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 12, hospitals and other health providers (code only; nothing is deployed)
+
+The two registers were downloaded to a laptop and imported into a local database for the trial.
+
+- `ingest/zzzs_rizddz.py`: RIZDDZ, the register of providers of health care, as ZZZS publishes it nightly. `ingest/gurs_rn.py`: GURS's register of addresses (CC BY 4.0). `ingest/jgp.py`: the JGP download, now shared with `gurs_kgi`.
+- `infra/health.py`, `python -m soca_fm.infra health`: 31 hospitals (27 public, as NIJZ counts), 60 health centres, 385 pharmacies, 252 care homes; 724 of 728 placed at their house number (D-064).
+- To deploy: DEPLOYMENT.md §3.14, "Health and care".
+
 ## 2026-12-21: Web application: the time axis of a chart shows the day (code only; not deployed)
 
 - A chart in the narrow panel of the map has room for one tick. The label format was chosen from the distance between the first and the last tick, which is then zero, so three days of values stood over a single label "00:00" and read as one night. The format now follows the range that is drawn (`format.axisLabel`, with a test).
