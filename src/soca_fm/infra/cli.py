@@ -7,6 +7,8 @@
     python -m soca_fm.infra roads [--again]                      the GURS road network -> road_edge, bridges, tunnels
     python -m soca_fm.infra route LON LAT LON LAT                the shortest way on the public roads, in km
     python -m soca_fm.infra health [--again]                     RIZDDZ -> hospitals, health centres, pharmacies, care homes
+    python -m soca_fm.infra floods [--layers L,..] [--again]     DRSV flood hazard map -> hazard_zone
+    python -m soca_fm.infra exposed MUNICIPALITY [--scenario Q100]  critical entities in the flood zones
     python -m soca_fm.infra check                                the numbers of plan 12's checks
 
 The raw files come from their connectors first (``python -m soca_fm.ingest gurs_rpe``,
@@ -23,7 +25,7 @@ from soca_fm.config import get_settings
 from soca_fm.registry import entities
 from soca_fm.store import db
 
-from . import health, rivers, roads, units
+from . import hazards, health, rivers, roads, units
 
 log = logging.getLogger("soca_fm.infra")
 
@@ -47,6 +49,12 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument(name, type=float)
     p = sub.add_parser("health", help="hospitals, health centres, pharmacies and care homes of RIZDDZ")
     p.add_argument("--again", action="store_true", help="import the files even if the database holds them already")
+    p = sub.add_parser("floods", help="the zones of DRSV's flood hazard map")
+    p.add_argument("--layers", help=f"comma-separated, of {', '.join(hazards.LAYERS)} (default all on disk)")
+    p.add_argument("--again", action="store_true", help="import the files even if the table holds them already")
+    p = sub.add_parser("exposed", help="the entities of critical types in a municipality's flood zones")
+    p.add_argument("municipality")
+    p.add_argument("--scenario", default="Q100", choices=["Q10", "Q100", "Q500"])
     sub.add_parser("check", help="the numbers of the acceptance checks")
     a = ap.parse_args(argv)
     if not logging.getLogger().handlers:
@@ -89,6 +97,20 @@ def main(argv: list[str] | None = None) -> int:
             done = health.run(conn, get_settings().data_dir, a.again)
             log.info("[health] %s", done)
             print(json.dumps(done, ensure_ascii=False))
+        elif a.cmd == "floods":
+            layers = [x.strip() for x in a.layers.split(",")] if a.layers else None
+            unknown = [x for x in layers or [] if x not in hazards.LAYERS]
+            if unknown:
+                raise SystemExit(f"unknown layer {unknown[0]!r} (known: {', '.join(hazards.LAYERS)})")
+            for done in hazards.run(conn, get_settings().data_dir, layers, a.again):
+                log.info("[floods] %s", done)
+                print(json.dumps(done))
+        elif a.cmd == "exposed":
+            mid = hazards.municipality_id(conn, a.municipality)
+            if mid is None:
+                raise SystemExit(f"no municipality {a.municipality!r} with an outline")
+            for _id, etype, name in hazards.exposed(conn, mid, a.scenario):
+                print(f"{etype:15} {name}")
         else:
             print(
                 json.dumps(
@@ -97,6 +119,7 @@ def main(argv: list[str] | None = None) -> int:
                         "rivers": rivers.check(conn),
                         "roads": roads.check(conn),
                         "health": health.check(conn),
+                        "floods": hazards.check(conn),
                     },
                     ensure_ascii=False,
                 )
