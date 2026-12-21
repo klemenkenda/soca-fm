@@ -6,7 +6,7 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-21: Plan 12, landslides and catchments (code only; nothing is deployed)
 
-- `infra landslides`, `infra catchments`, layers `landslide` and `catchments_1` to `_4` of `drsv_hidro`, migration 0020 (`hazard_at`); `GET /api/v1/exposure?hazard=landslide` (D-082). To deploy: DEPLOYMENT.md §3.14.
+- `infra landslides`, `infra catchments`, layers `landslide` and `catchments_1` to `_4` of `drsv_hidro`, migration 0020 (`hazard_at`); `GET /api/v1/exposure?hazard=landslide` (D-083). To deploy: DEPLOYMENT.md §3.14.
 
 ## 2026-12-21 05:03-05:07: Plan 12, buildings and exposure deployed on sentinel
 

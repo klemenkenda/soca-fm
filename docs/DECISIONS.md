@@ -1253,7 +1253,7 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 
 **Consequences.** Most 112 interventions have no place, so their long periods show only those that do. Nothing runs in the background for these layers.
 
-## D-082: Landslides as a grade at each building, not as zones; the hydrographic areas as catchments (2026-12-21)
+## D-083: Landslides as a grade at each building, not as zones; the hydrographic areas as catchments (2026-12-21)
 
 **Context.** Plan 12, part E asks for a landslide layer and B2 for catchments. DRSV publishes both under its general terms (CC BY 4.0): the warning map of Geološki zavod Slovenije at 1:25,000, as a raster of 5 m with six grades, and the hydrographic areas in four levels.
 
