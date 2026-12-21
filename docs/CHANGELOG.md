@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 13, forecast runs through the job queue (code only; not a service)
+
+- New: `src/soca_fm/forecast/worker.py`, `python -m soca_fm.forecast worker` and `due`. The service asks the queue `forecast` for every enabled group whose issue time has come and for the day's scoring, and does the jobs one by one, each in one transaction (D-057, the owner's choice of the queue).
+- **It is not in `jobs/services.py`**: nothing starts on sentinel with a pull. Adding the service is what begins to store forecasts; that waits for the owner's word on what is kept of a run.
+- Lead buckets for horizons beyond a week (8 to 30 days, 31 days and more), for the daily groups on the archives. They exist in back-test files only; `forecast_score` admits the first five, as before.
+
 ## 2026-12-21: Plan 12, health providers on sentinel (01:12 to 01:15)
 
 With the owner's go, in the live checkout:
