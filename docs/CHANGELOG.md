@@ -4,6 +4,10 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 12 part D, dependencies between infrastructures (code)
+
+- `infra dependencies` and `infra cascade`: what could be affected when a substation, line, road or bridge is out of service (D-091). Migration 0021. To deploy: DEPLOYMENT.md §3.14.
+
 ## 2026-12-21: Plan 16, the exposure dashboard and the situation board (code)
 
 - Dashboard `exposure`: what lies in flood, landslide and wildfire areas, by municipality, and for admins the single buildings (D-090).

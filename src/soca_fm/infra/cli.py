@@ -18,6 +18,8 @@
     python -m soca_fm.infra wildfire                   fire risk of the forest near buildings and critical entities
     python -m soca_fm.infra eic                        plants and lines behind ENTSO-E's EIC codes
     python -m soca_fm.infra exposure                   count again what lies in the hazard zones
+    python -m soca_fm.infra dependencies               assumed supply areas, places with a single road in
+    python -m soca_fm.infra cascade ID [ID ...] [--hours 24]  what could be affected when these are out of service
     python -m soca_fm.infra check                                the numbers of plan 12's checks
 
 The raw files come from their connectors first (``python -m soca_fm.ingest gurs_rpe``,
@@ -29,6 +31,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+from datetime import UTC, datetime, timedelta
 
 from soca_fm.config import get_settings
 from soca_fm.registry import entities
@@ -39,6 +42,7 @@ from . import (
     catchments,
     eic,
     exposure,
+    graph,
     hazards,
     health,
     landslides,
@@ -46,7 +50,9 @@ from . import (
     population,
     reservoirs,
     rivers,
+    road_access,
     roads,
+    supply,
     units,
     utilities,
     wildfire,
@@ -93,6 +99,10 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("utilities", help="power, gas, wastewater and airports of the GURS cadastre")
     p.add_argument("--layers", help=f"comma-separated, of {', '.join(utilities.LAYERS)} (default all on disk)")
     p.add_argument("--again", action="store_true", help="import the files even if the database holds them already")
+    sub.add_parser("dependencies", help="assumed supply areas, and places with a single road in (DEPENDENCY-MODEL.md)")
+    p = sub.add_parser("cascade", help="what could be affected when these entities are out of service")
+    p.add_argument("failed", type=int, nargs="+", help="entity ids")
+    p.add_argument("--hours", type=float, default=24)
     sub.add_parser("check", help="the numbers of the acceptance checks")
     a = ap.parse_args(argv)
     if not logging.getLogger().handlers:
@@ -177,6 +187,28 @@ def main(argv: list[str] | None = None) -> int:
             done = exposure.refresh(conn)
             log.info("[exposure] %s", done)
             print(json.dumps(done))
+        elif a.cmd == "dependencies":
+            entities.sync_types(conn)
+            for name, done in (
+                ("supply", supply.run(conn, get_settings().data_dir)),
+                ("road_access", road_access.run(conn)),
+            ):
+                log.info("[%s] %s", name, done)
+                print(json.dumps(done, ensure_ascii=False))
+        elif a.cmd == "cascade":
+            try:
+                answer = graph.both(conn, a.failed, datetime.now(UTC), timedelta(hours=a.hours))
+            except ValueError as e:
+                raise SystemExit(str(e)) from None
+            names = dict(conn.execute("SELECT entity_id, type || ' ' || name FROM entity WHERE entity_id = ANY(%s)",
+                                      [[r.entity_id for part in ("known", "with_assumed") for r in answer[part]["rows"]]]).fetchall())  # fmt: skip
+            for lump in answer["not_followed"]:
+                print(f"not followed: {lump}, many lines without a name in one")
+            for part in ("known", "with_assumed"):
+                found = answer[part]
+                print(f"{part}: {json.dumps(found['people'])}")
+                for r in found["rows"]:
+                    print(f"  {r.effect:15} {r.resource:6} {r.confidence:8} backup {r.backup:12} {names[r.entity_id]}")
         elif a.cmd == "utilities":
             entities.sync_types(conn)
             layers = [x.strip() for x in a.layers.split(",")] if a.layers else None
