@@ -1374,6 +1374,8 @@ In a summer with storms Chronos-2 beats both naive forecasts at every lead time,
 
 **Consequences.** A new service of the scheduler appears under "Other" until it gets a place in `api/status.py`; a test fails to remind us. In wall mode `status` is the board and `overview` the old overview.
 
+**Moved (the owner, later the same day).** The board is the first page of Operations (`/ops`), for operators. The first page for everybody is Slovenia now (`/`; `/now` leads there). The machines are at `/ops/machines`. In wall mode `status` needs an operator.
+
 **Who sees which page (the owner, later the same day).** Somebody who is not logged in sees Slovenia now (also at `/`), the map, forecasts, alerts and public dashboards; every value in them comes from a source of class `public`, whose licence allows it. The board, the catalogue and the pages of the sources need a login, and so do `GET /status` and `GET /catalogue`. `GET /sources` stays open, for the attribution the licences ask for is read from it, and so do the series, which the map and the charts need. Because a login is looked up in the database, the board cannot be opened while the database is down; `/ready` then still answers.
 
 ## D-088: Weather forecasts as inputs of a forecast, as issued; the oracle; Chronos-2 with weather runs for air (2026-12-21)

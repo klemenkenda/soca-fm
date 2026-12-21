@@ -47,7 +47,7 @@ test('the first page can be used within 2 seconds', async ({ page }, info) => {
       for (const task of list.getEntries()) window.busyUntil = task.startTime + task.duration;
     }).observe({ type: 'longtask', buffered: true });
   });
-  await page.goto('/now'); // the heavier of the first two pages
+  await page.goto('/');
   const seen = await page.waitForFunction(() => {
     const stations = document.querySelectorAll('svg[role="img"] g circle').length;
     return stations >= 200 && performance.now();

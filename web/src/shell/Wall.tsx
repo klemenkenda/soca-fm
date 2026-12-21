@@ -12,11 +12,11 @@ import { formatAge } from '../format';
 import css from './Wall.module.css';
 
 /** The pages a wall shows in turn, by name; `cycle=` in the address chooses others, `cycle=none` none. */
-const PATHS: Record<string, string> = { status: '/', overview: '/now', map: '/map', alerts: '/alerts' };
+const PATHS: Record<string, string> = { status: '/ops', overview: '/', map: '/map', alerts: '/alerts' };
 /** `d:rivers` in `cycle=` is the dashboard `rivers`. */
 const pathOf = (name: string): string | undefined =>
   PATHS[name] ?? (/^d:[a-z0-9-]+$/.test(name) ? `/dashboards/${name.slice(2)}` : undefined);
-const DEFAULT_CYCLE = ['status', 'overview', 'alerts', 'map'];
+const DEFAULT_CYCLE = ['overview', 'alerts', 'map', 'status'];
 /** Newest data older than this: the line says the data are stale. */
 const STALE_S = 30 * 60;
 
@@ -77,11 +77,11 @@ export function useWatch(): string | null {
 export function Wall({ children }: { children: ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const insider = hasRole(useMe().data, 'viewer');
+  const operator = hasRole(useMe().data, 'operator');
   const params = new URLSearchParams(location.search);
   const cycle = (params.get('cycle') ?? DEFAULT_CYCLE.join(',')).split(',').filter(
-    // a screen where nobody is logged in has no board of the system
-    (name) => pathOf(name) !== undefined && (name !== 'status' || insider),
+    // the board of the system is for operators
+    (name) => pathOf(name) !== undefined && (name !== 'status' || operator),
   );
   const every = Math.max(15, Number(params.get('every')) || 60);
 

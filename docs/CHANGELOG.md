@@ -4,6 +4,10 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 15, the overview moved under Operations (code)
+
+- `/` is Slovenia now for everybody; `/now` leads there. The board of parts is the first tab of Operations (`/ops`), for operators; the machines moved to `/ops/machines`. To deploy: pull, build `web/`. PR #143 was deployed at 15:36.
+
 ## 2026-12-21: Plan 12, official warnings of ARSO (code)
 
 - Connector `meteoalarm` (job of the same name, every 10 minutes) and the kind `warnings` of events: wind, rain, snow, thunderstorms, avalanches, floods, the coast, heat, cold, fire (D-094). `GET /events` takes `ends_after`. No migration. To deploy: pull, `jobs restart loader`, `jobs restart api`; the scheduler starts the new job itself.

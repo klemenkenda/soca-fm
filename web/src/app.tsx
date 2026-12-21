@@ -19,7 +19,7 @@ export function routes(pages: Page[]): RouteObject[] {
       children: [
         ...pages.map((page) => {
           const element = page.least ? (
-            <Guard least={page.least} visitor={page.visitor}>
+            <Guard least={page.least}>
               {page.element}
             </Guard>
           ) : (

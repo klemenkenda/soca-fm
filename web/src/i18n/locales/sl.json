@@ -14,7 +14,6 @@
     "expand": "Razširi meni",
     "alerts": "Opozorila",
     "dashboards": "Nadzorne plošče",
-    "status": "Pregled",
     "forecasts": "Napovedi",
     "board": "Situacijska tabla",
     "live": "Stanje podrobno"
@@ -360,7 +359,8 @@
       "superseded": "nadomeščeno z novejšo datoteko"
     },
     "tabs": {
-      "overview": "Strežniki",
+      "status": "Pregled",
+      "machines": "Strežniki",
       "live": "Sprotni viri",
       "processes": "Procesi",
       "jobs": "Opravila in dnevniki",

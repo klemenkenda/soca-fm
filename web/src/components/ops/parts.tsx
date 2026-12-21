@@ -9,7 +9,8 @@ import css from './ops.module.css';
 export type Level = 'ok' | 'warning' | 'critical';
 
 const TABS = [
-  { to: '/ops', key: 'ops.tabs.overview', end: true },
+  { to: '/ops', key: 'ops.tabs.status', end: true },
+  { to: '/ops/machines', key: 'ops.tabs.machines' },
   { to: '/ops/live', key: 'ops.tabs.live' },
   { to: '/ops/processes', key: 'ops.tabs.processes' },
   { to: '/ops/jobs', key: 'ops.tabs.jobs' },
