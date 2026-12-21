@@ -500,13 +500,19 @@ Outlines and official codes of municipalities, administrative units and settleme
 - To deploy: pull, `python -m soca_fm.ingest zgs --layers fire_risk` (90 MB), `python -m soca_fm.infra wildfire` (2 minutes), `python -m soca_fm.infra eic`, `python -m soca_fm.events backfill --kind outages --again` (names), `python -m soca_fm.events link --source entsoe`, `python -m soca_fm.infra exposure`, `python -m soca_fm.jobs restart api`.
 - After an import of buildings or critical entities: `infra landslides`, `infra wildfire`, then `infra exposure`. A new unit or line in Slovenia: a row in `src/soca_fm/events/eic.csv`.
 
+**Dependencies** (D-091; **not deployed yet**): assumed supply areas of the substations, places with a single road in, and the cascade over them (docs/DEPENDENCY-MODEL.md). Everything is of class `internal`. Comes with the substations of D-089.
+
+- To deploy: pull, `alembic upgrade head` (0021), `python -m soca_fm.infra utilities --layers power --again` (114 substations), `python -m soca_fm.infra dependencies` (3 minutes), then `infra landslides`, `infra wildfire`, `infra exposure` (new critical entities), `python -m soca_fm.jobs restart api`.
+- After an import of roads, utilities, buildings or health: `infra dependencies` again. It rebuilds the links; the areas and roads keep their entities.
+- To ask: `python -m soca_fm.infra cascade ID [ID ...] --hours 24` prints both answers, without and with the assumed links.
+
 **Vector tiles** (D-071; deployed on sentinel on 2026-12-21, 02:36): `GET /api/v1/tiles/{layer}/{z}/{x}/{y}.mvt` with the layers `roads`, `rivers`, `entities`, `floods` and `events`.
 
 - To deploy: pull, `python -m soca_fm.jobs restart api`. No migration.
 - `python -m soca_fm.infra check` measures the tiles of zoom 7 (acceptance check 7); it takes a few seconds.
 ### 3.15 Forecasts (plan 13)
 
-The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a file in `src/soca_fm/models/`. The job `forecast` runs it since 2026-12-21 (the owner's go): power, rivers, air and sea every six hours, at 02:20, 08:20, 14:20 and 20:20 UTC (D-091: soon after ECMWF's runs are in the store), persistence, seasonal naive and Chronos-2 (D-082). Migration 0013 (`forecast_score`) is applied on sentinel since 2026-12-21, with the road network's 0014; the table stays empty until a run or `forecast score` is started.
+The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a file in `src/soca_fm/models/`. The job `forecast` runs it since 2026-12-21 (the owner's go): power, rivers, air and sea every six hours, at 02:20, 08:20, 14:20 and 20:20 UTC (D-092: soon after ECMWF's runs are in the store), persistence, seasonal naive and Chronos-2 (D-082). Migration 0013 (`forecast_score`) is applied on sentinel since 2026-12-21, with the road network's 0014; the table stays empty until a run or `forecast score` is started.
 
 | To | Run |
 |---|---|

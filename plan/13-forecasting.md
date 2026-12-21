@@ -2,7 +2,7 @@
 
 **Phase 3.** Depends on 04–07; forecast alerts need 11.
 
-**State, 2026-12-21, issue times:** the live groups are issued at 02:20, 08:20, 14:20 and 20:20 UTC, soon after ECMWF's runs arrive, and the ECMWF job asks every half hour, to today's runs (D-091).
+**State, 2026-12-21, issue times:** the live groups are issued at 02:20, 08:20, 14:20 and 20:20 UTC, soon after ECMWF's runs arrive, and the ECMWF job asks every half hour, to today's runs (D-092).
 
 **State, 2026-12-21, later:** weather forecasts are inputs of a forecast (step 4, `forecast/weather.py`, D-088): ECMWF as issued at the nearest grid point, the `oracle` label and the test of a deliberate leak; Chronos-2 with weather (`chronos2_nwp`) runs and is shown for air. Four of the six acceptance checks are met.
 

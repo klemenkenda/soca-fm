@@ -40,7 +40,7 @@ def test_the_connectors_declare_what_ran_before_plan_09():
     before = json.loads((Path(__file__).parent / "fixtures" / "scheduler_before_plan09.json").read_text(encoding="utf-8"))
     now = {s.name: dataclasses.asdict(s) for s in SERVICES if s.name not in ("registry", "loader", "loader_reconcile", "lake", "api", "peer_status", "rules", "notify", "forecast", "event_counts")}   # new with plans 05, 06, 07, 08, 11, 13 and 15
     expected = {s["name"]: s for s in before["services"]}
-    # changed on purpose since (D-091): the forecasts read the newest ECMWF run, so it is asked for every
+    # changed on purpose since (D-092): the forecasts read the newest ECMWF run, so it is asked for every
     # half hour, to today, with the 12 UTC run of the last days
     ecmwf = expected["ecmwf_opendata"]
     ecmwf.update(args=ecmwf["args"].replace("--hours 0 ", "--hours 0 --recent-hours 12 "), every=30.0, late=360.0)
