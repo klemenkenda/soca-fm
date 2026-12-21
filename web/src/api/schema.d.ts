@@ -482,6 +482,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The dashboards the caller may see
+         * @description Without their documents: names for a menu.
+         */
+        get: operations["dashboards_api_v1_dashboards_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboards/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One dashboard with its document
+         * @description Where its widgets stand, what each shows and the filters they start with. The values are
+         *     fetched by whoever draws it, with that person's rights.
+         */
+        get: operations["dashboard_api_v1_dashboards__slug__get"];
+        /**
+         * Save a dashboard, new or changed
+         * @description For analysts and above, logged in. `version` is the version that was edited, 0 for a new one:
+         *     when it is not the newest any more, nothing is saved. A dashboard for everybody (`public`) is made
+         *     and changed by an admin. The last 20 versions are kept.
+         */
+        put: operations["save_api_v1_dashboards__slug__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboards/{slug}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The last versions of a dashboard
+         * @description For analysts and above: the last 20, the newest first, each with its document. Saving an old
+         *     document again brings it back as a new version.
+         */
+        get: operations["versions_api_v1_dashboards__slug__versions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/data/query": {
         parameters: {
             query?: never;
@@ -1280,6 +1348,35 @@ export interface components {
             /** Unit */
             unit?: string | null;
         };
+        /**
+         * AlertListWidget
+         * @description The open alerts on hazards.
+         */
+        AlertListWidget: {
+            /**
+             * Min Level
+             * @default warning
+             * @enum {string}
+             */
+            min_level: "info" | "warning" | "alarm";
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * Top
+             * @default 10
+             */
+            top: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "alert_list";
+        };
         /** AlertPage */
         AlertPage: {
             /**
@@ -1332,6 +1429,35 @@ export interface components {
              * @description Pass as `before` for the older rows.
              */
             next?: string | null;
+        };
+        /**
+         * BarWidget
+         * @description Events of the last days counted by type or by day.
+         */
+        BarWidget: {
+            /**
+             * By
+             * @default type
+             * @enum {string}
+             */
+            by: "type" | "day";
+            /**
+             * Days
+             * @default 7
+             */
+            days: number;
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "bar";
         };
         /** Body_give_second_factor_api_v1_auth_second_factor_post */
         Body_give_second_factor_api_v1_auth_second_factor_post: {
@@ -1435,6 +1561,151 @@ export interface components {
              * @example ARSO live measurements
              */
             title: string;
+        };
+        /** Dashboard */
+        Dashboard: {
+            /**
+             * Access Class
+             * @enum {string}
+             */
+            access_class: "public" | "restricted" | "internal";
+            /**
+             * May Edit
+             * @description Whether the caller may save a new version.
+             */
+            may_edit: boolean;
+            /**
+             * Slug
+             * @example rivers
+             */
+            slug: string;
+            spec: components["schemas"]["DashboardSpec"];
+            /**
+             * Title
+             * @description In the language asked for, else in the other.
+             */
+            title: string;
+            /** Title En */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
+        /** DashboardChange */
+        DashboardChange: {
+            /**
+             * Access Class
+             * @description Who sees that it exists. `public` is an admin's to give.
+             * @default internal
+             * @enum {string}
+             */
+            access_class: "public" | "restricted" | "internal";
+            spec: components["schemas"]["DashboardSpec"];
+            /** Title En */
+            title_en: string;
+            /** Title Sl */
+            title_sl: string;
+            /**
+             * Version
+             * @description The version that was edited; 0 for a new dashboard.
+             */
+            version: number;
+        };
+        /**
+         * DashboardFilters
+         * @description What a filter starts with; the choice of a reader is in the address.
+         */
+        DashboardFilters: {
+            /**
+             * Period
+             * @default 7d
+             * @enum {string}
+             */
+            period: "1d" | "7d" | "30d" | "1y";
+            /**
+             * Quantity
+             * @description With one, the dashboard has a choice of quantity, for the widgets that say `$quantity`.
+             */
+            quantity?: string | null;
+        };
+        /** DashboardItem */
+        DashboardItem: {
+            /**
+             * Access Class
+             * @enum {string}
+             */
+            access_class: "public" | "restricted" | "internal";
+            /**
+             * May Edit
+             * @description Whether the caller may save a new version.
+             */
+            may_edit: boolean;
+            /**
+             * Slug
+             * @example rivers
+             */
+            slug: string;
+            /**
+             * Title
+             * @description In the language asked for, else in the other.
+             */
+            title: string;
+            /** Title En */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
+        /** DashboardList */
+        DashboardList: {
+            /** Items */
+            items: components["schemas"]["DashboardItem"][];
+            /** May Create */
+            may_create: boolean;
+        };
+        /** DashboardSpec */
+        DashboardSpec: {
+            filters: components["schemas"]["DashboardFilters"];
+            /** Layout */
+            layout: components["schemas"]["Place"][];
+            /** Widgets */
+            widgets: {
+                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["TextWidget"];
+            };
+        };
+        /** DashboardVersion */
+        DashboardVersion: {
+            /**
+             * Saved At
+             * Format: date-time
+             */
+            saved_at: string;
+            /** Saved By */
+            saved_by?: string | null;
+            spec: components["schemas"]["DashboardSpec"];
+            /** Title En */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /** Version */
+            version: number;
+        };
+        /** DashboardVersions */
+        DashboardVersions: {
+            /** Items */
+            items: components["schemas"]["DashboardVersion"][];
         };
         /**
          * DataQuery
@@ -2070,6 +2341,26 @@ export interface components {
              */
             status: string;
         };
+        /**
+         * HeatCalendarWidget
+         * @description The daily means of a series over the last year, a cell a day.
+         */
+        HeatCalendarWidget: {
+            /** Series */
+            series: number;
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "heat_calendar";
+        };
         /** IngestFile */
         IngestFile: {
             /** Bytes */
@@ -2399,6 +2690,29 @@ export interface components {
              * @description Places without one, road stretches left out.
              */
             unplaced: components["schemas"]["MapSite"][];
+        };
+        /**
+         * MapWidget
+         * @description The newest value of a quantity at every place.
+         */
+        MapWidget: {
+            /**
+             * Quantity
+             * @description A quantity code, or `$quantity`: the dashboard's filter.
+             */
+            quantity: string;
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "map";
         };
         /**
          * Me
@@ -2741,6 +3055,22 @@ export interface components {
             started?: number | null;
         };
         /**
+         * Place
+         * @description Where a widget stands, on a grid of 12 columns.
+         */
+        Place: {
+            /** H */
+            h: number;
+            /** Id */
+            id: string;
+            /** W */
+            w: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /**
          * Problem
          * @description A failure, as RFC 9457 problem JSON (`application/problem+json`).
          */
@@ -2849,6 +3179,37 @@ export interface components {
              * Format: date-time
              */
             start: string;
+        };
+        /**
+         * RankingWidget
+         * @description The places with the highest (or lowest) newest value of a quantity.
+         */
+        RankingWidget: {
+            /**
+             * Order
+             * @default highest
+             * @enum {string}
+             */
+            order: "highest" | "lowest";
+            /** Quantity */
+            quantity: string;
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * Top
+             * @default 10
+             */
+            top: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "ranking";
         };
         /** Ready */
         Ready: {
@@ -3400,6 +3761,110 @@ export interface components {
             next?: string | null;
             /** @description All there is, also what the caller may not see: the items are the caller's part of it. */
             total?: components["schemas"]["Totals"] | null;
+        };
+        /**
+         * StatWidget
+         * @description One number: the newest value of a series, or a count of open alerts.
+         */
+        StatWidget: {
+            /** Count */
+            count?: ("open_alarms" | "open_warnings") | null;
+            /** Series */
+            series?: number | null;
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "stat";
+        };
+        /**
+         * TableWidget
+         * @description The newest events.
+         */
+        TableWidget: {
+            /**
+             * Source
+             * @default events
+             * @constant
+             */
+            source: "events";
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * Top
+             * @default 10
+             */
+            top: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "table";
+        };
+        /**
+         * TextWidget
+         * @description Words: paragraphs, headings, lists, bold and links in Markdown; never HTML.
+         */
+        TextWidget: {
+            /**
+             * Md En
+             * @default
+             */
+            md_en: string;
+            /**
+             * Md Sl
+             * @default
+             */
+            md_sl: string;
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "text";
+        };
+        /**
+         * TimeseriesWidget
+         * @description A series over the dashboard's period, with its thresholds.
+         */
+        TimeseriesWidget: {
+            /**
+             * Period
+             * @description Its own period; without one that of the dashboard.
+             */
+            period?: ("1d" | "7d" | "30d" | "1y") | null;
+            /** Series */
+            series: number;
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "timeseries";
         };
         /** Token */
         Token: {
@@ -5066,6 +5531,250 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Catalogue"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    dashboards_api_v1_dashboards_get: {
+        parameters: {
+            query?: {
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardList"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    dashboard_api_v1_dashboards__slug__get: {
+        parameters: {
+            query?: {
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path: {
+                /** @description The dashboard's name in addresses. */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dashboard"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    save_api_v1_dashboards__slug__put: {
+        parameters: {
+            query?: {
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path: {
+                /** @description The dashboard's name in addresses. */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DashboardChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dashboard"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The name is taken, or somebody saved in the meantime. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    versions_api_v1_dashboards__slug__versions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The dashboard's name in addresses. */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardVersions"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description An argument cannot be used. */

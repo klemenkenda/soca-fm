@@ -101,6 +101,7 @@ def backfill(conn: Conn, sources: list[str] | None = None, chunk: int = CHUNK) -
             ).rowcount
             if road_sources:
                 out["road"] += conn.execute(_BACK_ROAD, {"lo": lo, "hi": hi, "road_sources": road_sources}).rowcount
+        conn.commit()  # the reads above opened a transaction: without this the pieces are savepoints in it
         lo = hi
     return out
 

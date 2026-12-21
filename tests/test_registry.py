@@ -449,7 +449,8 @@ def test_every_quantity_code_of_the_semantic_table_has_a_row():
     assert set(quantities.codes()) <= set(listed)
     assert len(listed) == len(quantities.read())  # no code twice
     for r in listed.values():
-        assert r["name_en"] and r["unit"] in normalise.UNITS, r
+        # both languages of the application (plan 15): a quantity is never named in English only
+        assert r["name_en"] and r["name_sl"] and r["unit"] in normalise.UNITS, r
 
 
 def test_every_semantic_row_with_a_quantity_has_a_code():

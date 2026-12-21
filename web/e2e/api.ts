@@ -111,6 +111,8 @@ export const OPERATOR = {
   may_download: true,
 };
 
+export const ANALYST = { ...OPERATOR, login: 'jan.analitik', role: 'analyst', scopes: ['read'] };
+
 type Answer = { status?: number; body: unknown; type?: string };
 
 export function answers(me: object = ANONYMOUS): Record<string, Answer> {
@@ -242,6 +244,28 @@ export function answers(me: object = ANONYMOUS): Record<string, Answer> {
   };
 }
 
+/** Dashboards that are remembered as the API remembers them: what was saved comes back on the next load. */
+export function dashboards(table: Record<string, Answer>): Record<string, Answer> {
+  const list: object[] = [];
+  table['GET /api/v1/dashboards'] = { body: { items: list, may_create: true } };
+  table['PUT /api/v1/dashboards/reke'] = {
+    body: (sent: Record<string, unknown>) => {
+      const saved = {
+        ...sent,
+        slug: 'reke',
+        title: sent.title_en,
+        version: Number(sent.version) + 1,
+        updated_at: new Date().toISOString(),
+        may_edit: true,
+      };
+      list.splice(0, 1, saved);
+      table['GET /api/v1/dashboards/reke'] = { body: saved };
+      return saved;
+    },
+  };
+  return table;
+}
+
 /** Answers the page's requests to the API from the table; returns the requests made and those nobody expected. */
 export async function serveApi(page: Page, table: Record<string, Answer>) {
   const made: Request[] = [];
@@ -257,7 +281,7 @@ export async function serveApi(page: Page, table: Record<string, Answer>) {
       unexpected.push(key);
       return route.fulfill({ status: 404, json: { title: 'Not found', status: 404 } });
     }
-    return route.fulfill({ status: answer.status ?? 200, json: answer.body });
+    return route.fulfill({ status: answer.status ?? 200, json: typeof answer.body === 'function' ? answer.body(request.postDataJSON()) : answer.body });
   });
   return { made, unexpected };
 }

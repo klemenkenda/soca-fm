@@ -20,9 +20,9 @@ TABLES = {
     "flag", "obs", "series_latest", "ingest_file",
     "model", "forecast_run", "forecast_value", "forecast_score",
     "event_type", "event",
-    "river_edge", "register_import", "road_edge", "hazard_zone",
+    "river_edge", "register_import", "road_edge", "hazard_zone", "pop_grid",
     "rule", "alert", "notification", "subscription",
-    "scenario", "scenario_run", "scenario_result", "job", "app_user", "api_token", "audit_log", "dashboard",
+    "scenario", "scenario_run", "scenario_result", "job", "app_user", "api_token", "audit_log", "dashboard", "dashboard_version",
     "user_identity", "invitation", "user_session", "login_state", "source_grant",
 }  # fmt: skip
 
@@ -44,7 +44,7 @@ def _hypertables(conn):
 def test_migrations_build_the_schema_from_nothing(db):
     assert _tables(db) == TABLES
     assert _hypertables(db) == {"obs", "forecast_value"}
-    assert db.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0016"
+    assert db.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0018"
     assert db.execute("SELECT array_agg(flag_id ORDER BY flag_id) FROM flag WHERE masks").fetchone()[0] == [4]
     have = {r[0] for r in db.execute("SELECT extname FROM pg_extension").fetchall()}
     assert {"timescaledb", "postgis", "pg_trgm", "btree_gist"} <= have

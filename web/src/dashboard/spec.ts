@@ -1,0 +1,58 @@
+// The document of a dashboard, as the API's schema has it, and what the editor starts a widget with.
+import type { DashboardSpec, DashboardWidget } from '../api/queries';
+
+export const PERIODS = { '1d': 1, '7d': 7, '30d': 30, '1y': 365 } as const;
+export type Period = keyof typeof PERIODS;
+export const isPeriod = (text: string | null): text is Period => text != null && text in PERIODS;
+
+export interface Filters {
+  period: Period;
+  quantity: string | null;
+}
+
+export type Kind = DashboardWidget['type'];
+export type Of<T extends Kind> = Extract<DashboardWidget, { type: T }>;
+
+/** A new widget of each kind and its size. A series of 0 or no quantity: still to be chosen. */
+export const NEW: { [K in Kind]: { widget: Of<K>; w: number; h: number } } = {
+  map: { widget: { type: 'map', quantity: '' }, w: 8, h: 7 },
+  timeseries: { widget: { type: 'timeseries', series: 0 }, w: 8, h: 6 },
+  stat: { widget: { type: 'stat', count: 'open_warnings' }, w: 4, h: 2 },
+  alert_list: { widget: { type: 'alert_list', min_level: 'warning', top: 10 }, w: 4, h: 5 },
+  ranking: { widget: { type: 'ranking', quantity: '', order: 'highest', top: 10 }, w: 4, h: 5 },
+  table: { widget: { type: 'table', source: 'events', top: 10 }, w: 4, h: 5 },
+  bar: { widget: { type: 'bar', by: 'type', days: 7 }, w: 4, h: 4 },
+  heat_calendar: { widget: { type: 'heat_calendar', series: 0 }, w: 12, h: 3 },
+  text: { widget: { type: 'text', md_en: '', md_sl: '' }, w: 4, h: 2 },
+};
+export const KINDS = Object.keys(NEW) as Kind[];
+
+export const EMPTY: DashboardSpec = { layout: [], filters: { period: '7d' }, widgets: {} };
+
+/** Whether a widget says what it shows: one just added in the editor may not yet. */
+export function isComplete(w: DashboardWidget): boolean {
+  switch (w.type) {
+    case 'timeseries':
+    case 'heat_calendar':
+      return w.series > 0;
+    case 'stat':
+      return !!w.count || (w.series ?? 0) > 0;
+    case 'map':
+    case 'ranking':
+      return w.quantity !== '';
+    default:
+      return true;
+  }
+}
+
+/** A name for the address from a title: "Reke in jezera" -> "reke-in-jezera". */
+export function slugOf(title: string): string {
+  return title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .slice(0, 60)
+    .replace(/^-+|-+$/g, '');
+}

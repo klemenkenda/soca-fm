@@ -1153,3 +1153,75 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 - **Outages wait for the power network** (B7): there is no line or plant entity to link them to yet.
 
 **Consequences.** `GET /events?entity=<municipality>` and every count by municipality now cover accidents, road events, earthquakes and lightning, not only 112. On sentinel, 92.5 % of a sample of 20,000 accidents lie within 50 m of a public road.
+
+## D-074: No SensorThings interface (2026-12-21)
+
+**Context.** `PLAN.md` foresaw a read-only OGC SensorThings facade for other systems; it moved from plan 08 to plan 11 (D-053) and was never begun.
+
+**Decision.** The owner: it is not built. Other systems read the JSON API under `/api/v1`, and alerts as CAP 1.2.
+
+**Consequences.** Plan 11 waits only for plan 12 (area roll-up, the area filter of subscriptions, municipalities in CAP, official warnings).
+
+## D-075: Population from Eurostat's Census 2021 grid, Slovenia's own file (2026-12-21)
+
+**Context.** Plan 12, B6 asks for the population on a grid, by age, from SURS. No open download of SURS's own grid was found. Eurostat publishes the grid of the 2021 census, 1 km, with the counts each statistical office reported.
+
+**Decision.**
+
+- **Connector `census_grid`**: Eurostat's archive (version 3, CC BY 4.0) is read and only Slovenia's file in it is kept, unchanged. In the merged European table a border cell counts both countries; in Slovenia's file only its residents.
+- **Table `pop_grid`** (migration 0017): one row per cell with residents: total, 0-14, 15-64, 65 and over. A withheld count is NULL, never 0.
+- **People in an area** (`population.residents`): a cell partly inside counts by the part of its area. Good for municipalities; for an area narrower than a cell, such as a flood zone, a rough estimate that must be called one.
+
+**Consequences.** 20,980 cells, 13,379 with residents, 2,108,912 people: 65 fewer than SURS's 2,108,977 for the same day. Ljubljana comes out at 294,110 (SURS: 294,464). The figures are of 1 January 2021 and place people at their registered residence, not where they are by day.
+
+## D-076: Icons of alerts by what they regard, type and severity; each rule says its own numbers (2026-12-21)
+
+**Context.** Every alert was the same triangle, and an alert on a sensor without data read "threshold NaN" on the map (owner, 2026-12-21). `last_value` means something else for each rule: a measurement for a threshold, but hours, a share or a count of repeats for the rules on the data.
+
+**Decision.**
+
+- One icon for lists, map and overview (`web/src/components/alerts`). The shape is what the alert regards: a triangle for a hazard, a circle for one sensor, a square for a source or the system. The symbol is its type: water, air, radiation, temperature; no signal, missing values, a flat line, out of range, a spike, far from its neighbours; collection. A warning is outlined in amber, an alarm filled in red. The alerts page explains them.
+- One line of text per rule, in the same place: a threshold alert says value and threshold; a silent sensor how long no measurement has come and when the last one was; the others the share missing, the value that stays, the limit passed, the jump, the median of the neighbours. The peak is shown for hazards only.
+- `formatNumber` writes a dash for what is no number, so that "NaN" cannot appear anywhere.
+
+## D-077: Power, gas, wastewater plants and airports from the GURS cadastre of public infrastructure (2026-12-21)
+
+**Context.** Plan 12, B7 names OpenStreetMap as the first source for the power network. The cadastre that gave the roads (D-059) also holds the electricity, gas and sewage networks and the airports, CC BY 4.0, reported by their operators.
+
+**Decision.**
+
+- **Source: the cadastre**, connector `gurs_kgi`, importer `infra/utilities.py`. Entities are made only of what a crisis view needs: substations of 110 kV and more, lines of 110, 220 and 400 kV, hydropower plants, the gas transmission network (the operator is whoever runs the border stations), municipal wastewater plants, airports. The distribution networks are not imported.
+- **One installation, one entity.** The cadastre has a row for a fence, a building and a yard; objects of one type close together are one entity, with the code of each (`gurs_gji_obj`). Sections of one line are one line by name and voltage, unnamed ones where they touch.
+- **No duplicates of other sources.** Dams of the plant connector and the border points of ENTSOG are found by place and keep their name.
+- **ELES's flow series** lead to their line by voltage and the two places (`entity_xref`, scheme `eles_line`). Both circuits of a double line lead to one geometry.
+- **`connects`** from line to substation is derived from geometry (within 200 m), marked `confidence = derived` and "transmission only, from open data". It is no operator's model of the network and says nothing about switching.
+- Rows that are plainly miscoded are left out: underground 220 and 400 kV cables (there are none), cathodic protection, gas pipes under a voltage code, abandoned objects.
+
+**Consequences.** 76 substations, 206 lines, 18 hydropower plants, 186 gas stations, 470 transmission pipelines, 324 wastewater plants, 6 airports. An installation without a usable name is called after its settlement and marked `unnamed`; lines without a name are "Vod 110 kV". A line's name may stand on part of its route only, the rest being an unnamed line. 19 of 27 flow series find their line; the others name routes the cadastre splits at stations between. Outages carry EIC codes, for which no open list was found yet. Left out: thermal plants and ports (no usable names), and the water supply, whose file GURS flags with a warning.
+
+## D-078: Dashboards are documents checked by the API; the editor writes the same document (2026-12-21)
+
+**Context.** Plan 15 part D: new dashboards by configuration, not by programming, with an editor for analysts.
+
+**Decision.**
+
+- **One schema, the API's.** The Pydantic model `DashboardSpec` (`api/models/dashboards.py`) is the definition; the application has its types from `docs/openapi.json`, as for every answer. The plan's second copy in `web/src/dashboard/schema.json` is not made: two copies differ sooner or later. The API refuses a document whose widgets overlap, leave the 12 columns, have no place, or refer to a filter the dashboard does not have.
+- **Nine widgets**: map of a quantity, chart of a series, one number (the newest value, or open alarms or warnings), open warnings, ranking of places, newest events, events counted by kind or day, a year by days, text. They draw with the parts of the overview and the series page. `scenario_compare` comes with plan 14.
+- **Filters** are the period and one quantity, both in the address. A filter by area waits until the API can select by area.
+- **Who.** `analyst` and `admin` make and change dashboards, logged in in the browser (an API token cannot). One that everybody sees is an admin's to make and to change. A dashboard gives no access to data: each widget asks the API as the person looking.
+- **Versions.** Whoever saves says which version they edited; if another was saved since, the answer is 409 and the editor keeps the changes on the page. The last 20 versions are kept (migration 0018) and any of them can be brought back in the editor. There is no deletion yet.
+- **Text widgets** know headings, lists, bold and links, made into elements by 70 lines of our own. HTML stays text, and only `http(s)` and our own pages can be linked.
+- **The layout** is ours too (`web/src/dashboard/layout.ts`): a widget put on another pushes it down, holes close. Moving and resizing work with the mouse, a finger and the arrow keys. A library for it would bring its own styles and no keyboard.
+
+**Consequences.** Wall mode takes dashboards in turn too: `?kiosk=1&cycle=overview,d:rivers`. Playwright builds a dashboard with five widgets, saves it and finds it after a reload.
+
+## D-079: The time budgets are measured in the page by Playwright, not by Lighthouse (2026-12-21)
+
+**Context.** Plan 15 step 23 asks for the first page to be interactive within 2 s on a mid laptop and for the map to pan and zoom at 60 frames a second, checked in CI with Lighthouse. Lighthouse measures the loading of a page, not a map that is being moved, and it would be a second driver of the browser beside Playwright.
+
+**Decision.** `web/e2e/budgets.spec.ts` measures both in the built application, with the answers of `web/e2e/heavy.ts`, as many places, outlines and alerts as sentinel answered on this day, rounded up.
+
+- **Interactive**: every station is on the map and the last task that would have kept a click waiting (over 50 ms) is over. The processor is slowed to half and the line to 10 Mbit/s with 40 ms.
+- **Pan and zoom**: 2000 places, the veil, the background and 40 alerts. The usual frame takes no longer than 1/60 s, and nine of ten no longer than two of them.
+
+**Consequences.** On the development machine: interactive after 1.1 to 1.4 s; frames of 16.7 ms. The background tiles are answered by the test, so the speed of their servers is not in these numbers.

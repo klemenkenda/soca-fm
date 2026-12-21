@@ -45,7 +45,7 @@ The foundation model (SOČA-FM, [PROPOSAL.md](PROPOSAL.md)) stays in the plan. I
 ┌──────┴───────┐   ┌─────────────────────────────────────────┐   ┌───────┴────────┐         │
 │ SCHEDULER    │   │ STORE  PostgreSQL + TimescaleDB + PostGIS│<──│ API  (FastAPI) │<────────┘
 │ jobs/ (kept) │   │  registry: source, quantity, entity,     │   │ auth, roles,   │──> other systems
-└──────────────┘   │            relation, series              │   │ cache, OpenAPI │    (SensorThings, CAP)
+└──────────────┘   │            relation, series              │   │ cache, OpenAPI │    (CAP)
                    │  obs (hypertable) + series_latest        │   └────────────────┘
  data/raw (bronze) │  event · forecast_run/value              │
  data/lake (corpus)│  rule · alert · notification             │<── RULES ENGINE: thresholds, data quality,
@@ -89,7 +89,7 @@ The foundation model (SOČA-FM, [PROPOSAL.md](PROPOSAL.md)) stays in the plan. I
 | API | **FastAPI** behind **Caddy** | Typed models give the OpenAPI document for free; Caddy does TLS, HTTP/2, compression and caching, replacing 170 lines of home-made ACME and TLS | Keep `http.server`; Django (heavier than needed) |
 | Web app | **React + TypeScript + Vite, MapLibre GL, uPlot**; dashboards are stored definitions, not code | Many dashboards for many audiences means dashboards must be data. MapLibre draws 100k features from vector tiles; Leaflet with GeoJSON does not | More plain-JS pages; Grafana for everything (no scenario UI, weak maps, awkward for public pages) |
 | Internal dashboards | **Grafana** on the same database, for operations, data health and quick analysis | Zero front-end code; useful from the first day the database has data | Building these into the app first |
-| Interchange | OGC **SensorThings** read facade and **CAP** for alerts, added once the core API is stable | What other state systems and INSPIRE expect | Only our own JSON |
+| Interchange | **CAP** for alerts, beside our own JSON API. No OGC SensorThings facade (the owner, 2026-12-21, D-074) | What other state systems expect for warnings | A SensorThings read facade |
 | Host | A Linux server (or VM) with Docker Compose is the production target; sentinel stays the collector, the batch and GPU machine and the interim host | A Windows workstation that reboots for updates cannot carry a system for crisis management | Staying on sentinel for good |
 | Names | Keep the package `soca_fm` while restructuring; choose the product name separately (§8, O-1) | A rename touches every import and both servers; do it once, mechanically, when the structure is stable | Rename first |
 

@@ -107,7 +107,7 @@ The age of the supervisor's last sign of life, which atena's watchdog read from 
 
 ### F. Interchange
 
-*Moved to plan 11 part E, "Presentation and exchange" (D-053): the CAP 1.2 feed was already its step 19, and the read-only OGC SensorThings facade (once step 16 here) is listed beside it. Both come after phase 2 and neither was ever a condition of this plan.*
+*Moved to plan 11 part E, "Presentation and exchange" (D-053): the CAP 1.2 feed was already its step 19, and the read-only OGC SensorThings facade (once step 16 here) is listed beside it. Both come after phase 2 and neither was ever a condition of this plan. The SensorThings facade was dropped by the owner on 2026-12-21 (D-074).*
 
 ## Acceptance checks
 

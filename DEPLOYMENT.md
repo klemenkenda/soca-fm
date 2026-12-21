@@ -347,7 +347,7 @@ Accidents, interventions, earthquakes, lightning, road events and grid outages a
 | Read the history of one kind | `python -m soca_fm.events backfill --kind accidents` (`earthquakes`, `interventions`, `lightning`, `outages`, `road`, or `all`) |
 | Read every file of a kind again after a change of its importer | `python -m soca_fm.events backfill --kind road --again` |
 | See what is in | `python -m soca_fm.events status` |
-| Link old events to their municipality and road (D-073; **not deployed yet**) | `python -m soca_fm.events link` (all sources, about 10 minutes; `--source nap` for one). New events are linked as the loader writes them, so `jobs restart loader` first |
+| Link old events to their municipality and road (D-073; done on sentinel on 2026-12-21, 04:13-04:22) | `python -m soca_fm.events link` (all sources, about 10 minutes; `--source nap` for one). New events are linked as the loader writes them, so `jobs restart loader` first |
 
 - New files come through the loader: a connector that saves a raw file of events leaves a notice in `data\outbox`, like for a table. A poller writes such notices only after it was restarted with this code; until then the nightly `loader_reconcile` finds the files, for the kinds a backfill has already reached.
 - `alembic upgrade head` before the loader gets this code. Without `0010` an event file fails, its notice moves to `outbox\failed` and the scheduler shows an error; after the migration `python -m soca_fm.events backfill --kind …` reads it.
@@ -392,6 +392,7 @@ The application under `web/` is the site: the job `dashboard` serves its built f
 - A file of `web/dist` is sent as it is; every other address that is not listed in §3.5 gets the application's page, which reads the address itself.
 - Logging in starts in the application, goes to the provider and returns to the page the visitor came from.
 - atena does not run the job `dashboard`, so nothing of this exists there.
+- Dashboards (D-078) are rows of the table `dashboard`, made in the application under Dashboards by an `analyst` or `admin`; one for everybody only by an `admin`. They are in the database's backup.
 - Not shown any more, until the plans that bring them back: the sensor map and its warnings (plan 15 step C), the heatmaps, the table "still to download" with rates and limits, the growth chart. See plan 15, acceptance checks.
 - Left on disk by the old pages, used by nothing: `data\dashboard\series_store` (19.5 GB), `filecache.pkl`, `inventory.json`, `history.jsonl`, `profiles\`, `heatmaps\`. Deleting them needs the owner's yes.
 
@@ -459,6 +460,17 @@ Outlines and official codes of municipalities, administrative units and settleme
 - Order at the first deployment: `alembic upgrade head` (revision 0015: the table `hazard_zone`), the download, `infra floods`.
 - `hazard_zone` takes about 700 MB in the database (430 thousand pieces); `--again` leaves the old rows to vacuum.
 - `python -m soca_fm.ingest drsv_hidro` without `--layers` now fetches the flood layers too.
+
+**Population** (D-075; deployed on sentinel on 2026-12-21, 04:23): Census 2021 grid of 1 km in `pop_grid`.
+
+- To deploy: pull, `alembic upgrade head` (0017), `python -m soca_fm.ingest census_grid` (reads 566 MB, keeps 1.3 MB), `python -m soca_fm.infra population` (seconds).
+- `python -m soca_fm.infra check` compares the sums with SURS.
+
+**Power, gas, wastewater, airports** (D-077; **not deployed yet**): entities from the GURS cadastre of public infrastructure.
+
+- To deploy: pull, `python -m soca_fm.ingest gurs_kgi --layers power,gas,sewage,airports` (430 MB), `python -m soca_fm.infra utilities` (about a minute). No migration. A layer whose file is imported already is skipped; `--again` repeats it, `--layers power` takes one.
+- `python -m soca_fm.infra check` counts them, with the kilometres of lines by voltage.
+- `python -m soca_fm.ingest gurs_kgi` without `--layers` now fetches these layers too.
 
 **Vector tiles** (D-071; deployed on sentinel on 2026-12-21, 02:36): `GET /api/v1/tiles/{layer}/{z}/{x}/{y}.mvt` with the layers `roads`, `rivers`, `entities`, `floods` and `events`.
 

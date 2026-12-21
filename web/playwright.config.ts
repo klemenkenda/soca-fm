@@ -12,7 +12,11 @@ export default defineConfig({
     timezoneId: 'Europe/Ljubljana',
     trace: 'retain-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', testIgnore: /budgets/, use: { ...devices['Desktop Chrome'] } },
+    // times are measured with nothing else running: after the paths, one after another
+    { name: 'budgets', testMatch: /budgets/, dependencies: ['chromium'], use: { ...devices['Desktop Chrome'] } },
+  ],
   webServer: {
     command: 'npx vite preview --port 4179 --strictPort --host 127.0.0.1',
     url: 'http://127.0.0.1:4179',

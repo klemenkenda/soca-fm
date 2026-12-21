@@ -581,3 +581,36 @@ test('a wall shows the page alone, larger, says when the data are stale, and goe
     vi.useRealTimers();
   }
 });
+
+test('an alert on a sensor says what is wrong with it, never a threshold or a number that is no measurement', async () => {
+  const quiet = {
+    ...ALERT, class: 'data', level: 'warning', rule: 'stale', quantity: 'pm10', unit: 'ug/m3', threshold: null,
+    label: 'no new values', basis: null, basis_url: null, text: 'Newest value: 2026-12-21 03:00 UTC.',
+    title: 'Kočevje: PM10: no new values', last_value: 6, peak_value: 6, state: 'closed', closed_at: '2026-12-21T12:00:00Z',
+    evidence: { last_value_at: '2026-12-21T03:00:00+00:00', limit_h: 6 },
+  };
+  const items = [
+    quiet,
+    { ...quiet, alert_id: 8, rule: 'gap', title: 'Gap', last_value: 0.62, evidence: { values: 9, expected: 24 } },
+    { ...quiet, alert_id: 9, rule: 'flatline', title: 'Flat', last_value: 14, evidence: { value: 12.5 } },
+    { ...quiet, alert_id: 10, rule: 'range', title: 'Range', last_value: 2000, evidence: { valid_min: 0, valid_max: 1500 } },
+    { ...quiet, alert_id: 11, class: 'system', rule: 'scheduler_alarm', title: 'System', subject: 'scheduler:disk', last_value: null, evidence: {} },
+  ];
+  stubApi({
+    ...BASE,
+    'GET /api/v1/auth/me': { body: person('operator') },
+    'GET /api/v1/alerts': { body: { items, next: null, attribution: [] } },
+  });
+  await renderApp('/alerts?class=data,system&state=closed');
+  const row = await screen.findByRole('button', { name: /Kočevje/ });
+  expect(row).toHaveTextContent('Warning, no measurement for 9 hours');
+  expect(row.querySelector('[data-shape="sensor"][data-glyph="silent"]')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Gap/ })).toHaveTextContent('62% of the values of the last day missing');
+  expect(screen.getByRole('button', { name: /Flat/ })).toHaveTextContent('the value stays at 12.5 µg/m³');
+  expect(screen.getByRole('button', { name: /Range/ })).toHaveTextContent('2,000 µg/m³, more than 1,500 µg/m³ is not possible');
+  expect(screen.getByRole('button', { name: /System/ }).querySelector('[data-shape="source"]')).toBeInTheDocument();
+  await userEvent.click(row);
+  expect(screen.getByText('Last measurement')).toBeInTheDocument();
+  expect(screen.queryByText('Highest')).not.toBeInTheDocument(); // hours of silence are no measurement
+  expect(document.body).not.toHaveTextContent(/NaN|threshold/);
+});

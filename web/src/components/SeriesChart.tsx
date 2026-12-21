@@ -17,11 +17,11 @@ const RANGES = { '7d': 7, '30d': 30, '1y': 365, all: 0 } as const;
 type Range = keyof typeof RANGES;
 
 /** The range ends at the series' last value, not at today: an archive that ended in 2024 shows 2024. */
-function span(series: Series, range: Range): { start: string; end: string } {
+function span(series: Series, days: number): { start: string; end: string } {
   const last = series.last_ts ? Date.parse(series.last_ts) : Date.now();
   const end = new Date(last + 1000); // the end is not part of the answer
   const first = series.first_ts ? Date.parse(series.first_ts) : last - 365 * 86400_000;
-  const start = range === 'all' ? new Date(first) : new Date(Math.max(first, last - RANGES[range] * 86400_000));
+  const start = days === 0 ? new Date(first) : new Date(Math.max(first, last - days * 86400_000));
   return { start: start.toISOString(), end: end.toISOString() };
 }
 
@@ -42,11 +42,12 @@ export function sameValueOnce<T extends { value: number; level: string; label: s
   return [...by.values()].sort((a, b) => a.value - b.value);
 }
 
-export function SeriesChart({ series, label }: { series: Series; label: string }) {
+/** `days`: the range is chosen outside (a dashboard's period), and the chart has no choice of its own. */
+export function SeriesChart({ series, label, days }: { series: Series; label: string; days?: number }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const [range, setRange] = useState<Range>((series.period_s ?? 0) >= 86400 ? '1y' : '7d');
-  const { start, end } = span(series, range);
+  const { start, end } = span(series, days ?? RANGES[range]);
   const data = useSeriesData(series.series_id, start, end);
   const thresholds = useThresholds(series.series_id, lang);
   const lines = sameValueOnce(thresholds.data?.items ?? []).map((x) => ({
@@ -58,13 +59,15 @@ export function SeriesChart({ series, label }: { series: Series; label: string }
 
   return (
     <div className={css.chart}>
-      <div className={css.ranges} role="group" aria-label={t('chart.range')}>
-        {(Object.keys(RANGES) as Range[]).map((key) => (
-          <button key={key} type="button" aria-pressed={range === key} onClick={() => setRange(key)}>
-            {t(`chart.ranges.${key}`)}
-          </button>
-        ))}
-      </div>
+      {days === undefined && (
+        <div className={css.ranges} role="group" aria-label={t('chart.range')}>
+          {(Object.keys(RANGES) as Range[]).map((key) => (
+            <button key={key} type="button" aria-pressed={range === key} onClick={() => setRange(key)}>
+              {t(`chart.ranges.${key}`)}
+            </button>
+          ))}
+        </div>
+      )}
       <Answer query={data} isEmpty={(answer) => answer.value.every((v) => v == null)}>
         {(answer) => {
           const present = answer.value

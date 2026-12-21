@@ -1,0 +1,11 @@
+.icon { display: inline-flex; flex: none; line-height: 0; }
+.icon svg { overflow: visible; }
+/* a warning is outlined, an alarm filled: told apart without colour */
+.info { --tone: var(--dim); --fill: var(--panel-solid); --ink: var(--dim); }
+.warning { --tone: var(--amber); --fill: color-mix(in srgb, var(--amber) 14%, var(--panel-solid)); --ink: var(--amber); }
+.alarm { --tone: var(--rose); --fill: var(--rose); --ink: var(--panel-solid); }
+.halo { fill: none; stroke: var(--halo, none); stroke-width: 6; stroke-linejoin: round; }
+.shape { fill: var(--fill); stroke: var(--tone); stroke-width: 2.2; stroke-linejoin: round; }
+.line { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.solid { fill: var(--ink); }
+@media print { .icon { print-color-adjust: exact; } }

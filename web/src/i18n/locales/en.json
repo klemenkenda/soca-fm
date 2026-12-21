@@ -12,7 +12,8 @@
     "map": "Map",
     "minimize": "Minimize the menu",
     "expand": "Expand the menu",
-    "alerts": "Alerts"
+    "alerts": "Alerts",
+    "dashboards": "Dashboards"
   },
   "header": {
     "language": "Language",
@@ -582,7 +583,6 @@
     "data": "Also alerts on the data",
     "none": "No open warnings.",
     "since": "opened {{age}}",
-    "value": "{{value}} {{unit}}, threshold {{threshold}}",
     "count_one": "{{n}} open",
     "count_other": "{{n}} open",
     "countAlarms_one": "{{n}} open, {{alarms}} alarms",
@@ -616,7 +616,6 @@
     "none": "No alerts with these choices.",
     "count_one": "{{n}} alert",
     "count_other": "{{n}} alerts",
-    "threshold": "threshold {{value}}",
     "status": {
       "open": "open",
       "acknowledged": "acknowledged",
@@ -634,10 +633,143 @@
     "refused": "Acknowledging needs an operator's session with the second factor.",
     "alsoOpen_one": "{{count}} more of the same",
     "alsoOpen_other": "{{count}} more of the same",
-    "sameIncident": "Alerts of the same series"
+    "sameIncident": "Alerts of the same series",
+    "lastMeasurement": "Last measurement"
   },
   "wall": {
     "offline": "No connection to the twin: what you see may be old. Trying again …",
     "stale": "The data are stale: the newest was loaded {{age}}."
+  },
+  "alertKind": {
+    "water": "high water",
+    "air": "air pollution",
+    "radiation": "radiation",
+    "temperature": "temperature",
+    "other": "other hazard",
+    "silent": "no measurements",
+    "gap": "many values missing",
+    "flatline": "the value does not change",
+    "range": "value outside the valid range",
+    "spike": "a sudden jump and back",
+    "neighbour": "far from the stations near it",
+    "system": "collection of the data"
+  },
+  "alertDetail": {
+    "threshold": "{{value}}, threshold {{threshold}}",
+    "silent": "no measurement for {{duration}}",
+    "gap": "{{share}}% of the values of the last day missing",
+    "flatline": "the value stays at {{value}}",
+    "above": "{{value}}, more than {{limit}} is not possible",
+    "below": "{{value}}, less than {{limit}} is not possible",
+    "spike": "a jump of {{value}} and back",
+    "neighbour": "{{value}}, the stations near it {{median}}"
+  },
+  "alertKey": {
+    "title": "What the icons mean",
+    "level": "Severity",
+    "shape": "What it regards",
+    "hazard": "a hazard in nature",
+    "sensor": "one sensor",
+    "source": "a whole source or the system",
+    "hazards": "Hazard",
+    "faults": "Trouble with a sensor"
+  },
+  "dashboard": {
+    "title": "Dashboards",
+    "lead": "Pages put together from maps, charts and lists, for a place, a river or a duty.",
+    "none": "There are no dashboards you may see yet.",
+    "new": "New dashboard",
+    "edit": "Edit",
+    "period": "Period",
+    "periods": {
+      "1d": "1 day",
+      "7d": "7 days",
+      "30d": "30 days",
+      "1y": "1 year"
+    },
+    "quantity": "Quantity",
+    "empty": "This dashboard has no widgets yet.",
+    "updated": "saved {{time}}",
+    "types": {
+      "map": "Map of a quantity",
+      "timeseries": "Chart of a series",
+      "stat": "One number",
+      "alert_list": "Open warnings",
+      "ranking": "Highest or lowest places",
+      "table": "Newest events",
+      "bar": "Events counted",
+      "heat_calendar": "A year by days",
+      "text": "Text"
+    },
+    "counts": {
+      "open_alarms": "Open alarms",
+      "open_warnings": "Open warnings"
+    },
+    "asOf": "Data as of {{time}}",
+    "rankingTitle": {
+      "highest": "{{quantity}}: highest",
+      "lowest": "{{quantity}}: lowest"
+    },
+    "calendarTitle": "{{name}}, the last year by days",
+    "calendarCell": "{{day}}: {{value}}",
+    "calendarText": "Lowest day {{min}}, highest day {{max}}, {{n}} days with values.",
+    "barDays": "Days counted: {{n}}",
+    "unset": "Choose what this widget shows.",
+    "now": "Now"
+  },
+  "dashboardEditor": {
+    "titleEn": "Title in English",
+    "titleSl": "Title in Slovenian",
+    "slug": "Name in the address",
+    "access": "Who sees it",
+    "accesses": {
+      "public": "everybody",
+      "restricted": "people with access to restricted data",
+      "internal": "people with access to internal data"
+    },
+    "quantityFilter": "Readers choose a quantity, starting with",
+    "noFilter": "no choice of quantity",
+    "add": "Add a widget",
+    "save": "Save",
+    "saving": "Saving …",
+    "cancel": "Leave without saving",
+    "discard": "Discard the changes?",
+    "discardYes": "Discard them",
+    "discardNo": "Go on editing",
+    "settings": "Settings of the widget",
+    "pick": "Choose a widget to change what it shows.",
+    "remove": "Remove the widget",
+    "move": "Move {{name}}: drag, or the arrow keys",
+    "resize": "Resize {{name}}: drag, or the arrow keys",
+    "ownTitleEn": "Own title in English",
+    "ownTitleSl": "Own title in Slovenian",
+    "filterChoice": "what the reader chooses",
+    "series": "Series",
+    "seriesSearch": "Search series by place or key",
+    "chosen": "Chosen: {{name}}",
+    "shows": "Shows",
+    "newest": "the newest value of a series",
+    "minLevel": "From level",
+    "top": "How many",
+    "order": "Order",
+    "highest": "the highest first",
+    "lowest": "the lowest first",
+    "by": "Counted by",
+    "byType": "kind of event",
+    "byDay": "day",
+    "days": "Days",
+    "sharedPeriod": "that of the dashboard",
+    "textEn": "Text in English",
+    "textSl": "Text in Slovenian",
+    "textHint": "Markdown: # heading, - list, **bold**, [link](https://…)",
+    "versions": "Earlier versions",
+    "bring": "Bring back version {{version}}",
+    "versionLine": "Version {{version}}, {{time}}, {{who}}",
+    "brought": "Version {{version}} is on the page. Save it to keep it.",
+    "needTitle": "Give the dashboard a title in both languages and a name for its address.",
+    "unfinished": "Some widgets do not say yet what they show.",
+    "conflict": "Somebody saved this dashboard in the meantime, or the name is taken. Your changes are still here.",
+    "refused": "You may not save this dashboard. One for everybody is an admin's; for the others your account has to see that kind of data.",
+    "failed": "The dashboard could not be saved."
   }
 }
