@@ -350,6 +350,7 @@
       "valid": "Kje karte veljajo"
     },
     "zoomIn": "Za prikaz poplavnih območij povečajte zemljevid.",
+    "zoomInRoads": "Od daleč so narisane samo glavne ceste: za vse povečajte zemljevid.",
     "missing": "Še ni kaj pokazati",
     "missingHint": "Vrste, za katere v podatkih ni objektov ali jih vidite šele po prijavi.",
     "object": "Izbrani objekt",

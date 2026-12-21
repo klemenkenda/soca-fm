@@ -332,6 +332,7 @@
       "valid": "Where the maps are valid"
     },
     "zoomIn": "Zoom in to see the flood zones.",
+    "zoomInRoads": "Only the main roads are drawn from this far: zoom in to see them all.",
     "missing": "Nothing to show yet",
     "missingHint": "Kinds that have no objects in the data, or that you may see only after logging in.",
     "object": "The chosen object",

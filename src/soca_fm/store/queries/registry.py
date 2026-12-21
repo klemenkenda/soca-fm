@@ -403,21 +403,23 @@ def map_roads(conn: Conn, *, tolerance: float = 0.002) -> list[Row]:
     )
 
 
-UNPLACED_SKIP = ("road_segment",)  # a hundred thousand road stretches named only by number: too many to list
+# a hundred thousand road stretches: too many to list; those that are a point (travel times) stay
+STRETCHES = ("road_segment",)
 UNPLACED_MAX = 5000
 
 
 def map_sites(conn: Conn, access: Access) -> dict[str, list[Row]]:
     """Every place with series the caller may see: where it is (a point on a polygon's surface) and
     its series counted by kind and source, with the newest end of any of them. Places without a
-    position come apart, all but the road stretches, up to ``UNPLACED_MAX``."""
+    position come apart, up to ``UNPLACED_MAX``. Road stretches are left out of both: they are lines of
+    the map of objects."""
     seen = f"{access.clause('e.access_class')} AND {access.clause('s.access_class', 's.source_id')}"
     grouped = f"""
         SELECT e.entity_id, s.kind, so.name AS source, count(*) AS n,
                max(s.last_ts) FILTER (WHERE s.last_ts < now() + interval '3 hours') AS last_ts
         FROM entity e JOIN series s ON s.entity_id = e.entity_id JOIN source so ON so.source_id = s.source_id
         WHERE {seen} AND %(placed)s = (e.geom IS NOT NULL)
-          AND (e.geom IS NOT NULL OR NOT e.type = ANY(%(skip)s))
+          AND (NOT e.type = ANY(%(skip)s) OR GeometryType(e.geom) = 'POINT')
         GROUP BY 1, 2, 3
     """
     query = f"""
@@ -435,8 +437,8 @@ def map_sites(conn: Conn, access: Access) -> dict[str, list[Row]]:
         ORDER BY e.entity_id
         LIMIT %(limit)s
     """
-    sites = _rows(conn, query, {"placed": True, "skip": list(UNPLACED_SKIP), "limit": 1_000_000})
-    unplaced = _rows(conn, query, {"placed": False, "skip": list(UNPLACED_SKIP), "limit": UNPLACED_MAX})
+    sites = _rows(conn, query, {"placed": True, "skip": list(STRETCHES), "limit": 1_000_000})
+    unplaced = _rows(conn, query, {"placed": False, "skip": list(STRETCHES), "limit": UNPLACED_MAX})
     return {"sites": sites, "unplaced": unplaced}
 
 

@@ -13,10 +13,11 @@ import re
 import shutil
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from soca_fm import registry, semantics
-from soca_fm.registry import entities, normalise, quantities, series, sources
+from soca_fm.registry import entities, normalise, quantities, sections, series, sources
 from soca_fm.registry.normalise import Place
 
 RAW = Path(__file__).parent / "fixtures" / "registry" / "raw"
@@ -713,6 +714,54 @@ def test_a_place_without_a_name_is_called_after_its_settlement_and_its_alerts_fo
     # far from every settlement the made-up name stays
     away = entity_of(db, "nap_weather_dars", "101")
     assert rows(db, "SELECT name FROM entity WHERE entity_id = %s", [away]) == [("Road weather station 101",)]
+
+
+def test_a_road_is_called_as_people_call_it():
+    assert [sections.road(r) for r in ("AC-A2", "HC-H4", "PRK-A1", "G2-106", "R3-714", "RT-903", "LC-102120", "")] == [
+        ("A2", 1),
+        ("H4", 1),
+        ("Slip road of A1", 3),
+        ("Main road G2-106", 2),
+        ("Regional road R3-714", 3),
+        ("Regional road RT-903", 3),
+        ("Local road", 4),
+        ("Local road", 4),
+    ]
+
+
+def test_road_sections_get_their_line_and_name_and_keep_them(db, synced, tmp_path):
+    raw = tmp_path / "raw"
+    shutil.copytree(RAW, raw)
+    (eid, code) = rows(
+        db,
+        "SELECT entity_id, code FROM entity_xref JOIN entity USING (entity_id) "
+        "WHERE scheme = 'nap_fcd' AND geom IS NULL ORDER BY code LIMIT 1",
+    )[0]
+    assert sections.place(db, raw) == 0  # no table on disk
+    db.execute(
+        "INSERT INTO entity (type, name, geom) VALUES ('settlement', 'Hrušica', ST_MakeEnvelope(13.9, 46.4, 14.1, 46.5, 4326))"
+    )
+    files = raw / "nap" / "files"
+    files.mkdir(parents=True)
+
+    def table(version, road):
+        line = "LINESTRING(13.98 46.45, 13.99 46.45)"
+        pd.DataFrame({"code": [code, "none of ours"], "road": [road] * 2, "line": [line] * 2}).to_csv(
+            files / f"sections_{version}.csv.gz", index=False
+        )
+
+    def now():
+        return rows(db, "SELECT name, GeometryType(geom), geom_quality FROM entity WHERE entity_id = %s", [eid])[0]
+
+    table(9, "AC-A2")
+    assert registry.sync(raw, conn=db, force=True)["sections"] == 1
+    assert now() == ("A2 near Hrušica", "LINESTRING", "exact")
+    # the feed knows no name: the next sync neither takes it away nor writes the section again
+    again = registry.sync(raw, conn=db, force=True)
+    assert (again["sections"], again["entities"]["updated"], now()[0]) == (0, 0, "A2 near Hrušica")
+    table(10, "G2-106")  # a newer table, by its number and not by the alphabet
+    assert registry.sync(raw, conn=db, force=True)["sections"] == 1
+    assert now()[0] == "Main road G2-106 near Hrušica"
 
 
 def test_dry_run_keeps_nothing(db):

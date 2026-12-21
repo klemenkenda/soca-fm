@@ -70,3 +70,15 @@ test('an object found by name opens with its facts and ties, and its kind is swi
   expect(drawer.getByRole('link', { name: 'Open its page' })).toHaveAttribute('href', '/entities/5');
   await waitFor(() => expect(screen.getByText('912 objects on the map')).toBeInTheDocument());
 });
+
+test('road sections say that only the main roads are drawn from afar', async () => {
+  localStorage.setItem('soca-objects-on', '[]');
+  const types = API['GET /api/v1/entities/types'].body;
+  const items = [...types.items, type('road_segment', 'Road segment', 155377, 155377, ['nap'])];
+  stubApi({ ...API, 'GET /api/v1/entities/types': { body: { ...types, items } } });
+  await renderApp('/objects');
+  const box = await screen.findByRole('checkbox', { name: /Road segment/ });
+  expect(screen.queryByText(/Only the main roads/)).not.toBeInTheDocument();
+  await userEvent.click(box);
+  expect(screen.getByText(/Only the main roads/)).toBeInTheDocument();
+});

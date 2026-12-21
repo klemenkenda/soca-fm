@@ -94,6 +94,22 @@ def test_types_asked_for_by_name_are_there_from_afar_and_areas_too(map_data):
     assert "OBČINA".encode() not in tiles.tile(map_data, Access.anonymous(), "entities", *Z12)
 
 
+def test_road_sections_by_zoom_and_only_when_asked_for(map_data):
+    for name, cls in (("A2 PRI KRAJU", 1), ("REGIONALNA", 3), ("LOKALNA", 4)):
+        map_data.execute(
+            "INSERT INTO entity (type, name, geom, attrs) VALUES ('road_segment', %s, "
+            "ST_SetSRID(ST_MakeLine(ST_MakePoint(%s, %s), ST_MakePoint(%s, %s)), 4326), "
+            "jsonb_build_object('register', jsonb_build_object('class', %s::int)))",
+            [name, *LJUBLJANA, LJUBLJANA[0] + 0.01, LJUBLJANA[1] + 0.01, cls],
+        )
+    z10 = (10, *tiles.covering(10, *LJUBLJANA, *LJUBLJANA)[0])
+    for tile, seen in ((Z7, 1), (z10, 2), (Z12, 3)):
+        got = tiles.tile(map_data, Access.anonymous(), "entities", *tile, types=["road_segment", "bridge"])
+        assert [n in got for n in (b"A2 PRI KRAJU", b"REGIONALNA", b"LOKALNA")] == [k < seen for k in range(3)]
+        assert b"MOST NA SAVI" in got
+    assert b"A2 PRI KRAJU" not in tiles.tile(map_data, Access.anonymous(), "entities", *Z12)
+
+
 def test_a_point_near_the_edge_is_in_the_next_tile_too(map_data):
     z, x, y = Z12
     east = (x + 1) / 2**z * 360 - 180  # the edge between this tile and the next one to the east

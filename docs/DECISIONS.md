@@ -1766,3 +1766,13 @@ The owner: "names like `weather_drsi2 216` mean nothing to me".
 - **Else words and the number** ("Road section 1000", "Air quality station SI0035A"), never the code of a feed.
 - **Titles of alerts** begin with the name of the place and are changed with it, the closed ones too.
 - **Not done:** the 155,330 road sections of the floating-car data have a road but no name in NAP's table (109 MB); 11 old air-quality stations have neither name nor position in what we have from the EEA. Positions of car parks and charging sites are in the same tables and are not read yet.
+
+## D-107: Road sections of the floating-car data have a line and the name of their road (2026-12-22)
+
+The owner: "road segments do not show in my objects chart, it says that 155,357 are without a position". Changes the last point of D-106.
+
+- **From NAP's own table.** `b2b.fcd.datexii33.locations` has the line and the road of 781,496 sections, among them every one of the 155,377 in the feed. It dates from March 2023 and is 110 MB (3 GB unpacked), so it is fetched once by hand (`ingest nap sections`) and kept as a file of 27 MB.
+- **The registry places them**, not an importer run by hand: some new sections appear in the feed every day, and each sync places those from the file.
+- **Name: the road and the settlement** at the middle of the section: "A2 near Hrušica", "Main road G2-106 near Ribnica". Local roads are "Local road near ...", as their numbers are on no sign. Sections of one road in one settlement have the same name; the map tells them apart.
+- **On the map of objects by zoom**, as the roads are: motorways, expressways and main roads from afar, then regional roads, all from zoom 12. The panel says so.
+- **Not in `/map/sites`:** the map of measurements would have to load 155,377 more places at once.
