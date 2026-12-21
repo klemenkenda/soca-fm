@@ -1319,3 +1319,18 @@ In a summer with storms Chronos-2 beats both naive forecasts at every lead time,
 **Consequences.** 649,426 of 1,173,376 buildings lie where the map exists; 93,486 stand on ground of grade 4 or 5, with an estimated 113,000 residents. The map shows where slides may start, not how far they run, and is accurate to 25 m: a reason to look closer at a place, no forecast. 774 catchments; each level covers the country (20,273 km2). There is no map layer of the landslide grades.
 
 **Not done, and why.** Earthquake: ARSO's seismic hazard map has only a map service, which was out of order. Wildfire: the Forest Service's record names no download. Schools, kindergartens, fire and police stations: no national register is open for download; the buildings' use (`education`, `emergency`) stands in for them in the exposure.
+
+## D-084: Events counted per day and municipality from the event table; zero and unknown are kept apart (2026-12-21)
+
+**Context.** Each connector counted its own events, by its own places, and the police's counts were never loaded. Plan 21 (what is unusual) wants accidents and interventions per municipality and day; plan 12 step 16 asks for one way of counting.
+
+**Decision.** `events/counts.py`, once a day:
+
+- **One series per type for the country, and per municipality** for accidents, all interventions and six kinds of them, lightning, road events and roadworks. Rare kinds are counted for the country only: 212 series of zeros say nothing. The series belong to the source of the events, so its access class holds (interventions and road events need a login).
+- **Zero means none; no value means not known.** Days before a source begins, days the police have not published yet, and November and December 2025, which their file lacks, have no value. The gap is also in `source.meta.gaps`.
+- **An event counts on the local day it began.** Roadworks count on each day they were seen active; a planned end is not believed.
+- Everything is worked out anew each time and only differences are written, so late and corrected files need no special care.
+
+**Consequences.** About 14 million values. Compressed they are small (69 MB on a trial with as many). Checked against the older series of the 112 centre: the same on 8,021 of 8,023 days, the two others being the newest, where records came later. The older `rescue` series holds medical help as well, which is a type of its own here. The older series stay; the new ones are to be preferred for accidents (the police's own count series hold no values in the store) and wherever a municipality is meant.
+
+**Not counted.** Earthquakes (two catalogues hold the same shocks), grid outages (no place) and the alerts of our own rules.

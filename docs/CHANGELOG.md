@@ -4,7 +4,16 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
-## 2026-12-21: Plan 12, landslides and catchments (code only; nothing is deployed)
+## 2026-12-21: Plan 12, events counted per day and municipality (code only; nothing is deployed)
+
+- `python -m soca_fm.events counts` and the job `event_counts` (D-084). To deploy: DEPLOYMENT.md §3.14.
+
+## 2026-12-21 05:32-05:36: Plan 12, landslides and catchments deployed on sentinel
+
+- Pulled 87c441d (PR #120), `alembic upgrade head` (0020), the landslide map and the four files of catchments of DRSV, `infra catchments` (774), `infra landslides`, `infra exposure`, `jobs restart api`.
+- On ground of a large or very large landslide grade: 93,486 buildings, an estimated 113,000 residents, 2,540 public critical entities.
+
+## 2026-12-21: Plan 12, landslides and catchments (code)
 
 - `infra landslides`, `infra catchments`, layers `landslide` and `catchments_1` to `_4` of `drsv_hidro`, migration 0020 (`hazard_at`); `GET /api/v1/exposure?hazard=landslide` (D-083). To deploy: DEPLOYMENT.md §3.14.
 
