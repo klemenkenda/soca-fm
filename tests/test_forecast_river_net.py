@@ -171,6 +171,8 @@ def test_what_the_net_always_misses_by_is_taken_off_and_a_flood_it_missed_is_not
     said = np.full((2, 14, 3, 3), 1.25)  # a quarter of the mean flow too much, every day
     out = river_mix.RiverMix.habit(said, y, Q)
     assert out == pytest.approx(np.full((2, 3), -0.25), abs=0.02)
+    said = 1.0 + 0.3 * r.normal(size=(1, 14, 3, 1)) + np.zeros((1, 14, 3, 3))  # now too much, now too little
+    assert (river_mix.RiverMix.habit(said, np.ones((1, 14)), Q) == 0).all()
 
 
 def test_no_weight_no_change_and_no_flow_below_nothing():

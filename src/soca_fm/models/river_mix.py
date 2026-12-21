@@ -12,7 +12,8 @@ runs along straight lines through the middles of the days.
 difference is taken, so a gauge whose zero was shifted does no harm.
 
 **What it always misses by.** The archive ends in 2024, and some gauges have carried less water since (or a new
-zero). The net is asked for the last fourteen days too, and the median of its misses is taken off.
+zero). The net is asked for the last fourteen days too, and if it missed to the same side on nearly all
+of them, the median of its misses is taken off.
 
 A gauge the net was not fitted on, or without a rating curve, keeps the forecast of ``chronos2_runoff``.
 """
@@ -29,10 +30,11 @@ import pandas as pd
 from .base import CATCHMENT, Array, Context, QuantileForecast
 from .chronos2_runoff import Chronos2Runoff
 
-WEIGHTS = (0.5, 0.5, 0.5)  # of the net on the first, second and third day
+WEIGHTS = (0.25, 0.5, 0.5)  # of the net on the first, second and third day: chosen on the summer of 2020
 DAY = 24
 MIN_HOURS = 12  # known values of a day for its mean to count
 CHECK = 14  # days behind on which the net is asked too, to see what it always misses by
+ALWAYS = 0.8  # the share of those days on which it must have missed to the same side
 _CODE = re.compile(r"^arso:hydro:surface:(\d+):")
 
 
@@ -78,14 +80,17 @@ class RiverMix:
     def habit(said: Array, y: Array, quantiles: list[float]) -> Array:
         """What the net has been missing by, lately and always: [gauge, day ahead].
 
-        The median of measured less forecast over the last ``CHECK`` days, had it been asked on each of them.
+        The median of measured less forecast over the last ``CHECK`` days, had it been asked on each of them,
+        where nearly all of them (``ALWAYS``) go the same way; else nothing: the misses are then only scatter.
         A river that was diverted, or a gauge that was moved, since the archive ends is off by the same every
         day; a flood it missed is a day or two of fourteen, and does not move a median."""
         n = said.shape[2]
         middle = said[..., int(np.argmin(np.abs(np.array(quantiles) - 0.5)))]
         out = np.zeros((len(y), n))
         for h in range(n):  # asked at the end of day -CHECK - 1 + j, the first day ahead is y[:, j]
-            out[:, h] = np.median(y[:, h:] - middle[:, : y.shape[1] - h, h], axis=1)
+            miss = y[:, h:] - middle[:, : y.shape[1] - h, h]
+            one_way = np.maximum((miss > 0).mean(axis=1), (miss < 0).mean(axis=1)) >= ALWAYS
+            out[:, h] = np.where(one_way, np.median(miss, axis=1), 0)
         return out
 
     def mix(self, ctx: Context, base: Array, quantiles: list[float]) -> tuple[Array, dict[str, Any]]:
