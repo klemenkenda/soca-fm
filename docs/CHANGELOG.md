@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21 02:36: Plan 12, vector tiles deployed on sentinel
+
+- Pulled ebd553f (PR #102), `jobs restart api`. No migration. The pull also brought plan 11's rule changes (D-069) and plan 15's web changes (D-068, D-070); neither was applied: the rules job was not restarted, `rules sync` not run, the web application not rebuilt.
+- `GET /api/v1/tiles/...` answers on sentinel: zoom 7 roads 116 kB in 230 ms uncached, entities 45 kB, events 8 kB.
+- Check 7: the largest tile of zoom 7, all layers together, 338 kB (limit 500 kB).
+
 ## 2026-12-21: Plan 12, vector tiles (code only; nothing is deployed)
 
 - `store/queries/tiles.py` and `GET /api/v1/tiles/{layer}/{z}/{x}/{y}.mvt`: roads, rivers, entities, flood zones and events as Mapbox Vector Tiles, by zoom, the entities and events as the caller may see them (D-071). `docs/openapi.json` and the web client's types regenerated.
