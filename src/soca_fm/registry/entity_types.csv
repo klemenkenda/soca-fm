@@ -52,3 +52,4 @@ water_source,Water source,Vodni vir,point,true
 water_treatment,Water treatment plant,Priprava pitne vode,point,true
 wastewater_plant,Wastewater treatment plant,Čistilna naprava,point,true
 telecom_site,Telecommunications site,Telekomunikacijski objekt,point,true
+supply_area,Assumed supply area,Predpostavljeno oskrbno območje,polygon,false
