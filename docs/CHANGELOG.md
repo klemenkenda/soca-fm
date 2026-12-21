@@ -4,6 +4,10 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 13, issue times of the forecasts and ECMWF fetched as it comes (code)
+
+- `targets.yaml`: the live groups are issued at 02:20, 08:20, 14:20 and 20:20 UTC. `ecmwf_opendata`: every half hour, to today's runs, with the 12 UTC run of the last days (D-092). To deploy: pull (the supervisor reloads itself and takes the new period of `ecmwf_opendata`), `jobs restart forecast`, `jobs restart api`.
+
 ## 2026-12-21: Plan 12 part D, dependencies between infrastructures (code)
 
 - `infra dependencies` and `infra cascade`: what could be affected when a substation, line, road or bridge is out of service (D-091). Migration 0021. To deploy: DEPLOYMENT.md §3.14.
