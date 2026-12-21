@@ -1020,15 +1020,19 @@ def test_weather_from_the_store_goes_into_runs_as_issued_and_into_backtests_with
         issue = dt.datetime(2026, 12, day, tzinfo=dt.UTC)
         run_id = db.execute("INSERT INTO forecast_run (model_id, issue_time) VALUES (%s, %s) RETURNING run_id",
                             [model, issue]).fetchone()[0]  # fmt: skip
+        # every 6 hours for three days, then once a day, as the provider's runs are
         values += [
-            (run_id, sid, issue + dt.timedelta(hours=h), -1, float(day)) for sid in ids for h in range(0, 241, 6)
+            (run_id, sid, issue + dt.timedelta(hours=h), -1, float(day))
+            for sid in ids
+            for h in [*range(0, 73, 6), 96, 120, 144]
         ]
     from soca_fm.store import db as store_db
 
     store_db.copy_rows(db, "forecast_value", ["run_id", "series_id", "valid_ts", "q", "value"], values)
     db.commit()
     cov = targets.Covariates("nwp", (targets.Field("temperature", ("2t",), "level"),))
-    g = db_group(covariates=cov, models=("persistence", "seasonal_naive", "weatherman"))
+    # 80 hours ahead: past the run's six-hourly part, where a step lies between values a day apart
+    g = db_group(covariates=cov, models=("persistence", "seasonal_naive", "weatherman"), horizon=80)
     real = models.load
     monkeypatch.setattr(models, "load", lambda name: Weatherman() if name == "weatherman" else real(name))
     t = dataclasses.replace(all_targets(g), lags={"default": pd.Timedelta("1h"), "nwp": pd.Timedelta("9h")})

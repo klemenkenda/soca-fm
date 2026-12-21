@@ -276,7 +276,8 @@ test('a place shows what is measured there by quantity, with the latest value, a
   expect(calls.some((c) => c.url.includes('/series/7/data'))).toBe(true);
   expect(calls.some((c) => c.url.includes('/series/2/data'))).toBe(false);
   expect(await screen.findByText('earthquake')).toBeInTheDocument();
-  expect(new URL(calls.find((c) => c.url.includes('/events'))!.url).searchParams.get('bbox')).toBe('13.6756,46.0856,13.8756,46.2256');
+  // (the menu asks for the incidents of the day, without a box)
+  expect(calls.map((c) => new URL(c.url)).filter((u) => u.pathname.endsWith('/events')).map((u) => u.searchParams.get('bbox'))).toContain('13.6756,46.0856,13.8756,46.2256');
 });
 
 function machine(name: string, role: string, now: number, more: object = {}) {

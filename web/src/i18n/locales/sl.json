@@ -1201,7 +1201,11 @@
     "title": "Dogodki zadnjih 24 ur",
     "none": "V zadnjih 24 urah ni bilo dogodkov.",
     "loggedOut": "Intervencije in dogodki na cestah so vidni po prijavi.",
-    "all": "Pokaži vseh {{n}}"
+    "all": "Pokaži vseh {{n}}",
+    "count_one": "{{count}} dogodek v 24 urah",
+    "count_two": "{{count}} dogodka v 24 urah",
+    "count_few": "{{count}} dogodki v 24 urah",
+    "count_other": "{{count}} dogodkov v 24 urah"
   },
   "live": {
     "title": "Stanje podrobno",

@@ -1145,7 +1145,9 @@
     "title": "Incidents of the last 24 hours",
     "none": "No incidents in the last 24 hours.",
     "loggedOut": "Interventions and road events are shown after login.",
-    "all": "Show all {{n}}"
+    "all": "Show all {{n}}",
+    "count_one": "{{count}} incident in 24 hours",
+    "count_other": "{{count}} incidents in 24 hours"
   },
   "live": {
     "title": "Situation in detail",
