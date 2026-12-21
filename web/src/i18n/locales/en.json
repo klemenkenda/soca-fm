@@ -617,7 +617,7 @@
   },
   "alerts": {
     "title": "Open warnings",
-    "onMap": "Show on the map",
+    "onMap": "Warnings from measurements",
     "data": "Also alerts on the data",
     "none": "No open warnings.",
     "since": "opened {{age}}",
@@ -1239,13 +1239,10 @@
     "web": "ARSO's page",
     "until": "until {{to}}",
     "ahead": "announced, from {{from}} to {{to}}",
-    "severity": {
-      "1": "yellow",
-      "2": "orange",
-      "3": "red"
-    },
     "count_one": "{{count}} official warning",
-    "count_other": "{{count}} official warnings"
+    "count_other": "{{count}} official warnings",
+    "here": "Official warnings of ARSO for this place",
+    "none": "No official warnings."
   },
   "arso": {
     "by": "ARSO: {{what}}",

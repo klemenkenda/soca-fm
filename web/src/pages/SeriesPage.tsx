@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router';
 import { downloadUrl, useMe, useQuantities, useSeries } from '../api/queries';
 import { hasRole } from '../auth';
 import flow from '../components/catalogue/catalogue.module.css';
+import { OfficialWarningsAt } from '../components/alerts/OfficialWarnings';
 import { Download } from '../components/Download';
 import { SeriesChart } from '../components/SeriesChart';
 import { SeriesForecast } from '../components/SeriesForecast';
@@ -37,6 +38,7 @@ export function SeriesPage() {
             <>
               <h1>{name}</h1>
               {data.place && <p className={css.lead}>{data.place}</p>}
+              {data.entity_id != null && <OfficialWarningsAt entity={data.entity_id} />}
               <div className={css.card}>
                 <div className={css.cardHead}>
                   <Value

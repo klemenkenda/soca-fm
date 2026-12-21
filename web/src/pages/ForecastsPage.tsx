@@ -14,6 +14,8 @@ import {
   type ForecastGroup,
 } from '../api/queries';
 import { hasRole } from '../auth';
+import { OfficialWarnings } from '../components/alerts/OfficialWarnings';
+import type { OfficialHazard } from '../components/board/official';
 import { Expected } from '../components/alerts/Expected';
 import { Attribution } from '../components/Attribution';
 import { Answer, NoData } from '../components/states';
@@ -22,6 +24,9 @@ import { StateIcon } from '../components/status/StateIcon';
 import css from '../components/status/status.module.css';
 import { formatDuration, formatNumber, formatTime, formatUnit, plainCode } from '../format';
 import page from './page.module.css';
+
+/** ARSO's warnings that speak of what a group forecasts. */
+const HAZARDS_OF: Record<string, OfficialHazard[]> = { rivers: ['flood', 'rain'], sea: ['coast', 'flood', 'wind'] };
 
 export function ForecastsPage() {
   const { t } = useTranslation();
@@ -50,6 +55,7 @@ export function ForecastsPage() {
                   </button>
                 ))}
               </div>
+              {HAZARDS_OF[group.id] && <OfficialWarnings hazards={HAZARDS_OF[group.id]} />}
               <Expected group={group.id} most={30} />
               <GroupFacts group={group} />
               <GroupSeries key={group.id} group={group.id} />
