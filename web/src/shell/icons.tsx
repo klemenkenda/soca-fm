@@ -45,6 +45,13 @@ const paths: Record<string, ReactNode> = {
       <path d="M9 4v14M15 6v14" />
     </>
   ),
+  objects: (
+    <>
+      <path d="M12 3.5 15.5 9.5h-7z" />
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1" />
+      <circle cx="17" cy="16.8" r="3.4" />
+    </>
+  ),
   panel: (
     <>
       <rect x="3.5" y="4.5" width="17" height="15" rx="2" />

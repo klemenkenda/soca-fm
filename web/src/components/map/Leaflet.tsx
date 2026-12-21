@@ -162,6 +162,8 @@ interface Props {
   basemap: Basemap;
   dark: boolean;
   onPick: (id: number) => void;
+  /** the map itself, for a page that adds layers of its own; null when it is taken down */
+  onMap?: (map: L.Map | null) => void;
   label: string;
 }
 
@@ -179,6 +181,7 @@ export function LeafletMap({
   basemap,
   dark,
   onPick,
+  onMap,
   label,
 }: Props) {
   const box = useRef<HTMLDivElement>(null);
@@ -191,6 +194,7 @@ export function LeafletMap({
   const alertLayer = useRef<L.LayerGroup | null>(null);
   const areaLayer = useRef<L.LayerGroup | null>(null);
   const pick = useRef(onPick);
+  const tell = useRef(onMap);
   const pickArea = useRef(onPickArea);
   useEffect(() => {
     pick.current = onPick;
@@ -221,6 +225,8 @@ export function LeafletMap({
     m.createPane('alerts').style.zIndex = '620'; // above the places, below the tooltips
     alertLayer.current = L.layerGroup().addTo(m);
     map.current = m;
+    const told = tell.current;
+    told?.(m);
     // while nobody has zoomed or panned, a change of size (the side panel opening) fits the country again
     let fitted = true;
     m.on('zoomstart movestart', (e) => {
@@ -251,6 +257,7 @@ export function LeafletMap({
       el.removeEventListener('wheel', mark);
       el.removeEventListener('keydown', mark);
       seen?.disconnect();
+      told?.(null);
       m.remove();
       map.current = null;
     };

@@ -11,6 +11,9 @@ import time
 
 ANONYMOUS_PER_MINUTE = 60  # per address
 AUTHENTICATED_PER_MINUTE = 600  # per account
+# A map asks for a dozen tiles at each move, and they are small and kept: they are counted apart, this many
+# times the allowance of other requests, so that looking around does not use up what the page needs.
+TILES_TIMES = 5
 
 
 class Buckets:

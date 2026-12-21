@@ -1,0 +1,72 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { expect, test, vi } from 'vitest';
+
+import { ANONYMOUS, renderApp, stubApi } from '../test/app';
+
+// Leaflet draws nothing in a page without layout; the layers themselves are tested in vectorTiles.test.ts
+vi.mock('../components/map/Leaflet', async (actual) => ({
+  ...(await actual<typeof import('../components/map/Leaflet')>()),
+  LeafletMap: () => <div data-testid="map" />,
+}));
+
+const type = (code: string, name: string, n: number, n_placed: number, sources: string[] = []) => ({
+  code, name, geom_kind: 'point', critical: true, n, n_placed, sources,
+});
+const credit = (source: string, attribution: string) => ({ source, title: source, attribution, licence: null, licence_url: null });
+const API = {
+  'GET /api/v1/auth/me': { body: ANONYMOUS },
+  'GET /api/v1/alerts': { body: { items: [], next: null, attribution: [] } },
+  'GET /api/v1/map/base': { body: { country: null, municipalities: [], rivers: [], bands: [] } },
+  'GET /api/v1/entities/types': {
+    body: {
+      items: [
+        type('fire_station', 'Fire station', 912, 912, ['osm']),
+        type('power_plant', 'Power plant', 23, 19, ['gurs_kgi']),
+        type('charging_site', 'Charging site', 1536, 0),
+        type('school', 'School', 0, 0),
+      ],
+      networks: [{ layer: 'roads', sources: ['gurs_kgi'] }, { layer: 'floods', sources: ['drsv_hidro'] }],
+      attribution: [credit('osm', '© OpenStreetMap contributors'), credit('gurs_kgi', 'GURS'), credit('drsv_hidro', 'DRSV')],
+    },
+  },
+  'GET /api/v1/entities': { body: { items: [{ entity_id: 5, type: 'fire_station', name: 'PGD Bled', geom_quality: 'approximate' }], next: null } },
+  'GET /api/v1/entities/5': {
+    body: {
+      entity_id: 5, type: 'fire_station', name: 'PGD Bled', lon: 14.1, lat: 46.37, geom_quality: 'approximate', access_class: 'public',
+      attrs: { origin: 'osm:n1', register: { kind: 'volunteer', source: 'osm' } }, xrefs: [], series: [],
+      relations: [{ type: 'depends_on', direction: 'out', entity_id: 8, name: 'RTP Bled', entity_type: 'power_plant', weight: null }],
+      attribution: [credit('osm', '© OpenStreetMap contributors')],
+    },
+  },
+};
+
+test('the map of objects counts every kind, says what has no place and what there is nothing of', async () => {
+  localStorage.clear();
+  stubApi(API);
+  await renderApp('/objects');
+  expect(await screen.findByText('931 objects on the map')).toBeInTheDocument(); // the main places are on at first
+  expect(screen.getByText('without a position: 4')).toBeInTheDocument();
+  expect(screen.getByRole('checkbox', { name: /Charging site/ })).toBeDisabled();
+  expect(within(screen.getByRole('region', { name: 'Nothing to show yet' })).getByText('School')).toBeInTheDocument();
+  // who is credited follows what is shown
+  expect(screen.getByText(/OpenStreetMap contributors/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('checkbox', { name: /Fire station/ }));
+  expect(screen.getByText('19 objects on the map')).toBeInTheDocument();
+  expect(screen.queryByText(/OpenStreetMap contributors/)).not.toBeInTheDocument();
+  expect(JSON.parse(localStorage.getItem('soca-objects-on')!)).not.toContain('fire_station');
+});
+
+test('an object found by name opens with its facts and ties, and its kind is switched on', async () => {
+  localStorage.setItem('soca-objects-on', '[]');
+  stubApi(API);
+  const { router } = await renderApp('/objects');
+  await userEvent.type(await screen.findByRole('searchbox'), 'bled');
+  await userEvent.click(await screen.findByRole('button', { name: /PGD Bled/ }));
+  expect(router.state.location.search).toBe('?entity=5');
+  const drawer = within(await screen.findByRole('complementary', { name: 'The chosen object' }));
+  expect(await drawer.findByText('volunteer')).toBeInTheDocument();
+  expect(drawer.getByRole('button', { name: /RTP Bled/ })).toBeInTheDocument();
+  expect(drawer.getByRole('link', { name: 'Open its page' })).toHaveAttribute('href', '/entities/5');
+  await waitFor(() => expect(screen.getByText('912 objects on the map')).toBeInTheDocument());
+});
