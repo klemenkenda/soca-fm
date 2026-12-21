@@ -3,6 +3,7 @@
     python -m soca_fm.registry sync [--source X ...] [--dry-run]   files -> tables
     python -m soca_fm.registry review [--limit N]                  what a person should look at
     python -m soca_fm.registry lock KEY [--unlock]                 keep a series row as edited by hand
+    python -m soca_fm.registry inventory [--out FILE]              what the store holds, per source -> docs/INVENTORY.md
     python -m soca_fm.registry quantities                          write quantities.csv anew from the
                                                                    semantic table (hand edits are kept)
 
@@ -14,6 +15,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+from pathlib import Path
 from typing import Any
 
 import psycopg
@@ -21,7 +23,7 @@ import psycopg
 from soca_fm.config import get_settings
 from soca_fm.store import db
 
-from . import licences, normalise, quantities, sync
+from . import inventory, licences, normalise, quantities, sync
 
 log = logging.getLogger("soca_fm.registry")
 
@@ -140,6 +142,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("key")
     p.add_argument("--unlock", action="store_true")
     sub.add_parser("quantities", help="write quantities.csv anew from the semantic table")
+    p = sub.add_parser("inventory", help="write docs/INVENTORY.md from the database")
+    p.add_argument("--out", type=Path, default=inventory.OUT)
     p = sub.add_parser("licences", help="write docs/LICENCES.md anew from the connectors")
     p.add_argument("--check", action="store_true", help="only say whether the file is current")
     a = ap.parse_args(argv)
@@ -198,6 +202,9 @@ def main(argv: list[str] | None = None) -> int:
         with db.connect() as conn:
             if a.command == "review":
                 print(review(conn, a.limit))
+                return 0
+            if a.command == "inventory":
+                log.info("wrote %s", inventory.write(conn, a.out))
                 return 0
             if not lock(conn, a.key, not a.unlock):
                 log.error("no series with the key %s", a.key)

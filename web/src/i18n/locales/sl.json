@@ -534,8 +534,6 @@
     },
     "events": "Dogodki",
     "period": "Obdobje",
-    "day": "24 ur",
-    "week": "7 dni",
     "unplaced": "Ni na zemljevidu ({{n}})",
     "unplacedHint": "Državne vrste in kraji brez položaja.",
     "basemap": "Podlaga",
@@ -564,7 +562,39 @@
     "full": "Celoten zaslon",
     "exitFull": "Zapri celoten zaslon",
     "asList": "Prikazani kraji kot seznam",
-    "listMore": "in še {{n}}: zožite z iskanjem"
+    "listMore": "in še {{n}}: zožite z iskanjem",
+    "periods": {
+      "day": "24 ur",
+      "week": "7 dni",
+      "month": "30 dni",
+      "year": "1 leto",
+      "years3": "3 leta",
+      "all": "vsa leta",
+      "1961_1990": "1961–1990",
+      "1991_2020": "1991–2020",
+      "2015_2024": "2015–2024"
+    },
+    "seriousOnly": "samo z mrtvimi ali hudo poškodovanimi",
+    "policeUntil": "Policijski podatki o nesrečah od {{from}} do {{to}}: policija jih objavi z nekajmesečnim zamikom.",
+    "eventsUnplaced": "Brez kraja jih je {{n}}; teh na zemljevidu ni.",
+    "fields": "Po vsej državi",
+    "noField": "nič",
+    "fieldNone": "Za ta zemljevid je trenutno poročalo premalo postaj.",
+    "legend": "Legenda",
+    "field": {
+      "air_temperature": "Temperatura zraka zdaj",
+      "pm10": "Delci PM10",
+      "precipitation_climate": "Letne padavine",
+      "temperature_climate": "Povprečna temperatura"
+    },
+    "fieldStations": "Število postaj: {{n}}, od {{low}} do {{high}}, zadnja vrednost {{time}}.",
+    "fieldClimate": "Povprečje države {{mean}}. Od 1961–1990 do 2015–2024: {{change}}.",
+    "fieldNote": {
+      "air_temperature": "Ocena med postajami: običajna temperatura meseca na vsakem kraju, premaknjena za toliko, kolikor so bližnje postaje toplejše ali hladnejše. Hladnega zraka v dolinah morda ne pokaže.",
+      "pm10": "Samo do 10 km od postaje; drugod ni podlage za vrednost. Nepreverjeni urni podatki; dnevna mejna vrednost je 50 µg/m³.",
+      "precipitation_climate": "Povprečje na leto. Barve pomenijo isto v vseh treh obdobjih.",
+      "temperature_climate": "Povprečje najvišje in najnižje dnevne temperature. Barve pomenijo isto v vseh treh obdobjih."
+    }
   },
   "licence": {
     "title": "Licenca podatkov",

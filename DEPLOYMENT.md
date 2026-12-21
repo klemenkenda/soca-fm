@@ -393,8 +393,9 @@ The application under `web/` is the site: the job `dashboard` serves its built f
 - Logging in starts in the application, goes to the provider and returns to the page the visitor came from.
 - atena does not run the job `dashboard`, so nothing of this exists there.
 - Dashboards (D-078) are rows of the table `dashboard`, made in the application under Dashboards by an `analyst` or `admin`; one for everybody only by an `admin`. They are in the database's backup.
-- Not shown any more, until the plans that bring them back: the sensor map and its warnings (plan 15 step C), the heatmaps, the table "still to download" with rates and limits, the growth chart. See plan 15, acceptance checks.
-- Left on disk by the old pages, used by nothing: `data\dashboard\series_store` (19.5 GB), `filecache.pkl`, `inventory.json`, `history.jsonl`, `profiles\`, `heatmaps\`. Deleting them needs the owner's yes.
+- Maps over the whole country (D-081) need the climate averages: `python -m soca_fm.fields.climate`, once. It reads `data/raw/published/files/sloclim_v2` and writes `data/fields/climate.npz`; needs `h5py`. Without the file the map does not offer them. The API sees a new file at once.
+- `docs/INVENTORY.md` is written from the database: `python -m soca_fm.registry inventory --out <file>`, then commit it from a working copy that is not the live one.
+- Not shown any more: the table "still to download" with rates and limits, the growth chart, slow traffic from NAP's vehicle data. See plan 15, acceptance checks.
 
 ### 3.14 Registers (plan 12)
 
@@ -484,7 +485,7 @@ Outlines and official codes of municipalities, administrative units and settleme
 - `python -m soca_fm.infra check` measures the tiles of zoom 7 (acceptance check 7); it takes a few seconds.
 ### 3.15 Forecasts (plan 13)
 
-The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a file in `src/soca_fm/models/`. The job `forecast` runs it since 2026-12-21 (the owner's go): power, rivers, air and sea every six hours at :20, persistence, seasonal naive and Chronos-2 (D-081). Migration 0013 (`forecast_score`) is applied on sentinel since 2026-12-21, with the road network's 0014; the table stays empty until a run or `forecast score` is started.
+The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a file in `src/soca_fm/models/`. The job `forecast` runs it since 2026-12-21 (the owner's go): power, rivers, air and sea every six hours at :20, persistence, seasonal naive and Chronos-2 (D-082). Migration 0013 (`forecast_score`) is applied on sentinel since 2026-12-21, with the road network's 0014; the table stays empty until a run or `forecast score` is started.
 
 | To | Run |
 |---|---|
@@ -500,7 +501,7 @@ The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a
 
 - Needs the extras `db` and `forecast` (PyYAML, pyarrow); both libraries are in sentinel's environment already.
 - **Chronos-2** needs the extra `tsfm` (`torch`, `chronos-forecasting`; in sentinel's environment since D-013) and its weights in the user's Hugging Face cache, where they are; it runs on the GPU in half precision, 0.8 GB at most. If it fails the other models of the run are stored and `data\logs\forecast.log` has the error. **ETS** needs the extra `models` (`statsmodels`, installed on sentinel 2026-12-21 with `uv pip install`, which added seven packages and changed none). Do not install `statsforecast` there: it takes pandas back to 2.
-- **Band factors** (`calibration` of a group in `targets.yaml`, D-081): every back-test prints `band_factor`, by what each model's band would have had to be multiplied to hold 80 %. Take them from one period, write them into the file, and judge them by a back-test of a later period before they go live.
+- **Band factors** (`calibration` of a group in `targets.yaml`, D-082): every back-test prints `band_factor`, by what each model's band would have had to be multiplied to hold 80 %. Take them from one period, write them into the file, and judge them by a back-test of a later period before they go live.
 - `backtest`, `targets` and `run --dry` only read the database, so they may be run from a separate worktree (§3.7, with `SOCA_FM_DATABASE_URL` in the environment and `--out` outside `data`). A back-test of rivers over two weeks, every six hours, took 3.5 minutes; of power over 53 days, 11 seconds.
 - **The queue** (D-057): for every enabled group whose issue time has come the service puts one job `run` into the queue `forecast` (key `forecast:run:<group>:<issue time>`), and from 02:00 UTC one job `score` a day, which scores the last ten issue days again, and one job `thin`. A job is done in one transaction. One that fails is tried again by the queue (three attempts, 30 s and 60 s apart); the schedule never asks twice for the same issue time, so a run that failed for good is made by hand with `run --group G --issue T`. What was asked and what came of it: `SELECT kind, payload, status, attempts, error, result FROM job WHERE queue = 'forecast' ORDER BY job_id DESC`.
 - **What a page shows** (`GET /api/v1/series/{id}/forecast`, the section Forecast of a series' page): the newest run of one model, the one its group names as `shown` in `targets.yaml`, with the band from the 10th to the 90th percentile; below it that model's evaluation on the series by lead time, history (origin `backtest`) and issued forecasts (origin `live`) apart. After a change of `targets.yaml`: `jobs restart forecast` and `jobs restart api`.

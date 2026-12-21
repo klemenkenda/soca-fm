@@ -1240,7 +1240,20 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 
 **Consequences.** 1,173,376 buildings; 2,108,835 of 2,108,912 residents are placed, 77 live in cells without a residential building. In the Q100 zones: 36,147 buildings and about 78,000 residents (Ljubljana 13,500, Celje 10,300, Jesenice 5,200). A building counts by its point: one whose edge alone is flooded is missed. The flood map covers the buildings of about 650,000 residents; elsewhere it says nothing.
 
-## D-081: Forecasting, second part: Chronos-2 and ETS, bands that hold what they say, which model runs and which is shown (2026-12-21)
+## D-081: The map's layers over the whole country come from the API, packed (2026-12-21)
+
+**Context.** The old map had ten heatmaps (D-024), built by the site's own process from files. The new map showed only events of a day or a week. Plan 15 asks that every old feature is in the application or dropped with the owner's agreement.
+
+**Decision.** The rules of D-024 stay: event layers together, each in its colour; of the quantities that colour the whole country one at a time.
+
+- **Events** (`GET /events/density`): counts per cell of 0.025 degrees for 30 days, 1 year, 3 years or all years, from the database. The period of police accidents ends with the newest one, because the police publish months later. Serious accidents are a choice under the accidents (severity 3 and 4). Accidents are counted per cell, no longer spread along roads: that needed NAP's network, whose shapes are not in the store.
+- **Quantities** (`GET /map/fields/{id}`): computed when asked for and cached, from the stations the caller may see. Temperature and PM10 use the networks of the authorities, not citizens' sensors. The answer is one byte a cell, in rows evenly spaced in web Mercator, so the browser only colours it.
+- **Climate**: built once from SLOCLIM into `data/fields/climate.npz` on cells of 1 km. Without the file no quantity is offered.
+- **Slow traffic** is not in the application: the shapes of NAP's 107,000 stretches are only in a table of about 3 GB that is not kept. The owner decides whether to fetch it or to drop the layer.
+
+**Consequences.** Most 112 interventions have no place, so their long periods show only those that do. Nothing runs in the background for these layers.
+
+## D-082: Forecasting, second part: Chronos-2 and ETS, bands that hold what they say, which model runs and which is shown (2026-12-21)
 
 The owner asked that the gap to plan 13's acceptance checks be closed. This records what was built for it, what was measured, and what follows from the numbers.
 

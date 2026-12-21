@@ -253,3 +253,35 @@ class Neighbourhood(Model):
     nodes: list[Node]
     edges: list[Edge]
     truncated: bool = False
+
+
+class MapFieldItem(Model):
+    id: str = Field(examples=["air_temperature"])
+    unit: str
+    periods: list[str] = Field(description="The first is the one to start with.")
+
+
+class MapFieldList(Model):
+    items: list[MapFieldItem]
+
+
+class MapField(Model):
+    """A quantity on a grid. `values` is base64 of one byte a cell, row by row from the north-west:
+    0 for no value, 1 to 255 for `min` to `max`. The rows are evenly spaced in web Mercator."""
+
+    id: str
+    period: str
+    unit: str
+    bounds: list[list[float]] = Field(description="South-west and north-east corner, each latitude and longitude.")
+    nx: int
+    ny: int
+    min: float
+    max: float
+    values: str
+    stations: int | None = Field(None, description="Stations it was estimated from.")
+    lowest: float | None = Field(None, description="The lowest value measured at one of them.")
+    highest: float | None = None
+    time: dt.datetime | None = Field(None, description="The newest measurement in it.")
+    mean: float | None = Field(None, description="Of a climate average: the mean of the country.")
+    change: float | None = Field(None, description="Of a climate average: from 1961-1990 to 2015-2024.")
+    attribution: list[Credit] = []

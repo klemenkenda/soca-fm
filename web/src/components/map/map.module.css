@@ -126,3 +126,13 @@
 .asList { margin: 4px 0 6px; font-size: 13px; }
 .asList summary { cursor: pointer; color: var(--accent); width: max-content; }
 .asList ul { margin-top: 6px; }
+.fieldLegend {
+  position: absolute; left: 14px; bottom: 28px; z-index: 700; width: 300px; max-width: calc(100% - 28px); padding: 12px 14px;
+  font-size: 12.5px; background: var(--panel-solid); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-pop);
+}
+.fieldLegend b { font-size: 13.5px; }
+.fieldLegend p { margin: 6px 0 0; color: var(--muted); }
+.ramp { height: 10px; margin: 8px 0 4px; border-radius: 3px; }
+.scale { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+.sub { margin-left: 26px; }
+.period { min-height: 30px; padding: 2px 8px; font: inherit; font-size: 13px; color: var(--fg); background: var(--panel-solid); border: 1px solid var(--line-strong); border-radius: var(--radius-s); }

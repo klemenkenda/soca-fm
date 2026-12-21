@@ -21,6 +21,7 @@ router = APIRouter(tags=["events"], responses=ERRORS)
 
 JSON_MAX = 1000  # events in one page of JSON
 GEOJSON_MAX = 5000  # features in one answer
+TTL_DENSITY = 3600  # months and years of events: an hour more or less does not show
 
 
 def _cursor(row: dict[str, Any]) -> str:
@@ -162,6 +163,47 @@ def event_summary(
         return {"start": start, "end": end, "cell_deg": queries.CELL_DEG, **found}, []
 
     return cache.respond(request, access, ttl=cache.TTL_LIST, build=build, extra=(days,))
+
+
+PERIODS = {"month": 30, "year": 365, "years3": 1096, "all": None}  # days
+LAG = dt.timedelta(days=31)  # an older newest event: the source publishes late, and a period ends with it
+
+
+@router.get(
+    "/events/density",
+    response_model=models.EventDensity,
+    summary="Events of a type per cell of a grid, over a longer period",
+    responses=NOT_FOUND,
+)
+def event_density(
+    request: Request,
+    db: Database,
+    access: Caller,
+    type: Annotated[
+        str, Query(description="An event type; it stands for the types below it too.", examples=["traffic_accident"])
+    ],
+    period: Annotated[Literal["month", "year", "years3", "all"], Query(description="Up to now.")] = "year",
+    min_severity: Annotated[int | None, Query(ge=0, le=4, description="At least this severity.")] = None,
+) -> Response:
+    """For a map of where things happen. The period ends now, or with the newest event where a source
+    publishes months later (the police accidents). Events without a place are counted, not drawn."""
+
+    def build() -> tuple[Any, set[int]]:
+        kinds = queries.with_children(db.conn, [type])
+        if kinds is None:
+            raise not_found("event type")
+        now = dt.datetime.now(dt.UTC)
+        newest = queries.newest(db.conn, access, kinds)
+        end = newest if newest is not None and now - newest > LAG else now
+        days = PERIODS[period]
+        start = None if days is None else end - dt.timedelta(days=days)
+        found = queries.density(db.conn, access, types=kinds, start=start, end=end, min_severity=min_severity)
+        sources = found.pop("sources")
+        first = found.pop("first")
+        body = {"type": type, "start": start or first, "end": end, "cell_deg": queries.DENSITY_DEG, **found}
+        return {**body, "attribution": credits(request, db, sources)}, sources
+
+    return cache.respond(request, access, ttl=TTL_DENSITY, build=build)
 
 
 @router.get("/events/{event_id}", response_model=models.EventDetail, summary="One event", responses=NOT_FOUND)

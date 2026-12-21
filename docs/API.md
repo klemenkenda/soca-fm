@@ -72,6 +72,8 @@ People log in with Google or GitHub, by invitation only; there are no passwords 
 | `GET /events/{id}` | One event with its geometry. |
 | `GET /dashboards`, `GET /dashboards/{slug}` | The dashboards the caller may see; one with its document: `layout`, `filters`, `widgets` (D-078). |
 | `PUT /dashboards/{slug}`, `GET /dashboards/{slug}/versions` | An analyst who is logged in saves one (`version`: the one that was edited, 0 for a new one; 409 when another was saved since) and sees its last 20 versions. |
+| `GET /events/density` | Events of a `type` per cell of about 2 km for a `period` of `month`, `year`, `years3` or `all`, with `min_severity`. The period ends with the newest event where a source publishes months later. |
+| `GET /map/fields`, `GET /map/fields/{id}` | The quantities the map can draw over the whole country, and one of them as a packed grid: air temperature and PM10 from the stations the caller may see, climate averages from SLOCLIM (D-081). |
 | `GET /events/types` | The types of events, and what severity 0 to 4 means for each. |
 
 An event carries the access class of its source: 112 interventions, NAP road events, ARSO's own earthquake list and

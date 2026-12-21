@@ -239,7 +239,7 @@ Downloaded from Zenodo / PANGAEA with checksum verification, then converted with
 
 ## 9. Inventory: downloaded data on sentinel
 
-*Full table: `docs/INVENTORY.md` (regenerate with `python -m soca_fm.ingest inventory` on sentinel). Live view: the "SOČA-FM data download status" dashboard (claude.ai artifact).*
+*Full table: `docs/INVENTORY.md` (regenerate with `python -m soca_fm.registry inventory` on sentinel). Live view: the "SOČA-FM data download status" dashboard (claude.ai artifact).*
 
 Snapshot **12-18 12:13**:
 

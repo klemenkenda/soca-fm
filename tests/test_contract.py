@@ -25,7 +25,7 @@ LISTING = ROOT / "tests" / "fixtures" / "raw_listing"
 LISTED_ON = dt.date(2026, 12, 20)
 
 MODS = cli.discover()
-TOOLS = {n for n, m in MODS.items() if m.DOMAIN == "meta"}          # inventory, provenance: not connectors
+TOOLS = {n for n, m in MODS.items() if m.DOMAIN == "meta"}          # provenance: not a connector
 CONNECTORS = sorted(set(MODS) - TOOLS)
 
 MIGRATED = [n for n in CONNECTORS if hasattr(MODS[n], "SPEC")]
@@ -186,7 +186,6 @@ ALLOWED_WRITES = {
     ("ecmwf_opendata", "process_run", "write_bytes"),
     ("eea_aq", "run", "to_csv"),
     ("eobs", "download", "open:wb"),
-    ("inventory", "run", "to_parquet"), ("inventory", "run", "write_text"),
     ("nib_buoy", "_ca_bundle", "write_text"),
     ("provenance", "backfill", "write_text"), ("provenance", "check_links", "write_text"),
     ("provenance", "run", "write_text"),
@@ -292,7 +291,7 @@ def test_progress_of(tmp_path, monkeypatch):
     assert cli.progress_of("sistat --tables 05L1018S,05J1031S")[:2] == (1, 2)
     d, t, o = cli.progress_of("energy_charts --kinds price --start 2026-11-01")
     assert t >= 1 and o == 1 and d == 0
-    assert cli.progress_of("inventory") is None
+    assert cli.progress_of("provenance") is None
 
 
 def test_progress_never_asks_the_provider(monkeypatch):

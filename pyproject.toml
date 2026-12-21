@@ -63,7 +63,7 @@ ignore = ["E501"]
 [tool.ruff.lint.per-file-ignores]
 # OLD: everything but real mistakes is off (E9, F63, F7, F82, F811, B006, B008 stay on)
 # ingest: the modules that existed before the connector contract (plan 09), by name
-"src/soca_fm/ingest/{__init__,__main__,_arso_net,_eumetsat_auth,arso_hydro,arso_live,arso_meteo,arso_potresi,atena,borzen,calendar_si,cdse_stats,cli,cmems,common,copernicus_cds,ecmwf_opendata,eea_aq,elektro_ljubljana,eles,eles_slovenija,energy_charts,entsoe,entsog,eo_sites,eobs,eurostat,gee,geo,gie,goriva_si,inventory,jao,lightning,modis_ornl,nap,nasa_power,nib_buoy,open_meteo,plants_live,police_accidents,provenance,published,radioaktivnost,seismic_emsc,sensor_community,sistat,sos112,static_layers,sunseed,traffic_si}.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "SIM", "RUF", "B0", "B9", "F401", "F841", "F541", "F601"]
+"src/soca_fm/ingest/{__init__,__main__,_arso_net,_eumetsat_auth,arso_hydro,arso_live,arso_meteo,arso_potresi,atena,borzen,calendar_si,cdse_stats,cli,cmems,common,copernicus_cds,ecmwf_opendata,eea_aq,elektro_ljubljana,eles,eles_slovenija,energy_charts,entsoe,entsog,eo_sites,eobs,eurostat,gee,geo,gie,goriva_si,jao,lightning,modis_ornl,nap,nasa_power,nib_buoy,open_meteo,plants_live,police_accidents,provenance,published,radioaktivnost,seismic_emsc,sensor_community,sistat,sos112,static_layers,sunseed,traffic_si}.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "SIM", "RUF", "B0", "B9", "F401", "F841", "F541", "F601"]
 "src/soca_fm/ingest/assets/*" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "SIM", "RUF", "B0", "B9", "F401", "F841", "F541", "F601"]
 "src/soca_fm/dashboard/*" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "SIM", "RUF", "B0", "B9", "F401", "F841", "F541", "F601"]
 "src/soca_fm/jobs/*" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "SIM", "RUF", "B0", "B9", "F541"]
@@ -82,7 +82,7 @@ ignore = ["E501"]
 python_version = "3.12"
 ignore_missing_imports = true
 follow_imports = "silent"
-files = ["src/soca_fm/config.py", "src/soca_fm/store", "src/soca_fm/registry", "src/soca_fm/auth", "src/soca_fm/api", "src/soca_fm/events", "src/soca_fm/infra", "src/soca_fm/rules", "src/soca_fm/forecast", "src/soca_fm/models"]
+files = ["src/soca_fm/config.py", "src/soca_fm/store", "src/soca_fm/registry", "src/soca_fm/auth", "src/soca_fm/api", "src/soca_fm/events", "src/soca_fm/infra", "src/soca_fm/fields", "src/soca_fm/rules", "src/soca_fm/forecast", "src/soca_fm/models"]
 
 [[tool.mypy.overrides]]
 module = ["soca_fm.config", "soca_fm.store.*", "soca_fm.auth", "soca_fm.auth.*"]

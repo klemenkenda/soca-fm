@@ -4,9 +4,19 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
-## 2026-12-21: Plan 13, Chronos-2 runs for all four forecast groups; ETS; calibrated bands (code and sentinel, D-081)
+## 2026-12-21: longer periods and maps over the whole country (code, D-081)
 
-- New models `chronos2` (GPU, zero-shot) and `ets` (`statsmodels`). Back-tested over 30 days for rivers, air and sea and six months for power; the tables are in D-081. Chronos-2 runs for power, rivers, air and sea and is the model shown for power, air and sea; rivers keep persistence.
+- Map: events of 30 days, 1 year, 3 years and all years, serious accidents alone; air temperature now, PM10, yearly precipitation and mean temperature of three periods. `GET /events/density`, `GET /map/fields`, `GET /map/fields/{id}`.
+- `docs/INVENTORY.md` comes from the database (`python -m soca_fm.registry inventory`); `python -m soca_fm.ingest inventory`, which scanned the files, is gone.
+- To deploy: pull, `python -m soca_fm.fields.climate` once, restart `api`, build `web/`. No migration.
+
+## 2026-12-21: dashboards deployed on sentinel
+
+- Pulled `main` at #113, `alembic upgrade head` (0018), `jobs restart api`, `web/` built.
+
+## 2026-12-21: Plan 13, Chronos-2 runs for all four forecast groups; ETS; calibrated bands (code and sentinel, D-082)
+
+- New models `chronos2` (GPU, zero-shot) and `ets` (`statsmodels`). Back-tested over 30 days for rivers, air and sea and six months for power; the tables are in D-082. Chronos-2 runs for power, rivers, air and sea and is the model shown for power, air and sea; rivers keep persistence.
 - Band calibration by lead bucket (`forecast/calibrate.py`, `calibration` in `targets.yaml`), used for Chronos-2 on air.
 - A live run stores the other models when one of them fails.
 - On sentinel: `statsmodels` 0.15 installed into the environment (seven packages added, none changed). To deploy: pull, `jobs restart forecast`, `jobs restart api`; then back-tests with `--keep-scores` so that the pages have Chronos-2's history.
@@ -14,8 +24,6 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-21: time and frame-rate budgets in CI (code, D-079)
 
 - `web/e2e/budgets.spec.ts` runs with the end-to-end paths. Nothing to deploy.
-
-## 2026-12-21: dashboards and their editor (code, D-077; migration 0018)
 
 ## 2026-12-21: dashboards and their editor (code, D-078; migration 0018)
 

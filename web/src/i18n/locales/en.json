@@ -508,8 +508,6 @@
     },
     "events": "Events",
     "period": "Period",
-    "day": "24 h",
-    "week": "7 days",
     "unplaced": "Not on the map ({{n}})",
     "unplacedHint": "National series and places without a position.",
     "basemap": "Background map",
@@ -534,7 +532,39 @@
     "full": "Full screen",
     "exitFull": "Leave full screen",
     "asList": "The places shown, as a list",
-    "listMore": "and {{n}} more: search to narrow down"
+    "listMore": "and {{n}} more: search to narrow down",
+    "periods": {
+      "day": "24 hours",
+      "week": "7 days",
+      "month": "30 days",
+      "year": "1 year",
+      "years3": "3 years",
+      "all": "all years",
+      "1961_1990": "1961–1990",
+      "1991_2020": "1991–2020",
+      "2015_2024": "2015–2024"
+    },
+    "seriousOnly": "only with dead or badly injured",
+    "policeUntil": "Police accidents from {{from}} to {{to}}: the police publish them months later.",
+    "eventsUnplaced": "{{n}} of them have no place and are not on the map.",
+    "fields": "Over the whole country",
+    "noField": "none",
+    "fieldNone": "Too few stations have reported for this map just now.",
+    "legend": "Legend",
+    "field": {
+      "air_temperature": "Air temperature now",
+      "pm10": "PM10 particles",
+      "precipitation_climate": "Yearly precipitation",
+      "temperature_climate": "Mean temperature"
+    },
+    "fieldStations": "From {{n}} stations, {{low}} to {{high}}, the newest value of {{time}}.",
+    "fieldClimate": "Mean of the country {{mean}}. From 1961–1990 to 2015–2024: {{change}}.",
+    "fieldNote": {
+      "air_temperature": "Estimated between stations: the usual temperature of the month at each place, moved by how much warmer or colder the stations nearby are. Cold air in valleys can be missed.",
+      "pm10": "Only within 10 km of a station; elsewhere there is nothing to base a value on. Unchecked hourly data; the daily limit is 50 µg/m³.",
+      "precipitation_climate": "Average per year. The colours mean the same in all three periods.",
+      "temperature_climate": "Average of the daily highest and lowest. The colours mean the same in all three periods."
+    }
   },
   "licence": {
     "title": "Licence of the data",
