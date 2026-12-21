@@ -17,6 +17,13 @@ export const KIND_OF: Record<string, Kind> = {
 };
 /** Weaker earthquakes are hardly felt. */
 export const FELT = 2;
+export const SHOWN_TYPES = Object.keys(KIND_OF);
+
+/** The kind of an event as the board and the alerts page show it; null when they leave it out. */
+export function kindOf(e: { type: string; magnitude?: number | null }): Kind | null {
+  const kind = KIND_OF[e.type];
+  return !kind || (kind === 'quake' && (e.magnitude ?? 0) < FELT) ? null : kind;
+}
 
 /** On a grid of 24, drawn as lines. */
 export const GLYPHS: Record<Kind | Risk, string> = {

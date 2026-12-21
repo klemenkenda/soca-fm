@@ -53,8 +53,9 @@ export function alertSvg(shape: Shape, glyph: Glyph, size: number): string {
   );
 }
 
-export function levelClass(level: string): string {
-  return `${css.icon} ${level === 'alarm' ? css.alarm : level === 'warning' ? css.warning : css.info}`;
+/** `expected`: from a forecast, drawn with a broken outline. */
+export function levelClass(level: string, expected = false): string {
+  return `${css.icon} ${expected ? `${css.expected} ` : ''}${level === 'alarm' ? css.alarm : level === 'warning' ? css.warning : css.info}`;
 }
 
 export function AlertIcon({
@@ -62,15 +63,17 @@ export function AlertIcon({
   glyph,
   level,
   size = 26,
+  expected = false,
 }: {
   shape: Shape;
   glyph: Glyph;
   level: string;
   size?: number;
+  expected?: boolean;
 }) {
   return (
     <span
-      className={levelClass(level)}
+      className={levelClass(level, expected)}
       data-shape={shape}
       data-glyph={glyph}
       aria-hidden="true"

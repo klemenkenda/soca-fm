@@ -1,0 +1,16 @@
+.section { margin-top: 34px; }
+.section h2 { margin: 0 0 10px; font-size: 17px; }
+.n { margin-left: 4px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.quiet { margin: 0 0 10px; font-size: 13.5px; color: var(--muted); }
+.list { margin: 0; padding: 0; list-style: none; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.list li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 12px 18px; }
+.list li + li { border-top: 1px solid var(--line); }
+/* as on the board: a filled disc is something that happened */
+.disc { box-sizing: border-box; width: 30px; height: 30px; padding: 6px; background: var(--fg); border-radius: 50%; }
+.disc svg { display: block; }
+.disc path { fill: none; stroke: var(--panel-solid); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.what { display: grid; gap: 3px; font-size: 14px; }
+.what small, .list time { color: var(--muted); font-size: 12.5px; }
+.list time { font-variant-numeric: tabular-nums; }
+.more { margin: 10px 0 0; padding: 0; font: inherit; font-size: 13.5px; color: var(--accent-strong); background: none; border: 0; cursor: pointer; text-decoration: underline; }
+@media (max-width: 640px) { .list time { grid-column: 2; } .list li { grid-template-columns: 30px minmax(0, 1fr); } }
