@@ -99,12 +99,14 @@ groups:
     season: 24
     every: 6h
     offset: 140min       # 02:20, 08:20, 14:20, 20:20 UTC (see `every/offset` above)
-    # chronos2 (D-082): level with persistence in a quiet month, far better over the summer of 2020,
-    # when the rivers moved; its band is the better one in both
-    models: [persistence, seasonal_naive, chronos2]
-    shown: chronos2
+    # chronos2_runoff (D-098): Chronos-2 given the flow a snow-and-runoff model of the catchment simulates
+    # from ECMWF's rain and temperature, and the gauges next upstream (runoff.py). chronos2, the gauge's
+    # own record alone, stays beside it to show what the weather adds
+    models: [persistence, seasonal_naive, chronos2, chronos2_runoff]
+    shown: chronos2_runoff
+    runoff: true
     # at the grid point nearest to the gauge, which is not the rain over its catchment. No model of
-    # the group reads them yet: chronos2_nwp gained nothing in a quiet month (D-088); for back-tests
+    # the group reads these: chronos2_nwp gained nothing in a quiet month (D-088); for back-tests
     covariates:
       source: ecmwf_opendata
       fields:
