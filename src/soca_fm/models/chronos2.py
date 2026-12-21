@@ -16,6 +16,9 @@ their past beside the target and their future over the steps asked for (the inte
 future of a covariate must be exactly as long as the forecast. A series without a grid point, or
 with a field that has no value ahead, is forecast without covariates, and ``stats`` counts them.
 
+``fields`` names the inputs that are read (by default the weather, not the flow of ``forecast/runoff.py``);
+one of them without a future is given as past only, and a series that lacks it goes without it.
+
 Needs the extra ``tsfm`` (``torch`` and ``chronos-forecasting``); both are imported at the first
 forecast only, so that naming the model costs nothing where it is not run.
 """
@@ -31,6 +34,7 @@ import numpy as np
 from .base import Context, QuantileForecast, last_valid
 
 WEIGHTS = "amazon/chronos-2"
+RIVER = ("runoff", "upstream")  # inputs of the river gauges: read by the models that name them (chronos2_runoff)
 MIN_VALUES = 32  # a series with fewer known values in its context is not forecast
 
 _lock = threading.Lock()
@@ -71,7 +75,9 @@ class Chronos2:
         fp16: bool = True,
         covariates: bool = False,
         name: str = "chronos2",
+        fields: tuple[str, ...] | None = None,
     ):
+        self.fields = fields
         self.name = name
         self.covariates = covariates
         self.weights = weights
@@ -92,8 +98,11 @@ class Chronos2:
         device = self.device or ("cuda" if torch.cuda.is_available() else "cpu")
         self.stats = {"device": device, "series": len(rows), "weights": self.weights}
         names: list[str] = []
+        behind: list[str] = []  # inputs known up to the issue time only
         if self.covariates:
-            names = sorted(set(ctx.past_covariates) & set(ctx.future_covariates))
+            mine = [k for k in ctx.past_covariates if (k in self.fields if self.fields else k not in RIVER)]
+            names = sorted(set(mine) & set(ctx.future_covariates))
+            behind = sorted(set(mine) - set(names)) if self.fields else []
             if not names:
                 raise ValueError(f"{self.name} reads weather inputs and the context of {ctx.group} has none")
         if len(rows):
@@ -114,16 +123,23 @@ class Chronos2:
             if len(plain):
                 series = [y[rows[i], : pos[rows[i]] + 1].astype(np.float32) for i in plain]
                 calls.append((plain, horizon + int(gap[plain].max()), series))
-            for g in sorted(set(gap[given].tolist())):
-                same = np.flatnonzero(given & (gap == g))
+            also = np.array(
+                [bool(behind) and all(np.isfinite(ctx.past_covariates[k][r]).any() for k in behind) for r in rows]
+            )
+            # one call takes series of one length ahead and with the same inputs
+            for g, more in sorted({(int(a), bool(b)) for a, b in zip(gap[given], also[given], strict=True)}):
+                same = np.flatnonzero(given & (gap == g) & (also == more))
                 tasks = []
                 for i in same:
                     r, cut = rows[i], pos[rows[i]] + 1
                     whole = {k: _whole(full[k][r]).astype(np.float32) for k in names}
+                    past = {k: v[:cut] for k, v in whole.items()}
+                    if more:
+                        past |= {k: _whole(ctx.past_covariates[k][r]).astype(np.float32)[:cut] for k in behind}
                     tasks.append(
                         {
                             "target": y[r, :cut].astype(np.float32),
-                            "past_covariates": {k: v[:cut] for k, v in whole.items()},
+                            "past_covariates": past,
                             "future_covariates": {k: v[cut : cut + g + horizon] for k, v in whole.items()},
                         }
                     )
@@ -137,7 +153,9 @@ class Chronos2:
                         values = g.float().cpu().numpy()[0]  # [ahead, quantile]
                         out[rows[i]] = values[gap[i] : gap[i] + horizon]
             if names:
-                self.stats.update(covariates=names, with_covariates=int(given.sum()))
+                self.stats.update(covariates=names + behind, with_covariates=int(given.sum()))
+                if behind:
+                    self.stats["with_past_only"] = int((given & also).sum())
             self.stats["seconds"] = round(time.perf_counter() - t, 3)
             self.stats["fp16"] = bool(on_gpu and self.fp16)
             if on_gpu:
