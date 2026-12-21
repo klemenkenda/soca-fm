@@ -4,6 +4,10 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 13, weather forecasts as inputs of a forecast (code)
+
+- `forecast/weather.py`, `covariates` in `targets.yaml`, model `chronos2_nwp`, `backtest --oracle` (D-088). Air runs and shows `chronos2_nwp`; rivers are unchanged. To deploy: pull, `jobs restart forecast`, `jobs restart api`; DEPLOYMENT.md §3.15.
+
 ## 2026-12-21: Plan 15, the board of parts as the first page, and the forecasts page (code)
 
 - `/` is a board: every part of the system, forecast group, live feed and source with a green, orange or red sign, details on click. The old overview is at `/now` (D-087).
