@@ -1560,7 +1560,7 @@ The owner's wish: accounts with a username and a password, and a place in the po
 
 **Consequences.** Job `scenarios` of the supervisor; no migration. The type is marked *experimental* in every answer until `docs/validation/flood-2023.md` exists.
 
-## D-099: Fire and police stations come from OpenStreetMap (2026-12-21)
+## D-101: Fire and police stations come from OpenStreetMap (2026-12-21)
 
 Plan 12, register B4. The owner asked for them from OpenStreetMap, since no open national register of either was found. Connector `osm`, importer `infra/stations.py`.
 

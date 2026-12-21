@@ -7,7 +7,7 @@ the extract: ``raw/osm/files/pois_<yyyymmdd>.zip``; a date on disk is not fetche
 
 Attributes: ``osm_id``, ``fclass`` (the kind of place, e.g. ``fire_station``), ``name``. The importer
 (``soca_fm.infra.stations``) reads the newest file. Used only where no official register is open
-(D-099): the data are under the ODbL (share-alike) and must stay separable.
+(D-101): the data are under the ODbL (share-alike) and must stay separable.
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""Fire and police stations from OpenStreetMap: no open national register of either was found (D-099).
+"""Fire and police stations from OpenStreetMap: no open national register of either was found (D-101).
 
 Input: the newest ``raw/osm/files/pois_<yyyymmdd>.zip`` (connector ``osm``). What is taken:
 

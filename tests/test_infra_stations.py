@@ -1,4 +1,4 @@
-"""Fire and police stations of OpenStreetMap (D-099): connector ``osm``, importer ``soca_fm.infra.stations``.
+"""Fire and police stations of OpenStreetMap (D-101): connector ``osm``, importer ``soca_fm.infra.stations``.
 The files here are hand-made and tiny; nothing asks the network."""
 
 from __future__ import annotations
