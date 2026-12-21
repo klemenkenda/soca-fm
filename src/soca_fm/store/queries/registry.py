@@ -209,10 +209,13 @@ def related(
 _SERIES = """
     SELECT s.series_id, s.key, s.source_id, so.name AS source, s.entity_id, qn.code AS quantity, s.variable,
            s.unit, s.statistic, EXTRACT(epoch FROM s.period)::float8 AS period_s, s.time_label, s.time_source,
-           s.kind, s.official, s.access_class, s.first_ts, s.last_ts, s.n_obs{more}
+           s.kind, s.official, s.access_class, s.first_ts, s.last_ts, s.n_obs{place}{more}
     FROM series s JOIN source so ON so.source_id = s.source_id
     LEFT JOIN quantity qn ON qn.quantity_id = s.quantity_id{joins}
 """
+# the name of the series' place, when the caller may see the place
+_PLACE = """,
+           (SELECT e.name FROM entity e WHERE e.entity_id = s.entity_id AND {seen}) AS place"""
 # the latest value of a series; a value whose flag masks is left out, its time stays
 _LATEST_COLUMNS = """,
            l.ts AS latest_ts, CASE WHEN f.masks THEN NULL ELSE l.value END AS latest_value,
@@ -420,7 +423,11 @@ def series(
     if q:
         where.append(_MATCH)
         params["q"] = like(q)
-    query = _SERIES.format(more=_LATEST_COLUMNS if latest else "", joins=_LATEST_JOINS if latest else "")
+    query = _SERIES.format(
+        place=_PLACE.format(seen=access.clause("e.access_class")),
+        more=_LATEST_COLUMNS if latest else "",
+        joins=_LATEST_JOINS if latest else "",
+    )
     return _rows(conn, f"{query} WHERE {' AND '.join(where)} ORDER BY s.series_id LIMIT %(limit)s", params)
 
 
@@ -429,7 +436,11 @@ def series_one(conn: Conn, access: Access, *, series_id: int | None = None, key:
     if (series_id is None) == (key is None):
         raise ValueError("name the series by its id or by its key, not both")
     by = "s.series_id = %(id)s" if series_id is not None else "s.key = %(key)s"
-    query = _SERIES.format(more=_LATEST_COLUMNS + ", s.meta", joins=_LATEST_JOINS)
+    query = _SERIES.format(
+        place=_PLACE.format(seen=access.clause("e.access_class")),
+        more=_LATEST_COLUMNS + ", s.meta",
+        joins=_LATEST_JOINS,
+    )
     found = _rows(
         conn,
         f"{query} WHERE {by} AND {access.clause('s.access_class', 's.source_id')}",

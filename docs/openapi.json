@@ -4454,6 +4454,18 @@
             "description": "Seconds between values; null: irregular.",
             "title": "Period S"
           },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name of its place, when the caller may see the place.",
+            "title": "Place"
+          },
           "quantity": {
             "anyOf": [
               {
@@ -4781,6 +4793,18 @@
             ],
             "description": "Seconds between values; null: irregular.",
             "title": "Period S"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name of its place, when the caller may see the place.",
+            "title": "Place"
           },
           "quantity": {
             "anyOf": [
@@ -5116,6 +5140,18 @@
             ],
             "description": "Seconds between values; null: irregular.",
             "title": "Period S"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name of its place, when the caller may see the place.",
+            "title": "Place"
           },
           "quantity": {
             "anyOf": [

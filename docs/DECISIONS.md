@@ -1032,3 +1032,15 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 - The rest of B4 (schools, kindergartens, fire and police stations) waits for its own official registers.
 
 **Consequences.** On the register of 2026-12-20: 31 hospitals (27 public, matching NIJZ; 4 private), 60 health centres, 385 pharmacies, 252 care homes; 724 of the 728 placed at their house number, 4 at their settlement. The 60 health centres are not NIJZ's 62 "zdravstveni domovi" one to one: the register files Osnovno zdravstvo Gorenjske, which runs several health centres, as one institute, and two student services and an ambulance service as public primary care; no check is made on them. Anonymous visitors do not see these entities while the source is restricted.
+
+## D-065: Threshold lines on the charts; scales on the overview that show the weather (2026-12-21)
+
+**Context.** The owner asked for warning and alarm lines on the charts (orange and red), and for the overview's map scales to say something: a citizen thermometer at -110 °C had spread the temperature classes over a hundred degrees. For snow and precipitation they asked for bars.
+
+**Decision.**
+
+- **Lines on a chart** are the thresholds `GET /series/{id}/rules` gives (D-063, plan 11): warning dashed in orange, alarm in red, a limit of level info grey and dashed. A line far above the data is listed under the chart, with what it is compared with and its basis, but not drawn, so it does not flatten the curve.
+- **Series carry the name of their place** (`place`), when the caller may see the place, for the catalogue's descriptions.
+- **Scales on the overview's map** are drawn from the values that are plausible: inside the quantity's valid range and within eight median deviations of the median. What is left out is counted under the map, with the names in the hover. Air temperature has even steps (0.5, 1, 2, 2.5, 5 °C) over the middle 90 % of the values, six blue shades below zero and six orange above, zero always an edge when a value is below it. Water temperature has even steps in one hue; discharge and wind keep quantile classes, worked out anew from what is shown. Snow depth and precipitation are amounts and are drawn as bars on one scale, a dot where there is none.
+
+**Consequences.** A new threshold rule shows on the charts of its series without a change to the pages.

@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 12, health providers on sentinel (01:12 to 01:15)
+
+With the owner's go, in the live checkout:
+
+- `git pull` to 78d9710 (only PR #87 was new); `python -m soca_fm.registry sync` (sources `zzzs_rizddz`, restricted, and `gurs_rn`, public).
+- `python -m soca_fm.ingest zzzs_rizddz`: `rizddz_20261220.zip`, 0.5 MB. `python -m soca_fm.ingest gurs_rn`: `addresses_20261219.zip`, 109 MB.
+- `python -m soca_fm.infra health`: 728 entities created (31 hospitals, 60 health centres, 385 pharmacies, 252 care homes), all with their municipality, 724 placed at their house number, all `restricted`. A second run skipped the files. No migration, nothing restarted.
+- `infra check`: 27 public hospitals, as NIJZ counts (check 4).
 ## 2026-12-21: ARSO's river and groundwater pages of summer 2020 in the live corpus (01:03 to 01:07)
 
 With the owner's go:
@@ -21,6 +29,12 @@ The two registers were downloaded to a laptop and imported into a local database
 - `ingest/zzzs_rizddz.py`: RIZDDZ, the register of providers of health care, as ZZZS publishes it nightly. `ingest/gurs_rn.py`: GURS's register of addresses (CC BY 4.0). `ingest/jgp.py`: the JGP download, now shared with `gurs_kgi`.
 - `infra/health.py`, `python -m soca_fm.infra health`: 31 hospitals (27 public, as NIJZ counts), 60 health centres, 385 pharmacies, 252 care homes; 724 of 728 placed at their house number (D-064).
 - To deploy: DEPLOYMENT.md §3.14, "Health and care".
+
+## 2026-12-21: threshold lines on the charts, better scales on the overview (code, D-065)
+
+- Earlier on 2026-12-21, deployed on sentinel: #83 (overview and map; `jobs restart api` and `jobs restart dashboard`) and #84 (minimizing the menu and the layers, full screen; build only).
+- New: `place` on series; the lines of `/series/{id}/rules` on the charts; plausible values and better classes on the overview, bars for snow and precipitation.
+- To deploy: pull, `jobs restart api`, build `web/`.
 
 ## 2026-12-21: Web application: the time axis of a chart shows the day (code only; not deployed)
 

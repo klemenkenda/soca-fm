@@ -433,7 +433,7 @@ Outlines and official codes of municipalities, administrative units and settleme
 - Order at the first deployment: `alembic upgrade head` (revision 0014: the table `road_edge`), the download, `infra roads`.
 - Bridges and tunnels are entities; a later file that lacks one leaves its entity and counts it as `missing`.
 
-**Health and care** (D-064; **not deployed yet**): hospitals, health centres, pharmacies and care homes of RIZDDZ, placed with GURS's register of addresses.
+**Health and care** (D-064; deployed on 2026-12-21): hospitals, health centres, pharmacies and care homes of RIZDDZ, placed with GURS's register of addresses.
 
 | To | Run |
 |---|---|

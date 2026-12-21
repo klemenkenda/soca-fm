@@ -88,3 +88,9 @@
 .axis { fill: var(--dim); font-size: 11.5px; }
 .activity .tip { transform: translate(-50%, calc(-100% - 6px)); }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.bar { stroke: var(--map-land); stroke-width: 1.5; }
+.station:hover .bar { stroke: var(--fg); }
+.zero { fill: var(--map-edge); stroke: none; }
+.barLegend { display: flex; align-items: flex-end; gap: 14px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.barLegend li { display: flex; align-items: flex-end; gap: 6px; }
+.barLegend span { display: block; width: 8px; border-radius: 2px; }

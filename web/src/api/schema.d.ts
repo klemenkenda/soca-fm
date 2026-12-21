@@ -2791,6 +2791,11 @@ export interface components {
              */
             period_s?: number | null;
             /**
+             * Place
+             * @description The name of its place, when the caller may see the place.
+             */
+            place?: string | null;
+            /**
              * Quantity
              * @example air_temperature
              */
@@ -2923,6 +2928,11 @@ export interface components {
              */
             period_s?: number | null;
             /**
+             * Place
+             * @description The name of its place, when the caller may see the place.
+             */
+            place?: string | null;
+            /**
              * Quantity
              * @example air_temperature
              */
@@ -3050,6 +3060,11 @@ export interface components {
              * @description Seconds between values; null: irregular.
              */
             period_s?: number | null;
+            /**
+             * Place
+             * @description The name of its place, when the caller may see the place.
+             */
+            place?: string | null;
             /**
              * Quantity
              * @example air_temperature

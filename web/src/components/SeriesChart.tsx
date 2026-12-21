@@ -3,7 +3,7 @@
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useSeriesData, type Series } from '../api/queries';
+import { useSeriesData, useThresholds, type Series } from '../api/queries';
 import { API } from '../auth';
 import { formatInstant, formatNumber, formatUnit } from '../format';
 import { Attribution } from './Attribution';
@@ -30,6 +30,12 @@ export function SeriesChart({ series, label }: { series: Series; label: string }
   const [range, setRange] = useState<Range>((series.period_s ?? 0) >= 86400 ? '1y' : '7d');
   const { start, end } = span(series, range);
   const data = useSeriesData(series.series_id, start, end);
+  const thresholds = useThresholds(series.series_id, lang);
+  const lines = (thresholds.data?.items ?? []).map((x) => ({
+    value: x.value,
+    level: x.level,
+    label: `${x.label} ${formatNumber(x.value, lang, 3)}`,
+  }));
   const unit = formatUnit(series.unit);
 
   return (
@@ -64,8 +70,28 @@ export function SeriesChart({ series, label }: { series: Series; label: string }
                   periodS={series.period_s}
                   lang={lang}
                   label={label}
+                  lines={lines}
                 />
               </Suspense>
+              {lines.length > 0 && (
+                <ul className={css.lines} aria-label={t('chart.thresholds')}>
+                  {(thresholds.data?.items ?? []).map((x) => (
+                    <li key={x.rule} data-level={x.level}>
+                      <span className={css.lineKey} aria-hidden="true" />
+                      {t(`chart.level.${x.level}`)}: {x.label}, {number(x.value)}
+                      {x.compared && ` (${x.compared})`}
+                      {x.basis_url ? (
+                        <>
+                          {' '}
+                          <a href={x.basis_url} target="_blank" rel="noreferrer noopener" title={x.basis || undefined}>
+                            {t('chart.basis')}
+                          </a>
+                        </>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
               <p className={css.summary}>
                 {t('chart.summary', {
                   from: formatInstant(answer.ts[0]!, lang, series.time_label),

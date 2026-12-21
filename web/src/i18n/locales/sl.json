@@ -199,7 +199,14 @@
     "csv_one": "Prenesi te vrednosti kot CSV ({{count}} vrstica)",
     "csv_two": "Prenesi te vrednosti kot CSV ({{count}} vrstici)",
     "csv_few": "Prenesi te vrednosti kot CSV ({{count}} vrstice)",
-    "csv_other": "Prenesi te vrednosti kot CSV ({{count}} vrstic)"
+    "csv_other": "Prenesi te vrednosti kot CSV ({{count}} vrstic)",
+    "thresholds": "Pragovi",
+    "level": {
+      "info": "Meja",
+      "warning": "Opozorilo",
+      "alarm": "Alarm"
+    },
+    "basis": "vir"
   },
   "entity": {
     "name": "Ime",
@@ -459,7 +466,12 @@
     "eventCount_few": "{{n}} dogodki",
     "eventCount_other": "{{n}} dogodkov",
     "severity": "resnost {{n}}",
-    "behind": "zaostaja"
+    "behind": "zaostaja",
+    "implausible_one": "{{n}} neverjetna vrednost izpuščena",
+    "implausible_two": "{{n}} neverjetni vrednosti izpuščeni",
+    "implausible_few": "{{n}} neverjetne vrednosti izpuščene",
+    "implausible_other": "{{n}} neverjetnih vrednosti izpuščenih",
+    "barHint": "višina stolpca: količina (tretjina tiste na zemljevidu); pika: nič"
   },
   "map": {
     "title": "Zemljevid",
