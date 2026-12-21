@@ -1226,7 +1226,21 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 
 **Consequences.** On the development machine: interactive after 1.1 to 1.4 s; frames of 16.7 ms. The background tiles are answered by the test, so the speed of their servers is not in these numbers.
 
-## D-080: Forecasting, second part: Chronos-2 and ETS, bands that hold what they say, which model runs and which is shown (2026-12-21)
+## D-080: Buildings without their owners, residents estimated per building, exposure counted in advance (2026-12-21)
+
+**Context.** Plan 12, B5 asks for the buildings with use and floor area, step 12 for what lies in the hazard zones per municipality. A census cell of 1 km is wider than most flood zones, so the share of a cell's area says little about the people in a zone.
+
+**Decision.**
+
+- **Connector `gurs_kn`**, GURS real estate cadastre, CC BY 4.0. The published archive also names the owners and managers of every part of a building. **Only the buildings, their parts and one code list are written to disk**; the rest passes through a temporary file and is gone.
+- **Table `building`**, not entities: a point, the main use (the group with the largest area; cellars and garages count only where there is nothing else), all codes of use, areas, floors, dwellings, year, municipality.
+- **`people` is an estimate**: the residents of each census cell spread over the residential area of its buildings. It is for sums over an area. A single building, or its estimate, is not shown in any public view.
+- **`exposure_static`** is a table that `infra exposure` rebuilds, not a materialised view: the application's role refreshes it without owning it. Each count stands beside the municipality's total. Only entities of class `public` are counted.
+- **`GET /api/v1/exposure`** gives the sums by category or by municipality and says that residents are an estimate. The scenario `valid` tells where the flood map says anything.
+
+**Consequences.** 1,173,376 buildings; 2,108,835 of 2,108,912 residents are placed, 77 live in cells without a residential building. In the Q100 zones: 36,147 buildings and about 78,000 residents (Ljubljana 13,500, Celje 10,300, Jesenice 5,200). A building counts by its point: one whose edge alone is flooded is missed. The flood map covers the buildings of about 650,000 residents; elsewhere it says nothing.
+
+## D-081: Forecasting, second part: Chronos-2 and ETS, bands that hold what they say, which model runs and which is shown (2026-12-21)
 
 The owner asked that the gap to plan 13's acceptance checks be closed. This records what was built for it, what was measured, and what follows from the numbers.
 

@@ -2,7 +2,7 @@
 
 **Phase 3.** Depends on 04–07; forecast alerts need 11.
 
-**State, 2026-12-21:** live on sentinel every six hours for power, rivers, air and sea with persistence, seasonal naive and Chronos-2 (D-080); three of the six acceptance checks are met, the fourth is a matter of six days. What follows is the state of the first part.
+**State, 2026-12-21:** live on sentinel every six hours for power, rivers, air and sea with persistence, seasonal naive and Chronos-2 (D-081); three of the six acceptance checks are met, the fourth is a matter of six days. What follows is the state of the first part.
 
 **State, 2026-12-20:** the first part is written and tested (`src/soca_fm/forecast/`, `src/soca_fm/models/`, `tests/test_forecast.py`, migration 0013); nothing of it runs as a service yet. Decisions, the first numbers and four questions for the owner are in D-057.
 
@@ -89,11 +89,11 @@ Keep the list in `src/soca_fm/forecast/targets.yaml` (quantity, selector, step, 
 ## Acceptance checks
 
 - [ ] Leakage tests pass (step 3) *(they do, `tests/test_forecast.py`: a context is unchanged whatever is written into the time after its issue time, and a covariate run is never one published later)* and a deliberate leak (using observed weather as future covariate) is caught by a test that compares back-test skill with the `oracle` label required.
-- [x] 30-day back-test table for rivers and air exists for persistence, seasonal naive, ETS and Chronos-2, with skill scores and coverage. *(2026-12-21, D-080: 120 issue times to 2026-12-20.)*
+- [x] 30-day back-test table for rivers and air exists for persistence, seasonal naive, ETS and Chronos-2, with skill scores and coverage. *(2026-12-21, D-081: 120 issue times to 2026-12-20.)*
 - [ ] Live: a forecast for every enabled target exists for each of the last 24 scheduled issue times; cycle time recorded. *(Running since 2026-12-21 00:20 UTC, every six hours; 24 issue times are reached on 2026-12-27. A run keeps its seconds in its inputs.)*
-- [x] Coverage of the 10–90 % band on the back-test is between 70 % and 90 %; otherwise calibrate (conformal adjustment per lead bucket) and note it. *(2026-12-21, D-080, for the models that are shown: Chronos-2 on air is calibrated and held 76 to 81 % on days it had not seen; rivers, sea and power up to three days are inside as they are. Power at four to seven days is at 69.6 %.)*
+- [x] Coverage of the 10–90 % band on the back-test is between 70 % and 90 %; otherwise calibrate (conformal adjustment per lead bucket) and note it. *(2026-12-21, D-081, for the models that are shown: Chronos-2 on air is calibrated and held 76 to 81 % on days it had not seen; rivers, sea and power up to three days are inside as they are. Power at four to seven days is at 69.6 %.)*
 - [ ] Replay of 2023-08-04 with forecast rules: lead time and false alarms in the weeks before, reported.
-- [x] GPU peak memory under 9 GB during a full cycle. *(2026-12-21, D-080: 0.78 GB for the largest group, all river series at once; each run keeps its own peak in its inputs.)*
+- [x] GPU peak memory under 9 GB during a full cycle. *(2026-12-21, D-081: 0.78 GB for the largest group, all river series at once; each run keeps its own peak in its inputs.)*
 
 ## Pitfalls
 

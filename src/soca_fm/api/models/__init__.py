@@ -40,6 +40,7 @@ from .dashboards import (
 )
 from .data import DataQuery, DataSeries, LatestItem, LatestPage, QueryData, SeriesData
 from .events import Event, EventCell, EventDetail, EventHour, EventPage, EventSummary, EventType, EventTypeList
+from .exposure import Exposure, ExposureItem
 from .forecasts import ForecastEvaluation, ForecastLead, ForecastRun, ForecastStep, SeriesForecast
 from .ops import OpsIngest, OpsJobs, OpsLog, OpsMachines
 from .registry import (
@@ -91,6 +92,8 @@ __all__ = [
     "EventSummary",
     "EventType",
     "EventTypeList",
+    "Exposure",
+    "ExposureItem",
     "FeatureCollection",
     "ForecastEvaluation",
     "ForecastLead",

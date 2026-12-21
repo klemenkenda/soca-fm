@@ -421,6 +421,14 @@ def test_the_base_map_holds_outlines_only(client):
     assert body["country"] is None or body["country"]["type"] in {"Polygon", "MultiPolygon", "GeometryCollection"}
 
 
+def test_exposure_answers_by_category_and_by_municipality(client):
+    body = ok(client.get(f"{V1}/exposure"), models.Exposure)
+    assert body["scenario"] == "Q100" and body["people_are"] == "estimate"
+    ok(client.get(f"{V1}/exposure", params={"by": "municipality", "scenario": "Q500"}), models.Exposure)
+    assert client.get(f"{V1}/exposure", params={"scenario": "Q1000"}).status_code == 422
+    assert client.get(f"{V1}/exposure", params={"hazard": "earthquake"}).status_code == 422
+
+
 def test_a_vector_tile_is_sent_as_such_and_a_tile_that_is_not_is_refused(client):
     r = client.get(f"{V1}/tiles/roads/7/69/45.mvt")
     assert r.status_code == 200 and r.headers["content-type"].startswith("application/vnd.mapbox-vector-tile")
