@@ -25,6 +25,7 @@ import { kmBetween, RISKS, useLive, type LiveAlert, type LiveEvent } from '../co
 import { within, type Kind, type Risk } from '../components/board/marks';
 import { areaOf, byArea, SEVERITY_COLOUR, wordsOf, type Official } from '../components/board/official';
 import { OfficialIcon } from '../components/board/OfficialIcon';
+import { OwnOrigin, RiskProvenance, SourceProvenance } from '../components/board/Provenance';
 import css from '../components/board/situation.module.css';
 import { coverOf, MAPPED_IN_PART, roundPeople, START } from '../components/exposure/choice';
 import { SeriesChart } from '../components/SeriesChart';
@@ -367,6 +368,23 @@ function AlertDetail({ alert: a, live }: { alert: Alert; live: Live }) {
         {a.series_id != null && (
           <Answer query={series}>{(data) => <SeriesChart series={data} label={name || a.title} />}</Answer>
         )}
+        <SourceProvenance
+          source={series.data?.source}
+          title={t('provenance.measured')}
+          how={t('provenance.measuredHow')}
+          dates={
+            !a.expected && a.last_ts ? [t('provenance.lastValue', { time: formatInstant(a.last_ts, lang) })] : []
+          }
+        >
+          {a.expected ? (
+            <OwnOrigin
+              title={t('provenance.forecast')}
+              how={t(a.expected.model.endsWith('_nwp') ? 'provenance.forecastWeather' : 'provenance.forecastHow', { model: a.expected.model, time: formatInstant(a.expected.issued, lang) })}
+            />
+          ) : (
+            <OwnOrigin title={t('provenance.rule')} how={t('provenance.ruleHow')} />
+          )}
+        </SourceProvenance>
         <p className={css.links}>
           {a.series_id != null && <Link to={`/series/${a.series_id}`}>{t('alertsPage.series')}</Link>}
           {a.entity_id != null && <Link to={`/entities/${a.entity_id}`}>{t('live.station')}</Link>}
@@ -428,6 +446,7 @@ function OfficialDetail({ warnings, live }: { warnings: Official[]; live: Live }
                 {[say(o.attrs.issuer), issued && formatInstant(issued, lang)].filter(Boolean).join(', ')}
               </dd>
             </dl>
+            <SourceProvenance source="meteoalarm" title={t('provenance.official')} how={t('provenance.officialHow')} />
             {/^https?:/.test(web) && (
               <p className={css.links}>
                 <a href={web} target="_blank" rel="noreferrer noopener">
@@ -505,6 +524,15 @@ function EventDetail({ events, live }: { events: LiveEvent[]; live: Live }) {
                   </div>
                 ))}
             </dl>
+            <SourceProvenance
+              source={e.event.source}
+              title={t('provenance.event')}
+              how={t(e.event.geom_quality === 'exact' ? 'provenance.eventHow' : 'provenance.eventNear')}
+              dates={[
+                t('provenance.received', { time: formatInstant(e.event.first_seen, lang) }),
+                t('provenance.confirmed', { time: formatInstant(e.event.last_seen, lang) }),
+              ]}
+            />
           </section>
         );
       })}
@@ -585,6 +613,7 @@ function Exposed({ id, first }: { id: number; first?: Risk }) {
           })}
         </tbody>
       </table>
+      <RiskProvenance hazards={order} open={first !== undefined} />
       {me.data && !me.data.anonymous && (
         <p className={css.links}>
           <Link to={`/dashboards/exposure?hazard=${first ?? 'flood'}&municipality=${id}`}>{t('live.exposure')}</Link>

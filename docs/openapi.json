@@ -2982,6 +2982,15 @@
             ],
             "title": "Municipality Id"
           },
+          "origins": {
+            "default": [],
+            "description": "Where the numbers come from, file by file.",
+            "items": {
+              "$ref": "#/components/schemas/ExposureOrigin"
+            },
+            "title": "Origins",
+            "type": "array"
+          },
           "people_are": {
             "const": "estimate",
             "default": "estimate",
@@ -3222,6 +3231,108 @@
           "type"
         ],
         "title": "ExposureMapWidget",
+        "type": "object"
+      },
+      "ExposureOrigin": {
+        "additionalProperties": false,
+        "properties": {
+          "file_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The date of the publisher's file that was counted.",
+            "title": "File Date"
+          },
+          "file_date_is": {
+            "default": "published",
+            "description": "`fetched`: the publisher gives no date, so this is the day the file was fetched.",
+            "enum": [
+              "published",
+              "fetched"
+            ],
+            "title": "File Date Is",
+            "type": "string"
+          },
+          "imported_at": {
+            "format": "date-time",
+            "title": "Imported At",
+            "type": "string"
+          },
+          "landing_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landing Url"
+          },
+          "licence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence"
+          },
+          "licence_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence Url"
+          },
+          "part": {
+            "description": "What of the numbers comes from here.",
+            "enum": [
+              "map",
+              "buildings",
+              "residents"
+            ],
+            "title": "Part",
+            "type": "string"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
+          },
+          "source": {
+            "description": "The identifier of the source.",
+            "examples": [
+              "zgs"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "part",
+          "source",
+          "imported_at"
+        ],
+        "title": "ExposureOrigin",
         "type": "object"
       },
       "ExposureRankingWidget": {

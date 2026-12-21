@@ -60,6 +60,7 @@ def exposure(
             "people_are": "estimate",
             "refreshed_at": queries.refreshed_at(db.conn, hazard),
             "items": rows,
+            "origins": queries.origins(db.conn, access, hazard, scenario),
             "attribution": credits(request, db, sources),
         }, sources
 

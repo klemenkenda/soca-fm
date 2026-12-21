@@ -59,4 +59,12 @@
 .table th { font-size: 12.5px; color: var(--muted); }
 .table small { display: block; font-size: 12.5px; color: var(--muted); }
 .table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.provenance { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.card .provenance h3, .provenance summary { margin: 0; font-size: 14px; font-weight: 650; }
+.provenance summary { cursor: pointer; }
+.provenance summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.provenance ul { display: grid; gap: 12px; margin: 10px 0 0; padding: 0; list-style: none; }
+.provenance p { max-width: 80ch; margin: 2px 0 0; }
+.provenance p.quiet { font-size: 13px; }
+.provenance ul + .quiet { margin-top: 12px; }
 @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } .panel { position: static; max-height: 420px; } }

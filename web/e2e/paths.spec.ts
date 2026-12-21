@@ -327,6 +327,24 @@ test('the board shows what the forecasts expect: beside the open warning of a pl
   expect(api.unexpected.filter((u) => !u.includes('/999'))).toEqual([]);
 });
 
+test('the details say where their data come from: a danger area, an event, a forecast', async ({ page }) => {
+  await serveApi(page, board(answers(OPERATOR)));
+  await page.goto('/situation?risk=wildfire&municipality=1');
+  const origins = page.locator('details', { hasText: 'Where the data come from' });
+  await expect(origins).toHaveAttribute('open', '');
+  await expect(origins.getByText('Fire risk of forests')).toBeVisible();
+  await expect(origins.getByText(/within 100 m; that distance is our choice/)).toBeVisible();
+  await expect(origins.getByRole('link', { name: 'Zavod za gozdove Slovenije (ZGS)' }).first()).toHaveAttribute('href', /prostor.zgs.gov.si/);
+  await expect(origins.getByText(/fetched on 21 Dec(ember)? 2026/).first()).toBeVisible();
+  await expect(origins.getByRole('link', { name: 'CC BY 4.0', exact: true })).toHaveCount(1); // the buildings once, not once a hazard
+  if (process.env.SHOT) await origins.screenshot({ path: 'test-results/provenance.png' });
+  await page.goto('/situation?event=1');
+  await expect(page.getByText(/first received/)).toBeVisible();
+  const { items: [soon] } = answers(OPERATOR)['GET /api/v1/forecasts/warnings']!.body as { items: { alert_id: number }[] };
+  await page.goto(`/situation?alert=${soon!.alert_id}`);
+  await expect(page.getByText(/Computed by SOCA-DT.*not an official forecast/)).toBeVisible();
+});
+
 test('an open board loads itself again when a newer version is deployed', async ({ page }) => {
   await serveApi(page, board(answers(OPERATOR)));
   await page.clock.install();

@@ -2604,6 +2604,12 @@ export interface components {
             /** Municipality Id */
             municipality_id?: number | null;
             /**
+             * Origins
+             * @description Where the numbers come from, file by file.
+             * @default []
+             */
+            origins: components["schemas"]["ExposureOrigin"][];
+            /**
              * People Are
              * @default estimate
              * @constant
@@ -2702,6 +2708,46 @@ export interface components {
              * @enum {string}
              */
             type: "exposure_map";
+        };
+        /** ExposureOrigin */
+        ExposureOrigin: {
+            /**
+             * File Date
+             * @description The date of the publisher's file that was counted.
+             */
+            file_date?: string | null;
+            /**
+             * File Date Is
+             * @description `fetched`: the publisher gives no date, so this is the day the file was fetched.
+             * @default published
+             * @enum {string}
+             */
+            file_date_is: "published" | "fetched";
+            /**
+             * Imported At
+             * Format: date-time
+             */
+            imported_at: string;
+            /** Landing Url */
+            landing_url?: string | null;
+            /** Licence */
+            licence?: string | null;
+            /** Licence Url */
+            licence_url?: string | null;
+            /**
+             * Part
+             * @description What of the numbers comes from here.
+             * @enum {string}
+             */
+            part: "map" | "buildings" | "residents";
+            /** Publisher */
+            publisher?: string | null;
+            /**
+             * Source
+             * @description The identifier of the source.
+             * @example zgs
+             */
+            source: string;
         };
         /**
          * ExposureRankingWidget

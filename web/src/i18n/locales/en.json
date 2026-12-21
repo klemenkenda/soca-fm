@@ -1188,6 +1188,50 @@
     "km": "{{n}} km",
     "issued": "Forecast issued"
   },
+  "provenance": {
+    "title": "Where the data come from",
+    "terms": "terms of use",
+    "file": "file of {{day}}",
+    "fetched": "fetched on {{day}}",
+    "counted": "Counted from these files on {{time}}.",
+    "lastValue": "last value {{time}}",
+    "received": "first received {{time}}",
+    "confirmed": "last seen in the source {{time}}",
+    "measured": "Measurements",
+    "measuredHow": "Values as the measuring place reports them.",
+    "rule": "Warning",
+    "ruleHow": "Raised by SOCA-DT when the measurements meet its rule; the rule's basis is named above. It is not an official warning.",
+    "forecast": "Forecast",
+    "forecastHow": "Computed by SOCA-DT from the measurements with the model {{model}}, issued {{time}}. It is not an official forecast.",
+    "forecastWeather": "Computed by SOCA-DT from the measurements and the weather forecast of ECMWF with the model {{model}}, issued {{time}}. It is not an official forecast.",
+    "official": "Official warning",
+    "officialHow": "Issued by ARSO and read through MeteoAlarm. The words, level and area are ARSO's.",
+    "event": "Report",
+    "eventHow": "As the source reported it.",
+    "eventNear": "As the source reported it. The place on the map is approximate.",
+    "of": {
+      "flood": {
+        "title": "Flood map",
+        "how": "Areas flooded by a 100-year flood. The map covers only part of the country."
+      },
+      "landslide": {
+        "title": "Landslide warning map",
+        "how": "By Geološki zavod Slovenije, 1:25,000, in six grades; the two highest count here. It shows where slides may start, not how far they reach."
+      },
+      "wildfire": {
+        "title": "Fire risk of forests",
+        "how": "Four degrees, from the ten-year forest plans; the two highest count here. It says how a forest is, not how dry it is today. A building counts if such forest is within 100 m; that distance is our choice."
+      },
+      "buildings": {
+        "title": "Buildings",
+        "how": "The real estate cadastre. A building counts by one point, not by its outline."
+      },
+      "residents": {
+        "title": "Residents",
+        "how": "An estimate: the 2021 census per square kilometre, spread over the homes there by floor area."
+      }
+    }
+  },
   "official": {
     "title": "Official warnings of ARSO",
     "failed": "The official warnings could not be loaded.",

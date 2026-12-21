@@ -524,7 +524,11 @@ export function board(table: Record<string, Answer>): Record<string, Answer> {
   };
   table['GET /api/v1/exposure'] = {
     body: {
-      hazard: 'flood', scenario: 'Q100', people_are: 'estimate', attribution: [CREDIT],
+      hazard: 'flood', scenario: 'Q100', people_are: 'estimate', attribution: [CREDIT], refreshed_at: '2026-12-21T13:52:20Z',
+      origins: [
+        { part: 'map', source: 'zgs', publisher: 'Zavod za gozdove Slovenije (ZGS)', landing_url: 'https://prostor.zgs.gov.si/pregledovalnik/', licence: 'No licence is named.', licence_url: 'https://prostor.zgs.gov.si/help', file_date: '2026-12-21', file_date_is: 'fetched', imported_at: '2026-12-21T13:50:25Z' },
+        { part: 'buildings', source: 'gurs_kn', publisher: 'GURS', landing_url: 'https://podatki.gov.si/dataset/kataster-nepremicnin', licence: 'CC BY 4.0. GURS general terms: name the source', licence_url: 'https://www.e-prostor.gov.si/', file_date: '2026-12-19', file_date_is: 'published', imported_at: '2026-12-21T04:03:05Z' },
+      ],
       items: names.map((name, i) => ({ municipality_id: i + 1, municipality: name, n: 100, n_all: 1000, people: 9000 - i * 500, people_all: 20000 })),
     },
   };
