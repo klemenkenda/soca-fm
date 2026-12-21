@@ -1264,6 +1264,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ops/flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where the records are, from the sources to the pages
+         * @description The data flow counted in records (a value of a series, or an event): by the field of the source,
+         *     collected or still to download, kept in the database, the lake or the table of events, what kind of
+         *     record it is, and who may see it. `waiting` is an estimate from the parts the downloads still plan.
+         *     Sources the caller has no grant on are left out.
+         */
+        get: operations["data_flow_api_v1_ops_flow_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ops/ingest": {
         parameters: {
             query?: never;
@@ -3252,6 +3275,100 @@ export interface components {
              */
             password: string;
         };
+        /** FlowFacts */
+        FlowFacts: {
+            /** Collected */
+            collected: number;
+            /** Daily */
+            daily?: number | null;
+            /** Db */
+            db: number;
+            /**
+             * Downloading
+             * @description Sources whose download is not complete.
+             */
+            downloading: string[];
+            /** Events */
+            events: number;
+            /**
+             * Hourly
+             * @description Rows of the hourly aggregate of the database, estimated.
+             */
+            hourly?: number | null;
+            /** Lake */
+            lake: number;
+            /**
+             * Parts Done
+             * @description Parts of all downloads that are here (a station and a year, a month of a grid).
+             */
+            parts_done: number;
+            /** Parts Planned */
+            parts_planned: number;
+            /** Series */
+            series: number;
+            /** Sources */
+            sources: number;
+            /** Sources With Records */
+            sources_with_records: number;
+        };
+        /** FlowLink */
+        FlowLink: {
+            /** Records */
+            records: number;
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+        };
+        /** FlowNode */
+        FlowNode: {
+            /**
+             * Column
+             * @description 0 the field of the source, 1 how far its download is, 2 the store, 3 the kind, 4 who may see it.
+             */
+            column: number;
+            /**
+             * Id
+             * @description `domain:*`, `step:*`, `store:*`, `kind:*` or `access:*`.
+             * @example store:lake
+             */
+            id: string;
+            /** Records */
+            records: number;
+        };
+        /** FlowSource */
+        FlowSource: {
+            /**
+             * Db
+             * @description Values in the database.
+             */
+            db: number;
+            /** Domain */
+            domain: string;
+            /** Events */
+            events: number;
+            /**
+             * Lake
+             * @description Values in the lake.
+             */
+            lake: number;
+            /**
+             * Parts Done
+             * @description Parts of its downloads that are here; null: it has no download.
+             */
+            parts_done?: number | null;
+            /** Parts Planned */
+            parts_planned?: number | null;
+            /** Series */
+            series: number;
+            /** Source */
+            source: string;
+            /**
+             * Step
+             * @description `complete`, `downloading`, or `live`: collected live only, nothing to download.
+             */
+            step: string;
+        };
         /**
          * ForecastAccuracy
          * @description How good the model was on history (back-tests), over the first 24 hours of its forecasts.
@@ -4549,6 +4666,19 @@ export interface components {
             started?: string | null;
             /** Version */
             version: string;
+        };
+        /**
+         * OpsFlow
+         * @description The data flow in records (a value of a series or an event), as the nodes and links of a diagram.
+         */
+        OpsFlow: {
+            facts: components["schemas"]["FlowFacts"];
+            /** Links */
+            links: components["schemas"]["FlowLink"][];
+            /** Nodes */
+            nodes: components["schemas"]["FlowNode"][];
+            /** Sources */
+            sources: components["schemas"]["FlowSource"][];
         };
         /** OpsIngest */
         OpsIngest: {
@@ -10315,6 +10445,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MapTraffic"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    data_flow_api_v1_ops_flow_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsFlow"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Logged in, but not as an operator. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description An argument cannot be used. */

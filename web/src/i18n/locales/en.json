@@ -431,7 +431,8 @@
       "live": "Live services",
       "processes": "Processes",
       "jobs": "Jobs and logs",
-      "loader": "Loader"
+      "loader": "Loader",
+      "flow": "Data flow"
     },
     "machines": "Machines",
     "levels": {
@@ -528,6 +529,81 @@
       "top": "Most memory on the machine",
       "command": "Command",
       "name": "Program"
+    },
+    "flow": {
+      "title": "Data flow",
+      "lead": "Every record that is here, from its source to who may see it. A record is one value of a series or one event; the width of a band is the number of records it carries.",
+      "note": "Only records that are here are drawn. What the downloads still plan is counted in parts (a station and a year, a month of a grid), which differ too much in size to be turned into records. The hourly and daily averages are made from the database's values and are not drawn as records of their own.",
+      "column": {
+        "0": "Field of the source",
+        "1": "Download of the source",
+        "2": "Kept in",
+        "3": "Kind of record",
+        "4": "Who may see it"
+      },
+      "domain": {
+        "meteo": "Weather",
+        "nwp": "Weather models",
+        "marine": "Sea",
+        "energy": "Energy",
+        "environment": "Environment",
+        "mixed": "Several fields",
+        "hydro": "Water",
+        "safety": "Safety",
+        "aq": "Air quality",
+        "mobility": "Mobility",
+        "earth_observation": "Earth observation",
+        "socio": "Society",
+        "calendar": "Calendar",
+        "satellite": "Satellite",
+        "geo": "Earth",
+        "static": "Registers",
+        "other": "Other"
+      },
+      "step": {
+        "complete": "Source fully downloaded",
+        "downloading": "Source still downloading",
+        "live": "Collected live only"
+      },
+      "store": {
+        "db": "Database",
+        "lake": "Data lake",
+        "event": "Events table"
+      },
+      "kind": {
+        "measured": "Sensor readings",
+        "model": "Model values",
+        "forecast": "Forecasts",
+        "derived": "Derived values",
+        "statistic": "Statistics",
+        "satellite": "Satellite values",
+        "metadata": "Descriptions",
+        "event": "Events",
+        "other": "Other"
+      },
+      "access": {
+        "public": "Everyone",
+        "restricted": "Signed-in users",
+        "internal": "Granted users only"
+      },
+      "fact": {
+        "sources": "Sources with records",
+        "ofSources": "of {{count}} sources known",
+        "collected": "Records here",
+        "inSeries": "in {{series}} series",
+        "parts": "Downloads done",
+        "ofParts": "{{done}} of {{planned}} parts",
+        "hourly": "Hourly averages",
+        "daily": "and {{rows}} daily"
+      },
+      "stages": "The stages in numbers",
+      "stage": "Stage",
+      "what": "What",
+      "records": "Records",
+      "share": "Share",
+      "bySource": "By source",
+      "parts": "Parts here / planned",
+      "series": "Series"
     }
   },
   "field": {

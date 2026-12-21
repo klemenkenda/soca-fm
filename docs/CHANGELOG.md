@@ -20,6 +20,14 @@ Times are local (CET) unless marked UTC.
 
 - New model `chronos2_runoff`, shown for rivers (D-102): Chronos-2 given the flow that a snow-and-runoff model of each catchment simulates from ECMWF's forecast, and the gauges next upstream. `forecast/runoff.py`, `runoff_fit.py`, `runoff.json` (151 gauges). No migration. To deploy: pull, `jobs restart forecast`, `jobs restart api`.
 
+## 2026-12-21: Operations: a page of the data flow (code only; not deployed)
+
+- Asked by the owner: one page that shows where the records are, from the sources to what a user may see, as a Sankey diagram.
+- API: `GET /api/v1/ops/flow` (scope `ops`). A record is a value of a series (the registry's `n_obs`, database and lake) or an event. Five columns: the field of the source, how far the source's download is (complete, still downloading, collected live only), where the record is kept (database, lake, events table), its kind (sensor readings, model values, forecasts, ...), and who may see it. With a line per source (parts of its downloads here and planned) and the estimated rows of `obs_1h` and `obs_1d`. Three small scans; about three seconds on sentinel.
+- Records still to download are not drawn. The downloads count parts (a station and a year, a month of a grid) that differ in size by orders of magnitude; scaling records by parts gave 8.5 billion for `arso_meteo` alone. The page gives the parts instead.
+- Web: `/ops/data` (tab "Data flow"), a diagram drawn in SVG without a new library (`flowLayout.ts`, `Sankey.tsx`): one colour, every node named with its count, a band or node under the pointer is told in words below; the same numbers follow as two tables. English and Slovenian.
+- To deploy: pull, `jobs restart api`, build the web application.
+
 ## 2026-12-21: Plan 12, fire and police stations from OpenStreetMap (code)
 
 - Connector `osm` (by hand, 5 MB) and `python -m soca_fm.infra stations` (D-101): 912 fire stations, 111 police places. An entity's page now credits the register it was made from. To deploy: pull, `python -m soca_fm.ingest osm`, `infra stations`, then `infra dependencies`, `infra landslides`, `infra wildfire`, `infra exposure`, `jobs restart api`. No migration.

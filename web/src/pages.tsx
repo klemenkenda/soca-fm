@@ -15,6 +15,7 @@ import { Licences } from './pages/Licences';
 import { ModelPage } from './pages/ModelPage';
 import { OpsJobs } from './pages/ops/Jobs';
 import { OpsLive } from './pages/ops/Live';
+import { OpsFlow } from './pages/ops/Flow';
 import { OpsLoader } from './pages/ops/Loader';
 import { OpsOverview } from './pages/ops/Overview';
 import { OpsProcesses } from './pages/ops/Processes';
@@ -142,4 +143,5 @@ export const PAGES: Page[] = [
   { path: 'ops/processes', least: 'operator', element: <OpsProcesses /> },
   { path: 'ops/jobs', least: 'operator', element: <OpsJobs /> },
   { path: 'ops/loader', least: 'operator', element: <OpsLoader /> },
+  { path: 'ops/data', least: 'operator', element: <OpsFlow /> },
 ];
