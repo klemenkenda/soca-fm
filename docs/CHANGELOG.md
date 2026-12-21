@@ -10,6 +10,11 @@ Times are local (CET) unless marked UTC.
 - New pages `/board` (a map of Slovenia over the whole screen for a situation room) and `/licences`.
 - New: `GET /exposure/buildings` (admins), `refreshed_at` in `GET /exposure`, `python -m soca_fm.api.dashboards sync`. No migration. To deploy: DEPLOYMENT.md §3.13.
 
+## 2026-12-21: Plan 12, the dependency model is reviewed; substations that were missing (code)
+
+- `docs/DEPENDENCY-MODEL.md` reviewed by the owner, all proposals agreed; the grid comes from GURS, not OpenStreetMap (D-089).
+- `infra utilities` left out the substations that four distribution companies register without a name (Murska Sobota, Ptuj, Celje, Velenje, Kranj, ...): 114 substations instead of 76. To deploy: DEPLOYMENT.md §3.14, `infra utilities --layers power --again`, then the hazard grades and `infra exposure`.
+
 ## 2026-12-21: Plan 13, weather forecasts as inputs of a forecast (code)
 
 - `forecast/weather.py`, `covariates` in `targets.yaml`, model `chronos2_nwp`, `backtest --oracle` (D-088). Air runs and shows `chronos2_nwp`; rivers are unchanged. To deploy: pull, `jobs restart forecast`, `jobs restart api`; DEPLOYMENT.md §3.15.
