@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 15 and 14, the pages of what-if scenarios (code)
+
+- `/scenarios`: the list, a new one (flood zone, drawn area, surroundings of a place), the result with its limits, map and files, and two results side by side. For people who are logged in; saving and running needs the scope `write:scenarios`. With them the last box of plan 15 is ticked.
+- The flood zone is not drawn on the result's map: the web has no vector tiles yet. The municipalities are coloured by the residents inside it.
+- To deploy: pull, build `web/`.
+
 ## 2026-12-21: Plan 15 and 13, how good the forecasts are; a page for each model; impossible values off the map (code)
 
 - The table of forecasts is narrower: place with quantity, curve, now and highest, and the accuracy (R2, RMSE, error in percent). Each model has a page, `/forecasts/models/<name>` (`GET /forecasts/models/{model}`, D-100).

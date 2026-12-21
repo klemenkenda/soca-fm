@@ -1,0 +1,67 @@
+// The saved scenarios, and the way to a new one for those who may make it.
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+
+import { useScenarios, useScenarioTypes } from '../api/scenarios';
+import { Answer } from '../components/states';
+import { formatTime, plainCode } from '../format';
+import css from './page.module.css';
+
+export function ScenariosPage() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const list = useScenarios();
+  const types = useScenarioTypes(lang);
+  return (
+    <>
+      <h1>{t('scenario.title')}</h1>
+      <p className={css.lead}>{t('scenario.lead')}</p>
+      <Answer query={list}>
+        {(data) => (
+          <>
+            {data.may_create && (
+              <p>
+                <Link to="/scenarios/new">{t('scenario.new')}</Link>
+              </p>
+            )}
+            {data.items.length === 0 ? (
+              <p className={css.hint}>{t(data.may_create ? 'scenario.noneYet' : 'scenario.none')}</p>
+            ) : (
+              <div className={css.scroll}>
+                <table className={css.table}>
+                  <thead>
+                    <tr>
+                      <th>{t('scenario.scenario')}</th>
+                      <th>{t('scenario.lastRun')}</th>
+                      <th>{t('scenario.savedBy')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.items.map((s) => (
+                      <tr key={s.scenario_id}>
+                        <td>
+                          <Link to={`/scenarios/${s.scenario_id}`}>{s.title}</Link>
+                          <span className={css.sub}>{types.data?.kinds.get(s.type)?.name ?? plainCode(s.type)}</span>
+                        </td>
+                        <td>
+                          {s.last_run_status ? t(`scenario.status.${s.last_run_status}`) : t('scenario.notRun')}
+                          {s.last_run_finished_at && (
+                            <span className={css.sub}>{formatTime(s.last_run_finished_at, lang)}</span>
+                          )}
+                        </td>
+                        <td>
+                          {s.owner}
+                          <span className={css.sub}>{formatTime(s.created_at, lang)}</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        )}
+      </Answer>
+    </>
+  );
+}
