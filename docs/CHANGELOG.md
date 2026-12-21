@@ -4,6 +4,10 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 15, what a visitor sees (code)
+
+- Without a login: Slovenia now (first page), the map, forecasts, alerts, public dashboards. The board of parts and the catalogue need a login, in the menu and in the API (`GET /status`, `GET /catalogue`: 401). See the end of D-087.
+
 ## 2026-12-21: Plan 15, the forecast in the chart of the data, small curves on the forecasts page (code)
 
 - Every chart of a series up to 31 days goes on with the newest forecast: dashed, with its 10-90 % band, and a line where it was issued. Also in the map's panel, the catalogue and on dashboards.

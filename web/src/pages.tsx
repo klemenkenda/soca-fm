@@ -31,13 +31,15 @@ export interface Page {
   label?: string;
   /** The least role that may open it; without one it is public. */
   least?: Role;
+  /** Where somebody who is not logged in is taken instead of being asked to log in. */
+  visitor?: string;
   /** The icon beside the name in the navigation (`shell/icons.tsx`). */
   icon?: string;
   element: ReactNode;
 }
 
 export const PAGES: Page[] = [
-  { path: '', label: 'nav.status', icon: 'status', element: <StatusPage /> },
+  { path: '', label: 'nav.status', least: 'viewer', icon: 'status', element: <StatusPage />, visitor: '/now' },
   { path: 'now', label: 'nav.situation', icon: 'situation', element: <Overview /> },
   {
     path: 'map',
@@ -60,8 +62,8 @@ export const PAGES: Page[] = [
       </Suspense>
     ),
   },
-  { path: 'catalogue', label: 'nav.catalogue', icon: 'catalogue', element: <Catalogue /> },
-  { path: 'catalogue/sources/:name', element: <Source /> },
+  { path: 'catalogue', label: 'nav.catalogue', least: 'viewer', icon: 'catalogue', element: <Catalogue /> },
+  { path: 'catalogue/sources/:name', least: 'viewer', element: <Source /> },
   { path: 'series/:id', element: <SeriesPage /> },
   { path: 'entities/:id', element: <EntityPage /> },
   { path: 'ops', label: 'nav.ops', least: 'operator', icon: 'ops', element: <OpsOverview /> },

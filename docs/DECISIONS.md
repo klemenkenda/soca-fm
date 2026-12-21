@@ -1367,12 +1367,14 @@ In a summer with storms Chronos-2 beats both naive forecasts at every lead time,
 
 - `/` shows only tiles: a name and a sign (green circle, orange triangle, red octagon, grey for unknown; the shape differs too, for those who do not see the colours). A click opens the details beside the board, with a link to the page that has more. The address keeps what is open (`?open=system.backup`).
 - The sections are Slovenia now, forecasts, loading and storage, rules and processing, site and machines, live data, data sources. The old overview is unchanged at `/now`; all other pages stay.
-- `GET /status` gathers the states from the scheduler's record and from the database. It works also when the database does not answer: then that is what it says.
-- **Everybody sees the state of the parts**, with a reason in general words and the times. The scheduler's own words (errors, paths, commands) are only for scope `ops`. Sources and feeds the caller may not see are left out and only counted. Alerts on sensors and sources are shown to operators, as before.
+- `GET /status` gathers the states from the scheduler's record and from the database.
+- **Everybody who is logged in sees the state of the parts**, with a reason in general words and the times. The scheduler's own words (errors, paths, commands) are only for scope `ops`. Sources and feeds the caller may not see are left out and only counted. Alerts on sensors and sources are shown to operators, as before.
 - A forecast group is orange when its newest run is an hour behind the schedule and red when two more were missed. Its accuracy is one number per range of lead times: 1 minus the geometric mean, over the series, of the error relative to the simple reference, from the back-tests.
 - Averaging and compression (timers of the database) are orange after 4 periods without a success and red after 12.
 
 **Consequences.** A new service of the scheduler appears under "Other" until it gets a place in `api/status.py`; a test fails to remind us. In wall mode `status` is the board and `overview` the old overview.
+
+**Who sees which page (the owner, later the same day).** Somebody who is not logged in sees Slovenia now (also at `/`), the map, forecasts, alerts and public dashboards; every value in them comes from a source of class `public`, whose licence allows it. The board, the catalogue and the pages of the sources need a login, and so do `GET /status` and `GET /catalogue`. `GET /sources` stays open, for the attribution the licences ask for is read from it, and so do the series, which the map and the charts need. Because a login is looked up in the database, the board cannot be opened while the database is down; `/ready` then still answers.
 
 ## D-088: Weather forecasts as inputs of a forecast, as issued; the oracle; Chronos-2 with weather runs for air (2026-12-21)
 

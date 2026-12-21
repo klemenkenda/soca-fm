@@ -228,6 +228,7 @@ export const OPERATOR = {
   may_download: true,
 };
 
+export const READER = { ...OPERATOR, login: 'eva.bralka', role: 'viewer', scopes: ['read'] };
 export const ANALYST = { ...OPERATOR, login: 'jan.analitik', role: 'analyst', scopes: ['read'] };
 
 type Answer = { status?: number; body: unknown; type?: string };

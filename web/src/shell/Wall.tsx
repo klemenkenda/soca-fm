@@ -6,7 +6,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
 
-import { useReady } from '../api/queries';
+import { useMe, useReady } from '../api/queries';
+import { hasRole } from '../auth';
 import { formatAge } from '../format';
 import css from './Wall.module.css';
 
@@ -28,8 +29,12 @@ export function Wall({ children }: { children: ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
   const client = useQueryClient();
+  const insider = hasRole(useMe().data, 'viewer');
   const params = new URLSearchParams(location.search);
-  const cycle = (params.get('cycle') ?? DEFAULT_CYCLE.join(',')).split(',').filter((name) => pathOf(name) !== undefined);
+  const cycle = (params.get('cycle') ?? DEFAULT_CYCLE.join(',')).split(',').filter(
+    // a screen where nobody is logged in has no board of the system
+    (name) => pathOf(name) !== undefined && (name !== 'status' || insider),
+  );
   const every = Math.max(15, Number(params.get('every')) || 60);
   const ready = useReady();
   const [online, setOnline] = useState(() => navigator.onLine);

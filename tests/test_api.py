@@ -360,15 +360,15 @@ def test_sources_with_their_visible_series(client):
     assert client.get(f"{V1}/sources/nothing").status_code == 404
 
 
-def test_the_catalogue_counts_the_paths_and_lists_a_sources_variables(client):
-    body = ok(client.get(f"{V1}/catalogue"), models.Catalogue)
+def test_the_catalogue_counts_the_paths_and_lists_a_sources_variables(insider):
+    body = ok(insider.get(f"{V1}/catalogue"), models.Catalogue)
     arso = [g for g in body["groups"] if g["source"] == "arso_live"]
     assert sum(g["n_series"] for g in arso) == 12 and body.get("variables") is None
     assert all(g["domain"] and g["quantity"] for g in body["groups"])
-    one = ok(client.get(f"{V1}/catalogue", params={"source": "arso_live"}), models.Catalogue)
+    one = ok(insider.get(f"{V1}/catalogue", params={"source": "arso_live"}), models.Catalogue)
     assert one["n_variables"] == len(one["variables"]) >= 1
     assert sum(v["n_series"] for v in one["variables"]) == 12
-    none = ok(client.get(f"{V1}/catalogue", params={"q": "zzzz-nothing"}), models.Catalogue)
+    none = ok(insider.get(f"{V1}/catalogue", params={"q": "zzzz-nothing"}), models.Catalogue)
     assert none["groups"] == []
 
 

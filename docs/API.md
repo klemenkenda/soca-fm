@@ -56,7 +56,7 @@ People log in with Google or GitHub, by invitation only; there are no passwords 
 | | |
 |---|---|
 | `GET /health`, `GET /ready` | The process answers; the database answers and how far behind the loader is. |
-| `GET /status` | The parts of the system, the forecasts, the live feeds and the sources, each `ok`, `warning`, `critical`, `off` or `unknown`. Errors in the scheduler's own words only with scope `ops`. |
+| `GET /status` | The parts of the system, the forecasts, the live feeds and the sources, each `ok`, `warning`, `critical`, `off` or `unknown`. Errors in the scheduler's own words only with scope `ops`. Needs a login. |
 | `GET /forecasts` | The groups that are forecast on a schedule: newest run, model, skill by lead time in the back-tests. |
 | `GET /forecasts/{group}/series` | Per series of a group: measured now, forecast in 6 and in 24 hours, the highest value ahead. |
 | `GET /forecasts/{group}/curves` | A week back and a week ahead of every series of a group, in means of 3 hours, for small charts. |

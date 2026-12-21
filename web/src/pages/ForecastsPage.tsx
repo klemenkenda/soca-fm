@@ -8,10 +8,12 @@ import {
   useForecastCurves,
   useForecastGroups,
   useForecastSeries,
+  useMe,
   useQuantities,
   useStatus,
   type ForecastGroup,
 } from '../api/queries';
+import { hasRole } from '../auth';
 import { Attribution } from '../components/Attribution';
 import { Answer, NoData } from '../components/states';
 import { SmallCurve } from '../components/status/SmallCurve';
@@ -24,7 +26,7 @@ export function ForecastsPage() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   const groups = useForecastGroups();
-  const status = useStatus(); // asked more often than the groups: the state is from here
+  const status = useStatus(hasRole(useMe().data, 'viewer')); // asked more often than the groups: the state is from here
   return (
     <>
       <h1>{t('forecasts.title')}</h1>

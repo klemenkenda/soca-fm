@@ -471,7 +471,7 @@ export interface paths {
         /**
          * What there is, by domain, quantity and source
          * @description The series the caller sees counted along the catalogue's paths, and with `source` that
-         *     source's variables with the time they cover.
+         *     source's variables with the time they cover. For everybody who is logged in.
          */
         get: operations["catalogue_api_v1_catalogue_get"];
         put?: never;
@@ -1284,7 +1284,7 @@ export interface paths {
          * How every part of the system is
          * @description Every part of the system, every live feed and every source the caller may see, each `ok`,
          *     `warning`, `critical`, `off` (not expected to run) or `unknown`. `detail`, the scheduler's own
-         *     words, is filled for operators only. A database that does not answer is told here, not with 503.
+         *     words, is filled for operators only. For everybody who is logged in. A database that does not answer is told here, not with 503.
          */
         get: operations["system_status_api_v1_status_get"];
         put?: never;

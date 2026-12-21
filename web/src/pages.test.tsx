@@ -46,6 +46,9 @@ const BASE = {
   'GET /api/v1/quantities': { body: { items: [{ code: 'discharge', name: 'Discharge', unit: 'm3/s' }] } },
 };
 
+/** The catalogue is for those who are logged in. */
+const READER = { ...BASE, 'GET /api/v1/auth/me': { body: person('viewer') } };
+
 const GROUPS = [
   { domain: 'hydro', quantity: 'discharge', source: 'arso_hydro', n_series: 300, n_obs: 4_000_000 },
   { domain: 'hydro', quantity: 'water_level', source: 'arso_hydro', n_series: 200, n_obs: 1_000_000 },
@@ -54,7 +57,7 @@ const GROUPS = [
 
 test('the catalogue goes from a field to a source; a search finds places and series', async () => {
   const calls = stubApi({
-    ...BASE,
+    ...READER,
     'GET /api/v1/sources': { body: { items: [SOURCE] } },
     'GET /api/v1/catalogue': { body: { groups: GROUPS } },
     'GET /api/v1/entities': { body: { items: [{ entity_id: 1049, type: 'monitoring_station', name: 'Bača pri Modreju', geom_quality: 'exact' }], attribution: [] } },
@@ -106,7 +109,7 @@ test('the catalogue goes from a field to a source; a search finds places and ser
 
 test('a person of an institution that may download is offered Parquet of the choice', async () => {
   stubApi({
-    ...BASE,
+    ...READER,
     'GET /api/v1/auth/me': { body: { ...person('viewer'), may_download: true } },
     'GET /api/v1/sources': { body: { items: [SOURCE] } },
     'GET /api/v1/catalogue': { body: { groups: GROUPS } },
@@ -128,9 +131,20 @@ test('a person of an institution that may download is offered Parquet of the cho
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
+test('a visitor sees Slovenia now and the map, not the overview or the catalogue', async () => {
+  stubApi({ ...BASE, 'GET /api/v1/auth/providers': { body: { providers: [] } } });
+  const { router } = await renderApp('/catalogue');
+  await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+  const menu = within(screen.getByRole('navigation'));
+  expect(menu.getByRole('link', { name: 'Slovenia now' })).toBeInTheDocument();
+  expect(menu.getByRole('link', { name: 'Map' })).toBeInTheDocument();
+  expect(menu.queryByRole('link', { name: 'Overview' })).not.toBeInTheDocument();
+  expect(menu.queryByRole('link', { name: 'Catalogue' })).not.toBeInTheDocument();
+});
+
 test('a source shows its licence and its series, a page at a time', async () => {
   const calls = stubApi({
-    ...BASE,
+    ...READER,
     'GET /api/v1/sources/arso_hydro': { body: SOURCE },
     'GET /api/v1/series': { body: { items: [SERIES], next: 'Mg', attribution: [CREDIT] } },
   });
@@ -399,7 +413,7 @@ test('an operator sees the jobs and a log, and the loader; the navigation offers
 });
 
 test('nobody is not offered the operations page', async () => {
-  stubApi({ ...BASE, 'GET /api/v1/sources': { body: { items: [] } }, 'GET /api/v1/catalogue': { body: { groups: [] } } });
+  stubApi({ ...READER, 'GET /api/v1/sources': { body: { items: [] } }, 'GET /api/v1/catalogue': { body: { groups: [] } } });
   await renderApp('/catalogue');
   await screen.findAllByText('No data');
   const nav = within(screen.getByRole('navigation'));

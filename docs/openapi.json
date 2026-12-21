@@ -10811,7 +10811,7 @@
     },
     "/api/v1/catalogue": {
       "get": {
-        "description": "The series the caller sees counted along the catalogue's paths, and with `source` that\nsource's variables with the time they cover.",
+        "description": "The series the caller sees counted along the catalogue's paths, and with `source` that\nsource's variables with the time they cover. For everybody who is logged in.",
         "operationId": "catalogue_api_v1_catalogue_get",
         "parameters": [
           {
@@ -14941,7 +14941,7 @@
     },
     "/api/v1/status": {
       "get": {
-        "description": "Every part of the system, every live feed and every source the caller may see, each `ok`,\n`warning`, `critical`, `off` (not expected to run) or `unknown`. `detail`, the scheduler's own\nwords, is filled for operators only. A database that does not answer is told here, not with 503.",
+        "description": "Every part of the system, every live feed and every source the caller may see, each `ok`,\n`warning`, `critical`, `off` (not expected to run) or `unknown`. `detail`, the scheduler's own\nwords, is filled for operators only. For everybody who is logged in. A database that does not answer is told here, not with 503.",
         "operationId": "system_status_api_v1_status_get",
         "responses": {
           "200": {

@@ -74,10 +74,11 @@ export type StatusPart = Schemas['StatusPart'];
 export type State = StatusPart['state'];
 
 /** Every part of the system, every live feed and every source, each with its state. */
-export function useStatus() {
+export function useStatus(enabled = true) {
   return useQuery({
     queryKey: ['status'],
     queryFn: () => unwrap(api.GET('/api/v1/status')),
+    enabled,
     refetchInterval: 30_000,
   });
 }
