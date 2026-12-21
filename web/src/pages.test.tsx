@@ -328,7 +328,7 @@ function operations(now: number) {
 test('an operator sees both machines with every disk, the database and the open problems', async () => {
   const now = Date.now() / 1000;
   stubApi({ ...BASE, 'GET /api/v1/auth/me': { body: person('operator') }, 'GET /api/v1/ops/machines': { body: operations(now) } });
-  await renderApp('/ops');
+  await renderApp('/ops/machines');
   expect(await screen.findByText('nap: no new data in 1 of 2 feeds')).toBeInTheDocument();
   const sentinel = screen.getByRole('article', { name: 'sentinel' });
   for (const disk of ['Disk D:\\', 'Disk C:\\', 'Disk E:\\']) expect(within(sentinel).getByText(disk)).toBeInTheDocument();

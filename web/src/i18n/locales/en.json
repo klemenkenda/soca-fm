@@ -14,7 +14,6 @@
     "expand": "Expand the menu",
     "alerts": "Alerts",
     "dashboards": "Dashboards",
-    "status": "Overview",
     "forecasts": "Forecasts",
     "board": "Situation board",
     "live": "Situation in detail"
@@ -350,7 +349,8 @@
       "superseded": "replaced by a newer file"
     },
     "tabs": {
-      "overview": "Machines",
+      "status": "Overview",
+      "machines": "Machines",
       "live": "Live services",
       "processes": "Processes",
       "jobs": "Jobs and logs",
