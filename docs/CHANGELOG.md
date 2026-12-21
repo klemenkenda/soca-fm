@@ -35,6 +35,11 @@ Times are local (CET) unless marked UTC.
 
 - The check for broken sensors (eight median deviations from the median) was applied to every layer. Snow and rain are zero at most stations, so the median and its deviation were zero and every station with snow or rain was left out: 8 of 67 snow stations, up to 164 cm on Kanin. The check now holds for temperatures only; amounts keep the valid range alone. Test with that day's snow.
 - Deployed on sentinel earlier today: #94 (first look, open warnings, licence dialog; build only).
+## 2026-12-21: Plan 13, the forecast of a series and its evaluation in the API and on the page (code; migration 0016)
+
+- The owner asked that the forecast of one model be shown with its evaluation over history. `GET /api/v1/series/{id}/forecast` gives the newest run of the model shown for the series (`shown` in `targets.yaml`: persistence for rivers, seasonal naive for power, air and sea) and its scores by lead time; the series page draws it under the chart, with one table for history and one for the issued forecasts.
+- Migration **0016**: `forecast_score.origin` (`live` or `backtest`), part of the key, and the lead buckets beyond a week. `forecast backtest --keep-scores` writes a back-test's scores, never its forecasts, with origin `backtest`.
+- To deploy: pull, `alembic upgrade head`, `jobs restart forecast`, `jobs restart api`, build `web/`; then the back-tests with `--keep-scores` for the groups that run.
 
 ## 2026-12-21: first look at a series, open warnings, licence before downloads (code, D-066)
 

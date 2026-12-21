@@ -11,6 +11,8 @@
 #   min_context  a series with fewer known steps in its context is not forecast
 #   max_stale    nor is one whose newest known value is older than this at the issue time
 #   season       steps in the main cycle: what "seasonal naive" repeats
+#   shown        the one model whose forecast the API and the pages show for these series (default:
+#                the reference); chosen by its skill in the back-tests of D-057
 #   every/offset the schedule: issue times are offset past every whole `every`, UTC. Plan 13 names an
 #                hourly schedule for rivers and air; every six hours is what the store can carry
 #                until it is decided what is kept of each run (D-057: rivers alone would write
@@ -58,6 +60,7 @@ groups:
     every: 6h
     offset: 20min
     models: [persistence, seasonal_naive]
+    shown: seasonal_naive
     select:
       - source: eles
         keys:
@@ -82,6 +85,7 @@ groups:
     every: 6h
     offset: 20min
     models: [persistence, seasonal_naive]
+    shown: persistence
     select:
       - source: arso_live
         quantity: [discharge, water_level]
@@ -101,6 +105,7 @@ groups:
     every: 6h
     offset: 20min
     models: [persistence, seasonal_naive]
+    shown: seasonal_naive
     select:
       - source: arso_live
         quantity: [pm10, pm2_5, no2, o3]
@@ -120,6 +125,7 @@ groups:
     every: 6h
     offset: 20min
     models: [persistence, seasonal_naive]
+    shown: seasonal_naive
     select:
       - source: arso_live
         quantity: [sea_level, sea_temperature]
@@ -159,6 +165,7 @@ groups:
     every: 1D
     offset: 6h
     models: [persistence, seasonal_naive]
+    shown: persistence
     select:
       - source: arso_hydro
         quantity: [discharge, water_level]
@@ -177,6 +184,7 @@ groups:
     every: 7D
     offset: 6h
     models: [persistence, seasonal_naive]
+    shown: persistence
     select:
       - source: arso_hydro
         quantity: [groundwater_level]

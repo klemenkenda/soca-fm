@@ -12,7 +12,8 @@
     python -m soca_fm.forecast backtest --group power --start 2026-11-01 --end 2026-12-01 [--every 24h] [--out DIR] [--forecasts]
 
 ``run`` is idempotent: a group is stored once for a model and an issue time. ``backtest`` reads the
-database and writes files only (default: ``data/forecast/backtest/<group>/<start>_<end>``).
+database and writes files only (default: ``data/forecast/backtest/<group>/<start>_<end>``); with
+``--keep-scores`` its scores, never its forecasts, also go to ``forecast_score`` as origin 'backtest'.
 """
 
 from __future__ import annotations
@@ -139,6 +140,9 @@ def cmd_backtest(args: argparse.Namespace) -> int:
     name = f"{pd.Timestamp(args.start):%Y%m%d}_{pd.Timestamp(args.end):%Y%m%d}"
     out = Path(args.out) if args.out else get_settings().data_dir / "forecast" / "backtest" / g.name / name
     backtest.save(result, out)
+    if args.keep_scores:
+        with db.connect() as conn:
+            print(json.dumps({"scores_kept": backtest.keep_scores(conn, result)}))
     print(json.dumps(result.summary))
     print(backtest.markdown(result))
     print(f"written to {out}")
@@ -174,6 +178,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--models", nargs="*")
     p.add_argument("--out")
     p.add_argument("--forecasts", action="store_true", help="keep every forecast value in a file too (large)")
+    p.add_argument("--keep-scores", action="store_true", help="write the scores to forecast_score as origin 'backtest'")
     p.set_defaults(f=cmd_backtest)
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s", stream=sys.stderr)

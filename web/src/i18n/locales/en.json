@@ -203,6 +203,40 @@
     },
     "basis": "source"
   },
+  "forecast": {
+    "title": "Forecast",
+    "run": "{{model}}, issued {{issued}}, reaching to {{to}}.",
+    "band": "The line is the forecast; the band is where the value is expected to fall 8 times out of 10.",
+    "none": "No current forecast of the model {{model}} is stored for this series.",
+    "origin": {
+      "backtest": "How good it was on history",
+      "live": "How good the issued forecasts have been"
+    },
+    "period_one": "Forecasts issued from {{from}} to {{to}}, on {{count}} day, compared with what was measured.",
+    "period_other": "Forecasts issued from {{from}} to {{to}}, on {{count}} days, compared with what was measured.",
+    "against": "Skill is counted against the model \"{{reference}}\" on the same forecasts.",
+    "isReference": "This is the simple model that every other model is compared with.",
+    "lead": "Time ahead",
+    "error": "Mean error ({{unit}})",
+    "referenceError": "Mean error of \"{{reference}}\"",
+    "skill": "Skill",
+    "coverage": "Inside the band",
+    "n": "Values compared",
+    "reading": "Skill above 0 % means a smaller error than the simple model; the band should hold about 80 % of the measured values.",
+    "leads": {
+      "1": "1–6 h",
+      "7": "7–24 h",
+      "25": "25–48 h",
+      "49": "49–72 h",
+      "73": "4–7 days",
+      "169": "8–30 days",
+      "721": "more than 30 days"
+    },
+    "model": {
+      "persistence": "last value carried forward",
+      "seasonal_naive": "same time one cycle earlier"
+    }
+  },
   "entity": {
     "name": "Name",
     "type": "Type",

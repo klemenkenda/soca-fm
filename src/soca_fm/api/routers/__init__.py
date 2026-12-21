@@ -7,6 +7,7 @@ from . import (
     data,
     entities,
     events,
+    forecasts,
     health,
     latest,
     maps,
@@ -30,6 +31,7 @@ ALL = [
     latest.router,
     events.router,
     alerts.router,
+    forecasts.router,
     auth.router,
     ops.router,
 ]

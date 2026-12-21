@@ -1,0 +1,109 @@
+"""The API of forecasts (plan 13, part G): one model's newest run for a series, and its evaluation."""
+
+from __future__ import annotations
+
+import pytest
+
+pytest.importorskip("fastapi")
+pytest.importorskip("psycopg")
+pytest.importorskip("yaml")
+
+from fastapi.testclient import TestClient  # noqa: E402
+from test_api import V1, app, insider, ok, twin  # noqa: E402, F401  (fixtures)
+
+from soca_fm.api import models  # noqa: E402
+from soca_fm.forecast import serve, targets  # noqa: E402
+
+PM10 = 13  # eea_aq:S1:pm10, public
+INTERNAL = 25  # a smart meter
+
+DOC = {
+    "quantiles": [0.1, 0.5, 0.9],
+    "reference": "seasonal_naive",
+    "groups": {
+        "air": {
+            "enabled": True, "step": "1h", "horizon": 3, "context": 48, "min_context": 24, "max_stale": 6, "season": 24,
+            "every": "6h", "models": ["persistence", "seasonal_naive"], "shown": "persistence",
+            "select": [{"source": "eea_aq", "keys": ["eea_aq:S1:pm10"]}],
+        }
+    },
+}  # fmt: skip
+
+
+@pytest.fixture
+def forecasts(twin, monkeypatch):  # noqa: F811
+    """Two runs of two models for one public series, scores of a back-test and of live runs."""
+    t = targets.parse(DOC)
+    monkeypatch.setattr(serve, "load", lambda: t)
+    monkeypatch.setattr(serve, "_groups", (0.0, {}))
+    with twin.connect() as conn:
+        ids = {}
+        for name in ("persistence", "seasonal_naive"):
+            ids[name] = conn.execute(
+                "INSERT INTO model (name, version, kind) VALUES (%s, '1', 'baseline') RETURNING model_id", [name]
+            ).fetchone()[0]
+        for name, level in (("persistence", 20.0), ("seasonal_naive", 30.0)):
+            for issue, add in (("2026-12-16T00:20Z", 0.0), ("2026-12-16T06:20Z", 1.0)):
+                run = conn.execute(
+                    'INSERT INTO forecast_run (model_id, issue_time, inputs) VALUES (%s, %s, \'{"groups": {"air": {}}}\') '
+                    "RETURNING run_id",
+                    [ids[name], issue],
+                ).fetchone()[0]
+                for h in (1, 2, 3):
+                    for q, d in ((100, -5.0), (500, 0.0), (900, 5.0)):
+                        conn.execute(
+                            "INSERT INTO forecast_value (run_id, series_id, valid_ts, q, value) VALUES "
+                            "(%s, %s, %s::timestamptz + make_interval(hours => %s), %s, %s)",
+                            [run, PM10, issue[:14] + "00Z", h, q, level + add + d],
+                        )
+        rows = [
+            # origin, model, day, bucket, n, mae, mae_ref, coverage
+            ("backtest", "persistence", "2026-11-01", 1, 10, 2.0, 4.0, 0.8),
+            ("backtest", "persistence", "2026-11-02", 1, 30, 4.0, 4.0, 0.6),
+            ("backtest", "persistence", "2026-11-01", 7, 20, 6.0, 3.0, 0.7),
+            ("live", "persistence", "2026-12-15", 1, 6, 1.0, 2.0, 1.0),
+            ("backtest", "seasonal_naive", "2026-11-01", 1, 10, 4.0, 4.0, 0.9),
+        ]
+        for origin, name, day, bucket, n, mae, ref, cover in rows:
+            conn.execute(
+                "INSERT INTO forecast_score (model_id, series_id, issue_date, lead_bucket, origin, target_group, n, n_all, "
+                "mae, mae_ref, coverage_80) VALUES (%s, %s, %s, %s, %s, 'air', %s, %s, %s, %s, %s)",
+                [ids[name], PM10, day, bucket, origin, n, n, mae, ref, cover],
+            )
+    return ids
+
+
+def test_a_series_shows_the_newest_run_of_one_model_and_its_evaluation(app, forecasts):  # noqa: F811
+    anybody = TestClient(app)
+    body = ok(anybody.get(V1 + f"/series/{PM10}/forecast"), models.SeriesForecast)
+    assert (body["group"], body["model"], body["reference"]) == ("air", "persistence", "seasonal_naive")
+    assert body["models"] == ["persistence", "seasonal_naive"]
+    run = body["forecast"]
+    assert run["issue_time"].startswith("2026-12-16T06:20") and run["kind"] == "baseline"  # the newer of the two
+    assert [(v["p10"], v["p50"], v["p90"]) for v in run["values"]] == [(16.0, 21.0, 26.0)] * 3
+    assert [v["ts"][11:13] for v in run["values"]] == ["07", "08", "09"]
+
+    back, live = body["evaluation"]
+    assert (back["origin"], back["first"], back["last"], back["days"]) == ("backtest", "2026-11-01", "2026-11-02", 2)
+    first, second = back["leads"]
+    assert (first["lead"], first["n"]) == ("1-6 h", 40)
+    assert first["mae"] == pytest.approx(3.5) and first["mae_reference"] == pytest.approx(4.0)  # weighted by n
+    assert first["skill"] == pytest.approx(0.125) and first["coverage_80"] == pytest.approx(0.65)
+    assert second["lead"] == "7-24 h" and second["skill"] == pytest.approx(-1.0)  # worse than the reference
+    assert live["origin"] == "live" and live["leads"][0]["skill"] == pytest.approx(
+        0.5
+    )  # never mixed with the back-test
+
+
+def test_another_model_may_be_asked_for_and_what_is_not_forecast_says_so(app, forecasts, insider):  # noqa: F811
+    anybody = TestClient(app)
+    other = ok(anybody.get(V1 + f"/series/{PM10}/forecast", params={"model": "seasonal_naive"}), models.SeriesForecast)
+    assert other["model"] == "seasonal_naive" and other["forecast"]["values"][0]["p50"] == 31.0
+    assert other["evaluation"][0]["leads"][0]["skill"] == pytest.approx(0.0)
+    assert anybody.get(V1 + f"/series/{PM10}/forecast", params={"model": "nothing"}).status_code == 404
+
+    none = ok(anybody.get(V1 + "/series/14/forecast"), models.SeriesForecast)  # a series no group forecasts
+    assert none["group"] is None and none["forecast"] is None and none["evaluation"] == [] and none["models"] == []
+    assert anybody.get(V1 + f"/series/{INTERNAL}/forecast").status_code == 404  # hidden series: as if it were not there
+    assert anybody.get(V1 + "/series/999999/forecast").status_code == 404
+    assert insider.get(V1 + f"/series/{INTERNAL}/forecast").status_code == 200

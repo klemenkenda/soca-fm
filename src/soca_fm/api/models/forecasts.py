@@ -1,0 +1,55 @@
+"""Forecasts: the newest run of one model for a series, and how the model has done on it."""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Literal
+
+from pydantic import Field
+
+from .common import Model
+
+
+class ForecastStep(Model):
+    ts: dt.datetime = Field(description="The time the value is for, labelled as the series' own values are.")
+    p10: float | None = None
+    p50: float | None = Field(None, description="The forecast: the median.")
+    p90: float | None = None
+
+
+class ForecastRun(Model):
+    issue_time: dt.datetime = Field(description="When the forecast was issued; it knows nothing later.")
+    version: str
+    kind: str = Field(examples=["baseline"])
+    step: str = Field(examples=["0 days 01:00:00"])
+    values: list[ForecastStep]
+
+
+class ForecastLead(Model):
+    lead_bucket: int = Field(description="First hour of the range of lead times.")
+    lead: str = Field(examples=["7-24 h"])
+    n: int = Field(description="Forecast values compared with what was measured.")
+    mae: float | None = Field(description="Mean absolute error of the forecast, in the unit of the series.")
+    mae_reference: float | None = Field(description="The same for the reference model, on the same forecasts.")
+    skill: float | None = Field(description="1 - mae / mae_reference: above 0 is better than the reference.")
+    coverage_80: float | None = Field(description="Share of measured values inside the band from p10 to p90.")
+
+
+class ForecastEvaluation(Model):
+    origin: Literal["backtest", "live"] = Field(
+        description="backtest: the model tried on history. live: the forecasts as they were issued."
+    )
+    first: dt.date
+    last: dt.date
+    days: int = Field(description="Days on which a scored forecast was issued.")
+    leads: list[ForecastLead]
+
+
+class SeriesForecast(Model):
+    series_id: int
+    group: str | None = Field(description="The group of targets that forecasts the series; null: none does.")
+    model: str | None = Field(description="The model shown.")
+    models: list[str] = Field(description="The models that forecast the series.")
+    reference: str = Field(description="The model every skill is counted against.")
+    forecast: ForecastRun | None = Field(description="The newest run; null when there is none yet.")
+    evaluation: list[ForecastEvaluation]

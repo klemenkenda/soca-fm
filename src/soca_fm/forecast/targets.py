@@ -34,7 +34,8 @@ class Group:
     offset: pd.Timedelta
     models: tuple[str, ...]
     select: tuple[dict[str, Any], ...]
-    history: tuple[str, ...] = ()
+    history: tuple[str, ...]
+    shown: str = ""  # the model whose forecast the API and the pages show for the group's series = ()
 
     def slot(self, now: pd.Timestamp) -> pd.Timestamp:
         """The newest scheduled issue time at or before ``now``."""
@@ -100,7 +101,10 @@ def parse(doc: dict[str, Any]) -> Targets:
             models=tuple(g["models"]),
             select=select,
             history=tuple(_list(g.get("history"))),
+            shown=str(g.get("shown") or doc["reference"]),
         )
+        if group.shown not in group.models:
+            raise ValueError(f"group {name}: the model shown, {group.shown!r}, must be among its models")
         if not 0 < group.min_context <= group.context or group.horizon < 1 or group.season < 1:
             raise ValueError(f"group {name}: lengths do not fit together")
         if doc["reference"] not in group.models:
