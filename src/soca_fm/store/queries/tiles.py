@@ -6,8 +6,8 @@ roads      road_edge     public roads: under z 8 motorways, expressways and main
                          under z 10 also regional roads (to 7), from z 10 every public road, from
                          z 13 forest roads and paths too
 rivers     river_edge    watercourses: under z 9 those over 10 m wide, under z 11 over 2 m, then all
-entities   entity        points and lines of the given types (default: those that are not areas);
-                         under z 10 only critical types. Only what the caller may see.
+entities   entity        the given types, areas too, at every zoom; without types all that are not areas,
+                         under z 10 only the critical ones. Only what the caller may see.
 floods     hazard_zone   the zones of one flood scenario (default Q100), from z 10
 events     event         events that began in the last days (default 7, at most 31), with type,
                          severity and start; only what the caller may see, as ``GET /events``
@@ -27,11 +27,12 @@ from .access import Access
 
 EXTENT = 4096
 BUFFER = 64
+SPECK = 24  # units of the tile's grid
 MAX_ZOOM = 16
 LAYERS = ("roads", "rivers", "entities", "floods", "events")
 FLOOD_SCENARIOS = ("Q10", "Q100", "Q500", "valid")
 FLOODS_FROM = 10
-# entity types that are areas or are drawn from their own tables: not in the entity layer
+# entity types that are areas or are drawn from their own tables: in the entity layer only when asked for by name
 AREAS = ("country", "statistical_region", "admin_unit", "municipality", "settlement", "watercourse", "catchment")
 MEDIA_TYPE = "application/vnd.mapbox-vector-tile"
 _EARTH = 2 * math.pi * 6378137
@@ -93,16 +94,23 @@ def query(
         )
         geom = _simplified("r.geom")
     elif layer == "entities":
-        params["areas"] = list(AREAS)
         source = "entity e JOIN entity_type t ON t.code = e.type"
         props = "e.entity_id AS id, e.type, e.name, e.geom_quality AS quality"
-        where = f"e.geom && b.env4326 AND e.type <> ALL(%(areas)s) AND {access.clause('e.access_class')}"
-        if types:
+        where = f"e.geom && b.env4326 AND {access.clause('e.access_class')}"
+        if types:  # asked for by name: also areas, also from afar
             where += " AND e.type = ANY(%(types)s)"
             params["types"] = types
-        if z < 10:
-            where += " AND t.critical"
-        geom = _simplified("e.geom")
+        else:
+            where += " AND e.type <> ALL(%(areas)s)" + (" AND t.critical" if z < 10 else "")
+            params["areas"] = list(AREAS)
+        # what is smaller than about three pixels of the screen (a bridge, a hamlet) is drawn as a point:
+        # as a line or an area it would vanish in the grid of the tile. A piece of a river or a pipeline is not:
+        # it belongs to a longer line
+        params["speck"] = SPECK * pixel_m(z) / 111320
+        geom = (
+            "CASE WHEN (t.geom_kind <> 'line' OR e.type = 'tunnel') AND ST_XMax(e.geom) - ST_XMin(e.geom) < %(speck)s AND ST_YMax(e.geom) - ST_YMin(e.geom) < %(speck)s "
+            f"THEN ST_Transform(ST_PointOnSurface(e.geom), 3857) ELSE {_simplified('e.geom')} END"
+        )
     elif layer == "floods":
         if z < FLOODS_FROM:
             return None, params

@@ -150,6 +150,29 @@ class Entity(Model):
     parent_id: int | None = None
 
 
+class EntityType(Model):
+    code: str = Field(examples=["fire_station"])
+    name: str | None = Field(None, description="In the caller's language.", examples=["Fire station"])
+    geom_kind: str = Field(description="What it is on a map: point, line or polygon.")
+    critical: bool = Field(description="Counted as a critical place in the exposure to hazards.")
+    n: int = Field(
+        description="Entities of this type that the caller sees; 0 also when there are some that they may not see."
+    )
+    n_placed: int = Field(description="Those of them that have a place on the map.")
+    sources: list[str] = Field([], description="The registers they were made from (see `attribution`).")
+
+
+class MapNetwork(Model):
+    layer: Literal["roads", "rivers", "floods"] = Field(description="A layer of `/tiles/{layer}/...`.")
+    sources: list[str] = []
+
+
+class EntityTypeList(Model):
+    items: list[EntityType]
+    networks: list[MapNetwork] = Field([], description="Tile layers that are not entities, with who to credit.")
+    attribution: list[Credit] = []
+
+
 class EntityPage(Model):
     items: list[Entity]
     next: str | None = None

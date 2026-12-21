@@ -22,6 +22,7 @@ from fastapi import Depends, Query, Request
 from soca_fm.store import db as store_db
 from soca_fm.store.queries import system
 
+from . import PREFIX, limits
 from .access import SESSION_COOKIE, Access, AuthError, resolve
 from .errors import Problem
 
@@ -98,6 +99,8 @@ def get_access(request: Request, db: Database) -> Access:
         key, allowed = f"ip:{ip}", request.app.state.anonymous_per_minute
     else:
         key, allowed = f"user:{access.user_id}", request.app.state.authenticated_per_minute
+    if request.url.path.startswith(f"{PREFIX}/tiles/"):
+        key, allowed = f"tiles:{key}", allowed * limits.TILES_TIMES
     wait = request.app.state.buckets.take(key, allowed)
     if wait:
         raise Problem(429, "Too many requests. Slow down.", headers={"Retry-After": str(int(wait) + 1)})

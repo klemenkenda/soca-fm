@@ -35,7 +35,7 @@ def tile(
     z: Annotated[int, Path(ge=0, le=queries.MAX_ZOOM)],
     x: Annotated[int, Path(ge=0)],
     y: Annotated[int, Path(ge=0)],
-    types: Annotated[str | None, Query(description="entities: comma-separated entity types", max_length=500)] = None,
+    types: Annotated[str | None, Query(description="entities: comma-separated entity types", max_length=1500)] = None,
     scenario: Annotated[Literal["Q10", "Q100", "Q500", "valid"], Query(description="floods: the scenario")] = "Q100",
     days: Annotated[int, Query(ge=1, le=31, description="events: those that began in the last days")] = 7,
 ) -> Response:
