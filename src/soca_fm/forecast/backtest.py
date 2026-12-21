@@ -84,7 +84,7 @@ def run_backtest(
     rows = dataset.store_reader(conn)(dataset.all_ids(series), lo, hi)
     reader = dataset.frame_reader(rows)
     weather = None
-    if group.covariates:
+    if group.covariates and (oracle or run.reads_weather(models or group.models)):
         weather = weather_inputs.loaded(group.covariates, group.step, conn, lo, hi)
     elif oracle:
         raise ValueError(f"group {group.name} names no covariates: there is nothing to be an oracle of")
@@ -130,12 +130,12 @@ def run_backtest(
             src: str(targets.lag(src)) for src in sorted({x.source for s in series for x in (s, *s.history)})
         },
         "covariates": {
-            "source": group.covariates.source,
+            "source": weather.covariates.source,
             "label": "oracle" if oracle else "as_issued",
-            "fields": [f.name for f in group.covariates.fields],
-            "publication_lag": str(targets.lag(group.covariates.source)),
+            "fields": [f.name for f in weather.covariates.fields],
+            "publication_lag": str(targets.lag(weather.covariates.source)),
         }
-        if group.covariates
+        if weather is not None
         else None,
         "rows_read": len(rows),
         "model_seconds": {k: round(v, 2) for k, v in seconds.items()},

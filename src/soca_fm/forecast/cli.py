@@ -80,7 +80,7 @@ def _dry(g: targets.Group, t: targets.Targets, issue: str | None) -> dict[str, o
     with db.connect() as conn:
         series = targets.resolve(g, conn)
         lags = t if now - at > g.every else None
-        w = weather.from_store(g.covariates, g.step, conn) if g.covariates else None
+        w = weather.from_store(g.covariates, g.step, conn) if g.covariates and run.reads_weather(g.models) else None
         predictions = run.predict(g, series, at, reader=dataset.store_reader(conn), lags=lags, targets=t, weather=w)
     out: dict[str, object] = {"group": g.name, "issue_time": at.isoformat(), "series": len(series), "stored": False}
     for p in predictions:

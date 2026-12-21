@@ -426,6 +426,7 @@ class Weatherman:
     """A stand-in for a model that reads weather: the target as a straight line of one field, fitted on the context."""
 
     name, version, kind = "weatherman", "1", "test"
+    covariates = True
 
     def predict(self, ctx, horizon, quantiles):
         out = np.full((len(ctx.series), horizon, len(quantiles)), np.nan)
@@ -998,7 +999,7 @@ def test_covariates_are_the_run_that_was_published_not_a_later_one(db):
     assert dataset.as_issued([sid], "2026-11-30", hi, available_after=seven, conn=db).empty
 
 
-def test_weather_from_the_store_goes_into_runs_as_issued_and_into_backtests_with_its_label(db, tmp_path):
+def test_weather_from_the_store_goes_into_runs_as_issued_and_into_backtests_with_its_label(db, monkeypatch):
     seed(db)
     db.execute("INSERT INTO source (name, title, domain) VALUES ('nwp', 'NWP', 'nwp')")
     ids = [
@@ -1025,7 +1026,9 @@ def test_weather_from_the_store_goes_into_runs_as_issued_and_into_backtests_with
     store_db.copy_rows(db, "forecast_value", ["run_id", "series_id", "valid_ts", "q", "value"], values)
     db.commit()
     cov = targets.Covariates("nwp", (targets.Field("temperature", ("2t",), "level"),))
-    g = db_group(covariates=cov)
+    g = db_group(covariates=cov, models=("persistence", "seasonal_naive", "weatherman"))
+    real = models.load
+    monkeypatch.setattr(models, "load", lambda name: Weatherman() if name == "weatherman" else real(name))
     t = dataclasses.replace(all_targets(g), lags={"default": pd.Timedelta("1h"), "nwp": pd.Timedelta("9h")})
     found = weather.series_of(cov, db)
     assert sorted(found["point"]) == ["46.000_14.500", "46.500_15.500"] and set(found["series_id"]) == set(ids)
@@ -1048,5 +1051,8 @@ def test_weather_from_the_store_goes_into_runs_as_issued_and_into_backtests_with
     with pytest.raises(weather.Leak):
         backtest.keep_scores(db, oracle)
     assert backtest.keep_scores(db, honest) == len(honest.scores)
+    # models that read no weather are not given any: nothing is fetched for them
+    plain = backtest.run_backtest(g, t, "2026-12-05", "2026-12-06", every="12h", conn=db, models=["seasonal_naive"])
+    assert plain.summary["covariates"] is None
     with pytest.raises(ValueError, match="nothing to be an oracle of"):
         backtest.run_backtest(db_group(), t, "2026-12-05", "2026-12-08", every="12h", conn=db, oracle=True)

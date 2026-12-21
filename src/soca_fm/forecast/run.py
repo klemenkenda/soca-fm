@@ -124,6 +124,11 @@ def predict(
     return out
 
 
+def reads_weather(names: Sequence[str]) -> bool:
+    """Whether any of the models reads covariates: the weather is fetched only for those that do."""
+    return any(getattr(models.load(name), "covariates", False) for name in names)
+
+
 def check(inputs: dict[str, Any], issue_time: pd.Timestamp) -> None:
     """Refuse a context whose covariates are from after its issue time unless it is labelled an oracle.
 
@@ -254,7 +259,7 @@ def issue(
         if todo:
             t = time.perf_counter()
             weather = None
-            if group.covariates:
+            if group.covariates and reads_weather(todo):
                 try:
                     with c.transaction():  # fail here, not in the middle, and leave the connection usable
                         weather = weather_inputs.from_store(group.covariates, group.step, c)
