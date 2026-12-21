@@ -11,6 +11,12 @@ Times are local (CET) unless marked UTC.
 - `GET /series/{id}/chart`: a measured air temperature or wind that we do not forecast comes with ECMWF's newest run at the nearest grid point, 5 days ahead, a point every 12 hours, as issued; `weather_km` is the distance.
 - To deploy: pull, `jobs restart api`, `python -m soca_fm.api.dashboards sync`, build `web/`. No migration.
 
+## 2026-12-21 23:17: Plan 15 and 14, the flood zone on the map of a scenario's result, deployed on sentinel
+
+- A result on an official flood zone draws the zone of its return period, from zoom 11 on, in violet (the residents' scale is blue); the municipalities fade so that it is seen. A note says when to zoom in, that only the coloured municipalities are counted, and when the zone could not be loaded.
+- From the tiles the API had already. The layer is shared with `/objects` (`web/src/components/map/floodZones.ts`). No scenario has been looked at with it on sentinel yet.
+- PR #178: pulled 60cf7ef, `web/` built. No migration, no restart.
+
 ## 2026-12-21 22:55: Plan 16, fewer API calls of a dashboard deployed on sentinel
 
 - Pulled ede7fc8 (PR #176), `jobs restart api`, then `npm ci` and `npm run build` in `web/`. Looked at live as a visitor only: `/dashboards`, `/board` and `/situation` without errors.
