@@ -158,6 +158,8 @@ function Details({ results }: { results: ScenarioResults }) {
     }
     return [drawn, seen] as const;
   }, [shapes.data, assets, t]);
+  const footprint = run.summary?.assumptions.footprint;
+  const zone = footprint?.kind === 'zone' ? footprint.scenario : null;
   const file = `/api/v1/scenario-runs/${run.scenario_run_id}/results?lang=${lang === 'sl' ? 'sl' : 'en'}&format=`;
 
   return (
@@ -168,6 +170,7 @@ function Details({ results }: { results: ScenarioResults }) {
           <ScenarioMap
             base={base.data}
             areas={areas}
+            zone={zone}
             outline={outline}
             facilities={facilities}
             label={t('scenario.map')}
@@ -197,10 +200,13 @@ function Details({ results }: { results: ScenarioResults }) {
             <span className={css.dot} aria-hidden="true" />
             {t('scenario.facility')}
           </li>
+          {zone && (
+            <li>
+              <span className={`${css.swatch} ${css.zone}`} aria-hidden="true" />
+              {t(`scenario.zone.${zone}`)}
+            </li>
+          )}
         </ul>
-        {run.summary?.assumptions.footprint.kind === 'zone' && (
-          <p className={page.hint}>{t('scenario.zoneNotDrawn')}</p>
-        )}
       </section>
 
       <section className={page.section}>
