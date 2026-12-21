@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21 19:25: Plan 12 and 15, the map of the objects deployed on sentinel
+
+- Pulled f7152d9 (PR #168), `npm ci` and `npm run build` in `web/`, `jobs restart api`. 25,738 objects of 30 types with a place are on `/objects` for a visitor.
+- Before it, at 19:09: dc3c28d (PR #164) and `infra exposure`, now quick, with the fire and police stations counted.
+
 ## 2026-12-21: Plan 12 and 15, a map of the objects (code)
 
 - New page `/objects` ("Zemljevid objektov"): every type of entity with its number, on the map from vector tiles, with roads, rivers and flood zones; search by name; the facts and ties of a chosen object; what has no position and what there is nothing of yet (D-103).
