@@ -24,6 +24,14 @@ quantiles: [0.01, 0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95, 0.99]
 # every model's skill is shown against this one (plan 13 step 14)
 reference: seasonal_naive
 
+# What is kept of a stored run (the owner, 2026-12-21, D-057). Every run stays whole for `full`:
+# long enough to be scored, looked at and replayed. After that only the forecast itself (`quantiles`)
+# at the lead times `leads` stays, for good. The scores in forecast_score are never thinned.
+retention:
+  full: 90D
+  quantiles: [0.5]
+  leads: [1h, 3h, 6h, 12h, 24h, 48h, 72h]
+
 # How long after the end of a measured step its value is in our store. Used when a forecast is
 # made for a past issue time (back-tests): a value counts as known from its step's end plus this.
 # Live runs use what the store holds. Measured on 2026-12-20 from series_latest (updated_at - ts

@@ -11,7 +11,7 @@ import pytest
 pytest.importorskip("yaml")
 
 from soca_fm import models  # noqa: E402
-from soca_fm.forecast import backtest, dataset, run, score, targets, worker  # noqa: E402
+from soca_fm.forecast import backtest, dataset, retain, run, score, targets, worker  # noqa: E402
 from soca_fm.models.base import Context, SeriesInfo  # noqa: E402
 
 H = pd.Timedelta("1h")
@@ -478,8 +478,12 @@ def test_the_queue_asks_once_for_each_issue_time_and_a_worker_makes_the_run(db):
 
     # the next hour is another issue time; from two o'clock the day's scoring is asked for too, once
     later = "2026-12-10 02:25"
-    assert worker.due(t, db, later) == ["forecast:run:rivers:2026-12-10T02:20Z", "forecast:score:2026-12-10"]
-    assert worker.work(db, "w1", t, later) == 2
+    assert worker.due(t, db, later) == [
+        "forecast:run:rivers:2026-12-10T02:20Z",
+        "forecast:score:2026-12-10",
+        "forecast:thin:2026-12-10",
+    ]
+    assert worker.work(db, "w1", t, later) == 3
     scored = db.execute("SELECT result FROM job WHERE queue = 'forecast' AND kind = 'score'").fetchone()[0]
     assert scored["until"].startswith("2026-12-10") and set(scored["rows"]) == {"rivers"}
     assert worker.due(t, db, "2026-12-10 02:50") == []
@@ -487,6 +491,70 @@ def test_the_queue_asks_once_for_each_issue_time_and_a_worker_makes_the_run(db):
     # a run made by hand is not asked for again
     run.issue(rivers, t, "2026-12-10 03:20", now="2026-12-10 03:25", conn=db)
     assert worker.due(t, db, "2026-12-10 03:25") == []
+
+
+def test_an_old_run_keeps_only_the_forecast_at_the_named_lead_times(db):
+    ids = seed(db)
+    rivers = db_group()  # instants, 12 hourly steps
+    power = db_group("power", select=({"source": "grid", "keys": ["load"]},), history=())  # labelled by period start
+    keep = targets.Retention(pd.Timedelta("90D"), (0.5,), tuple(pd.Timedelta(h, "h") for h in (1, 3, 6, 12, 24)))
+    t = dataclasses.replace(all_targets(rivers, power), retention=keep)
+    for g in (rivers, power):
+        run.issue(g, t, "2026-12-10 01:20", now="2026-12-10 01:25", conn=db)
+        run.issue(g, t, "2026-12-10 02:20", now="2026-12-10 02:25", conn=db)
+    whole = db.execute("SELECT count(*) FROM forecast_value").fetchone()[0]
+    assert whole == 2 * 2 * 2 * 12 * len(t.quantiles)  # issue times, groups, models, steps, quantiles
+    before = dict(db.execute("SELECT (run_id, series_id, valid_ts, q)::text, value FROM forecast_value").fetchall())
+
+    assert retain.thin(db, t, "2027-03-01")["runs"] == 0  # 81 days: still whole
+    at = "2027-03-10 02:00"  # the run of 01:20 is 90 days old, that of 02:20 not yet
+    would = retain.thin(db, t, at, dry=True)
+    assert would["runs"] == 2 and db.execute("SELECT count(*) FROM forecast_value").fetchone()[0] == whole
+    done = retain.thin(db, t, at)
+    assert (
+        done["rows"] == would["rows"] == whole // 2 - 2 * 2 * 4
+    )  # of each model and group the 4 leads within 12 h stay
+    kept = db.execute(
+        "SELECT v.series_id, v.valid_ts, v.q FROM forecast_value v JOIN forecast_run r USING (run_id) "
+        "WHERE r.issue_time = '2026-12-10 01:20+00' ORDER BY 1, 2"
+    ).fetchall()
+    assert {r[2] for r in kept} == {500} and len(kept) == 2 * 2 * 4
+    hours = lambda sid: sorted({r[1].hour for r in kept if r[0] == sid})  # noqa: E731
+    assert hours(ids["live"]) == [
+        2,
+        4,
+        7,
+        13,
+    ]  # instants at the end of the step: issued in the hour 01, leads 1, 3, 6, 12
+    assert hours(ids["load"]) == [1, 3, 6, 12]  # the same steps, labelled by their start
+    after = dict(db.execute("SELECT (run_id, series_id, valid_ts, q)::text, value FROM forecast_value").fetchall())
+    assert all(before[k] == v for k, v in after.items())  # what stays is what was issued
+    said = db.execute("SELECT inputs->'thinned' FROM forecast_run WHERE issue_time = '2026-12-10 01:20+00'").fetchall()
+    assert all(s[0]["quantiles"] == [0.5] for s in said)
+    assert retain.thin(db, t, at) == {"runs": 0, "rows": 0, "unknown_groups": [], "dry": False}  # once
+
+    # a thinned run is not scored again: the scores made while it was whole stay
+    assert set(score.stored(power, t, "2026-12-10", "2026-12-10", db)["issue_date"].astype(str)) == {"2026-12-10"}
+    assert len(db.execute("SELECT DISTINCT scored_at FROM forecast_score").fetchall()) == 1
+
+    # a group that left the file keeps its rows; without a retention nothing is thinned
+    gone = retain.thin(db, dataclasses.replace(t, groups={"rivers": rivers}), "2027-03-10 03:00")
+    assert gone["unknown_groups"] == ["power"] and gone["runs"] == 2
+    left = db.execute(
+        "SELECT count(*) FROM forecast_value v JOIN forecast_run r USING (run_id) WHERE r.issue_time = '2026-12-10 02:20+00' AND v.series_id = %s",
+        [ids["load"]],
+    ).fetchone()[0]
+    assert left == 2 * 12 * len(t.quantiles)
+    assert retain.thin(db, dataclasses.replace(t, retention=None), "2028-01-01")["runs"] == 0
+
+    # the worker asks for it once a day
+    assert "forecast:thin:2027-03-10" in worker.due(t, db, "2027-03-10 02:30")
+
+
+def test_the_retention_of_the_targets_file():
+    keep = targets.load().retention
+    assert keep.full == pd.Timedelta("90D") and keep.quantiles == (0.5,)
+    assert [x / pd.Timedelta("1h") for x in keep.leads] == [1, 3, 6, 12, 24, 48, 72]
 
 
 def test_a_job_that_fails_stores_nothing_and_is_tried_again_by_the_queue_alone(db):

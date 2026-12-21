@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 13, what is kept of a forecast run (code only; nothing runs)
+
+- The owner's rule (D-057): a run stays whole for 90 days, then keeps only its median at the lead times 1, 3, 6, 12, 24, 48 and 72 h. It is `retention` in `targets.yaml`; `forecast/retain.py` thins, `python -m soca_fm.forecast thin [--dry]` by hand, and the worker asks for it once a day.
+- A thinned run is never scored again; its scores stay. Providers' forecasts and scenario runs are not thinned.
+- Still not a service: no forecast is stored on sentinel, so there is nothing to thin.
+
 ## 2026-12-21: Plan 13, forecast runs through the job queue (code only; not a service)
 
 - New: `src/soca_fm/forecast/worker.py`, `python -m soca_fm.forecast worker` and `due`. The service asks the queue `forecast` for every enabled group whose issue time has come and for the day's scoring, and does the jobs one by one, each in one transaction (D-057, the owner's choice of the queue).

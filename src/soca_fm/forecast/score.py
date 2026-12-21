@@ -170,6 +170,7 @@ _STORED = """
 SELECT m.name AS model, v.series_id, r.issue_time, v.valid_ts, v.q, v.value
   FROM forecast_run r JOIN model m USING (model_id) JOIN forecast_value v USING (run_id)
  WHERE r.scenario_run_id IS NULL AND r.status = 'done' AND r.inputs->'groups' ? %(group)s
+   AND NOT r.inputs ? 'thinned'  -- a thinned run (retain.py) has lost its quantiles: the scores it has stay as they are
    AND r.issue_time >= %(lo)s AND r.issue_time < %(hi)s AND v.series_id = ANY(%(ids)s) AND v.q > 0
 """
 _UPSERT = """

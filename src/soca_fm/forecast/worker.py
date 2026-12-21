@@ -1,7 +1,8 @@
 """Forecast runs through the job queue (plan 13 step 11, D-057).
 
 The schedule does not forecast, it asks: for every enabled group whose issue time has come, one
-job ``run`` in the queue ``forecast``, and once a day one job ``score``. A worker takes one job
+job ``run`` in the queue ``forecast``, and once a day one job ``score`` and one job ``thin``
+(``retain.py``: what is kept of the runs that are old). A worker takes one job
 after another. So a run that fails is tried again with the queue's back-off, two workers never
 make the same run, and what was asked and what came of it stays in the table ``job``.
 
@@ -28,7 +29,7 @@ from soca_fm.config import get_settings
 from soca_fm.ingest import common as ingest
 from soca_fm.store import jobs
 
-from . import dataset, score
+from . import dataset, retain, score
 from . import run as runs
 from .targets import Targets, load
 
@@ -71,6 +72,13 @@ def due(targets: Targets, conn: psycopg.Connection[Any], now: Any = None) -> lis
             conn=conn,
         ):
             asked.append(key)
+        key = f"forecast:thin:{clock:%Y-%m-%d}"
+        if (
+            targets.retention
+            and not _asked(conn, key)
+            and jobs.enqueue(QUEUE, "thin", {}, dedupe_key=key, priority=9, conn=conn)
+        ):
+            asked.append(key)
     return asked
 
 
@@ -91,6 +99,8 @@ def handle(
                 if g.enabled:
                     rows[g.name] = len(score.stored(g, t, since, until, conn))  # scores and writes
             return {"since": since.isoformat(), "until": until.isoformat(), "rows": rows}
+        if job["kind"] == "thin":
+            return retain.thin(conn, t, now)
     raise ValueError(f"a job of the queue {QUEUE} of unknown kind {job['kind']!r}")
 
 
