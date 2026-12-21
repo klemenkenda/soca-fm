@@ -1,8 +1,9 @@
 // The dashboard behind the situation board (D-090): the same warnings, events and risks as a list and on a map one can
 // zoom, and for the chosen one everything there is to dig into: its curve against the thresholds, what the source says,
 // what else happens nearby, the measuring places around it and how many people live in the danger area. The choice is
-// in the address, which is how the board opens it: ?alert=7, ?event=1,2 or ?risk=flood&municipality=5.
+// in the address, which is how the board opens it: ?alert=7, ?warning=8,9 (ARSO's), ?event=1,2 or ?risk=flood&municipality=5.
 import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 
@@ -21,7 +22,10 @@ import { detailOf, glyphOf, shapeOf } from '../components/alerts/kinds';
 import { Attribution } from '../components/Attribution';
 import { Glyph } from '../components/board/Glyph';
 import { kmBetween, RISKS, useLive, type LiveAlert, type LiveEvent } from '../components/board/live';
-import type { Kind, Risk } from '../components/board/marks';
+import { within, type Kind, type Risk } from '../components/board/marks';
+import { areaOf, byArea, SEVERITY_COLOUR, wordsOf, type Official } from '../components/board/official';
+import { OfficialIcon } from '../components/board/OfficialIcon';
+import { OwnOrigin, RiskProvenance, SourceProvenance } from '../components/board/Provenance';
 import css from '../components/board/situation.module.css';
 import { coverOf, MAPPED_IN_PART, roundPeople, START } from '../components/exposure/choice';
 import { SeriesChart } from '../components/SeriesChart';
@@ -58,17 +62,17 @@ export function SituationPage() {
   const [shown, setShown] = useState<Shown>('all');
 
   const alertId = Number(params.get('alert')) || null;
-  const eventIds = useMemo(
-    () => (params.get('event') ?? '').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0),
-    [params],
-  );
+  const eventIds = useMemo(() => idsIn(params.get('event')), [params]);
+  const warningIds = useMemo(() => idsIn(params.get('warning')), [params]);
   const risk = RISKS.find((r) => r === params.get('risk')) ?? null;
   const municipality = Number(params.get('municipality')) || null;
   const choose = (next: Record<string, string>) => setParams(next, { replace: true });
 
-  const alert = live.alerts.find((a) => a.alert.alert_id === alertId)?.alert;
+  const ours = useMemo(() => [...live.alerts, ...live.expected], [live.alerts, live.expected]);
+  const alert = ours.find((a) => a.alert.alert_id === alertId)?.alert;
   const events = live.events.filter((e) => eventIds.includes(e.event.event_id));
-  const chosen = alertId !== null || eventIds.length > 0 || (risk !== null && municipality !== null);
+  const warnings = live.official.filter((o) => warningIds.includes(o.id));
+  const chosen = alertId !== null || warningIds.length > 0 || eventIds.length > 0 || (risk !== null && municipality !== null);
 
   const dots = useMemo(
     () =>
@@ -81,9 +85,21 @@ export function SituationPage() {
       })),
     [live.events, t, lang],
   );
+  const areas = useMemo(
+    () =>
+      byArea(live.official).map((group) => ({
+        ids: group.map((o) => o.id),
+        geometry: group[0]!.geometry,
+        colour: SEVERITY_COLOUR[group[0]!.severity],
+        dashed: group[0]!.announced,
+        selected: group.some((o) => warningIds.includes(o.id)),
+        tip: [t('arso.by', { what: areaOf(group[0]!, lang) }), ...group.map((o) => `${titleOf(o, t)}, ${whenOf(o, t, lang)}`)],
+      })),
+    [live.official, warningIds, t, lang],
+  );
   const marks = useMemo(
     () =>
-      live.alerts.flatMap(({ alert: a }) =>
+      ours.flatMap(({ alert: a }) =>
         a.lon != null && a.lat != null
           ? [
               {
@@ -94,12 +110,33 @@ export function SituationPage() {
                 level: a.level,
                 shape: shapeOf(a),
                 glyph: glyphOf(a),
-                tip: [a.title, t(`chart.level.${a.level}`)],
+                expected: !!a.expected,
+                tip: [a.title, a.expected ? t('expected.short') : t(`chart.level.${a.level}`)],
               },
             ]
           : [],
       ),
-    [live.alerts, t],
+    [ours, t],
+  );
+
+  const ownRow = (a: LiveAlert) => (
+    <Row
+      key={a.alert.alert_id}
+      icon={
+        <AlertIcon
+          shape={shapeOf(a.alert)}
+          glyph={glyphOf(a.alert)}
+          level={a.alert.level}
+          expected={!!a.alert.expected}
+        />
+      }
+      title={a.alert.place ?? a.alert.title}
+      more={`${t(`alertKind.${glyphOf(a.alert)}`)}, ${detailOf(a.alert, t, lang, live.now)}`}
+      fresh={a.fresh}
+      urgent={a.urgent}
+      chosen={a.alert.alert_id === alertId}
+      onClick={() => choose({ alert: String(a.alert.alert_id) })}
+    />
   );
 
   return (
@@ -127,23 +164,29 @@ export function SituationPage() {
           ) : (
             <div className={css.lists}>
               {(shown === 'all' || shown === 'alerts') && (
-                <List title={t('live.shown.alerts')} empty={t('alerts.none')} n={live.alerts.length}>
-                  {live.alerts.map((a) => (
+                <List title={t('live.shown.alerts')} empty={t('alerts.none')} n={live.alerts.length + live.official.length}>
+                  {live.alerts.filter((a) => a.urgent).map(ownRow)}
+                  {live.official.map((o) => (
                     <Row
-                      key={a.alert.alert_id}
-                      icon={<AlertIcon shape={shapeOf(a.alert)} glyph={glyphOf(a.alert)} level={a.alert.level} />}
-                      title={a.alert.place ?? a.alert.title}
-                      more={`${t(`alertKind.${glyphOf(a.alert)}`)}, ${detailOf(a.alert, t, lang, live.now)}`}
-                      fresh={a.fresh}
-                      urgent={a.urgent}
-                      chosen={a.alert.alert_id === alertId}
-                      onClick={() => choose({ alert: String(a.alert.alert_id) })}
+                      key={`o${o.id}`}
+                      icon={<OfficialIcon {...o} />}
+                      title={t('arso.by', { what: t(`arso.kind.${o.hazard}`) })}
+                      more={`${areaOf(o, lang)}, ${t(`arso.severity.${o.severity}`)}, ${whenOf(o, t, lang)}`}
+                      fresh={o.fresh}
+                      chosen={warningIds.includes(o.id)}
+                      onClick={() => choose({ warning: String(o.id) })}
                     />
                   ))}
+                  {live.alerts.filter((a) => !a.urgent).map(ownRow)}
+                </List>
+              )}
+              {(shown === 'all' || shown === 'alerts') && (
+                <List title={t('expected.title')} empty={t('expected.none')} n={live.expected.length}>
+                  {live.expected.map(ownRow)}
                 </List>
               )}
               {(shown === 'all' || shown === 'events') && (
-                <List title={t('live.shown.events')} empty={t('live.noEvents')} n={live.events.length}>
+                <List title={t('live.shown.events')} empty={t(me.data?.anonymous ? 'incidents.loggedOut' : 'live.noEvents')} n={live.events.length}>
                   {live.events.map((e) => (
                     <Row
                       key={e.event.event_id}
@@ -186,6 +229,8 @@ export function SituationPage() {
             <Suspense fallback={<Loading />}>
               <LeafletMap
                 base={live.base}
+                areas={areas}
+                onPickArea={(ids) => choose({ warning: ids.join(',') })}
                 dots={dots}
                 alerts={marks}
                 cells={[]}
@@ -200,6 +245,9 @@ export function SituationPage() {
           </div>
           {!chosen && <p className={css.hint}>{t('live.choose')}</p>}
           {alertId !== null && !live.loading && (alert ? <AlertDetail key={alertId} alert={alert} live={live} /> : <Gone />)}
+          {warningIds.length > 0 &&
+            !live.loading &&
+            (warnings.length ? <OfficialDetail key={warningIds.join()} warnings={warnings} live={live} /> : <Gone />)}
           {eventIds.length > 0 &&
             !live.loading &&
             (events.length ? <EventDetail key={eventIds.join()} events={events} live={live} /> : <Gone />)}
@@ -209,6 +257,20 @@ export function SituationPage() {
       </div>
     </>
   );
+}
+
+const idsIn = (list: string | null) =>
+  (list ?? '')
+    .split(',')
+    .map(Number)
+    .filter((n) => Number.isInteger(n) && n > 0);
+
+const titleOf = (o: Official, t: TFunction) => `${t(`arso.kind.${o.hazard}`)}, ${t(`arso.severity.${o.severity}`)}`;
+
+/** Until when, or from when to when for one that has not begun. */
+function whenOf(o: Official, t: TFunction, lang: string): string {
+  const until = o.end ? t('arso.until', { time: formatInstant(o.end, lang) }) : '';
+  return o.announced ? `${t('arso.from', { time: formatInstant(o.start, lang) })} ${until}`.trim() : until;
 }
 
 function placeOf(e: LiveEvent, live: Live): string {
@@ -274,19 +336,20 @@ function AlertDetail({ alert: a, live }: { alert: Alert; live: Live }) {
     <>
       <section className={css.card} data-level={a.level}>
         <header className={css.head}>
-          <AlertIcon shape={shapeOf(a)} glyph={glyphOf(a)} level={a.level} size={40} />
+          <AlertIcon shape={shapeOf(a)} glyph={glyphOf(a)} level={a.level} size={40} expected={!!a.expected} />
           <div>
             <h2>{a.title}</h2>
             <p>
-              {t(`chart.level.${a.level}`)}, {detailOf(a, t, lang, live.now)}
+              {a.expected ? t('expected.short') : t(`chart.level.${a.level}`)}, {detailOf(a, t, lang, live.now)}
             </p>
           </div>
         </header>
         {a.text && <p>{a.text}</p>}
         <dl className={page.facts}>
-          <dt>{t('alertsPage.opened')}</dt>
-          <dd>{formatInstant(a.opened_at, lang)}</dd>
-          {a.peak_value != null && (
+          <dt>{t(a.expected ? 'live.issued' : 'alertsPage.opened')}</dt>
+          <dd>{formatInstant(a.expected?.issued ?? a.opened_at, lang)}</dd>
+          {/* of an expected one the peak is in its line above; `peak_value` is only the highest that any run expected */}
+          {!a.expected && a.peak_value != null && (
             <>
               <dt>{t('alertsPage.peak')}</dt>
               <dd>
@@ -305,6 +368,23 @@ function AlertDetail({ alert: a, live }: { alert: Alert; live: Live }) {
         {a.series_id != null && (
           <Answer query={series}>{(data) => <SeriesChart series={data} label={name || a.title} />}</Answer>
         )}
+        <SourceProvenance
+          source={series.data?.source}
+          title={t('provenance.measured')}
+          how={t('provenance.measuredHow')}
+          dates={
+            !a.expected && a.last_ts ? [t('provenance.lastValue', { time: formatInstant(a.last_ts, lang) })] : []
+          }
+        >
+          {a.expected ? (
+            <OwnOrigin
+              title={t('provenance.forecast')}
+              how={t(a.expected.model.endsWith('_nwp') ? 'provenance.forecastWeather' : 'provenance.forecastHow', { model: a.expected.model, time: formatInstant(a.expected.issued, lang) })}
+            />
+          ) : (
+            <OwnOrigin title={t('provenance.rule')} how={t('provenance.ruleHow')} />
+          )}
+        </SourceProvenance>
         <p className={css.links}>
           {a.series_id != null && <Link to={`/series/${a.series_id}`}>{t('alertsPage.series')}</Link>}
           {a.entity_id != null && <Link to={`/entities/${a.entity_id}`}>{t('live.station')}</Link>}
@@ -312,6 +392,91 @@ function AlertDetail({ alert: a, live }: { alert: Alert; live: Live }) {
         </p>
       </section>
       {at && <Around at={at} live={live} skipAlert={a.alert_id} skipSite={a.entity_id ?? undefined} />}
+    </>
+  );
+}
+
+/** What ARSO says, in its own words, and what is going on inside its area. */
+function OfficialDetail({ warnings, live }: { warnings: Official[]; live: Live }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const inside = (p: At) => warnings.some((o) => within(p.lon, p.lat, o.geometry));
+  const alerts = [...live.alerts, ...live.expected].filter(({ alert: a }) => a.lon != null && a.lat != null && inside({ lon: a.lon, lat: a.lat }));
+  const events = live.events.filter(inside);
+  const foreign = lang === 'sl' ? 'en' : 'sl';
+  return (
+    <>
+      {warnings.map((o) => {
+        const [headline, text, advice] = [wordsOf(o, 'headline', lang), wordsOf(o, 'text', lang), wordsOf(o, 'advice', lang)];
+        const say = (v: unknown) => (typeof v === 'string' ? v : '');
+        const issued = say(o.attrs.issued);
+        const web = say(o.attrs.web);
+        return (
+          <section key={o.id} className={css.card}>
+            <header className={css.head}>
+              <span className={css.icon}>
+                <OfficialIcon {...o} />
+              </span>
+              <div>
+                <h2>
+                  {t('arso.by', { what: `${t(`arso.kind.${o.hazard}`)}, ${areaOf(o, lang)}` })}
+                </h2>
+                <p>
+                  {t(`arso.severity.${o.severity}`)}, {t(o.announced ? 'arso.announced' : 'arso.inForce')}
+                </p>
+              </div>
+            </header>
+            {[headline, text, advice].map(
+              (w, i) =>
+                w.text && (
+                  <p key={i} lang={w.other ? foreign : lang}>
+                    {i === 0 ? <b>{w.text}</b> : w.text}
+                  </p>
+                ),
+            )}
+            {(headline.other || text.other || advice.other) && <p className={css.quiet}>{t('arso.otherLanguage')}</p>}
+            <dl className={page.facts}>
+              <dt>{t('arso.validity')}</dt>
+              <dd>
+                {formatInstant(o.start, lang)}
+                {o.end && ` – ${formatInstant(o.end, lang)}`}
+              </dd>
+              <dt>{t('arso.issuer')}</dt>
+              <dd>
+                {[say(o.attrs.issuer), issued && formatInstant(issued, lang)].filter(Boolean).join(', ')}
+              </dd>
+            </dl>
+            <SourceProvenance source="meteoalarm" title={t('provenance.official')} how={t('provenance.officialHow')} />
+            {/^https?:/.test(web) && (
+              <p className={css.links}>
+                <a href={web} target="_blank" rel="noreferrer noopener">
+                  {t('arso.page')}
+                </a>
+              </p>
+            )}
+          </section>
+        );
+      })}
+      <section className={css.card}>
+        <h2>{t('arso.inside')}</h2>
+        {alerts.length + events.length === 0 ? (
+          <p className={css.quiet}>{t('arso.nothingInside')}</p>
+        ) : (
+          <ul className={css.near}>
+            {alerts.map(({ alert: a }) => (
+              <li key={`a${a.alert_id}`}>
+                <Link to={`/situation?alert=${a.alert_id}`}>{a.title}</Link> <span>{detailOf(a, t, lang, live.now)}</span>
+              </li>
+            ))}
+            {events.slice(0, 20).map((e) => (
+              <li key={`e${e.event.event_id}`}>
+                <Link to={`/situation?event=${e.event.event_id}`}>{t(`board.kind.${e.kind}`)}</Link>{' '}
+                <span>{[placeOf(e, live), formatInstant(e.event.t_start, lang)].filter(Boolean).join(', ')}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </>
   );
 }
@@ -359,6 +524,15 @@ function EventDetail({ events, live }: { events: LiveEvent[]; live: Live }) {
                   </div>
                 ))}
             </dl>
+            <SourceProvenance
+              source={e.event.source}
+              title={t('provenance.event')}
+              how={t(e.event.geom_quality === 'exact' ? 'provenance.eventHow' : 'provenance.eventNear')}
+              dates={[
+                t('provenance.received', { time: formatInstant(e.event.first_seen, lang) }),
+                t('provenance.confirmed', { time: formatInstant(e.event.last_seen, lang) }),
+              ]}
+            />
           </section>
         );
       })}
@@ -439,6 +613,7 @@ function Exposed({ id, first }: { id: number; first?: Risk }) {
           })}
         </tbody>
       </table>
+      <RiskProvenance hazards={order} open={first !== undefined} />
       {me.data && !me.data.anonymous && (
         <p className={css.links}>
           <Link to={`/dashboards/exposure?hazard=${first ?? 'flood'}&municipality=${id}`}>{t('live.exposure')}</Link>
@@ -479,7 +654,7 @@ function Around({
       })
       .sort((a, b) => a.d - b.d);
   const alerts = near(
-    live.alerts.filter((a: LiveAlert) => a.alert.alert_id !== skipAlert),
+    [...live.alerts, ...live.expected].filter((a: LiveAlert) => a.alert.alert_id !== skipAlert),
     ({ alert: a }) => (a.lon != null && a.lat != null ? { lon: a.lon, lat: a.lat } : null),
   );
   const events = near(
@@ -497,14 +672,23 @@ function Around({
     (s) => (s.lon != null && s.lat != null ? { lon: s.lon, lat: s.lat } : null),
   ).slice(0, NEAREST);
   const municipality = live.municipalityAt(at.lon, at.lat);
+  const official = live.official.filter((o) => within(at.lon, at.lat, o.geometry));
   return (
     <>
       <section className={css.card}>
         <h2>{t('live.around', { km: NEAR_KM })}</h2>
-        {alerts.length + events.length === 0 ? (
+        {official.length + alerts.length + events.length === 0 ? (
           <p className={css.quiet}>{t('live.nothingNear')}</p>
         ) : (
           <ul className={css.near}>
+            {official.map((o) => (
+              <li key={`o${o.id}`}>
+                <Link to={`/situation?warning=${o.id}`}>{t('arso.by', { what: titleOf(o, t) })}</Link>{' '}
+                <span>
+                  {areaOf(o, lang)}, {whenOf(o, t, lang)}
+                </span>
+              </li>
+            ))}
             {alerts.map(({ x, p }) => (
               <li key={`a${x.alert.alert_id}`}>
                 <Link to={`/situation?alert=${x.alert.alert_id}`}>{x.alert.title}</Link> <span>{km(p)}</span>

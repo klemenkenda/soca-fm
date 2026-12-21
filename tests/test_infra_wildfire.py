@@ -10,7 +10,8 @@ import pytest
 
 from soca_fm.infra import exposure, wildfire
 from soca_fm.ingest import zgs
-from soca_fm.registry import entities
+from soca_fm.registry import entities, sources
+from soca_fm.store.queries import exposure as queries
 
 X0, Y0 = 400000.0, 60000.0
 
@@ -72,6 +73,24 @@ def test_the_worst_forest_within_100_m_counts(karst):
     assert got["wildfire very_high"] == {"buildings": 1, "people": 2, "critical": 1}
     assert got["wildfire low"] == {"buildings": 2, "people": 5, "critical": 1}
     assert "landslide high" not in got
+
+
+class Anybody:
+    def clause(self, class_column, source_column=None):
+        return f"{class_column} = 'public'"
+
+
+def test_the_origins_name_the_file_that_was_counted(karst):
+    db, folder = karst
+    sources.sync(db, {"zgs": zgs})
+    wildfire.run(db, folder)
+    put(folder, "20270101", [("1", 0, 0, 200)])  # newer, on disk only
+    [origin] = queries.origins(db, Anybody(), "wildfire", "high")
+    assert origin["part"] == "map" and origin["publisher"] == zgs.PROVENANCE["publisher"]
+    assert origin["file_date"].isoformat() == "2026-12-21" and origin["file_date_is"] == "fetched"
+    assert queries.origins(db, Anybody(), "flood", "Q100") == []
+    db.execute("UPDATE source SET access_class = 'restricted'")
+    assert queries.origins(db, Anybody(), "wildfire", "high") == []
 
 
 def test_another_scale_stops_the_import(karst):

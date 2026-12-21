@@ -1442,6 +1442,8 @@ What the numbers say:
 - **"Not mapped" is not zero.** Municipalities outside the flood or landslide map are grey, those covered in part have a dashed edge and say how much is covered.
 - **Definitions in files**: `web/dashboards/*.json`, loaded with `python -m soca_fm.api.dashboards sync`. What somebody has saved in the editor is left alone unless `--force` is given.
 - **The board** (`/board`) is a page of its own, not a dashboard on the wall. It draws its own map, so no tile service has to be reached or credited; `/licences` credits every source. Live things (open hazard alerts, events of the last 24 hours) are filled; standing risks are outlined and worded as risk, five municipalities a hazard at most, and give way where there is no room. Residents are rounded to two figures. What began or was first told within the last hour glows. Radiation above a warning level (rules `dose_rate_*`) is urgent: first, largest and with a line over the map for as long as the alert is open. Every icon leads to `/situation`, the dashboard that complements the board; both read the same hook, so they show the same. Motorways and main roads, a clock and the time of the last load are on it as well. A red line appears only when something is wrong: no connection, missing data, nobody logged in.
+- **ARSO's official warnings come before our own** on the board and in `/situation` (O-5, D-094), after radiation. They have ARSO's colours, its name and a shape of their own (a square). An area has one icon for all its warnings and is drawn as the worst in force; a stronger one that is only announced gets a line beside it. New is what ARSO issued within the hour. After our own come the thresholds that the forecasts expect to be passed (D-093), with a broken outline and always with their probability.
+- **The details name their origin**, in the page and not only in `/licences`: publisher, what the data mean, date and licence. For the danger areas the date is that of the file the tables hold (`register_import`), not of the newest one on disk; where the publisher gives no date (ZGS) it is the day we fetched it, and the page says so. What we chose or computed ourselves (the 100 m to a forest, the residents per building, a rule, a forecast) is said to be ours.
 
 **Consequences.** The board of a logged-out screen lacks 112 interventions and road events and says so; a session ends after 7 days at the latest, so a screen in a room has to be logged in again. The dashboard is marked as a draft: nobody of its audience has used it yet (plan 16 step 1).
 
@@ -1457,7 +1459,7 @@ What the numbers say:
 - **Unnamed power lines are not followed** when one entity stands for many lines: the answer lists them instead of naming 23 substations cut off.
 - The cascade runs in memory over all links. It has no API route: scenario type 3 brings it, with the agreed wording. The links are read by class `internal` only.
 
-**Consequences.** 96 supply areas over the whole country, 77 % of residents in cores; 751 road stretches that alone cut off 546 settlements, 11 hospital sites and 62 care homes. `cut_off` comes from a grid without parallel circuits and is found too often. The check of ten single accesses on a map is still to be done.
+**Consequences.** 96 supply areas over the whole country, 77 % of residents in cores; 751 road stretches that alone cut off 546 settlements, 11 hospital sites and 62 care homes. `cut_off` comes from a grid without parallel circuits and is found too often. The check of single accesses on a map followed on the same day (D-096: 705 stretches, 488 settlements).
 
 ## D-092: Forecasts are issued at 02:20, 08:20, 14:20 and 20:20 UTC; ECMWF's runs are fetched as they come (2026-12-21)
 
@@ -1508,7 +1510,41 @@ Plan 12, step 14. Connector `meteoalarm`, reader `events/warnings.py`.
 - **Ours stay apart.** These events are not alerts of our rules and close or open none.
 - Set aside by the owner on the same day: schools (B4) and damage in euros (step 13).
 
-## D-095: Scenarios, first part: the framework and what lies inside a footprint (2026-12-21)
+## D-095: Alerts grouped by area; plan 11 is closed (2026-12-21)
+
+Plan 11, steps 9, 18 and 19.
+
+- **Open hazard alerts are grouped by quantity and area** in `GET /alerts/areas`: a query, not a table. The area is the statistical region, because 212 municipalities would leave a storm as many lines; `by=municipality` gives the finer view. The alerts page shows one line from three places on; fewer stay single.
+- **The municipality of a station is computed** from the outlines at each request, not stored (plan 12 step 3). A station in none is grouped without an area.
+- **A CAP message has the outline of the municipality**, simplified to about 100 m, instead of a circle of 5 km. The circle stays for a station that lies in none.
+- **Official warnings do not become alerts of ours** (the owner). The site lists them first, from the events (D-094); copies among the alerts would be the same warning in two places.
+- **The area filter of a subscription and one mail per area** wait until notifications are switched on (the owner; plan 18 item 31).
+
+## D-096: Places with a single road in, checked against OpenStreetMap; roads go on across the border (2026-12-21)
+
+Plan 12, part D; amends D-091. All 546 settlements said to have a single road in were compared with the OpenStreetMap extract of Slovenia (Geofabrik, 2026-12-21): is there another way for a car when that stretch is closed? 441 no (81 %), 99 yes, 6 could not be judged. OpenStreetMap is used for this check only; nothing of it is stored.
+
+- **What was wrong.** 14 places have their second road through Italy, Austria or Croatia, and the cadastre ends at the border. Others hang on gaps of a few metres in the cadastre, or on roads the cadastre has as forest roads, whose own gaps were not closed.
+- **The border.** A public road up to class 9 that ends within 30 m of the border goes on, and all of these are joined outside. 128 of 141 such roads do go on in OpenStreetMap. Of the public paths (class 10) that end there only about one in three does, so they only set `minor_road`.
+- **Gaps** up to 5 m count as joined (2 m before), of forest and uncategorised roads too. Longer ones were tried: 20 m removed 7 more wrong places and 6 right ones.
+- **Result.** 488 settlements on 705 stretches. 324 are without the mark `minor_road`; of these OpenStreetMap confirms 290 and contradicts 29 (63 of 469 before).
+- **What stays wrong.** About one unmarked place in eleven has another road on OpenStreetMap: roads that the cadastre lacks or has as not public, and gaps longer than 5 m. The confidence stays `derived`. OpenStreetMap may itself be wrong, and it does not say whether a truck gets through.
+
+## D-097: Passwords of our own beside GitHub and Google, and groups of people (2026-12-21)
+
+The owner's wish: accounts with a username and a password, and a place in the portal to manage people and put them into groups. It changes D-033, which had no passwords.
+
+- **Still by invitation only.** An admin makes the account and sends the one-time link; through it the person chooses a password or links GitHub or Google. A forgotten password is replaced the same way. Nobody but its person ever knows a password: an admin cannot set or see one in the portal. The command line has `passwd`, which asks for it at the keyboard.
+- **scrypt from the standard library** (N = 2^15, r = 8, p = 1: 32 MB for one guess), with a salt; `argon2id`, which plan 17 named, would have been a new dependency. At most four hashes are worked out at a time.
+- **At least 10 characters**, not one of the first anybody would try, without the username in it. No rules about kinds of characters and no expiry.
+- **Limits.** Ten tries in a minute from one address, as for the other logins, and ten in a quarter of an hour at one account from anywhere. The second can be used to lock somebody out of the password login for that time; GitHub still works. Counted in the API's memory: a restart forgets them.
+- **The second factor stays required** for `operator` and `admin`, however they log in.
+- **Every refusal is the same answer** and costs the same work, also for a name that does not exist. A name that nobody has is not written to the audit log: it may be a password typed into the wrong field.
+- **A new password ends the account's other sessions.**
+- **A group opens sources, a role stays with the person.** `source_grant` is for a person, an institution or a group; members see what is granted to any of these. Groups have no role: what somebody may do is read in one place.
+- **The pages belong to the portal** (`/login`, `/login/code`, `/account`, `/people`); the API answers JSON or leads there.
+
+## D-098: Scenarios, first part: the framework and what lies inside a footprint (2026-12-21)
 
 **Context.** D-044 specified type 1 before the flood zones, buildings and residents of plan 12 existed. They exist now (D-067, D-075, D-080), and differ from what was supposed.
 

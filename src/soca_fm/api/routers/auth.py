@@ -1,13 +1,17 @@
-"""Login with Google or GitHub by invitation, API tokens, accounts and grants (plan 17, D-033).
+"""Login with Google, GitHub or a password by invitation, API tokens, accounts, groups and grants (plan 17).
 
 Thin handlers over ``soca_fm.auth``: they read the request, call one function, and answer.
 
 How a person gets in:
 
     admin:   POST /auth/users, then POST /auth/users/{id}/invite    -> a one-time link
-    person:  GET  /auth/invite/{token}        keeps the invitation in a cookie, shows the two ways to log in
+    person:  GET  /auth/invite/{token}        keeps the invitation in a cookie, on to the login page
+             POST /auth/invitation            chooses a password for the account, or:
              GET  /auth/login/{provider}      sends the browser to Google or GitHub
              GET  /auth/callback/{provider}   the provider sends it back: a session cookie, then on to the site
+    later:   POST /auth/password/login        with the login and the password
+
+The pages themselves (login, second factor, account, people and groups) are the web application's.
 
 Requests that change something and ride on the session cookie must carry ``X-Requested-With: soca``.
 Accounts and grants are changed only by an admin who is logged in; an API token cannot do it.
@@ -18,7 +22,6 @@ from __future__ import annotations
 import contextlib
 import csv
 import datetime as dt
-import html
 import io
 import ipaddress
 from collections.abc import Iterator
@@ -26,15 +29,15 @@ from typing import Annotated, Any, Literal
 from urllib.parse import urlencode
 
 import psycopg
-from fastapi import APIRouter, Depends, Form, Path, Query, Request
+from fastapi import APIRouter, Depends, Path, Query, Request
 from starlette.responses import RedirectResponse, Response
 
 from soca_fm import auth
-from soca_fm.auth import invitations, login, providers, sessions, tokens, totp, users
+from soca_fm.auth import groups, invitations, login, passwords, providers, secret, sessions, tokens, totp, users
 from soca_fm.config import get_settings
 
 from .. import PREFIX, cache, models
-from ..deps import Caller, Database, Lang
+from ..deps import Caller, Database
 from ..errors import Problem, not_found
 from ..models.common import ERRORS, NOT_FOUND
 
@@ -43,12 +46,6 @@ router = APIRouter(prefix="/auth", tags=["auth"], responses=ERRORS)
 INVITE_COOKIE = "__Host-invite"
 INVITE_MAX_AGE = 3600
 NO_STORE = {"Cache-Control": "no-store"}
-PAGE_HEADERS = {
-    **NO_STORE,
-    "Referrer-Policy": "no-referrer",
-    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
-    "X-Content-Type-Options": "nosniff",
-}
 ProviderName = Annotated[str, Path(description="`google` or `github`.", pattern="^[a-z]{2,20}$")]
 
 
@@ -104,71 +101,50 @@ def _answers() -> Iterator[None]:
     except auth.Forbidden:
         raise Problem(403, "You may not do this.") from None
     except LookupError:
-        raise not_found("account, token, source or grant") from None
+        raise not_found("account, group, token, source or grant") from None
     except ValueError:
         raise Problem(422, "The request cannot be carried out as sent.") from None
     except psycopg.errors.UniqueViolation:
-        raise Problem(409, "There is such an account already.") from None
+        raise Problem(409, "There is one with this name already.") from None
 
 
-TEXT = {
-    "en": {
-        "title": "Log in",
-        "with": "Log in with {name}",
-        "none": "No way to log in is switched on.",
-        "refused": "Login refused. You need an invitation, and it works once.",
-        "invited": "You were invited. Choose the account you will log in with from now on.",
-        "second": "Second factor",
-        "enrol": "Your role needs a second factor. Add this key to an authenticator app, then enter the code it shows.",
-        "key": "Key",
-        "open": "Open in the authenticator app on this device",
-        "due": "Enter the six-digit code from your authenticator app.",
-        "code": "Code",
-        "send": "Continue",
-        "wrong": "That code was not accepted. Wait for the next one and try again.",
-    },
-    "sl": {
-        "title": "Prijava",
-        "with": "Prijava z računom {name}",
-        "none": "Noben način prijave ni vključen.",
-        "refused": "Prijava zavrnjena. Potrebujete vabilo, ki velja enkrat.",
-        "invited": "Povabljeni ste. Izberite račun, s katerim se boste odslej prijavljali.",
-        "second": "Drugi faktor",
-        "enrol": "Vaša vloga zahteva drugi faktor. Dodajte ta ključ v aplikacijo za preverjanje pristnosti in vpišite kodo, ki jo pokaže.",
-        "key": "Ključ",
-        "open": "Odpri v aplikaciji za preverjanje pristnosti na tej napravi",
-        "due": "Vpišite šestmestno kodo iz aplikacije za preverjanje pristnosti.",
-        "code": "Koda",
-        "send": "Naprej",
-        "wrong": "Koda ni bila sprejeta. Počakajte na naslednjo in poskusite znova.",
-    },
-}
-NAMES = {"google": "Google", "github": "GitHub"}
+@contextlib.contextmanager
+def _password_answers() -> Iterator[None]:
+    """What a new password can meet. The reason it is not taken is said, so that the page can explain it."""
+    try:
+        yield
+    except auth.WeakPassword as exc:
+        raise Problem(422, "This password is not taken.", reason=exc.reason, shortest=passwords.SHORTEST) from None
+    except auth.Forbidden:
+        raise Problem(403, "You may not do this.") from None
 
 
-def _page(lang: str, note: str | None = None, status: int = 200) -> Response:
-    """The plain page with the ways to log in. It stands in until the web application has its own (plan 15)."""
-    text = TEXT.get(lang, TEXT["en"])
-    links = "".join(
-        f'<p><a href="{PREFIX}/auth/login/{p}">{html.escape(text["with"].format(name=NAMES.get(p, p)))}</a></p>'
-        for p in providers.enabled()
-    )
-    body = (
-        f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><title>{html.escape(text["title"])}</title>'
-        f'<meta name="viewport" content="width=device-width, initial-scale=1"></head><body>'
-        f"<h1>{html.escape(text['title'])}</h1>"
-        + (f"<p>{html.escape(text[note])}</p>" if note else "")
-        + (links or f"<p>{html.escape(text['none'])}</p>")
-        + "</body></html>"
-    )
-    return Response(body, status, media_type="text/html; charset=utf-8", headers=PAGE_HEADERS)
+LOGIN_PAGE = "/login"  # pages of the web application (web/src/app.tsx)
+CODE_PAGE = "/login/code"
 
 
-def _refused(lang: str) -> Response:
-    page = _page(lang, "refused", 403)
-    page.delete_cookie(auth.STATE_COOKIE, **_delete_attrs())
-    page.delete_cookie(INVITE_COOKIE, **_delete_attrs())
-    return page
+def _refused() -> Response:
+    """Back to the login page, which says so. The same for every cause."""
+    answer = RedirectResponse(f"{LOGIN_PAGE}?refused=1", 303, headers=NO_STORE)
+    answer.delete_cookie(auth.STATE_COOKIE, **_delete_attrs())
+    answer.delete_cookie(INVITE_COOKIE, **_delete_attrs())
+    return answer
+
+
+def _with_session(answer: Response, done: login.LoginResult) -> Response:
+    answer.set_cookie(auth.SESSION_COOKIE, done.session_id, max_age=auth.SESSION_MAX_AGE, **auth.COOKIE_ATTRS)
+    answer.delete_cookie(auth.STATE_COOKIE, **_delete_attrs())
+    answer.delete_cookie(INVITE_COOKIE, **_delete_attrs())
+    return answer
+
+
+def _from_our_page(request: Request) -> None:
+    """The header is asked of nobody too: without it another site could log a browser in as somebody else."""
+    if request.headers.get(auth.CSRF_HEADER) != auth.CSRF_VALUE:
+        raise Problem(403, f"Send the header {auth.CSRF_HEADER}: {auth.CSRF_VALUE} with this request.")
+
+
+OurPage = Depends(_from_our_page)
 
 
 def _delete_attrs() -> dict[str, Any]:
@@ -184,12 +160,12 @@ def list_providers() -> Response:
 
 @router.get(
     "/login",
-    summary="A plain page with the ways to log in",
-    responses={200: {"content": {"text/html": {}}, "description": "The page."}},
+    summary="The login page",
+    responses={200: {"description": "Never given: the answer is 303."}, 303: {"description": "On to the page."}},
 )
-def login_page(request: Request, lang: Lang) -> Response:
-    """HTML, not JSON: a link per provider. It is what an invited person sees after opening the link."""
-    return _page(lang, "invited" if request.cookies.get(INVITE_COOKIE) else None)
+def login_page() -> Response:
+    """The page is part of the web application; this address leads to it."""
+    return RedirectResponse(LOGIN_PAGE, 303, headers=NO_STORE)
 
 
 @router.get(
@@ -207,7 +183,7 @@ def open_invitation(
     to the login page, so that the link does not stay in the address bar. Whether it is still good is
     decided when the person logs in."""
     _slow_down(request)
-    answer = RedirectResponse(f"{PREFIX}/auth/login", 303, headers={**NO_STORE, "Referrer-Policy": "no-referrer"})
+    answer = RedirectResponse(f"{LOGIN_PAGE}?invited=1", 303, headers={**NO_STORE, "Referrer-Policy": "no-referrer"})
     answer.set_cookie(INVITE_COOKIE, token, max_age=INVITE_MAX_AGE, **auth.COOKIE_ATTRS)
     return answer
 
@@ -217,14 +193,12 @@ def open_invitation(
     summary="Start a login at Google or GitHub",
     responses={
         200: {"description": "Never given: the answer is 303 to the provider."},
-        303: {"description": "On to the provider."},
-        403: {"content": {"text/html": {}}, "description": "Refused: the login page with a note."},
+        303: {"description": "On to the provider; refused: to the login page with a note."},
     },
 )
 def start_login(
     request: Request,
     db: Database,
-    lang: Lang,
     provider: ProviderName,
     next: Annotated[str | None, Query(max_length=500, description="A path of this site to return to.")] = None,
 ) -> Response:
@@ -235,7 +209,7 @@ def start_login(
     try:
         start = login.begin(db.conn, provider, next, request.cookies.get(INVITE_COOKIE))
     except auth.LoginRefused:
-        return _refused(lang)
+        return _refused()
     db.conn.commit()
     answer = RedirectResponse(start.url, 303, headers=NO_STORE)
     answer.set_cookie(auth.STATE_COOKIE, start.state, max_age=auth.STATE_MAX_AGE, **auth.COOKIE_ATTRS)
@@ -247,14 +221,14 @@ def start_login(
     summary="Where the provider sends the browser back",
     responses={
         200: {"description": "Never given: the answer is 303 to the site."},
-        303: {"description": "Logged in: on to the site, with the session cookie."},
-        403: {"content": {"text/html": {}}, "description": "Refused: the login page with a note."},
+        303: {
+            "description": "Logged in: on to the site, with the session cookie. Refused: to the login page with a note."
+        },
     },
 )
 def finish_login(
     request: Request,
     db: Database,
-    lang: Lang,
     provider: ProviderName,
     code: Annotated[str | None, Query(max_length=2000)] = None,
     state: Annotated[str | None, Query(max_length=200)] = None,
@@ -273,109 +247,115 @@ def finish_login(
             user_agent=request.headers.get("user-agent"),
         )
     except auth.LoginRefused:
-        return _refused(lang)
+        return _refused()
     # somebody whose role needs a second factor is asked for it on the way in
     wants_code = done.access.pending_role is not None
-    target = f"{PREFIX}/auth/second-factor?{urlencode({'next': done.next_path})}" if wants_code else done.next_path
-    answer = RedirectResponse(target, 303, headers=NO_STORE)
-    answer.set_cookie(auth.SESSION_COOKIE, done.session_id, max_age=auth.SESSION_MAX_AGE, **auth.COOKIE_ATTRS)
-    answer.delete_cookie(auth.STATE_COOKIE, **_delete_attrs())
-    answer.delete_cookie(INVITE_COOKIE, **_delete_attrs())
-    return answer
+    target = f"{CODE_PAGE}?{urlencode({'next': done.next_path})}" if wants_code else done.next_path
+    return _with_session(RedirectResponse(target, 303, headers=NO_STORE), done)
+
+
+# ---------------------------------------------------------------------- passwords
+@router.post(
+    "/password/login", response_model=models.LoggedInNow, summary="Log in with a password", dependencies=[OurPage]
+)
+def password_login(request: Request, db: Database, body: models.PasswordLogin) -> Response:
+    """Sets the session cookie. 403 for a wrong name, a wrong password, an account that is switched
+    off or too many tries: the same answer. `second_factor`: the role waits for the code."""
+    _slow_down(request)
+    try:
+        done = login.with_password(
+            db.conn, body.login, body.password, ip=_ip(request), user_agent=request.headers.get("user-agent")
+        )
+    except auth.LoginRefused:
+        raise Problem(403, "Login refused.") from None
+    return _with_session(_json({"second_factor": done.access.pending_role is not None}), done)
+
+
+@router.get("/invitation", response_model=models.OpenInvitation, summary="The invitation this browser holds")
+def held_invitation(request: Request, db: Database) -> Response:
+    """For the login page, after the one-time link was opened: whose account it is for. `usable` is
+    false without an invitation and for one that was used or has run out."""
+    token = request.cookies.get(INVITE_COOKIE)
+    user_id = invitations.usable(db.conn, secret.digest(token)) if token else None
+    person = users.get(db.conn, user_id) if user_id is not None else None
+    return _json({"usable": person is not None, "login": person["login"] if person else None})
+
+
+@router.post(
+    "/invitation",
+    response_model=models.LoggedInNow,
+    summary="Accept the invitation with a password",
+    dependencies=[OurPage],
+)
+def accept_invitation(request: Request, db: Database, body: models.FirstPassword) -> Response:
+    """Chooses the password of the account the invitation is for, spends the invitation and logs in.
+    422 with a `reason` for a password that is not taken; the invitation then stays good."""
+    _slow_down(request)
+    try:
+        with _password_answers():
+            done = login.accept_with_password(
+                db.conn,
+                request.cookies.get(INVITE_COOKIE) or "",
+                body.password,
+                ip=_ip(request),
+                user_agent=request.headers.get("user-agent"),
+            )
+    except auth.LoginRefused:
+        raise Problem(403, "This invitation is no longer good.") from None
+    return _with_session(_json({"second_factor": done.access.pending_role is not None}), done)
+
+
+@router.post("/password", response_model=models.Done, summary="Change the password")
+def change_password(request: Request, db: Database, access: Changing, body: models.PasswordChange) -> Response:
+    """One's own. An account that has a password must give the current one (403 when it is wrong); one
+    that logs in elsewhere chooses a first one. The person's other sessions end."""
+    with _password_answers():
+        done = passwords.change(db.conn, access, body.current, body.new, _ip(request))
+    db.conn.commit()
+    if not done:
+        raise Problem(403, "The current password is not right.", reason="current")
+    return _json({"status": "ok"})
+
+
+@router.get("/account", response_model=models.User, summary="The caller's own account")
+def own_account(db: Database, access: LoggedIn) -> Response:
+    """Name, institution, groups and ways to log in."""
+    with _answers():
+        return _json(users.own(db.conn, access))
 
 
 # ---------------------------------------------------------------------- the second factor
-def _second_page(access: auth.Access, db: Database, lang: str, next_path: str, wrong: bool = False) -> Response:
-    """The plain page that asks for the code; for somebody not yet enrolled it also shows the key."""
-    text = TEXT.get(lang, TEXT["en"])
-    state = totp.state(db.conn, access)
-    if state in ("none", "ok"):
-        return RedirectResponse(next_path, 303, headers=NO_STORE)
-    parts = [f"<h1>{html.escape(text['second'])}</h1>"]
-    if wrong:
-        parts.append(f"<p><strong>{html.escape(text['wrong'])}</strong></p>")
-    if state == "enrol":
-        key = totp.enrol(db.conn, access)
-        db.conn.commit()
-        spaced = " ".join(key[i : i + 4] for i in range(0, len(key), 4))
-        link = html.escape(totp.uri(key, access.login or ""), quote=True)
-        parts.append(
-            f"<p>{html.escape(text['enrol'])}</p><p>{html.escape(text['key'])}: <code>{spaced}</code></p>"
-            f'<p><a href="{link}">{html.escape(text["open"])}</a></p>'
-        )
-    else:
-        parts.append(f"<p>{html.escape(text['due'])}</p>")
-    parts.append(
-        f'<form method="post" action="{PREFIX}/auth/second-factor">'
-        f'<input type="hidden" name="next" value="{html.escape(next_path, quote=True)}">'
-        f'<label>{html.escape(text["code"])} <input name="code" inputmode="numeric" autocomplete="one-time-code" '
-        f'pattern="[0-9 ]{{6,7}}" maxlength="7" required autofocus></label> '
-        f"<button>{html.escape(text['send'])}</button></form>"
-    )
-    body = (
-        f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><title>{html.escape(text["second"])}</title>'
-        '<meta name="viewport" content="width=device-width, initial-scale=1"></head><body>'
-        + "".join(parts)
-        + "</body></html>"
-    )
-    headers = {
-        **PAGE_HEADERS,
-        "Content-Security-Policy": "default-src 'none'; form-action 'self'; frame-ancestors 'none'",
-    }
-    return Response(body, 403 if wrong else 200, media_type="text/html; charset=utf-8", headers=headers)
-
-
 def _own_session(access: auth.Access) -> auth.Access:
     if access.is_anonymous or access.via != "session" or access.session is None:
         raise Problem(401, "Log in first.")
     return access
 
 
-@router.get(
-    "/second-factor",
-    summary="A plain page that asks for the second factor",
-    responses={
-        200: {"content": {"text/html": {}}, "description": "The page."},
-        303: {"description": "Nothing to ask: on to the site."},
-    },
-)
-def second_factor_page(
-    db: Database, access: Caller, lang: Lang, next: Annotated[str | None, Query(max_length=500)] = None
-) -> Response:
-    """HTML, not JSON. The roles `operator` and `admin` give a code from an authenticator app at
-    every login; until then the session acts as an `analyst` (`pending_role` of `/auth/me`). At the
-    first login the page shows the key to add to the app."""
-    return _second_page(_own_session(access), db, lang, login.safe_path(next))
-
-
-@router.post(
-    "/second-factor",
-    summary="Give the second factor",
-    responses={
-        200: {"description": "Never given: the answer is 303 to the site."},
-        303: {"description": "Accepted: on to the site."},
-        403: {"content": {"text/html": {}}, "description": "Not accepted: the page again."},
-    },
-)
-def give_second_factor(
-    request: Request,
-    db: Database,
-    access: Caller,
-    lang: Lang,
-    code: Annotated[str, Form(max_length=12)],
-    next: Annotated[str | None, Form(max_length=500)] = None,
-) -> Response:
-    """The form of the page above. It needs no header against forged requests: the cookie is not
-    sent with another site's form, and a forged request would have to carry a code only the person has."""
+@router.get("/second-factor", response_model=models.SecondFactor, summary="Whether the session waits for a code")
+def second_factor_state(db: Database, access: Caller) -> Response:
+    """The roles `operator` and `admin` give a code from an authenticator app at every login; until
+    then the session acts as an `analyst` (`pending_role` of `/auth/me`). At the first login the
+    answer holds the key to add to the app, and the same key until it is confirmed with a code."""
     access = _own_session(access)
-    next_path = login.safe_path(next)
-    if access.pending_role is None:
-        return RedirectResponse(next_path, 303, headers=NO_STORE)
-    accepted = totp.give(db.conn, access, code, _ip(request))
-    db.conn.commit()
-    if not accepted:
-        return _second_page(access, db, lang, next_path, wrong=True)
-    return RedirectResponse(next_path, 303, headers=NO_STORE)
+    state = totp.state(db.conn, access)
+    key = uri = None
+    if state == "enrol":
+        key = totp.enrol(db.conn, access)
+        db.conn.commit()
+        uri = totp.uri(key, access.login or "")
+    return _json({"state": state, "key": key, "uri": uri})
+
+
+@router.post("/second-factor", response_model=models.Done, summary="Give the second factor")
+def give_second_factor(request: Request, db: Database, access: Changing, body: models.SecondFactorCode) -> Response:
+    """403 for a code that is wrong or was used, and after five tries in a minute."""
+    access = _own_session(access)
+    if access.pending_role is not None:
+        accepted = totp.give(db.conn, access, body.code, _ip(request))
+        db.conn.commit()
+        if not accepted:
+            raise Problem(403, "The code was not accepted.")
+    return _json({"status": "ok"})
 
 
 @router.delete(
@@ -482,7 +462,7 @@ def list_users(db: Database, access: Admin) -> Response:
 
 @router.post("/users", response_model=models.UserCreated, summary="Make an account for a named person")
 def create_user(db: Database, access: Admin, body: models.NewUser) -> Response:
-    """The account cannot be used until its person logs in through an invitation. A new account sees
+    """The account cannot be used until its person opens the link of an invitation. A new account sees
     what the public sees."""
     with _answers():
         user_id = users.create(db.conn, access, body.login, body.name, body.org, body.role, body.email, body.data_class)
@@ -513,19 +493,91 @@ def invite_user(db: Database, access: Admin, user_id: int) -> Response:
     return _json({"link": f"{site}{PREFIX}/auth/invite/{token}", "valid_days": invitations.VALID.days})
 
 
+# ---------------------------------------------------------------------- groups (admin)
+@router.get("/groups", response_model=models.GroupList, summary="All groups")
+def list_groups(db: Database, access: Admin) -> Response:
+    """Every group with its members and the sources that are open to them through it."""
+    with _answers():
+        return _json({"items": groups.list_all(db.conn, access)})
+
+
+@router.post("/groups", response_model=models.GroupCreated, summary="Make a group")
+def create_group(db: Database, access: Admin, body: models.GroupBody) -> Response:
+    """An empty group. A group says what its members may see; what they may do is each one's role."""
+    with _answers():
+        group_id = groups.create(db.conn, access, body.name, body.description)
+    db.conn.commit()
+    return _json({"group_id": group_id})
+
+
+@router.put("/groups/{group_id}", response_model=models.Done, summary="Rename a group", responses=NOT_FOUND)
+def change_group(db: Database, access: Admin, group_id: int, body: models.GroupBody) -> Response:
+    """Its name and description."""
+    with _answers():
+        groups.update(db.conn, access, group_id, body.name, body.description)
+    db.conn.commit()
+    return _json({"status": "ok"})
+
+
+@router.delete("/groups/{group_id}", response_model=models.Done, summary="Delete a group", responses=NOT_FOUND)
+def delete_group(db: Database, access: Admin, group_id: int) -> Response:
+    """Its members lose what they saw through it; their accounts stay."""
+    with _answers():
+        groups.delete(db.conn, access, group_id)
+    db.conn.commit()
+    return _json({"status": "ok"})
+
+
+@router.put(
+    "/groups/{group_id}/members/{user_id}",
+    response_model=models.Done,
+    summary="Put a person into a group",
+    responses=NOT_FOUND,
+)
+def add_member(db: Database, access: Admin, group_id: int, user_id: int) -> Response:
+    """Harmless when the person is in it already. It counts from the person's next request."""
+    with _answers():
+        groups.add(db.conn, access, group_id, user_id)
+    db.conn.commit()
+    return _json({"status": "ok"})
+
+
+@router.delete(
+    "/groups/{group_id}/members/{user_id}",
+    response_model=models.Done,
+    summary="Take a person out of a group",
+    responses=NOT_FOUND,
+)
+def remove_member(db: Database, access: Admin, group_id: int, user_id: int) -> Response:
+    """What the person saw through the group only is closed at the next request."""
+    with _answers():
+        groups.remove(db.conn, access, group_id, user_id)
+    db.conn.commit()
+    return _json({"status": "ok"})
+
+
 # ---------------------------------------------------------------------- grants (admin)
 @router.get("/grants", response_model=models.GrantList, summary="Who may see which source")
 def list_grants(db: Database, access: Admin) -> Response:
-    """Every grant of a source that is not public, to a person or to an institution."""
+    """Every grant of a source that is not public, to a person, an institution or a group."""
     with _answers():
         return _json({"items": users.grants(db.conn, access)})
 
 
 @router.put("/grants", response_model=models.Done, summary="Give or change a grant", responses=NOT_FOUND)
 def give_grant(db: Database, access: Admin, body: models.GrantChange) -> Response:
-    """Lets one person or every account of an institution see a source's data up to the class named."""
+    """Lets one person, every account of an institution or every member of a group see a source's data
+    up to the class named."""
     with _answers():
-        users.grant(db.conn, access, body.source, user_id=body.user_id, org=body.org, access_class=body.access_class)
+        users.grant(
+            db.conn,
+            access,
+            body.source,
+            user_id=body.user_id,
+            org=body.org,
+            access_class=body.access_class,
+            group_id=body.group_id,
+        )
     db.conn.commit()
     return _json({"status": "ok"})
 
@@ -537,10 +589,11 @@ def take_grant(
     source: Annotated[str, Query()],
     user_id: Annotated[int | None, Query()] = None,
     org: Annotated[str | None, Query()] = None,
+    group_id: Annotated[int | None, Query()] = None,
 ) -> Response:
-    """Name the source and either the person or the institution."""
+    """Name the source and the person, the institution or the group."""
     with _answers():
-        if not users.revoke(db.conn, access, source, user_id=user_id, org=org):
+        if not users.revoke(db.conn, access, source, user_id=user_id, org=org, group_id=group_id):
             raise not_found("grant")
     db.conn.commit()
     return _json({"status": "ok"})

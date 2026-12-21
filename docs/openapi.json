@@ -318,6 +318,131 @@
         "title": "Alert",
         "type": "object"
       },
+      "AlertArea": {
+        "additionalProperties": false,
+        "description": "The open alerts of one quantity in one area, as one line.",
+        "properties": {
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/Alert"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area"
+          },
+          "area_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Id of the municipality or region; null: outside all of them.",
+            "title": "Area Id"
+          },
+          "level": {
+            "description": "The highest level among the alerts.",
+            "enum": [
+              "info",
+              "warning",
+              "alarm"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "opened_at": {
+            "description": "When the first of them opened.",
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "places": {
+            "description": "Places with an open alert. One place may have several alerts.",
+            "title": "Places",
+            "type": "integer"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "discharge"
+            ],
+            "title": "Quantity"
+          },
+          "quantity_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In the caller's language.",
+            "title": "Quantity Name"
+          }
+        },
+        "required": [
+          "level",
+          "places",
+          "opened_at",
+          "alerts"
+        ],
+        "title": "AlertArea",
+        "type": "object"
+      },
+      "AlertAreas": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "by": {
+            "enum": [
+              "region",
+              "municipality"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AlertArea"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "by",
+          "items"
+        ],
+        "title": "AlertAreas",
+        "type": "object"
+      },
       "AlertDetail": {
         "additionalProperties": false,
         "properties": {
@@ -891,32 +1016,6 @@
           "type"
         ],
         "title": "BarWidget",
-        "type": "object"
-      },
-      "Body_give_second_factor_api_v1_auth_second_factor_post": {
-        "properties": {
-          "code": {
-            "maxLength": 12,
-            "title": "Code",
-            "type": "string"
-          },
-          "next": {
-            "anyOf": [
-              {
-                "maxLength": 500,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next"
-          }
-        },
-        "required": [
-          "code"
-        ],
-        "title": "Body_give_second_factor_api_v1_auth_second_factor_post",
         "type": "object"
       },
       "BufferFootprint": {
@@ -3012,6 +3111,15 @@
             ],
             "title": "Municipality Id"
           },
+          "origins": {
+            "default": [],
+            "description": "Where the numbers come from, file by file.",
+            "items": {
+              "$ref": "#/components/schemas/ExposureOrigin"
+            },
+            "title": "Origins",
+            "type": "array"
+          },
           "people_are": {
             "const": "estimate",
             "default": "estimate",
@@ -3254,6 +3362,108 @@
         "title": "ExposureMapWidget",
         "type": "object"
       },
+      "ExposureOrigin": {
+        "additionalProperties": false,
+        "properties": {
+          "file_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The date of the publisher's file that was counted.",
+            "title": "File Date"
+          },
+          "file_date_is": {
+            "default": "published",
+            "description": "`fetched`: the publisher gives no date, so this is the day the file was fetched.",
+            "enum": [
+              "published",
+              "fetched"
+            ],
+            "title": "File Date Is",
+            "type": "string"
+          },
+          "imported_at": {
+            "format": "date-time",
+            "title": "Imported At",
+            "type": "string"
+          },
+          "landing_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landing Url"
+          },
+          "licence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence"
+          },
+          "licence_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence Url"
+          },
+          "part": {
+            "description": "What of the numbers comes from here.",
+            "enum": [
+              "map",
+              "buildings",
+              "residents"
+            ],
+            "title": "Part",
+            "type": "string"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
+          },
+          "source": {
+            "description": "The identifier of the source.",
+            "examples": [
+              "zgs"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "part",
+          "source",
+          "imported_at"
+        ],
+        "title": "ExposureOrigin",
+        "type": "object"
+      },
       "ExposureRankingWidget": {
         "additionalProperties": false,
         "description": "The municipalities with the most in the hazard, by the measure the reader chose.",
@@ -3411,6 +3621,22 @@
           "type"
         ],
         "title": "ExposureSummaryWidget",
+        "type": "object"
+      },
+      "FirstPassword": {
+        "additionalProperties": false,
+        "properties": {
+          "password": {
+            "description": "At least 10 characters, without the login in it.",
+            "maxLength": 1000,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "title": "FirstPassword",
         "type": "object"
       },
       "ForecastCurve": {
@@ -4114,6 +4340,28 @@
             "title": "Granted At",
             "type": "string"
           },
+          "group_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
+          "group_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Name"
+          },
           "login": {
             "anyOf": [
               {
@@ -4163,7 +4411,7 @@
       },
       "GrantChange": {
         "additionalProperties": false,
-        "description": "A grant is for one person (`user_id`) or for one institution (`org`), not both.",
+        "description": "A grant is for one person (`user_id`), one institution (`org`) or one group (`group_id`).",
         "properties": {
           "access_class": {
             "default": "restricted",
@@ -4173,6 +4421,17 @@
             ],
             "title": "Access Class",
             "type": "string"
+          },
+          "group_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
           },
           "org": {
             "anyOf": [
@@ -4227,6 +4486,193 @@
           "items"
         ],
         "title": "GrantList",
+        "type": "object"
+      },
+      "Group": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "group_id": {
+            "title": "Group Id",
+            "type": "integer"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/GroupMember"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "sources": {
+            "description": "What the members may see of these sources, up to the class.",
+            "items": {
+              "$ref": "#/components/schemas/GroupSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "group_id",
+          "name",
+          "created_at",
+          "members",
+          "sources"
+        ],
+        "title": "Group",
+        "type": "object"
+      },
+      "GroupBody": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "name": {
+            "examples": [
+              "Civil protection"
+            ],
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "GroupBody",
+        "type": "object"
+      },
+      "GroupCreated": {
+        "additionalProperties": false,
+        "properties": {
+          "group_id": {
+            "title": "Group Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "group_id"
+        ],
+        "title": "GroupCreated",
+        "type": "object"
+      },
+      "GroupList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Group"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "GroupList",
+        "type": "object"
+      },
+      "GroupMember": {
+        "additionalProperties": false,
+        "properties": {
+          "login": {
+            "title": "Login",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id",
+          "login"
+        ],
+        "title": "GroupMember",
+        "type": "object"
+      },
+      "GroupName": {
+        "additionalProperties": false,
+        "properties": {
+          "group_id": {
+            "title": "Group Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group_id",
+          "name"
+        ],
+        "title": "GroupName",
+        "type": "object"
+      },
+      "GroupSource": {
+        "additionalProperties": false,
+        "properties": {
+          "access_class": {
+            "enum": [
+              "restricted",
+              "internal"
+            ],
+            "title": "Access Class",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "access_class"
+        ],
+        "title": "GroupSource",
         "type": "object"
       },
       "Health": {
@@ -4755,6 +5201,21 @@
           "link"
         ],
         "title": "LinkStart",
+        "type": "object"
+      },
+      "LoggedInNow": {
+        "additionalProperties": false,
+        "properties": {
+          "second_factor": {
+            "description": "The role waits for the code of the second factor.",
+            "title": "Second Factor",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "second_factor"
+        ],
+        "title": "LoggedInNow",
         "type": "object"
       },
       "MachineFacts": {
@@ -5746,6 +6207,32 @@
         "title": "Node",
         "type": "object"
       },
+      "OpenInvitation": {
+        "additionalProperties": false,
+        "properties": {
+          "login": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account it is for.",
+            "title": "Login"
+          },
+          "usable": {
+            "title": "Usable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "usable"
+        ],
+        "title": "OpenInvitation",
+        "type": "object"
+      },
       "OpsAlerts": {
         "additionalProperties": false,
         "properties": {
@@ -6334,6 +6821,61 @@
           "command"
         ],
         "title": "OtherProcess",
+        "type": "object"
+      },
+      "PasswordChange": {
+        "additionalProperties": false,
+        "properties": {
+          "current": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Needed when the account has a password.",
+            "title": "Current"
+          },
+          "new": {
+            "description": "At least 10 characters, without the login in it.",
+            "maxLength": 1000,
+            "title": "New",
+            "type": "string"
+          }
+        },
+        "required": [
+          "new"
+        ],
+        "title": "PasswordChange",
+        "type": "object"
+      },
+      "PasswordLogin": {
+        "additionalProperties": false,
+        "properties": {
+          "login": {
+            "examples": [
+              "ana.novak"
+            ],
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Login",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "login",
+          "password"
+        ],
+        "title": "PasswordLogin",
         "type": "object"
       },
       "Place": {
@@ -7807,6 +8349,69 @@
           "value"
         ],
         "title": "ScenarioTotal",
+        "type": "object"
+      },
+      "SecondFactor": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only with `enrol`.",
+            "title": "Key"
+          },
+          "state": {
+            "description": "`none`: the role needs no code; `enrol`: add the key to an app, then give its code; `due`: give the code; `ok`: given.",
+            "enum": [
+              "none",
+              "enrol",
+              "due",
+              "ok"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "uri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same for an authenticator app to open. Only with `enrol`.",
+            "title": "Uri"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "SecondFactor",
+        "type": "object"
+      },
+      "SecondFactorCode": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "examples": [
+              "123456"
+            ],
+            "maxLength": 12,
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "SecondFactorCode",
         "type": "object"
       },
       "Series": {
@@ -9978,6 +10583,23 @@
             "title": "Enabled",
             "type": "boolean"
           },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupName"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "has_password": {
+            "description": "Logs in with a password too. Without one and without a provider: not yet.",
+            "title": "Has Password",
+            "type": "boolean"
+          },
+          "has_second_factor": {
+            "description": "An authenticator app is set up.",
+            "title": "Has Second Factor",
+            "type": "boolean"
+          },
           "last_login": {
             "anyOf": [
               {
@@ -10017,7 +10639,7 @@
             "title": "Org"
           },
           "providers": {
-            "description": "How this person logs in; empty: not yet linked.",
+            "description": "Google and GitHub, where the account is linked to one.",
             "items": {
               "type": "string"
             },
@@ -10046,7 +10668,10 @@
           "data_class",
           "enabled",
           "created_at",
-          "providers"
+          "providers",
+          "has_password",
+          "has_second_factor",
+          "groups"
         ],
         "title": "User",
         "type": "object"
@@ -10506,6 +11131,121 @@
         ]
       }
     },
+    "/api/v1/alerts/areas": {
+      "get": {
+        "description": "One item for each quantity and area, so that forty stations in a storm are a few lines: the\nhighest level first, then the most places. The area is the one the station lies in. Only alerts\nthe caller may see are counted. Warnings from forecasts and official warnings are not here.",
+        "operationId": "areas_api_v1_alerts_areas_get",
+        "parameters": [
+          {
+            "description": "Statistical regions, or municipalities.",
+            "in": "query",
+            "name": "by",
+            "required": false,
+            "schema": {
+              "default": "region",
+              "description": "Statistical regions, or municipalities.",
+              "enum": [
+                "region",
+                "municipality"
+              ],
+              "title": "By",
+              "type": "string"
+            }
+          },
+          {
+            "description": "At least this level.",
+            "in": "query",
+            "name": "min_level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "info",
+                    "warning",
+                    "alarm"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "At least this level.",
+              "title": "Min Level"
+            }
+          },
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertAreas"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Open hazard alerts, grouped by area",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
     "/api/v1/alerts/{alert_id}": {
       "get": {
         "description": "The alert with what it was judged by.",
@@ -10709,6 +11449,58 @@
         ]
       }
     },
+    "/api/v1/auth/account": {
+      "get": {
+        "description": "Name, institution, groups and ways to log in.",
+        "operationId": "own_account_api_v1_auth_account_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The caller's own account",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/audit": {
       "get": {
         "description": "Logins and refusals, invitations, tokens, changes of accounts and grants, newest first. Rows\nare only ever added, and kept for two years.",
@@ -10897,28 +11689,6 @@
               ],
               "title": "State"
             }
-          },
-          {
-            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
-            "in": "query",
-            "name": "lang",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "en",
-                    "sl"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
-              "title": "Lang"
-            }
           }
         ],
         "responses": {
@@ -10931,13 +11701,7 @@
             "description": "Never given: the answer is 303 to the site."
           },
           "303": {
-            "description": "Logged in: on to the site, with the session cookie."
-          },
-          "403": {
-            "content": {
-              "text/html": {}
-            },
-            "description": "Refused: the login page with a note."
+            "description": "Logged in: on to the site, with the session cookie. Refused: to the login page with a note."
           },
           "422": {
             "content": {
@@ -10978,7 +11742,7 @@
     },
     "/api/v1/auth/grants": {
       "delete": {
-        "description": "Name the source and either the person or the institution.",
+        "description": "Name the source and the person, the institution or the group.",
         "operationId": "take_grant_api_v1_auth_grants_delete",
         "parameters": [
           {
@@ -11020,6 +11784,22 @@
                 }
               ],
               "title": "Org"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Group Id"
             }
           }
         ],
@@ -11081,7 +11861,7 @@
         ]
       },
       "get": {
-        "description": "Every grant of a source that is not public, to a person or to an institution.",
+        "description": "Every grant of a source that is not public, to a person, an institution or a group.",
         "operationId": "list_grants_api_v1_auth_grants_get",
         "responses": {
           "200": {
@@ -11131,7 +11911,7 @@
         ]
       },
       "put": {
-        "description": "Lets one person or every account of an institution see a source's data up to the class named.",
+        "description": "Lets one person, every account of an institution or every member of a group see a source's data\nup to the class named.",
         "operationId": "give_grant_api_v1_auth_grants_put",
         "requestBody": {
           "content": {
@@ -11196,6 +11976,546 @@
           }
         },
         "summary": "Give or change a grant",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/groups": {
+      "get": {
+        "description": "Every group with its members and the sources that are open to them through it.",
+        "operationId": "list_groups_api_v1_auth_groups_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "All groups",
+        "tags": [
+          "auth"
+        ]
+      },
+      "post": {
+        "description": "An empty group. A group says what its members may see; what they may do is each one's role.",
+        "operationId": "create_group_api_v1_auth_groups_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Make a group",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/groups/{group_id}": {
+      "delete": {
+        "description": "Its members lose what they saw through it; their accounts stay.",
+        "operationId": "delete_group_api_v1_auth_groups__group_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Delete a group",
+        "tags": [
+          "auth"
+        ]
+      },
+      "put": {
+        "description": "Its name and description.",
+        "operationId": "change_group_api_v1_auth_groups__group_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Rename a group",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/groups/{group_id}/members/{user_id}": {
+      "delete": {
+        "description": "What the person saw through the group only is closed at the next request.",
+        "operationId": "remove_member_api_v1_auth_groups__group_id__members__user_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Take a person out of a group",
+        "tags": [
+          "auth"
+        ]
+      },
+      "put": {
+        "description": "Harmless when the person is in it already. It counts from the person's next request.",
+        "operationId": "add_member_api_v1_auth_groups__group_id__members__user_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Put a person into a group",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/invitation": {
+      "get": {
+        "description": "For the login page, after the one-time link was opened: whose account it is for. `usable` is\nfalse without an invitation and for one that was used or has run out.",
+        "operationId": "held_invitation_api_v1_auth_invitation_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenInvitation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The invitation this browser holds",
+        "tags": [
+          "auth"
+        ]
+      },
+      "post": {
+        "description": "Chooses the password of the account the invitation is for, spends the invitation and logs in.\n422 with a `reason` for a password that is not taken; the invitation then stays good.",
+        "operationId": "accept_invitation_api_v1_auth_invitation_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirstPassword"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoggedInNow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Accept the invitation with a password",
         "tags": [
           "auth"
         ]
@@ -11353,41 +12673,19 @@
     },
     "/api/v1/auth/login": {
       "get": {
-        "description": "HTML, not JSON: a link per provider. It is what an invited person sees after opening the link.",
+        "description": "The page is part of the web application; this address leads to it.",
         "operationId": "login_page_api_v1_auth_login_get",
-        "parameters": [
-          {
-            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
-            "in": "query",
-            "name": "lang",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "en",
-                    "sl"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
-              "title": "Lang"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {}
-              },
-              "text/html": {}
+              }
             },
-            "description": "The page."
+            "description": "Never given: the answer is 303."
+          },
+          "303": {
+            "description": "On to the page."
           },
           "422": {
             "content": {
@@ -11420,7 +12718,7 @@
             "description": "The database is not available."
           }
         },
-        "summary": "A plain page with the ways to log in",
+        "summary": "The login page",
         "tags": [
           "auth"
         ]
@@ -11461,28 +12759,6 @@
               "description": "A path of this site to return to.",
               "title": "Next"
             }
-          },
-          {
-            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
-            "in": "query",
-            "name": "lang",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "en",
-                    "sl"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
-              "title": "Lang"
-            }
           }
         ],
         "responses": {
@@ -11495,13 +12771,7 @@
             "description": "Never given: the answer is 303 to the provider."
           },
           "303": {
-            "description": "On to the provider."
-          },
-          "403": {
-            "content": {
-              "text/html": {}
-            },
-            "description": "Refused: the login page with a note."
+            "description": "On to the provider; refused: to the login page with a note."
           },
           "422": {
             "content": {
@@ -11644,6 +12914,130 @@
         ]
       }
     },
+    "/api/v1/auth/password": {
+      "post": {
+        "description": "One's own. An account that has a password must give the current one (403 when it is wrong); one\nthat logs in elsewhere chooses a first one. The person's other sessions end.",
+        "operationId": "change_password_api_v1_auth_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Change the password",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/password/login": {
+      "post": {
+        "description": "Sets the session cookie. 403 for a wrong name, a wrong password, an account that is switched\noff or too many tries: the same answer. `second_factor`: the role waits for the code.",
+        "operationId": "password_login_api_v1_auth_password_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordLogin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoggedInNow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Log in with a password",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/providers": {
       "get": {
         "description": "For a login page: which of `google` and `github` have a client in this installation.",
@@ -11698,61 +13092,18 @@
     },
     "/api/v1/auth/second-factor": {
       "get": {
-        "description": "HTML, not JSON. The roles `operator` and `admin` give a code from an authenticator app at\nevery login; until then the session acts as an `analyst` (`pending_role` of `/auth/me`). At the\nfirst login the page shows the key to add to the app.",
-        "operationId": "second_factor_page_api_v1_auth_second_factor_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "next",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 500,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Next"
-            }
-          },
-          {
-            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
-            "in": "query",
-            "name": "lang",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "en",
-                    "sl"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
-              "title": "Lang"
-            }
-          }
-        ],
+        "description": "The roles `operator` and `admin` give a code from an authenticator app at every login; until\nthen the session acts as an `analyst` (`pending_role` of `/auth/me`). At the first login the\nanswer holds the key to add to the app, and the same key until it is confirmed with a code.",
+        "operationId": "second_factor_state_api_v1_auth_second_factor_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
-              },
-              "text/html": {}
+                "schema": {
+                  "$ref": "#/components/schemas/SecondFactor"
+                }
+              }
             },
-            "description": "The page."
-          },
-          "303": {
-            "description": "Nothing to ask: on to the site."
+            "description": "Successful Response"
           },
           "422": {
             "content": {
@@ -11785,43 +13136,19 @@
             "description": "The database is not available."
           }
         },
-        "summary": "A plain page that asks for the second factor",
+        "summary": "Whether the session waits for a code",
         "tags": [
           "auth"
         ]
       },
       "post": {
-        "description": "The form of the page above. It needs no header against forged requests: the cookie is not\nsent with another site's form, and a forged request would have to carry a code only the person has.",
+        "description": "403 for a code that is wrong or was used, and after five tries in a minute.",
         "operationId": "give_second_factor_api_v1_auth_second_factor_post",
-        "parameters": [
-          {
-            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
-            "in": "query",
-            "name": "lang",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "en",
-                    "sl"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
-              "title": "Lang"
-            }
-          }
-        ],
         "requestBody": {
           "content": {
-            "application/x-www-form-urlencoded": {
+            "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Body_give_second_factor_api_v1_auth_second_factor_post"
+                "$ref": "#/components/schemas/SecondFactorCode"
               }
             }
           },
@@ -11831,19 +13158,12 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
               }
             },
-            "description": "Never given: the answer is 303 to the site."
-          },
-          "303": {
-            "description": "Accepted: on to the site."
-          },
-          "403": {
-            "content": {
-              "text/html": {}
-            },
-            "description": "Not accepted: the page again."
+            "description": "Successful Response"
           },
           "422": {
             "content": {
@@ -12119,7 +13439,7 @@
         ]
       },
       "post": {
-        "description": "The account cannot be used until its person logs in through an invitation. A new account sees\nwhat the public sees.",
+        "description": "The account cannot be used until its person opens the link of an invitation. A new account sees\nwhat the public sees.",
         "operationId": "create_user_api_v1_auth_users_post",
         "requestBody": {
           "content": {

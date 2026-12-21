@@ -9,6 +9,7 @@ export const project = (lon: number, lat: number): [number, number] => [
   (lon - BOX.west) * K * S,
   (BOX.north - lat) * S,
 ];
+export const unproject = (x: number, y: number): [number, number] => [BOX.west + x / (K * S), BOX.north - y / S];
 export const inBox = (lon: number, lat: number) =>
   lon >= BOX.west && lon <= BOX.east && lat >= BOX.south && lat <= BOX.north;
 

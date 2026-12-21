@@ -10,6 +10,7 @@ single building in a public view (D-088).
 from __future__ import annotations
 
 import datetime as dt
+import re
 from typing import Any, Literal
 
 import psycopg
@@ -36,6 +37,11 @@ GRADES = {
     "landslide": {"very_high": 5, "high": 4, "medium": 3},
     "wildfire": {"very_high": 4, "high": 3, "medium": 2, "low": 1},
 }
+
+# hazard -> the layer of its map, as ``register_import`` names it after its source (a flood map is one file a scenario)
+_MAPS = {"landslide": "drsv_hidro:landslide", "wildfire": "zgs:fire_risk"}
+# sources whose service gives no date: the date in the file's name is the day we fetched it
+_FETCHED = {"zgs"}
 
 _SUMS = """
 sum(x.n)::bigint AS n, sum(x.n_all)::bigint AS n_all,
@@ -78,6 +84,30 @@ def source_ids(conn: Conn, access: Access, hazard: str) -> list[int]:
         [list(SOURCES.get(hazard, ()))],
     ).fetchall()
     return [int(r[0]) for r in rows]
+
+
+def origins(conn: Conn, access: Access, hazard: str, scenario: str) -> list[Row]:
+    """Where the numbers come from: the hazard's map, the buildings and the residents, each with the source and the
+    date of the file that the tables hold now (``register_import``), not of the newest one on disk."""
+    registers = {
+        _MAPS.get(hazard, f"drsv_hidro:flood_{scenario.lower()}"): "map",
+        "gurs_kn:buildings": "buildings",
+        "census_grid:population_2021": "residents",
+    }
+    with conn.cursor(row_factory=dict_row) as cur:
+        rows = cur.execute(
+            f"""SELECT r.register, r.file, r.imported_at, so.name AS source, so.publisher, so.landing_url, so.licence,
+                       so.licence_url
+                  FROM register_import r JOIN source so ON so.name = split_part(r.register, ':', 1)
+                 WHERE r.register = ANY(%s) AND {access.clause("so.access_class", "so.source_id")}""",
+            [list(registers)],
+        ).fetchall()
+    for row in rows:
+        row["part"] = registers[row.pop("register")]
+        dated = re.search(r"_(\d{8})\.", row.pop("file"))
+        row["file_date"] = dt.datetime.strptime(dated[1], "%Y%m%d").date() if dated else None
+        row["file_date_is"] = "fetched" if row["source"] in _FETCHED else "published"
+    return sorted(rows, key=lambda r: list(registers.values()).index(r["part"]))
 
 
 def refreshed_at(conn: Conn, hazard: str) -> dt.datetime | None:

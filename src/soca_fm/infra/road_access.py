@@ -12,8 +12,10 @@ split, the rest hangs on such edges like a tree, and whatever hangs behind an ed
   closure anywhere on it can touch.
 - A road that ends within ``GAP`` metres of another is taken as joined to it. The cadastre leaves such
   gaps, and to miss a single access is better than to invent one.
-- ``minor_road``: a forest or uncategorised road leads round at least one edge of the stretch. Whether it
-  carries a car is not known.
+- A road of a class up to ``ABROAD`` that ends within ``BORDER`` metres of the national border goes on in the
+  neighbouring country, and all such roads are joined there: a place with a road across the border has two.
+- ``minor_road``: a forest or uncategorised road, or a public path that ends at the border, leads round at
+  least one edge of the stretch. Whether it carries a car is not known.
 - A bridge or tunnel on such a stretch is depended on like the stretch itself.
 
 What several closures together do is not here: scenario type 2 computes it.
@@ -34,7 +36,10 @@ Conn = psycopg.Connection[Any]
 SCHEME = "road_access"  # code: <ext_id>:<part> of every edge of the stretch
 SOURCE = "derived:road_graph"
 SHARE = 0.9
-GAP = 2
+GAP = 5
+BORDER = 30
+ABROAD = 9  # of the roads up to this class that end at the border 9 of 10 go on, of public paths (10) one in three
+OUTSIDE = -1  # the node that stands for the roads of the neighbouring countries
 REACH = 1000  # metres from an asset to the public road
 MINOR = (17, 18)  # forest road, uncategorised road
 ASSETS = ("hospital", "health_centre", "care_home", "wastewater_plant", "gas_point", "airport", "substation")
@@ -145,12 +150,27 @@ def behind(bridges: Tree, weights: dict[int, float], edge_of: dict[int, int] | N
 _JOINS = """
 WITH node AS (
   SELECT n, count(*) AS c, (array_agg(p))[1] AS p FROM (
-    SELECT src_node AS n, ST_StartPoint(geom) AS p FROM road_edge WHERE public_road
-     UNION ALL SELECT dst_node, ST_EndPoint(geom) FROM road_edge WHERE public_road) x GROUP BY n)
+    SELECT src_node AS n, ST_StartPoint(geom) AS p FROM road_edge WHERE public_road OR class = ANY(%(minor)s)
+     UNION ALL SELECT dst_node, ST_EndPoint(geom) FROM road_edge WHERE public_road OR class = ANY(%(minor)s)) x GROUP BY n)
 SELECT DISTINCT node.n, u.other
-  FROM node JOIN road_edge e ON e.public_road AND node.n NOT IN (e.src_node, e.dst_node)
-       AND e.geom && ST_Expand(node.p, 0.00005) AND ST_DWithin(e.geom::geography, node.p::geography, %s)
+  FROM node JOIN road_edge e ON (e.public_road OR e.class = ANY(%(minor)s)) AND node.n NOT IN (e.src_node, e.dst_node)
+       AND e.geom && ST_Expand(node.p, 0.0001) AND ST_DWithin(e.geom::geography, node.p::geography, %(gap)s)
   CROSS JOIN LATERAL (VALUES (e.src_node), (e.dst_node)) u(other) WHERE node.c = 1
+"""
+_BORDER = """
+CREATE TEMP TABLE _border ON COMMIT DROP AS
+SELECT ST_Subdivide(ST_Boundary(ST_Union(geom)), 64) AS geom FROM entity WHERE type = 'municipality';
+CREATE INDEX ON _border USING gist (geom); ANALYZE _border
+"""
+_ABROAD = """
+SELECT node.n, node.class FROM (
+    SELECT n, min(class) AS class, (array_agg(p))[1] AS p FROM (
+      SELECT src_node AS n, ST_StartPoint(geom) AS p, class FROM road_edge WHERE public_road
+       UNION ALL SELECT dst_node, ST_EndPoint(geom), class FROM road_edge WHERE public_road) x
+     GROUP BY n HAVING count(*) = 1) node
+ WHERE EXISTS (SELECT 1 FROM _border b WHERE b.geom && ST_Expand(node.p, 0.001)
+                  AND ST_DWithin(b.geom::geography, node.p::geography, %s))
+ ORDER BY 1
 """
 _NEAR = """
 CROSS JOIN LATERAL (
@@ -212,10 +232,16 @@ def run(conn: Conn) -> dict[str, Any]:
     public = [(e + 1, a, b, float(m)) for e, a, b, m, yes, _c in rows if yes]  # + 1: there may be an edge 0
     if not public:
         raise ValueError("no road graph: run `python -m soca_fm.infra roads` first")
-    joins = [(-i, a, b, 0.0) for i, (a, b) in enumerate(conn.execute(_JOINS, [GAP]).fetchall(), 1)]
-    bridges, part = tree([*public, *joins])
     minor = [(e + 1, a, b, float(m)) for e, a, b, m, yes, c in rows if not yes and c in MINOR]
-    still, _ = tree([*public, *joins, *minor])
+    sure = conn.execute(_JOINS, {"gap": GAP, "minor": [0]}).fetchall()
+    gaps = conn.execute(_JOINS, {"gap": GAP, "minor": list(MINOR)}).fetchall()
+    conn.execute(_BORDER)
+    ends = conn.execute(_ABROAD, [BORDER]).fetchall()
+    sure += [(n, OUTSIDE) for n, c in ends if c <= ABROAD]
+    perhaps = [*sure, *gaps, *((n, OUTSIDE) for n, _c in ends)]
+    joins, more = ([(-i, a, b, 0.0) for i, (a, b) in enumerate(pairs, 1)] for pairs in (sure, perhaps))
+    bridges, part = tree([*public, *joins])
+    still, _ = tree([*public, *more, *minor])
     places, crowd, off = _places(conn, bridges, part)
 
     # stretches: an edge joins the one before it when the same places are behind both
@@ -236,7 +262,8 @@ def run(conn: Conn) -> dict[str, Any]:
         if e > 0:  # a gap is not a road that can close
             stretch[first[e]].append(e)
     out = _write(conn, stretch, places, bridges, first, crowd, still)
-    return out | {"joined_gaps": len(joins), "places_not_on_the_graph": off}
+    crossings = sum(c <= ABROAD for _n, c in ends)
+    return out | {"joined_gaps": len(joins) - crossings, "border_crossings": crossings, "places_not_on_the_graph": off}
 
 
 def _places(conn: Conn, bridges: Tree, part: dict[int, int]) -> tuple[dict[int, set[int]], dict[int, float], int]:

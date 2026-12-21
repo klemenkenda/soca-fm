@@ -60,7 +60,7 @@ Only the right people see restricted data and operations; every source is used w
 
 ## B. Identity and sessions
 
-Decided by the owner on 2026-12-20 (D-033): people log in **with Google or with GitHub, by invitation only**. There are no passwords of our own for now, and no other provider. The first admin is the GitHub account `klemenkenda`.
+Decided by the owner on 2026-12-20 (D-033): people log in **with Google or with GitHub, by invitation only**. There are no passwords of our own for now, and no other provider (changed on 2026-12-21: passwords and groups, D-097). The first admin is the GitHub account `klemenkenda`.
 
 5. **Schema** (one migration after 0008):
    - `user_identity (user_id → app_user, provider CHECK IN ('google','github'), subject, login_hint, email, email_verified, linked_at, last_login)`, unique on `(provider, subject)`. `subject` is the provider's permanent id (Google `sub`, GitHub numeric `id`), never the e-mail or the user name: both can change hands. Drop `app_user.oidc_sub`; `password_hash` stays, unused.
@@ -79,7 +79,7 @@ Decided by the owner on 2026-12-20 (D-033): people log in **with Google or with 
 12. Limits: at most 10 attempts per minute per IP on the login callbacks and on the invitation link.
 13. Account life cycle: created by an admin, tied to a named person and institution, reviewed every 6 months (a report lists accounts unused for 90 days).
 
-Not now: passwords of our own (they would bring `argon2id` hashes, lockout and a reset procedure), Facebook, self-registration.
+Not now: Facebook, self-registration. Passwords of our own came on 2026-12-21 (D-097).
 
 ## C. Authorisation
 

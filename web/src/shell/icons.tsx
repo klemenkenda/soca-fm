@@ -116,6 +116,19 @@ const paths: Record<string, ReactNode> = {
       <path d="M8.5 20.5h7M12 16.5v4M12 7.5l3 5.2H9z" />
     </>
   ),
+  person: (
+    <>
+      <circle cx="12" cy="8" r="3.75" />
+      <path d="M4.5 20c.6-3.9 3.6-6 7.5-6s6.9 2.1 7.5 6" />
+    </>
+  ),
+  people: (
+    <>
+      <circle cx="9" cy="8.5" r="3.25" />
+      <path d="M2.5 19.5c.5-3.5 3-5.5 6.5-5.5s6 2 6.5 5.5" />
+      <path d="M15.5 5.5a3.25 3.25 0 0 1 0 6M18 14.5c2 .8 3.2 2.5 3.5 5" />
+    </>
+  ),
   globe: (
     <>
       <circle cx="12" cy="12" r="8.5" />

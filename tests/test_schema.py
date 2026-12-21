@@ -25,6 +25,7 @@ TABLES = {
     "rule", "alert", "notification", "subscription",
     "scenario", "scenario_run", "scenario_result", "job", "app_user", "api_token", "audit_log", "dashboard", "dashboard_version",
     "user_identity", "invitation", "user_session", "login_state", "source_grant",
+    "user_group", "user_group_member",
 }  # fmt: skip
 
 
@@ -45,12 +46,14 @@ def _hypertables(conn):
 def test_migrations_build_the_schema_from_nothing(db):
     assert _tables(db) == TABLES
     assert _hypertables(db) == {"obs", "forecast_value"}
-    assert db.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0021"
+    assert db.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0022"
     assert db.execute("SELECT array_agg(flag_id ORDER BY flag_id) FROM flag WHERE masks").fetchone()[0] == [4]
     have = {r[0] for r in db.execute("SELECT extname FROM pg_extension").fetchall()}
     assert {"timescaledb", "postgis", "pg_trgm", "btree_gist"} <= have
     # nothing of ours leaked into "public"
-    leaked = db.execute("SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename = ANY (%s)", [list(TABLES)])
+    leaked = db.execute(
+        "SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename = ANY (%s)", [list(TABLES)]
+    )
     assert db.execute("SELECT current_schema()").fetchone()[0] != "public" and leaked.fetchone()[0] in (0, len(TABLES))
 
 
@@ -143,7 +146,9 @@ def test_a_job_goes_to_exactly_one_of_two_claimers(db_schema):
 
 
 def test_one_forecast_run_per_model_and_issue_time(db):
-    model = db.execute("INSERT INTO model (name, version, kind) VALUES ('m', '1', 'baseline') RETURNING model_id").fetchone()[0]
+    model = db.execute(
+        "INSERT INTO model (name, version, kind) VALUES ('m', '1', 'baseline') RETURNING model_id"
+    ).fetchone()[0]
     add = "INSERT INTO forecast_run (model_id, issue_time, scenario_run_id) VALUES (%s, '2026-01-01T00:00Z', %s)"
     db.execute(add, [model, None])
     db.commit()
@@ -164,7 +169,9 @@ def test_one_forecast_run_per_model_and_issue_time(db):
 
 
 def test_an_event_is_imported_once(db):
-    source = db.execute("INSERT INTO source (name, title, domain) VALUES ('s', 's', 'safety') RETURNING source_id").fetchone()[0]
+    source = db.execute(
+        "INSERT INTO source (name, title, domain) VALUES ('s', 's', 'safety') RETURNING source_id"
+    ).fetchone()[0]
     db.execute("INSERT INTO event_type (code, name_en) VALUES ('earthquake', 'Earthquake')")
     add = (
         "INSERT INTO event (type, source_id, ext_id, t_start, geom, magnitude) "
@@ -179,12 +186,19 @@ def test_an_event_is_imported_once(db):
 
 
 def test_buckets_of_time(db):
-    row = db.execute("SELECT bucket('1 hour', '2026-12-20T10:47:00Z'), bucket('1 day', '2026-12-20T10:47:00Z')").fetchone()
+    row = db.execute(
+        "SELECT bucket('1 hour', '2026-12-20T10:47:00Z'), bucket('1 day', '2026-12-20T10:47:00Z')"
+    ).fetchone()
     assert [t.isoformat() for t in row] == ["2026-12-20T10:00:00+00:00", "2026-12-20T00:00:00+00:00"]
 
 
 def test_rights_of_the_application_and_the_read_only_role(db):
-    roles = {r[0] for r in db.execute("SELECT rolname FROM pg_roles WHERE rolname = ANY (%s)", [[grants.APP_ROLE, grants.RO_ROLE]])}
+    roles = {
+        r[0]
+        for r in db.execute(
+            "SELECT rolname FROM pg_roles WHERE rolname = ANY (%s)", [[grants.APP_ROLE, grants.RO_ROLE]]
+        )
+    }
     if roles != {grants.APP_ROLE, grants.RO_ROLE}:
         pytest.skip("the roles of an installation do not exist here (python -m soca_fm.store.admin bootstrap)")
     rows = db.execute(
@@ -198,7 +212,10 @@ def test_rights_of_the_application_and_the_read_only_role(db):
     assert all(app for _, app, _, _ in rows), "the application reads and writes every table"
     assert {name for name, _, ro, _ in rows if not ro} == set(grants.PRIVATE)
     assert not any(ro_writes for _, _, _, ro_writes in rows)
-    temp = [db.execute("SELECT has_database_privilege(%s, current_database(), 'TEMPORARY')", [r]).fetchone()[0] for r in (grants.APP_ROLE, grants.RO_ROLE)]
+    temp = [
+        db.execute("SELECT has_database_privilege(%s, current_database(), 'TEMPORARY')", [r]).fetchone()[0]
+        for r in (grants.APP_ROLE, grants.RO_ROLE)
+    ]
     assert temp == [True, False], "the application stages rows in temporary tables (admin bootstrap grants it)"
     for role in (grants.APP_ROLE, grants.RO_ROLE):  # no DDL, and the migration ledger is the owner's
         assert not db.execute("SELECT has_schema_privilege(%s, current_schema(), 'CREATE')", [role]).fetchone()[0]

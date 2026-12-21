@@ -68,6 +68,25 @@ class AlertPage(Model):
     attribution: list[Credit] = []
 
 
+class AlertArea(Model):
+    """The open alerts of one quantity in one area, as one line."""
+
+    quantity: str | None = Field(None, examples=["discharge"])
+    quantity_name: str | None = Field(None, description="In the caller's language.")
+    area_id: int | None = Field(None, description="Id of the municipality or region; null: outside all of them.")
+    area: str | None = None
+    level: Literal["info", "warning", "alarm"] = Field(description="The highest level among the alerts.")
+    places: int = Field(description="Places with an open alert. One place may have several alerts.")
+    opened_at: dt.datetime = Field(description="When the first of them opened.")
+    alerts: list[Alert]
+
+
+class AlertAreas(Model):
+    by: Literal["region", "municipality"]
+    items: list[AlertArea]
+    attribution: list[Credit] = []
+
+
 class AlertDetail(Alert):
     attribution: list[Credit] = []
 

@@ -19,7 +19,7 @@ from soca_fm import auth, config  # noqa: E402
 from soca_fm.api import models  # noqa: E402
 from soca_fm.api.app import create_app  # noqa: E402
 from soca_fm.api.routers import auth as auth_router  # noqa: E402
-from soca_fm.auth import cli, providers, secret, totp  # noqa: E402
+from soca_fm.auth import cli, passwords, providers, secret, totp  # noqa: E402
 
 V1 = "/api/v1/auth"
 SITE = "https://twin.example"
@@ -44,6 +44,8 @@ def world(db_schema, monkeypatch):
     monkeypatch.setattr(providers, "_http", lambda: fake)
     monkeypatch.setattr(auth, "login_limiter", auth.Limiter(limit=1000))
     monkeypatch.setattr(totp, "limiter", auth.Limiter(limit=1000))
+    monkeypatch.setattr(passwords, "limiter", auth.Limiter(limit=1000))
+    monkeypatch.setattr(passwords, "LOG_N", 4)  # quick hashes
     try:
         yield db_schema, fake
     finally:
@@ -65,6 +67,11 @@ def ok(response, model=None):
     return body
 
 
+def refused(response):
+    """Every refused login at a provider ends at the login page with the same note, whatever the cause."""
+    return response.status_code == 303 and response.headers["location"] == "/login?refused=1"
+
+
 def make_admin(world):
     schema, _ = world
     with schema.connect() as conn:
@@ -77,7 +84,7 @@ def log_in(world, client, provider="github", github=None, next_path=None):
     if github:
         fake.github_user = github
     r = client.get(f"{V1}/login/{provider}", params={"next": next_path} if next_path else None)
-    if r.status_code != 303:
+    if r.status_code != 303 or refused(r):
         return r
     sent = parse_qs(urlsplit(r.headers["location"]).query)
     if provider == "google":
@@ -93,23 +100,23 @@ def admin_browser(world):
     make_admin(world)
     client = browser(world)
     sent = log_in(world, client, github={"id": 99, "login": "klemenkenda"})
-    assert sent.status_code == 303 and sent.headers["location"] == f"{V1}/second-factor?next=%2F"
+    assert sent.status_code == 303 and sent.headers["location"] == "/login/code?next=%2F"
     second_factor(world, client)
     return client
 
 
 def second_factor(world, client, steps=0):
-    """Enrol if needed and give the code, as the plain page asks. ``steps``: a later code, where the
+    """Enrol if needed and give the code, as the page asks. ``steps``: a later code, where the
     account already used this one."""
     page = client.get(f"{V1}/second-factor")
-    assert page.status_code == 200, page.text
+    assert ok(page, models.SecondFactor)["state"] in ("enrol", "due")
     who = client.get(f"{V1}/me").json()
     assert who["pending_role"] in ("admin", "operator") and who["role"] == "analyst" and not who["sees_everything"]
     with world[0].connect() as conn:
         key = conn.execute("SELECT totp_secret FROM app_user WHERE user_id = %s", [who["user_id"]]).fetchone()[0]
     now = int(time.time() // totp.STEP) + steps
-    done = client.post(f"{V1}/second-factor", data={"code": totp.code(key, now), "next": "/"})
-    assert done.status_code == 303 and done.headers["location"] == "/", done.text
+    done = client.post(f"{V1}/second-factor", json={"code": totp.code(key, now)}, headers=CSRF)
+    ok(done, models.Done)
     return key
 
 
@@ -128,11 +135,9 @@ def test_nobody_is_anonymous_and_sees_the_ways_to_log_in(world):
     who = ok(client.get(f"{V1}/me"), models.Me)
     assert who["anonymous"] and who["via"] == "anonymous" and who["scopes"] == ["read"] and not who["sees_everything"]
     assert ok(client.get(f"{V1}/providers"), models.Providers) == {"providers": ["google", "github"]}
-    page = client.get(f"{V1}/login", headers={"Accept-Language": "sl"})
-    assert page.status_code == 200 and page.headers["content-type"].startswith("text/html")
-    assert f'href="{V1}/login/github"' in page.text and "Prijava" in page.text and "<script" not in page.text
-    assert page.headers["content-security-policy"].startswith("default-src 'none'")
-    assert page.headers["cache-control"] == "no-store"
+    page = client.get(f"{V1}/login")
+    assert page.status_code == 303 and page.headers["location"] == "/login"
+    assert ok(client.get(f"{V1}/invitation"), models.OpenInvitation) == {"usable": False, "login": None}
     for path in ("/tokens", "/users", "/grants"):
         assert client.get(f"{V1}{path}").status_code in (401, 403)
 
@@ -151,7 +156,7 @@ def test_the_first_admin_logs_in_and_gets_a_session_cookie(world):
     r = client.get(f"{V1}/callback/github", params={"code": "CODE", "state": sent["state"][0]})
     assert (
         r.status_code == 303
-        and r.headers["location"] == f"{V1}/second-factor?next=%2Fops"
+        and r.headers["location"] == "/login/code?next=%2Fops"
         and r.headers["cache-control"] == "no-store"
     )
     cookies = r.headers.get_list("set-cookie")
@@ -167,12 +172,11 @@ def test_the_first_admin_logs_in_and_gets_a_session_cookie(world):
     assert stored == secret.digest(client.cookies["__Host-sid"]) != client.cookies["__Host-sid"]
 
 
-def test_a_stranger_is_refused_with_the_same_page_whatever_the_cause(world):
+def test_a_stranger_is_refused_with_the_same_answer_whatever_the_cause(world):
     make_admin(world)
     client = browser(world)
     stranger = log_in(world, client, github={"id": 5, "login": "klemenkenda"})  # the name, not the number
-    assert stranger.status_code == 403 and "Login refused" in stranger.text and "__Host-sid" not in client.cookies
-    assert "lemenkenda" not in stranger.text and "invited" not in stranger.text.lower().replace("invitation", "")
+    assert refused(stranger) and "__Host-sid" not in client.cookies
     replies = [
         client.get(f"{V1}/callback/github", params={"code": "CODE", "state": "never-issued"}),
         client.get(f"{V1}/callback/github", params={"error": "access_denied"}),
@@ -180,7 +184,7 @@ def test_a_stranger_is_refused_with_the_same_page_whatever_the_cause(world):
         client.get(f"{V1}/login/facebook"),
         log_in(world, client, "google"),
     ]
-    assert {(r.status_code, r.text) for r in replies} == {(403, stranger.text)}
+    assert all(refused(r) for r in replies)
     assert ok(client.get(f"{V1}/me"))["anonymous"]
     with world[0].connect() as conn:
         assert conn.execute("SELECT count(*) FROM app_user").fetchone()[0] == 1
@@ -194,12 +198,12 @@ def test_an_invited_person_gets_in_once_and_the_link_is_then_spent(world):
     r = ana.get(link)
     assert (
         r.status_code == 303
-        and r.headers["location"] == f"{V1}/login"
+        and r.headers["location"] == "/login?invited=1"
         and r.headers["referrer-policy"] == "no-referrer"
     )
     kept = r.headers["set-cookie"]
     assert kept.startswith("__Host-invite=") and "HttpOnly" in kept and "Max-Age=3600" in kept
-    assert "You were invited" in ana.get(f"{V1}/login").text
+    assert ok(ana.get(f"{V1}/invitation"), models.OpenInvitation) == {"usable": True, "login": "ana"}
     done = log_in(world, ana, "google", next_path="/map")
     assert done.status_code == 303 and done.headers["location"] == "/map"
     assert any(c.startswith("__Host-invite=") and "Max-Age=0" in c for c in done.headers.get_list("set-cookie"))
@@ -212,7 +216,8 @@ def test_an_invited_person_gets_in_once_and_the_link_is_then_spent(world):
     # somebody else found the link
     other = browser(world)
     other.get(link)
-    assert log_in(world, other, github={"id": 666, "login": "mallory"}).status_code == 403
+    assert not ok(other.get(f"{V1}/invitation"))["usable"]
+    assert refused(log_in(world, other, github={"id": 666, "login": "mallory"}))
     listed = {u["login"]: u for u in ok(admin.get(f"{V1}/users"), models.UserList)["items"]}
     assert listed["ana"]["providers"] == ["google"] and listed["Klemenkenda"]["providers"] == ["github"]
     assert listed["ana"]["last_login"] and listed["ana"]["data_class"] == "public"
@@ -222,7 +227,7 @@ def test_a_return_address_outside_the_site_is_dropped(world):
     make_admin(world)
     client = browser(world)
     done = log_in(world, client, github={"id": 99, "login": "klemenkenda"}, next_path="https://evil.example/")
-    assert done.status_code == 303 and done.headers["location"] == f"{V1}/second-factor?next=%2F"
+    assert done.status_code == 303 and done.headers["location"] == "/login/code?next=%2F"
 
 
 def test_changes_need_the_header_and_logout_ends_the_session(world):
@@ -308,7 +313,7 @@ def test_only_an_admin_at_the_site_changes_accounts_and_grants(world):
     # switched off: the session is dead at the next request
     assert ok(admin.patch(f"{V1}/users/{user_id}", json={"enabled": False}, headers=CSRF)) == {"status": "ok"}
     assert ok(ana.get(f"{V1}/me"))["anonymous"]
-    assert log_in(world, browser(world), "google").status_code == 403
+    assert refused(log_in(world, browser(world), "google"))
 
 
 def test_a_second_way_to_log_in_is_added_from_a_session(world):
@@ -333,7 +338,7 @@ def test_the_login_paths_take_ten_tries_a_minute(world, monkeypatch):
     monkeypatch.setattr(auth_router, "_ip", lambda request: "192.0.2.9")
     client = browser(world)
     codes = [client.get(f"{V1}/callback/github").status_code for _ in range(12)]
-    assert codes == [403] * 10 + [429] * 2
+    assert codes == [303] * 10 + [429] * 2
     assert client.get(f"{V1}/invite/" + "a" * 43).status_code == 429
 
 
@@ -361,7 +366,7 @@ def test_an_admin_reads_the_audit_log_and_the_review_names_the_unused(world, cap
     out = capsys.readouterr().out
     assert "ana" in out and "last login: never" in out and "1 enabled accounts unused for 90 days" in out
     assert "login.ok" in out and "user.create" not in out
-    assert browser(world).get(f"{V1}/callback/github", params={"code": "x", "state": "y"}).status_code == 403
+    assert browser(world).get(f"{V1}/callback/github", params={"code": "x", "state": "y"}).status_code == 303
     assert cli.main(["digest"]) == 0
     out = capsys.readouterr().out
     assert "The last 7 days:" in out and "1 login.refused" in out and "Refused, and tokens from new addresses" in out
@@ -377,37 +382,35 @@ def test_an_admin_is_an_analyst_until_the_second_factor_is_given(world):
     assert (
         client.post(f"{V1}/tokens", json={"label": "x", "scopes": ["read:restricted"]}, headers=CSRF).status_code == 403
     )
-    page = client.get(f"{V1}/second-factor", params={"next": "/ops"})
-    assert page.status_code == 200 and "otpauth://totp/SOCA-DT:Klemenkenda" in page.text
-    assert (
-        "form-action 'self'" in page.headers["content-security-policy"] and page.headers["cache-control"] == "no-store"
-    )
+    page = client.get(f"{V1}/second-factor")
+    shown = ok(page, models.SecondFactor)
+    assert shown["state"] == "enrol" and shown["uri"].startswith("otpauth://totp/SOCA-DT:Klemenkenda")
+    assert page.headers["cache-control"] == "no-store"
     with world[0].connect() as conn:
         key, confirmed = conn.execute(
             "SELECT totp_secret, totp_confirmed FROM app_user WHERE role = 'admin'"
         ).fetchone()
-    assert " ".join(key[i : i + 4] for i in range(0, 32, 4)) in page.text and confirmed is None
+    assert key == shown["key"] and confirmed is None
     assert key in client.get(f"{V1}/second-factor").text  # shown again until it is confirmed: the same key
     now = int(time.time() // totp.STEP)
     wrong = "000000" if totp.code(key, now) != "000000" else "000001"
     for bad in (wrong, "12345", "abcdef", totp.code(key, now - 5)):
-        refused = client.post(f"{V1}/second-factor", data={"code": bad})
-        assert refused.status_code == 403 and "not accepted" in refused.text, bad
+        assert client.post(f"{V1}/second-factor", json={"code": bad}, headers=CSRF).status_code == 403, bad
     assert ok(client.get(f"{V1}/me"), models.Me)["pending_role"] == "admin"
-    done = client.post(f"{V1}/second-factor", data={"code": totp.code(key, now), "next": "https://evil.example/"})
-    assert done.status_code == 303 and done.headers["location"] == "/"
+    assert client.post(f"{V1}/second-factor", json={"code": totp.code(key, now)}).status_code == 403  # no header
+    ok(client.post(f"{V1}/second-factor", json={"code": totp.code(key, now)}, headers=CSRF))
     who = ok(client.get(f"{V1}/me"), models.Me)
     assert who["role"] == "admin" and who["pending_role"] is None and who["sees_everything"]
     assert client.get(f"{V1}/users").status_code == 200
-    assert client.get(f"{V1}/second-factor", params={"next": "/ops"}).headers["location"] == "/ops"  # nothing to ask
+    assert ok(client.get(f"{V1}/second-factor")) == {"state": "ok", "key": None, "uri": None}  # nothing to ask
 
     # the next login: the key is no longer shown, and the code that was used does not work again
     again = browser(world)
     assert log_in(world, again, github={"id": 99, "login": "klemenkenda"}).status_code == 303
     page = again.get(f"{V1}/second-factor")
-    assert page.status_code == 200 and key not in page.text and "otpauth" not in page.text
-    assert again.post(f"{V1}/second-factor", data={"code": totp.code(key, now)}).status_code == 403
-    assert again.post(f"{V1}/second-factor", data={"code": totp.code(key, now + 1)}).status_code == 303
+    assert ok(page) == {"state": "due", "key": None, "uri": None}
+    assert again.post(f"{V1}/second-factor", json={"code": totp.code(key, now)}, headers=CSRF).status_code == 403
+    assert again.post(f"{V1}/second-factor", json={"code": totp.code(key, now + 1)}, headers=CSRF).status_code == 200
     assert again.get(f"{V1}/users").status_code == 200
     actions = [e["action"] for e in ok(again.get(f"{V1}/audit", params={"action": "second_factor."}))["items"]]
     assert actions.count("second_factor.ok") == 2 and actions.count("second_factor.refused") == 5
@@ -415,7 +418,7 @@ def test_an_admin_is_an_analyst_until_the_second_factor_is_given(world):
 
     # nobody and a token get nowhere; a viewer is never asked
     assert browser(world).get(f"{V1}/second-factor").status_code == 401
-    assert browser(world).post(f"{V1}/second-factor", data={"code": "123456"}).status_code == 401
+    assert browser(world).post(f"{V1}/second-factor", json={"code": "123456"}, headers=CSRF).status_code == 401
     _, link = invite(again)
     viewer = browser(world)
     viewer.get(link)
@@ -440,16 +443,16 @@ def test_a_lost_phone_is_reset_and_tries_are_limited(world, monkeypatch, capsys)
     monkeypatch.setattr(totp, "limiter", auth.Limiter(limit=5))
     client = browser(world)
     log_in(world, client, github={"id": 99, "login": "klemenkenda"})
-    key = client.get(f"{V1}/second-factor").text.split("<code>")[1].split("</code>")[0].replace(" ", "")
+    key = client.get(f"{V1}/second-factor").json()["key"]
     now = int(time.time() // totp.STEP)
     for _ in range(5):
         assert (
             client.post(
-                f"{V1}/second-factor", data={"code": "999999" if totp.code(key, now) != "999999" else "1"}
+                f"{V1}/second-factor", json={"code": "999999" if totp.code(key, now) != "999999" else "1"}, headers=CSRF
             ).status_code
             == 403
         )
-    assert client.post(f"{V1}/second-factor", data={"code": totp.code(key, now)}).status_code == 403
+    assert client.post(f"{V1}/second-factor", json={"code": totp.code(key, now)}, headers=CSRF).status_code == 403
 
 
 def test_the_codes_are_those_of_rfc_6238():
@@ -463,3 +466,152 @@ def test_the_codes_are_those_of_rfc_6238():
     assert totp.step_of(key, "287 082", now=59) == 1 and totp.step_of(key, "287082", now=89) == 1
     assert totp.step_of(key, "287082", now=120) is None and totp.step_of(key, "28708", now=59) is None
     assert len(totp.new_key()) == 32 and totp.new_key() != totp.new_key()
+
+
+# ---------------------------------------------------------------------- passwords and groups
+GOOD, OTHER = "bohinjsko-jezero", "savinjska dolina"
+
+
+def accept(client, password):
+    return client.post(f"{V1}/invitation", json={"password": password}, headers=CSRF)
+
+
+def enter(client, login, password, headers=CSRF):
+    return client.post(f"{V1}/password/login", json={"login": login, "password": password}, headers=headers)
+
+
+def test_an_invited_person_chooses_a_password_and_logs_in_with_it(world):
+    admin = admin_browser(world)
+    user_id, link = invite(admin, role="analyst")
+    ana = browser(world)
+    ana.get(link)
+    weak = (("short", "short"), ("ana-in-the-mountains", "login"), ("Geslo.12345", "common"), ("x" * 300, "long"))
+    for bad, why in weak:
+        r = accept(ana, bad)
+        assert r.status_code == 422 and r.json()["reason"] == why
+    assert ana.post(f"{V1}/invitation", json={"password": GOOD}).status_code == 403  # no header
+    r = accept(ana, GOOD)
+    assert ok(r, models.LoggedInNow) == {"second_factor": False}
+    cookies = r.headers.get_list("set-cookie")
+    assert any(c.startswith("__Host-sid=") and "HttpOnly" in c and "Secure" in c for c in cookies)
+    assert any(c.startswith("__Host-invite=") and "Max-Age=0" in c for c in cookies)
+    assert ok(ana.get(f"{V1}/me"))["login"] == "ana"
+    late = browser(world)  # the link is spent
+    late.get(link)
+    assert accept(late, OTHER).status_code == 403
+
+    again = browser(world)
+    assert enter(again, "ana", GOOD, headers={}).status_code == 403  # as another site would send it
+    ok(enter(again, "ANA", GOOD), models.LoggedInNow)
+    assert ok(again.get(f"{V1}/me"))["user_id"] == user_id
+    account = ok(again.get(f"{V1}/account"), models.User)
+    assert account["has_password"] and account["providers"] == [] and account["name"] == "Ana A."
+    replies = [enter(browser(world), *pair) for pair in (("ana", OTHER), ("nobody", GOOD), ("Klemenkenda", GOOD))]
+    ok(admin.patch(f"{V1}/users/{user_id}", json={"enabled": False}, headers=CSRF))
+    replies.append(enter(browser(world), "ana", GOOD))
+    assert {(r.status_code, r.text) for r in replies} == {(403, replies[0].text)}
+    with world[0].connect() as conn:
+        stored = conn.execute("SELECT password_hash FROM app_user WHERE user_id = %s", [user_id]).fetchone()[0]
+        log = str(conn.execute("SELECT action, object, detail FROM audit_log").fetchall())
+    assert stored.startswith("scrypt$") and GOOD not in stored + log and "nobody" not in log and "password.set" in log
+
+
+def test_a_password_is_changed_with_the_current_one_and_ends_the_other_sessions(world):
+    admin = admin_browser(world)
+    user_id, link = invite(admin)
+    ana, elsewhere = browser(world), browser(world)
+    ana.get(link)
+    ok(accept(ana, GOOD))
+    ok(enter(elsewhere, "ana", GOOD))
+
+    def change(client, **body):
+        return client.post(f"{V1}/password", json=body, headers=CSRF)
+
+    assert change(ana, current=OTHER, new=OTHER).json()["reason"] == "current"
+    assert change(ana, new=OTHER).status_code == 403
+    assert change(ana, current=GOOD, new="short").json()["reason"] == "short"
+    assert change(browser(world), new=OTHER).status_code == 401
+    ok(change(ana, current=GOOD, new=OTHER), models.Done)
+    assert not ok(ana.get(f"{V1}/me"))["anonymous"] and ok(elsewhere.get(f"{V1}/me"))["anonymous"]
+    assert enter(browser(world), "ana", GOOD).status_code == 403
+    ok(enter(browser(world), "ana", OTHER))
+    # forgotten: a new link replaces it, and the sessions end
+    new_link = ok(admin.post(f"{V1}/users/{user_id}/invite", headers=CSRF))["link"].removeprefix(SITE)
+    fresh = browser(world)
+    fresh.get(new_link)
+    ok(accept(fresh, GOOD))
+    assert ok(ana.get(f"{V1}/me"))["anonymous"] and enter(browser(world), "ana", OTHER).status_code == 403
+    # somebody who logs in with GitHub may choose a first one
+    ok(change(admin, new=OTHER))
+    assert ok(enter(browser(world), "klemenkenda", OTHER)) == {"second_factor": True}
+
+
+def test_an_admin_with_a_password_still_needs_the_second_factor(world, monkeypatch, capsys):
+    with world[0].connect() as conn:
+        auth.users.create(conn, SYSTEM, "admin", "First Admin", "IJS", role="admin")
+    monkeypatch.setattr(cli.getpass, "getpass", lambda prompt: GOOD)
+    assert cli.main(["passwd", "admin"]) == 0
+    assert GOOD not in capsys.readouterr().out
+    client = browser(world)
+    assert ok(enter(client, "admin", GOOD)) == {"second_factor": True}
+    assert client.get(f"{V1}/users").status_code == 403
+    assert client.post(f"{V1}/password", json={"current": GOOD, "new": OTHER}, headers=CSRF).status_code == 403
+    second_factor(world, client)
+    listed = ok(client.get(f"{V1}/users"), models.UserList)["items"]
+    assert listed[0]["has_password"] and listed[0]["has_second_factor"]
+    monkeypatch.setattr(cli.getpass, "getpass", lambda prompt: "admin-1234567")
+    with pytest.raises(SystemExit):
+        cli.main(["passwd", "admin"])
+
+
+def test_tries_at_one_account_are_limited_from_every_address(world, monkeypatch):
+    with world[0].connect() as conn:
+        user_id = auth.users.create(conn, SYSTEM, "ana", "Ana", "URSZR")
+        passwords.put(conn, SYSTEM, user_id, GOOD)
+    monkeypatch.setattr(passwords, "limiter", auth.Limiter(limit=3, window=900))
+    client = browser(world)
+    assert [enter(client, "ana", "wrong").status_code for _ in range(3)] == [403] * 3
+    assert enter(client, "Ana", GOOD).status_code == 403  # the right one, too late
+
+
+def test_a_group_opens_sources_to_its_members(world):
+    admin = admin_browser(world)
+    user_id, link = invite(admin)
+    ana = browser(world)
+    ana.get(link)
+    ok(accept(ana, GOOD))
+    with world[0].connect() as conn:
+        source_id = conn.execute(
+            "INSERT INTO source (name, title, domain) VALUES ('licensed', 'L', 'test') RETURNING source_id"
+        ).fetchone()[0]
+
+    def sees():
+        with world[0].connect() as conn:
+            return auth.for_user(conn, user_id).may_see("restricted", source_id)
+
+    body = {"name": "Civil protection", "description": "Who is on duty"}
+    assert ana.post(f"{V1}/groups", json=body, headers=CSRF).status_code == 403
+    assert ana.get(f"{V1}/groups").status_code == 403 and admin.post(f"{V1}/groups", json=body).status_code == 403
+    group_id = ok(admin.post(f"{V1}/groups", json=body, headers=CSRF), models.GroupCreated)["group_id"]
+    assert admin.post(f"{V1}/groups", json=body, headers=CSRF).status_code == 409
+    here = f"{V1}/groups/{group_id}"
+    grant = {"source": "licensed", "group_id": group_id}
+    ok(admin.put(f"{V1}/grants", json=grant, headers=CSRF))
+    assert not sees()
+    ok(admin.put(f"{here}/members/{user_id}", headers=CSRF), models.Done)
+    ok(admin.put(f"{here}/members/{user_id}", headers=CSRF))  # twice is harmless
+    assert admin.put(f"{here}/members/999", headers=CSRF).status_code == 404
+    assert sees()
+    listed = ok(admin.get(f"{V1}/groups"), models.GroupList)["items"][0]
+    assert [m["login"] for m in listed["members"]] == ["ana"]
+    assert listed["sources"] == [{"source": "licensed", "access_class": "restricted"}]
+    assert ok(ana.get(f"{V1}/account"))["groups"] == [{"group_id": group_id, "name": "Civil protection"}]
+    assert ok(admin.get(f"{V1}/grants"), models.GrantList)["items"][0]["group_name"] == "Civil protection"
+    assert admin.put(f"{V1}/grants", json={**grant, "org": "URSZR"}, headers=CSRF).status_code == 422
+    assert admin.put(f"{V1}/grants", json={**grant, "group_id": 99}, headers=CSRF).status_code == 404
+    ok(admin.delete(f"{here}/members/{user_id}", headers=CSRF))
+    assert not sees() and admin.delete(f"{here}/members/{user_id}", headers=CSRF).status_code == 404
+    ok(admin.put(f"{here}/members/{user_id}", headers=CSRF))
+    ok(admin.put(here, json={"name": "Duty"}, headers=CSRF))
+    ok(admin.delete(here, headers=CSRF))
+    assert not sees() and ok(admin.get(f"{V1}/groups"))["items"] == [] and ok(admin.get(f"{V1}/grants"))["items"] == []

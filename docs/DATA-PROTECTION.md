@@ -14,7 +14,7 @@ The system holds public and restricted unclassified data. It is not meant to hol
 | Emergency interventions (`sos112`) | Public report and public map of the 112 system (D-025) | The live list has a text per incident that can describe identifiable people; an exact place and time can point at a household | The text is not stored. Places are rounded to about 1 km. For help to ill people no place is kept at all | `restricted` |
 | Road accidents (`police_accidents`) | Police open data | Records of single accidents carry age, sex and role of the people involved | Only daily counts are imported, no single records | `public` |
 | Free text in any feed (road events, warnings) | Providers | A text written by an operator may name a person or a vehicle | Texts of official warnings and road events are shown as published. No other free text is stored | as the source |
-| Accounts of users | Entered by an admin; the login provider | Name, institution, optionally an e-mail address; the provider's id of the Google or GitHub account, and the name or address that account shows; the address the session came from | See §2 | never served; private tables |
+| Accounts of users | Entered by an admin; the login provider | Name, institution, optionally an e-mail address; a salted hash of the password where the person has one; the provider's id of the Google or GitHub account, and the name or address that account shows; the address the session came from | See §2 | never served; private tables |
 
 Legacy crawls of 2014 and 2019–2020 (`atena`, D-026) hold street lighting and environmental sensors of public bodies. No personal data was found in them; they are `internal` because their licences were never settled.
 
@@ -25,7 +25,7 @@ Legacy crawls of 2014 and 2019–2020 (`atena`, D-026) hold street lighting and 
 - A refused login leaves the provider's name and the provider's id of the account in the audit log, no name and no address.
 - Sessions record the address and the browser's name of the login. They are deleted when they end.
 - The audit log records who logged in, who was invited, which tokens were made and revoked, and every change of accounts and grants. It does not record request bodies. **Proposed retention: two years**, then deletion.
-- Secrets (session ids, API tokens, invitations) are stored only as hashes.
+- Secrets (passwords, session ids, API tokens, invitations) are stored only as hashes.
 - The read-only database role, used by internal dashboards and analysts, cannot read accounts, identities, sessions, invitations, tokens or grants.
 - A person can ask an admin what is stored about them and to have the account removed. Removing an account removes its identities, sessions, tokens and grants; its rows in the audit log stay, with the account's number only.
 

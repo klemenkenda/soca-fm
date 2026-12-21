@@ -3,7 +3,7 @@
 // (Running a saved scenario waits for plan 14.)
 import { expect, test } from '@playwright/test';
 
-import { ALERT, ANALYST, answers, board, dashboards, OPERATOR, READER, serveApi } from './api';
+import { ALERT, ANALYST, answers, board, dashboards, OPERATOR, people, READER, serveApi, officialWarning } from './api';
 
 test('the situation: a station opens its chart, with the thresholds', async ({ page }) => {
   const api = await serveApi(page, answers());
@@ -65,15 +65,51 @@ test('an operator acknowledges an open alert with a note', async ({ page }) => {
   expect(api.unexpected).toEqual([]);
 });
 
+test('many stations of one region are one line that opens to its alerts', async ({ page }) => {
+  const table = answers();
+  const alerts = [101, 102, 103].map((id) => ({
+    ...ALERT,
+    alert_id: id,
+    entity_id: id,
+    subject: `series:${id}`,
+    title: `Station ${id}: high water`,
+  }));
+  const area = { quantity: ALERT.quantity, quantity_name: 'Discharge', area_id: 900, area: 'Goriška' };
+  table['GET /api/v1/alerts'] = { body: { items: [ALERT, ...alerts], next: null, attribution: [] } };
+  table['GET /api/v1/alerts/areas'] = {
+    body: {
+      by: 'region',
+      items: [{ ...area, level: ALERT.level, places: 3, opened_at: ALERT.opened_at, alerts }],
+      attribution: [],
+    },
+  };
+  const api = await serveApi(page, table);
+  await page.goto('/alerts');
+  const line = page.getByRole('button', { name: /Goriška: Discharge.*3 places/ });
+  await expect(line).toBeVisible();
+  await expect(page.getByRole('button', { name: new RegExp(ALERT.title) })).toBeVisible(); // on its own
+  await expect(page.getByText('Station 101: high water')).toHaveCount(0);
+  await line.click();
+  await expect(page.getByRole('button', { name: /Station \d+: high water/ })).toHaveCount(3);
+  expect(api.unexpected).toEqual([]);
+});
+
 test('the alerts page also lists what the board shows, and what the forecasts expect', async ({ page }) => {
-  const api = await serveApi(page, board(answers(OPERATOR)));
+  const table = board(answers(OPERATOR));
+  table['official warnings'] = {
+    body: {
+      type: 'FeatureCollection', attribution: [],
+      features: [officialWarning(81, 'warning_flood', 1, -1, 6, { area_en: 'Upper Sava', text_en: 'Rivers will rise.' })],
+    },
+  };
+  const api = await serveApi(page, table);
   await page.goto('/alerts');
   const incidents = page.getByRole('region', { name: /Incidents of the last 24 hours/ });
   await expect(incidents.getByRole('listitem').filter({ hasText: 'fire' }).first()).toBeVisible();
   await expect(incidents.getByRole('listitem').filter({ hasText: 'traffic accident' })).toHaveCount(1);
   await expect(page.getByRole('region', { name: 'Expected warnings' })).toContainText('probability 62%');
   const official = page.getByRole('region', { name: 'Official warnings of ARSO' });
-  await expect(official).toContainText(/flood: Zgornja Sava/);
+  await expect(official).toContainText('Floods: Upper Sava');
   await official.getByText('What it says').click();
   await expect(official.getByText('Rivers will rise.')).toBeVisible();
   // the menu counts them all
@@ -83,6 +119,35 @@ test('the alerts page also lists what the board shows, and what the forecasts ex
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/alerts.png', fullPage: true });
   await page.getByRole('button', { name: 'Alarms', exact: true }).click(); // these have no level
   await expect(incidents).toHaveCount(0);
+  expect(api.unexpected).toEqual([]);
+});
+
+test('official warnings are on the map, with the forecasts of rivers and in operations, not beside air', async ({ page }) => {
+  const table = answers(OPERATOR);
+  table['official warnings'] = {
+    body: {
+      type: 'FeatureCollection', attribution: [],
+      features: [
+        officialWarning(81, 'warning_flood', 2, -1, 6, { area_en: 'Upper Sava' }),
+        officialWarning(82, 'warning_avalanche', 1, 5, 20, { area_en: 'North-West', office: 'snow' }),
+      ],
+    },
+  };
+  const api = await serveApi(page, table);
+  await page.goto('/map');
+  const warnings = page.getByRole('region', { name: 'Official warnings of ARSO' });
+  await expect(warnings).toContainText('Avalanches: North-West');
+  await expect(page.locator('.leaflet-container canvas').first()).toBeVisible();
+  if (process.env.SHOT) {
+    await page.waitForTimeout(1000);
+    await page.screenshot({ path: 'test-results/map-official.png' });
+  }
+  await page.goto('/forecasts?group=rivers');
+  await expect(warnings).toContainText('Floods: Upper Sava');
+  await expect(warnings).not.toContainText('Avalanches');
+  await page.goto('/ops');
+  await page.getByRole('button', { name: /Official warnings of ARSO 2 official warnings/ }).click();
+  await expect(page.getByRole('complementary').getByText('Avalanches')).toBeVisible();
   expect(api.unexpected).toEqual([]);
 });
 
@@ -278,6 +343,92 @@ test('the board: the map, the risks and the way to the licences, and nothing els
   expect(api.unexpected).toEqual([]);
 });
 
+test("ARSO's warnings: one mark for an area, before our own, and its words behind it", async ({ page }) => {
+  const table = board(answers(OPERATOR));
+  table['official warnings'] = {
+    body: {
+      type: 'FeatureCollection', attribution: [{ source: 'meteoalarm', title: 'MeteoAlarm', attribution: 'Vir: ARSO, prek EUMETNET MeteoAlarm', licence: 'CC BY 4.0' }],
+      features: [
+        officialWarning(71, 'warning_wind', 3, -2, 6, { headline_en: 'Severe wind', text_en: 'Gusts up to 130 km/h.', advice_en: 'Stay indoors.' }),
+        officialWarning(72, 'warning_snow', 1, 10, 20, { headline_sl: 'Sneg' }),
+        officialWarning(73, 'warning_rain', 1, -9, -1), // over
+      ],
+    },
+  };
+  const api = await serveApi(page, table);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/board');
+  const mark = page.locator('li[data-rank=official]');
+  await expect(mark).toHaveCount(1);
+  await expect(mark).toContainText('ARSO: wind, snow');
+  await expect(mark).toContainText('South-West, until');
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/official.png' });
+  await mark.locator('a > span:first-child').click();
+  await expect(page).toHaveURL(/warning=71,72|warning=71%2C72/);
+  await expect(page.getByText('Gusts up to 130 km/h.')).toBeVisible();
+  await expect(page.getByText('announced, not in force yet')).toBeVisible();
+  await expect(page.getByText('ARSO wrote this in Slovenian only.')).toHaveCount(1);
+  await expect(page.getByText(/prek EUMETNET MeteoAlarm/)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'What is going on' }).getByRole('listitem').first()).toContainText('ARSO: wind');
+  expect(api.unexpected).toEqual([]);
+});
+
+test('the board shows what the forecasts expect: beside the open warning of a place, or as a mark of its own', async ({ page }) => {
+  const table = board(answers(OPERATOR));
+  const { items: [near] } = table['GET /api/v1/forecasts/warnings']!.body as { items: Record<string, unknown>[] };
+  const far = { ...near, alert_id: 71, entity_id: 999, series_id: 999, place: 'Hasberg', title: 'Hasberg: Discharge expected', lon: 14.26, lat: 45.83 };
+  table['GET /api/v1/forecasts/warnings'] = { body: { items: [near, far], next: null, attribution: [] } };
+  const api = await serveApi(page, table);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/board');
+  const mark = page.locator('li[data-rank=alert]');
+  await expect(mark).toHaveCount(2);
+  await expect(mark.filter({ hasText: 'Bača pri Modreju' })).toContainText(/expected from Tue 04:00 over 173 m³\/s \(62%\)/);
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/expected.png' });
+  await mark.filter({ hasText: 'Hasberg' }).locator('a > span:first-child').click();
+  await expect(page.getByRole('heading', { name: 'Hasberg: Discharge expected' })).toBeVisible();
+  await expect(page.getByText('Forecast issued', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Expected warnings 2/ })).toBeVisible();
+  expect(api.unexpected.filter((u) => !u.includes('/999'))).toEqual([]);
+});
+
+test('the details say where their data come from: a danger area, an event, a forecast', async ({ page }) => {
+  await serveApi(page, board(answers(OPERATOR)));
+  await page.goto('/situation?risk=wildfire&municipality=1');
+  const origins = page.locator('details', { hasText: 'Where the data come from' });
+  await expect(origins).toHaveAttribute('open', '');
+  await expect(origins.getByText('Fire risk of forests')).toBeVisible();
+  await expect(origins.getByText(/within 100 m; that distance is our choice/)).toBeVisible();
+  await expect(origins.getByRole('link', { name: 'Zavod za gozdove Slovenije (ZGS)' }).first()).toHaveAttribute('href', /prostor.zgs.gov.si/);
+  await expect(origins.getByText(/fetched on 21 Dec(ember)? 2026/).first()).toBeVisible();
+  await expect(origins.getByRole('link', { name: 'CC BY 4.0', exact: true })).toHaveCount(1); // the buildings once, not once a hazard
+  if (process.env.SHOT) await origins.screenshot({ path: 'test-results/provenance.png' });
+  await page.goto('/situation?event=1');
+  await expect(page.getByText(/first received/)).toBeVisible();
+  const { items: [soon] } = answers(OPERATOR)['GET /api/v1/forecasts/warnings']!.body as { items: { alert_id: number }[] };
+  await page.goto(`/situation?alert=${soon!.alert_id}`);
+  await expect(page.getByText(/Computed by SOCA-DT.*not an official forecast/)).toBeVisible();
+});
+
+test('an open board loads itself again when a newer version is deployed', async ({ page }) => {
+  await serveApi(page, board(answers(OPERATOR)));
+  await page.clock.install();
+  await page.goto('/board');
+  await expect(page.getByRole('heading', { name: 'SOČA-DT' })).toBeVisible();
+  let loads = 0;
+  page.on('load', () => loads++);
+  await page.clock.runFor('05:10'); // the same version: nothing happens
+  await page.waitForTimeout(500);
+  expect(loads).toBe(0);
+  await page.route('**/assets/index-newer.js', (route) => route.fulfill({ status: 200, body: '' }));
+  await page.route((url) => url.pathname === '/', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<script type="module" src="/assets/index-newer.js"></script>' }),
+  );
+  await page.clock.runFor('05:10');
+  await expect.poll(() => loads).toBe(1);
+  await expect(page.getByRole('heading', { name: 'SOČA-DT' })).toBeVisible();
+});
+
 test('from the board to the data: a warning, an event, a risk; radiation comes before all', async ({ page }) => {
   const table = board(answers(OPERATOR));
   const dose = {
@@ -320,4 +471,61 @@ test('from the board to the data: a warning, an event, a risk; radiation comes b
 
 test.skip('a saved scenario runs and its result opens', () => {
   // plan 14: there are no scenarios in the API yet
+});
+
+test('logging in with a password, and people and groups from the menu of the person', async ({ page }) => {
+  const table = people(answers());
+  const api = await serveApi(page, table);
+  await page.goto('/login?next=%2F&refused=1');
+  await expect(page.getByRole('link', { name: 'Log in with GitHub' })).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/login.png' });
+  await page.getByLabel('Username').fill('ana.novak');
+  await page.getByLabel('Password').fill('bohinjsko-jezero');
+  table['POST /api/v1/auth/password/login'] = { body: { second_factor: true } };
+  table['GET /api/v1/auth/second-factor'] = {
+    body: { state: 'enrol', key: 'AAAABBBBCCCCDDDDEEEEFFFFGGGGHHHH', uri: 'otpauth://totp/SOCA-DT:ana?secret=A' },
+  };
+  await page.getByRole('main').getByRole('button', { name: 'Log in' }).click();
+  await expect(page).toHaveURL(/\/login\/code/);
+  await expect(page.getByText('AAAA BBBB CCCC')).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/login-code.png' });
+  table['POST /api/v1/auth/second-factor'] = { body: { status: 'ok' } };
+  table['GET /api/v1/auth/me'] = { body: { ...OPERATOR, role: 'admin' } };
+  table['GET /api/v1/status'] = { body: { components: [], feeds: [], sources: [] } };
+  await page.getByLabel('Code').fill('123456');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page).toHaveURL(/:\d+\/$/);
+  await page.getByRole('button', { name: /Menu of/ }).click();
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/person-menu.png' });
+  await page.getByRole('link', { name: 'People and groups' }).click();
+  await page.getByRole('button', { name: 'eva.bralka' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Civil protection' })).toBeChecked();
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/people.png', fullPage: true });
+  await page.getByRole('button', { name: 'Groups', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Civil protection' })).toContainText('Eva Bralka');
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/groups.png', fullPage: true });
+  expect(api.unexpected).toEqual([]);
+});
+
+test('a long name among the last events breaks and leaves the column as wide as it was', async ({ page }) => {
+  const table = answers(OPERATOR);
+  const type = 'road_accident_reported_by_a_road_user';
+  table['GET /api/v1/event-types'] = {
+    body: { items: [{ type, group: type, name: 'Nesreča po obvestilu uporabnika ceste na avtocesti proti Ljubljani' }] },
+  };
+  table['GET /api/v1/events'] = {
+    body: {
+      items: [{ event_id: 5, type, source: 'nap', ext_id: '5', t_start: new Date().toISOString(), severity: 3 }],
+      next: null, attribution: [],
+    },
+  };
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await serveApi(page, table);
+  await page.goto('/');
+  const card = page.locator('section', { has: page.locator('#day-title') });
+  await expect(card.getByRole('listitem').first()).toBeVisible();
+  const [inner, whole] = await card.evaluate((el) => [el.scrollWidth - el.clientWidth, document.documentElement.scrollWidth - window.innerWidth]);
+  expect(inner).toBeLessThanOrEqual(0);
+  expect(whole).toBeLessThanOrEqual(0);
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/last-events.png' });
 });

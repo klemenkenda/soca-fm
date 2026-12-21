@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
 import { useAlerts, useExpected, useLogout, useMe } from '../api/queries';
-import { hasRole, returnPath, secondFactorUrl } from '../auth';
+import { codePath, hasRole } from '../auth';
 import { useOfficial } from '../components/alerts/useOfficial';
 import { useIncidents } from '../components/board/useIncidents';
 import { useNarrow, useTheme } from '../hooks';
@@ -35,7 +35,7 @@ function initials(login: string): string {
   return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase();
 }
 
-/** The person's menu: language, theme, and for a person leaving. Closes on Escape and outside. */
+/** The person's menu: the account, for an admin people and groups, language, theme and leaving. Closes on Escape and outside. */
 function Account() {
   const { t, i18n } = useTranslation();
   const me = useMe();
@@ -73,6 +73,18 @@ function Account() {
                 {person.org && person.org !== '-' ? `, ${person.org}` : ''}
               </span>
             </div>
+          )}
+          {person && (
+            <Link to="/account" className={css.popItem} onClick={() => setOpen(false)}>
+              <Icon name="person" size={16} />
+              {t('account.title')}
+            </Link>
+          )}
+          {hasRole(me.data, 'admin') && (
+            <Link to="/people" className={css.popItem} onClick={() => setOpen(false)}>
+              <Icon name="people" size={16} />
+              {t('people.title')}
+            </Link>
           )}
           <div className={css.popRow}>
             <span className={css.popLabel}>
@@ -243,7 +255,7 @@ export function Shell({ pages }: { pages: Page[] }) {
         {person?.pending_role && (
           <p className={css.notice} role="status">
             {t('secondFactor.notice', { role: t(`user.role.${person.pending_role}`) })}{' '}
-            <a href={secondFactorUrl(returnPath(here))}>{t('secondFactor.action')}</a>
+            <Link to={codePath(here)}>{t('secondFactor.action')}</Link>
           </p>
         )}
         <main className={css.content}>
@@ -263,7 +275,7 @@ function AlertCount({ mini }: { mini: boolean }) {
   const open = useAlerts(['hazard'], lang).data?.items ?? [];
   const expected = useExpected(lang).data?.items.length ?? 0;
   const incidents = useIncidents().items.length;
-  const official = useOfficial().items;
+  const official = useOfficial().groups;
   const counts = [
     { of: 'official', n: official.length, text: t('official.count', { count: official.length }) },
     { of: 'open', n: open.length, text: t('alerts.count', { count: open.length, n: open.length }) },
@@ -275,7 +287,7 @@ function AlertCount({ mini }: { mini: boolean }) {
   const words = counts.map((c) => c.text).join(', ');
   const alarms: Record<string, boolean> = {
     open: open.some((a) => a.level === 'alarm'),
-    official: official.some((w) => w.severity >= 3),
+    official: official.some(([o]) => o!.severity === 3),
   };
   const alarm = alarms.open || alarms.official || undefined;
   return (

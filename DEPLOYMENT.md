@@ -287,18 +287,20 @@ The large research sources (`copernicus_cds`, `open_meteo`, `cmems`, `published`
 
 ### 3.10 Accounts and login
 
-People log in with Google or GitHub, by invitation only (D-033, plan 17). There are no passwords of our own. Logging in works once the API runs behind the public address (§3.11): accounts can be prepared before, nobody can log in until then. The API has a plain login page of its own at `/api/v1/auth/login`, which stands in until the web application has one (plan 15). An admin who is logged in can do everything in the table below through `/api/v1/auth/*` too (docs/API.md).
+People log in with GitHub, Google or a password of our own, by invitation only (D-033, D-097, plan 17). Logging in works once the API runs behind the public address (§3.11): accounts can be prepared before, nobody can log in until then. An admin manages people and groups in the portal: the menu of the person, *People and groups*. The commands below do the same where nobody can log in yet.
 
 Once per installation:
 
-1. `alembic upgrade head` (revision 0009: identities, invitations, sessions, grants; 0011: the second factor).
+1. `alembic upgrade head` (revision 0009: identities, invitations, sessions, grants; 0011: the second factor; 0022: passwords and groups).
 2. Register an OAuth client at each provider that is wanted (GitHub only for now; Google is off until it has a client). The address to return to is `<SOCA_FM_SITE_URL>/api/v1/auth/callback/google` and `.../github`, exactly. Put the four values into `configs\secrets.env` (§7). A provider without both values is off and its button is not shown.
 3. `python -m soca_fm.auth bootstrap-admin --github <user name>`: writes the first admin by GitHub's permanent number for that name. It refuses when an admin exists.
 
 | To | Run |
 |---|---|
 | Make an account for a named person | `python -m soca_fm.auth user add <login> --name "..." --org "..." [--role viewer]` |
-| Give that person the one-time link (7 days, shown once) | `python -m soca_fm.auth invite <login>`; send the link to the person directly |
+| Give that person the one-time link (7 days, shown once) | `python -m soca_fm.auth invite <login>`; send the link to the person directly. With it they choose a password or link GitHub |
+| A forgotten password | a new link, as above; the old password is replaced when the link is used |
+| Set a password at the machine itself | `python -m soca_fm.auth passwd <login>`, in a terminal: it asks for the password and does not show it |
 | See all accounts, how they log in, when they last did | `python -m soca_fm.auth user list` |
 | Change a role, the ceiling for things without a source, the institution, or switch an account off | `python -m soca_fm.auth user set <login> [--role R] [--data-class C] [--org "..."] [--disable]` |
 | Let a person download Parquet in the catalogue | their institution is `IJS` (`--org IJS` when made, or `user set <login> --org IJS`); admins may always (D-058) |
@@ -311,7 +313,7 @@ Once per installation:
 | **Incident: cut all access now** | `python -m soca_fm.auth logout-all` (ends every session, revokes every API token). The whole procedure: `docs/INCIDENT.md` |
 
 - A role says what one may do; a grant says what one may see. A new account sees what the public sees.
-- **`operator` and `admin` need a second factor**: an authenticator app on the phone (any that does TOTP). The first login shows a key to add to the app; every login then asks for the six-digit code at `/api/v1/auth/second-factor`. Until the code is given the session is that of an `analyst`. The machine's clock must be right to within half a minute, or codes are refused.
+- **`operator` and `admin` need a second factor**: an authenticator app on the phone (any that does TOTP). The first login shows a key to add to the app; every login then asks for the six-digit code at `/login/code`. Until the code is given the session is that of an `analyst`. The machine's clock must be right to within half a minute, or codes are refused.
 - Switching an account off ends its sessions and stops its tokens at once. The last admin cannot be switched off.
 - If the admin's provider account is lost: switch the account off in the database as the owner role (`UPDATE app_user SET enabled = false WHERE role = 'admin'`), then run `bootstrap-admin` again.
 - Everything above is written to `audit_log`. The read-only role cannot read accounts, identities, sessions, invitations, tokens or grants.
@@ -501,7 +503,7 @@ Outlines and official codes of municipalities, administrative units and settleme
 - To deploy: pull, `python -m soca_fm.ingest zgs --layers fire_risk` (90 MB), `python -m soca_fm.infra wildfire` (2 minutes), `python -m soca_fm.infra eic`, `python -m soca_fm.events backfill --kind outages --again` (names), `python -m soca_fm.events link --source entsoe`, `python -m soca_fm.infra exposure`, `python -m soca_fm.jobs restart api`.
 - After an import of buildings or critical entities: `infra landslides`, `infra wildfire`, then `infra exposure`. A new unit or line in Slovenia: a row in `src/soca_fm/events/eic.csv`.
 
-**Dependencies** (D-091; deployed on sentinel on 2026-12-21, 14:48): assumed supply areas of the substations, places with a single road in, and the cascade over them (docs/DEPENDENCY-MODEL.md). Everything is of class `internal`. Comes with the substations of D-089.
+**Dependencies** (D-091; deployed on sentinel on 2026-12-21, 14:48): assumed supply areas of the substations, places with a single road in (corrected at 16:55, D-096), and the cascade over them (docs/DEPENDENCY-MODEL.md). Everything is of class `internal`. Comes with the substations of D-089.
 
 - To deploy: pull, `alembic upgrade head` (0021), `python -m soca_fm.infra utilities --layers power --again` (114 substations), `python -m soca_fm.infra dependencies` (3 minutes), then `infra landslides`, `infra wildfire`, `infra exposure` (new critical entities), `python -m soca_fm.jobs restart api`.
 - After an import of roads, utilities, buildings or health: `infra dependencies` again. It rebuilds the links; the areas and roads keep their entities.
@@ -540,7 +542,7 @@ The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a
 
 ### 3.16 Scenarios (plan 14)
 
-What-if runs (D-095). The API puts a run into the queue `scenario`, the supervisor's job `scenarios` computes it.
+What-if runs (D-098). The API puts a run into the queue `scenario`, the supervisor's job `scenarios` computes it.
 
 | To | Run |
 |---|---|
