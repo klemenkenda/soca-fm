@@ -209,6 +209,20 @@
     "fetch": "čas našega prevzema; vir ga ne navaja"
   },
   "chart": {
+    "leftOut": {
+      "raw_one": "{{n}} vrednost zunaj možnega območja ni narisana; v datoteki je.",
+      "raw_two": "{{n}} vrednosti zunaj možnega območja nista narisani; v datoteki sta.",
+      "raw_few": "{{n}} vrednosti zunaj možnega območja niso narisane; v datoteki so.",
+      "raw_other": "{{n}} vrednosti zunaj možnega območja ni narisanih; v datoteki so.",
+      "1h_one": "{{n}} ura z vrednostjo zunaj možnega območja ni narisana; v datoteki je.",
+      "1h_two": "{{n}} uri z vrednostjo zunaj možnega območja nista narisani; v datoteki sta.",
+      "1h_few": "{{n}} ure z vrednostjo zunaj možnega območja niso narisane; v datoteki so.",
+      "1h_other": "{{n}} ur z vrednostjo zunaj možnega območja ni narisanih; v datoteki so.",
+      "1d_one": "{{n}} dan z vrednostjo zunaj možnega območja ni narisan; v datoteki je.",
+      "1d_two": "{{n}} dneva z vrednostjo zunaj možnega območja nista narisana; v datoteki sta.",
+      "1d_few": "{{n}} dnevi z vrednostjo zunaj možnega območja niso narisani; v datoteki so.",
+      "1d_other": "{{n}} dni z vrednostjo zunaj možnega območja ni narisanih; v datoteki so."
+    },
     "range": "Obdobje",
     "ranges": {
       "7d": "7 dni",
@@ -868,7 +882,7 @@
     "which": "Kateri",
     "short": "zunaj možnega območja",
     "noPrice": "ni cene",
-    "here": "Zadnja vrednost je zunaj območja, ki je za to količino mogoče. Tu ni prikazana; graf in datoteke jo ohranijo, kot je prišla od vira."
+    "here": "Zadnja vrednost je zunaj območja, ki je za to količino mogoče. Ni prikazana ne tu ne na grafu; datoteke jo ohranijo, kot je prišla od vira."
   },
   "scenario": {
     "title": "Scenariji »kaj če«",
