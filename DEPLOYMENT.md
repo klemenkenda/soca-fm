@@ -344,13 +344,14 @@ Accidents, interventions, earthquakes, lightning, road events and grid outages a
 | To | Run |
 |---|---|
 | Write the event types into the database | `python -m soca_fm.events types` (the first import does it too) |
-| Read the history of one kind | `python -m soca_fm.events backfill --kind accidents` (`earthquakes`, `interventions`, `lightning`, `outages`, `road`, or `all`) |
+| Read the history of one kind | `python -m soca_fm.events backfill --kind accidents` (`earthquakes`, `interventions`, `lightning`, `outages`, `road`, `warnings`, or `all`) |
 | Read every file of a kind again after a change of its importer | `python -m soca_fm.events backfill --kind road --again` |
 | See what is in | `python -m soca_fm.events status` |
 | Link old events to their municipality and road (D-073; done on sentinel on 2026-12-21, 04:13-04:22) | `python -m soca_fm.events link` (all sources, about 10 minutes; `--source nap` for one). New events are linked as the loader writes them, so `jobs restart loader` first |
 
 - New files come through the loader: a connector that saves a raw file of events leaves a notice in `data\outbox`, like for a table. A poller writes such notices only after it was restarted with this code; until then the nightly `loader_reconcile` finds the files, for the kinds a backfill has already reached.
 - `alembic upgrade head` before the loader gets this code. Without `0010` an event file fails, its notice moves to `outbox\failed` and the scheduler shows an error; after the migration `python -m soca_fm.events backfill --kind …` reads it.
+- Official warnings (D-094): the job `meteoalarm` asks MeteoAlarm every 10 minutes and keeps a file only when a message came or went, so a quiet day without new files is normal. The job is late after an hour without a good run. While it does not run, warnings that were withdrawn still show until their end.
 - 112 interventions, NAP road events, ARSO's earthquake list and ENTSO-E outages are `restricted`: a caller sees them only with a grant on the source (§3.10).
 - Reading a file again changes nothing, so every command here may be repeated. `--again` of a polled feed (`road`) reads all its polls in their order, which takes as long as the first time.
 

@@ -12696,6 +12696,25 @@
             }
           },
           {
+            "description": "Events with an end later than this time. With `type=official_warning` and the present time: the warnings in force and those announced.",
+            "in": "query",
+            "name": "ends_after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Events with an end later than this time. With `type=official_warning` and the present time: the warnings in force and those announced.",
+              "title": "Ends After"
+            }
+          },
+          {
             "description": "`west,south,east,north` in degrees.",
             "in": "query",
             "name": "bbox",

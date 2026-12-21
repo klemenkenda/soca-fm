@@ -2,7 +2,8 @@
 
 An importer hands over a frame with the columns of ``COLUMNS`` (only ``type``, ``ext_id`` and
 ``t_start`` are required). ``x``, ``y`` and ``srid`` are a point in the coordinate system the
-provider uses; the geometry is built and transformed in SQL, never in Python.
+provider uses; the geometry is built and transformed in SQL, never in Python. ``wkt`` is an outline in
+WGS 84 instead of a point, for an event that covers an area (an official warning).
 
 The upsert is on ``(source_id, ext_id)``. Reading the same file again changes nothing; a file read
 later with the same events moves only ``last_seen``; an older file never overwrites what a newer
@@ -30,7 +31,7 @@ from . import links
 Conn = psycopg.Connection[Any]
 
 TYPES = Path(__file__).with_name("event_types.csv")
-COLUMNS = ("type", "ext_id", "t_start", "t_end", "x", "y", "srid", "geom_quality", "entity_id", "entity_key", "severity", "magnitude", "attrs")  # fmt: skip
+COLUMNS = ("type", "ext_id", "t_start", "t_end", "x", "y", "srid", "geom_quality", "entity_id", "entity_key", "severity", "magnitude", "attrs", "wkt")  # fmt: skip
 QUALITIES = ("exact", "approximate", "settlement", "unknown")
 
 # D48/GK (EPSG:3912) with the national seven-parameter shift: what D-024 checked against the
@@ -102,7 +103,7 @@ _STAGE = """
 CREATE TEMP TABLE IF NOT EXISTS _event (
   type text, ext_id text, t_start timestamptz, t_end timestamptz, x float8, y float8, srid int,
   geom_quality text, entity_id bigint, entity_key text, severity smallint, magnitude float8, attrs jsonb,
-  geom geometry
+  wkt text, geom geometry
 ) ON COMMIT DELETE ROWS
 """
 # ``entity_key`` is "<scheme>:<code>" of entity_xref: the importer names the thing as its provider
@@ -115,10 +116,11 @@ UPDATE _event i SET entity_id = x.entity_id FROM entity_xref x
 # The geometry is made once per staged row: both statements below need it.
 _GEOM = """
 UPDATE _event i SET geom =
-  CASE WHEN i.srid = 3912 THEN {d48}
+  CASE WHEN i.wkt IS NOT NULL THEN ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_GeomFromText(i.wkt, 4326)), 3))
+       WHEN i.srid = 3912 THEN {d48}
        WHEN i.srid = 3794 THEN ST_Transform(ST_SetSRID(ST_MakePoint(i.x, i.y), 3794), 4326)
        ELSE ST_SetSRID(ST_MakePoint(i.x, i.y), 4326) END
- WHERE i.x IS NOT NULL AND i.y IS NOT NULL
+ WHERE i.wkt IS NOT NULL OR (i.x IS NOT NULL AND i.y IS NOT NULL)
 """
 _SAME = """
 ((e.type, e.t_start, e.t_end, e.geom_quality, e.severity, e.magnitude, e.access_class)
@@ -236,7 +238,9 @@ def _stage(conn: Conn, rows: pd.DataFrame, known: set[str], source: str = "") ->
             srid = _none(cols["srid"][i]) or 4326
             if srid not in SRIDS:
                 raise ValueError(f"no rule for coordinates in EPSG:{srid}")
-            quality = _none(cols["geom_quality"][i]) or ("unknown" if x is None or y is None else "exact")
+            quality = _none(cols["geom_quality"][i]) or (
+                "unknown" if (x is None or y is None) and _none(cols["wkt"][i]) is None else "exact"
+            )
             if quality not in QUALITIES:
                 raise ValueError(f"geom_quality {quality!r}")
             yield (
@@ -253,6 +257,7 @@ def _stage(conn: Conn, rows: pd.DataFrame, known: set[str], source: str = "") ->
                 _whole(cols["severity"][i]),
                 _none(cols["magnitude"][i]),
                 Jsonb(clean(_none(cols["attrs"][i]))),
+                _none(cols["wkt"][i]),
             )
 
     n = db.copy_rows(conn, "_event", COLUMNS, records())

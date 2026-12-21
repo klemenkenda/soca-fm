@@ -7177,6 +7177,8 @@ export interface operations {
                 start?: string | null;
                 /** @description Events that began before this time. */
                 end?: string | null;
+                /** @description Events with an end later than this time. With `type=official_warning` and the present time: the warnings in force and those announced. */
+                ends_after?: string | null;
                 /** @description `west,south,east,north` in degrees. */
                 bbox?: string | null;
                 /** @description Name of a source. */

@@ -72,6 +72,13 @@ def events(
     ] = None,
     start: Annotated[dt.datetime | None, Query(description="Events that began at or after this time.")] = None,
     end: Annotated[dt.datetime | None, Query(description="Events that began before this time.")] = None,
+    ends_after: Annotated[
+        dt.datetime | None,
+        Query(
+            description="Events with an end later than this time. With `type=official_warning` and the present time: "
+            "the warnings in force and those announced."
+        ),
+    ] = None,
     bbox: Annotated[
         str | None, Query(description="`west,south,east,north` in degrees.", examples=["13.3,45.4,16.6,46.9"])
     ] = None,
@@ -107,6 +114,7 @@ def events(
             types=kinds,
             start=utc(start),
             end=utc(end),
+            ends_after=utc(ends_after),
             bbox=area,
             source=source,
             entity=entity,

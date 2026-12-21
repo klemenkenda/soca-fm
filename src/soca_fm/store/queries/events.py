@@ -58,6 +58,7 @@ def events(
     types: list[str] | None = None,
     start: dt.datetime | None = None,
     end: dt.datetime | None = None,
+    ends_after: dt.datetime | None = None,
     bbox: Box | None = None,
     source: str | None = None,
     entity: int | None = None,
@@ -68,7 +69,7 @@ def events(
     geometry: bool = False,
 ) -> list[Row]:
     """Events that began in ``[start, end)``, newest first. ``types``: exactly these codes (see
-    ``with_children``). ``open``: only those a polled feed still lists (or no longer lists).
+    ``with_children``). ``ends_after``: only those with an end, and that later than this. ``open``: only those a polled feed still lists (or no longer lists).
     ``before``: the (start, id) of the last event of the page before. ``geometry``: also the
     geometry as GeoJSON text."""
     where = [access.clause("e.access_class", "e.source_id")]
@@ -82,6 +83,9 @@ def events(
     if end is not None:
         where.append("e.t_start < %(end)s")
         params["end"] = end
+    if ends_after is not None:
+        where.append("e.t_end > %(ends_after)s")
+        params["ends_after"] = ends_after
     if bbox is not None:
         where.append("e.geom && ST_MakeEnvelope(%(w)s, %(s)s, %(e)s, %(n)s, 4326)")
         params.update(zip("wsen", bbox, strict=True))

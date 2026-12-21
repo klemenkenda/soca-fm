@@ -35,6 +35,7 @@ ACCESS: dict[str, tuple[str, str]] = {
     "gurs_rn": ("public", "CC BY 4.0, GURS general terms"),
     "gurs_kn": ("public", "CC BY 4.0, GURS general terms"),
     "lightning": ("public", "CC BY 4.0 (EUMETSAT core data)"),
+    "meteoalarm": ("public", "CC BY 4.0, stated for all MeteoAlarm feeds"),
     "modis_ornl": ("public", "NASA open data"),
     "nasa_power": ("public", "NASA open data"),
     "police_accidents": ("public", "CC BY 4.0 on OPSI; daily counts, no personal data"),

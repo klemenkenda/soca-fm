@@ -34,5 +34,8 @@ warning_thunderstorm,official_warning,Thunderstorm warning,Opozorilo za nevihte,
 warning_flood,official_warning,Flood warning,Opozorilo za poplave,as official_warning
 warning_heat,official_warning,Heat warning,Opozorilo za vročino,as official_warning
 warning_cold,official_warning,Cold warning,Opozorilo za mraz,as official_warning
+warning_avalanche,official_warning,Avalanche warning,Opozorilo za snežne plazove,as official_warning
+warning_coast,official_warning,Coastal warning,Opozorilo za obalo in morje,as official_warning
+warning_fire,official_warning,Forest fire warning,Opozorilo za požare v naravi,as official_warning
 warning_other,official_warning,Other warning,Drugo opozorilo,as official_warning
 threshold_exceedance,,Threshold exceedance,Preseganje praga,"the level of the alert that closed: 1 info, 2 warning, 3 alarm (written by the rules engine)"
