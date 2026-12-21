@@ -9676,13 +9676,26 @@
           },
           "series": {
             "$ref": "#/components/schemas/SeriesDetail"
+          },
+          "weather_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when `forecast` is not ours but ECMWF's, as issued: the kilometres to its grid point.",
+            "title": "Weather Km"
           }
         },
         "required": [
           "series",
           "data",
           "rules",
-          "forecast"
+          "forecast",
+          "weather_km"
         ],
         "title": "SeriesChart",
         "type": "object"
@@ -20306,7 +20319,7 @@
     },
     "/api/v1/series/{series_id}/chart": {
       "get": {
-        "description": "The series with its latest value, its values over the last `days` before that value, its\nthresholds and its newest forecast: the answers of `/series/{series_id}`, `/data`, `/rules` and\n`/forecast` together. `forecast` is null when nothing forecasts the series, and for more than 31 days.",
+        "description": "The series with its latest value, its values over the last `days` before that value, its\nthresholds and its newest forecast: the answers of `/series/{series_id}`, `/data`, `/rules` and\n`/forecast` together. A temperature or wind that we do not forecast has ECMWF's forecast for the nearest\ngrid point, and `weather_km` says how far that is. `forecast` is null when there is neither, and for\nmore than 31 days.",
         "operationId": "series_chart_api_v1_series__series_id__chart_get",
         "parameters": [
           {

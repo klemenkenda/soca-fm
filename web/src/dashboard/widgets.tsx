@@ -1,16 +1,18 @@
 // The widgets of a dashboard: each takes its settings and the reader's filters and fetches what it
 // shows by itself, with its own loading, empty and failed states.
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import {
   useAlerts,
   useEventSummary,
+  useExpected,
   useNewestEvents,
   useQuantities,
   useLatestOf,
   useSeriesChart,
+  type Alert,
   type DashboardWidget,
   type Series,
 } from '../api/queries';
@@ -30,6 +32,7 @@ import css from './dashboard.module.css';
 import { ExposureBuildings, ExposureMap, ExposureRanking, ExposureSummary } from './exposure';
 import { Markdown } from './Markdown';
 import { isComplete, PERIODS, type Filters, type Of } from './spec';
+import { slot } from './tones';
 
 /** `numbers`: the series of all the numbers on the dashboard, which are asked for together. */
 export function Widget({ widget: w, filters, numbers }: {
@@ -90,11 +93,14 @@ export function Widget({ widget: w, filters, numbers }: {
 function Frame({
   widget: w,
   title,
+  to,
   note,
   children,
 }: {
   widget: DashboardWidget;
   title: string;
+  /** The page with more of the same. */
+  to?: string;
   note?: string;
   children: ReactNode;
 }) {
@@ -102,7 +108,7 @@ function Frame({
   const own = i18n.language === 'sl' ? w.title_sl || w.title_en : w.title_en || w.title_sl;
   return (
     <>
-      <h2 className={css.title}>{own || title}</h2>
+      {(own || title) && <h2 className={css.title}>{to ? <Link to={to}>{own || title}</Link> : own || title}</h2>}
       <div className={css.body}>{children}</div>
       {note && <p className={css.note}>{note}</p>}
     </>
@@ -136,6 +142,9 @@ function Ranking({ widget: w, quantity }: { widget: Of<'ranking'>; quantity: str
   const lang = i18n.language;
   const { latest, fresh, name } = useNewest(quantity);
   const order = w.order ?? 'highest';
+  const all = fresh.map((s) => s.value);
+  const low = Math.min(0, ...all);
+  const reach = Math.max(...all) - low || 1;
   const rows = [...fresh]
     .sort((a, b) => (order === 'highest' ? b.value - a.value : a.value - b.value))
     .slice(0, w.top ?? 10);
@@ -149,9 +158,9 @@ function Ranking({ widget: w, quantity }: { widget: Of<'ranking'>; quantity: str
         <NoData />
       ) : (
         <>
-          <ol className={css.rows}>
+          <ol className={css.rows} data-bars>
             {rows.map((r) => (
-              <li key={r.series_id}>
+              <li key={r.series_id} style={{ '--share': `${(100 * (r.value - low)) / reach}%` } as CSSProperties}>
                 <Link to={`/series/${r.series_id}`}>{r.name}</Link>
                 <span className={css.number}>
                   {formatNumber(r.value, lang, 1)} {formatUnit(r.unit)}
@@ -172,9 +181,9 @@ function Timeseries({ widget: w, filters }: { widget: Of<'timeseries'>; filters:
   const chart = useSeriesChart(w.series, PERIODS[w.period ?? filters.period], i18n.language);
   const title = useSeriesTitle(chart.data?.series);
   return (
-    <Frame widget={w} title={title}>
+    <Frame widget={w} title={title} to={`/series/${w.series}`}>
       <Answer query={chart} isEmpty={(c) => hasNoValue(c.data)}>
-        {({ series, data, rules, forecast }) => (
+        {({ series, data, rules, forecast, weather_km }) => (
           <div className={curve.chart}>
             <Curve
               series={series}
@@ -184,6 +193,8 @@ function Timeseries({ widget: w, filters }: { widget: Of<'timeseries'>; filters:
               end={data.end}
               rules={rules}
               run={forecast}
+              weatherKm={weather_km}
+              inDashboard
             />
           </div>
         )}
@@ -250,21 +261,25 @@ const rankOf = (level: string) => RANK[level] ?? 0;
 function Alerts({ widget: w }: { widget: Of<'alert_list'> }) {
   const { t, i18n } = useTranslation();
   const alerts = useAlerts(['hazard'], i18n.language);
+  const expected = useExpected(i18n.language);
   const asOf = alerts.dataUpdatedAt;
   return (
     <Frame
       widget={w}
-      title={t('alerts.title')}
+      title={t('dashboard.warnings')}
       note={asOf > 0 ? t('dashboard.asOf', { time: formatTime(asOf, i18n.language) }) : undefined}
     >
       <Answer query={alerts}>
         {(page) => {
-          const items = page.items.filter((a) => rankOf(a.level) >= rankOf(w.min_level ?? 'warning'));
+          const enough = (a: Alert) => rankOf(a.level) >= rankOf(w.min_level ?? 'warning');
+          const open = page.items.filter(enough).sort((a, b) => rankOf(b.level) - rankOf(a.level));
+          // what our forecasts expect comes after what is so now
+          const items = [...open, ...(expected.data?.items ?? []).filter(enough)];
           if (items.length === 0) return <p className={css.quiet}>{t('alerts.none')}</p>;
           return (
             <>
-              <AlertList items={[...items].sort((a, b) => rankOf(b.level) - rankOf(a.level)).slice(0, w.top ?? 10)} />
-              <Attribution credits={page.attribution} />
+              <AlertList items={items.slice(0, w.top ?? 10)} />
+              <Attribution credits={[...page.attribution, ...(expected.data?.attribution ?? [])]} />
             </>
           );
         }}
@@ -322,14 +337,20 @@ function Bars({ widget: w }: { widget: Of<'bar'> }) {
           }
           const rows = [...by.entries()].sort((a, b) => (byDay ? a[0].localeCompare(b[0]) : b[1] - a[1]));
           const most = Math.max(...rows.map(([, n]) => n));
+          const kinds = [...by.keys()].sort(); // a kind keeps its colour when its place changes
           return (
             <>
-              <ul className={overview.kinds}>
+              <ul className={`${overview.kinds} ${css.bars}`}>
                 {rows.map(([key, n]) => (
                   <li key={key}>
                     <span className={overview.kindName}>{byDay ? formatDay(key, lang) : nameOf(key)}</span>
                     <span className={overview.kindBar}>
-                      <span style={{ width: `${(100 * n) / most}%` }} />
+                      <span
+                        style={{
+                          width: `${(100 * n) / most}%`,
+                          background: byDay ? 'var(--tone)' : slot(kinds.indexOf(key)),
+                        }}
+                      />
                     </span>
                     <span className={overview.kindCount}>{formatNumber(n, lang)}</span>
                   </li>

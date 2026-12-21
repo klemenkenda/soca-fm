@@ -1678,7 +1678,9 @@ export interface paths {
          * What a chart of a series shows, in one answer
          * @description The series with its latest value, its values over the last `days` before that value, its
          *     thresholds and its newest forecast: the answers of `/series/{series_id}`, `/data`, `/rules` and
-         *     `/forecast` together. `forecast` is null when nothing forecasts the series, and for more than 31 days.
+         *     `/forecast` together. A temperature or wind that we do not forecast has ECMWF's forecast for the nearest
+         *     grid point, and `weather_km` says how far that is. `forecast` is null when there is neither, and for
+         *     more than 31 days.
          */
         get: operations["series_chart_api_v1_series__series_id__chart_get"];
         put?: never;
@@ -5782,6 +5784,11 @@ export interface components {
              */
             rules: components["schemas"]["SeriesRule"][];
             series: components["schemas"]["SeriesDetail"];
+            /**
+             * Weather Km
+             * @description Set when `forecast` is not ours but ECMWF's, as issued: the kilometres to its grid point.
+             */
+            weather_km: number | null;
         };
         /**
          * SeriesData

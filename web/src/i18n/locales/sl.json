@@ -246,7 +246,9 @@
       "alarm": "Alarm"
     },
     "basis": "vir",
-    "forecast": "Napoved, izdana {{issued}}, do {{to}}; vrednost je v pasu v 8 od 10 primerov."
+    "forecast": "Napoved, izdana {{issued}}, do {{to}}; vrednost je v pasu v 8 od 10 primerov.",
+    "weather": "Črtkano: napoved ECMWF, izdana {{issued}}, do {{to}}, točka na 12 ur, za točko mreže {{km}} km stran; ni prilagojena postaji.",
+    "peak": "Napoved: najvišja vrednost {{value}}, {{time}}."
   },
   "forecast": {
     "title": "Napoved",
@@ -1182,6 +1184,7 @@
   "dashboard": {
     "title": "Nadzorne plošče",
     "lead": "Strani, sestavljene iz zemljevidov, grafov in seznamov: za kraj, reko ali dežurstvo.",
+    "warnings": "Opozorila, odprta in pričakovana",
     "none": "Drugih nadzornih plošč, ki bi jih lahko videli, ni. Nekatere so vidne šele po prijavi.",
     "new": "Nova plošča",
     "edit": "Uredi",
@@ -1649,6 +1652,7 @@
     "useOf": "Raba",
     "allUses": "vse",
     "shown": "Prikazanih {{n}} od {{total}}, najprej najbolj ogrožene in največje",
+    "showAll": "Pokaži vse ({{n}})",
     "area": "Površina (m²)",
     "floors": "Etaže",
     "dwellings": "Stanovanja",

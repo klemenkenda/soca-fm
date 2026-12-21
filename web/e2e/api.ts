@@ -839,7 +839,7 @@ function chartOf(series: unknown, table: Record<string, Answer>) {
   const { series_id } = series as { series_id: number };
   const forecast = table['GET /api/v1/series/2/forecast']?.body as { forecast: object };
   const rules = table['GET /api/v1/series/2/rules']?.body as { items: object[] };
-  return { series, data: { ...DATA, series_id }, rules: rules.items, forecast: forecast.forecast };
+  return { series, data: { ...DATA, series_id }, rules: rules.items, forecast: forecast.forecast, weather_km: null };
 }
 
 /** A dashboard of web/dashboards as `sync` stores it; every series it names is there. */

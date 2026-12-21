@@ -18,3 +18,6 @@ class SeriesChart(Model):
     forecast: ForecastRun | None = Field(
         description="The newest run of the model shown; null when nothing forecasts the series, or the range is long."
     )
+    weather_km: float | None = Field(
+        description="Set when `forecast` is not ours but ECMWF's, as issued: the kilometres to its grid point."
+    )
