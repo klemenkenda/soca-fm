@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 12, the dependency model is reviewed; substations that were missing (code)
+
+- `docs/DEPENDENCY-MODEL.md` reviewed by the owner, all proposals agreed; the grid comes from GURS, not OpenStreetMap (D-088).
+- `infra utilities` left out the substations that four distribution companies register without a name (Murska Sobota, Ptuj, Celje, Velenje, Kranj, ...): 114 substations instead of 76. To deploy: DEPLOYMENT.md §3.14, `infra utilities --layers power --again`, then the hazard grades and `infra exposure`.
+
 ## 2026-12-21: Plan 15, the board of parts as the first page, and the forecasts page (code)
 
 - `/` is a board: every part of the system, forecast group, live feed and source with a green, orange or red sign, details on click. The old overview is at `/now` (D-087).
