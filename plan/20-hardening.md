@@ -27,6 +27,7 @@ From plan 06 (loader), 2026-12-20:
 From plan 11 (rules and alerts), 2026-12-21:
 
 - [ ] **A value to an open alert in under 2 minutes at the 99th percentile over a week.** First make the engine log the wall-clock time at which an alert opens (`alert` keeps only the time of the data), then compare it with the `mtime` of the file that brought the value, over seven days. *Brief check passed: from its parts, typically under 10 s and at worst about 72 s (plan 11).*
+- [ ] **SMS as a channel of notifications** (moved here by the owner, 2026-12-21: no provider now). `rules/notify.py` has the interface and a stub that sends nothing. Needs a provider and a contract, then a test message to the team and the rate limits of D-061 checked for SMS. *Nothing to check briefly: mail and signed webhooks are the channels, both tested (plan 11).*
 - [ ] **Database stopped for 10 minutes, seen from the alerts:** the scheduler's own mail still reports a dead feed, and the alerts that were open are still open afterwards. To be done in the same stop as the item of plan 06 above. *Known without it: the scheduler finds and mails its problems without the database; the copy into `alert` is only added (plan 11, step 4).*
 
 ## B. Checks of the same kind in other plans
