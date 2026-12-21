@@ -78,7 +78,7 @@ export function detailOf(a: Alert, t: TFunction, lang: string, now: number): str
       from: formatTime(a.expected.from, lang),
       threshold: measured(a.threshold),
       probability: formatNumber(100 * a.expected.probability, lang, 0),
-      peak: measured(a.expected.peak),
+      peak: measured(Number(a.expected.peak.toPrecision(3))), // a forecast is no more exact
     });
   if (a.class === 'hazard') {
     if (!isNumber(a.last_value)) return kind;
