@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 12, pictograms on the map of objects (code)
+
+- Points of most types are drawn as a white pictogram on a badge of their group's colour, in the map and in its list: following DTK 50 where it has a sign (a bridge's brackets, a dam's wall, a spring, P for parking), else the signs usual on web maps (an aeroplane, a fuel pump, a plug for charging, a flame for fire stations). Too small to read (zoomed far out) the badge is drawn alone.
+- A reservoir or a lake is a point until it is 16 px across, then its area.
+- Assumed supply areas are drawn as catchments are, an edge with hardly any inside; under the pointer they say that they are an assumption.
+- Rivers and other lines of water are thinner from afar.
+- To deploy: pull, `jobs restart api`, build `web/`. No migration.
+
 ## 2026-12-21: Plan 16, ECMWF's forecast in a chart said correctly (code)
 
 - The caption said "a point every 12 hours"; the newest run has one every 6 hours for three days, then every 12 and 24. It now says that the circles are the values and the line only joins them.
