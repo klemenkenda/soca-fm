@@ -41,6 +41,7 @@ from .auth import (
     UserCreated,
     UserList,
 )
+from .chart import SeriesChart
 from .common import (
     Credit,
     Health,
@@ -114,6 +115,7 @@ from .registry import (
     QuantityPage,
     Series,
     SeriesDetail,
+    SeriesLatest,
     SeriesPage,
     Source,
     SourceDetail,
@@ -264,9 +266,11 @@ __all__ = [
     "SecondFactor",
     "SecondFactorCode",
     "Series",
+    "SeriesChart",
     "SeriesData",
     "SeriesDetail",
     "SeriesForecast",
+    "SeriesLatest",
     "SeriesPage",
     "SeriesRule",
     "SeriesRules",

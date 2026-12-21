@@ -1626,6 +1626,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/series/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Several series with their latest values
+         * @description For the numbers of a dashboard, in one call. A series that does not exist, or is not the
+         *     caller's to see, is left out.
+         */
+        get: operations["series_latest_api_v1_series_latest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/series/{series_id}": {
         parameters: {
             query?: never;
@@ -1638,6 +1659,28 @@ export interface paths {
          * @description What the series is, its latest value and the one before it.
          */
         get: operations["series_one_api_v1_series__series_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/series/{series_id}/chart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a chart of a series shows, in one answer
+         * @description The series with its latest value, its values over the last `days` before that value, its
+         *     thresholds and its newest forecast: the answers of `/series/{series_id}`, `/data`, `/rules` and
+         *     `/forecast` together. `forecast` is null when nothing forecasts the series, and for more than 31 days.
+         */
+        get: operations["series_chart_api_v1_series__series_id__chart_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5727,6 +5770,19 @@ export interface components {
              */
             variable?: string | null;
         };
+        /** SeriesChart */
+        SeriesChart: {
+            /** @description The values over the last `days` before the last one. */
+            data: components["schemas"]["SeriesData"];
+            /** @description The newest run of the model shown; null when nothing forecasts the series, or the range is long. */
+            forecast: components["schemas"]["ForecastRun"] | null;
+            /**
+             * Rules
+             * @description The thresholds: the lines across the chart.
+             */
+            rules: components["schemas"]["SeriesRule"][];
+            series: components["schemas"]["SeriesDetail"];
+        };
         /**
          * SeriesData
          * @description Columns, not rows: `ts[i]` goes with `value[i]`.
@@ -5898,6 +5954,16 @@ export interface components {
             reference: string;
             /** Series Id */
             series_id: number;
+        };
+        /** SeriesLatest */
+        SeriesLatest: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** Items */
+            items: components["schemas"]["SeriesWithLatest"][];
         };
         /** SeriesPage */
         SeriesPage: {
@@ -11830,6 +11896,56 @@ export interface operations {
             };
         };
     };
+    series_latest_api_v1_series_latest_get: {
+        parameters: {
+            query: {
+                /** @description Series ids, one parameter for each. */
+                id: number[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesLatest"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     series_one_api_v1_series__series_id__get: {
         parameters: {
             query?: never;
@@ -11848,6 +11964,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SeriesDetail"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    series_chart_api_v1_series__series_id__chart_get: {
+        parameters: {
+            query?: {
+                /** @description How far back from the last value of the series. */
+                days?: number;
+                /** @description As for `/series/{series_id}/data`. */
+                max_points?: number;
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path: {
+                series_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesChart"];
                 };
             };
             /** @description No such thing, or not one the caller may see. */
