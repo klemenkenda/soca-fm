@@ -46,6 +46,8 @@ from .targets import Covariates
 
 COLUMNS = ["field", "point", "issue_time", "e", "value"]
 MARGIN = pd.Timedelta("1D")  # the longest interval between two values of a run
+# Read that much on both sides of a window: a step is filled from the run's values before and after it,
+# and far ahead those are a day apart.
 
 
 class Leak(Exception):
@@ -163,14 +165,14 @@ def loaded(
     cov: Covariates, step: pd.Timedelta, conn: psycopg.Connection[Any] | None, first: pd.Timestamp, last: pd.Timestamp
 ) -> Weather:
     series = series_of(cov, conn)
-    return from_rows(cov, step, series, runs(series["series_id"].tolist(), first - MARGIN, last, conn))
+    return from_rows(cov, step, series, runs(series["series_id"].tolist(), first - MARGIN, last + MARGIN, conn))
 
 
 def from_store(cov: Covariates, step: pd.Timedelta, conn: psycopg.Connection[Any] | None = None) -> Weather:
     series = series_of(cov, conn)
 
     def read(first: pd.Timestamp, last: pd.Timestamp) -> pd.DataFrame:
-        fields = expand(runs(series["series_id"].tolist(), first - MARGIN, last, conn), series, cov, step)
+        fields = expand(runs(series["series_id"].tolist(), first - MARGIN, last + MARGIN, conn), series, cov, step)
         return fields[(fields["e"] >= first) & (fields["e"] <= last)]
 
     return Weather(cov, _points(series), read)

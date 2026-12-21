@@ -8,6 +8,12 @@ Times are local (CET) unless marked UTC.
 
 - Pulled b273217 (PR #137), `python -m soca_fm.rules sync` (32 rules), `jobs restart rules`, `jobs restart api`, `web/` built. Two warnings opened at the first pass: the Kamin (from 23 December, 66 %) and Hasberg (from 24 December, 52 %) gauges above the first high-water level. No notification was made.
 
+## 2026-12-21 15:00-15:10: Plan 13, weather inputs and the new issue times deployed on sentinel
+
+- Main at 221093b was already pulled; `jobs restart forecast`, `jobs restart api`. The job `ecmwf_opendata` took its half-hour period and fetched today's 00 UTC run and the 12 UTC runs of the last days at 15:01. The worker issued the slot of 08:20 UTC at once, with `chronos2_nwp` for air.
+- Scores of a back-test of air for `chronos2_nwp` (2026-11-20 to 2026-12-19, 5,692 rows) kept in `forecast_score` as origin `backtest`.
+- Found in that first run: a live run read the weather only to the end of its horizon, so the last hours ahead, which lie between values a day apart, had none (11 % of the steps; the model held the last value). Fixed in code: the read reaches a day further.
+
 ## 2026-12-21 15:05: Plan 15, forecasts in the charts and the visitor's view deployed on sentinel
 
 - Pulled 221093b (PR #132, and #135 of plan 13), `jobs restart api`, `jobs restart forecast`, `web/` built. Checked as a visitor: `/status` and `/catalogue` answer 401, the curves come, air has a run of `chronos2_nwp`.
