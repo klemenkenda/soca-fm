@@ -1,0 +1,8 @@
+code,unit,claim,additive,types,name_en,name_sl
+people_in_area,persons,count,true,exposure,Residents in the area (estimate),Prebivalci na območju (ocena)
+people_65_plus_in_area,persons,count,true,exposure,Residents aged 65 and over in the area (estimate),"Prebivalci, stari 65 let in več, na območju (ocena)"
+buildings_in_area,buildings,count,true,exposure,Buildings in the area,Stavbe na območju
+building_area_m2,m2,count,true,exposure,Floor area of the buildings in the area,Površina stavb na območju
+assets_in_area,assets,count,true,exposure,Critical facilities in the area,Kritični objekti na območju
+road_km_in_area,km,count,true,exposure,Public roads in the area,Javne ceste na območju
+footprint_km2,km2,count,true,exposure,Area of the drawn outline,Površina narisanega obrisa

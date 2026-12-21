@@ -1394,6 +1394,153 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/scenario-runs/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Two runs beside each other
+         * @description The totals of both and their differences, for two runs of one type.
+         */
+        get: operations["compare_api_v1_scenario_runs_compare_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scenario-runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The state of a run, and its summary once it is done
+         * @description The summary holds the assumptions, the limits and the totals. Show the limits wherever a number is shown.
+         */
+        get: operations["run_api_v1_scenario_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scenario-runs/{run_id}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The results of a run
+         * @description Per municipality, and one row per facility, always with the run's assumptions and limits. In CSV these are the
+         *     first lines, each beginning with `#`; in GeoJSON the member `run`. Taking a file is written into the audit log.
+         */
+        get: operations["results_api_v1_scenario_runs__run_id__results_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scenario-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What can be computed
+         * @description The types of scenario, the schema of their assumptions and the indicators they give.
+         */
+        get: operations["types_api_v1_scenario_types_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Saved scenarios, the newest first
+         * @description Each with the state of its newest run.
+         */
+        get: operations["scenarios_api_v1_scenarios_get"];
+        put?: never;
+        /**
+         * Save a scenario
+         * @description Its assumptions are checked and kept; nothing is computed yet. A saved scenario is not changed any more:
+         *     other assumptions are another scenario. It is seen by people with internal data.
+         */
+        post: operations["create_api_v1_scenarios_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scenarios/{scenario_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One scenario with its runs
+         * @description The assumptions and the newest runs.
+         */
+        get: operations["scenario_api_v1_scenarios__scenario_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scenarios/{scenario_id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a scenario
+         * @description Puts a run into the queue and answers at once; ask for the run until its `status` is `done` or `failed`.
+         *     Older runs stay.
+         */
+        post: operations["start_api_v1_scenarios__scenario_id__runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/series": {
         parameters: {
             query?: never;
@@ -1994,6 +2141,21 @@ export interface components {
              * @enum {string}
              */
             type: "bar";
+        };
+        /**
+         * BufferFootprint
+         * @description Everything within a distance of an entity, at most 2000 km2.
+         */
+        BufferFootprint: {
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "buffer";
+            /** Metres */
+            metres: number;
         };
         /** Catalogue */
         Catalogue: {
@@ -3045,6 +3207,24 @@ export interface components {
              * @enum {string}
              */
             type: "exposure_ranking";
+        };
+        /**
+         * ExposureSpec
+         * @description The assumptions of the type `exposure`: what lies inside a footprint.
+         */
+        ExposureSpec: {
+            /**
+             * Area
+             * @description Entity ids of municipalities; none: the whole country.
+             */
+            area?: number[] | null;
+            /**
+             * Asset Types
+             * @description Types of entity to list; none: every critical type.
+             */
+            asset_types?: string[] | null;
+            /** Footprint */
+            footprint: components["schemas"]["ZoneFootprint"] | components["schemas"]["PolygonFootprint"] | components["schemas"]["BufferFootprint"];
         };
         /**
          * ExposureSummaryWidget
@@ -4583,6 +4763,18 @@ export interface components {
             y: number;
         };
         /**
+         * PolygonFootprint
+         * @description A shape drawn by the user, at most 2000 km2.
+         */
+        PolygonFootprint: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "polygon";
+            polygon: components["schemas"]["ShapePolygon"];
+        };
+        /**
          * Problem
          * @description A failure, as RFC 9457 problem JSON (`application/problem+json`).
          */
@@ -4779,6 +4971,396 @@ export interface components {
             type: string;
             /** Weight */
             weight?: number | null;
+        };
+        /** Scenario */
+        Scenario: {
+            /**
+             * Access Class
+             * @enum {string}
+             */
+            access_class: "public" | "restricted" | "internal";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description?: string | null;
+            /** May Run */
+            may_run: boolean;
+            /** Owner */
+            owner: string;
+            /**
+             * Runs
+             * @description The newest 20, the newest first.
+             */
+            runs: components["schemas"]["ScenarioRunItem"][];
+            /** Scenario Id */
+            scenario_id: number;
+            spec: components["schemas"]["ExposureSpec"];
+            /** Title */
+            title: string;
+            /** Type */
+            type: string;
+        };
+        /** ScenarioComparison */
+        ScenarioComparison: {
+            a: components["schemas"]["ScenarioRun"];
+            b: components["schemas"]["ScenarioRun"];
+            /** Items */
+            items: components["schemas"]["ScenarioDifference"][];
+        };
+        /** ScenarioDifference */
+        ScenarioDifference: {
+            a: components["schemas"]["ScenarioTotal"];
+            b: components["schemas"]["ScenarioTotal"];
+            /**
+             * Claim
+             * @enum {string}
+             */
+            claim: "count" | "computed" | "could" | "statistical";
+            /**
+             * Difference
+             * @description b less a; null when one of them may not be told.
+             */
+            difference: number | null;
+            /** Indicator */
+            indicator: string;
+            /** Unit */
+            unit: string;
+        };
+        /** ScenarioExcluded */
+        ScenarioExcluded: {
+            /**
+             * Code
+             * @example asset_without_position
+             */
+            code: string;
+            /** N */
+            n: number;
+            /**
+             * Type
+             * @description The type of entity.
+             */
+            type?: string | null;
+        };
+        /** ScenarioIndicator */
+        ScenarioIndicator: {
+            /**
+             * Additive
+             * @description Whether its rows may be added up.
+             */
+            additive: boolean;
+            /**
+             * Claim
+             * @description What stands behind the number: `count` things of a register inside a shape, `computed` worked out on a network, `could` follows over stated links, `statistical` the answer of a fitted model.
+             * @enum {string}
+             */
+            claim: "count" | "computed" | "could" | "statistical";
+            /**
+             * Code
+             * @example people_in_area
+             */
+            code: string;
+            /** Name */
+            name: string;
+            /**
+             * Unit
+             * @example persons
+             */
+            unit: string;
+        };
+        /** ScenarioKind */
+        ScenarioKind: {
+            /**
+             * Claim
+             * @enum {string}
+             */
+            claim: "count" | "computed" | "could" | "statistical";
+            /**
+             * Code
+             * @example exposure
+             */
+            code: string;
+            /**
+             * Experimental
+             * @description Not yet checked against a past event; to be said wherever it is shown.
+             */
+            experimental: boolean;
+            /** Indicators */
+            indicators: components["schemas"]["ScenarioIndicator"][];
+            /** Name */
+            name: string;
+            /**
+             * Spec Schema
+             * @description JSON Schema of `spec`.
+             */
+            spec_schema: {
+                [key: string]: unknown;
+            };
+            /** Version */
+            version: string;
+        };
+        /** ScenarioKinds */
+        ScenarioKinds: {
+            /** Items */
+            items: components["schemas"]["ScenarioKind"][];
+        };
+        /** ScenarioLimit */
+        ScenarioLimit: {
+            /**
+             * Code
+             * @example L-NOT-FORECAST
+             */
+            code: string;
+            /** En */
+            en: string;
+            /** Sl */
+            sl: string;
+        };
+        /** ScenarioListed */
+        ScenarioListed: {
+            /**
+             * Access Class
+             * @enum {string}
+             */
+            access_class: "public" | "restricted" | "internal";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description?: string | null;
+            /** Last Run Finished At */
+            last_run_finished_at?: string | null;
+            /** Last Run Id */
+            last_run_id?: number | null;
+            /** Last Run Status */
+            last_run_status?: ("queued" | "running" | "done" | "failed" | "cancelled") | null;
+            /** Owner */
+            owner: string;
+            /** Scenario Id */
+            scenario_id: number;
+            /** Title */
+            title: string;
+            /** Type */
+            type: string;
+        };
+        /** ScenarioMethod */
+        ScenarioMethod: {
+            /** Code Commit */
+            code_commit?: string | null;
+            /** Type */
+            type: string;
+            /** Version */
+            version: string;
+        };
+        /** ScenarioNew */
+        ScenarioNew: {
+            /** Description */
+            description?: string | null;
+            spec: components["schemas"]["ExposureSpec"];
+            /** Title */
+            title: string;
+            /**
+             * Type
+             * @constant
+             */
+            type: "exposure";
+        };
+        /** ScenarioPage */
+        ScenarioPage: {
+            /** Items */
+            items: components["schemas"]["ScenarioListed"][];
+            /**
+             * May Create
+             * @description Whether the caller may save and run scenarios.
+             */
+            may_create: boolean;
+            /** Next */
+            next?: string | null;
+        };
+        /** ScenarioResultRow */
+        ScenarioResultRow: {
+            /**
+             * Attrs
+             * @description `use` of buildings, `class` of roads, `type` and `inside` of facilities.
+             */
+            attrs: {
+                [key: string]: unknown;
+            };
+            /**
+             * Below
+             * @description Given in place of a value that may not be told.
+             */
+            below?: number | null;
+            /**
+             * Claim
+             * @enum {string}
+             */
+            claim: "count" | "computed" | "could" | "statistical";
+            /**
+             * Entity
+             * @description Its name.
+             */
+            entity?: string | null;
+            /**
+             * Entity Id
+             * @description The municipality or the facility the row is about.
+             */
+            entity_id?: number | null;
+            /** Indicator */
+            indicator: string;
+            /** Ts */
+            ts?: string | null;
+            /** Unit */
+            unit: string;
+            /** Value */
+            value?: number | null;
+        };
+        /** ScenarioResults */
+        ScenarioResults: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** Items */
+            items: components["schemas"]["ScenarioResultRow"][];
+            run: components["schemas"]["ScenarioRun"];
+        };
+        /** ScenarioRun */
+        ScenarioRun: {
+            /**
+             * Base Time
+             * Format: date-time
+             * @description The state of the world the run starts from.
+             */
+            base_time: string;
+            /**
+             * Error
+             * @description Why it failed.
+             */
+            error?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Scenario Id */
+            scenario_id: number;
+            /** Scenario Run Id */
+            scenario_run_id: number;
+            /** Started At */
+            started_at?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "done" | "failed" | "cancelled";
+            /** @description Given once the run is done. */
+            summary?: components["schemas"]["ScenarioSummary"] | null;
+            /** Title */
+            title: string;
+            /** Type */
+            type: string;
+        };
+        /** ScenarioRunItem */
+        ScenarioRunItem: {
+            /**
+             * Base Time
+             * Format: date-time
+             * @description The state of the world the run starts from.
+             */
+            base_time: string;
+            /**
+             * Error
+             * @description Why it failed.
+             */
+            error?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Scenario Id */
+            scenario_id: number;
+            /** Scenario Run Id */
+            scenario_run_id: number;
+            /** Started At */
+            started_at?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "done" | "failed" | "cancelled";
+        };
+        /** ScenarioRunNew */
+        ScenarioRunNew: {
+            /**
+             * Base Time
+             * @description Not in the future; now when left out. The registers are always those of today.
+             */
+            base_time?: string | null;
+        };
+        /**
+         * ScenarioSummary
+         * @description What a result may not be shown without.
+         */
+        ScenarioSummary: {
+            assumptions: components["schemas"]["ExposureSpec"];
+            /**
+             * Base Time
+             * Format: date-time
+             */
+            base_time: string;
+            /**
+             * Claim
+             * @enum {string}
+             */
+            claim: "count" | "computed" | "could" | "statistical";
+            /**
+             * Excluded
+             * @description What could not be placed and was left out.
+             */
+            excluded: components["schemas"]["ScenarioExcluded"][];
+            /** Experimental */
+            experimental: boolean;
+            /**
+             * Headline
+             * @description Totals for a row of tiles, in order.
+             */
+            headline: components["schemas"]["ScenarioTotal"][];
+            /**
+             * Inputs
+             * @description What was read: the files behind the registers, the census year.
+             */
+            inputs: {
+                [key: string]: unknown;
+            };
+            /**
+             * Limits
+             * @description Always to be shown beside the result.
+             */
+            limits: components["schemas"]["ScenarioLimit"][];
+            method: components["schemas"]["ScenarioMethod"];
+        };
+        /** ScenarioTotal */
+        ScenarioTotal: {
+            /**
+             * Below
+             * @description Show as 'fewer than' this number.
+             */
+            below?: number | null;
+            /**
+             * Claim
+             * @enum {string}
+             */
+            claim: "count" | "computed" | "could" | "statistical";
+            /** Indicator */
+            indicator: string;
+            /** Unit */
+            unit: string;
+            /**
+             * Value
+             * @description Null when it may not be told; then `below` is given.
+             */
+            value: number | null;
         };
         /** SecondFactor */
         SecondFactor: {
@@ -5175,6 +5757,22 @@ export interface components {
              * @description The provider's own name of the variable.
              */
             variable?: string | null;
+        };
+        /**
+         * ShapePolygon
+         * @description A GeoJSON polygon in WGS 84: the outer ring, then its holes; each ring ends where it began.
+         */
+        ShapePolygon: {
+            /** Coordinates */
+            coordinates: [
+                number,
+                number
+            ][][];
+            /**
+             * Type
+             * @constant
+             */
+            type: "Polygon";
         };
         /** Source */
         Source: {
@@ -5800,6 +6398,29 @@ export interface components {
              * @example arso_hydro
              */
             scheme: string;
+        };
+        /**
+         * ZoneFootprint
+         * @description The area of the official flood map for a return period.
+         */
+        ZoneFootprint: {
+            /**
+             * Hazard
+             * @default flood
+             * @constant
+             */
+            hazard: "flood";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "zone";
+            /**
+             * Scenario
+             * @description The return period: 10, 100 or 500 years.
+             * @enum {string}
+             */
+            scenario: "Q10" | "Q100" | "Q500";
         };
     };
     responses: never;
@@ -10053,6 +10674,636 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ready"];
+                };
+            };
+        };
+    };
+    compare_api_v1_scenario_runs_compare_get: {
+        parameters: {
+            query: {
+                /** @description Id of a run. */
+                a: number;
+                /** @description Id of the run to hold against it. */
+                b: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioComparison"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description One of them has no results. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    run_api_v1_scenario_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioRun"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    results_api_v1_scenario_runs__run_id__results_get: {
+        parameters: {
+            query?: {
+                /** @description Only the rows of this indicator. */
+                indicator?: string | null;
+                /** @description `geojson`: only the rows with a place, the facilities and a drawn outline. */
+                format?: "json" | "csv" | "geojson";
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/geo+json": Record<string, never>;
+                    "application/json": components["schemas"]["ScenarioResults"];
+                    "text/csv": string;
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The run is not done. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    types_api_v1_scenario_types_get: {
+        parameters: {
+            query?: {
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioKinds"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    scenarios_api_v1_scenarios_get: {
+        parameters: {
+            query?: {
+                /** @description Items per page. */
+                limit?: number;
+                /** @description `next` of the page before; leave out for the first. */
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioPage"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_api_v1_scenarios_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScenarioNew"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Scenario"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    scenario_api_v1_scenarios__scenario_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Scenario"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    start_api_v1_scenarios__scenario_id__runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ScenarioRunNew"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioRun"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description It has a run under way. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };

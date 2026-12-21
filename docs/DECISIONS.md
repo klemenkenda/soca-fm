@@ -1544,7 +1544,23 @@ The owner's wish: accounts with a username and a password, and a place in the po
 - **A group opens sources, a role stays with the person.** `source_grant` is for a person, an institution or a group; members see what is granted to any of these. Groups have no role: what somebody may do is read in one place.
 - **The pages belong to the portal** (`/login`, `/login/code`, `/account`, `/people`); the API answers JSON or leads there.
 
-## D-098: Traffic now comes from the counters and the reported jams, not from NAP's stretches (2026-12-21)
+## D-098: Scenarios, first part: the framework and what lies inside a footprint (2026-12-21)
+
+**Context.** D-044 specified type 1 before the flood zones, buildings and residents of plan 12 existed. They exist now (D-067, D-075, D-080), and differ from what was supposed.
+
+**Decision.**
+
+- **Type 1 counts as `exposure_static` counts** (D-080): a building by its point, not its outline; residents as the estimate per building, not as shares of census cells. So a zone gives the same numbers in a scenario and on the map, which a test compares. What is new are drawn outlines, surroundings of an entity, roads, ages and the list of facilities.
+- **Floods only among the zones.** Landslides and wildfire are grades at buildings and facilities, not areas.
+- **A scenario is not changed after it was saved**, and not deleted through the API. Other assumptions are another scenario, so what a run says about its assumptions stays true. One run of a scenario at a time.
+- **A run is one transaction with one view of the database.** A failed run keeps its error, has no rows and is not tried again by itself. It is given up after ten minutes in one statement.
+- **Scenarios are `internal`, always, and need a login even to be told that they do not exist** (401). Saving and running need the scope `write:scenarios`, which a token may hold, and the right to see internal data. So facilities of every class are counted: hospitals, health centres and care homes are `restricted` (D-064), and a result without them would read as if none lay inside. The counts for everybody (`GET /exposure`) leave them out.
+- **Fewer than ten residents in a drawn outline are not stored as a number.** The draft kept the number and hid it when shown.
+- **Buffers reach 25 km**, not 50: a circle of 50 km is larger than the 2,000 km2 allowed.
+
+**Consequences.** Job `scenarios` of the supervisor; no migration. The type is marked *experimental* in every answer until `docs/validation/flood-2023.md` exists.
+
+## D-099: Traffic now comes from the counters and the reported jams, not from NAP's stretches (2026-12-21)
 
 The owner's choice, instead of the old map's layer of slow road stretches (D-024, D-081).
 

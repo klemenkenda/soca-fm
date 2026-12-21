@@ -156,7 +156,7 @@ DENSE = 20.0  # ... unless the road is this full, in percent: then they stand
 
 
 def _pace(row: dict[str, Any]) -> str:
-    """How the traffic of a direction moves against its usual speed (D-098)."""
+    """How the traffic of a direction moves against its usual speed (D-099)."""
     if row["speed"] is None or (row["flow"] < FEW and (row["occupancy"] or 0) < DENSE):
         return "unknown"
     share = row["speed"] / row["usual"]

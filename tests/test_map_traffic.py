@@ -1,4 +1,4 @@
-"""Traffic now (D-098): which directions are slow, against the usual speed of the same lanes."""
+"""Traffic now (D-099): which directions are slow, against the usual speed of the same lanes."""
 
 import datetime as dt
 import json
