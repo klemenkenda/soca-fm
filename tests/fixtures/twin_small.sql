@@ -40,7 +40,7 @@ INSERT INTO relation (src_id, dst_id, type, access_class) VALUES
 -- series 1..6 temperature, 7..12 discharge, 13..18 PM10, 19..24 daily maximum temperature, 25..30 meters
 INSERT INTO series (key, source_id, entity_id, quantity_id, variable, unit, statistic, period, kind, official, access_class, meta)
 SELECT 'arso_live:S' || i || ':t', 1, i, 1, 't', 'Cel', 'instant', '1 hour', 'measured', true, 'public',
-       '{"station": "S", "raw": {"operator": "somebody"}}'
+       '{"station": "S", "name": "Air temperature at 2 m", "raw": {"operator": "somebody"}}'
 FROM generate_series(1, 6) i;
 INSERT INTO series (key, source_id, entity_id, quantity_id, variable, unit, statistic, period, kind, official, access_class)
 SELECT 'arso_live:S' || i || ':q', 1, i, 2, 'q', 'm3/s', 'instant', CASE WHEN i = 1 THEN '1 minute' ELSE '1 hour' END::interval,

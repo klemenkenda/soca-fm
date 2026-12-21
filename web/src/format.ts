@@ -83,6 +83,13 @@ export function plainCode(code: string): string {
   return code.replace(/_/g, ' ');
 }
 
+/** What a series is called: its own name where the registry has one ("Production of hydro plants on the
+ * transmission grid"), else the name of its quantity. A quantity alone does not tell apart the series of
+ * one place: Slovenia has a dozen of "electric generation". */
+export function seriesLabel(series: { name?: string | null }, quantityName: string): string {
+  return series.name?.trim() || quantityName;
+}
+
 /** "15 min", "1 h", "1 d": the period of a series. */
 export function formatPeriod(seconds: number | null | undefined): string {
   if (!seconds) return '';

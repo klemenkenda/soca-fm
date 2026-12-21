@@ -79,6 +79,7 @@ class ForecastSeriesItem(Model):
     series_id: int
     place: str | None = None
     quantity: str | None = None
+    name: str | None = Field(None, description="What the series is, in English.")
     unit: str | None = None
     measured: float | None = None
     measured_at: dt.datetime | None = None

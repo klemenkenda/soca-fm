@@ -9,7 +9,7 @@ import { Attribution } from '../components/Attribution';
 import { Answer, NoData } from '../components/states';
 import { StateIcon } from '../components/status/StateIcon';
 import css from '../components/status/status.module.css';
-import { formatDuration, formatNumber, formatTime, formatUnit, plainCode } from '../format';
+import { formatDuration, formatNumber, formatTime, formatUnit, plainCode, seriesLabel } from '../format';
 import page from './page.module.css';
 
 export function ForecastsPage() {
@@ -100,7 +100,9 @@ function GroupSeries({ group }: { group: string }) {
         const found = data.items.filter(
           (s) =>
             (!quantity || s.quantity === quantity) &&
-            (s.place ?? '').toLocaleLowerCase(lang).includes(search.trim().toLocaleLowerCase(lang)),
+            `${s.place ?? ''} ${s.name ?? ''}`
+              .toLocaleLowerCase(lang)
+              .includes(search.trim().toLocaleLowerCase(lang)),
         );
         const rows = all ? found : found.slice(0, SHOWN);
         return (
@@ -152,7 +154,7 @@ function GroupSeries({ group }: { group: string }) {
                           <td>
                             <Link to={`/series/${s.series_id}`}>{s.place ?? nameOf(s.quantity)}</Link>
                           </td>
-                          <td>{nameOf(s.quantity)}</td>
+                          <td>{seriesLabel(s, nameOf(s.quantity))}</td>
                           <td className={page.num} title={s.measured_at ? formatTime(s.measured_at, lang) : undefined}>
                             {say(s.measured)}
                           </td>

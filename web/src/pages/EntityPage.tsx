@@ -9,7 +9,7 @@ import { useEntity, useEventsNear, useQuantities } from '../api/queries';
 import { Attribution } from '../components/Attribution';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
-import { ageSeconds, formatAge, formatInstant, formatNumber, formatPeriod, formatTime, formatUnit, plainCode } from '../format';
+import { ageSeconds, formatAge, formatInstant, formatNumber, formatPeriod, formatTime, formatUnit, plainCode, seriesLabel } from '../format';
 import { useNow } from '../hooks';
 import css from './page.module.css';
 
@@ -139,14 +139,15 @@ export function EntityPage() {
                           {list.map((series) => {
                             const unit = formatUnit(series.unit);
                             const latest = series.latest;
+                            const how =
+                              t(`statistic.${series.statistic}`, { defaultValue: plainCode(series.statistic) }) +
+                              (series.period_s ? `, ${formatPeriod(series.period_s)}` : '');
+                            const from = series.variable ? `${series.variable} (${series.source})` : series.source;
                             return (
                               <tr key={series.series_id}>
                                 <td>
-                                  <Link to={`/series/${series.series_id}`}>
-                                    {t(`statistic.${series.statistic}`, { defaultValue: plainCode(series.statistic) })}
-                                    {series.period_s ? `, ${formatPeriod(series.period_s)}` : ''}
-                                  </Link>
-                                  <span className={css.sub}>{series.variable ? `${series.variable} (${series.source})` : series.source}</span>
+                                  <Link to={`/series/${series.series_id}`}>{seriesLabel(series, how)}</Link>
+                                  <span className={css.sub}>{series.name?.trim() ? `${how} · ${from}` : from}</span>
                                 </td>
                                 <td className={css.num}>
                                   {latest?.value == null

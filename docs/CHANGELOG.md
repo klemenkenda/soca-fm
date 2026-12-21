@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: A series is shown by its own name (code only; not deployed)
+
+- Seen by the owner: the page of `eles:si:production_nuclear_nek` was titled "Electric generation, Slovenia", and the series of power generation on the forecasts page all carried one name. The registry knew what each is (`meta.name`, from `semantics.csv`); the API did not give it and the pages showed the quantity alone.
+- API: a series has `name` (in `/series`, `/series/{id}`, an entity's series and the series of a forecast group). It is our description, not the provider's record, and goes to whoever may see the series.
+- Web: one rule, `seriesLabel`: the own name where there is one, else the quantity. Used on the series page (the quantity moves beside the place), the forecasts table (its search finds names too), the catalogue's table, the map panel, the place page and the dashboard widgets. The names are in English only.
+
 ## 2026-12-21: Plan 12 part D, dependencies between infrastructures (code)
 
 - `infra dependencies` and `infra cascade`: what could be affected when a substation, line, road or bridge is out of service (D-091). Migration 0021. To deploy: DEPLOYMENT.md §3.14.
