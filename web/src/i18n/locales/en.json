@@ -205,12 +205,13 @@
       "warning": "Warning",
       "alarm": "Alarm"
     },
-    "basis": "source"
+    "basis": "source",
+    "forecast": "Forecast issued {{issued}}, to {{to}}; the band holds the value 8 times out of 10."
   },
   "forecast": {
     "title": "Forecast",
     "run": "{{model}}, issued {{issued}}, reaching to {{to}}.",
-    "band": "The line is the forecast; the band is where the value is expected to fall 8 times out of 10.",
+    "band": "Its curve is in the chart above.",
     "none": "No current forecast of the model {{model}} is stored for this series.",
     "origin": {
       "backtest": "How good it was on history",
@@ -994,7 +995,9 @@
     "highest": "Highest",
     "showAll": "Show all {{n}}",
     "run_one": "{{n}} series, {{horizon}} ahead, computed anew every {{every}}.",
-    "run_other": "{{n}} series, {{horizon}} ahead, computed anew every {{every}}."
+    "run_other": "{{n}} series, {{horizon}} ahead, computed anew every {{every}}.",
+    "curve": "Week back, week ahead",
+    "curveOf": "{{place}}, {{quantity}}: a week measured and the forecast"
   },
   "exposure": {
     "hazard": "Hazard",

@@ -14,7 +14,7 @@ from soca_fm.store import db as store_db
 from soca_fm.store.queries import system
 
 from .. import cache, models, status
-from ..deps import Caller, Database
+from ..deps import Database, Viewer
 
 log = logging.getLogger(__name__)
 router = APIRouter(tags=["health"])
@@ -61,10 +61,10 @@ def ready() -> Response:
 
 
 @router.get("/status", response_model=models.Status, summary="How every part of the system is")
-def system_status(request: Request, db: Database, access: Caller) -> Response:
+def system_status(request: Request, db: Database, access: Viewer) -> Response:
     """Every part of the system, every live feed and every source the caller may see, each `ok`,
     `warning`, `critical`, `off` (not expected to run) or `unknown`. `detail`, the scheduler's own
-    words, is filled for operators only. A database that does not answer is told here, not with 503."""
+    words, is filled for operators only. For everybody who is logged in. A database that does not answer is told here, not with 503."""
     return cache.respond(
         request,
         access,

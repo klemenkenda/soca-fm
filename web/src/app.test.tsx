@@ -245,9 +245,9 @@ test('the menu can be minimized to its icons and keeps the choice', async () => 
   await renderApp('/');
   await userEvent.click(await screen.findByRole('button', { name: 'Minimize the menu' }));
   // the names stay for screen readers and in the hover
-  expect(within(screen.getByRole('navigation')).getByRole('link', { name: 'Overview' })).toHaveAttribute(
+  expect(within(screen.getByRole('navigation')).getByRole('link', { name: 'Slovenia now' })).toHaveAttribute(
     'title',
-    'Overview',
+    'Slovenia now',
   );
   expect(localStorage.getItem('soca-nav')).toBe('mini');
   await userEvent.click(screen.getByRole('button', { name: 'Expand the menu' }));

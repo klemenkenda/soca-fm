@@ -3,7 +3,8 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { useSources } from '../api/queries';
+import { useMe, useSources } from '../api/queries';
+import { hasRole } from '../auth';
 import { Answer } from '../components/states';
 import css from './page.module.css';
 
@@ -12,6 +13,7 @@ const isWeb = (url: string | null | undefined): url is string => !!url && /^http
 export function Licences() {
   const { t, i18n } = useTranslation();
   const sources = useSources(i18n.language);
+  const insider = hasRole(useMe().data, 'viewer'); // the pages of the sources need a login
   return (
     <>
       <h1>{t('licences.title')}</h1>
@@ -31,7 +33,7 @@ export function Licences() {
                 {page.items.map((s) => (
                   <tr key={s.name}>
                     <td>
-                      <Link to={`/catalogue/sources/${s.name}`}>{s.title}</Link>
+                      {insider ? <Link to={`/catalogue/sources/${s.name}`}>{s.title}</Link> : s.title}
                       {s.publisher && <span className={css.sub}>{s.publisher}</span>}
                     </td>
                     <td>{s.attribution ?? s.publisher ?? s.title}</td>

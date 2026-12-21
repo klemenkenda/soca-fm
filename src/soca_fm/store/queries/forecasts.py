@@ -23,17 +23,26 @@ def _rows(conn: Conn, query: str, params: Row) -> list[Row]:
 
 
 def groups(conn: Conn, access: Access, members: dict[str, list[int]], shown: dict[str, str]) -> list[Row]:
-    """Per group the caller sees a series of: how many, and when the model shown for it last ran."""
+    """Per group the caller sees a series of: how many the newest run of the model shown for it holds,
+    and when that run was issued."""
     pairs = [(g, shown[g], i) for g, ids in members.items() for i in ids]
     query = f"""
-        SELECT g.name, count(*) AS n_series,
-               (SELECT max(r.issue_time) FROM forecast_run r JOIN model m USING (model_id)
-                 WHERE r.scenario_run_id IS NULL AND r.status = 'done' AND m.name = g.model
-                   AND r.inputs->'groups' ? g.name) AS newest
-        FROM unnest(%(names)s::text[], %(models)s::text[], %(ids)s::int[]) AS g(name, model, series_id)
+        WITH g AS (SELECT * FROM unnest(%(names)s::text[], %(models)s::text[], %(ids)s::int[]) AS x(name, model, series_id)),
+        newest AS (
+          SELECT n.name, r.run_id, r.issue_time
+          FROM (SELECT DISTINCT name, model FROM g) n
+          LEFT JOIN LATERAL (
+            SELECT r.run_id, r.issue_time FROM forecast_run r JOIN model m USING (model_id)
+            WHERE r.scenario_run_id IS NULL AND r.status = 'done' AND m.name = n.model AND r.inputs->'groups' ? n.name
+            ORDER BY r.issue_time DESC LIMIT 1) r ON true)
+        SELECT g.name, newest.issue_time AS newest,
+               count(*) FILTER (WHERE EXISTS (
+                 SELECT FROM forecast_value v WHERE v.run_id = newest.run_id AND v.series_id = g.series_id
+                   AND v.valid_ts >= newest.issue_time)) AS n_series
+        FROM g JOIN newest USING (name)
         JOIN series s ON s.series_id = g.series_id
         WHERE {access.clause("s.access_class", "s.source_id")}
-        GROUP BY g.name, g.model
+        GROUP BY g.name, newest.issue_time
     """
     values = {"names": [p[0] for p in pairs], "models": [p[1] for p in pairs], "ids": [p[2] for p in pairs]}
     return _rows(conn, query, values)
@@ -56,10 +65,8 @@ def skill(conn: Conn, access: Access, group: str, model: str) -> list[Row]:
     return _rows(conn, query, {"group": group, "model": model})
 
 
-def series(conn: Conn, access: Access, group: str, model: str, ids: list[int]) -> tuple[dt.datetime | None, list[Row]]:
-    """When the newest run was issued and, per series in it, the newest measurement, the median in 6 and
-    in 24 hours, and its highest value with the time of it."""
-    newest = _rows(
+def _newest(conn: Conn, group: str, model: str) -> Row | None:
+    found = _rows(
         conn,
         """
         SELECT r.run_id, r.issue_time FROM forecast_run r JOIN model m USING (model_id)
@@ -68,9 +75,15 @@ def series(conn: Conn, access: Access, group: str, model: str, ids: list[int]) -
         """,
         {"model": model, "group": group},
     )
-    if not newest:
+    return found[0] if found else None
+
+
+def series(conn: Conn, access: Access, group: str, model: str, ids: list[int]) -> tuple[dt.datetime | None, list[Row]]:
+    """When the newest run was issued and, per series in it, the newest measurement, the median in 6 and
+    in 24 hours, and its highest value with the time of it."""
+    run = _newest(conn, group, model)
+    if run is None:
         return None, []
-    run = newest[0]
     query = f"""
         SELECT s.series_id, s.source_id, e.name AS place, q.code AS quantity, s.unit, l.ts AS measured_at,
                l.value AS measured, f.in_6h, f.in_24h, f.highest, f.highest_at
@@ -94,4 +107,43 @@ def series(conn: Conn, access: Access, group: str, model: str, ids: list[int]) -
     return run["issue_time"], _rows(conn, query, {"run": run["run_id"], "at": run["issue_time"], "ids": ids})
 
 
-__all__ = ["groups", "series", "skill"]
+CURVE_STEP_S = 3 * 3600
+CURVE_BACK = dt.timedelta(days=7)
+CURVE_N = 2 * int(CURVE_BACK.total_seconds()) // CURVE_STEP_S
+
+
+def curves(conn: Conn, access: Access, group: str, model: str, ids: list[int]) -> tuple[dt.datetime | None, list[Row]]:
+    """Two weeks per series around the newest run, in means of three hours: ``past`` is measured, from a
+    week before the run up to now; ``p10``, ``p50`` and ``p90`` are its forecast, at most a week ahead.
+    Each list starts at the same moment, which is returned; None where there is nothing."""
+    run = _newest(conn, group, model)
+    if run is None:
+        return None, []
+    start = run["issue_time"].replace(minute=0, second=0, microsecond=0) - CURVE_BACK
+    query = f"""
+        WITH mine AS MATERIALIZED (
+          SELECT s.series_id FROM series s
+          WHERE s.series_id = ANY(%(ids)s) AND {access.clause("s.access_class", "s.source_id")}
+        ), v AS (
+          SELECT o.series_id, 0 AS q, o.ts, o.mean AS value FROM obs_1h o
+          WHERE o.series_id = ANY(ARRAY(SELECT series_id FROM mine)) AND o.ts >= %(start)s AND o.ts < %(end)s
+          UNION ALL
+          SELECT f.series_id, f.q, f.valid_ts, f.value FROM forecast_value f JOIN mine USING (series_id)
+          WHERE f.run_id = %(run)s AND f.q IN (100, 500, 900) AND f.valid_ts >= %(at)s AND f.valid_ts < %(end)s
+        )
+        SELECT series_id, q, floor(extract(epoch FROM ts - %(start)s) / %(step)s)::int AS k, avg(value) AS value
+        FROM v WHERE value IS NOT NULL GROUP BY 1, 2, 3
+    """
+    args = {"ids": ids, "start": start, "end": start + 2 * CURVE_BACK, "run": run["run_id"], "at": run["issue_time"],
+            "step": CURVE_STEP_S}  # fmt: skip
+    names = {0: "past", 100: "p10", 500: "p50", 900: "p90"}
+    out: dict[int, Row] = {}
+    for r in _rows(conn, query, args):
+        row = out.setdefault(
+            r["series_id"], {"series_id": r["series_id"], **{n: [None] * CURVE_N for n in names.values()}}
+        )
+        row[names[r["q"]]][r["k"]] = float(f"{r['value']:.4g}")
+    return start, [row for _, row in sorted(out.items()) if any(v is not None for v in row["p50"])]
+
+
+__all__ = ["CURVE_STEP_S", "curves", "groups", "series", "skill"]

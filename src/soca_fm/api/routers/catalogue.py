@@ -16,7 +16,7 @@ from soca_fm.store import read
 from soca_fm.store.queries import registry
 
 from .. import cache, models
-from ..deps import Caller, Database, credits, utc
+from ..deps import Caller, Database, Viewer, credits, utc
 from ..errors import Problem
 from ..models.common import ERRORS
 
@@ -41,13 +41,13 @@ SourceName = Annotated[str | None, Query(max_length=80, description="A source na
 def catalogue(
     request: Request,
     db: Database,
-    access: Caller,
+    access: Viewer,
     q: Q = None,
     source: SourceName = None,
     quantity: QuantityCode = None,
 ) -> Response:
     """The series the caller sees counted along the catalogue's paths, and with `source` that
-    source's variables with the time they cover."""
+    source's variables with the time they cover. For everybody who is logged in."""
 
     def build() -> tuple[Any, list[int]]:
         body: dict[str, Any] = {"groups": registry.catalogue(db.conn, access, q=q)}
