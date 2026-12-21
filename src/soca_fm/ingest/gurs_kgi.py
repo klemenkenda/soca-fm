@@ -5,6 +5,10 @@ product   JGP composite product            size    what
 roads     "Ceste za območje Slovenije"    100 MB    every public road and path as lines (164 thousand:
                                                     motorways to forest roads, with class and section),
                                                     and the structures on them: bridges, viaducts, tunnels
+power     "Električna energija …"          254 MB    lines, stations, poles of the electricity networks
+gas       "Zemeljski plin …"               69 MB    pipelines and stations, transmission and distribution
+sewage    "Kanalizacija …"                110 MB    sewers and wastewater treatment plants
+airports  "Letališča …"                   0.5 MB    airport areas, runways, navigation objects
 
 GURS prepares the files about weekly and offers them through its download application JGP
 (https://ipi.eprostor.gov.si/jgp/). How the files are asked for is in ``jgp.py``. The WFS of the same cadastre refuses whole-country requests and points to JGP.
@@ -12,7 +16,7 @@ GURS prepares the files about weekly and offers them through its download applic
 A file is kept under the date in its name: ``raw/gurs_kgi/files/roads_<yyyymmdd>.zip``. A file
 of that date on disk is not fetched again, so nothing on disk is overwritten. The zip holds a
 GeoPackage of the lines in D96/TM (EPSG:3794), CSV tables, and the code lists (``sifranti/``).
-The importer (``soca_fm.infra.roads``) reads the newest.
+The importers (``soca_fm.infra.roads``, for the other layers ``soca_fm.infra.utilities``) read the newest.
 """
 
 from __future__ import annotations
@@ -25,7 +29,7 @@ from .contract import Alias, Connector, Options, Product
 
 NAME = "gurs_kgi"
 DOMAIN = "static"
-DESCRIPTION = "GURS cadastre of public infrastructure: the public roads and the structures on them"
+DESCRIPTION = "GURS cadastre of public infrastructure: roads, power, gas, sewage, airports"
 AUTH = None
 PROVENANCE = dict(
     publisher="Geodetska uprava Republike Slovenije (GURS)",
@@ -45,7 +49,8 @@ PROVENANCE = dict(
 )
 
 API = jgp.api(301)  # group "Graphical and attribute data on public infrastructure"
-PRODUCTS = {"roads": 221}  # JGP's display id of the composite product "Ceste za območje Slovenije"
+# JGP's display id of the composite product "<theme> za območje Slovenije"
+PRODUCTS = {"roads": 221, "power": 232, "gas": 231, "sewage": 227, "airports": 235}
 FILTER = jgp.FILTER
 file_name = jgp.file_name
 log = logging.getLogger(__name__)

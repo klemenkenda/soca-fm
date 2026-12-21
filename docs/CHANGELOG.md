@@ -4,7 +4,17 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
-## 2026-12-21: Plan 12, population grid (code only; nothing is deployed)
+## 2026-12-21: Plan 12, power, gas, wastewater and airports (code only; nothing is deployed)
+
+- `infra/utilities.py`, `python -m soca_fm.infra utilities`; connector `gurs_kgi` also fetches `power`, `gas`, `sewage`, `airports` (D-077). To deploy: DEPLOYMENT.md §3.14.
+- `events link` commits after each piece of 50,000 events; before, all pieces were one transaction and held their rows for ten minutes.
+
+## 2026-12-21 04:13-04:23: Plan 12, event links and population deployed on sentinel
+
+- Pulled 09ef711 (PR #108, #112); loader restarted; `events link`: 697,417 events got their municipality, 294,314 a road (293,889 of 319,259 police accidents, all 425 road events).
+- `alembic upgrade head` (0017), `ingest census_grid`, `infra population`: 20,980 cells, 2,108,912 people.
+
+## 2026-12-21: Plan 12, population grid (code)
 
 - Connector `census_grid`, migration 0017 (`pop_grid`), `python -m soca_fm.infra population` (D-075). To deploy: DEPLOYMENT.md §3.14, "Population".
 
@@ -14,7 +24,7 @@ Times are local (CET) unless marked UTC.
 - `GET /alerts?lang=sl`: the title from place, quantity and label in Slovenian (as `notify.title`), no English free text.
 - To deploy: pull, `python -m soca_fm.registry sync` (or wait for the job `registry`, every 30 minutes), restart the API (`soca_fm.jobs restart api`).
 
-## 2026-12-21: Plan 12, events linked to municipalities and roads (code only; nothing is deployed)
+## 2026-12-21: Plan 12, events linked to municipalities and roads (code)
 
 - `events/links.py`: an event with a point in Slovenia and no entity belongs to its municipality; a police accident or a NAP road event also names the nearest public road within 50 m (D-073). Applied to new events in the writer, to old ones with `python -m soca_fm.events link`.
 

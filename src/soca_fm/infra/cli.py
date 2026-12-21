@@ -10,6 +10,7 @@
     python -m soca_fm.infra floods [--layers L,..] [--again]     DRSV flood hazard map -> hazard_zone
     python -m soca_fm.infra exposed MUNICIPALITY [--scenario Q100]  critical entities in the flood zones
     python -m soca_fm.infra population [--again]                 Census 2021 grid of 1 km -> pop_grid
+    python -m soca_fm.infra utilities [--layers L,..] [--again] power, gas, wastewater, airports of the GURS cadastre
     python -m soca_fm.infra check                                the numbers of plan 12's checks
 
 The raw files come from their connectors first (``python -m soca_fm.ingest gurs_rpe``,
@@ -26,7 +27,7 @@ from soca_fm.config import get_settings
 from soca_fm.registry import entities
 from soca_fm.store import db
 
-from . import hazards, health, maptiles, population, rivers, roads, units
+from . import hazards, health, maptiles, population, rivers, roads, units, utilities
 
 log = logging.getLogger("soca_fm.infra")
 
@@ -58,6 +59,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--scenario", default="Q100", choices=["Q10", "Q100", "Q500"])
     p = sub.add_parser("population", help="residents per cell of 1 km, Census 2021")
     p.add_argument("--again", action="store_true", help="import the file even if the table holds it already")
+    p = sub.add_parser("utilities", help="power, gas, wastewater and airports of the GURS cadastre")
+    p.add_argument("--layers", help=f"comma-separated, of {', '.join(utilities.LAYERS)} (default all on disk)")
+    p.add_argument("--again", action="store_true", help="import the files even if the database holds them already")
     sub.add_parser("check", help="the numbers of the acceptance checks")
     a = ap.parse_args(argv)
     if not logging.getLogger().handlers:
@@ -112,6 +116,15 @@ def main(argv: list[str] | None = None) -> int:
             done = population.run(conn, get_settings().data_dir, a.again)
             log.info("[population] %s", done)
             print(json.dumps(done))
+        elif a.cmd == "utilities":
+            entities.sync_types(conn)
+            layers = [x.strip() for x in a.layers.split(",")] if a.layers else None
+            unknown = [x for x in layers or [] if x not in utilities.LAYERS]
+            if unknown:
+                raise SystemExit(f"unknown layer {unknown[0]!r} (known: {', '.join(utilities.LAYERS)})")
+            for done in utilities.run(conn, get_settings().data_dir, layers, a.again):
+                log.info("[utilities] %s", done)
+                print(json.dumps(done))
         elif a.cmd == "exposed":
             mid = hazards.municipality_id(conn, a.municipality)
             if mid is None:
@@ -128,6 +141,7 @@ def main(argv: list[str] | None = None) -> int:
                         "health": health.check(conn),
                         "floods": hazards.check(conn),
                         "population": population.check(conn),
+                        "utilities": utilities.check(conn),
                         "tiles": maptiles.check(conn),
                     },
                     ensure_ascii=False,

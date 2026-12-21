@@ -171,18 +171,20 @@ def jgp(monkeypatch, name="KGI_SLO_GJI_CESTE_20261219.zip", body=b"zip", size=3,
 
 def test_the_prepared_file_is_kept_under_its_date_and_not_fetched_twice(data, monkeypatch):
     asked = jgp(monkeypatch)
-    assert gurs_kgi.run("infrastructure", Options()) == ["roads_20261219.zip"]
+    assert gurs_kgi.run("infrastructure", Options(only=["roads"])) == ["roads_20261219.zip"]
     assert (data / "raw" / "gurs_kgi" / "files" / "roads_20261219.zip").read_bytes() == b"zip"
     assert asked[0] == (gurs_kgi.API + "221/result", {"filterParam": "DRZAVA", "filterValue": "1"})
     assert len(asked) == 3
-    assert gurs_kgi.run("infrastructure", Options()) == [] and len(asked) == 4  # only asked what is prepared
+    assert (
+        gurs_kgi.run("infrastructure", Options(only=["roads"])) == [] and len(asked) == 4
+    )  # only asked what is prepared
     assert roads.newest(data).name == "roads_20261219.zip"
 
 
 def test_a_file_cut_short_or_not_prepared_is_not_kept(data, monkeypatch):
     jgp(monkeypatch, body=b"zi")
     with pytest.raises(RuntimeError, match="2 bytes read, 3 announced"):
-        gurs_kgi.run("infrastructure", Options())
+        gurs_kgi.run("infrastructure", Options(only=["roads"]))
     jgp(monkeypatch, status="PREPARING")
     with pytest.raises(RuntimeError, match="no prepared file"):
         gurs_kgi.run("infrastructure", Options())
@@ -191,7 +193,7 @@ def test_a_file_cut_short_or_not_prepared_is_not_kept(data, monkeypatch):
 
 def test_a_dry_run_and_an_unknown_layer(data, monkeypatch):
     jgp(monkeypatch)
-    assert gurs_kgi.run("infrastructure", Options(dry_run=True)) == ["roads"]
+    assert gurs_kgi.run("infrastructure", Options(dry_run=True)) == list(gurs_kgi.PRODUCTS)
     with pytest.raises(SystemExit, match="unknown layer"):
         gurs_kgi.run("infrastructure", Options(only=("railways",)))
 

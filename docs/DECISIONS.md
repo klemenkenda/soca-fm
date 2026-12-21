@@ -1173,3 +1173,18 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 - **People in an area** (`population.residents`): a cell partly inside counts by the part of its area. Good for municipalities; for an area narrower than a cell, such as a flood zone, a rough estimate that must be called one.
 
 **Consequences.** 20,980 cells, 13,379 with residents, 2,108,912 people: 65 fewer than SURS's 2,108,977 for the same day. Ljubljana comes out at 294,110 (SURS: 294,464). The figures are of 1 January 2021 and place people at their registered residence, not where they are by day.
+
+## D-077: Power, gas, wastewater plants and airports from the GURS cadastre of public infrastructure (2026-12-21)
+
+**Context.** Plan 12, B7 names OpenStreetMap as the first source for the power network. The cadastre that gave the roads (D-059) also holds the electricity, gas and sewage networks and the airports, CC BY 4.0, reported by their operators.
+
+**Decision.**
+
+- **Source: the cadastre**, connector `gurs_kgi`, importer `infra/utilities.py`. Entities are made only of what a crisis view needs: substations of 110 kV and more, lines of 110, 220 and 400 kV, hydropower plants, the gas transmission network (the operator is whoever runs the border stations), municipal wastewater plants, airports. The distribution networks are not imported.
+- **One installation, one entity.** The cadastre has a row for a fence, a building and a yard; objects of one type close together are one entity, with the code of each (`gurs_gji_obj`). Sections of one line are one line by name and voltage, unnamed ones where they touch.
+- **No duplicates of other sources.** Dams of the plant connector and the border points of ENTSOG are found by place and keep their name.
+- **ELES's flow series** lead to their line by voltage and the two places (`entity_xref`, scheme `eles_line`). Both circuits of a double line lead to one geometry.
+- **`connects`** from line to substation is derived from geometry (within 200 m), marked `confidence = derived` and "transmission only, from open data". It is no operator's model of the network and says nothing about switching.
+- Rows that are plainly miscoded are left out: underground 220 and 400 kV cables (there are none), cathodic protection, gas pipes under a voltage code, abandoned objects.
+
+**Consequences.** 76 substations, 206 lines, 18 hydropower plants, 186 gas stations, 470 transmission pipelines, 324 wastewater plants, 6 airports. An installation without a usable name is called after its settlement and marked `unnamed`; lines without a name are "Vod 110 kV". A line's name may stand on part of its route only, the rest being an unnamed line. 19 of 27 flow series find their line; the others name routes the cadastre splits at stations between. Outages carry EIC codes, for which no open list was found yet. Left out: thermal plants and ports (no usable names), and the water supply, whose file GURS flags with a warning.
