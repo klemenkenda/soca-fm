@@ -246,12 +246,19 @@ test('the board: the map, the risks and the way to the licences, and nothing els
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto('/board');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  const marks = page.getByRole('list').locator('li > span > span'); // the names: an item itself has no size
+  const marks = page.getByRole('list').locator('li > a > span > span'); // the names: an item itself has no size
   await expect(marks.filter({ hasText: 'Bača pri Modreju' })).toBeVisible();
   await expect(marks.filter({ hasText: /people/ }).first()).toBeVisible();
+  await expect(page.locator('path[data-kind=motorway]')).toBeAttached();
+  await expect(page.locator('li[data-rank=event][data-new]')).toHaveCount(3); // began just now
+  await expect(page.locator('li[data-rank=risk][data-new]')).toHaveCount(0);
+  const clock = page.locator('main time');
+  const before = await clock.innerText();
+  await expect(clock).not.toHaveText(before); // it goes by itself
+  await expect(page.getByText(/Data last refreshed/)).toBeVisible();
   await expect(page.getByRole('navigation')).toHaveCount(0);
   await expect(page.getByRole('button')).toHaveCount(0);
-  await expect(page.getByRole('link')).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: 'SOČA-DT' })).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
   // it fits the screen without scrolling
   expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
@@ -260,8 +267,37 @@ test('the board: the map, the risks and the way to the licences, and nothing els
   table['GET /api/v1/ready'] = { status: 503, body: { title: 'down', status: 503 } };
   await page.reload();
   await expect(page.getByRole('alert')).toBeVisible({ timeout: 15_000 });
-  await page.getByRole('link').click();
+  await page.getByRole('link', { name: 'Data and licences' }).click();
   await expect(page.getByRole('heading', { name: 'Data and licences' })).toBeVisible();
+  expect(api.unexpected).toEqual([]);
+});
+
+test('from the board to the data: a warning, an event, a risk; radiation comes before all', async ({ page }) => {
+  const table = board(answers(OPERATOR));
+  const dose = {
+    ...ALERT, alert_id: 9, level: 'alarm', quantity: 'dose_rate', unit: 'nSv/h', last_value: 640, threshold: 500,
+    place: 'Krško', title: 'Krško: Dose rate above the alarm level', lon: 15.5, lat: 45.95,
+  };
+  const alerts = table['GET /api/v1/alerts']!.body as { items: object[] };
+  table['GET /api/v1/alerts'] = { body: { ...alerts, items: [...alerts.items, dose] } };
+  const api = await serveApi(page, table);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/board');
+  const line = page.getByRole('alert');
+  await expect(line).toContainText('RADIATION ALARM');
+  await expect(line).toContainText('Krško 640 nSv/h');
+  await expect(page.locator('li[data-urgent]')).toHaveCount(1);
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/radiation.png' });
+  await line.click();
+  await expect(page.getByRole('heading', { name: 'Krško: Dose rate above the alarm level' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'What is going on' }).getByRole('listitem').first()).toContainText('Krško'); // first in the list
+  await expect(page.getByRole('img').first()).toBeVisible(); // the curve
+  await page.getByRole('link', { name: 'Situation board' }).first().click();
+  await page.locator('li[data-rank=event] a > span:first-child').first().click();
+  await expect(page.getByRole('heading', { level: 2, name: /Within 15 km/ })).toBeVisible();
+  await page.goto('/board');
+  await page.locator('li[data-rank=risk] a > span:first-child').first().click();
+  await expect(page.getByText('A standing risk, not something happening now.')).toBeVisible();
   expect(api.unexpected).toEqual([]);
 });
 

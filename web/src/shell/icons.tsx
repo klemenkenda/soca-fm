@@ -104,6 +104,12 @@ const paths: Record<string, ReactNode> = {
       <path d="M10 8 6 12l4 4M6 12h10" />
     </>
   ),
+  live: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="M15.5 15.5 20.5 20.500M10.5 7.500v3.500M10.5 13.500v.1" />
+    </>
+  ),
   board: (
     <>
       <rect x="3" y="4" width="18" height="12.5" rx="1.5" />

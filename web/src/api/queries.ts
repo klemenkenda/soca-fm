@@ -292,6 +292,15 @@ export function useMapBase() {
   });
 }
 
+export function useMapRoads() {
+  return useQuery({
+    queryKey: ['map-roads'],
+    queryFn: () => unwrap(api.GET('/api/v1/map/roads')),
+    staleTime: Infinity,
+    gcTime: Infinity,
+  });
+}
+
 /** The newest value of a quantity at every place that measures it. */
 export function useLatest(quantity: string | undefined) {
   return useQuery({
@@ -392,8 +401,8 @@ export function useAlerts(classes: AlertClass[], lang: string, enabled = true) {
         }),
       ),
     enabled,
-    refetchInterval: 120_000,
-    staleTime: 60_000,
+    refetchInterval: 60_000,
+    staleTime: 30_000,
   });
 }
 

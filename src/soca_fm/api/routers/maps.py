@@ -45,6 +45,17 @@ def map_base(request: Request, db: Database, access: Caller) -> Response:
     return cache.respond(request, access, ttl=TTL_BASE, build=build)
 
 
+@router.get("/map/roads", response_model=models.MapRoads, summary="Motorways and main roads, for a map of the country")
+def map_roads(request: Request, db: Database, access: Caller) -> Response:
+    """The public motorways, expressways and main roads as lines, simplified to about 200 m. For a
+    closer look there are the vector tiles (`/tiles/roads`)."""
+
+    def build() -> tuple[Any, list[int]]:
+        return {"roads": _shapes(registry.map_roads(db.conn))}, []
+
+    return cache.respond(request, access, ttl=TTL_BASE, build=build)
+
+
 @router.get("/map/sites", response_model=models.MapSites, summary="Every place with series, for the map")
 def map_sites(request: Request, db: Database, access: Caller) -> Response:
     """The places the caller may see series of, with their position and their series counted by

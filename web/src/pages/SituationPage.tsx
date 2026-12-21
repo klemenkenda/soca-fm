@@ -1,0 +1,598 @@
+// The dashboard behind the situation board (D-090): the same warnings, events and risks as a list and on a map one can
+// zoom, and for the chosen one everything there is to dig into: its curve against the thresholds, what the source says,
+// what else happens nearby, the measuring places around it and how many people live in the danger area. The choice is
+// in the address, which is how the board opens it: ?alert=7, ?event=1,2 or ?risk=flood&municipality=5.
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useSearchParams } from 'react-router';
+
+import {
+  useEntity,
+  useExposure,
+  useMapSites,
+  useMe,
+  useQuantities,
+  useSeries,
+  type Alert,
+  type MapSite,
+} from '../api/queries';
+import { AlertIcon } from '../components/alerts/AlertIcon';
+import { detailOf, glyphOf, shapeOf } from '../components/alerts/kinds';
+import { Attribution } from '../components/Attribution';
+import { Glyph } from '../components/board/Glyph';
+import { kmBetween, RISKS, useLive, type LiveAlert, type LiveEvent } from '../components/board/live';
+import type { Kind, Risk } from '../components/board/marks';
+import css from '../components/board/situation.module.css';
+import { coverOf, MAPPED_IN_PART, roundPeople, START } from '../components/exposure/choice';
+import { SeriesChart } from '../components/SeriesChart';
+import { Answer, Failed, Loading } from '../components/states';
+import { formatInstant, formatNumber, formatUnit, plainCode } from '../format';
+import { useTheme } from '../hooks';
+import page from './page.module.css';
+
+const LeafletMap = lazy(() => import('../components/map/Leaflet').then((m) => ({ default: m.LeafletMap })));
+
+const SHOWN = ['all', 'alerts', 'events', 'risks'] as const;
+type Shown = (typeof SHOWN)[number];
+const NEAR_KM = 15;
+const COLOUR: Record<Kind, string> = {
+  fire: 'var(--rose)',
+  nature: 'var(--violet)',
+  crash: 'var(--amber)',
+  hazmat: 'var(--rose)',
+  nuclear: 'var(--rose)',
+  rescue: 'var(--accent)',
+  closure: 'var(--muted)',
+  quake: 'var(--violet)',
+};
+type At = { lon: number; lat: number };
+type Live = ReturnType<typeof useLive>;
+
+export function SituationPage() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const live = useLive(lang);
+  const me = useMe();
+  const [theme] = useTheme();
+  const [params, setParams] = useSearchParams();
+  const [shown, setShown] = useState<Shown>('all');
+
+  const alertId = Number(params.get('alert')) || null;
+  const eventIds = useMemo(
+    () => (params.get('event') ?? '').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0),
+    [params],
+  );
+  const risk = RISKS.find((r) => r === params.get('risk')) ?? null;
+  const municipality = Number(params.get('municipality')) || null;
+  const choose = (next: Record<string, string>) => setParams(next, { replace: true });
+
+  const alert = live.alerts.find((a) => a.alert.alert_id === alertId)?.alert;
+  const events = live.events.filter((e) => eventIds.includes(e.event.event_id));
+  const chosen = alertId !== null || eventIds.length > 0 || (risk !== null && municipality !== null);
+
+  const dots = useMemo(
+    () =>
+      live.events.map((e) => ({
+        id: e.event.event_id,
+        lon: e.lon,
+        lat: e.lat,
+        colour: COLOUR[e.kind],
+        tip: [t(`board.kind.${e.kind}`), formatInstant(e.event.t_start, lang)],
+      })),
+    [live.events, t, lang],
+  );
+  const marks = useMemo(
+    () =>
+      live.alerts.flatMap(({ alert: a }) =>
+        a.lon != null && a.lat != null
+          ? [
+              {
+                id: a.alert_id,
+                place: -a.alert_id, // told apart from the events, which are picked by their own number
+                lon: a.lon,
+                lat: a.lat,
+                level: a.level,
+                shape: shapeOf(a),
+                glyph: glyphOf(a),
+                tip: [a.title, t(`chart.level.${a.level}`)],
+              },
+            ]
+          : [],
+      ),
+    [live.alerts, t],
+  );
+
+  return (
+    <>
+      <div className={css.top}>
+        <div>
+          <h1>{t('live.title')}</h1>
+          <p className={css.lead}>{t('live.lead')}</p>
+        </div>
+        <Link to="/board">{t('nav.board')}</Link>
+      </div>
+      {me.data?.anonymous && <p className={css.note}>{t('live.loggedOut')}</p>}
+      {live.failed && <p className={css.note}>{t('board.incomplete')}</p>}
+      <div className={css.grid}>
+        <section className={css.panel} aria-label={t('live.list')}>
+          <div className={css.segment} role="group" aria-label={t('live.show')}>
+            {SHOWN.map((s) => (
+              <button key={s} type="button" aria-pressed={s === shown} onClick={() => setShown(s)}>
+                {t(`live.shown.${s}`)}
+              </button>
+            ))}
+          </div>
+          {live.loading ? (
+            <Loading />
+          ) : (
+            <div className={css.lists}>
+              {(shown === 'all' || shown === 'alerts') && (
+                <List title={t('live.shown.alerts')} empty={t('alerts.none')} n={live.alerts.length}>
+                  {live.alerts.map((a) => (
+                    <Row
+                      key={a.alert.alert_id}
+                      icon={<AlertIcon shape={shapeOf(a.alert)} glyph={glyphOf(a.alert)} level={a.alert.level} />}
+                      title={a.alert.place ?? a.alert.title}
+                      more={`${t(`alertKind.${glyphOf(a.alert)}`)}, ${detailOf(a.alert, t, lang, live.now)}`}
+                      fresh={a.fresh}
+                      urgent={a.urgent}
+                      chosen={a.alert.alert_id === alertId}
+                      onClick={() => choose({ alert: String(a.alert.alert_id) })}
+                    />
+                  ))}
+                </List>
+              )}
+              {(shown === 'all' || shown === 'events') && (
+                <List title={t('live.shown.events')} empty={t('live.noEvents')} n={live.events.length}>
+                  {live.events.map((e) => (
+                    <Row
+                      key={e.event.event_id}
+                      icon={<Glyph of={e.kind} />}
+                      title={t(`board.kind.${e.kind}`)}
+                      more={[
+                        placeOf(e, live),
+                        formatInstant(e.event.t_start, lang),
+                        e.over && t('live.over'),
+                      ]
+                        .filter(Boolean)
+                        .join(', ')}
+                      fresh={e.fresh}
+                      chosen={eventIds.includes(e.event.event_id)}
+                      onClick={() => choose({ event: String(e.event.event_id) })}
+                    />
+                  ))}
+                </List>
+              )}
+              {(shown === 'all' || shown === 'risks') && (
+                <List title={t('live.shown.risks')} empty={t('state.noData')} n={live.risks.length}>
+                  {live.risks.map((r) => (
+                    <Row
+                      key={`${r.risk}-${r.row.municipality_id}`}
+                      icon={<Glyph of={r.risk} />}
+                      title={r.row.municipality ?? ''}
+                      more={t(`board.risk.${r.risk}`, { n: formatNumber(roundPeople(r.row.people!), lang) })}
+                      chosen={r.risk === risk && r.row.municipality_id === municipality}
+                      onClick={() => choose({ risk: r.risk, municipality: String(r.row.municipality_id) })}
+                    />
+                  ))}
+                </List>
+              )}
+            </div>
+          )}
+        </section>
+
+        <div className={css.main}>
+          <div className={css.map}>
+            <Suspense fallback={<Loading />}>
+              <LeafletMap
+                base={live.base}
+                dots={dots}
+                alerts={marks}
+                cells={[]}
+                cellDeg={0.05}
+                selected={events[0]?.event.event_id ?? null}
+                basemap="muted"
+                dark={theme === 'dark'}
+                onPick={(id) => choose(id < 0 ? { alert: String(-id) } : { event: String(id) })}
+                label={t('live.map')}
+              />
+            </Suspense>
+          </div>
+          {!chosen && <p className={css.hint}>{t('live.choose')}</p>}
+          {alertId !== null && !live.loading && (alert ? <AlertDetail key={alertId} alert={alert} live={live} /> : <Gone />)}
+          {eventIds.length > 0 &&
+            !live.loading &&
+            (events.length ? <EventDetail key={eventIds.join()} events={events} live={live} /> : <Gone />)}
+          {risk && municipality && <RiskDetail key={`${risk}${municipality}`} first={risk} id={municipality} live={live} />}
+          <Attribution credits={[...new Map(live.credits.map((c) => [c.source, c])).values()]} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+function placeOf(e: LiveEvent, live: Live): string {
+  const told = e.event.attrs.municipality;
+  return typeof told === 'string' ? told : (live.municipalityAt(e.lon, e.lat)?.name ?? '');
+}
+
+function List({ title, empty, n, children }: { title: string; empty: string; n: number; children: ReactNode }) {
+  const { i18n } = useTranslation();
+  return (
+    <>
+      <h2 className={css.listTitle}>
+        {title} <span>{formatNumber(n, i18n.language)}</span>
+      </h2>
+      {n === 0 ? <p className={css.quiet}>{empty}</p> : <ul className={css.list}>{children}</ul>}
+    </>
+  );
+}
+
+function Row(p: {
+  icon: ReactNode;
+  title: string;
+  more: string;
+  fresh?: boolean;
+  urgent?: boolean;
+  chosen: boolean;
+  onClick: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <li>
+      <button type="button" className={css.row} aria-pressed={p.chosen} data-urgent={p.urgent || undefined} onClick={p.onClick}>
+        <span className={css.icon}>{p.icon}</span>
+        <span className={css.text}>
+          <b>{p.title}</b>
+          <small>{p.more}</small>
+        </span>
+        {p.fresh && <span className={css.new}>{t('live.new')}</span>}
+      </button>
+    </li>
+  );
+}
+
+function Gone() {
+  const { t } = useTranslation();
+  return (
+    <p className={css.card}>
+      {t('live.gone')} <Link to="/alerts?state=closed">{t('live.past')}</Link>
+    </p>
+  );
+}
+
+function AlertDetail({ alert: a, live }: { alert: Alert; live: Live }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const quantities = useQuantities(lang);
+  const series = useSeries(a.series_id ?? 0, a.series_id != null);
+  const at = a.lon != null && a.lat != null ? { lon: a.lon, lat: a.lat } : null;
+  const unit = formatUnit(a.unit);
+  const measured = (v: number) => `${formatNumber(v, lang, 3)}${unit ? ` ${unit}` : ''}`;
+  const name = a.quantity ? (quantities.data?.get(a.quantity)?.name ?? plainCode(a.quantity)) : '';
+  return (
+    <>
+      <section className={css.card} data-level={a.level}>
+        <header className={css.head}>
+          <AlertIcon shape={shapeOf(a)} glyph={glyphOf(a)} level={a.level} size={40} />
+          <div>
+            <h2>{a.title}</h2>
+            <p>
+              {t(`chart.level.${a.level}`)}, {detailOf(a, t, lang, live.now)}
+            </p>
+          </div>
+        </header>
+        {a.text && <p>{a.text}</p>}
+        <dl className={page.facts}>
+          <dt>{t('alertsPage.opened')}</dt>
+          <dd>{formatInstant(a.opened_at, lang)}</dd>
+          {a.peak_value != null && (
+            <>
+              <dt>{t('alertsPage.peak')}</dt>
+              <dd>
+                {measured(a.peak_value)}
+                {a.peak_ts && `, ${formatInstant(a.peak_ts, lang)}`}
+              </dd>
+            </>
+          )}
+          {a.basis && (
+            <>
+              <dt>{t('alertsPage.basis')}</dt>
+              <dd>{a.basis}</dd>
+            </>
+          )}
+        </dl>
+        {a.series_id != null && (
+          <Answer query={series}>{(data) => <SeriesChart series={data} label={name || a.title} />}</Answer>
+        )}
+        <p className={css.links}>
+          {a.series_id != null && <Link to={`/series/${a.series_id}`}>{t('alertsPage.series')}</Link>}
+          {a.entity_id != null && <Link to={`/entities/${a.entity_id}`}>{t('live.station')}</Link>}
+          <Link to="/alerts">{t('live.allAlerts')}</Link>
+        </p>
+      </section>
+      {at && <Around at={at} live={live} skipAlert={a.alert_id} skipSite={a.entity_id ?? undefined} />}
+    </>
+  );
+}
+
+function EventDetail({ events, live }: { events: LiveEvent[]; live: Live }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const text = (e: LiveEvent, key: string) => {
+    const v = e.event.attrs[key];
+    return typeof v === 'string' ? v : '';
+  };
+  const first = events[0]!;
+  return (
+    <>
+      {events.map((e) => {
+        const said = text(e, lang === 'sl' ? 'text_sl' : 'text_en') || text(e, 'text_sl');
+        const kind = text(e, 'subtype_name');
+        const facts: [string, string][] = [
+          [t('live.began'), formatInstant(e.event.t_start, lang)],
+          [t('live.state'), t(e.over ? 'live.over' : 'live.ongoing')],
+          [t('exposure.municipality'), placeOf(e, live)],
+          [t('live.road'), text(e, 'road')],
+          [t('live.kind'), kind],
+          [t('live.magnitude'), e.event.magnitude != null ? formatNumber(e.event.magnitude, lang, 1) : ''],
+        ];
+        return (
+          <section key={e.event.event_id} className={css.card}>
+            <header className={css.head}>
+              <span className={css.icon}>
+                <Glyph of={e.kind} />
+              </span>
+              <div>
+                <h2>{t(`board.kind.${e.kind}`)}</h2>
+                <p>{e.event.lon == null ? t('live.placeUnknown') : placeOf(e, live)}</p>
+              </div>
+            </header>
+            {said && <p>{said}</p>}
+            <dl className={page.facts}>
+              {facts
+                .filter(([, v]) => v)
+                .map(([k, v]) => (
+                  <div key={k} className={css.fact}>
+                    <dt>{k}</dt>
+                    <dd>{v}</dd>
+                  </div>
+                ))}
+            </dl>
+          </section>
+        );
+      })}
+      <Around at={first} live={live} skipEvents={events.map((e) => e.event.event_id)} />
+    </>
+  );
+}
+
+function RiskDetail({ first, id, live }: { first: Risk; id: number; live: Live }) {
+  const { t } = useTranslation();
+  const name = live.municipalities.get(id)?.name;
+  const centre = live.centres.get(id);
+  return (
+    <>
+      <section className={css.card}>
+        <header className={css.head}>
+          <span className={css.icon}>
+            <Glyph of={first} />
+          </span>
+          <div>
+            <h2>{name ?? t('exposure.municipality')}</h2>
+            <p>{t('live.riskNote')}</p>
+          </div>
+        </header>
+        <Exposed id={id} first={first} />
+      </section>
+      {centre && <Around at={{ lon: centre[0], lat: centre[1] }} live={live} exposed={false} />}
+    </>
+  );
+}
+
+/** People and buildings of a municipality in each danger area, with the way to the exposure dashboard. */
+function Exposed({ id, first }: { id: number; first?: Risk }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const me = useMe();
+  const inside = {
+    flood: useExposure('flood', START.flood, 'municipality'),
+    landslide: useExposure('landslide', START.landslide, 'municipality'),
+    wildfire: useExposure('wildfire', START.wildfire, 'municipality'),
+  };
+  // how much of the municipality the hazard's map covers: outside it nothing is known, which is not nobody
+  const reach = {
+    flood: useExposure('flood', 'valid', 'municipality'),
+    landslide: useExposure('landslide', 'valid', 'municipality'),
+    wildfire: null,
+  };
+  const order = first ? [first, ...RISKS.filter((r) => r !== first)] : RISKS;
+  return (
+    <>
+      <table className={css.table}>
+        <thead>
+          <tr>
+            <th>{t('exposure.hazard')}</th>
+            <th className={css.num}>{t('exposure.measures.people')}</th>
+            <th className={css.num}>{t('exposure.measures.buildings')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {order.map((r) => {
+            const row = inside[r].data?.items.find((x) => x.municipality_id === id);
+            const waits = MAPPED_IN_PART[r] && !reach[r]?.data;
+            const cover = MAPPED_IN_PART[r] ? coverOf(reach[r]?.data?.items ?? [])(id) : 1;
+            const none = inside[r].isError || reach[r]?.isError ? t('state.failed') : waits || !row ? '–' : t('exposure.unmapped');
+            const known = row && !waits && cover > 0;
+            return (
+              <tr key={r}>
+                <td>
+                  {t(`exposure.hazards.${r}`)}, {t(`exposure.degrees.${r}.${START[r]}`).toLocaleLowerCase(lang)}
+                  {known && cover < 0.95 && (
+                    <small>{t('exposure.partly', { share: formatNumber(100 * cover, lang, 0) })}</small>
+                  )}
+                </td>
+                <td className={css.num}>{known ? formatNumber(roundPeople(row.people ?? 0), lang) : none}</td>
+                <td className={css.num}>{known ? formatNumber(row.n, lang) : none}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {me.data && !me.data.anonymous && (
+        <p className={css.links}>
+          <Link to={`/dashboards/exposure?hazard=${first ?? 'flood'}&municipality=${id}`}>{t('live.exposure')}</Link>
+        </p>
+      )}
+    </>
+  );
+}
+
+const NEAREST = 8;
+
+/** What else there is around a place: warnings, events, measuring places with their data, people at risk. */
+function Around({
+  at,
+  live,
+  skipAlert,
+  skipEvents = [],
+  skipSite,
+  exposed = true,
+}: {
+  at: At;
+  live: Live;
+  skipAlert?: number;
+  skipEvents?: number[];
+  skipSite?: number;
+  exposed?: boolean;
+}) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const sites = useMapSites();
+  const [site, setSite] = useState<number | null>(null);
+  const km = (p: At) => t('live.km', { n: formatNumber(kmBetween(at, p), lang, 0) });
+  const near = <T,>(items: T[], where: (x: T) => At | null) =>
+    items
+      .flatMap((x) => {
+        const p = where(x);
+        return p && kmBetween(at, p) <= NEAR_KM ? [{ x, d: kmBetween(at, p), p }] : [];
+      })
+      .sort((a, b) => a.d - b.d);
+  const alerts = near(
+    live.alerts.filter((a: LiveAlert) => a.alert.alert_id !== skipAlert),
+    ({ alert: a }) => (a.lon != null && a.lat != null ? { lon: a.lon, lat: a.lat } : null),
+  );
+  const events = near(
+    live.events.filter((e) => !skipEvents.includes(e.event.event_id)),
+    (e) => e,
+  );
+  const measured = near(
+    (sites.data?.sites ?? []).filter(
+      (s: MapSite) =>
+        s.entity_id !== skipSite &&
+        s.groups.some((g) => g.kind === 'measured') &&
+        s.last_ts != null &&
+        live.now - Date.parse(s.last_ts) < 6 * 3_600_000, // measuring now, not an archive
+    ),
+    (s) => (s.lon != null && s.lat != null ? { lon: s.lon, lat: s.lat } : null),
+  ).slice(0, NEAREST);
+  const municipality = live.municipalityAt(at.lon, at.lat);
+  return (
+    <>
+      <section className={css.card}>
+        <h2>{t('live.around', { km: NEAR_KM })}</h2>
+        {alerts.length + events.length === 0 ? (
+          <p className={css.quiet}>{t('live.nothingNear')}</p>
+        ) : (
+          <ul className={css.near}>
+            {alerts.map(({ x, p }) => (
+              <li key={`a${x.alert.alert_id}`}>
+                <Link to={`/situation?alert=${x.alert.alert_id}`}>{x.alert.title}</Link> <span>{km(p)}</span>
+              </li>
+            ))}
+            {events.slice(0, 12).map(({ x, p }) => (
+              <li key={`e${x.event.event_id}`}>
+                <Link to={`/situation?event=${x.event.event_id}`}>{t(`board.kind.${x.kind}`)}</Link>{' '}
+                <span>
+                  {formatInstant(x.event.t_start, lang)}, {km(p)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <h3>{t('live.stations')}</h3>
+        {sites.isPending ? (
+          <Loading />
+        ) : sites.isError ? (
+          <Failed onRetry={() => void sites.refetch()} />
+        ) : measured.length === 0 ? (
+          <p className={css.quiet}>{t('live.noStations')}</p>
+        ) : (
+          <ul className={css.stations}>
+            {measured.map(({ x, p }) => (
+              <li key={x.entity_id}>
+                <button
+                  type="button"
+                  aria-expanded={site === x.entity_id}
+                  onClick={() => setSite((s) => (s === x.entity_id ? null : x.entity_id))}
+                >
+                  {x.name} <span>{km(p)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {site !== null && <Station key={site} id={site} />}
+      </section>
+      {exposed && municipality && (
+        <section className={css.card}>
+          <h2>{t('live.atRisk', { name: municipality.name })}</h2>
+          <Exposed id={municipality.entity_id} />
+        </section>
+      )}
+    </>
+  );
+}
+
+/** The newest values of a measuring place, and the curve of the chosen one. */
+function Station({ id }: { id: number }) {
+  const { i18n } = useTranslation();
+  const lang = i18n.language;
+  const entity = useEntity(id, lang);
+  const quantities = useQuantities(lang);
+  const [chosen, setChosen] = useState<number | null>(null);
+  return (
+    <Answer query={entity}>
+      {(data) => {
+        const live = data.series
+          .filter((s) => s.kind === 'measured' && s.latest?.value != null)
+          .sort((a, b) => Date.parse(b.latest!.ts) - Date.parse(a.latest!.ts))
+          .slice(0, 12);
+        const nameOf = (s: (typeof live)[number]) =>
+          quantities.data?.get(s.quantity ?? '')?.name ?? plainCode(s.quantity ?? s.variable ?? '');
+        const open = live.find((s) => s.series_id === (chosen ?? live[0]?.series_id));
+        return (
+          <div className={css.station}>
+            <h3>
+              <Link to={`/entities/${id}`}>{data.name}</Link>
+            </h3>
+            <ul className={css.values}>
+              {live.map((s) => (
+                <li key={s.series_id}>
+                  <button type="button" aria-pressed={s === open} onClick={() => setChosen(s.series_id)}>
+                    <small>{nameOf(s)}</small>
+                    <b>
+                      {formatNumber(s.latest!.value!, lang, 1)} {formatUnit(s.unit)}
+                    </b>
+                    <small>{formatInstant(s.latest!.ts, lang)}</small>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {open && <SeriesChart key={open.series_id} series={open} label={nameOf(open)} />}
+          </div>
+        );
+      }}
+    </Answer>
+  );
+}

@@ -519,6 +519,9 @@ export function board(table: Record<string, Answer>): Record<string, Answer> {
     return { entity_id: i + 1, name, geometry: { type: 'Polygon', coordinates: [[[x, y], [x + 0.5, y], [x + 0.5, y + 0.3], [x, y + 0.3], [x, y]]] } };
   });
   table['GET /api/v1/map/base'] = { body: { country: SI, municipalities, rivers: [], bands: [] } };
+  table['GET /api/v1/map/roads'] = {
+    body: { roads: [{ kind: 'motorway', geometry: { type: 'MultiLineString', coordinates: [[[13.9, 45.7], [14.5, 46.05], [15.6, 46.5]]] } }] },
+  };
   table['GET /api/v1/exposure'] = {
     body: {
       hazard: 'flood', scenario: 'Q100', people_are: 'estimate', attribution: [CREDIT],

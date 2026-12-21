@@ -22,6 +22,11 @@ Times are local (CET) unless marked UTC.
 - Scores of a back-test of air for `chronos2_nwp` (2026-11-20 to 2026-12-19, 5,692 rows) kept in `forecast_score` as origin `backtest`.
 - Found in that first run: a live run read the weather only to the end of its horizon, so the last hours ahead, which lie between values a day apart, had none (11 % of the steps; the model held the last value). Fixed in code: the read reaches a day further.
 
+## 2026-12-21: Plan 16, roads and a clock on the situation board
+
+- Deployed on sentinel: `/board` and `/licences` (14:39, pull and web build); the API with the exposure endpoints came with the restart at 15:00, and `python -m soca_fm.api.dashboards sync` then made the dashboard `exposure` (class `internal`).
+- Code: `/board` shows motorways and main roads (`GET /map/roads`), a clock with seconds, and when the loader last loaded data; warnings and events of the last hour glow, and radiation above a warning level comes before all else, with a line over the map. The board's title is SOČA-DT. A click on an icon opens the new page `/situation`: the same things as a list and a map, each with its curve, what is nearby, the measuring places around and the people at risk. To deploy: pull, `npm run build` in `web`, `jobs restart api`.
+
 ## 2026-12-21 15:05: Plan 15, forecasts in the charts and the visitor's view deployed on sentinel
 
 - Pulled 221093b (PR #132, and #135 of plan 13), `jobs restart api`, `jobs restart forecast`, `web/` built. Checked as a visitor: `/status` and `/catalogue` answer 401, the curves come, air has a run of `chronos2_nwp`.

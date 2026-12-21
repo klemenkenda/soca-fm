@@ -6,7 +6,7 @@
 
 ## State
 
-Begun on 2026-12-21, not deployed. Built: dashboard 9 `exposure` without the saved scenarios (they need plan 14), marked as a draft, and a situation board at `/board`, which was not in this plan (D-090). Dashboards are files in `web/dashboards/`. Open: the conversations of step 1, the indicators of part B, the other dashboards.
+Begun on 2026-12-21; the dashboard and the first version of the board are deployed. Built: dashboard 9 `exposure` without the saved scenarios (they need plan 14), marked as a draft, a situation board at `/board` and the dashboard behind it at `/situation`, which were not in this plan (D-090). Dashboards are files in `web/dashboards/`. Open: the conversations of step 1, the indicators of part B, the other dashboards.
 
 ## Goal
 

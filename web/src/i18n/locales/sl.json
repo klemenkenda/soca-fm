@@ -16,7 +16,8 @@
     "dashboards": "Nadzorne plošče",
     "status": "Pregled",
     "forecasts": "Napovedi",
-    "board": "Situacijska tabla"
+    "board": "Situacijska tabla",
+    "live": "Stanje podrobno"
   },
   "header": {
     "language": "Jezik",
@@ -1162,7 +1163,7 @@
     }
   },
   "board": {
-    "title": "Stanje v Sloveniji",
+    "title": "SOČA-DT",
     "licences": "Podatki in licence",
     "incomplete": "Dela podatkov ni bilo mogoče naložiti: zemljevid ni popoln.",
     "loggedOut": "Brez prijave: intervencij 112 in dogodkov na cestah ni na zemljevidu.",
@@ -1173,13 +1174,19 @@
       "crash": "prometna nesreča",
       "hazmat": "nevarna snov",
       "rescue": "reševanje",
-      "closure": "zapora ceste"
+      "closure": "zapora ceste",
+      "nuclear": "jedrski ali drug dogodek"
     },
     "risk": {
       "flood": "poplavno ogroženih: {{n}}",
       "landslide": "plazovno ogroženih: {{n}}",
       "wildfire": "požarno ogroženih: {{n}}"
-    }
+    },
+    "loaded": "Podatki nazadnje osveženi: {{time}}",
+    "marks": "Opozorila, dogodki in nevarnosti",
+    "radiationAlarm": "ALARM: POVIŠANO SEVANJE",
+    "radiationWarning": "OPOZORILO: POVIŠANO SEVANJE",
+    "more": "in še {{n}}"
   },
   "licences": {
     "title": "Podatki in licence",
@@ -1199,5 +1206,42 @@
     "count_two": "{{count}} dogodka v 24 urah",
     "count_few": "{{count}} dogodki v 24 urah",
     "count_other": "{{count}} dogodkov v 24 urah"
+  },
+  "live": {
+    "title": "Stanje podrobno",
+    "lead": "Opozorila, dogodki in nevarnosti s situacijske table ter podatki za njimi. Dogodki so iz zadnjih 24 ur.",
+    "loggedOut": "Niste prijavljeni, zato manjkajo intervencije 112 in dogodki na cestah.",
+    "list": "Kaj se dogaja",
+    "show": "Prikaži",
+    "shown": {
+      "all": "Vse",
+      "alerts": "Opozorila",
+      "events": "Dogodki",
+      "risks": "Nevarnosti"
+    },
+    "noEvents": "V zadnjih 24 urah ni dogodkov.",
+    "map": "Zemljevid opozoril in dogodkov",
+    "choose": "Izberite nekaj na seznamu ali zemljevidu, da vidite podatke.",
+    "gone": "To ne traja več ali pa nimate dostopa.",
+    "past": "Pretekla opozorila",
+    "new": "novo",
+    "over": "končano",
+    "ongoing": "ni sporočeno, da je končano",
+    "began": "Začetek",
+    "state": "Stanje",
+    "road": "Cesta",
+    "kind": "Vrsta",
+    "magnitude": "Magnituda",
+    "placeUnknown": "Natančen kraj ni znan; na zemljevidu je sredina občine.",
+    "station": "Merilno mesto",
+    "allAlerts": "Vsa opozorila",
+    "riskNote": "Stalna nevarnost, ne trenutni dogodek.",
+    "exposure": "Odpri ploščo o ogroženosti",
+    "around": "V krogu {{km}} km",
+    "nothingNear": "V bližini ni drugih opozoril ali dogodkov.",
+    "stations": "Najbližja merilna mesta",
+    "noStations": "V bližini ni merilnega mesta z novimi podatki.",
+    "atRisk": "Na nevarnih območjih v občini {{name}}",
+    "km": "{{n}} km"
   }
 }
