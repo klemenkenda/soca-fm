@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21 18:28: Plan 12, fire and police stations deployed on sentinel
+
+- Pulled bf7cc03 (PR #158, and #138 of another session, whose web build is its own), `ingest osm`, `infra stations` (912 and 111), `registry sync`, `jobs restart api`, `infra dependencies` (804 single road accesses, of them for 93 fire stations and 17 police places), `infra landslides`, `infra wildfire`, `infra exposure`.
+- `infra exposure` had become slow (more than ten minutes): each pipeline of up to the whole country was compared as one line with every flood zone. The lines are cut into short pieces now: half a minute on a trial copy.
+
 ## 2026-12-21: Plan 13, river forecasts read rain, snow and the gauges upstream (code)
 
 - New model `chronos2_runoff`, shown for rivers (D-102): Chronos-2 given the flow that a snow-and-runoff model of each catchment simulates from ECMWF's forecast, and the gauges next upstream. `forecast/runoff.py`, `runoff_fit.py`, `runoff.json` (151 gauges). No migration. To deploy: pull, `jobs restart forecast`, `jobs restart api`.
