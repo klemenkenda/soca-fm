@@ -8,7 +8,8 @@ Times are local (CET) unless marked UTC.
 
 - `/scenarios`: the list, a new one (flood zone, drawn area, surroundings of a place), the result with its limits, map and files, and two results side by side. For people who are logged in; saving and running needs the scope `write:scenarios`. With them the last box of plan 15 is ticked.
 - The flood zone is not drawn on the result's map: the web has no vector tiles yet. The municipalities are coloured by the residents inside it.
-- To deploy: pull, build `web/`.
+- Also: the backfill of R2 is mended, and the highest value of a forecast is one still ahead.
+- To deploy: pull, `python -m soca_fm.forecast measured` once, `jobs restart api`, build `web/`.
 
 ## 2026-12-21: Plan 12, fire and police stations from OpenStreetMap (code)
 
@@ -18,7 +19,7 @@ Times are local (CET) unless marked UTC.
 
 - The table of forecasts is narrower: place with quantity, curve, now and highest, and the accuracy (R2, RMSE, error in percent). Each model has a page, `/forecasts/models/<name>` (`GET /forecasts/models/{model}`, D-100).
 - A newest value outside the range of its quantity is not shown as a number, but marked ("no price" for fuel); the place stays with its other values. On the map a notice says at how many places. A map of one quantity leaves such a place out. Stored values and the range alerts stay as they are.
-- To deploy: pull, `alembic upgrade head` (revision 0023), `python -m soca_fm.forecast measured` once, `jobs restart api`, `jobs restart forecast`, build `web/`.
+- PR #157 was deployed at 18:21: revision 0023, `api` and `forecast` restarted, `web/` built. `python -m soca_fm.forecast measured` failed there (one temporary table for two groups) and changed nothing.
 
 ## 2026-12-21: Plan 15, traffic now on the map (code)
 
