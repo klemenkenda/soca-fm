@@ -33,6 +33,12 @@ Times are local (CET) unless marked UTC.
 - `air`: a calendar of the daily PM10 in Ljubljana, from the European Environment Agency's hourly values (the series of ARSO's live feed begin on 2026-12-11). `energy`: a calendar of the daily load in place of the chart of lignite, so that the dashboard stays at 15 calls.
 - To deploy: pull and `python -m soca_fm.api.dashboards sync`. They need the daily averages of the past year (below).
 
+## 2026-12-22 00:46: Plan 15, the lines of NAP's road sections only for those who may see them, deployed on sentinel
+
+- The owner decided it (D-108); it closes the open point of the entry of 00:33. PR #193: pulled 5caed3b, `python -m soca_fm.registry sync` (155,426 sections now `restricted`, 28 of them new), `jobs restart api`, which also empties its store of tiles. No migration, no web build.
+- Checked as a visitor: no section in the tiles, in search or by its id (404). The ten travel-time routes ("LJ - KP") and the stations of NAP are public as before. A browser that had loaded the tiles between 00:33 and 00:46 may keep them for up to six hours.
+- An account sees the sections when its `data_class` is `restricted` or higher; new accounts begin with `public`.
+
 ## 2026-12-22 00:33: Plan 15, road sections on the map of objects, deployed on sentinel
 
 - The owner: the map of objects said that 155,357 road sections are without a position. NAP's table of locations has them all (D-107). PR #190: pulled 5004c7f, `jobs restart api`, `npm run build`, `python -m soca_fm.ingest nap sections` (by hand, once: `raw/nap/files/sections_15943.csv.gz`, 27 MB), `python -m soca_fm.registry sync` (52 s): 155,398 sections placed and named, none left without a line. No migration.

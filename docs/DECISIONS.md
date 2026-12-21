@@ -1776,3 +1776,7 @@ The owner: "road segments do not show in my objects chart, it says that 155,357 
 - **Name: the road and the settlement** at the middle of the section: "A2 near Hrušica", "Main road G2-106 near Ribnica". Local roads are "Local road near ...", as their numbers are on no sign. Sections of one road in one settlement have the same name; the map tells them apart.
 - **On the map of objects by zoom**, as the roads are: motorways, expressways and main roads from afar, then regional roads, all from zoom 12. The panel says so.
 - **Not in `/map/sites`:** the map of measurements would have to load 155,377 more places at once.
+
+## D-108: The lines of NAP's road sections are not shown to visitors (2026-12-22)
+
+The owner decided so when the sections of D-107 were on the map. The table with their lines came under the terms of NAP's B2B registration, and no public licence was found. The class of these entities is `restricted`: a person sees them, their names and their lines after logging in, when the account's `data_class` allows it. The positions of NAP's stations, car parks and charging sites stay public, as before. To open them again: one line in `registry/normalise.py`, once NAP's terms are known to allow it.
