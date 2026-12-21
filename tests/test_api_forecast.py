@@ -169,7 +169,7 @@ def test_a_station_we_do_not_forecast_has_the_weather_of_the_nearest_grid_point(
     ] * 3  # Celsius; ten days on is too far
     assert "ecmwf_opendata" in [c["source"] for c in chart["data"]["attribution"]]  # its licence asks for it
     kinds = ("statistic = 'max'", "statistic = 'mean', period = '1 day'", "statistic = 'mean', period = '15 min'")
-    for days, (kind, has) in enumerate(zip(kinds, (False, False, True), strict=True), 8):  # other days: not the cached answer
+    for days, (kind, has) in enumerate(zip(kinds, (False, False, True), strict=True), 8):  # new days: not cached
         with store_db.connect() as conn:
             conn.execute(f"UPDATE series SET {kind} WHERE series_id = %s", [station])
         other = ok(anybody.get(V1 + f"/series/{station}/chart", params={"days": days}))
