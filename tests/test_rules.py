@@ -391,21 +391,30 @@ def calm(n, end, minutes=10, base=2.0, seed=1):
     return pd.DataFrame({"ts": t, "value": base + np.cumsum(rng.normal(0, 0.1, n))})
 
 
-def test_a_spike_is_a_jump_far_beyond_the_usual_ones():
-    rule = BY_CODE["spike_temperature"]  # 8 robust deviations, at least 5 degrees, 12 earlier jumps
+def test_a_spike_is_one_value_out_of_line_with_both_sides():
+    rule = BY_CODE["spike_temperature"]  # 4 robust deviations, at least 5 degrees, 12 earlier steps
     df = calm(150, NOW)
     assert not any(evaluate.spike(df, rule, NOW).fire)  # a day of small steps
     df.loc[df.index[-3], "value"] += 9  # one reading 9 degrees off: up, and down again
     got = evaluate.spike(df, rule, NOW)
-    assert sum(got.fire) == 2 and got.fire[-3] and got.fire[-2] and not got.fire[-1]
-    assert got.notes[got.t[-3]]["jump"] == pytest.approx(9, abs=0.5) and got.clear_after == evaluate.SPIKE_CLEAR
+    assert [t for t, f in zip(got.t, got.fire, strict=True) if f] == [df["ts"].iloc[-3]]
+    assert got.notes[df["ts"].iloc[-3]]["jump"] == pytest.approx(9, abs=0.5) and got.t[-1] == df["ts"].iloc[-2]
+    step_up = calm(150, NOW)
+    step_up.loc[step_up.index[-10] :, "value"] += 9  # a level that changes and stays: no spike
+    assert not any(evaluate.spike(step_up, rule, NOW).fire)
     small = calm(150, NOW)
-    small.loc[small.index[-1], "value"] += 3  # far beyond the usual steps, and below the least that counts
+    small.loc[small.index[-3], "value"] += 3  # far beyond the usual steps, and below the least that counts
     assert not any(evaluate.spike(small, rule, NOW).fire)
-    assert not evaluate.spike(df.tail(10), rule, NOW).t  # too few earlier jumps to know what is usual
+    assert not evaluate.spike(df.tail(10), rule, NOW).t  # too few earlier steps to know what is usual
     old = calm(150, NOW)
     old.loc[old.index[-60], "value"] += 9  # ten hours ago: the measure, not judged any more
     assert not any(evaluate.spike(old, rule, NOW).fire)
+    # a sensor of whole degrees: most steps are none, the scale is its resolution, not zero
+    coarse = frame([15, 15, 16, 15, 15, 16, 16, 15] * 3 + [15, 22, 15, 15], NOW, 1 / 6)
+    hit = evaluate.spike(coarse, rule, NOW)
+    assert sum(hit.fire) == 1 and hit.notes[max(hit.notes)]["scale"] == 1
+    rise = frame([11, 11, 12, 11, 11, 12, 12, 11] * 3 + [11, 16, 14, 13], NOW, 1 / 6)  # up, and partly down
+    assert not any(evaluate.spike(rise, rule, NOW).fire)
 
 
 def test_a_gap_is_counted_against_what_the_series_usually_delivers():
@@ -766,7 +775,9 @@ def test_two_evaluators_make_one_alert_and_tell_once(store):
 
 
 def test_silence_of_a_series_and_of_a_whole_source(store):
-    store.conn.execute("UPDATE rule SET enabled = false WHERE kind IN ('gap', 'spike')")  # their own tests: this one is about silence
+    store.conn.execute(
+        "UPDATE rule SET enabled = false WHERE kind IN ('gap', 'spike')"
+    )  # their own tests: this one is about silence
     for i in range(12):
         store.series(f"t:{i}", "arso_live", "air_temperature", period=dt.timedelta(minutes=30))
         store.put(f"t:{i}", [(0, 5.0)])
@@ -1056,7 +1067,7 @@ def test_a_series_that_delivers_half_of_what_it_did_has_a_gap(store):
 def test_a_jump_of_nine_degrees_is_a_spike_and_suppresses_nothing_else(store):
     store.series("t:jumpy", "arso_live", "air_temperature")
     df = calm(150, T0)
-    df.loc[df.index[-3], "value"] += 9
+    df.loc[df.index[-3], "value"] += 9  # judged when the value after it comes
     store.put("t:jumpy", [((t - T0) / MIN, v) for t, v in zip(df["ts"], df["value"], strict=True)])
     store.run(0)
     (a,) = store.alerts("r.code = 'spike_temperature'")

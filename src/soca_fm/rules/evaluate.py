@@ -467,32 +467,36 @@ def _scale(x: np.ndarray) -> float:
 
 
 def spike(df: pd.DataFrame, rule: Rule, now: pd.Timestamp, ahead: pd.Timedelta = HOUR) -> Samples:
-    """A jump from one value to the next larger than ``value`` robust standard deviations of the jumps
-    in the trailing ``period``, and at least ``least``. Needs ``persist`` earlier jumps to judge;
-    only the values of the last ``max_age`` are judged, the older ones are the measure."""
+    """One value out of line with the values on both sides of it: a step away of at least ``least``
+    and back again, each step larger than ``value`` robust standard deviations of the steps of the
+    trailing ``period`` (and at least the series' resolution, its smallest step). A level that
+    changes and stays is no spike. A value is judged when the next one has come; ``persist`` earlier
+    steps are needed to know what is usual; only values of the last ``max_age`` are judged."""
     assert rule.max_age is not None and rule.value is not None and rule.least is not None
     s = Samples(fresh_for=pd.Timedelta(rule.max_age), clear_after=SPIKE_CLEAR)
     df = df.dropna(subset=["value"])
     df = df[df["ts"] <= now + ahead].drop_duplicates("ts", keep="last").sort_values("ts")
-    if len(df) < 2:
+    if len(df) < 3:
         return s
     times = pd.DatetimeIndex(df["ts"])
     v = df["value"].to_numpy(dtype=float)
-    d = np.diff(v)
+    d = np.diff(v)  # d[k]: the step into value k + 1
     s.last_t = times[-1]
     window, judged_from = _span(rule.period), now - pd.Timedelta(rule.max_age)
-    for i in range(1, len(v)):
+    for i in range(1, len(v) - 1):
         if times[i] <= judged_from:
             continue
-        earlier = d[: i - 1][times[1:i] > times[i] - window]  # the jumps before this one
+        earlier = d[: i - 1][times[1:i] > times[i] - window]  # the steps before this value
         if len(earlier) < rule.persist:
             continue
-        scale = _scale(earlier)
-        jump = abs(d[i - 1])
-        k = jump / scale if scale > 0 else (np.inf if jump else 0.0)
-        fire = jump >= rule.least and k > rule.value
-        note = {"jump": float(d[i - 1]), "scale": round(scale, 6), "from": float(v[i - 1])} if fire else None
-        s.add(times[i], float(min(k, 1e6)), bool(fire), not fire, note)
+        moved = np.abs(earlier[earlier != 0])
+        scale = max(_scale(earlier), float(moved.min()) if len(moved) else 0.0)
+        away, back = d[i - 1], d[i]
+        least_step = min(abs(away), abs(back))
+        k = least_step / scale if scale > 0 else (np.inf if least_step else 0.0)
+        fire = bool(away * back < 0 and least_step >= rule.least and k > rule.value)
+        note = {"jump": float(away), "back": float(back), "scale": round(scale, 6), "from": float(v[i - 1])}
+        s.add(times[i], float(min(k, 1e6)), fire, not fire, note if fire else None)
     return s
 
 
