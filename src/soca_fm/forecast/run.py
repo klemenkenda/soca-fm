@@ -31,7 +31,7 @@ from soca_fm import models
 from soca_fm.models.base import QuantileForecast, SeriesInfo
 from soca_fm.store import db
 
-from . import dataset
+from . import calibrate, dataset
 from .targets import Group, Targets, resolve
 
 log = logging.getLogger(__name__)
@@ -88,11 +88,15 @@ def predict(
         t = time.perf_counter()
         quantiles = list(targets.quantiles)
         if kept:
-            fc = tidy(model.predict(ctx, group.horizon, quantiles), kept)
+            fc = model.predict(ctx, group.horizon, quantiles)
+            fc = tidy(calibrate.widen(fc, group.calibration.get(name, {}), group.step), kept)
         else:
             fc = QuantileForecast([], ctx.future_index, quantiles, np.empty((0, group.horizon, len(quantiles))))
         cost = getattr(model, "stats", None)  # what the model says the forecast cost (time, GPU memory)
-        out.append(Prediction(model, fc, {**inputs, "model": cost} if cost else inputs, time.perf_counter() - t))
+        own = {"model": cost} if cost else {}
+        if group.calibration.get(name):
+            own["calibration"] = {str(b): k for b, k in group.calibration[name].items()}
+        out.append(Prediction(model, fc, {**inputs, **own}, time.perf_counter() - t))
     return out
 
 

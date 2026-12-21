@@ -8,6 +8,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 import psycopg
 
@@ -17,6 +18,13 @@ log = logging.getLogger(__name__)
 
 FILE = Path(__file__).with_name("targets.yaml")
 _SELECTOR_KEYS = {"source", "keys", "quantity", "statistic", "period", "kind"}
+
+
+LEAD_BUCKETS = (1, 7, 25, 49, 73, 169, 721)  # the first hour of each bucket of lead times (score.py)
+
+
+def lead_bucket(lead_h: Any) -> Any:
+    return np.asarray(LEAD_BUCKETS)[np.searchsorted(np.asarray(LEAD_BUCKETS[1:]), lead_h, side="right")]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -35,7 +43,9 @@ class Group:
     models: tuple[str, ...]
     select: tuple[dict[str, Any], ...]
     history: tuple[str, ...]
-    shown: str = ""  # the model whose forecast the API and the pages show for the group's series = ()
+    shown: str = ""  # the model whose forecast the API and the pages show for the group's series
+    # model -> lead bucket -> the factor its band is widened by (calibrate.py); none: as the model gives it
+    calibration: dict[str, dict[int, float]] = dataclasses.field(default_factory=dict)
 
     def slot(self, now: pd.Timestamp) -> pd.Timestamp:
         """The newest scheduled issue time at or before ``now``."""
@@ -102,9 +112,15 @@ def parse(doc: dict[str, Any]) -> Targets:
             select=select,
             history=tuple(_list(g.get("history"))),
             shown=str(g.get("shown") or doc["reference"]),
+            calibration={
+                str(m): {int(b): float(k) for b, k in by.items()} for m, by in (g.get("calibration") or {}).items()
+            },
         )
         if group.shown not in group.models:
             raise ValueError(f"group {name}: the model shown, {group.shown!r}, must be among its models")
+        for m, by in group.calibration.items():
+            if set(by) - set(LEAD_BUCKETS) or not all(0.2 <= k <= 5 for k in by.values()):
+                raise ValueError(f"group {name}: calibration of {m!r} needs lead buckets and factors from 0.2 to 5")
         if not 0 < group.min_context <= group.context or group.horizon < 1 or group.season < 1:
             raise ValueError(f"group {name}: lengths do not fit together")
         if doc["reference"] not in group.models:
