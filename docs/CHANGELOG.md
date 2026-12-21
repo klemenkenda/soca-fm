@@ -15,7 +15,7 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-21 05:43-05:55: Plan 12, daily event counts, reservoirs and dams deployed on sentinel
 
-- Pulled 950efe1 (PR #122): the job `event_counts` started by itself and wrote 1,920 series, 13.5 million values. All 333,355 accidents are in the country's count; November and December 2025 have no value.
+- Pulled 950efe1 (PR #122): the job `event_counts` started by itself and wrote 2,348 series, 13.5 million values. All 333,355 accidents are in the country's count; November and December 2025 have no value.
 - Pulled b2cfe53 (PR #123): 125 reservoirs, 68 dams; landslides and exposure worked out again; `jobs restart api`.
 
 ## 2026-12-21: Plan 12, reservoirs and dams; flow series on their power lines (code)
