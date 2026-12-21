@@ -1,5 +1,7 @@
 """Dashboards: what a document may be, who sees and saves it, and that nobody overwrites another's."""
 
+import json
+
 import pytest
 
 pytest.importorskip("fastapi")
@@ -109,3 +111,39 @@ def test_nobody_overwrites_another_and_the_last_versions_are_kept(people):
     kept = models.DashboardVersions.model_validate(people["analyst"].get(url + "/versions").json()).items
     assert len(kept) == queries.KEPT and kept[0].version == queries.KEPT + 3 and kept[0].saved_by == "analyst"
     assert people["viewer"].get(url + "/versions").status_code == 403
+
+
+def test_a_hazard_widget_needs_the_hazard_filter():
+    one = {"layout": [{"id": "w1", "x": 0, "y": 0, "w": 8, "h": 4}], "widgets": {"w1": {"type": "exposure_map"}}}
+    models.DashboardSpec.model_validate({**one, "filters": {"hazard": "flood"}})
+    with pytest.raises(ValidationError):
+        models.DashboardSpec.model_validate({**one, "filters": {}})
+
+
+def test_single_buildings_are_for_admins(app, people):  # noqa: F811
+    url = V1 + "/exposure/buildings?municipality=999999"
+    assert people["nobody"].get(url).status_code == 401
+    for who in ("viewer", "analyst", "outsider", "token"):
+        assert people[who].get(url).status_code == 403, who
+    assert people["admin"].get(url).status_code == 404  # may ask; there is no such municipality
+    assert people["admin"].get(url + "&hazard=flood&scenario=high").status_code == 422
+
+
+def test_dashboards_from_files_do_not_overwrite_what_somebody_saved(app, twin, people, tmp_path):  # noqa: F811
+    from soca_fm.api import dashboards as files
+
+    for path in files.FOLDER.glob("*.json"):
+        files.read(path)  # every file of the repository can be drawn
+    path = tmp_path / "flood.json"
+    document = {k: v for k, v in body().items() if k != "version"}
+    path.write_text(json.dumps(document), encoding="utf-8")
+    with twin.connect() as conn:
+        assert files.sync(conn, tmp_path) == {"flood": "made"}
+        assert files.sync(conn, tmp_path) == {"flood": "same"}
+        path.write_text(json.dumps({**document, "title_en": "Floods"}), encoding="utf-8")
+        assert files.sync(conn, tmp_path) == {"flood": "changed"}
+        conn.commit()
+    assert people["analyst"].put(V1 + "/dashboards/flood", json=body(2)).status_code == 200
+    with twin.connect() as conn:
+        assert files.sync(conn, tmp_path) == {"flood": "edited by somebody, left"}
+        assert files.sync(conn, tmp_path, force=True) == {"flood": "changed"}

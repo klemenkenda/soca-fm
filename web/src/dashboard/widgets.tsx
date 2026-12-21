@@ -25,6 +25,7 @@ import { Value } from '../components/Value';
 import { formatAge, formatDay, formatNumber, formatTime, formatUnit, plainCode } from '../format';
 import { useNow } from '../hooks';
 import css from './dashboard.module.css';
+import { ExposureBuildings, ExposureMap, ExposureRanking, ExposureSummary } from './exposure';
 import { Markdown } from './Markdown';
 import { isComplete, PERIODS, type Filters, type Of } from './spec';
 
@@ -56,6 +57,25 @@ export function Widget({ widget: w, filters }: { widget: DashboardWidget; filter
       return <Calendar widget={w} />;
     case 'text':
       return <Text widget={w} />;
+    case 'exposure_map':
+    case 'exposure_summary':
+    case 'exposure_ranking':
+    case 'exposure_buildings': {
+      const first = filters.hazard ?? 'flood';
+      return (
+        <Frame widget={w} title={t(`dashboard.types.${w.type}`)}>
+          {w.type === 'exposure_map' ? (
+            <ExposureMap first={first} />
+          ) : w.type === 'exposure_summary' ? (
+            <ExposureSummary first={first} />
+          ) : w.type === 'exposure_ranking' ? (
+            <ExposureRanking first={first} top={w.top ?? 15} />
+          ) : (
+            <ExposureBuildings first={first} top={w.top ?? 50} />
+          )}
+        </Frame>
+      );
+    }
   }
 }
 
