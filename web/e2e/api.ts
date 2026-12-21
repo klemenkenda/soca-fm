@@ -1,5 +1,6 @@
 // The API as the end-to-end paths see it: answers from a table, inside the browser (no database,
 // no server). A request nobody expected is answered 404 and listed, so a path that needs more says so.
+import { readFileSync } from 'node:fs';
 import type { Page, Request } from '@playwright/test';
 
 const CREDIT = {
@@ -833,6 +834,37 @@ export function officialWarning(
 }
 
 /** Answers the page's requests to the API from the table; returns the requests made and those nobody expected. */
+/** What a chart asks for at once, from the answers of the same table. */
+function chartOf(series: unknown, table: Record<string, Answer>) {
+  const { series_id } = series as { series_id: number };
+  const forecast = table['GET /api/v1/series/2/forecast']?.body as { forecast: object };
+  const rules = table['GET /api/v1/series/2/rules']?.body as { items: object[] };
+  return { series, data: { ...DATA, series_id }, rules: rules.items, forecast: forecast.forecast };
+}
+
+/** A dashboard of web/dashboards as `sync` stores it; every series it names is there. */
+export function fromFile(table: Record<string, Answer>, slug: string): Record<string, Answer> {
+  const file = JSON.parse(readFileSync(new URL(`../dashboards/${slug}.json`, import.meta.url), 'utf8')) as {
+    spec: { widgets: Record<string, { series_key?: string; series?: number }> };
+  };
+  const numbers = new Map<string, number>();
+  for (const widget of Object.values(file.spec.widgets)) {
+    const key = widget.series_key;
+    if (!key) continue;
+    const id = numbers.get(key) ?? 100 + numbers.size;
+    numbers.set(key, id);
+    delete widget.series_key;
+    widget.series = id;
+    table[`GET /api/v1/series/${id}`] = {
+      body: { ...SERIES, series_id: id, key, latest: LATEST, attribution: [CREDIT], meta: {} },
+    };
+  }
+  table[`GET /api/v1/dashboards/${slug}`] = {
+    body: { ...file, slug, title: slug, version: 1, updated_at: new Date().toISOString(), may_edit: false },
+  };
+  return table;
+}
+
 export async function serveApi(page: Page, table: Record<string, Answer>) {
   const made: Request[] = [];
   const unexpected: string[] = [];
@@ -842,6 +874,13 @@ export async function serveApi(page: Page, table: Record<string, Answer>) {
     const url = new URL(request.url());
     const key = `${request.method()} ${url.pathname}`;
     if (key === 'GET /api/v1/series/2/data') return route.fulfill({ json: DATA });
+    if (key === 'GET /api/v1/series/latest') {
+      const items = url.searchParams.getAll('id').flatMap((id) => table[`GET /api/v1/series/${id}`]?.body ?? []);
+      return route.fulfill({ json: { items, attribution: [CREDIT] } });
+    }
+    const chart = /^GET (\/api\/v1\/series\/\d+)\/chart$/.exec(key)?.[1];
+    const about = chart && table[`GET ${chart}`]?.body;
+    if (about) return route.fulfill({ json: chartOf(about, table) });
     // the board asks for ARSO's warnings at the address of the events, with their outlines
     const official = key === 'GET /api/v1/events' && url.searchParams.get('format') === 'geojson';
     if (official)

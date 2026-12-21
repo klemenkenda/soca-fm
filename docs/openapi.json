@@ -9648,6 +9648,45 @@
         "title": "Series",
         "type": "object"
       },
+      "SeriesChart": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SeriesData",
+            "description": "The values over the last `days` before the last one."
+          },
+          "forecast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastRun"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest run of the model shown; null when nothing forecasts the series, or the range is long."
+          },
+          "rules": {
+            "description": "The thresholds: the lines across the chart.",
+            "items": {
+              "$ref": "#/components/schemas/SeriesRule"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "series": {
+            "$ref": "#/components/schemas/SeriesDetail"
+          }
+        },
+        "required": [
+          "series",
+          "data",
+          "rules",
+          "forecast"
+        ],
+        "title": "SeriesChart",
+        "type": "object"
+      },
       "SeriesData": {
         "additionalProperties": false,
         "description": "Columns, not rows: `ts[i]` goes with `value[i]`.",
@@ -10076,6 +10115,31 @@
           "evaluation"
         ],
         "title": "SeriesForecast",
+        "type": "object"
+      },
+      "SeriesLatest": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SeriesWithLatest"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SeriesLatest",
         "type": "object"
       },
       "SeriesPage": {
@@ -20097,6 +20161,76 @@
         ]
       }
     },
+    "/api/v1/series/latest": {
+      "get": {
+        "description": "For the numbers of a dashboard, in one call. A series that does not exist, or is not the\ncaller's to see, is left out.",
+        "operationId": "series_latest_api_v1_series_latest_get",
+        "parameters": [
+          {
+            "description": "Series ids, one parameter for each.",
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Series ids, one parameter for each.",
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 100,
+              "minItems": 1,
+              "title": "Id",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesLatest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Several series with their latest values",
+        "tags": [
+          "series"
+        ]
+      }
+    },
     "/api/v1/series/{series_id}": {
       "get": {
         "description": "What the series is, its latest value and the one before it.",
@@ -20165,6 +20299,129 @@
           }
         },
         "summary": "One series with its latest value",
+        "tags": [
+          "series"
+        ]
+      }
+    },
+    "/api/v1/series/{series_id}/chart": {
+      "get": {
+        "description": "The series with its latest value, its values over the last `days` before that value, its\nthresholds and its newest forecast: the answers of `/series/{series_id}`, `/data`, `/rules` and\n`/forecast` together. `forecast` is null when nothing forecasts the series, and for more than 31 days.",
+        "operationId": "series_chart_api_v1_series__series_id__chart_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "series_id",
+            "required": true,
+            "schema": {
+              "title": "Series Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "How far back from the last value of the series.",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "How far back from the last value of the series.",
+              "maximum": 366,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "As for `/series/{series_id}/data`.",
+            "in": "query",
+            "name": "max_points",
+            "required": false,
+            "schema": {
+              "default": 1500,
+              "description": "As for `/series/{series_id}/data`.",
+              "maximum": 5000,
+              "minimum": 10,
+              "title": "Max Points",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesChart"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "What a chart of a series shows, in one answer",
         "tags": [
           "series"
         ]

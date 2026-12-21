@@ -167,6 +167,7 @@ REQUIRED = {
     "municipality": "public_entity",
     "quantity": "active_power",
     "key": "hidden_key",
+    "id": "hidden_series",
     "type": "test_secret",
     "a": "hidden_run",
     "b": "hidden_run",

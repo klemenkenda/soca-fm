@@ -86,6 +86,31 @@ def _csv(frame: pd.DataFrame, bucketed: bool) -> Iterator[bytes]:
         yield piece.to_csv(index=False, header=False, date_format="%Y-%m-%dT%H:%M:%SZ", lineterminator="\n").encode()
 
 
+def values(
+    request: Request,
+    db: Db,
+    access: Any,
+    series_id: int,
+    lo: dt.datetime,
+    hi: dt.datetime,
+    resolution: Resolution,
+    max_points: int,
+) -> tuple[dict[str, Any], list[int]]:
+    """The values of one series as the API gives them, and the source they are from."""
+    visible, frame, used = _read(db, access, [series_id], lo, hi, resolution, max_points)
+    sources = [visible[0]["source_id"]]
+    body = {
+        "series_id": series_id,
+        "unit": visible[0]["unit"],
+        "start": lo,
+        "end": hi,
+        "resolution": used,
+        **_columns(frame, used != "raw"),
+        "attribution": credits(request, db, sources),
+    }
+    return body, sources
+
+
 @router.get(
     "/series/{series_id}/data",
     response_model=models.SeriesData,
@@ -116,18 +141,7 @@ def series_data(
         return StreamingResponse(_csv(frame, used != "raw"), media_type="text/csv; charset=utf-8", headers=headers)
 
     def build() -> tuple[Any, list[int]]:
-        visible, frame, used = _read(db, access, [series_id], lo, hi, resolution, max_points)
-        sources = [visible[0]["source_id"]]
-        body = {
-            "series_id": series_id,
-            "unit": visible[0]["unit"],
-            "start": lo,
-            "end": hi,
-            "resolution": used,
-            **_columns(frame, used != "raw"),
-            "attribution": credits(request, db, sources),
-        }
-        return body, sources
+        return values(request, db, access, series_id, lo, hi, resolution, max_points)
 
     ttl = cache.TTL_DATA_OPEN if is_open else cache.TTL_DATA_PAST
     return cache.respond(request, access, ttl=ttl, live=is_open, build=build)

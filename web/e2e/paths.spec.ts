@@ -11,6 +11,7 @@ import {
   answers,
   board,
   dashboards,
+  fromFile,
   officialWarning,
   people,
   scenarios,
@@ -301,6 +302,27 @@ test('the dashboards are cards, each with a picture of itself that nobody can cl
   await page.locator('section').last().scrollIntoViewIfNeeded();
   await expect(page.getByText('Far below')).toBeVisible();
 });
+
+for (const slug of ['rivers', 'air', 'weather', 'energy', 'events'])
+  test(`the dashboard ${slug}, read to the end, makes no more than 15 API calls`, async ({ page }) => {
+    const api = await serveApi(page, fromFile(board(answers(ANALYST)), slug));
+    await page.goto(`/dashboards/${slug}`);
+    const widgets = page.locator('section[data-type]');
+    await expect(widgets.first()).toBeVisible();
+    for (const widget of await widgets.all()) {
+      await widget.scrollIntoViewIfNeeded();
+      await expect(widget.locator('h2, p').first()).toBeVisible();
+    }
+    for (const chart of await page.locator('section[data-type="timeseries"]').all())
+      await expect(chart.locator('canvas')).toBeVisible();
+    for (const year of await page.locator('section[data-type="heat_calendar"]').all())
+      await expect(year.getByRole('img')).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    const calls = api.made.map((r) => r.url().replace(/^.*\/api\/v1/, ''));
+    test.info().annotations.push({ type: 'calls', description: `${calls.length}` });
+    expect(calls.length, calls.join('\n')).toBeLessThanOrEqual(15);
+    expect(api.unexpected).toEqual([]);
+  });
 
 test('forecasts: from the overview to the curve of one place', async ({ page }) => {
   const api = await serveApi(page, answers(OPERATOR));
