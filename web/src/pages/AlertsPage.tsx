@@ -1,0 +1,318 @@
+// The alerts: open and past, by class and level, newest first; each opens to what it is based on,
+// and an operator acknowledges an open one with a note. Filters are in the address, to be shared.
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useSearchParams } from 'react-router';
+
+import { ApiError } from '../api/client';
+import { useAcknowledge, useAlertList, useMe, useQuantities, type Alert, type AlertFilter } from '../api/queries';
+import { hasRole } from '../auth';
+import { Attribution } from '../components/Attribution';
+import { Failed, Loading } from '../components/states';
+import { formatInstant, formatNumber, formatUnit, plainCode } from '../format';
+import css from './AlertsPage.module.css';
+import page from './page.module.css';
+
+const STATES = ['open', 'closed', 'all'] as const;
+const LEVELS = ['any', 'warning', 'alarm'] as const;
+const CLASSES = ['hazard', 'data', 'system'] as const;
+const RANK: Record<string, number> = { info: 0, warning: 1, alarm: 2 };
+
+/** Alerts about one subject (a series above its first and its second high-water level) as one
+ * incident, led by the highest level and then the highest threshold; the order of the list is kept. */
+export function incidents(items: Alert[]): { lead: Alert; others: Alert[] }[] {
+  const by = new Map<string, Alert[]>();
+  for (const a of items) {
+    const key = `${a.subject}|${a.state === 'closed' ? `closed${a.alert_id}` : 'open'}`;
+    by.set(key, [...(by.get(key) ?? []), a]);
+  }
+  return [...by.values()].map((group) => {
+    const sorted = [...group].sort(
+      (x, y) => (RANK[y.level] ?? 0) - (RANK[x.level] ?? 0) || (y.threshold ?? 0) - (x.threshold ?? 0),
+    );
+    return { lead: sorted[0]!, others: sorted.slice(1) };
+  });
+}
+
+export function AlertsPage() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const me = useMe();
+  const operator = hasRole(me.data, 'operator');
+  const quantities = useQuantities(lang);
+  const [params, setParams] = useSearchParams();
+  const state = (STATES as readonly string[]).includes(params.get('state') ?? '')
+    ? (params.get('state') as AlertFilter['state'])
+    : 'open';
+  const level = (LEVELS as readonly string[]).includes(params.get('level') ?? '') ? params.get('level')! : 'any';
+  // others than operators see the hazards only: the API refuses them the rest
+  const asked = (params.get('class') ?? 'hazard').split(',').filter((c) => (CLASSES as readonly string[]).includes(c));
+  const classes = (operator ? asked : ['hazard']) as AlertFilter['classes'];
+  const quantity = params.get('quantity') ?? '';
+  const list = useAlertList(
+    {
+      state,
+      classes: classes.length ? classes : ['hazard'],
+      min_level: level === 'any' ? undefined : (level as 'warning' | 'alarm'),
+    },
+    lang,
+  );
+  const [opened, setOpened] = useState<number | null>(null);
+
+  const set = (key: string, value: string | null) =>
+    setParams(
+      (before) => {
+        const p = new URLSearchParams(before);
+        if (value == null) p.delete(key);
+        else p.set(key, value);
+        return p;
+      },
+      { replace: true },
+    );
+  const toggleClass = (c: string) => {
+    const next = classes.includes(c as never) ? classes.filter((x) => x !== c) : [...classes, c];
+    set('class', next.length ? next.join(',') : 'hazard');
+  };
+
+  const all = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const items = quantity ? all.filter((a) => a.quantity === quantity) : all;
+  const groups = incidents(items);
+  const present = [...new Set(all.map((a) => a.quantity).filter((q): q is string => !!q))];
+  const credits = new Map(list.data?.pages.flatMap((p) => p.attribution ?? []).map((c) => [c.source, c]) ?? []);
+  const nameOf = (code: string) => quantities.data?.get(code)?.name ?? plainCode(code);
+
+  return (
+    <>
+      <h1>{t('alertsPage.title')}</h1>
+      <p className={page.lead}>{t(operator ? 'alertsPage.leadOperator' : 'alertsPage.lead')}</p>
+
+      <div className={css.filters}>
+        <div className={css.segment} role="group" aria-label={t('alertsPage.state')}>
+          {STATES.map((s) => (
+            <button
+              key={s}
+              type="button"
+              aria-pressed={state === s}
+              onClick={() => set('state', s === 'open' ? null : s)}
+            >
+              {t(`alertsPage.states.${s}`)}
+            </button>
+          ))}
+        </div>
+        <div className={css.segment} role="group" aria-label={t('alertsPage.level')}>
+          {LEVELS.map((l) => (
+            <button
+              key={l}
+              type="button"
+              aria-pressed={level === l}
+              onClick={() => set('level', l === 'any' ? null : l)}
+            >
+              {t(`alertsPage.levels.${l}`)}
+            </button>
+          ))}
+        </div>
+        {operator && (
+          <div className={css.segment} role="group" aria-label={t('alertsPage.class')}>
+            {CLASSES.map((c) => (
+              <button key={c} type="button" aria-pressed={classes.includes(c)} onClick={() => toggleClass(c)}>
+                {t(`alertsPage.classes.${c}`)}
+              </button>
+            ))}
+          </div>
+        )}
+        {present.length > 1 && (
+          <label className={css.select}>
+            <span>{t('alertsPage.quantity')}</span>
+            <select value={quantity} onChange={(e) => set('quantity', e.target.value || null)}>
+              <option value="">{t('alertsPage.anyQuantity')}</option>
+              {present.map((q) => (
+                <option key={q} value={q}>
+                  {nameOf(q)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+
+      {list.isPending ? (
+        <Loading />
+      ) : list.isError ? (
+        <Failed onRetry={() => void list.refetch()} />
+      ) : items.length === 0 ? (
+        <p className={page.hint}>{t(state === 'open' ? 'alerts.none' : 'alertsPage.none')}</p>
+      ) : (
+        <>
+          <p className={css.count}>
+            {t('alertsPage.count', { count: items.length, n: formatNumber(items.length, lang) })}
+          </p>
+          <ul className={css.list}>
+            {groups.map(({ lead: a, others }) => (
+              <AlertRow
+                key={a.alert_id}
+                alert={a}
+                others={others}
+                open={opened === a.alert_id}
+                onToggle={() => setOpened((o) => (o === a.alert_id ? null : a.alert_id))}
+                operator={operator}
+                quantity={a.quantity ? nameOf(a.quantity) : null}
+              />
+            ))}
+          </ul>
+          {list.hasNextPage && (
+            <button
+              type="button"
+              className={`${page.button} ${page.more}`}
+              disabled={list.isFetchingNextPage}
+              onClick={() => void list.fetchNextPage()}
+            >
+              {t('list.more')}
+            </button>
+          )}
+          <Attribution credits={[...credits.values()]} />
+        </>
+      )}
+    </>
+  );
+}
+
+function AlertRow({
+  alert: a,
+  others,
+  open,
+  onToggle,
+  operator,
+  quantity,
+}: {
+  alert: Alert;
+  others: Alert[];
+  open: boolean;
+  onToggle: () => void;
+  operator: boolean;
+  quantity: string | null;
+}) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const unit = formatUnit(a.unit);
+  const value = (v: number | null | undefined) =>
+    v == null ? '' : `${formatNumber(v, lang, 3)}${unit ? ` ${unit}` : ''}`;
+  const status = a.state === 'closed' ? 'closed' : a.acknowledged_at ? 'acknowledged' : 'open';
+  return (
+    <li className={css.item} data-state={status}>
+      <button type="button" className={css.head} aria-expanded={open} onClick={onToggle}>
+        <span className={css.tri} data-level={a.level} aria-hidden="true" />
+        <span className={css.what}>
+          <b>{a.title}</b>
+          <small>
+            {t(`chart.level.${a.level}`)}, {t(`alertsPage.classes.${a.class}`)}
+            {a.last_value != null && `, ${value(a.last_value)}`}
+            {a.threshold != null && ` (${t('alertsPage.threshold', { value: value(a.threshold) })})`}
+            {others.length > 0 && `; ${t('alertsPage.alsoOpen', { count: others.length })}`}
+          </small>
+        </span>
+        <span className={css.when}>
+          <span className={css.status} data-state={status}>
+            {t(`alertsPage.status.${status}`)}
+          </span>
+          <small>{formatInstant(a.opened_at, lang)}</small>
+        </span>
+      </button>
+      {open && (
+        <div className={css.body}>
+          {a.text && <p>{a.text}</p>}
+          {others.length > 0 && (
+            <ul className={css.others} aria-label={t('alertsPage.sameIncident')}>
+              {others.map((o) => (
+                <li key={o.alert_id}>
+                  <span className={css.tri} data-level={o.level} aria-hidden="true" />
+                  {o.title}, {t(`chart.level.${o.level}`)}, {formatInstant(o.opened_at, lang)}
+                  {operator && o.state === 'open' && !o.acknowledged_at && <Acknowledge id={o.alert_id} compact />}
+                </li>
+              ))}
+            </ul>
+          )}
+          <dl className={page.facts}>
+            <dt>{t('alertsPage.opened')}</dt>
+            <dd>{formatInstant(a.opened_at, lang)}</dd>
+            {a.closed_at && (
+              <>
+                <dt>{t('alertsPage.closed')}</dt>
+                <dd>{formatInstant(a.closed_at, lang)}</dd>
+              </>
+            )}
+            {a.acknowledged_at && (
+              <>
+                <dt>{t('alertsPage.acknowledged')}</dt>
+                <dd>{formatInstant(a.acknowledged_at, lang)}</dd>
+              </>
+            )}
+            {a.peak_value != null && (
+              <>
+                <dt>{t('alertsPage.peak')}</dt>
+                <dd>
+                  {value(a.peak_value)}
+                  {a.peak_ts && `, ${formatInstant(a.peak_ts, lang)}`}
+                </dd>
+              </>
+            )}
+            {quantity && (
+              <>
+                <dt>{t('series.quantity')}</dt>
+                <dd>{quantity}</dd>
+              </>
+            )}
+            {a.basis && (
+              <>
+                <dt>{t('alertsPage.basis')}</dt>
+                <dd>
+                  {a.basis_url && /^https?:\/\//i.test(a.basis_url) ? (
+                    <a href={a.basis_url} target="_blank" rel="noreferrer noopener">
+                      {a.basis}
+                    </a>
+                  ) : (
+                    a.basis
+                  )}
+                </dd>
+              </>
+            )}
+          </dl>
+          <p className={css.links}>
+            {a.series_id != null && <Link to={`/series/${a.series_id}`}>{t('alertsPage.series')}</Link>}
+            {a.entity_id != null && <Link to={`/map?place=${a.entity_id}`}>{t('explore.onMap')}</Link>}
+            {a.class === 'hazard' && <a href={`/api/v1/cap/${a.alert_id}`}>{t('alertsPage.cap')}</a>}
+          </p>
+          {operator && status === 'open' && <Acknowledge id={a.alert_id} />}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function Acknowledge({ id, compact = false }: { id: number; compact?: boolean }) {
+  const { t } = useTranslation();
+  const ack = useAcknowledge();
+  const [note, setNote] = useState('');
+  const refused = ack.error instanceof ApiError && ack.error.status === 403;
+  return (
+    <form
+      className={compact ? css.ackCompact : css.ack}
+      onSubmit={(e) => {
+        e.preventDefault();
+        ack.mutate({ id, note: note.trim() });
+      }}
+    >
+      <label>
+        <span>{t('alertsPage.note')}</span>
+        <textarea value={note} maxLength={500} rows={2} onChange={(e) => setNote(e.target.value)} />
+      </label>
+      <button type="submit" className={page.button} disabled={ack.isPending}>
+        {t('alertsPage.acknowledge')}
+      </button>
+      {ack.isError && (
+        <p role="alert" className={css.error}>
+          {refused ? t('alertsPage.refused') : t('state.failed')}
+        </p>
+      )}
+    </form>
+  );
+}

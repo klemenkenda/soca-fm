@@ -6,9 +6,14 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-21: Plan 12, vector tiles (code only; nothing is deployed)
 
-- `store/queries/tiles.py` and `GET /api/v1/tiles/{layer}/{z}/{x}/{y}.mvt`: roads, rivers, entities, flood zones and events as Mapbox Vector Tiles, by zoom, the entities and events as the caller may see them (D-068). `docs/openapi.json` and the web client's types regenerated.
+- `store/queries/tiles.py` and `GET /api/v1/tiles/{layer}/{z}/{x}/{y}.mvt`: roads, rivers, entities, flood zones and events as Mapbox Vector Tiles, by zoom, the entities and events as the caller may see them (D-070). `docs/openapi.json` and the web client's types regenerated.
 - `infra/maptiles.py`: the largest tile of zoom 7 over Slovenia is 317 kB on the laptop's copy (check 7 allows 500 kB).
 - To deploy: DEPLOYMENT.md §3.14, "Vector tiles".
+## 2026-12-21: the alerts page and the count of open warnings (code, D-068)
+
+- Deployed on sentinel earlier: #96 (snow and rain bars; build only).
+- New in the web application: `/alerts` with filters, incidents, details and acknowledging; a count of open warnings beside "Alerts" in the menu.
+- To deploy: pull, build `web/`; no restart.
 
 ## 2026-12-21: snow and rain bars on the overview showed nothing (code, fix of D-065)
 

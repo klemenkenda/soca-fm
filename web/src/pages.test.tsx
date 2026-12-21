@@ -431,3 +431,70 @@ test('the map shows measured places first, filters them, and opens a place besid
   await userEvent.click(screen.getByRole('button', { name: 'Expand the layers' }));
   expect(screen.getByRole('complementary', { name: 'Layers' })).toBeInTheDocument();
 });
+
+const ALERT = {
+  alert_id: 7, class: 'hazard', level: 'alarm', state: 'open', rule: 'high_water_3', series_id: 2, entity_id: 1,
+  subject: 'series:2', title: 'Litija: Discharge above the third high-water level', opened_at: '2026-12-21T06:00:00Z',
+  last_value: 1250, threshold: 1180, peak_value: 1302, peak_ts: '2026-12-21T07:30:00Z', unit: 'm3/s', place: 'Litija',
+  lon: 14.8, lat: 46.06, label: 'third high-water level', quantity: 'discharge', evidence: {},
+  basis: 'ARSO, station-specific high-water thresholds', basis_url: 'https://example.org/hw', text: 'Above 1180 m3/s.',
+};
+
+test('the alerts: open ones by level and kind; an operator acknowledges one with a note', async () => {
+  const calls = stubApi({
+    ...BASE,
+    'GET /api/v1/auth/me': { body: person('operator') },
+    'GET /api/v1/alerts': { body: { items: [ALERT, { ...ALERT, alert_id: 8, subject: 'series:5', series_id: 5, level: 'warning', title: 'Hrastnik: Discharge above the first high-water level' }], next: null, attribution: [CREDIT] } },
+    'POST /api/v1/alerts/7/ack': { body: { ...ALERT, state: 'acknowledged', acknowledged_at: '2026-12-21T08:00:00Z' } },
+  });
+  const { router } = await renderApp('/alerts');
+  expect(await screen.findByText('2 alerts')).toBeInTheDocument();
+  // the menu counts the open warnings, red when one is an alarm
+  expect(within(screen.getByRole('navigation')).getByRole('link', { name: /Alerts/ })).toHaveTextContent('2');
+  // filters are in the address, and ask the API
+  await userEvent.click(screen.getByRole('button', { name: 'Alarms' }));
+  expect(router.state.location.search).toBe('?level=alarm');
+  await vi.waitFor(() => expect(calls.some((c) => new URL(c.url).searchParams.get('min_level') === 'alarm')).toBe(true));
+  await userEvent.click(screen.getByRole('button', { name: 'data' }));
+  await vi.waitFor(() =>
+    expect(calls.some((c) => new URL(c.url).searchParams.getAll('class').join() === 'hazard,data')).toBe(true),
+  );
+  // an alert opens to what it is based on, and is acknowledged with a note
+  await userEvent.click(screen.getByRole('button', { name: /Litija: Discharge above the third/ }));
+  expect(screen.getByRole('link', { name: 'ARSO, station-specific high-water thresholds' })).toHaveAttribute('href', 'https://example.org/hw');
+  expect(screen.getByRole('link', { name: 'Show on the map' })).toHaveAttribute('href', '/map?place=1');
+  expect(screen.getByText('1,302 m³/s, 21 Dec 2026, 08:30')).toBeInTheDocument();
+  await userEvent.type(screen.getByRole('textbox', { name: /Note/ }), 'Called the duty officer');
+  await userEvent.click(screen.getByRole('button', { name: 'Acknowledge' }));
+  const post = await vi.waitFor(() => {
+    const found = calls.find((c) => c.method === 'POST');
+    if (!found) throw new Error('not yet');
+    return found;
+  });
+  expect(new URL(post.url).pathname).toBe('/api/v1/alerts/7/ack');
+  expect(post.headers.get('X-Requested-With')).toBe('soca');
+  expect(await post.clone().json()).toEqual({ note: 'Called the duty officer' });
+});
+
+test('somebody who is not an operator sees the hazards only, and acknowledges nothing', async () => {
+  const calls = stubApi({ ...BASE, 'GET /api/v1/alerts': { body: { items: [ALERT], next: null, attribution: [] } } });
+  await renderApp('/alerts?class=hazard,data,system');
+  await userEvent.click(await screen.findByRole('button', { name: /Litija: Discharge above the third/ }));
+  expect(screen.queryByRole('button', { name: 'Acknowledge' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('group', { name: 'Kind' })).not.toBeInTheDocument();
+  expect(calls.filter((c) => c.url.includes('/alerts')).every((c) => new URL(c.url).searchParams.getAll('class').join() === 'hazard')).toBe(true);
+});
+
+test('alerts of one series are one incident, led by the highest', async () => {
+  const { incidents } = await import('./pages/AlertsPage');
+  const first = { ...ALERT, alert_id: 1, level: 'warning', threshold: 600 };
+  const second = { ...ALERT, alert_id: 2, level: 'warning', threshold: 905 };
+  const elsewhere = { ...ALERT, alert_id: 3, subject: 'series:9' };
+  const closed = { ...ALERT, alert_id: 4, state: 'closed' };
+  const out = incidents([first, elsewhere, second, closed] as never);
+  expect(out.map((g) => [g.lead.alert_id, g.others.map((o) => o.alert_id)])).toEqual([
+    [2, [1]],
+    [3, []],
+    [4, []],
+  ]);
+});

@@ -11,7 +11,8 @@
     "ops": "Obratovanje",
     "map": "Zemljevid",
     "minimize": "Pomanjšaj meni",
-    "expand": "Razširi meni"
+    "expand": "Razširi meni",
+    "alerts": "Opozorila"
   },
   "header": {
     "language": "Jezik",
@@ -585,5 +586,56 @@
     "countAlarms_few": "{{n}} odprta, alarmov: {{alarms}}",
     "countAlarms_other": "{{n}} odprtih, alarmov: {{alarms}}",
     "all": "Vseh {{n}} na zemljevidu"
+  },
+  "alertsPage": {
+    "title": "Opozorila",
+    "lead": "Opozorila na nevarnosti, ki so jih pravila odprla iz meritev: odprta in zaprta.",
+    "leadOperator": "Opozorila, ki so jih odprla pravila: nevarnosti, podatki in sistem. Odprto opozorilo potrdite z zapisom, kaj ste videli ali storili.",
+    "state": "Stanje",
+    "states": {
+      "open": "Odprta",
+      "closed": "Zaprta",
+      "all": "Vsa"
+    },
+    "level": "Raven",
+    "levels": {
+      "any": "Vse ravni",
+      "warning": "Opozorila in alarmi",
+      "alarm": "Alarmi"
+    },
+    "class": "Vrsta",
+    "classes": {
+      "hazard": "nevarnost",
+      "data": "podatki",
+      "system": "sistem"
+    },
+    "quantity": "Količina",
+    "anyQuantity": "Vse količine",
+    "none": "Ni opozoril s temi izbirami.",
+    "count_one": "{{n}} opozorilo",
+    "count_two": "{{n}} opozorili",
+    "count_few": "{{n}} opozorila",
+    "count_other": "{{n}} opozoril",
+    "threshold": "prag {{value}}",
+    "status": {
+      "open": "odprto",
+      "acknowledged": "potrjeno",
+      "closed": "zaprto"
+    },
+    "opened": "Odprto",
+    "closed": "Zaprto",
+    "acknowledged": "Potrjeno",
+    "peak": "Najvišja",
+    "basis": "Osnova",
+    "series": "Odpri niz",
+    "cap": "Kot CAP 1.2",
+    "note": "Zapis: kaj ste videli ali storili",
+    "acknowledge": "Potrdi",
+    "refused": "Za potrditev je potrebna seja operaterja z drugim faktorjem.",
+    "alsoOpen_one": "še {{count}} istega",
+    "alsoOpen_two": "še {{count}} istega",
+    "alsoOpen_few": "še {{count}} istega",
+    "alsoOpen_other": "še {{count}} istega",
+    "sameIncident": "Opozorila istega niza"
   }
 }

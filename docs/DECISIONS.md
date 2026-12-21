@@ -1073,7 +1073,38 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 
 **Consequences.** On the map of 2026-10-27: Q10 343.0 km² in 51,621 zones, Q100 579.5 km² in 54,627, Q500 746.9 km² in 41,145; validity areas 1,817.9 km². The stored area equals the area the map states (two zones of 0.00001 m² are dropped). In Ljubljana 79 critical entities stand in Q100 zones, all bridges; the question takes 31 to 97 ms (check 5). The import takes about 8 minutes for the four layers.
 
-## D-068: Vector tiles from the API, one layer per request, built by queries rather than SQL functions (2026-12-21)
+## D-068: The alerts page; the count of open warnings in the menu (2026-12-21)
+
+**Context.** Plan 15 step 9 (alerts: open and past, filters, incident grouping, acknowledge with a note) and the alert bell of step 2. The API has them since D-063 (`GET /alerts`, `POST /alerts/{id}/ack`, `/cap/{id}`).
+
+**Decision.**
+
+- `/alerts` lists open, closed or all alerts, newest first, a hundred at a time; filters by level and, for operators, by kind (hazard, data, system) and by quantity, kept in the address. Others than operators are asked for hazards only, whatever the address says (the API would refuse the rest).
+- **Incidents.** Open alerts about one subject (a series above its first and second high-water level) are one row led by the highest level, then the highest threshold; the others are listed inside it. Grouping only: which alerts open is the API's (plan 15 pitfalls). Closed alerts stay one row each.
+- An alert opens to its text, opened, closed and acknowledged times, peak, quantity, basis (a link only to an address of the web), its series, its place on the map and, for a hazard, its CAP message.
+- **Acknowledging.** An operator acknowledges an open alert with a note of up to 500 characters (the API needs the session with the second factor and our header; a refusal says so).
+- **The bell** is a count beside "Alerts" in the menu: amber, red when one of the open warnings is an alarm; on the icon when the menu is small. It counts hazards for everybody.
+
+**Consequences.** No filter by area yet: the API has none; it comes with the areas of plan 12 if wanted.
+
+## D-069: Spikes, gaps and neighbours; hazard alerts as events; a quantity's range only in its unit (2026-12-21)
+
+**Context.** Plan 11 step 3 left `spike`, `gap` and `neighbour` for after a look at what `range`, `flatline` and `stale` raised; step 8 left the `threshold_exceedance` events for want of a source row. What the first three raised on sentinel (283 open `range` alerts) was almost all the semantic table, not sensors.
+
+**Decision.**
+
+- **A spike is one value out of line with both sides of it:** a step away of at least `least` and back again with the next value, each step larger than k robust standard deviations of the steps of the trailing day, and at least the series' resolution (its smallest step). A level that changes and stays is no spike; a value is judged when the next one has come. The first version (any jump beyond k deviations) fired on integer-degree road-weather sensors whose usual step is zero, and on a morning rise that partly stayed. Rules for air temperature (least 5 °C) and air pressure (3 hPa), official series only; never on hazard quantities, where a sudden rise is the news.
+- **A gap is counted against what the series usually delivers:** the values of the last day (ending an hour ago) against the daily count of the week before, because the live readings declare no period. Only series that usually deliver at least 24 values a day and still deliver; a silent series is the `stale` rule's. Threshold: more than half missing.
+- **Neighbours only for PM10 and PM2.5, and only citizens' sensors are judged:** hourly means against the median of at least three stations of the same quantity within 30 km (official ones included), at another station, beyond 4 robust deviations and 20 µg/m³ for three hours. Judging the official stations too gave 57 alerts in ten days at Kranj, Celje, Ptuj and Maribor: a street or chimneys near a station, not a fault. Temperature and pressure are left out: altitude and the winter inversions of the basins make a neighbour's value no expectation.
+- **The replay of 12 to 21 December 2026** (every 30 minutes): `spike_temperature` 6 alerts on road-weather sensors (one value of 15, 22, 15 °C at night), `spike_pressure` none, `gap` none, `neighbour_pm` 4 alerts on three citizens' sensors, one to two hours each.
+- The heavier `gap` and `neighbour` run every 15 minutes, not at every pass. Two new columns of `rules.csv`: `near` (km) and `least` (in the quantity's unit).
+- **A hazard alert is also an event** of plan 10's type `threshold_exceedance`, of the engine's own source `soca_rules`: written when the alert opens, its end when it closes, one row per alert. The event keeps its series' access class; one that is not public is visible only to who sees everything, since a grant on the series' source does not reach the engine's source. The replay writes its events into a temporary table.
+- **A quantity's valid range holds only for series stored in the quantity's unit.** Gas stocks kept in GWh were held to a range in TWh.
+- **Wind sensor height is metres above sea level** (the owner): its range 0 to 3000 m, not 0 to 100.
+
+**Consequences.** Deployment needs `registry sync --source nap --force` (the new range of the wind sensor height), `rules sync` (the new rules and the source `soca_rules`) and `jobs restart rules`. The 247 open alerts on the wind sensor height and the 4 on gas end by themselves at the next pass. The fuel prices of 0.001 and the counts of charging points remain for the registry (plan 05).
+
+## D-070: Vector tiles from the API, one layer per request, built by queries rather than SQL functions (2026-12-21)
 
 **Context.** Plan 12 step 7 asks for vector tiles of every network and point layer, simplified per zoom, minor roads dropped under zoom 10, served by the API of plan 08; and for events a layer filtered by the caller's access like `GET /events`. Acceptance check 7: tiles of zoom 7 over the whole country under 500 kB each. The plan named SQL functions `tiles_entities(z, x, y, types)`.
 
