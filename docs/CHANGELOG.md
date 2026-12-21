@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: The backlog: checks that need days of use leave the plans
+
+- Decided by the owner. Moved from plans 13, 16 and 18 to plan 20, each with a short form that stays in its plan where one is possible: the week of use of every dashboard, five daily reports in a row, 24 issue times in a row, 30 days of probe data, the old site's two weeks. Plan 13's short form is met. `PLAN.md` §7a also names three things that were left over from closed plans.
+
+## 2026-12-22 00:41: Plan 13, PM10 at six more stations deployed on sentinel
+
+- `main` at `355b110`: `jobs restart forecast`, between two issue times. Compared before and after: of 3,920 series only the six have another history. Their first forecast is that of 02:20 UTC.
+
 ## 2026-12-22: Plan 13, PM10 at six more stations is forecast (code)
 
 - Zagorje, LJ Bežigrad, MB Titova, CE bolnica, NG Grčna and Koper had no forecast of PM10: `eea_aq` has two hourly series for each, one that ended years ago (2008 to 2011) and one that runs, and of several none was used. Now the one still measured when the live series began is used, if there is exactly one. Checked on sentinel from 11 to 18 December: 168 hours at each station, correlation 1.000 with the live values, mean difference 0.25 µg/m³ (rounding).
