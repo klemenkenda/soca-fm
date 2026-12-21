@@ -84,15 +84,19 @@ const quantile = (sorted: number[], q: number) =>
   sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0;
 
 /**
- * The values a scale may be drawn from: inside the quantity's valid range and not far from the
- * others (more than eight median deviations from the median: a broken sensor, not weather).
+ * The values a scale may be drawn from: inside the quantity's valid range and, where the values
+ * gather around a typical one (`near`: temperatures), not far from the others (more than eight median
+ * deviations from the median: a broken sensor, not weather). Amounts (snow, rain, discharge) are
+ * mostly zero or small with a few large ones, and those large ones are the news: they are kept.
  */
 export function plausible(
   values: number[],
   validMin?: number | null,
   validMax?: number | null,
+  near = true,
 ): (v: number) => boolean {
   const inRange = (v: number) => (validMin == null || v >= validMin) && (validMax == null || v <= validMax);
+  if (!near) return inRange;
   const sorted = values.filter(inRange).sort((a, b) => a - b);
   if (sorted.length < 8) return inRange;
   const median = quantile(sorted, 0.5);
