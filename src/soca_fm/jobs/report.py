@@ -72,7 +72,7 @@ def age() -> float | None:
 
 
 def hand_over() -> dict[str, list[str]]:
-    """{service: feeds} the supervisor gives to the second machine because it cannot get them (D-108)."""
+    """{service: feeds} the supervisor gives to the second machine because it cannot get them (D-109)."""
     given = (C.read_json(C.STATE) or {}).get("hand_over")
     return given if isinstance(given, dict) else {}
 

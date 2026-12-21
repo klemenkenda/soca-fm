@@ -36,7 +36,7 @@ CLOCK_URLS = ("https://www.cloudflare.com", "https://www.google.com", "https://w
 CLOCK_EVERY_S = 3600
 CLOCK_WARN_S, CLOCK_CRIT_S = 30, 120
 LAG_EVERY_S, LAG_MIN = 60, 15         # notices that wait for the loader longer than 15 min are a problem
-HAND_OVER = 1.5                       # a feed silent for this many of its periods is given to atena (D-108)
+HAND_OVER = 1.5                       # a feed silent for this many of its periods is given to atena (D-109)
 DB_EVERY_S, DB_FAILS = 60, 3          # the database is asked once a minute; three silent minutes are a problem
 log = logging.getLogger("soca_fm.jobs")
 

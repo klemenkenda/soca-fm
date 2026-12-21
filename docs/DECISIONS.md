@@ -1777,7 +1777,7 @@ The owner: "road segments do not show in my objects chart, it says that 155,357 
 - **On the map of objects by zoom**, as the roads are: motorways, expressways and main roads from afar, then regional roads, all from zoom 12. The panel says so.
 - **Not in `/map/sites`:** the map of measurements would have to load 155,377 more places at once.
 
-## D-108: atena takes over single feeds that sentinel cannot get (2026-12-22)
+## D-109: atena takes over single feeds that sentinel cannot get (2026-12-22)
 
 On 21 December the ssh key of sentinel stopped working at 22:29. The weather of ARSO comes over atena since ARSO's server does not answer sentinel, so it stopped, until 00:07. atena stood by, as D-023 has it, for a sentinel that is silent as a whole; this one was collecting everything else. The owner had expected atena to step in.
 
