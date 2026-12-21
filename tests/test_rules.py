@@ -1,8 +1,8 @@
 """Rules and alerts (plan 11): the table of rules, what values say about a rule, the life of an alert,
 and the engine on a database.
 
-The threshold cases are those of ``test_thresholds.py``, said in the words of the registry
-(quantity, statistic, period, time label). The tests with ``store`` need a database (see conftest).
+The threshold cases are those the old ``thresholds.py`` was tested with (removed in plan 11 step 20),
+said in the words of the registry (quantity, statistic, period, time label). The tests with ``store`` need a database (see conftest).
 """
 
 from __future__ import annotations
@@ -15,7 +15,6 @@ import threading
 import pandas as pd
 import pytest
 
-from soca_fm import thresholds as old
 from soca_fm.registry import quantities
 from soca_fm.rules import alerts, evaluate, table
 from soca_fm.rules.evaluate import Episode, Samples, Series, step
@@ -82,26 +81,6 @@ def test_the_table_reads_and_names_what_exists():
     # the words that went away with the old table
     text = table.TABLE.read_text(encoding="utf-8")
     assert "critical" not in text and "alert_sources" not in text and ",limit," not in text
-
-
-def test_every_old_threshold_is_a_rule():
-    """Same numbers, periods and persistence as thresholds.csv; limits became level info."""
-    quantity = {"pm10": "pm10", "pm2.5": "pm2_5", "no2": "no2", "so2": "so2", "o3": "o3", "co": "co", "DoseRate": "dose_rate",
-                "discharge_m3s": "discharge|water_level"}  # fmt: skip
-    new = {}
-    for r in RULES:
-        if r.kind == "threshold":
-            value = r.value if r.value_from == "constant" else "meta:" + r.value_from.rsplit(".", 1)[1]
-            new["|".join(r.quantities), r.period or "reading", r.level, value, r.persist] = r
-    with old.TABLE.open(encoding="utf-8", newline="") as f:
-        rows = list(csv.DictReader(f))
-    for row in rows:
-        level = "info" if row["level"] == "limit" else row["level"]
-        value = row["value"] if row["value"].startswith("meta:") else float(row["value"])
-        r = new.pop((quantity[row["variables"].split("|")[0]], row["period"], level, value, int(row["persist"])))
-        assert r.basis == row["basis"] and r.basis_url == row["url"] and r.label_en == row["label"]
-        assert r.max_age == dt.timedelta(hours=float(row["max_age_h"]))
-    assert not new and len(rows) == 19
 
 
 def test_a_wrong_row_is_named(tmp_path):
@@ -1127,3 +1106,13 @@ def test_a_hazard_alert_is_also_an_event_with_its_start_and_end(store):
     store.put("rad:1", [(120, 100), (150, 101)])
     store.run(151)
     assert c.execute("SELECT count(*), max(t_end) FROM event").fetchone() == (1, T0 + 120 * MIN)  # the same row, ended
+
+
+def test_times_go_to_the_database_in_microseconds():
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # pandas warns when it drops nanoseconds
+        assert alerts._py(pd.Timestamp("2026-12-21T01:00:00.123456789Z")) == dt.datetime(
+            2026, 12, 21, 1, 0, 0, 123456, tzinfo=dt.UTC
+        )

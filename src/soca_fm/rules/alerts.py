@@ -87,7 +87,8 @@ def _ts(v: Any) -> pd.Timestamp | None:
 
 
 def _py(t: pd.Timestamp | None) -> dt.datetime | None:
-    return None if t is None else t.to_pydatetime()
+    """For the database, which keeps microseconds (a span such as ``GIVE_UP * max_age`` can bring nanoseconds)."""
+    return None if t is None else t.floor("us").to_pydatetime()
 
 
 def episode(row: dict[str, Any]) -> Episode:

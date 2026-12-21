@@ -29,7 +29,8 @@ src/soca_fm/
   ingest/       one module per source:  python -m soca_fm.ingest <source> --help
   jobs/         the scheduler that runs everything:  python -m soca_fm.jobs status
   dashboard/    the web site (map, catalogue, jobs, alerts):  python -m soca_fm.dashboard
-  semantics.csv, thresholds.csv    what the variables mean; when a value is a warning or an alarm
+  semantics.csv                    what the variables mean
+  rules/        the rules engine: when a value is a warning or an alarm (rules.csv), alerts, notifications
 tests/          no network, no credentials, about a minute
 ```
 
