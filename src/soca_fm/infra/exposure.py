@@ -5,6 +5,7 @@ residents and their area, and the entities of critical types, each beside the mu
 answer to "how many people live in the Q100 zone of Celje" is then a read of a few rows.
 
 - A building or an entity counts where its **point** lies in a zone (a line or an area where it touches one).
+  Lines are cut into short pieces first: a pipeline of the whole country against every zone took ten minutes.
 - Only entities of class ``public`` are counted, so that the table's sums may be shown to anybody.
 - Residents are the estimate of ``infra.buildings``: census cells spread over residential area. They
   are people registered there on 1 January 2021, not those present at some hour.
@@ -47,11 +48,16 @@ SELECT e.entity_id, e.type, e.geom, m.entity_id AS municipality_id
   JOIN entity m ON m.type = 'municipality' AND ST_Intersects(m.geom, e.geom)
  WHERE e.access_class = 'public';
 CREATE INDEX ON _e USING gist (geom); ANALYZE _e; ANALYZE _hit_b;
+CREATE TEMP TABLE _piece ON COMMIT DROP AS
+SELECT entity_id, municipality_id, geom FROM _e WHERE GeometryType(geom) = 'POINT'
+ UNION ALL
+SELECT e.entity_id, e.municipality_id,
+       ST_Subdivide(CASE WHEN ST_CoveredBy(e.geom, m.geom) THEN e.geom ELSE ST_Intersection(e.geom, m.geom) END, 64)
+  FROM _e e JOIN entity m ON m.entity_id = e.municipality_id WHERE GeometryType(e.geom) <> 'POINT';
+CREATE INDEX ON _piece USING gist (geom); ANALYZE _piece;
 CREATE TEMP TABLE _hit_e ON COMMIT DROP AS
-SELECT DISTINCT h.hazard, h.scenario, coalesce(h.level, 0)::smallint AS level, e.entity_id, e.municipality_id
-  FROM hazard_zone h JOIN _e e ON ST_Intersects(h.geom, e.geom)
-  JOIN entity m ON m.entity_id = e.municipality_id
- WHERE GeometryType(e.geom) = 'POINT' OR ST_Intersects(ST_Intersection(e.geom, h.geom), m.geom)
+SELECT DISTINCT h.hazard, h.scenario, coalesce(h.level, 0)::smallint AS level, p.entity_id, p.municipality_id
+  FROM hazard_zone h JOIN _piece p ON ST_Intersects(h.geom, p.geom)
  UNION ALL
 SELECT a.hazard, l.scenario, 0::smallint, a.ref_id, a.municipality_id
   FROM hazard_at a JOIN _least l ON l.hazard = a.hazard AND a.grade >= l.grade WHERE a.subject = 'entity';
@@ -74,7 +80,7 @@ SELECT s.hazard, s.scenario, s.level, a.municipality_id, 'entity', a.type, coale
   LEFT JOIN (SELECT h.hazard, h.scenario, h.level, h.municipality_id, e.type, count(*) AS n
                FROM _hit_e h JOIN _e e USING (entity_id, municipality_id) GROUP BY 1, 2, 3, 4, 5) i
     ON (i.hazard, i.scenario, i.level, i.municipality_id, i.type) = (s.hazard, s.scenario, s.level, a.municipality_id, a.type);
-DROP TABLE _hit_b, _hit_e, _e, _least, _scn
+DROP TABLE _hit_b, _hit_e, _e, _piece, _least, _scn
 """
 
 

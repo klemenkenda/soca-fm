@@ -28,6 +28,11 @@ Times are local (CET) unless marked UTC.
 - Web: `/ops/data` (tab "Data flow"), a diagram drawn in SVG without a new library (`flowLayout.ts`, `Sankey.tsx`): one colour, every node named with its count, a band or node under the pointer is told in words below; the same numbers follow as two tables. English and Slovenian.
 - To deploy: pull, `jobs restart api`, build the web application.
 
+## 2026-12-21 18:28: Plan 12, fire and police stations deployed on sentinel
+
+- Pulled bf7cc03 (PR #158, and #138 of another session, whose web build is its own), `ingest osm`, `infra stations` (912 and 111), `registry sync`, `jobs restart api`, `infra dependencies` (804 single road accesses, of them for 93 fire stations and 17 police places), `infra landslides`, `infra wildfire`, `infra exposure`.
+- `infra exposure` had become slow (more than ten minutes): each pipeline of up to the whole country was compared as one line with every flood zone. The lines are cut into short pieces now: half a minute on a trial copy.
+
 ## 2026-12-21: Plan 12, fire and police stations from OpenStreetMap (code)
 
 - Connector `osm` (by hand, 5 MB) and `python -m soca_fm.infra stations` (D-101): 912 fire stations, 111 police places. An entity's page now credits the register it was made from. To deploy: pull, `python -m soca_fm.ingest osm`, `infra stations`, then `infra dependencies`, `infra landslides`, `infra wildfire`, `infra exposure`, `jobs restart api`. No migration.
