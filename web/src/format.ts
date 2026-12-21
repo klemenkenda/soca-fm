@@ -19,6 +19,15 @@ export function formatTime(instant: string | number | Date, lang: string): strin
   );
 }
 
+/** A clock on the wall: the time with seconds and the day with its name, in Slovenian time. */
+export function formatClock(now: number, lang: string): { time: string; day: string } {
+  const say = (how: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale(lang), { ...how, timeZone: ZONE }).format(now);
+  return {
+    time: say({ hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }),
+    day: say({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+  };
+}
+
 /**
  * A daily value's day. The API labels it by the local day and sends it as 00:00 UTC (D-004), so it
  * is read in UTC: read in the browser's zone it would move by a day west of Greenwich.

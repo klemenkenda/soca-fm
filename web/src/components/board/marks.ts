@@ -1,6 +1,6 @@
 // What the board draws and where: the kinds of live events with their icons, events close to each other put
 // together, and a place for every name so that none lies on another. All in map units (the map is 1000 wide).
-export type Kind = 'fire' | 'nature' | 'crash' | 'hazmat' | 'rescue' | 'closure' | 'quake';
+export type Kind = 'fire' | 'nature' | 'crash' | 'hazmat' | 'rescue' | 'closure' | 'quake' | 'nuclear';
 export type Risk = 'flood' | 'landslide' | 'wildfire';
 
 /** The event types the board shows. Left out: help with the ill, false alarms, technical help, roadworks, lightning. */
@@ -10,7 +10,7 @@ export const KIND_OF: Record<string, Kind> = {
   intervention_transport: 'crash',
   reported_accident: 'crash',
   intervention_hazmat: 'hazmat',
-  intervention_nuclear_other: 'hazmat',
+  intervention_nuclear_other: 'nuclear',
   intervention_rescue: 'rescue',
   closure: 'closure',
   earthquake: 'quake',
@@ -28,6 +28,7 @@ export const GLYPHS: Record<Kind | Risk, string> = {
   rescue:
     'M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0ZM8.5 12a3.5 3.5 0 1 0 7 0 3.5 3.5 0 0 0-7 0ZM5.6 5.600l4 4M14.4 14.400l4 4M18.4 5.600l-4 4M9.6 14.400l-4 4',
   closure: 'M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0ZM7.5 12h9',
+  nuclear: 'M12 3.5v11M12 20v.2',
   quake: 'M1.5 12h4l2-6 3.5 13 3-15 3 11 1.5-3h4',
   flood: 'M1.5 15c3.5-3.5 7 3.5 10.5 0s7 3.5 10.5 0M1.5 20c3.5-3.5 7 3.5 10.5 0s7 3.5 10.5 0M6 11V7l6-4.500L18 7v4',
   landslide: 'M2 21 9 5l4 4 9 12ZM14 5.500h.1M18 9h.1M17.5 4.500h.1',
@@ -40,13 +41,19 @@ export interface Point {
   y: number;
 }
 
-/** Events of a kind within `reach` of each other are one mark with their number; the first gives the place. */
-export function together<T extends Point & { kind: Kind }>(events: T[], reach = 24): (T & { n: number })[] {
-  const out: (T & { n: number })[] = [];
+/** Events of a kind within `reach` of each other are one mark with all their ids; the first gives the place. It is
+ * new when one of them is. */
+export function together<T extends Point & { id: number; kind: Kind; fresh: boolean }>(
+  events: T[],
+  reach = 24,
+): (T & { ids: number[] })[] {
+  const out: (T & { ids: number[] })[] = [];
   for (const e of events) {
     const near = out.find((o) => o.kind === e.kind && Math.hypot(o.x - e.x, o.y - e.y) < reach);
-    if (near) near.n += 1;
-    else out.push({ ...e, n: 1 });
+    if (near) {
+      near.ids.push(e.id);
+      near.fresh ||= e.fresh;
+    } else out.push({ ...e, ids: [e.id] });
   }
   return out;
 }
@@ -59,6 +66,8 @@ export interface Mark extends Point {
   r: number;
   /** alerts are always drawn; an event may lose its name; a standing risk gives way altogether */
   rank: 'alert' | 'event' | 'risk';
+  /** the size of its name against the others' */
+  type?: number;
 }
 type Side = 'right' | 'left' | 'below' | 'above';
 export interface Placed extends Mark {
@@ -73,8 +82,8 @@ const hit = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1
 const iconBox = (m: Mark): Box => [m.x - m.r, m.y - m.r, m.x + m.r, m.y + m.r];
 
 function nameBox(m: Mark, side: Side): Box {
-  const w = Math.max(...m.lines.map((l) => l.length)) * CHAR;
-  const h = m.lines.length * LINE;
+  const w = Math.max(...m.lines.map((l) => l.length)) * CHAR * (m.type ?? 1);
+  const h = m.lines.length * LINE * (m.type ?? 1);
   if (side === 'right') return [m.x + m.r + GAP, m.y - h / 2, m.x + m.r + GAP + w, m.y + h / 2];
   if (side === 'left') return [m.x - m.r - GAP - w, m.y - h / 2, m.x - m.r - GAP, m.y + h / 2];
   if (side === 'below') return [m.x - w / 2, m.y + m.r + GAP, m.x + w / 2, m.y + m.r + GAP + h];

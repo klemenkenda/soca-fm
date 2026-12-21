@@ -1,3 +1,5 @@
+import type { Alert } from '../../api/queries';
+import { byUrgency, isUrgent } from './live';
 import { centreOf, place, together, within, type Mark } from './marks';
 
 const square = (x: number, y: number, d: number) => ({
@@ -7,11 +9,12 @@ const square = (x: number, y: number, d: number) => ({
 const mark = (id: string, x: number, y: number, rank: Mark['rank']): Mark => ({ id, x, y, r: 12, rank, lines: ['Novo mesto'] });
 
 test('events of a kind beside each other are one mark; other kinds and far ones are not', () => {
-  const e = (x: number, kind: 'fire' | 'crash') => ({ x, y: 0, kind });
-  expect(together([e(0, 'fire'), e(10, 'fire'), e(5, 'crash'), e(90, 'fire')]).map((m) => [m.kind, m.n])).toEqual([
-    ['fire', 2],
-    ['crash', 1],
-    ['fire', 1],
+  const e = (x: number, kind: 'fire' | 'crash') => ({ id: x + 1, x, y: 0, kind, fresh: x === 10 });
+  const marks = together([e(0, 'fire'), e(10, 'fire'), e(5, 'crash'), e(90, 'fire')]);
+  expect(marks.map((m) => [m.kind, m.ids.length, m.fresh])).toEqual([
+    ['fire', 2, true], // new, because one of the two is
+    ['crash', 1, false],
+    ['fire', 1, false],
   ]);
 });
 
@@ -37,4 +40,18 @@ test('a place in an area, and the middle of the area', () => {
   const [lon, lat] = centreOf(both)!;
   expect(lon).toBeCloseTo(15.2);
   expect(lat).toBeCloseTo(46.2);
+});
+
+test('radiation comes first, then alarms, then the newest', () => {
+  const alert = (alert_id: number, quantity: string, level: string, opened_at = '2026-12-21T06:00:00Z') =>
+    ({ alert_id, quantity, level, opened_at, class: 'hazard', rule: 'x', subject: 'series:1' }) as Alert;
+  const items = [
+    alert(1, 'discharge', 'warning'),
+    alert(2, 'discharge', 'alarm'),
+    alert(3, 'dose_rate', 'warning'),
+    alert(4, 'dose_rate', 'alarm'),
+    alert(5, 'pm10', 'warning', '2026-12-21T08:00:00Z'),
+  ];
+  expect(items.sort(byUrgency).map((a) => a.alert_id)).toEqual([4, 3, 2, 5, 1]);
+  expect(isUrgent(alert(6, 'dose_rate', 'info'))).toBe(false);
 });

@@ -953,6 +953,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/map/roads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Motorways and main roads, for a map of the country
+         * @description The public motorways, expressways and main roads as lines, simplified to about 200 m. For a
+         *     closer look there are the vector tiles (`/tiles/roads`).
+         */
+        get: operations["map_roads_api_v1_map_roads_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/map/sites": {
         parameters: {
             query?: never;
@@ -3288,6 +3309,26 @@ export interface components {
             n: number;
             /** Source */
             source: string;
+        };
+        /** MapRoad */
+        MapRoad: {
+            /**
+             * Geometry
+             * @description GeoJSON, all roads of the kind in one MultiLineString.
+             */
+            geometry: {
+                [key: string]: unknown;
+            };
+            /**
+             * Kind
+             * @description `motorway` (with expressways) or `main`.
+             */
+            kind: string;
+        };
+        /** MapRoads */
+        MapRoads: {
+            /** Roads */
+            roads: components["schemas"]["MapRoad"][];
         };
         /** MapShape */
         MapShape: {
@@ -7796,6 +7837,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    map_roads_api_v1_map_roads_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapRoads"];
                 };
             };
             /** @description An argument cannot be used. */

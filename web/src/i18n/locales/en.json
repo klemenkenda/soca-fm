@@ -16,7 +16,8 @@
     "dashboards": "Dashboards",
     "status": "Overview",
     "forecasts": "Forecasts",
-    "board": "Situation board"
+    "board": "Situation board",
+    "live": "Situation in detail"
   },
   "header": {
     "language": "Language",
@@ -1093,7 +1094,7 @@
     }
   },
   "board": {
-    "title": "Situation in Slovenia",
+    "title": "SOČA-DT",
     "licences": "Data and licences",
     "incomplete": "Some of the data could not be loaded: the map is not complete.",
     "loggedOut": "Nobody is logged in: 112 interventions and road events are not on the map.",
@@ -1104,13 +1105,19 @@
       "crash": "traffic accident",
       "hazmat": "hazardous substance",
       "rescue": "rescue",
-      "closure": "road closed"
+      "closure": "road closed",
+      "nuclear": "nuclear or other event"
     },
     "risk": {
       "flood": "flood risk: {{n}} people",
       "landslide": "landslide risk: {{n}} people",
       "wildfire": "wildfire risk: {{n}} people"
-    }
+    },
+    "loaded": "Data last refreshed: {{time}}",
+    "marks": "Warnings, events and risks",
+    "radiationAlarm": "RADIATION ALARM",
+    "radiationWarning": "RADIATION WARNING",
+    "more": "and {{n}} more"
   },
   "licences": {
     "title": "Data and licences",
@@ -1120,5 +1127,42 @@
     "licence": "Licence",
     "none": "not stated",
     "terms": "terms"
+  },
+  "live": {
+    "title": "Situation in detail",
+    "lead": "The warnings, events and risks of the situation board, with the data behind them. Events are of the last 24 hours.",
+    "loggedOut": "You are not logged in, so 112 interventions and road events are missing.",
+    "list": "What is going on",
+    "show": "Show",
+    "shown": {
+      "all": "All",
+      "alerts": "Warnings",
+      "events": "Events",
+      "risks": "Risks"
+    },
+    "noEvents": "No events in the last 24 hours.",
+    "map": "Map of warnings and events",
+    "choose": "Choose something in the list or on the map to see its data.",
+    "gone": "This is no longer going on, or you may not see it.",
+    "past": "Past warnings",
+    "new": "new",
+    "over": "ended",
+    "ongoing": "not reported as ended",
+    "began": "Began",
+    "state": "State",
+    "road": "Road",
+    "kind": "Kind",
+    "magnitude": "Magnitude",
+    "placeUnknown": "The exact place is not known; the map shows the middle of the municipality.",
+    "station": "Measuring place",
+    "allAlerts": "All warnings",
+    "riskNote": "A standing risk, not something happening now.",
+    "exposure": "Open the exposure dashboard",
+    "around": "Within {{km}} km",
+    "nothingNear": "No other warnings or events nearby.",
+    "stations": "Nearest measuring places",
+    "noStations": "No measuring place with recent data nearby.",
+    "atRisk": "In danger areas in the municipality of {{name}}",
+    "km": "{{n}} km"
   }
 }

@@ -421,6 +421,11 @@ def test_the_base_map_holds_outlines_only(client):
     assert body["country"] is None or body["country"]["type"] in {"Polygon", "MultiPolygon", "GeometryCollection"}
 
 
+def test_the_roads_of_the_country_come_as_lines_by_kind(client):
+    for road in ok(client.get(f"{V1}/map/roads"), models.MapRoads)["roads"]:
+        assert road["kind"] in {"motorway", "main"} and road["geometry"]["type"].endswith("LineString")
+
+
 def test_exposure_answers_by_category_and_by_municipality(client):
     body = ok(client.get(f"{V1}/exposure"), models.Exposure)
     assert body["scenario"] == "Q100" and body["people_are"] == "estimate"

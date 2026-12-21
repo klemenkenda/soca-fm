@@ -4910,6 +4910,45 @@
         "title": "MapGroup",
         "type": "object"
       },
+      "MapRoad": {
+        "additionalProperties": false,
+        "properties": {
+          "geometry": {
+            "additionalProperties": true,
+            "description": "GeoJSON, all roads of the kind in one MultiLineString.",
+            "title": "Geometry",
+            "type": "object"
+          },
+          "kind": {
+            "description": "`motorway` (with expressways) or `main`.",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "geometry"
+        ],
+        "title": "MapRoad",
+        "type": "object"
+      },
+      "MapRoads": {
+        "additionalProperties": false,
+        "properties": {
+          "roads": {
+            "items": {
+              "$ref": "#/components/schemas/MapRoad"
+            },
+            "title": "Roads",
+            "type": "array"
+          }
+        },
+        "required": [
+          "roads"
+        ],
+        "title": "MapRoads",
+        "type": "object"
+      },
       "MapShape": {
         "additionalProperties": false,
         "properties": {
@@ -13879,6 +13918,58 @@
           }
         },
         "summary": "A quantity on a grid of the country",
+        "tags": [
+          "map"
+        ]
+      }
+    },
+    "/api/v1/map/roads": {
+      "get": {
+        "description": "The public motorways, expressways and main roads as lines, simplified to about 200 m. For a\ncloser look there are the vector tiles (`/tiles/roads`).",
+        "operationId": "map_roads_api_v1_map_roads_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapRoads"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Motorways and main roads, for a map of the country",
         "tags": [
           "map"
         ]
