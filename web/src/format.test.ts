@@ -1,4 +1,4 @@
-import { formatAge, formatCompact, formatDay, formatNumber, formatTime } from './format';
+import { axisLabel, formatAge, formatCompact, formatDay, formatNumber, formatTime } from './format';
 
 test('numbers follow the language', () => {
   expect(formatNumber(12345.6, 'sl')).toBe('12.345,6');
@@ -57,4 +57,15 @@ test('large counts in few characters, with B for billions', () => {
   expect(formatCompact(34_200, 'en')).toBe('34.2K');
   expect(formatCompact(812, 'en')).toBe('812');
   expect(formatCompact(1_121_972_269, 'sl')).toBe('1,1\u00a0mrd.');
+});
+
+test('the time axis shows the day as soon as the chart covers more than one', () => {
+  const day = 86400;
+  expect(axisLabel(6 * 3600, false)).toEqual({ hour: '2-digit', minute: '2-digit' });
+  // three days of half-hourly values: a label without the day would read as one night
+  expect(axisLabel(3 * day, false)).toMatchObject({ day: 'numeric', month: 'numeric', hour: '2-digit' });
+  expect(axisLabel(30 * day, false)).toEqual({ day: 'numeric', month: 'short' });
+  expect(axisLabel(3 * 365 * day, false)).toEqual({ month: 'short', year: 'numeric' });
+  // daily values labelled by the local day never show a time of day
+  expect(axisLabel(day, true)).toEqual({ day: 'numeric', month: 'short' });
 });

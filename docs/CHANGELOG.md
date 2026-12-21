@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Web application: the time axis of a chart shows the day (code only; not deployed)
+
+- A chart in the narrow panel of the map has room for one tick. The label format was chosen from the distance between the first and the last tick, which is then zero, so three days of values stood over a single label "00:00" and read as one night. The format now follows the range that is drawn (`format.axisLabel`, with a test).
+- Found while looking for `arso_live` values that seemed missing: none were. Database, API and chart held everything since 18 December.
+
 ## 2026-12-21: the overview and the map page (code, D-062)
 
 - 2026-12-20, night: PR #80 (the new look, D-060) deployed on sentinel: pull and build of `web/`, no restart.

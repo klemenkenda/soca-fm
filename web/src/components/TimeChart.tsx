@@ -4,7 +4,7 @@ import 'uplot/dist/uPlot.min.css';
 import { useEffect, useRef } from 'react';
 import uPlot from 'uplot';
 
-import { formatNumber, locale, withGaps } from '../format';
+import { axisLabel, formatNumber, locale, withGaps } from '../format';
 import { useTheme } from '../hooks';
 
 export interface TimeChartProps {
@@ -38,17 +38,11 @@ export default function TimeChart(props: TimeChartProps) {
     const css = getComputedStyle(document.documentElement);
     const ink = (name: string) => css.getPropertyValue(name).trim();
     const zone = localDay ? 'UTC' : ZONE;
-    const tick = (splits: number[]) => {
-      const span = (splits.at(-1) ?? 0) - (splits[0] ?? 0);
-      const how: Intl.DateTimeFormatOptions =
-        span < 2 * 86400
-          ? { hour: '2-digit', minute: '2-digit' }
-          : span < 12 * 86400 && !localDay
-            ? { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }
-            : span < 300 * 86400
-            ? { day: 'numeric', month: 'short' }
-            : { month: 'short', year: 'numeric' };
-      const format = new Intl.DateTimeFormat(locale(lang), { ...how, timeZone: zone });
+    // the labels follow the range that is drawn, not the ticks: a narrow chart may have one tick only
+    const tick = (plot: uPlot, splits: number[]) => {
+      const lo = plot.scales.x?.min ?? splits[0] ?? 0;
+      const hi = plot.scales.x?.max ?? splits.at(-1) ?? 0;
+      const format = new Intl.DateTimeFormat(locale(lang), { ...axisLabel(hi - lo, localDay), timeZone: zone });
       return splits.map((s) => format.format(s * 1000));
     };
     const axis = { stroke: ink('--muted'), grid: { stroke: ink('--line'), width: 1 }, ticks: { stroke: ink('--line') } };
@@ -66,7 +60,7 @@ export default function TimeChart(props: TimeChartProps) {
         cursor: { y: false },
         scales: { x: { time: true } },
         axes: [
-          { ...axis, space: 110, values: (_u, splits) => tick(splits) },
+          { ...axis, space: 110, values: (u, splits) => tick(u, splits) },
           { ...axis, size: 64, values: (_u, splits) => splits.map((v) => formatNumber(v, lang, 3)), label: unit, labelSize: 18, font: '12px Inter Variable, sans-serif', labelFont: '12px Inter Variable, sans-serif' },
         ],
         series,
