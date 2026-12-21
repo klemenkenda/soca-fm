@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
 import { useAlerts, useExpected, useLogout, useMe } from '../api/queries';
-import { hasRole, returnPath, secondFactorUrl } from '../auth';
+import { codePath, hasRole } from '../auth';
 import { useOfficial } from '../components/alerts/useOfficial';
 import { useIncidents } from '../components/board/useIncidents';
 import { useNarrow, useTheme } from '../hooks';
@@ -35,7 +35,7 @@ function initials(login: string): string {
   return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase();
 }
 
-/** The person's menu: language, theme, and for a person leaving. Closes on Escape and outside. */
+/** The person's menu: the account, for an admin people and groups, language, theme and leaving. Closes on Escape and outside. */
 function Account() {
   const { t, i18n } = useTranslation();
   const me = useMe();
@@ -73,6 +73,18 @@ function Account() {
                 {person.org && person.org !== '-' ? `, ${person.org}` : ''}
               </span>
             </div>
+          )}
+          {person && (
+            <Link to="/account" className={css.popItem} onClick={() => setOpen(false)}>
+              <Icon name="person" size={16} />
+              {t('account.title')}
+            </Link>
+          )}
+          {hasRole(me.data, 'admin') && (
+            <Link to="/people" className={css.popItem} onClick={() => setOpen(false)}>
+              <Icon name="people" size={16} />
+              {t('people.title')}
+            </Link>
           )}
           <div className={css.popRow}>
             <span className={css.popLabel}>
@@ -243,7 +255,7 @@ export function Shell({ pages }: { pages: Page[] }) {
         {person?.pending_role && (
           <p className={css.notice} role="status">
             {t('secondFactor.notice', { role: t(`user.role.${person.pending_role}`) })}{' '}
-            <a href={secondFactorUrl(returnPath(here))}>{t('secondFactor.action')}</a>
+            <Link to={codePath(here)}>{t('secondFactor.action')}</Link>
           </p>
         )}
         <main className={css.content}>

@@ -37,15 +37,31 @@
   },
   "secondFactor": {
     "notice": "The role {{role}} needs a second factor. Until you enter the code you work as an analyst.",
-    "action": "Enter the code"
+    "action": "Enter the code",
+    "title": "Second factor",
+    "enrol": "Your role needs a second factor. Add this key to an authenticator app on your phone, then enter the code it shows.",
+    "due": "Enter the six-digit code from your authenticator app.",
+    "key": "Key",
+    "open": "Open in the authenticator app on this device",
+    "code": "Code",
+    "send": "Continue",
+    "wrong": "That code was not accepted. Wait for the next one and try again."
   },
   "login": {
     "title": "Log in",
-    "intro": "You can log in if you were invited. Public data is visible without logging in.",
+    "intro": "Accounts are made by an administrator. Public data is visible without logging in. If you forgot your password, ask an administrator for a new link.",
     "with": "Log in with {{name}}",
-    "none": "No way to log in is switched on.",
     "already": "You are logged in as {{login}}.",
-    "back": "Back to the situation"
+    "back": "Back to the situation",
+    "or": "or",
+    "name": "Username",
+    "password": "Password",
+    "wrong": "The username or the password is not right, or there were too many tries. After ten tries wait a quarter of an hour.",
+    "refused": "Login refused. That account is not linked to anybody here. Ask an administrator for an invitation.",
+    "linkUsed": "This link was used or has run out. Ask an administrator for a new one.",
+    "welcome": "Welcome, {{login}}",
+    "invited": "Choose a password, or link the account you will log in with from now on. The link works once.",
+    "choose": "Save the password and log in"
   },
   "state": {
     "loading": "Loading …",
@@ -1230,5 +1246,101 @@
     "otherLanguage": "ARSO wrote this in Slovenian only.",
     "inside": "Inside this area now",
     "nothingInside": "None of our own warnings and no events in this area."
+  },
+  "password": {
+    "new": "New password",
+    "again": "The same once more",
+    "current": "Current password",
+    "rule": "At least 10 characters. Three or four unrelated words are easy to remember and hard to guess.",
+    "not": {
+      "same": "The two passwords are not the same.",
+      "short": "The password is too short: it needs at least 10 characters.",
+      "long": "The password is too long: at most 200 characters.",
+      "login": "The password must not contain the username.",
+      "common": "That password is among the first ones anybody would try. Choose another.",
+      "current": "The current password is not right."
+    }
+  },
+  "account": {
+    "title": "My account",
+    "connect": "Link {{name}}",
+    "change": "Change the password",
+    "first": "Choose a password",
+    "save": "Save the password",
+    "changed": "The password is saved. Your sessions on other devices have ended."
+  },
+  "people": {
+    "title": "People and groups",
+    "tab": {
+      "people": "People",
+      "groups": "Groups"
+    },
+    "lead": "Who has an account. A role says what somebody may do; groups open data that is not public.",
+    "add": "Add a person",
+    "person": "Person",
+    "login": "Username",
+    "loginRule": "Letters, digits, dot, hyphen. It cannot be changed later.",
+    "name": "Name",
+    "org": "Institution",
+    "email": "E-mail (optional)",
+    "role": "Role",
+    "groups": "Groups",
+    "noGroups": "none",
+    "ways": "Logs in with",
+    "password": "password",
+    "notYet": "not yet",
+    "lastLogin": "Last login",
+    "never": "never",
+    "off": "switched off",
+    "may": {
+      "viewer": "Sees public data and what groups open.",
+      "analyst": "Also runs scenarios, edits dashboards and exports.",
+      "operator": "Also handles alerts and sees Operations.",
+      "admin": "Sees everything and manages people."
+    },
+    "ceiling": "Other data",
+    "ceilingHint": "Up to which class: places, scenarios and dashboards that belong to no source.",
+    "class": {
+      "public": "public",
+      "restricted": "restricted",
+      "internal": "internal"
+    },
+    "create": "Create and get the link",
+    "cancel": "Cancel",
+    "done": "Done",
+    "save": "Save",
+    "saved": "Saved",
+    "newLink": "New login link",
+    "link": "Send this link to {{login}} directly. It works once, for {{days}} days, and is shown only now. With it the person chooses a password or links GitHub; an existing password is replaced.",
+    "linkLabel": "One-time link",
+    "copy": "Copy",
+    "copied": "Copied",
+    "reset": "Reset the second factor",
+    "resetSure": "The person will have to set up the app again.",
+    "disable": "Switch off",
+    "disableSure": "The person is logged out at once.",
+    "enable": "Switch on",
+    "groupsLead": "Members of a group see the sources that are open to it, besides what is public.",
+    "addGroup": "Add a group",
+    "groupName": "Name of the group",
+    "description": "Description (optional)",
+    "createGroup": "Create the group",
+    "noGroupsYet": "There are no groups yet.",
+    "rename": "Rename",
+    "delete": "Delete",
+    "deleteSure": "The members lose what the group opens to them.",
+    "members": "Members",
+    "addMember": "Add a member",
+    "takeOut": "Take {{name}} out of the group",
+    "sources": "Open sources",
+    "addSource": "Open a source",
+    "upTo": "Up to which class",
+    "close": "Close {{name}} to the group",
+    "failed": {
+      "403": "This is not allowed. The last administrator can be neither switched off nor given another role.",
+      "409": "That name is taken already. Choose another.",
+      "429": "Too many tries. Wait a minute.",
+      "other": "That did not work. Check what was entered and try again."
+    }
   }
 }

@@ -194,8 +194,9 @@ def for_user(
         if user["role"] == "admin":
             return Access(**base, classes=frozenset(CLASSES), everything=True)
         grants = cur.execute(
-            "SELECT source_id, access_class FROM source_grant WHERE user_id = %s OR (org IS NOT NULL AND org = %s)",
-            [user_id, user["org"]],
+            "SELECT source_id, access_class FROM source_grant WHERE user_id = %s OR (org IS NOT NULL AND org = %s) "
+            "OR group_id IN (SELECT group_id FROM user_group_member WHERE user_id = %s)",
+            [user_id, user["org"], user_id],
         ).fetchall()
     internal = frozenset(g["source_id"] for g in grants if g["access_class"] == "internal")
     restricted = frozenset(g["source_id"] for g in grants) | internal

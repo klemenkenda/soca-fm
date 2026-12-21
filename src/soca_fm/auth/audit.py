@@ -74,8 +74,20 @@ def recent(
 
 
 # what a week of the log is read for: actions that should be rare
-WATCHED = ("login.refused", "second_factor.refused", "token.new_ip")
-CHANGES = ("user.create", "user.update", "grant.give", "grant.take", "second_factor.reset", "token.create")
+WATCHED = ("login.refused", "second_factor.refused", "password.refused", "token.new_ip")
+CHANGES = (
+    "user.create",
+    "user.update",
+    "grant.give",
+    "grant.take",
+    "group.create",
+    "group.delete",
+    "group.add",
+    "group.remove",
+    "password.set",
+    "second_factor.reset",
+    "token.create",
+)
 
 
 def digest(conn: Conn, by: Access, days: int = 7) -> dict[str, Any]:

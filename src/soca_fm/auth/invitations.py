@@ -1,4 +1,5 @@
-"""One-time links that let an invited person bind a Google or GitHub account to their account here.
+"""One-time links that let an invited person bind a Google or GitHub account to their account here, or
+choose a password for it.
 
 The link carries 32 random bytes; the database holds their SHA-256. It works once, for seven days,
 and only for the account it was made for. It is shown once, to the admin who made it.

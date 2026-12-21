@@ -4,6 +4,7 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import type { Role } from './api/queries';
 import { Moved } from './components/Moved';
 import { Loading } from './components/states';
+import { AccountPage } from './pages/AccountPage';
 import { AlertsPage } from './pages/AlertsPage';
 import { Board } from './pages/Board';
 import { Catalogue } from './pages/Catalogue';
@@ -24,6 +25,9 @@ import { StatusPage } from './pages/StatusPage';
 
 // the map brings Leaflet along: it is fetched when the page is opened, not with every page
 const MapPage = lazy(() => import('./pages/MapPage').then((m) => ({ default: m.MapPage })));
+
+// only an admin opens it
+const PeoplePage = lazy(() => import('./pages/PeoplePage').then((m) => ({ default: m.PeoplePage })));
 
 // the dashboards bring their widgets and the editor along
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
@@ -73,6 +77,17 @@ export const PAGES: Page[] = [
   { path: 'catalogue/sources/:name', least: 'viewer', element: <Source /> },
   { path: 'series/:id', element: <SeriesPage /> },
   { path: 'entities/:id', element: <EntityPage /> },
+  // these two are reached from the person's menu (`shell/Shell.tsx`)
+  { path: 'account', least: 'viewer', element: <AccountPage /> },
+  {
+    path: 'people',
+    least: 'admin',
+    element: (
+      <Suspense fallback={<Loading />}>
+        <PeoplePage />
+      </Suspense>
+    ),
+  },
   { path: 'ops', label: 'nav.ops', least: 'operator', icon: 'ops', element: <StatusPage /> },
   { path: 'ops/machines', least: 'operator', element: <OpsOverview /> },
   { path: 'ops/live', least: 'operator', element: <OpsLive /> },

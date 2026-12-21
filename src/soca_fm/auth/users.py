@@ -18,6 +18,11 @@ from .errors import Forbidden
 Conn = psycopg.Connection[Any]
 
 _COLUMNS = "user_id, login, name, email, org, role, data_class, enabled, created_at, last_login"
+_HAS = (  # for a query over ``app_user u``
+    "u.password_hash IS NOT NULL AS has_password, u.totp_confirmed IS NOT NULL AS has_second_factor, "
+    "(SELECT coalesce(jsonb_agg(jsonb_build_object('group_id', g.group_id, 'name', g.name) ORDER BY g.name), '[]') "
+    " FROM user_group_member m JOIN user_group g USING (group_id) WHERE m.user_id = u.user_id) AS groups "
+)
 _CHANGEABLE = ("name", "email", "org", "role", "data_class", "enabled")
 
 
@@ -76,9 +81,24 @@ def list_all(conn: Conn, by: Access) -> list[dict[str, Any]]:
         return cur.execute(
             f"SELECT {_COLUMNS}, "
             "  (SELECT coalesce(array_agg(i.provider ORDER BY i.provider), '{}') FROM user_identity i "
-            "    WHERE i.user_id = u.user_id) AS providers "
-            "FROM app_user u ORDER BY login"
+            "    WHERE i.user_id = u.user_id) AS providers, "
+            f"{_HAS} FROM app_user u ORDER BY login"
         ).fetchall()
+
+
+def own(conn: Conn, access: Access) -> dict[str, Any]:
+    """The caller's own account, for the account page."""
+    with conn.cursor(row_factory=dict_row) as cur:
+        row = cur.execute(
+            f"SELECT {_COLUMNS}, "
+            "  (SELECT coalesce(array_agg(i.provider ORDER BY i.provider), '{}') FROM user_identity i "
+            "    WHERE i.user_id = u.user_id) AS providers, "
+            f"{_HAS} FROM app_user u WHERE user_id = %s",
+            [access.user_id],
+        ).fetchone()
+    if row is None:
+        raise LookupError("no account")
+    return row
 
 
 def stale(conn: Conn, by: Access, days: int = 90) -> list[dict[str, Any]]:
@@ -155,6 +175,18 @@ def _source_id(conn: Conn, source: str) -> int:
     return int(row[0])
 
 
+def _holder(user_id: int | None, org: str | None, group_id: int | None) -> tuple[str, int | str]:
+    """The column and the value of the one person, institution or group a grant is for."""
+    given = [(c, v) for c, v in (("user_id", user_id), ("org", org), ("group_id", group_id)) if v is not None]
+    if len(given) != 1:
+        raise ValueError("a grant is for one person, one institution or one group")
+    return given[0]
+
+
+def _named(column: str, value: int | str) -> str:
+    return f"{column.removesuffix('_id')}:{value}"  # user:12, org:URSZR, group:3
+
+
 def grant(
     conn: Conn,
     by: Access,
@@ -162,44 +194,40 @@ def grant(
     user_id: int | None = None,
     org: str | None = None,
     access_class: str = "restricted",
+    group_id: int | None = None,
 ) -> None:
-    """Let one person or every account of an institution see a source's data up to ``access_class``."""
+    """Let one person, every account of an institution or every member of a group see a source's data
+    up to ``access_class``."""
     _admin(by)
-    if (user_id is None) == (org is None):
-        raise ValueError("a grant is for one person or for one institution")
+    column, value = _holder(user_id, org, group_id)
     if access_class not in ("restricted", "internal"):
         raise ValueError(f"a grant is for restricted or internal data, not {access_class!r}")
     sid = _source_id(conn, source)
-    if user_id is not None:
-        conn.execute(
-            "INSERT INTO source_grant (user_id, source_id, access_class, granted_by) VALUES (%s, %s, %s, %s) "
-            "ON CONFLICT (user_id, source_id) WHERE user_id IS NOT NULL "
-            "DO UPDATE SET access_class = EXCLUDED.access_class, granted_by = EXCLUDED.granted_by, granted_at = now()",
-            [user_id, sid, access_class, by.user_id],
-        )
-    else:
-        conn.execute(
-            "INSERT INTO source_grant (org, source_id, access_class, granted_by) VALUES (%s, %s, %s, %s) "
-            "ON CONFLICT (org, source_id) WHERE org IS NOT NULL "
-            "DO UPDATE SET access_class = EXCLUDED.access_class, granted_by = EXCLUDED.granted_by, granted_at = now()",
-            [org, sid, access_class, by.user_id],
-        )
-    who = f"user:{user_id}" if user_id is not None else f"org:{org}"
-    audit.write(conn, by, "grant.give", who, {"source": source, "class": access_class})
+    if group_id is not None and not conn.execute("SELECT 1 FROM user_group WHERE group_id = %s", [value]).fetchone():
+        raise LookupError(f"no group {group_id}")
+    conn.execute(  # ``column`` is one of the three of _holder
+        f"INSERT INTO source_grant ({column}, source_id, access_class, granted_by) VALUES (%s, %s, %s, %s) "
+        f"ON CONFLICT ({column}, source_id) WHERE {column} IS NOT NULL "
+        "DO UPDATE SET access_class = EXCLUDED.access_class, granted_by = EXCLUDED.granted_by, granted_at = now()",
+        [value, sid, access_class, by.user_id],
+    )
+    audit.write(conn, by, "grant.give", _named(column, value), {"source": source, "class": access_class})
 
 
-def revoke(conn: Conn, by: Access, source: str, user_id: int | None = None, org: str | None = None) -> bool:
+def revoke(
+    conn: Conn,
+    by: Access,
+    source: str,
+    user_id: int | None = None,
+    org: str | None = None,
+    group_id: int | None = None,
+) -> bool:
     _admin(by)
-    if (user_id is None) == (org is None):
-        raise ValueError("a grant is for one person or for one institution")
+    column, value = _holder(user_id, org, group_id)
     sid = _source_id(conn, source)
-    if user_id is not None:
-        n = conn.execute("DELETE FROM source_grant WHERE user_id = %s AND source_id = %s", [user_id, sid]).rowcount
-    else:
-        n = conn.execute("DELETE FROM source_grant WHERE org = %s AND source_id = %s", [org, sid]).rowcount
+    n = conn.execute(f"DELETE FROM source_grant WHERE {column} = %s AND source_id = %s", [value, sid]).rowcount
     if n:
-        who = f"user:{user_id}" if user_id is not None else f"org:{org}"
-        audit.write(conn, by, "grant.take", who, {"source": source})
+        audit.write(conn, by, "grant.take", _named(column, value), {"source": source})
     return bool(n)
 
 
@@ -207,7 +235,7 @@ def grants(conn: Conn, by: Access) -> list[dict[str, Any]]:
     _admin(by)
     with conn.cursor(row_factory=dict_row) as cur:
         return cur.execute(
-            "SELECT g.grant_id, g.org, g.user_id, u.login, s.name AS source, g.access_class, g.granted_at "
+            "SELECT g.grant_id, g.org, g.user_id, u.login, g.group_id, v.name AS group_name, s.name AS source, g.access_class, g.granted_at "
             "FROM source_grant g JOIN source s USING (source_id) LEFT JOIN app_user u ON u.user_id = g.user_id "
-            "ORDER BY s.name, g.org, u.login"
+            "LEFT JOIN user_group v ON v.group_id = g.group_id ORDER BY s.name, g.org, u.login, v.name"
         ).fetchall()

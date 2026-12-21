@@ -7,6 +7,7 @@ import { RouterProvider, type RouteObject } from 'react-router';
 import { createQueryClient } from './api/queries';
 import type { Page } from './pages';
 import { Login } from './pages/Login';
+import { LoginCode } from './pages/LoginCode';
 import { NotFound } from './pages/NotFound';
 import { Guard } from './shell/Guard';
 import { Shell } from './shell/Shell';
@@ -28,6 +29,7 @@ export function routes(pages: Page[]): RouteObject[] {
           return page.path === '' ? { index: true, element } : { path: page.path, element };
         }),
         { path: 'login', element: <Login /> },
+        { path: 'login/code', element: <LoginCode /> },
         { path: '*', element: <NotFound /> },
       ],
     },
@@ -48,7 +50,7 @@ export function createApp(
   const router = createRouter(routes(pages));
   const client = createQueryClient(() => {
     const { pathname, search } = router.state.location;
-    if (pathname === '/login') return;
+    if (pathname === '/login' || pathname === '/login/code') return;
     void router.navigate(`/login?next=${encodeURIComponent(pathname + search)}`);
   });
   const element = (

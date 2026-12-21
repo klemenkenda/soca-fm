@@ -250,12 +250,43 @@ export const OPERATOR = {
 export const READER = { ...OPERATOR, login: 'eva.bralka', role: 'viewer', scopes: ['read'] };
 export const ANALYST = { ...OPERATOR, login: 'jan.analitik', role: 'analyst', scopes: ['read'] };
 
+const made = '2026-12-21T08:00:00Z';
+const PERSON = {
+  email: null, data_class: 'public', enabled: true, created_at: made, last_login: made, providers: [],
+  has_password: true, has_second_factor: false, groups: [],
+};
+/** People and their groups, as an admin sees them. */
+export function people(table: Record<string, Answer>) {
+  const duty = { group_id: 1, name: 'Civil protection' };
+  table['GET /api/v1/auth/users'] = {
+    body: {
+      items: [
+        { ...PERSON, user_id: 1, login: 'ana.novak', name: 'Ana Novak', org: 'IJS', role: 'admin', providers: ['github'], has_second_factor: true },
+        { ...PERSON, user_id: 2, login: 'eva.bralka', name: 'Eva Bralka', org: 'URSZR', role: 'viewer', groups: [duty] },
+        { ...PERSON, user_id: 3, login: 'jan.analitik', name: 'Jan Analitik', org: 'ARSO', role: 'analyst', has_password: false, last_login: null },
+      ],
+    },
+  };
+  table['GET /api/v1/auth/groups'] = {
+    body: {
+      items: [
+        {
+          ...duty, description: 'Who is on duty', created_at: made,
+          members: [{ user_id: 2, login: 'eva.bralka', name: 'Eva Bralka' }],
+          sources: [{ source: 'arso_hydro', access_class: 'restricted' }],
+        },
+      ],
+    },
+  };
+  return table;
+}
+
 type Answer = { status?: number; body: unknown; type?: string };
 
 export function answers(me: object = ANONYMOUS): Record<string, Answer> {
   return {
     'GET /api/v1/auth/me': { body: me },
-    'GET /api/v1/auth/providers': { body: { items: [] } },
+    'GET /api/v1/auth/providers': { body: { providers: ['github'] } },
     'GET /api/v1/quantities': {
       body: {
         items: [

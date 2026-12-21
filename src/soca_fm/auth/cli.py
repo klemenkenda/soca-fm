@@ -5,6 +5,7 @@
     python -m soca_fm.auth user list
     python -m soca_fm.auth user set LOGIN [--role R] [--data-class C] [--org ORG] [--disable | --enable]
     python -m soca_fm.auth invite LOGIN                      a one-time link, shown once
+    python -m soca_fm.auth passwd LOGIN                      choose a password: it is asked for, never shown
     python -m soca_fm.auth grant SOURCE (--user LOGIN | --org ORG) [--internal]
     python -m soca_fm.auth revoke SOURCE (--user LOGIN | --org ORG)
     python -m soca_fm.auth review [--days 90]                accounts nobody used for so long (every 6 months)
@@ -19,6 +20,7 @@ Every change is in the audit log with no user, action as in the application.
 from __future__ import annotations
 
 import argparse
+import getpass
 from typing import Any
 
 import psycopg
@@ -26,8 +28,9 @@ import psycopg
 from soca_fm import config
 from soca_fm.store import db
 
-from . import audit, invitations, providers, sessions, tokens, totp, users
+from . import audit, invitations, passwords, providers, sessions, tokens, totp, users
 from .access import CLASSES, ROLES, Access
+from .errors import WeakPassword
 
 Conn = psycopg.Connection[Any]
 SYSTEM = Access.system()
@@ -88,6 +91,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--reset-second-factor", action="store_true", help="a lost phone: enrol again at the next login")
 
     sub.add_parser("invite").add_argument("login")
+    sub.add_parser("passwd").add_argument("login")
     for name in ("grant", "revoke"):
         p = sub.add_parser(name)
         p.add_argument("source")
@@ -115,7 +119,7 @@ def main(argv: list[str] | None = None) -> int:
             for u in users.list_all(conn, SYSTEM):
                 state = "" if u["enabled"] else "  DISABLED"
                 seen = f"{u['last_login']:%Y-%m-%d}" if u["last_login"] else "never"
-                via = ",".join(u["providers"]) or "not yet linked"
+                via = ",".join([*u["providers"], *(["password"] if u["has_password"] else [])]) or "not yet linked"
                 print(
                     f"{u['login']:<24} {u['role']:<9} {u['data_class']:<11} {u['org'] or '':<20} {via:<16} {seen}{state}"
                 )
@@ -138,6 +142,18 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "invite":
             token = invitations.create(conn, SYSTEM, _user(conn, args.login)["user_id"])
             print(f"One-time link for {args.login}, valid 7 days, shown only now:\n  {invitation_link(token)}")
+        elif args.command == "passwd":
+            whom_id = _user(conn, args.login)["user_id"]
+            first = getpass.getpass(f"New password of {args.login}: ")
+            if first != getpass.getpass("Once more: "):
+                raise SystemExit("The two are not the same. Nothing was changed.")
+            try:
+                passwords.put(conn, SYSTEM, whom_id, first)
+            except WeakPassword as exc:
+                raise SystemExit(
+                    f"Not taken ({exc.reason}): at least {passwords.SHORTEST} characters, without the login."
+                ) from None
+            print(f"The password of {args.login} is set. The account's sessions ended.")
         elif args.command == "grant":
             cls = "internal" if args.internal else "restricted"
             whom_id = _user(conn, args.user)["user_id"] if args.user else None
