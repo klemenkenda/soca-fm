@@ -2,6 +2,8 @@
 
 **Phase 3.** Depends on 04–07; forecast alerts need 11.
 
+**State, 2026-12-21, floods:** the river forecast shown is `river_mix` (D-104): Chronos-2 with runoff, moved towards a net fitted on 1995 to 2024 that can go beyond the record. Linear, MLP, LSTM, graph, TFT and N-HiTS models were compared for it. Warnings of high water were replayed for 2023 and 2024 and for August 2023 (step 16 in part, step 19: the rule stays at 50 %). Five of the six acceptance checks are met. What limits floods now is the forecast of rain.
+
 **State, 2026-12-21, rivers:** the rain, temperature and snow of each gauge's whole catchment and the gauges upstream are inputs of the river forecast (`chronos2_runoff`, D-102); tested on 2023 and 2024 with ECMWF as issued. An extreme flood is still far too low. Not done: the parts of the Drava, the Mura and the Kolpa abroad, a model trained on the archives as a whole.
 
 **State, 2026-12-21, issue times:** the live groups are issued at 02:20, 08:20, 14:20 and 20:20 UTC, soon after ECMWF's runs arrive, and the ECMWF job asks every half hour, to today's runs (D-092).
@@ -99,7 +101,7 @@ Keep the list in `src/soca_fm/forecast/targets.yaml` (quantity, selector, step, 
 - [x] 30-day back-test table for rivers and air exists for persistence, seasonal naive, ETS and Chronos-2, with skill scores and coverage. *(2026-12-21, D-082: 120 issue times to 2026-12-20.)*
 - [ ] Live: a forecast for every enabled target exists for each of the last 24 scheduled issue times; cycle time recorded. *(Running since 2026-12-21 00:20 UTC, every six hours; 24 issue times are reached on 2026-12-27. A run keeps its seconds in its inputs.)*
 - [x] Coverage of the 10–90 % band on the back-test is between 70 % and 90 %; otherwise calibrate (conformal adjustment per lead bucket) and note it. *(2026-12-21, D-082, for the models that are shown: Chronos-2 on air is calibrated and held 76 to 81 % on days it had not seen; rivers, sea and power up to three days are inside as they are. Power at four to seven days is at 69.6 %.)*
-- [ ] Replay of 2023-08-04 with forecast rules: lead time and false alarms in the weeks before, reported.
+- [x] Replay of 2023-08-04 with forecast rules: lead time and false alarms in the weeks before, reported. *(2026-12-21, D-104, in days as the owner agreed: of 56 gauges that passed the first high-water level 9 had a warning by that morning at 50 %, 3 of them a day or more ahead; none for nothing in the seven weeks before. The flood would have been missed at most gauges, because ECMWF had a quarter of the rain.)*
 - [x] GPU peak memory under 9 GB during a full cycle. *(2026-12-21, D-082: 0.78 GB for the largest group, all river series at once; each run keeps its own peak in its inputs.)*
 
 ## Pitfalls

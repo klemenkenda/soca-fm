@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 13, a net for floods in the river forecast (code)
+
+- New model `river_mix`, shown for rivers in place of `chronos2_runoff` (D-104): the latter moved towards a small net fitted on ARSO's daily archive of 1995 to 2024, which can go beyond the record. `forecast/river_net.py`, `river_net_fit.py`, `river_net.npz` (0.6 MB). `chronos2` alone is no longer run for rivers. No migration.
+- The flood of August 2023 and the high waters of 2023 and 2024 were replayed: more warnings are right than before, and most crossings are still missed.
+- To deploy: pull, `jobs restart forecast`, `jobs restart api`, build `web/`; then a back-test of rivers with `--keep-scores`, because a warning needs the skill of the model shown.
+
 ## 2026-12-21: Plan 12 and 15, a map of the objects (code)
 
 - New page `/objects` ("Zemljevid objektov"): every type of entity with its number, on the map from vector tiles, with roads, rivers and flood zones; search by name; the facts and ties of a chosen object; what has no position and what there is nothing of yet (D-103).

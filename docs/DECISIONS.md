@@ -1649,3 +1649,75 @@ The owner asked for a page like the map, without sensor data, that shows every e
 - **Tiles are counted apart** in the requests per minute, five times the allowance: a visitor without a login has 60 a minute, which one look around the map would use up.
 - **Colour is the group, shape is the type** (`web/src/components/map/entityKinds.ts`). A type added to the vocabulary shows in the last group until it is named there.
 
+## D-104: River forecasts are mixed with a net that can go beyond the record (2026-12-21)
+
+The owner asked what to use for floods: something that can go beyond the values observed, so not trees; a linear regression, an MLP, or more advanced deep learning; with past values and their aggregates over the catchment as inputs. The models of our earlier study of river levels (`rok-klancic/foundation-models`: ridge, LightGBM, N-HiTS, TFT, TimesFM, Chronos-2) were looked at too. Fine-tuning Chronos-2, which that study also prepares, was not tried.
+
+**The comparison.** Daily mean flow of about 140 gauges, one to three days ahead. Learnt from 1995 to 2018 with ERA5-Land; tested on 2023 and 2024 with ECMWF's forecasts as issued. Less error than persistence on day 1, 2 and 3:
+
+| Model | all days | highest 5 % of flows |
+|---|---|---|
+| Chronos-2 with runoff (D-102) | 30 / 44 / 40 % | 27 / 34 / 28 % |
+| linear, per gauge, 79 inputs | 28 / 43 / 40 % | 40 / 49 / 37 % |
+| linear, floods weighted | 6 / 24 / 26 % | 41 / 49 / 38 % |
+| MLP, the same inputs | 43 / 52 / 48 % | 40 / 46 / 37 % |
+| **MLP, floods weighted** | 40 / 50 / 46 % | 40 / 51 / 41 % |
+| LSTM, 120 days | 41 / 49 / 45 % | 46 / 51 / 42 % |
+| LSTM with states passed along the river network | 41 / 49 / 45 % | 44 / 51 / 41 % |
+| Temporal Fusion Transformer | 41 / 49 / 46 % | 48 / 52 / 43 % |
+| N-HiTS (trained for less long) | 30 / 42 / 41 % | 37 / 48 / 37 % |
+| mean of MLP, LSTM, network, TFT | 42 / 50 / 46 % | 46 / 52 / 42 % |
+
+All of them have a straight-line path from the inputs to the answer, so that none is bound by what it has seen. A temporal convolution and a plain transformer were stopped before they were tested: they were slow and, on 2019 to 2022, the convolution was no better. The LSTM, the network and the TFT were trained once each, the MLP and the linear models are not tuned beyond what is said here; differences of two or three points mean little.
+
+**Decision.** The MLP with floods weighted (`forecast/river_net.py`). The deep sequence models are up to seven points better on the first day of high flows and equal after it; the MLP needs no GPU and no library, reads the 28 days of context there are, is fitted in a minute, and what it is given can be read in one function.
+
+- **Inputs** (76): the past flow with its changes over 1 to 10 days, means and highest values over 3 to 28; the same of the gauges next upstream and of all gauges upstream together; the simulated flow of the catchment; its rain over 1 to 28 days, temperature and snow; for the days ahead the simulated flow, rain, temperature, melt, and rain times how wet the catchment is.
+- **Beyond the record**: with 200 mm of rain in a day on a river at its mean flow it answers 22 times the mean flow, with 800 mm 90 times, in the middle over the gauges.
+- **Fit** (`forecast/river_net_fit.py`, `river_net.npz`): the shipped one on 1995 to 2024; every number in this entry that is said to be a test is of one fitted to the end of 2018.
+
+**`river_mix`** is what is shown. The net knows days, not hours, and not where the river stands this hour. So the hourly forecast of `chronos2_runoff` is moved so that its daily means come 25 % of the way to the net's on the first day, 50 % on the second and third. The weights were chosen on the summer of 2020, the one other period with hourly values. Water levels are moved by the rating curve of the gauge. If the net has missed to the same side on nearly all of the last 14 days (a river diverted, a gauge moved since 2024), the median miss is taken off.
+
+**By the hour**, less error than persistence at 7-24, 25-48 and 49-72 h, discharge, the gauge in the middle and the highest 5 % of flows:
+
+| | middle gauge | high flows |
+|---|---|---|
+| Summer 2020, ERA5-Land's rain: Chronos-2 with runoff | 26 / 27 / 30 % | 12 / 8 / 7 % |
+| the same: `river_mix` | 28 / 32 / 31 % | 18 / 20 / 17 % |
+| 2 to 18 December 2026, ECMWF as issued: Chronos-2 with runoff | 0 / 11 / 14 % | 0 / 20 / 17 % |
+| the same: `river_mix` | 8 / 31 / 31 % | 9 / 46 / 36 % |
+
+In December it was better than `chronos2_runoff` at about three gauges in four, and worse at some small and dammed ones. The correction for a constant miss was added after seeing December, so that period is not a clean test of it.
+
+The shipped files through the back-test of the system, all 326 series, 2 to 18 December, 33 issue times; skill against seasonal naive (coverage of the 10-90 % band):
+
+| Model | 1-6 h | 7-24 h | 25-48 h | 49-72 h |
+|---|---:|---:|---:|---:|
+| Chronos-2 with runoff | +0.56 (81 %) | +0.19 (79 %) | +0.20 (78 %) | +0.18 (76 %) |
+| `river_mix` | +0.56 (82 %) | +0.19 (83 %) | +0.25 (84 %) | +0.20 (82 %) |
+| `river_mix`, oracle | +0.56 | +0.20 | +0.27 | +0.26 |
+
+**Warnings of high water, replayed.** ARSO's first high-water level, daily means, every third day of 2023 and 2024, only from days on which the gauge was still below it; it was passed within three days 166 times:
+
+| Warn when the probability is at least | Chronos-2 with runoff: right / for nothing | `river_mix`: right / for nothing |
+|---|---|---|
+| 50 % (the rule of D-093) | 7 / 10 | 23 / 16 |
+| 25 % | 25 / 49 | 62 / 76 |
+| 10 % | 53 / 202 | 92 / 295 |
+
+The rule stays at 50 %: 41 % of its warnings are for nothing, already more than the one in three that plan 13 names, and at 25 % it would be more than half. It finds one crossing in seven. For the second and third level it finds next to nothing.
+
+**August 2023, replayed by the day** (the fifth acceptance check of plan 13; the owner agreed on 2026-12-21 to a replay in days, there being no hourly record). 56 gauges passed the first level, 36 on 4 August and 20 on the 5th. First warning before the day it was passed:
+
+| | two days or more | one day | that morning | never |
+|---|---:|---:|---:|---:|
+| Chronos-2 with runoff, 50 % | 0 | 0 | 3 | 53 |
+| `river_mix`, 50 % | 1 | 2 | 6 | 47 |
+| `river_mix`, 25 % | 5 | 3 | 9 | 39 |
+| `river_mix`, 10 % | 9 | 5 | 10 | 32 |
+
+In the seven weeks before (15 June to 2 August), counting each gauge and day apart, `river_mix` warned for nothing 0, 1 and 5 times at 50, 25 and 10 %, and also missed all 46 passings of the first level at 50 %. **So the system would not have warned of the flood of August 2023.** ARSO's warnings are what to follow. The days are means; the hourly peaks were higher and the levels were passed earlier than counted here.
+
+**What limits it now is the rain.** For 3 August noon to the end of the 4th the stations measured 172 mm over the catchments in the middle, ERA5-Land has 79, and ECMWF's runs of the 2nd to the 4th had 35 to 47. No model of rivers makes good for that. Next would be a finer forecast of rain or an ensemble, and the rain measured at ARSO's stations for the days behind.
+
+**Consequences.** `chronos2` alone is no longer run for rivers, so that no more is stored than before; its back-tests stay. After every new `runoff.json` the net has to be fitted again. Gauges outside the 151, and water levels without a rating curve, keep the forecast of `chronos2_runoff`.
