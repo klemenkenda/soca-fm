@@ -110,6 +110,49 @@ def test_a_point_near_the_edge_is_in_the_next_tile_too(map_data):
     assert b"GASILSKI DOM OB ROBU" in beside and "GASILSKI DOM DALEČ".encode() not in beside
 
 
+def _kinds(mvt: bytes) -> list[int]:
+    """The geometry types of a tile's features (1 point, 2 line, 3 area), read from the protocol buffer."""
+
+    def fields(buf: bytes):
+        i = 0
+        while i < len(buf):
+            key, i = _varint(buf, i)
+            if key & 7 == 0:
+                value, i = _varint(buf, i)
+                yield key >> 3, value
+            elif key & 7 == 2:
+                n, i = _varint(buf, i)
+                yield key >> 3, buf[i : i + n]
+                i += n
+            else:
+                i += 8 if key & 7 == 1 else 4
+
+    return [v for _, layer in fields(mvt) for f, feat in fields(layer) if f == 2 for k, v in fields(feat) if k == 3]
+
+
+def _varint(buf: bytes, i: int) -> tuple[int, int]:
+    out = shift = 0
+    while True:
+        b = buf[i]
+        i += 1
+        out |= (b & 0x7F) << shift
+        shift += 7
+        if not b & 0x80:
+            return out, i
+
+
+def test_a_reservoir_is_a_point_from_afar_and_an_area_near(map_data):
+    map_data.execute(
+        "INSERT INTO entity (type, name, geom) VALUES ('reservoir', 'ZADRŽEVALNIK', "
+        "ST_Multi(ST_Buffer(ST_SetSRID(ST_MakePoint(%s, %s), 4326), 0.001)))",
+        list(LJUBLJANA),
+    )  # about 150 m across: at zoom 12 more than three pixels, less than sixteen
+    asked = {"types": ["reservoir"]}
+    assert _kinds(tiles.tile(map_data, Access.anonymous(), "entities", *Z12, **asked)) == [1]
+    z15 = (15, *tiles.covering(15, *LJUBLJANA, *LJUBLJANA)[0])
+    assert _kinds(tiles.tile(map_data, Access.anonymous(), "entities", *z15, **asked)) == [3]
+
+
 def test_floods_from_zoom_ten_and_empty_tiles(map_data):
     assert tiles.tile(map_data, Access.anonymous(), "floods", *Z7) == b""
     assert b"IKPN_Q100_7" in tiles.tile(map_data, Access.anonymous(), "floods", *Z12)

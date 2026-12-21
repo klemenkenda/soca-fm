@@ -313,6 +313,7 @@
     "nearby": "Zadnji dogodki v bližini"
   },
   "entityMap": {
+    "supplyHint": "Predpostavka: najbližja RTP distribucijskega podjetja, ne podatek upravljavca.",
     "title": "Zemljevid objektov",
     "about": "Kaj dvojček pozna in kje je, brez meritev.",
     "search": "Poiščite objekt po imenu",
