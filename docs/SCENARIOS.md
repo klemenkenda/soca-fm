@@ -135,7 +135,7 @@ Built on the layers of plan 12 as they turned out to be. What the draft supposed
 
 | Field | Content | Rule |
 |---|---|---|
-| `footprint` | one of: `{"kind": "zone", "hazard": "flood", "scenario": "Q10" \| "Q100" \| "Q500"}`, `{"kind": "polygon", "polygon": GeoJSON Polygon}`, `{"kind": "buffer", "entity_id", "metres"}` | Polygon: at most 5,000 points, repaired by `ST_MakeValid`. Buffer: 10 to 25,000 m around a public entity. Both at most 2,000 km² |
+| `footprint` | one of: `{"kind": "zone", "hazard": "flood", "scenario": "Q10" \| "Q100" \| "Q500"}`, `{"kind": "polygon", "polygon": GeoJSON Polygon}`, `{"kind": "buffer", "entity_id", "metres"}` | Polygon: at most 5,000 points, repaired by `ST_MakeValid`. Buffer: 10 to 25,000 m around an entity. Both at most 2,000 km² |
 | `area` | municipality ids, or none for the whole country | – |
 | `asset_types` | entity types to list; default: every type with `critical = true` | – |
 
@@ -143,13 +143,13 @@ The flood map has no classes of depth, so none can be chosen. Landslides and wil
 
 ### 6.2 Method
 
-The same counting as `exposure_static`, so that a zone gives the same numbers here and on the map (a test compares them).
+Buildings and residents are counted as in `exposure_static`, so that a zone gives the same numbers here and on the map (a test compares them).
 
 1. The footprint is one shape. Pieces that lie on each other count once.
 2. Buildings: a building counts when its **point** lies inside, with its whole floor area.
 3. People: the sum of the buildings' estimated residents (census cells of 1 km spread over residential area). Those of 65 and over: the building's residents times the share of that age in its cell. Where the census withholds the ages, they are missing from that number and a limit says how many.
 4. Roads: the length inside of categorised public roads, by class.
-5. Assets: entities of class `public` that touch the shape, each once, with the municipalities it lies in. One without an exact position that lies up to 100 m outside is listed with `inside = false` and value 0.
+5. Assets: entities that touch the shape, each once, with the municipalities in which its part inside lies. All classes are counted, since scenarios are `internal`: hospitals, health centres and care homes are `restricted`, and leaving them out would look as if there were none. `exposure_static` is for everybody and holds public ones only. One without an exact position that lies up to 100 m outside is listed with `inside = false` and value 0.
 6. Everything per municipality. Buildings without one, and assets without a position, are in `excluded`.
 
 ### 6.3 What it returns

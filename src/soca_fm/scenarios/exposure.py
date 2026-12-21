@@ -7,8 +7,10 @@ zones, so that both give the same numbers (a test compares them):
 - a **building** counts where its point lies inside, once, with its whole floor area;
 - **residents** are the estimate of ``infra/buildings.py``. Those of 65 and over are the building's
   residents times the share of that age in its census cell, where the census publishes it;
-- an **entity** counts once where it touches the shape; only those of class ``public``. One whose
-  position is not exact and lies up to 100 m outside is listed with value 0;
+- an **entity** counts once where it touches the shape, in the municipalities its part inside touches.
+  Every class of entity is counted: scenarios are ``internal``, and hospitals are ``restricted``. (The
+  counts in advance are for everybody and leave those out.) One whose position is not exact and lies up
+  to 100 m outside is listed with value 0;
 - of a public **road** the length inside, by class.
 
 Results are per municipality; ``area`` keeps to some of them. Pieces of a zone may lie on each other,
@@ -97,7 +99,7 @@ class ExposureSpec(_Model):
 _MUNICIPALITIES = """
 CREATE TEMP TABLE _muni ON COMMIT DROP AS
 SELECT entity_id AS municipality_id, geom FROM entity
- WHERE type = 'municipality' AND geom IS NOT NULL AND access_class = 'public'
+ WHERE type = 'municipality' AND geom IS NOT NULL
    AND (%(area)s::bigint[] IS NULL OR entity_id = ANY(%(area)s))
 """
 _MUNI_PIECES = """
@@ -119,7 +121,7 @@ _SHAPE = {
                WHERE NOT ST_IsEmpty(g)""",
     "buffer": """CREATE TEMP TABLE _shape ON COMMIT DROP AS SELECT ST_Subdivide(g, 256) AS geom FROM (
                SELECT ST_Transform(ST_Buffer(ST_Transform(geom, 3794), %(metres)s, 16), 4326) AS g
-                 FROM entity WHERE entity_id = %(entity_id)s AND geom IS NOT NULL AND access_class = 'public') q""",
+                 FROM entity WHERE entity_id = %(entity_id)s AND geom IS NOT NULL) q""",
 }
 _SHAPE_READY = "CREATE INDEX ON _shape USING gist (geom); ANALYZE _shape"
 _LOADED = "SELECT 1 FROM hazard_zone WHERE hazard = %(hazard)s AND scenario = %(scenario)s LIMIT 1"
@@ -149,24 +151,27 @@ _ASSETS = """
 WITH kind AS (SELECT code FROM entity_type
                WHERE CASE WHEN %(types)s::text[] IS NULL THEN critical ELSE code = ANY(%(types)s) END),
 near AS (
-  SELECT q.entity_id, bool_or(q.inside) AS inside FROM (
-    SELECT e.entity_id, true AS inside
+  SELECT q.entity_id, bool_or(q.inside) AS inside, ST_Union(q.geom) FILTER (WHERE q.inside) AS shape FROM (
+    SELECT e.entity_id, true AS inside, s.geom
       FROM _shape s JOIN entity e ON ST_Intersects(e.geom, s.geom) JOIN kind k ON k.code = e.type
-     WHERE e.access_class = 'public'
      UNION ALL
-    SELECT e.entity_id, false
+    SELECT e.entity_id, false, NULL
       FROM _shape s JOIN entity e ON e.geom && ST_Expand(s.geom, 0.002) JOIN kind k ON k.code = e.type
-     WHERE e.access_class = 'public' AND e.geom_quality <> 'exact'
+     WHERE e.geom_quality <> 'exact'
        AND ST_DWithin(e.geom::geography, s.geom::geography, %(near)s)) q
-   GROUP BY 1)
+   GROUP BY 1),
+placed AS (  -- the part inside; of a point, and of what is only near, the thing itself
+  SELECT n.entity_id, n.inside, CASE WHEN n.inside AND GeometryType(e.geom) <> 'POINT'
+                                     THEN ST_Intersection(e.geom, n.shape) ELSE e.geom END AS part
+    FROM near n JOIN entity e USING (entity_id))
 SELECT e.entity_id, e.type, e.name, e.geom_quality, n.inside, array_agg(m.municipality_id ORDER BY m.municipality_id),
        ST_AsBinary(e.geom)
-  FROM near n JOIN entity e USING (entity_id) JOIN _muni m ON ST_Intersects(m.geom, e.geom)
+  FROM placed n JOIN entity e USING (entity_id) JOIN _muni m ON ST_Intersects(m.geom, n.part)
  GROUP BY e.entity_id, n.inside ORDER BY e.type, e.entity_id
 """
 _UNPLACED = """
 SELECT e.type, count(*) FROM entity e JOIN entity_type t ON t.code = e.type
- WHERE e.geom IS NULL AND e.access_class = 'public'
+ WHERE e.geom IS NULL
    AND CASE WHEN %(types)s::text[] IS NULL THEN t.critical ELSE e.type = ANY(%(types)s) END
    AND (%(area)s::bigint[] IS NULL OR e.parent_id IS NULL OR e.parent_id = ANY(%(area)s))
  GROUP BY 1 ORDER BY 1
@@ -241,8 +246,7 @@ class Exposure:
     def check(self, conn: Conn, spec: ExposureSpec) -> None:
         if spec.area is not None:
             found = conn.execute(
-                "SELECT count(*) FROM entity WHERE type = 'municipality' AND access_class = 'public' "
-                "AND entity_id = ANY(%s)",
+                "SELECT count(*) FROM entity WHERE type = 'municipality' AND entity_id = ANY(%s)",
                 [spec.area],
             ).fetchone()
             if found is None or found[0] != len(set(spec.area)):

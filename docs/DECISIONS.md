@@ -1369,7 +1369,7 @@ In a summer with storms Chronos-2 beats both naive forecasts at every lead time,
 - **Floods only among the zones.** Landslides and wildfire are grades at buildings and facilities, not areas.
 - **A scenario is not changed after it was saved**, and not deleted through the API. Other assumptions are another scenario, so what a run says about its assumptions stays true. One run of a scenario at a time.
 - **A run is one transaction with one view of the database.** A failed run keeps its error, has no rows and is not tried again by itself. It is given up after ten minutes in one statement.
-- **Scenarios are `internal`, always, and need a login even to be told that they do not exist** (401). Saving and running need the scope `write:scenarios`, which a token may hold, and the right to see internal data. Only facilities of class `public` are counted.
+- **Scenarios are `internal`, always, and need a login even to be told that they do not exist** (401). Saving and running need the scope `write:scenarios`, which a token may hold, and the right to see internal data. So facilities of every class are counted: hospitals, health centres and care homes are `restricted` (D-064), and a result without them would read as if none lay inside. The counts for everybody (`GET /exposure`) leave them out.
 - **Fewer than ten residents in a drawn outline are not stored as a number.** The draft kept the number and hid it when shown.
 - **Buffers reach 25 km**, not 50: a circle of 50 km is larger than the 2,000 km2 allowed.
 

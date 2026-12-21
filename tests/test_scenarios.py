@@ -64,6 +64,8 @@ def build(conn):
         "near_exact": entity("substation", "Exact", point(1260, 120)),
         "hidden": entity("substation", "Hidden", point(1000, 100), cls="internal"),
         "line": entity("power_line", "Across", f"ST_MakeLine({point(100, 50)}, {point(1900, 50)})"),
+        "beside": entity("power_line", "Beside", f"ST_MakeLine({point(500, 150)}, {point(990, 150)})"),
+        "crossing": entity("power_line", "Crossing", f"ST_MakeLine({point(990, 180)}, {point(1300, 990)})"),
         "nowhere": entity("power_plant", "Nowhere", "NULL"),
     }
     for scenario, shape in (("Q100", box(800, 0, 1200, 200)), ("Q100", box(800, 0, 1200, 200)), ("valid", box(0, 0, 1000, 1000))):
@@ -145,8 +147,9 @@ def test_a_zone_holds_what_was_counted_by_hand(world):
         (ids["west"], "residential", 1), (ids["east"], "residential", 1), (ids["east"], "education", 1)}  # fmt: skip
     assert {(e, a["use"], v) for e, v, a in rows["building_area_m2"]} == {
         (ids["west"], "residential", 300), (ids["east"], "residential", 80), (ids["east"], "education", 500)}  # fmt: skip
-    # the hospital and the line lie in it; the station without an exact place is 60 m outside and only listed
-    assert {(e, v) for e, v, _ in rows["assets_in_area"]} == {(ids["hospital"], 1), (ids["line"], 1), (ids["near"], 0)}
+    # the hospital, three lines and a station that is not for everybody lie in it; another station without an exact place is 60 m outside and only listed
+    assert {(e, v) for e, v, _ in rows["assets_in_area"]} == {
+        (ids["hospital"], 1), (ids["line"], 1), (ids["beside"], 1), (ids["crossing"], 1), (ids["hidden"], 1), (ids["near"], 0)}  # fmt: skip
     line = next(a for e, _, a in rows["assets_in_area"] if e == ids["line"])
     assert line["municipalities"] == [ids["west"], ids["east"]]  # one row, though it crosses both
     roads = {e: v for e, v, _ in rows["road_km_in_area"]}
@@ -154,7 +157,7 @@ def test_a_zone_holds_what_was_counted_by_hand(world):
     assert "footprint_km2" not in rows and all(a["claim"] == "count" for r in rows.values() for _, _, a in r)
 
     assert totals(run) == {"people_in_area": 38, "people_65_plus_in_area": 9.5, "buildings_in_area": 3,
-                           "assets_in_area": 2, "road_km_in_area": pytest.approx(0.4, rel=0.002)}  # fmt: skip
+                           "assets_in_area": 5, "road_km_in_area": pytest.approx(0.4, rel=0.002)}  # fmt: skip
     assert run["summary"]["excluded"] == [{"code": "asset_without_position", "type": "power_plant", "n": 1}]
     assert codes(run) == {"L-NOT-FORECAST", "L-EXCLUDED", "L-EXP-STATIC", "L-EXP-MAP", "L-EXP-UNMAPPED",
                           "L-POP-ESTIMATE", "L-EXP-POINT", "L-EXP-ROADS"}  # fmt: skip
@@ -188,6 +191,18 @@ def test_area_and_types_narrow_it(world):
     assert {e for r in rows.values() for e, _, _ in r} == {ids["east"]}
 
 
+def test_a_line_belongs_to_where_it_is_inside_the_shape(world):
+    """Seen on the live data: a line through a municipality whose flooded part lies in the next one."""
+    conn, ids = world
+    west, east = (ring(conn, *b) for b in ((800, 0, 900, 200), (1100, 0, 1200, 200)))
+    for shape, where in ((west, "west"), (east, "east")):
+        _, rows = compute(conn, {**shape, "asset_types": ["power_line"]})
+        line = next(a for e, _, a in rows["assets_in_area"] if e == ids["line"])
+        assert line["municipalities"] == [ids[where]]
+    run, _ = compute(conn, {**west, "area": [ids["east"]], "asset_types": ["power_line"]})
+    assert totals(run)["assets_in_area"] == 0
+
+
 def test_a_drawn_shape_is_a_drawn_shape(world):
     conn, ids = world
     run, rows = compute(conn, ring(conn, 800, 0, 1200, 200), base="'2024-01-01Z'::timestamptz")
@@ -209,7 +224,7 @@ def test_the_surroundings_of_an_entity(world):
     assert run["status"] == "done", run["error"]
     assert totals(run)["people_in_area"] == 30 and totals(run)["buildings_in_area"] == 1
     assert rows["footprint_km2"][0][1] == pytest.approx(0.0314, rel=0.01)
-    run, rows = compute(conn, {"footprint": {**around["footprint"], "entity_id": ids["hidden"]}})
+    run, rows = compute(conn, {"footprint": {**around["footprint"], "entity_id": 999_999}})
     assert run["status"] == "failed" and "not known" in run["error"] and not rows and run["summary"] == {}
 
 
@@ -420,7 +435,7 @@ def test_what_cannot_be_computed_is_refused_when_it_is_saved(people):
     for spec, says in (
         ({**ZONE, "area": [ids["hospital"]]}, "municipality"),
         ({**ZONE, "asset_types": ["castle"]}, "castle"),
-        ({"footprint": {"kind": "buffer", "entity_id": ids["hidden"], "metres": 100}}, "not known"),
+        ({"footprint": {"kind": "buffer", "entity_id": 999_999, "metres": 100}}, "not known"),
         ({"footprint": {"kind": "polygon", "polygon": {"type": "Polygon", "coordinates": [huge]}}}, "at most 2000"),
         ({"footprint": {"kind": "polygon", "polygon": {"type": "Polygon", "coordinates": [flat]}}}, "empty"),
     ):
