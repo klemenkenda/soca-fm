@@ -27,6 +27,11 @@ export function formatDay(instant: string | number | Date, lang: string): string
   return new Intl.DateTimeFormat(locale(lang), { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(instant));
 }
 
+/** The day an instant falls on in Slovenia. */
+export function formatLocalDay(instant: string | number | Date, lang: string): string {
+  return new Intl.DateTimeFormat(locale(lang), { dateStyle: 'medium', timeZone: ZONE }).format(new Date(instant));
+}
+
 /** Seconds between an instant and now; negative for the future. */
 export function ageSeconds(instant: string | number | Date, now: number): number {
   return (now - new Date(instant).getTime()) / 1000;

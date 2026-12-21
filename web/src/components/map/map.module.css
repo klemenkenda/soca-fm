@@ -136,3 +136,5 @@
 .scale { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
 .sub { margin-left: 26px; }
 .period { min-height: 30px; padding: 2px 8px; font: inherit; font-size: 13px; color: var(--fg); background: var(--panel-solid); border: 1px solid var(--line-strong); border-radius: var(--radius-s); }
+.fieldLegend details { margin-top: 6px; }
+.fieldLegend summary { color: var(--accent); cursor: pointer; }

@@ -13,6 +13,12 @@ Times are local (CET) unless marked UTC.
 - Pulled ef4a78c (PR #116), `alembic upgrade head` (0019), `ingest gurs_kn` (94 MB kept, no owners), `infra buildings`: 1,173,376 buildings, 2,108,835 residents placed; `infra exposure`; `jobs restart api`.
 - In the Q100 zones: 36,147 buildings, about 78,000 residents, 1,804 public critical entities. `GET /api/v1/exposure` answers in under 40 ms.
 
+## 2026-12-21 05:03-05:20: longer periods and maps over the whole country deployed on sentinel (D-081)
+
+- `python -m soca_fm.fields.climate` ran once from a separate working copy (removed again) and wrote `data/fields/climate.npz` (1 MB) in about five minutes.
+- Pulled `main` at #117, `jobs restart api`, `web/` built. The answers take under a second; temperature from 101 stations, PM10 from 22.
+- After looking at it live: stronger contrast of busy cells, a smaller legend, periods as a list (web only: build `web/`).
+
 ## 2026-12-21: longer periods and maps over the whole country (code, D-081)
 
 - Map: events of 30 days, 1 year, 3 years and all years, serious accidents alone; air temperature now, PM10, yearly precipitation and mean temperature of three periods. `GET /events/density`, `GET /map/fields`, `GET /map/fields/{id}`.
