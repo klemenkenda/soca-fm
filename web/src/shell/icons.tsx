@@ -65,6 +65,14 @@ const paths: Record<string, ReactNode> = {
       <path d="M12 10v4.2M12 16.8v.2" />
     </>
   ),
+  dashboards: (
+    <>
+      <rect x="3.5" y="4" width="8" height="9" rx="1.5" />
+      <rect x="14.5" y="4" width="6" height="5" rx="1.5" />
+      <rect x="3.5" y="16" width="8" height="4" rx="1.5" />
+      <rect x="14.5" y="12" width="6" height="8" rx="1.5" />
+    </>
+  ),
   menu: (
     <>
       <path d="M4 7h16M4 12h16M4 17h16" />

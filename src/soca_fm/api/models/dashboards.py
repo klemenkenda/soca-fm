@@ -1,0 +1,206 @@
+"""A dashboard is a document: where its widgets stand, what each shows, and its filters (plan 15 part D).
+
+The document is checked here on every save, so that what is stored can always be drawn. The web
+application takes its types, and the editor its choices, from the same schema (docs/openapi.json).
+A widget says what to show, never values: they are fetched for whoever looks, as that person may see them.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Annotated, Literal
+
+from pydantic import Field, StringConstraints, model_validator
+
+from .common import Model
+
+COLUMNS = 12
+WIDGETS_MAX = 40
+
+Period = Literal["1d", "7d", "30d", "1y"]
+Code = Annotated[str, StringConstraints(pattern=r"^(\$quantity|[a-z][a-z0-9_]{0,63})$")]
+Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$")]
+WidgetId = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9]{0,15}$")]
+
+
+class Widget(Model):
+    title_en: str | None = Field(
+        None, max_length=120, description="Its own title; without one the widget names itself."
+    )
+    title_sl: str | None = Field(None, max_length=120)
+
+
+class MapWidget(Widget):
+    """The newest value of a quantity at every place."""
+
+    type: Literal["map"]
+    quantity: Code = Field(description="A quantity code, or `$quantity`: the dashboard's filter.")
+
+
+class TimeseriesWidget(Widget):
+    """A series over the dashboard's period, with its thresholds."""
+
+    type: Literal["timeseries"]
+    series: int = Field(ge=1)
+    period: Period | None = Field(None, description="Its own period; without one that of the dashboard.")
+
+
+class StatWidget(Widget):
+    """One number: the newest value of a series, or a count of open alerts."""
+
+    type: Literal["stat"]
+    series: int | None = Field(None, ge=1)
+    count: Literal["open_alarms", "open_warnings"] | None = None
+
+    @model_validator(mode="after")
+    def _one_of_them(self) -> StatWidget:
+        if (self.series is None) == (self.count is None):
+            raise ValueError("a stat shows either a series or a count")
+        return self
+
+
+class AlertListWidget(Widget):
+    """The open alerts on hazards."""
+
+    type: Literal["alert_list"]
+    min_level: Literal["info", "warning", "alarm"] = "warning"
+    top: int = Field(10, ge=1, le=50)
+
+
+class RankingWidget(Widget):
+    """The places with the highest (or lowest) newest value of a quantity."""
+
+    type: Literal["ranking"]
+    quantity: Code
+    order: Literal["highest", "lowest"] = "highest"
+    top: int = Field(10, ge=1, le=50)
+
+
+class TableWidget(Widget):
+    """The newest events."""
+
+    type: Literal["table"]
+    source: Literal["events"] = "events"
+    top: int = Field(10, ge=1, le=50)
+
+
+class BarWidget(Widget):
+    """Events of the last days counted by type or by day."""
+
+    type: Literal["bar"]
+    by: Literal["type", "day"] = "type"
+    days: int = Field(7, ge=1, le=31)
+
+
+class HeatCalendarWidget(Widget):
+    """The daily means of a series over the last year, a cell a day."""
+
+    type: Literal["heat_calendar"]
+    series: int = Field(ge=1)
+
+
+class TextWidget(Widget):
+    """Words: paragraphs, headings, lists, bold and links in Markdown; never HTML."""
+
+    type: Literal["text"]
+    md_en: str = Field("", max_length=5000)
+    md_sl: str = Field("", max_length=5000)
+
+
+AnyWidget = Annotated[
+    MapWidget
+    | TimeseriesWidget
+    | StatWidget
+    | AlertListWidget
+    | RankingWidget
+    | TableWidget
+    | BarWidget
+    | HeatCalendarWidget
+    | TextWidget,
+    Field(discriminator="type"),
+]
+
+
+class Place(Model):
+    """Where a widget stands, on a grid of 12 columns."""
+
+    id: WidgetId
+    x: int = Field(ge=0, lt=COLUMNS)
+    y: int = Field(ge=0, le=500)
+    w: int = Field(ge=1, le=COLUMNS)
+    h: int = Field(ge=1, le=30)
+
+
+class DashboardFilters(Model):
+    """What a filter starts with; the choice of a reader is in the address."""
+
+    period: Period = "7d"
+    quantity: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,63}$")] | None = Field(
+        None, description="With one, the dashboard has a choice of quantity, for the widgets that say `$quantity`."
+    )
+
+
+class DashboardSpec(Model):
+    layout: list[Place] = Field(max_length=WIDGETS_MAX)
+    filters: DashboardFilters
+    widgets: dict[WidgetId, AnyWidget] = Field(max_length=WIDGETS_MAX)
+
+    @model_validator(mode="after")
+    def _fits(self) -> DashboardSpec:
+        ids = [p.id for p in self.layout]
+        if len(set(ids)) != len(ids) or set(ids) != set(self.widgets):
+            raise ValueError("every widget has one place in the layout, and every place a widget")
+        if any(p.x + p.w > COLUMNS for p in self.layout):
+            raise ValueError(f"a widget reaches over the {COLUMNS} columns")
+        for i, a in enumerate(self.layout):
+            for b in self.layout[i + 1 :]:
+                if a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h:
+                    raise ValueError(f"{a.id} and {b.id} lie on each other")
+        if self.filters.quantity is None and any(
+            getattr(w, "quantity", "") == "$quantity" for w in self.widgets.values()
+        ):
+            raise ValueError("a widget asks for $quantity, and the dashboard has no such filter")
+        return self
+
+
+class DashboardItem(Model):
+    slug: str = Field(examples=["rivers"])
+    title: str = Field(description="In the language asked for, else in the other.")
+    title_en: str | None = None
+    title_sl: str | None = None
+    access_class: Literal["public", "restricted", "internal"]
+    version: int
+    updated_at: dt.datetime
+    may_edit: bool = Field(description="Whether the caller may save a new version.")
+
+
+class DashboardList(Model):
+    items: list[DashboardItem]
+    may_create: bool
+
+
+class Dashboard(DashboardItem):
+    spec: DashboardSpec
+
+
+class DashboardChange(Model):
+    title_en: str = Field(min_length=1, max_length=120)
+    title_sl: str = Field(min_length=1, max_length=120)
+    access_class: Literal["public", "restricted", "internal"] = Field(
+        "internal", description="Who sees that it exists. `public` is an admin's to give."
+    )
+    version: int = Field(ge=0, description="The version that was edited; 0 for a new dashboard.")
+    spec: DashboardSpec
+
+
+class DashboardVersion(Model):
+    version: int
+    saved_at: dt.datetime
+    saved_by: str | None = None
+    title_en: str | None = None
+    title_sl: str | None = None
+    spec: DashboardSpec
+
+
+class DashboardVersions(Model):
+    items: list[DashboardVersion]

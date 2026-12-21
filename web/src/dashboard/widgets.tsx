@@ -1,0 +1,385 @@
+// The widgets of a dashboard: each takes its settings and the reader's filters and fetches what it
+// shows by itself, with its own loading, empty and failed states.
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+
+import {
+  useAlerts,
+  useEventSummary,
+  useNewestEvents,
+  useQuantities,
+  useSeries,
+  useSeriesSample,
+  type DashboardWidget,
+} from '../api/queries';
+import { AlertList } from '../components/alerts/AlertList';
+import { Attribution } from '../components/Attribution';
+import { useEventNames } from '../components/overview/eventNames';
+import { diverging, sequential } from '../components/overview/geo';
+import overview from '../components/overview/overview.module.css';
+import { QuantityMap, useNewest } from '../components/overview/QuantityMap';
+import { SeriesChart } from '../components/SeriesChart';
+import { Answer, Failed, Loading, NoData } from '../components/states';
+import { Value } from '../components/Value';
+import { formatAge, formatDay, formatNumber, formatTime, formatUnit, plainCode } from '../format';
+import { useNow } from '../hooks';
+import css from './dashboard.module.css';
+import { Markdown } from './Markdown';
+import { isComplete, PERIODS, type Filters, type Of } from './spec';
+
+export function Widget({ widget: w, filters }: { widget: DashboardWidget; filters: Filters }) {
+  const { t } = useTranslation();
+  if (!isComplete(w))
+    return (
+      <Frame widget={w} title={t(`dashboard.types.${w.type}`)}>
+        <p className={css.quiet}>{t('dashboard.unset')}</p>
+      </Frame>
+    );
+  const chosen = (code: string) => (code === '$quantity' ? (filters.quantity ?? '') : code);
+  switch (w.type) {
+    case 'map':
+      return <MapWidget widget={w} quantity={chosen(w.quantity)} />;
+    case 'ranking':
+      return <Ranking widget={w} quantity={chosen(w.quantity)} />;
+    case 'timeseries':
+      return <Timeseries widget={w} filters={filters} />;
+    case 'stat':
+      return w.count ? <Count widget={w} count={w.count} /> : <Newest widget={w} id={w.series!} />;
+    case 'alert_list':
+      return <Alerts widget={w} />;
+    case 'table':
+      return <Events widget={w} />;
+    case 'bar':
+      return <Bars widget={w} />;
+    case 'heat_calendar':
+      return <Calendar widget={w} />;
+    case 'text':
+      return <Text widget={w} />;
+  }
+}
+
+/** The title (its own, else what the widget calls itself) over the content. */
+function Frame({
+  widget: w,
+  title,
+  note,
+  children,
+}: {
+  widget: DashboardWidget;
+  title: string;
+  note?: string;
+  children: ReactNode;
+}) {
+  const { i18n } = useTranslation();
+  const own = i18n.language === 'sl' ? w.title_sl || w.title_en : w.title_en || w.title_sl;
+  return (
+    <>
+      <h2 className={css.title}>{own || title}</h2>
+      <div className={css.body}>{children}</div>
+      {note && <p className={css.note}>{note}</p>}
+    </>
+  );
+}
+
+function useQuantityName() {
+  const { i18n } = useTranslation();
+  const quantities = useQuantities(i18n.language);
+  return (code: string | null | undefined) => (code ? (quantities.data?.get(code)?.name ?? plainCode(code)) : '');
+}
+
+/** A series by its place and quantity: "Litija: Discharge". */
+function useNamedSeries(id: number) {
+  const series = useSeries(id);
+  const nameOf = useQuantityName();
+  const name = nameOf(series.data?.quantity ?? series.data?.variable);
+  return { series, title: [series.data?.place, name].filter(Boolean).join(': ') };
+}
+
+function MapWidget({ widget, quantity }: { widget: Of<'map'>; quantity: string }) {
+  const nameOf = useQuantityName();
+  return (
+    <Frame widget={widget} title={nameOf(quantity)}>
+      <QuantityMap quantity={quantity} />
+    </Frame>
+  );
+}
+
+function Ranking({ widget: w, quantity }: { widget: Of<'ranking'>; quantity: string }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const { latest, fresh, name } = useNewest(quantity);
+  const order = w.order ?? 'highest';
+  const rows = [...fresh]
+    .sort((a, b) => (order === 'highest' ? b.value - a.value : a.value - b.value))
+    .slice(0, w.top ?? 10);
+  return (
+    <Frame widget={w} title={t(`dashboard.rankingTitle.${order}`, { quantity: name })}>
+      {latest.isPending ? (
+        <Loading />
+      ) : latest.isError ? (
+        <Failed onRetry={() => void latest.refetch()} />
+      ) : rows.length === 0 ? (
+        <NoData />
+      ) : (
+        <>
+          <ol className={css.rows}>
+            {rows.map((r) => (
+              <li key={r.series_id}>
+                <Link to={`/series/${r.series_id}`}>{r.name}</Link>
+                <span className={css.number}>
+                  {formatNumber(r.value, lang, 1)} {formatUnit(r.unit)}
+                </span>
+                <span className={css.age}>{formatAge(r.age_s, lang)}</span>
+              </li>
+            ))}
+          </ol>
+          <Attribution credits={latest.data.attribution} />
+        </>
+      )}
+    </Frame>
+  );
+}
+
+function Timeseries({ widget: w, filters }: { widget: Of<'timeseries'>; filters: Filters }) {
+  const { series, title } = useNamedSeries(w.series);
+  return (
+    <Frame widget={w} title={title}>
+      <Answer query={series}>
+        {(data) => <SeriesChart series={data} label={title} days={PERIODS[w.period ?? filters.period]} />}
+      </Answer>
+    </Frame>
+  );
+}
+
+function Newest({ widget, id }: { widget: Of<'stat'>; id: number }) {
+  const { t } = useTranslation();
+  const { series, title } = useNamedSeries(id);
+  return (
+    <Frame widget={widget} title={title}>
+      <Answer query={series}>
+        {(data) => (
+          <>
+            <Link to={`/series/${id}`} className={css.stat}>
+              <Value
+                label={t('series.latest')}
+                value={data.latest?.value}
+                unit={formatUnit(data.unit)}
+                time={data.latest?.ts}
+                timeLabel={data.time_label}
+                maxDigits={2}
+              />
+            </Link>
+            <Attribution credits={data.attribution} />
+          </>
+        )}
+      </Answer>
+    </Frame>
+  );
+}
+
+function Count({ widget, count }: { widget: Of<'stat'>; count: 'open_alarms' | 'open_warnings' }) {
+  const { t, i18n } = useTranslation();
+  const alerts = useAlerts(['hazard'], i18n.language);
+  const alarms = count === 'open_alarms';
+  const title = t(`dashboard.counts.${count}`);
+  return (
+    <Frame widget={widget} title={title}>
+      <Answer query={alerts}>
+        {(page) => (
+          <Link to={alarms ? '/alerts?level=alarm' : '/alerts'} className={css.stat}>
+            <Value
+              label={t('dashboard.now')}
+              value={page.items.filter((a) => a.level === (alarms ? 'alarm' : 'warning')).length}
+              time={alerts.dataUpdatedAt}
+            />
+          </Link>
+        )}
+      </Answer>
+    </Frame>
+  );
+}
+
+const RANK: Record<string, number> = { info: 0, warning: 1, alarm: 2 };
+const rankOf = (level: string) => RANK[level] ?? 0;
+
+function Alerts({ widget: w }: { widget: Of<'alert_list'> }) {
+  const { t, i18n } = useTranslation();
+  const alerts = useAlerts(['hazard'], i18n.language);
+  const asOf = alerts.dataUpdatedAt;
+  return (
+    <Frame
+      widget={w}
+      title={t('alerts.title')}
+      note={asOf > 0 ? t('dashboard.asOf', { time: formatTime(asOf, i18n.language) }) : undefined}
+    >
+      <Answer query={alerts}>
+        {(page) => {
+          const items = page.items.filter((a) => rankOf(a.level) >= rankOf(w.min_level ?? 'warning'));
+          if (items.length === 0) return <p className={css.quiet}>{t('alerts.none')}</p>;
+          return (
+            <>
+              <AlertList items={[...items].sort((a, b) => rankOf(b.level) - rankOf(a.level)).slice(0, w.top ?? 10)} />
+              <Attribution credits={page.attribution} />
+            </>
+          );
+        }}
+      </Answer>
+    </Frame>
+  );
+}
+
+function Events({ widget: w }: { widget: Of<'table'> }) {
+  const { t, i18n } = useTranslation();
+  const events = useNewestEvents(w.top ?? 10);
+  const { nameOf } = useEventNames(i18n.language);
+  const now = useNow();
+  return (
+    <Frame widget={w} title={t('dashboard.types.table')}>
+      <Answer query={events} isEmpty={(page) => page.items.length === 0}>
+        {(page) => (
+          <>
+            <ul className={css.rows}>
+              {page.items.map((e) => (
+                <li key={e.event_id}>
+                  <span>{nameOf(e.type)}</span>
+                  <span className={css.number}>
+                    {e.severity != null && e.severity > 0 && t('overview.severity', { n: e.severity })}
+                  </span>
+                  <span className={css.age}>{formatAge((now - Date.parse(e.t_start)) / 1000, i18n.language)}</span>
+                </li>
+              ))}
+            </ul>
+            <Attribution credits={page.attribution} />
+          </>
+        )}
+      </Answer>
+    </Frame>
+  );
+}
+
+const LOCAL_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Ljubljana' }); // 2026-12-21
+
+function Bars({ widget: w }: { widget: Of<'bar'> }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const days = w.days ?? 7;
+  const byDay = w.by === 'day';
+  const summary = useEventSummary(days);
+  const { groupOf, nameOf } = useEventNames(lang);
+  return (
+    <Frame widget={w} title={t('dashboard.types.bar')} note={t('dashboard.barDays', { n: formatNumber(days, lang) })}>
+      <Answer query={summary} isEmpty={(s) => s.by_hour.length === 0}>
+        {(s) => {
+          const by = new Map<string, number>();
+          for (const h of s.by_hour) {
+            const key = byDay ? LOCAL_DAY.format(new Date(h.hour)) : groupOf(h.type);
+            by.set(key, (by.get(key) ?? 0) + h.n);
+          }
+          const rows = [...by.entries()].sort((a, b) => (byDay ? a[0].localeCompare(b[0]) : b[1] - a[1]));
+          const most = Math.max(...rows.map(([, n]) => n));
+          return (
+            <>
+              <ul className={overview.kinds}>
+                {rows.map(([key, n]) => (
+                  <li key={key}>
+                    <span className={overview.kindName}>{byDay ? formatDay(key, lang) : nameOf(key)}</span>
+                    <span className={overview.kindBar}>
+                      <span style={{ width: `${(100 * n) / most}%` }} />
+                    </span>
+                    <span className={overview.kindCount}>{formatNumber(n, lang)}</span>
+                  </li>
+                ))}
+              </ul>
+              <Attribution credits={s.attribution} />
+            </>
+          );
+        }}
+      </Answer>
+    </Frame>
+  );
+}
+
+const DAY_MS = 86_400_000;
+const dayNumber = (at: number) => Math.floor(at / DAY_MS) + 3; // days since a Monday: 1 January 1970 was a Thursday
+
+function Calendar({ widget: w }: { widget: Of<'heat_calendar'> }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const { series, title } = useNamedSeries(w.series);
+  // whole days, so that the question (and its cached answer) is the same all day
+  const last = series.data?.last_ts ? Math.floor(Date.parse(series.data.last_ts) / DAY_MS) * DAY_MS : 0;
+  const start = last - 364 * DAY_MS;
+  const data = useSeriesSample(
+    w.series,
+    new Date(start).toISOString(),
+    new Date(last + DAY_MS).toISOString(),
+    400,
+    last > 0,
+  );
+  const unit = formatUnit(series.data?.unit);
+  const say = (v: number) => `${formatNumber(v, lang, 1)}${unit ? ` ${unit}` : ''}`;
+  return (
+    <Frame widget={w} title={t('dashboard.calendarTitle', { name: title })}>
+      <Answer query={series}>
+        {(about) => (
+          <Answer query={data} isEmpty={(d) => d.value.every((v) => v == null)}>
+            {(d) => {
+              const cells = d.ts.flatMap((ts, i) => {
+                const v = d.value[i];
+                return v == null ? [] : [{ day: dayNumber(Date.parse(ts)), at: ts, v }];
+              });
+              const values = cells.map((c) => c.v);
+              const classes = about.quantity === 'air_temperature' ? diverging(values) : sequential(values);
+              const firstWeek = Math.floor(dayNumber(start) / 7);
+              const text = t('dashboard.calendarText', {
+                min: say(Math.min(...values)),
+                max: say(Math.max(...values)),
+                n: formatNumber(new Set(cells.map((c) => c.day)).size, lang),
+              });
+              return (
+                <>
+                  {/* a column is a week, a row a day of the week, Monday on top */}
+                  <svg viewBox="0 0 689 91" className={css.calendar} role="img" aria-label={text}>
+                    {cells.map((c) => (
+                      <rect
+                        key={c.at}
+                        x={(Math.floor(c.day / 7) - firstWeek) * 13}
+                        y={(c.day % 7) * 13}
+                        width="11.5"
+                        height="11.5"
+                        rx="2"
+                        fill={classes.colours[classes.classOf(c.v)]}
+                      >
+                        <title>{t('dashboard.calendarCell', { day: formatDay(c.at, lang), value: say(c.v) })}</title>
+                      </rect>
+                    ))}
+                  </svg>
+                  <p className={css.note}>{text}</p>
+                  <Attribution credits={d.attribution} />
+                </>
+              );
+            }}
+          </Answer>
+        )}
+      </Answer>
+    </Frame>
+  );
+}
+
+function Text({ widget: w }: { widget: Of<'text'> }) {
+  const { i18n } = useTranslation();
+  const text = (i18n.language === 'sl' ? w.md_sl || w.md_en : w.md_en || w.md_sl) ?? '';
+  const words = (
+    <div className={css.words}>
+      <Markdown text={text} />
+    </div>
+  );
+  return w.title_en || w.title_sl ? (
+    <Frame widget={w} title="">
+      {words}
+    </Frame>
+  ) : (
+    <div className={css.body}>{words}</div>
+  );
+}
