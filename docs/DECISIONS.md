@@ -1154,6 +1154,14 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 
 **Consequences.** `GET /events?entity=<municipality>` and every count by municipality now cover accidents, road events, earthquakes and lightning, not only 112. On sentinel, 92.5 % of a sample of 20,000 accidents lie within 50 m of a public road.
 
+## D-074: No SensorThings interface (2026-12-21)
+
+**Context.** `PLAN.md` foresaw a read-only OGC SensorThings facade for other systems; it moved from plan 08 to plan 11 (D-053) and was never begun.
+
+**Decision.** The owner: it is not built. Other systems read the JSON API under `/api/v1`, and alerts as CAP 1.2.
+
+**Consequences.** Plan 11 waits only for plan 12 (area roll-up, the area filter of subscriptions, municipalities in CAP, official warnings).
+
 ## D-075: Population from Eurostat's Census 2021 grid, Slovenia's own file (2026-12-21)
 
 **Context.** Plan 12, B6 asks for the population on a grid, by age, from SURS. No open download of SURS's own grid was found. Eurostat publishes the grid of the 2021 census, 1 km, with the counts each statistical office reported.

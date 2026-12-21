@@ -23,6 +23,10 @@ test('the situation: a station opens its chart, with the thresholds', async ({ p
   await expect(lines.getByText('Warning: second high-water level, 128 m³/s')).toBeVisible();
   await expect(lines.getByText('Alarm: third high-water level, 173 m³/s')).toBeVisible();
   await expect(page.locator('canvas').first()).toBeVisible(); // the curve itself
+  // the forecast of the series, and how good its model was on history
+  const forecast = page.getByRole('region', { name: 'Forecast' });
+  await expect(forecast.getByRole('heading', { name: 'How good it was on history' })).toBeVisible();
+  await expect(forecast.getByRole('table')).toContainText('+60 %');
   expect(api.unexpected).toEqual([]);
 });
 

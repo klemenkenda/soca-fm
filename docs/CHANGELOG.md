@@ -8,6 +8,12 @@ Times are local (CET) unless marked UTC.
 
 - Connector `census_grid`, migration 0017 (`pop_grid`), `python -m soca_fm.infra population` (D-075). To deploy: DEPLOYMENT.md §3.14, "Population".
 
+## 2026-12-21: Slovenian names of quantities; alert titles in Slovenian (code)
+
+- `registry/quantities.csv`: a Slovenian name for each of the 132 quantities; a test requires both languages.
+- `GET /alerts?lang=sl`: the title from place, quantity and label in Slovenian (as `notify.title`), no English free text.
+- To deploy: pull, `python -m soca_fm.registry sync` (or wait for the job `registry`, every 30 minutes), restart the API (`soca_fm.jobs restart api`).
+
 ## 2026-12-21: Plan 12, events linked to municipalities and roads (code only; nothing is deployed)
 
 - `events/links.py`: an event with a point in Slovenia and no entity belongs to its municipality; a police accident or a NAP road event also names the nearest public road within 50 m (D-073). Applied to new events in the writer, to old ones with `python -m soca_fm.events link`.

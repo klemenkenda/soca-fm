@@ -125,7 +125,8 @@ All third-party code is bundled (no CDN), so the site works in closed networks a
     | Growth of the collection over time, disk, versions | dropped; data health is plan 14 (Grafana) |
     | Catalogue: coverage picture and value profiles per source | in the application (coverage picture of a source, D-058; the profile of a series in the catalogue's first look, D-066) |
     | "Rescan now" | gone with the inventory scan; the registry job replaces it |
-- [ ] All user-visible strings come from the locale files (lint rule: no string literals in JSX outside tests); switching language changes every label, number and date format.
+- [x] All user-visible strings come from the locale files (lint rule: no string literals in JSX outside tests); switching language changes every label, number and date format.
+  - *2026-12-21: the lint rule `local/no-literal-text` refuses words in the markup; a test compares the keys of `en` and `sl`; Playwright switches the language and sees the menu, `lang` and the dates change. What the API names comes in the language asked for: the 132 quantities have Slovenian names (`registry/quantities.csv`, a test requires both), event types, rule labels, and the titles of alerts (built from place, quantity and label, as in the messages; the English free text of an alert is left out in Slovenian). Left in the words of their publishers, as data: titles, licences and citations of sources, and the basis of a rule.*
 - [ ] A new dashboard with five widgets can be created in the editor and reloaded without code changes.
 - [ ] Playwright paths pass: open situation → click station → see chart with threshold; search catalogue → download CSV; acknowledge an alert; run a saved scenario and open its result; switch language.
 - [ ] Budgets in step 23 hold in CI.
