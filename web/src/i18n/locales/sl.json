@@ -1244,6 +1244,23 @@
     "atRisk": "Na nevarnih območjih v občini {{name}}",
     "km": "{{n}} km"
   },
+  "official": {
+    "title": "Uradna opozorila ARSO",
+    "failed": "Uradnih opozoril ni bilo mogoče naložiti.",
+    "more": "Kaj pravi",
+    "web": "Stran ARSO",
+    "until": "do {{to}}",
+    "ahead": "napovedano, od {{from}} do {{to}}",
+    "severity": {
+      "1": "rumeno",
+      "2": "oranžno",
+      "3": "rdeče"
+    },
+    "count_one": "{{count}} uradno opozorilo",
+    "count_two": "{{count}} uradni opozorili",
+    "count_few": "{{count}} uradna opozorila",
+    "count_other": "{{count}} uradnih opozoril"
+  },
   "arso": {
     "by": "ARSO: {{what}}",
     "kind": {
