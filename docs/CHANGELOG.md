@@ -11,6 +11,10 @@ Times are local (CET) unless marked UTC.
 - Also: the backfill of R2 is mended, and the highest value of a forecast is one still ahead.
 - To deploy: pull, `python -m soca_fm.forecast measured` once, `jobs restart api`, build `web/`.
 
+## 2026-12-21: Plan 13, river forecasts read rain, snow and the gauges upstream (code)
+
+- New model `chronos2_runoff`, shown for rivers (D-102): Chronos-2 given the flow that a snow-and-runoff model of each catchment simulates from ECMWF's forecast, and the gauges next upstream. `forecast/runoff.py`, `runoff_fit.py`, `runoff.json` (151 gauges). No migration. To deploy: pull, `jobs restart forecast`, `jobs restart api`.
+
 ## 2026-12-21: Plan 12, fire and police stations from OpenStreetMap (code)
 
 - Connector `osm` (by hand, 5 MB) and `python -m soca_fm.infra stations` (D-101): 912 fire stations, 111 police places. An entity's page now credits the register it was made from. To deploy: pull, `python -m soca_fm.ingest osm`, `infra stations`, then `infra dependencies`, `infra landslides`, `infra wildfire`, `infra exposure`, `jobs restart api`. No migration.
