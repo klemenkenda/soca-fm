@@ -11,7 +11,7 @@ import pytest
 pytest.importorskip("yaml")
 
 from soca_fm import models  # noqa: E402
-from soca_fm.forecast import backtest, dataset, run, score, targets  # noqa: E402
+from soca_fm.forecast import backtest, dataset, run, score, targets, worker  # noqa: E402
 from soca_fm.models.base import Context, SeriesInfo  # noqa: E402
 
 H = pd.Timedelta("1h")
@@ -271,6 +271,17 @@ def test_skill_is_a_geometric_mean_over_series_so_a_big_river_does_not_decide_it
 
 
 def test_lead_buckets():
+    assert score.lead_bucket(np.array([24, 72, 96, 168, 192, 720, 744, 2160])).tolist() == [
+        7,
+        49,
+        73,
+        73,
+        169,
+        169,
+        721,
+        721,
+    ]
+    assert set(score.LEAD_LABEL) == set(score.LEAD_BUCKETS)
     assert score.lead_bucket(np.array([1, 6, 7, 24, 25, 48, 49, 72, 73, 168])).tolist() == [
         1,
         1,
@@ -445,6 +456,52 @@ def test_stored_forecasts_are_scored_against_what_happened(db):
     worse = score.skill(table).set_index(["model", "lead_bucket"])
     assert worse.loc[("persistence", 7), "skill_mae"] < 0  # persistence against a daily wave
     assert ids["load"] in set(table["series_id"])
+
+
+def test_the_queue_asks_once_for_each_issue_time_and_a_worker_makes_the_run(db):
+    seed(db)
+    rivers = db_group()
+    off = db_group("air", enabled=False)
+    t = all_targets(rivers, off)
+    now = "2026-12-10 01:25"  # before two o'clock: no scoring is asked for yet
+    assert worker.due(t, db, now) == ["forecast:run:rivers:2026-12-10T01:20Z"]
+    assert worker.due(t, db, now) == []  # asked for already
+    job = db.execute("SELECT kind, payload, status FROM job WHERE queue = 'forecast'").fetchall()
+    assert job == [("run", {"group": "rivers", "issue_time": "2026-12-10T01:20:00+00:00"}, "queued")]
+
+    assert worker.work(db, "w1", t, now) == 1
+    done = db.execute("SELECT status, result FROM job WHERE queue = 'forecast'").fetchone()
+    assert done[0] == "done" and set(done[1]["models"]) == {"persistence", "seasonal_naive"}
+    n = len(t.quantiles) * rivers.horizon
+    assert db.execute("SELECT count(*) FROM forecast_value").fetchone()[0] == 2 * n
+    assert worker.due(t, db, now) == [] and worker.work(db, "w1", t, now) == 0  # done is done
+
+    # the next hour is another issue time; from two o'clock the day's scoring is asked for too, once
+    later = "2026-12-10 02:25"
+    assert worker.due(t, db, later) == ["forecast:run:rivers:2026-12-10T02:20Z", "forecast:score:2026-12-10"]
+    assert worker.work(db, "w1", t, later) == 2
+    scored = db.execute("SELECT result FROM job WHERE queue = 'forecast' AND kind = 'score'").fetchone()[0]
+    assert scored["until"].startswith("2026-12-10") and set(scored["rows"]) == {"rivers"}
+    assert worker.due(t, db, "2026-12-10 02:50") == []
+
+    # a run made by hand is not asked for again
+    run.issue(rivers, t, "2026-12-10 03:20", now="2026-12-10 03:25", conn=db)
+    assert worker.due(t, db, "2026-12-10 03:25") == []
+
+
+def test_a_job_that_fails_stores_nothing_and_is_tried_again_by_the_queue_alone(db):
+    seed(db)
+    rivers = db_group(models=("persistence", "no_such_model"))
+    t = all_targets(rivers)
+    now = "2026-12-10 01:25"
+    assert len(worker.due(t, db, now)) == 1
+    assert worker.work(db, "w1", t, now) == 0
+    status, attempts, error = db.execute("SELECT status, attempts, error FROM job WHERE queue = 'forecast'").fetchone()
+    assert (status, attempts) == ("queued", 1) and "no_such_model" in error  # waits for its second attempt
+    assert db.execute("SELECT count(*) FROM forecast_value").fetchone()[0] == 0  # persistence was not kept alone
+    assert worker.due(t, db, now) == []  # the schedule does not ask a second time
+    with pytest.raises(ValueError, match="unknown kind"):
+        worker.handle(db, {"kind": "other", "payload": {}}, t)
 
 
 def test_a_backtest_reads_only_and_scores_like_the_live_path(db, tmp_path):

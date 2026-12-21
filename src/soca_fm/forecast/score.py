@@ -36,8 +36,11 @@ from soca_fm.store import db
 from . import dataset
 from .targets import Group, Targets, resolve
 
-LEAD_BUCKETS = (1, 7, 25, 49, 73)  # first hour of each: 1-6, 7-24, 25-48, 49-72, 73 and beyond
-LEAD_LABEL = {1: "1-6 h", 7: "7-24 h", 25: "25-48 h", 49: "49-72 h", 73: "73 h +"}
+# First hour of each bucket. The last two are reached only by the daily groups on the archives,
+# which are back-tested into files: the table forecast_score admits the first five (migration 0013),
+# enough for a stored forecast of up to seven days.
+LEAD_BUCKETS = (1, 7, 25, 49, 73, 169, 721)
+LEAD_LABEL = {1: "1-6 h", 7: "7-24 h", 25: "25-48 h", 49: "49-72 h", 73: "4-7 d", 169: "8-30 d", 721: "31 d +"}
 KEYS = ["model", "series_id", "issue_date", "lead_bucket"]
 METRICS = ["n", "n_all", "mae", "rmse", "pinball_avg", "crps_approx", "coverage_80", "mae_ref", "pinball_ref"]
 
