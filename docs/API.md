@@ -80,7 +80,7 @@ People log in with GitHub, Google or a password, by invitation only; nobody regi
 
 | `GET /events` | What happened, newest first: by `type` (a type stands for the types below it), `start`, `end` (of the event's beginning), `bbox`, `source`, `entity`, `min_severity`, `open` (road events still listed). `format=geojson` for a FeatureCollection (up to 5000 features). |
 | `GET /events/{id}` | One event with its geometry. |
-| `GET /dashboards`, `GET /dashboards/{slug}` | The dashboards the caller may see; one with its document: `layout`, `filters`, `widgets` (D-078). |
+| `GET /dashboards`, `GET /dashboards/{slug}` | The dashboards the caller may see; one with its document: `layout`, `filters`, `widgets`, `about_sl`, `about_en`, `draft` (D-078, D-090). |
 | `PUT /dashboards/{slug}`, `GET /dashboards/{slug}/versions` | An analyst who is logged in saves one (`version`: the one that was edited, 0 for a new one; 409 when another was saved since) and sees its last 20 versions. |
 | `GET /map/roads` | Motorways and main roads as lines, for a map of the whole country without tiles (D-090). |
 | `GET /exposure`, `GET /exposure/buildings` | What lies in a hazard area by municipality or by kind, with the time it was counted (`refreshed_at`) and the files behind it (`origins`: publisher, date, licence); the single buildings of one municipality, for admins only (D-080, D-090). |

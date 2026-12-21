@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 16, five example dashboards and the dashboards page as cards (code)
+
+- New in `web/dashboards/`: `rivers`, `air`, `weather`, `energy`, `events`, for those who are logged in, all marked as drafts. The page `/dashboards` shows every dashboard, the situation board and `/situation` as a card with a live picture of the page (D-090).
+- To deploy: pull, `jobs restart api`, `python -m soca_fm.api.dashboards sync`, build `web/`. No migration.
+- PR #156 (closed accidents leave the board) was deployed at 17:59: pulled f1a8296, `web/` built.
+
 ## 2026-12-21: Plan 13, river forecasts read rain, snow and the gauges upstream (code)
 
 - New model `chronos2_runoff`, shown for rivers (D-102): Chronos-2 given the flow that a snow-and-runoff model of each catchment simulates from ECMWF's forecast, and the gauges next upstream. `forecast/runoff.py`, `runoff_fit.py`, `runoff.json` (151 gauges). No migration. To deploy: pull, `jobs restart forecast`, `jobs restart api`.
