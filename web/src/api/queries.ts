@@ -395,3 +395,61 @@ export function useAcknowledge() {
     },
   });
 }
+
+// ---------------------------------------------------------------- dashboards (plan 15 part D)
+export type DashboardSpec = Schemas['DashboardSpec'];
+export type DashboardWidget = DashboardSpec['widgets'][string];
+export type DashboardChange = Schemas['DashboardChange'];
+
+export function useDashboards(lang: string) {
+  return useQuery({
+    queryKey: ['dashboards', lang],
+    queryFn: () => unwrap(api.GET('/api/v1/dashboards', { params: { query: { lang: lang === 'sl' ? 'sl' : 'en' } } })),
+  });
+}
+
+export function useDashboard(slug: string, lang: string, enabled = true) {
+  return useQuery({
+    queryKey: ['dashboard', slug, lang],
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/v1/dashboards/{slug}', {
+          params: { path: { slug }, query: { lang: lang === 'sl' ? 'sl' : 'en' } },
+        }),
+      ),
+    enabled,
+    refetchInterval: 300_000, // a wall shows a new version by itself
+  });
+}
+
+export function useDashboardVersions(slug: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['dashboard-versions', slug],
+    queryFn: () => unwrap(api.GET('/api/v1/dashboards/{slug}/versions', { params: { path: { slug } } })),
+    enabled,
+  });
+}
+
+export function useSaveDashboard() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ slug, body }: { slug: string; body: DashboardChange }) =>
+      unwrap(api.PUT('/api/v1/dashboards/{slug}', { params: { path: { slug } }, body })),
+    onSuccess: (_, { slug }) =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ['dashboards'] }),
+        client.invalidateQueries({ queryKey: ['dashboard', slug] }),
+        client.invalidateQueries({ queryKey: ['dashboard-versions', slug] }),
+      ]),
+  });
+}
+
+/** The newest events, whatever and wherever they are. */
+export function useNewestEvents(limit: number) {
+  return useQuery({
+    queryKey: ['events-newest', limit],
+    queryFn: () =>
+      unwrap(api.GET('/api/v1/events', { params: { query: { limit } } })) as Promise<Schemas['EventPage']>,
+    refetchInterval: 120_000,
+  });
+}

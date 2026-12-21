@@ -12,6 +12,9 @@ import css from './Wall.module.css';
 
 /** The pages a wall shows in turn, by name; `cycle=` in the address chooses others, `cycle=none` none. */
 const PATHS: Record<string, string> = { overview: '/', map: '/map', alerts: '/alerts' };
+/** `d:rivers` in `cycle=` is the dashboard `rivers`. */
+const pathOf = (name: string): string | undefined =>
+  PATHS[name] ?? (/^d:[a-z0-9-]+$/.test(name) ? `/dashboards/${name.slice(2)}` : undefined);
 const DEFAULT_CYCLE = ['overview', 'alerts', 'map'];
 /** Newest data older than this: the line says the data are stale. */
 const STALE_S = 30 * 60;
@@ -26,7 +29,7 @@ export function Wall({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const client = useQueryClient();
   const params = new URLSearchParams(location.search);
-  const cycle = (params.get('cycle') ?? DEFAULT_CYCLE.join(',')).split(',').filter((name) => name in PATHS);
+  const cycle = (params.get('cycle') ?? DEFAULT_CYCLE.join(',')).split(',').filter((name) => pathOf(name) !== undefined);
   const every = Math.max(15, Number(params.get('every')) || 60);
   const ready = useReady();
   const [online, setOnline] = useState(() => navigator.onLine);
@@ -44,11 +47,11 @@ export function Wall({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (cycle.length < 2) return;
     const id = window.setTimeout(() => {
-      const at = cycle.findIndex((name) => PATHS[name] === here);
+      const at = cycle.findIndex((name) => pathOf(name) === here);
       const next = cycle[(at + 1) % cycle.length]!;
       const keep = new URLSearchParams(search);
       for (const key of [...keep.keys()]) if (!['kiosk', 'cycle', 'every'].includes(key)) keep.delete(key);
-      void navigate(`${PATHS[next]}?${keep.toString()}`);
+      void navigate(`${pathOf(next)}?${keep.toString()}`);
     }, every * 1000);
     return () => window.clearTimeout(id);
   }, [cycle.join(), every, here, search, navigate]); // eslint-disable-line react-hooks/exhaustive-deps

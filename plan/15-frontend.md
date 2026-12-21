@@ -82,6 +82,8 @@ All third-party code is bundled (no CDN), so the site works in closed networks a
 
 ### D. Dashboard engine
 
+*State, 2026-12-21 (D-077): built: the document and its checks in the API (18, one schema instead of two), nine widgets (19; `scenario_compare` with plan 14), the filters period and quantity in the address (20; area waits for the API), the editor with versions (21), and dashboards in the wall mode's turn (22). The dashboards of plan 16 are to be made in it.*
+
 18. A dashboard is a JSON document (`dashboard.spec`, plan 04) validated by a JSON Schema kept in `web/src/dashboard/schema.json` and mirrored by a Pydantic model in the API:
     ```json
     {"layout": [{"id":"w1","x":0,"y":0,"w":8,"h":6}, …],
@@ -127,7 +129,8 @@ All third-party code is bundled (no CDN), so the site works in closed networks a
     | "Rescan now" | gone with the inventory scan; the registry job replaces it |
 - [x] All user-visible strings come from the locale files (lint rule: no string literals in JSX outside tests); switching language changes every label, number and date format.
   - *2026-12-21: the lint rule `local/no-literal-text` refuses words in the markup; a test compares the keys of `en` and `sl`; Playwright switches the language and sees the menu, `lang` and the dates change. What the API names comes in the language asked for: the 132 quantities have Slovenian names (`registry/quantities.csv`, a test requires both), event types, rule labels, and the titles of alerts (built from place, quantity and label, as in the messages; the English free text of an alert is left out in Slovenian). Left in the words of their publishers, as data: titles, licences and citations of sources, and the basis of a rule.*
-- [ ] A new dashboard with five widgets can be created in the editor and reloaded without code changes.
+- [x] A new dashboard with five widgets can be created in the editor and reloaded without code changes.
+  - *2026-12-21 (D-077): Playwright does it in CI: map, chart, number, warnings and text, moved with the keyboard and resized with the mouse, saved, reloaded.*
 - [ ] Playwright paths pass: open situation → click station → see chart with threshold; search catalogue → download CSV; acknowledge an alert; run a saved scenario and open its result; switch language.
 - [ ] Budgets in step 23 hold in CI.
 - [x] Works with JavaScript CDN domains blocked.

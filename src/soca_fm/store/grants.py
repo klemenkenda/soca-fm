@@ -25,6 +25,7 @@ PRIVATE = (
     "user_session",
     "login_state",
     "source_grant",
+    "dashboard_version",  # who saved what
 )
 
 _SQL = """

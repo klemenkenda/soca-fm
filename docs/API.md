@@ -70,6 +70,8 @@ People log in with Google or GitHub, by invitation only; there are no passwords 
 
 | `GET /events` | What happened, newest first: by `type` (a type stands for the types below it), `start`, `end` (of the event's beginning), `bbox`, `source`, `entity`, `min_severity`, `open` (road events still listed). `format=geojson` for a FeatureCollection (up to 5000 features). |
 | `GET /events/{id}` | One event with its geometry. |
+| `GET /dashboards`, `GET /dashboards/{slug}` | The dashboards the caller may see; one with its document: `layout`, `filters`, `widgets` (D-077). |
+| `PUT /dashboards/{slug}`, `GET /dashboards/{slug}/versions` | An analyst who is logged in saves one (`version`: the one that was edited, 0 for a new one; 409 when another was saved since) and sees its last 20 versions. |
 | `GET /events/types` | The types of events, and what severity 0 to 4 means for each. |
 
 An event carries the access class of its source: 112 interventions, NAP road events, ARSO's own earthquake list and

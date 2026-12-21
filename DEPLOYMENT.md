@@ -392,6 +392,7 @@ The application under `web/` is the site: the job `dashboard` serves its built f
 - A file of `web/dist` is sent as it is; every other address that is not listed in §3.5 gets the application's page, which reads the address itself.
 - Logging in starts in the application, goes to the provider and returns to the page the visitor came from.
 - atena does not run the job `dashboard`, so nothing of this exists there.
+- Dashboards (D-077) are rows of the table `dashboard`, made in the application under Dashboards by an `analyst` or `admin`; one for everybody only by an `admin`. They are in the database's backup.
 - Not shown any more, until the plans that bring them back: the sensor map and its warnings (plan 15 step C), the heatmaps, the table "still to download" with rates and limits, the growth chart. See plan 15, acceptance checks.
 - Left on disk by the old pages, used by nothing: `data\dashboard\series_store` (19.5 GB), `filecache.pkl`, `inventory.json`, `history.jsonl`, `profiles\`, `heatmaps\`. Deleting them needs the owner's yes.
 

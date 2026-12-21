@@ -1183,3 +1183,19 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 - One icon for lists, map and overview (`web/src/components/alerts`). The shape is what the alert regards: a triangle for a hazard, a circle for one sensor, a square for a source or the system. The symbol is its type: water, air, radiation, temperature; no signal, missing values, a flat line, out of range, a spike, far from its neighbours; collection. A warning is outlined in amber, an alarm filled in red. The alerts page explains them.
 - One line of text per rule, in the same place: a threshold alert says value and threshold; a silent sensor how long no measurement has come and when the last one was; the others the share missing, the value that stays, the limit passed, the jump, the median of the neighbours. The peak is shown for hazards only.
 - `formatNumber` writes a dash for what is no number, so that "NaN" cannot appear anywhere.
+
+## D-077: Dashboards are documents checked by the API; the editor writes the same document (2026-12-21)
+
+**Context.** Plan 15 part D: new dashboards by configuration, not by programming, with an editor for analysts.
+
+**Decision.**
+
+- **One schema, the API's.** The Pydantic model `DashboardSpec` (`api/models/dashboards.py`) is the definition; the application has its types from `docs/openapi.json`, as for every answer. The plan's second copy in `web/src/dashboard/schema.json` is not made: two copies differ sooner or later. The API refuses a document whose widgets overlap, leave the 12 columns, have no place, or refer to a filter the dashboard does not have.
+- **Nine widgets**: map of a quantity, chart of a series, one number (the newest value, or open alarms or warnings), open warnings, ranking of places, newest events, events counted by kind or day, a year by days, text. They draw with the parts of the overview and the series page. `scenario_compare` comes with plan 14.
+- **Filters** are the period and one quantity, both in the address. A filter by area waits until the API can select by area.
+- **Who.** `analyst` and `admin` make and change dashboards, logged in in the browser (an API token cannot). One that everybody sees is an admin's to make and to change. A dashboard gives no access to data: each widget asks the API as the person looking.
+- **Versions.** Whoever saves says which version they edited; if another was saved since, the answer is 409 and the editor keeps the changes on the page. The last 20 versions are kept (migration 0018) and any of them can be brought back in the editor. There is no deletion yet.
+- **Text widgets** know headings, lists, bold and links, made into elements by 70 lines of our own. HTML stays text, and only `http(s)` and our own pages can be linked.
+- **The layout** is ours too (`web/src/dashboard/layout.ts`): a widget put on another pushes it down, holes close. Moving and resizing work with the mouse, a finger and the arrow keys. A library for it would bring its own styles and no keyboard.
+
+**Consequences.** Wall mode takes dashboards in turn too: `?kiosk=1&cycle=overview,d:rivers`. Playwright builds a dashboard with five widgets, saves it and finds it after a reload.

@@ -73,7 +73,8 @@ def test_everybody_sees_the_hazards_of_what_they_may_see(app, alerts):  # noqa: 
     sl = anybody.get(V1 + "/alerts", params={"min_level": "alarm", "lang": "sl"}).json()["items"][0]
     assert sl["label"] != "alert threshold"
     # the title in Slovenian too, from the place, the quantity's Slovenian name and the label; no English text
-    assert sl["title"] == f"{item['place']}: Delci PM10: {sl['label']}" and sl["text"] is None
+    names = {q["code"]: q["name"] for q in anybody.get(V1 + "/quantities", params={"lang": "sl"}).json()["items"]}
+    assert sl["title"] == f"{item['place']}: {names['pm10']}: {sl['label']}" and sl["text"] is None
     assert item["class"] == "hazard" and item["quantity"] == "pm10" and item["place"] and item["lon"] is not None
     for hidden in ("internal", "data", "system"):
         assert anybody.get(V1 + f"/alerts/{alerts[hidden]}").status_code == 404, hidden
