@@ -1,4 +1,7 @@
 """Offline tests for the NAP B2B parsers (synthetic DATEX II v3 snippets)."""
+import gzip
+import gzip
+
 import pandas as pd
 
 from soca_fm.ingest import nap
@@ -88,3 +91,29 @@ def test_names_of_sites_say_the_town_when_the_name_does_not():
     park = """<x><hierarchyElementGeneral id="56"><name><values><value>Ravne (Kozina)</value></values></name>
         <operator><city><values><value>Celje</value></values></city></operator></hierarchyElementGeneral></x>"""
     assert names("table", park) == {"56": "Ravne (Kozina)"}
+
+
+def _section(number, road, line):
+    return (
+        f'<predefinedLocationReference xsi:type="PredefinedLocation" id="{number}" version="7" xmlns="http://datex2.eu/schema/3/locationReferencing">'
+        f"<location><gmlLineString><posList>{line}</posList></gmlLineString><linearElement><roadName><values>"
+        f'<value lang="sl">{road}</value></values></roadName><roadNumber>0001</roadNumber></linearElement></location>'
+        "</predefinedLocationReference>"
+    )
+
+
+def test_road_sections_are_read_piece_by_piece_from_a_table_packed_twice():
+    page = (
+        '<?xml version="1.0"?><PredefinedLocationsPublication profileVersion="15943">'
+        + _section(70, "AC-A2", "46.45395391 13.98982809 46.45350910 13.99003090")
+        + _section(71, "LC-102120", "46.1 14.1")  # one point is no line
+        + _section(72, "R3-714", "46.1 14.1 46.2 14.2 46.3 14.3")
+        + "</PredefinedLocationsPublication>"
+    ).encode()
+    expected = [
+        ("15943", "70", "AC-A2", "LINESTRING(13.989828 46.453954, 13.990031 46.453509)"),
+        ("15943", "72", "R3-714", "LINESTRING(14.100000 46.100000, 14.200000 46.200000, 14.300000 46.300000)"),
+    ]
+    for payload in (page, gzip.compress(page), gzip.compress(gzip.compress(page))):
+        for block in (50, 1 << 20):
+            assert list(nap.parse_sections(nap.unpacked(payload), block)) == expected

@@ -29,6 +29,11 @@ Parsers (DATEX II v3 unless noted):
 Names of places are not in these feeds, only numbers. They come from the provider's tables (``NAMES``),
 asked for once a day, and go to the metadata; numbers and series ids stay as they are.
 
+The travel times of ``fcd`` are of road sections known by number. Their lines and roads are in a table of 781,496
+sections (110 MB, unchanged since 2023), fetched by hand and read by ``soca_fm.registry.sections``:
+
+  python -m soca_fm.ingest nap sections     raw/nap/files/sections_<version>.csv.gz
+
 A gzip copy of the payload is also kept for the small feeds (``raw_every`` polls),
 so categorical content (road-surface state, event descriptions, VMS texts) can be
 re-parsed later. The counters feed keeps running in ``traffic --what nap``.
@@ -39,11 +44,14 @@ profile (granted 2026-12-18 until 2029-12-18). See DATA-CATALOGUE.md §7b.
 from __future__ import annotations
 
 import datetime as dt
+import gzip
+import io
 import json
 import logging
 import re
 import time
 from collections import Counter
+from collections.abc import Iterator
 from xml.etree import ElementTree as ET
 
 import pandas as pd
@@ -52,7 +60,7 @@ from . import limits
 from .xmlsafe import fromstring as xml_fromstring
 
 from . import timeutil
-from .common import get_session, write_series_meta
+from .common import get_session, save_raw, write_series_meta
 from .contract import Alias, Connector, Options, Product
 from .meta import SeriesMeta
 from .poller import FeedSpec, Poller
@@ -110,6 +118,7 @@ NAMES: dict[str, tuple[str, str]] = {
     "ev": ("b2b.prometej.energyInfrastructureTablePublication", "table"),
 }
 NAMES_EVERY, NAMES_RETRY = 86_400.0, 3_600.0      # seconds; after a failure sooner
+SECTIONS = "b2b.fcd.datexii33.locations"      # the lines and roads of the FCD segments
 # FCD segments: keep only the travel time (free-flow time is static, delay is derivable)
 KEEP_PARAMS = {"fcd": {"travelTime"}}
 UNITS = {"duration": "s", "speed": "km/h", "windSpeed": "km/h", "percentage": "%", "temperature": "°C",
@@ -346,6 +355,55 @@ def parse_names(reader: str, root) -> dict[str, str]:
     return out
 
 
+# -------------------------------------------------------------------------- sections
+_END = b"</predefinedLocationReference>"
+_SECTION = re.compile(rb'<predefinedLocationReference\b[^>]*?\bid="([^"]+)"')
+_VERSION = re.compile(rb'\bprofileVersion="(\w+)"')
+_LINE = re.compile(rb"<posList[^>]*>([^<]+)</posList>")
+_ROAD = re.compile(rb"<roadName>.*?<value[^>]*>([^<]+)</value>", re.S)
+
+
+def unpacked(payload: bytes) -> io.BufferedIOBase:
+    """The document as a stream: it is 3 GB, packed twice."""
+    f: io.BufferedIOBase = io.BytesIO(payload)
+    while f.read(2) == b"\x1f\x8b":
+        f.seek(0)
+        f = io.BufferedReader(gzip.GzipFile(fileobj=f, mode="rb"), 1 << 20)      # type: ignore[arg-type]
+    f.seek(0)
+    return f
+
+
+def parse_sections(f, block: int = 1 << 24) -> Iterator[tuple[str, str, str, str]]:
+    """(version, number, road, line as WKT) of every section that has a line. Read piece by piece, as the
+    document is far too large for a parser that holds it whole."""
+    rest, version = b"", ""
+    while data := f.read(block):
+        *whole, rest = (rest + data).split(_END)
+        for piece in whole:
+            if not version and (v := _VERSION.search(piece)):
+                version = v[1].decode()
+            ident, line, road = _SECTION.search(piece), _LINE.search(piece), _ROAD.search(piece)
+            if not ident or not line:
+                continue
+            xy = [f"{float(c):.6f}" for c in line[1].split()]
+            if len(xy) < 4 or len(xy) % 2:
+                continue
+            points = ", ".join(f"{lon} {lat}" for lat, lon in zip(xy[::2], xy[1::2], strict=True))
+            yield version, ident[1].decode(), road[1].decode().strip() if road else "", f"LINESTRING({points})"
+
+
+def fetch_sections() -> list[str]:
+    rows = list(parse_sections(unpacked(Nap()._get(SECTIONS))))
+    if len(rows) < 100_000:
+        raise RuntimeError(f"{SECTIONS}: only {len(rows)} sections with a line; not kept")
+    table = pd.DataFrame([r[1:] for r in rows], columns=["code", "road", "line"]).drop_duplicates("code")
+    data = gzip.compress(table.to_csv(index=False).encode(), 6)
+    name = f"sections_{rows[0][0] or 'x'}.csv.gz"
+    save_raw(data, NAME, name)
+    log.info("[%s] %s: %d sections, %.1f MB", NAME, name, len(table), len(data) / 1e6)
+    return [name]
+
+
 PARSERS = {"quantity": parse_quantity, "parking": parse_parking, "ev": parse_ev,
            "situations": parse_situations}
 
@@ -369,7 +427,8 @@ _LIMITS = {k: dt.timedelta(minutes=130 if k == "vms" else 50) for k in DATASETS}
 SPEC = Connector(
     name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
     products=[Product("feeds", mode="poll", every=EVERY, critical=True, job="nap", args="--loop-minutes 15", hosts=("sentinel", "atena"),
-                      title="NAP road feeds: weather, wind, travel times, parking, charging, events", feeds=_LIMITS)],
+                      title="NAP road feeds: weather, wind, travel times, parking, charging, events", feeds=_LIMITS),
+              Product("sections", mode="import", chunked=False, title="NAP: lines and roads of the FCD sections")],
     aliases=[Alias("--datasets", to="only"), Alias("--loop-minutes", to="every")],
 )
 
@@ -460,6 +519,8 @@ def series_meta(m: dict, time_source: str) -> SeriesMeta:
 
 
 def run(product: str, opts: Options) -> list[str] | None:
+    if product == "sections":
+        return ["sections"] if opts.dry_run else fetch_sections()
     keys = opts.items(list(DATASETS))
     bad = sorted(set(keys) - set(DATASETS))
     if bad:

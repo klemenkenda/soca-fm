@@ -7,7 +7,9 @@ roads      road_edge     public roads: under z 8 motorways, expressways and main
                          z 13 forest roads and paths too
 rivers     river_edge    watercourses: under z 9 those over 10 m wide, under z 11 over 2 m, then all
 entities   entity        the given types, areas too, at every zoom; without types all that are not areas,
-                         under z 10 only the critical ones. Only what the caller may see.
+                         under z 10 only the critical ones. Only what the caller may see. Of the road
+                         sections (a hundred and fifty thousand) under z 8 motorways, expressways and
+                         main roads, under z 11 also regional roads, then all
 floods     hazard_zone   the zones of one flood scenario (default Q100), from z 10
 events     event         events that began in the last days (default 7, at most 31), with type,
                          severity and start; only what the caller may see, as ``GET /events``
@@ -39,7 +41,16 @@ LAYERS = ("roads", "rivers", "entities", "floods", "events")
 FLOOD_SCENARIOS = ("Q10", "Q100", "Q500", "valid")
 FLOODS_FROM = 10
 # entity types that are areas or are drawn from their own tables: in the entity layer only when asked for by name
-AREAS = ("country", "statistical_region", "admin_unit", "municipality", "settlement", "watercourse", "catchment")
+AREAS = (
+    "country",
+    "statistical_region",
+    "admin_unit",
+    "municipality",
+    "settlement",
+    "watercourse",
+    "catchment",
+    "road_segment",
+)
 MEDIA_TYPE = "application/vnd.mapbox-vector-tile"
 _EARTH = 2 * math.pi * 6378137
 
@@ -55,6 +66,11 @@ def valid(z: int, x: int, y: int) -> bool:
 
 def _road_classes(z: int) -> int:
     return 4 if z < 8 else 7 if z < 10 else 13 if z < 13 else 99
+
+
+def _section_classes(z: int) -> int:
+    """The classes of ``registry.sections`` that are drawn at a zoom."""
+    return 2 if z < 8 else 3 if z < 11 else 4
 
 
 def _min_width(z: int) -> int:
@@ -107,6 +123,12 @@ def query(
         if types:  # asked for by name: also areas, also from afar
             where += " AND e.type = ANY(%(types)s)"
             params["types"] = types
+            if "road_segment" in types and _section_classes(z) < 4:
+                where += (
+                    " AND (e.type <> 'road_segment'"
+                    " OR coalesce((e.attrs->'register'->>'class')::int, 1) <= %(sections)s)"
+                )
+                params["sections"] = _section_classes(z)
         else:
             where += " AND e.type <> ALL(%(areas)s)" + (" AND t.critical" if z < 10 else "")
             params["areas"] = list(AREAS)

@@ -259,6 +259,11 @@ UPDATE _entity n SET name = CASE WHEN n.type = 'grid_point' THEN 'Grid point at 
          WHERE s.nameless AND s.lat IS NOT NULL AND near.far < %(limit)s) p
  WHERE n.origin = p.origin
 """
+# What an importer found out about a nameless thing (the road of a section, ``sections``) is its name.
+_KNOWN = """
+UPDATE _entity n SET name = e.attrs->'register'->>'name' FROM entity e
+ WHERE e.entity_id = n.entity_id AND n.nameless AND e.attrs->'register'->>'name' <> ''
+"""
 _TITLES = """
 UPDATE alert a SET title = n.name || substr(a.title, length(e.name) + 1)
   FROM _entity n JOIN entity e USING (entity_id)
@@ -367,6 +372,7 @@ def apply(conn: psycopg.Connection[Any], groups: list[Cluster]) -> dict[str, int
         conn, "_xref", ["scheme", "code", "origin"], ((p.scheme, p.code, c.origin) for c in groups for p in c.members)
     )
     conn.execute(_CALL, {"limit": _SETTLEMENT_DEG})
+    conn.execute(_KNOWN)
     conn.execute(_TITLES)  # before the entities: the old name is what they begin with
     created = conn.execute(_CREATE).rowcount
     updated = conn.execute(_UPDATE, {"kept": list(KEPT_ATTRS)}).rowcount

@@ -81,6 +81,9 @@ const DASHES: Record<string, number[]> = {
   admin_unit: [3, 3],
   statistical_region: [12, 4],
 };
+/** Zoom of the map from which every road section is drawn; from further only the greater roads. */
+export const SECTIONS_FROM = 12;
+
 /** What a visitor sees first: the places that matter in an emergency. */
 export const FIRST = ['fire_station', 'police_station', 'hospital', 'health_centre', 'power_plant', 'substation', 'dam', 'airport'];
 

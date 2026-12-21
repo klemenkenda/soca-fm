@@ -10,7 +10,7 @@ import type { Schemas } from '../api/client';
 import { useEntity, useEntitySearch, useEntityTypes, useMapBase } from '../api/queries';
 import { Attribution } from '../components/Attribution';
 import { EntityDrawer } from '../components/map/EntityDrawer';
-import { corners, FIRST, GROUPS, lookOf, type Look } from '../components/map/entityKinds';
+import { corners, FIRST, GROUPS, lookOf, SECTIONS_FROM, type Look } from '../components/map/entityKinds';
 import { glyphOf, type GlyphPart } from '../components/map/glyphs';
 import own from '../components/map/entityMap.module.css';
 import { FLOODS_FROM, floodTiles, type Flood } from '../components/map/floodZones';
@@ -356,6 +356,9 @@ export function EntityMapPage() {
                               <span className={css.srcName}>{x.name}</span>
                               <span className={css.n}>{formatNumber(x.n_placed || x.n, lang)}</span>
                             </label>
+                            {x.code === 'road_segment' && x.n_placed > 0 && on.has(x.code) && Math.round(zoom) < SECTIONS_FROM && (
+                              <p className={own.lack}>{t('entityMap.zoomInRoads')}</p>
+                            )}
                             {x.n_placed < x.n && (
                               <p className={own.lack}>
                                 {x.n_placed === 0
