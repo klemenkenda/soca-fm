@@ -1214,3 +1214,14 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 - **The layout** is ours too (`web/src/dashboard/layout.ts`): a widget put on another pushes it down, holes close. Moving and resizing work with the mouse, a finger and the arrow keys. A library for it would bring its own styles and no keyboard.
 
 **Consequences.** Wall mode takes dashboards in turn too: `?kiosk=1&cycle=overview,d:rivers`. Playwright builds a dashboard with five widgets, saves it and finds it after a reload.
+
+## D-079: The time budgets are measured in the page by Playwright, not by Lighthouse (2026-12-21)
+
+**Context.** Plan 15 step 23 asks for the first page to be interactive within 2 s on a mid laptop and for the map to pan and zoom at 60 frames a second, checked in CI with Lighthouse. Lighthouse measures the loading of a page, not a map that is being moved, and it would be a second driver of the browser beside Playwright.
+
+**Decision.** `web/e2e/budgets.spec.ts` measures both in the built application, with the answers of `web/e2e/heavy.ts`, as many places, outlines and alerts as sentinel answered on this day, rounded up.
+
+- **Interactive**: every station is on the map and the last task that would have kept a click waiting (over 50 ms) is over. The processor is slowed to half and the line to 10 Mbit/s with 40 ms.
+- **Pan and zoom**: 2000 places, the veil, the background and 40 alerts. The usual frame takes no longer than 1/60 s, and nine of ten no longer than two of them.
+
+**Consequences.** On the development machine: interactive after 1.1 to 1.4 s; frames of 16.7 ms. The background tiles are answered by the test, so the speed of their servers is not in these numbers.

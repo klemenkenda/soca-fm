@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: time and frame-rate budgets in CI (code, D-079)
+
+- `web/e2e/budgets.spec.ts` runs with the end-to-end paths. Nothing to deploy.
+
+## 2026-12-21: dashboards and their editor (code, D-077; migration 0018)
+
 ## 2026-12-21: dashboards and their editor (code, D-078; migration 0018)
 
 - `GET /dashboards`, `GET /dashboards/{slug}`, its versions, `PUT /dashboards/{slug}`; the pages `/dashboards` and `/dashboards/{slug}` with the editor.
