@@ -30,7 +30,12 @@ def series_forecast(
     access: Caller,
     model: Annotated[
         str | None,
-        Query(max_length=100, description="Another model than the one shown for the series; one of `models`."),
+        Query(
+            min_length=1,
+            max_length=100,
+            pattern=r"^[A-Za-z0-9_.:-]+$",
+            description="Another model than the one shown for the series; one of `models`.",
+        ),
     ] = None,
 ) -> Response:
     """The newest run of one model for the series: the median with the band from the 10th to the

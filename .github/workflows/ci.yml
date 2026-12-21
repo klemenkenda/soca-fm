@@ -83,7 +83,7 @@ jobs:
           uv run --no-sync alembic upgrade head
           uv run --no-sync python -m soca_fm.store.admin check
       - name: Tests
-        run: uv run --no-sync pytest -q -rs tests/test_schema.py tests/test_store.py tests/test_registry.py tests/test_loader.py tests/test_lake.py tests/test_api.py tests/test_auth.py tests/test_api_auth.py tests/test_access_rules.py tests/test_api_fuzz.py tests/test_events.py tests/test_infra_units.py tests/test_infra_rivers.py tests/test_infra_roads.py tests/test_infra_health.py tests/test_forecast.py
+        run: uv run --no-sync pytest -q -rs tests/test_schema.py tests/test_store.py tests/test_registry.py tests/test_loader.py tests/test_lake.py tests/test_api.py tests/test_auth.py tests/test_api_auth.py tests/test_access_rules.py tests/test_api_fuzz.py tests/test_events.py tests/test_infra_units.py tests/test_infra_rivers.py tests/test_infra_roads.py tests/test_infra_health.py tests/test_forecast.py tests/test_api_forecast.py
 
   web:                                          # the web application (plan 15)
     runs-on: ubuntu-latest
