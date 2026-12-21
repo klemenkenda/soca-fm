@@ -31,7 +31,7 @@ from soca_fm import models
 from soca_fm.models.base import QuantileForecast, SeriesInfo
 from soca_fm.store import db
 
-from . import dataset
+from . import calibrate, dataset
 from .targets import Group, Targets, resolve
 
 log = logging.getLogger(__name__)
@@ -66,9 +66,14 @@ def predict(
     lags: dataset.Lags | None,
     targets: Targets,
     only: Sequence[str] | None = None,
+    spare: Sequence[str] = (),
 ) -> list[Prediction]:
     """The forecasts of every model of the group for one issue time. Series without enough
-    context are left out for all models alike, so that the models are compared on the same cases."""
+    context are left out for all models alike, so that the models are compared on the same cases.
+
+    ``spare``: models that may fail (a GPU that is busy, a library that is not installed) without
+    taking the others with them: the failure is logged and the model has no forecast for this issue
+    time. A back-test names none, so that nothing is hidden there."""
     ctx = dataset.build_context(group, series, issue_time, reader=reader, lags=lags)
     ok = dataset.usable(ctx, group)
     kept = [s for s, k in zip(ctx.series, ok, strict=True) if k]
@@ -82,17 +87,27 @@ def predict(
         inputs[name] = {k: v for k, v in inputs[name].items() if k in kept_ids}
     ctx = dataclasses.replace(ctx, series=kept, y=ctx.y[ok], inputs=inputs)
     out = []
-    for name in group.models:
-        if only and name not in only:
-            continue
+    # `only` may name a model the group does not run yet: that is how one is back-tested before it goes live
+    for name in only or group.models:
         model = models.load(name)
         t = time.perf_counter()
         quantiles = list(targets.quantiles)
         if kept:
-            fc = tidy(model.predict(ctx, group.horizon, quantiles), kept)
+            try:
+                fc = model.predict(ctx, group.horizon, quantiles)
+            except Exception:
+                if name not in spare:
+                    raise
+                log.exception("group %s, model %s: no forecast for %s", group.name, name, ctx.issue_time)
+                continue
+            fc = tidy(calibrate.widen(fc, group.calibration.get(name, {}), group.step), kept)
         else:
             fc = QuantileForecast([], ctx.future_index, quantiles, np.empty((0, group.horizon, len(quantiles))))
-        out.append(Prediction(model, fc, inputs, time.perf_counter() - t))
+        cost = getattr(model, "stats", None)  # what the model says the forecast cost (time, GPU memory)
+        own = {"model": cost} if cost else {}
+        if group.calibration.get(name):
+            own["calibration"] = {str(b): k for b, k in group.calibration[name].items()}
+        out.append(Prediction(model, fc, {**inputs, **own}, time.perf_counter() - t))
     return out
 
 
@@ -209,12 +224,15 @@ def issue(
         if todo:
             t = time.perf_counter()
             predictions = predict(group, series, at, reader=dataset.store_reader(c), lags=targets if late else None,
-                                  targets=targets, only=todo)  # fmt: skip
+                                  targets=targets, only=todo,
+                                  spare=[m for m in todo if m != targets.reference])  # fmt: skip
             version = code()
             for p in predictions:
                 p.inputs = {**p.inputs, "code": version, "started": clock.isoformat()}
                 done = store(c, group, series, at, p)
                 report["models"][p.model.name] = {"run_id": done[0], "rows": done[1]} if done else "issued before"
+            for m in todo:
+                report["models"].setdefault(m, "failed")
             report.update(series=len(series), forecast=predictions[0].inputs["n_series"] if predictions else 0,
                           seconds=round(time.perf_counter() - t, 2))  # fmt: skip
         for m in group.models:

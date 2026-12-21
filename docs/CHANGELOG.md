@@ -14,6 +14,13 @@ Times are local (CET) unless marked UTC.
 
 - Pulled `main` at #113, `alembic upgrade head` (0018), `jobs restart api`, `web/` built.
 
+## 2026-12-21: Plan 13, Chronos-2 runs for all four forecast groups; ETS; calibrated bands (code and sentinel, D-082)
+
+- New models `chronos2` (GPU, zero-shot) and `ets` (`statsmodels`). Back-tested over 30 days for rivers, air and sea and six months for power; the tables are in D-082. Chronos-2 runs for power, rivers, air and sea and is the model shown for power, air and sea; rivers keep persistence.
+- Band calibration by lead bucket (`forecast/calibrate.py`, `calibration` in `targets.yaml`), used for Chronos-2 on air.
+- A live run stores the other models when one of them fails.
+- On sentinel: `statsmodels` 0.15 installed into the environment (seven packages added, none changed). To deploy: pull, `jobs restart forecast`, `jobs restart api`; then back-tests with `--keep-scores` so that the pages have Chronos-2's history.
+
 ## 2026-12-21: time and frame-rate budgets in CI (code, D-079)
 
 - `web/e2e/budgets.spec.ts` runs with the end-to-end paths. Nothing to deploy.

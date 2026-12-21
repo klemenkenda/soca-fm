@@ -33,18 +33,14 @@ import psycopg
 
 from soca_fm.store import db
 
-from . import dataset
-from .targets import Group, Targets, resolve
+from . import calibrate, dataset
+from .targets import LEAD_BUCKETS as LEAD_BUCKETS  # the scores name the buckets too
+from .targets import Group, Targets, lead_bucket, resolve
 
 # First hour of each bucket. The last two are reached only by the daily groups on the archives.
-LEAD_BUCKETS = (1, 7, 25, 49, 73, 169, 721)
 LEAD_LABEL = {1: "1-6 h", 7: "7-24 h", 25: "25-48 h", 49: "49-72 h", 73: "4-7 d", 169: "8-30 d", 721: "31 d +"}
 KEYS = ["model", "series_id", "issue_date", "lead_bucket"]
 METRICS = ["n", "n_all", "mae", "rmse", "pinball_avg", "crps_approx", "coverage_80", "mae_ref", "pinball_ref"]
-
-
-def lead_bucket(lead_h: Any) -> Any:
-    return np.asarray(LEAD_BUCKETS)[np.searchsorted(np.asarray(LEAD_BUCKETS[1:]), lead_h, side="right")]
 
 
 def crps_weights(levels: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
@@ -57,7 +53,7 @@ def cells(forecasts: pd.DataFrame, truth: pd.DataFrame, step: pd.Timedelta) -> p
     """One row per (model, series, issue time, step) that has an observation.
 
     ``forecasts``: model, series_id, issue_time, e, q (x 1000), value. ``truth``: series_id, e, y.
-    Gives abs_err and sq_err of the median, pinball, crps, in_80, the lead in hours and its bucket.
+    Gives abs_err and sq_err of the median, pinball, crps, in_80, stretch, the lead in hours and its bucket.
     """
     wide = forecasts.pivot_table(index=["model", "series_id", "issue_time", "e"], columns="q", values="value")
     wide = wide.dropna()  # a forecast is all its quantiles
@@ -76,6 +72,10 @@ def cells(forecasts: pd.DataFrame, truth: pd.DataFrame, step: pd.Timedelta) -> p
         in_80=(
             (y[:, 0] >= q[:, list(wide.columns).index(100)]) & (y[:, 0] <= q[:, list(wide.columns).index(900)])
         ).astype(float),
+        # how many half-widths of the 10-90 % band the value lay from the median (calibrate.py)
+        stretch=calibrate.stretch(
+            y[:, 0], q[:, list(wide.columns).index(100)], median, q[:, list(wide.columns).index(900)]
+        ),
     )
     lead_h = (out["e"] - out["issue_time"].dt.floor(step)) / pd.Timedelta("1h")
     out["lead_h"] = lead_h

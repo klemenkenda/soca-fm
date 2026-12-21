@@ -59,8 +59,8 @@ groups:
     season: 168          # the same hour a week earlier: working days and weekends differ
     every: 6h
     offset: 20min
-    models: [persistence, seasonal_naive]
-    shown: seasonal_naive
+    models: [persistence, seasonal_naive, chronos2]
+    shown: chronos2      # 24 to 53 % less error than seasonal naive up to three days, 12 % beyond (D-082)
     select:
       - source: eles
         keys:
@@ -84,7 +84,8 @@ groups:
     season: 24
     every: 6h
     offset: 20min
-    models: [persistence, seasonal_naive]
+    # chronos2 since 2026-12-21 (D-082): its median is no better than persistence, its band is far better
+    models: [persistence, seasonal_naive, chronos2]
     shown: persistence
     select:
       - source: arso_live
@@ -104,8 +105,12 @@ groups:
     season: 24
     every: 6h
     offset: 20min
-    models: [persistence, seasonal_naive]
-    shown: seasonal_naive
+    models: [persistence, seasonal_naive, chronos2]
+    shown: chronos2      # 13 to 43 % less error than seasonal naive at every lead time (D-082)
+    # its band held 69 % at two and three days; the factors are from the issue times of
+    # 2026-11-20 to 2026-12-05 and were judged on those of the fifteen days after (D-082)
+    calibration:
+      chronos2: {1: 1.04, 7: 1.14, 25: 1.23, 49: 1.19}
     select:
       - source: arso_live
         quantity: [pm10, pm2_5, no2, o3]
@@ -124,8 +129,8 @@ groups:
     season: 24           # a day; the tide's own cycle of 12.4 h does not fit an hourly grid
     every: 6h
     offset: 20min
-    models: [persistence, seasonal_naive]
-    shown: seasonal_naive
+    models: [persistence, seasonal_naive, chronos2]
+    shown: chronos2      # 12 to 53 % less error than seasonal naive (D-082)
     select:
       - source: arso_live
         quantity: [sea_level, sea_temperature]

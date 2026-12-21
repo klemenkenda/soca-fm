@@ -28,7 +28,7 @@ jobs:
       - name: Install
         run: |
           uv venv --python 3.12
-          uv pip install -e ".[dev,parquet,dashboard,db,lake,api,forecast]"
+          uv pip install -e ".[dev,parquet,dashboard,db,lake,api,forecast,models]"
       - name: Known vulnerabilities in the installed packages
         # plan 17 step 22. An advisory without a fixed release that does not concern us is
         # excepted here with --ignore-vuln ID and a line in docs/DECISIONS.md, never silently.

@@ -201,6 +201,128 @@ def test_a_model_gives_nothing_rather_than_quantiles_from_a_handful_of_values():
         models.load("crystal_ball")
 
 
+def test_ets_follows_the_daily_cycle_from_the_newest_known_value_and_reads_over_gaps():
+    pytest.importorskip("statsmodels")
+    rng = np.random.default_rng(2)
+    t = np.arange(240)
+    wave = 10 + 5 * np.sin(2 * np.pi * t / 24) + rng.normal(scale=0.3, size=240)
+    holes, late, empty = wave.copy(), wave.copy(), np.full(240, np.nan)
+    holes[100:110] = np.nan
+    late[-3:] = np.nan  # the forecast starts three hours after the newest value
+    model = models.load("ets")
+    fc = model.predict(context([wave, holes, late, empty]), 6, [0.01, 0.1, 0.5, 0.9, 0.99])
+    truth = 10 + 5 * np.sin(2 * np.pi * (240 + np.arange(6)) / 24)
+    for row in range(3):
+        assert np.abs(fc.values[row, :, 2] - truth).max() < 1.0
+        assert (np.diff(fc.values[row], axis=1) > 0).all()  # the quantiles are in order
+    assert np.isnan(fc.values[3]).all()
+    assert model.stats["series"] == 3 and model.stats["failed"] == 0
+
+
+def test_chronos_is_given_each_series_up_to_its_newest_value_and_asked_that_much_further(monkeypatch):
+    """The model itself is not run here: a stand-in answers with the position of each step."""
+    import contextlib
+    import sys
+    import types
+
+    from soca_fm.models import chronos2
+
+    class Tensor:
+        def __init__(self, a):
+            self.a = a
+
+        def float(self):
+            return self
+
+        def cpu(self):
+            return self
+
+        def numpy(self):
+            return self.a
+
+    class Pipe:
+        def predict_quantiles(self, inputs, prediction_length, quantile_levels, batch_size):
+            self.lengths = [len(x) for x in inputs]
+            self.asked = prediction_length
+            steps = np.arange(1, prediction_length + 1, dtype=float)
+            # a step's value is how far it is from the series' newest value; the quantiles come crossed
+            crossed = np.array(quantile_levels)[::-1]
+            return [Tensor((steps[:, None] + crossed[None, :])[None]) for _ in inputs], None
+
+    torch = types.SimpleNamespace(
+        cuda=types.SimpleNamespace(is_available=lambda: False),
+        inference_mode=contextlib.nullcontext,
+        autocast=lambda *a, **k: contextlib.nullcontext(),
+        float16="float16",
+    )
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    pipe = Pipe()
+    monkeypatch.setattr(chronos2, "_pipeline", lambda weights, device: pipe)
+    full = np.arange(100, dtype=float)
+    late, short = full.copy(), np.full(100, np.nan)
+    late[-4:] = np.nan
+    short[-10:] = 1.0  # too few values to forecast from
+    model = models.load("chronos2")
+    fc = model.predict(context([full, late, short]), 6, Q)
+    assert pipe.lengths == [100, 96] and pipe.asked == 10
+    np.testing.assert_allclose(fc.values[0, :, 1], np.arange(1, 7) + 0.5)
+    np.testing.assert_allclose(fc.values[1, :, 1], np.arange(5, 11) + 0.5)  # four steps further from its value
+    assert (np.diff(fc.values[:2], axis=2) > 0).all()  # put in order
+    assert np.isnan(fc.values[2]).all()
+    assert model.stats["device"] == "cpu" and model.stats["series"] == 2
+
+
+def test_a_band_is_widened_by_the_factor_a_backtest_gives_and_then_holds_what_it_says():
+    from soca_fm.forecast import calibrate
+    from soca_fm.models.base import QuantileForecast
+
+    rng = np.random.default_rng(3)
+    n = 4000
+    y = rng.normal(size=n)
+    issue = pd.Timestamp("2026-11-01 00:20", tz="UTC")
+    e = issue.floor("1h") + pd.to_timedelta(rng.integers(1, 25, size=n), unit="h")
+    # a model whose band is half as wide as it should be: 10 and 90 % of a normal lie 1.28 from the middle
+    frames = [
+        pd.DataFrame({"model": "m", "series_id": np.arange(n), "issue_time": issue, "e": e, "q": q, "value": v})
+        for q, v in ((100, -0.64), (500, 0.0), (900, 0.64))
+    ]
+    truth = pd.DataFrame({"series_id": np.arange(n), "e": e, "y": y})
+    cells = score.cells(pd.concat(frames), truth, H)
+    assert 0.4 < cells["in_80"].mean() < 0.55
+    by = calibrate.factors(cells)["m"]
+    assert set(by) == {1, 7} and all(1.8 < k < 2.2 for k in by.values())
+    fc = QuantileForecast(
+        [1], pd.date_range(T0 + H, periods=8, freq=H), [0.1, 0.5, 0.9], np.tile([-0.64, 0.0, 0.64], (1, 8, 1))
+    )
+    wide = calibrate.widen(fc, {1: 2.0}, H)
+    np.testing.assert_allclose(wide.values[0, 0], [-1.28, 0.0, 1.28])
+    np.testing.assert_allclose(wide.values[0, 7], [-0.64, 0.0, 0.64])  # beyond six hours no factor was given
+    with pytest.raises(ValueError, match="calibration"):
+        targets.parse({"quantiles": [0.1, 0.5, 0.9], "reference": "seasonal_naive", "groups": {"g": {
+            "step": "1h", "horizon": 6, "context": 96, "min_context": 48, "max_stale": 3, "season": 24, "every": "6h",
+            "models": ["seasonal_naive"], "select": [{"source": "src"}], "calibration": {"seasonal_naive": {2: 1.5}}}}})  # fmt: skip
+
+
+def test_a_model_that_fails_does_not_take_the_others_with_it_where_that_is_allowed(monkeypatch):
+    class Broken:
+        name, version, kind = "broken", "1", "tsfm"
+
+        def predict(self, ctx, horizon, quantiles):
+            raise RuntimeError("the GPU is busy")
+
+    real = models.load
+    monkeypatch.setattr(models, "load", lambda name: Broken() if name == "broken" else real(name))
+    g = group(models=("seasonal_naive", "broken"))
+    reader = dataset.frame_reader(instants())
+    t = dataclasses.replace(targets.load(), quantiles=(0.1, 0.5, 0.9))
+    info = [SeriesInfo(1, "a", "src")]
+    at = T0 + pd.Timedelta("9D")
+    got = run.predict(g, info, at, reader=reader, lags=None, targets=t, spare=["broken"])
+    assert [p.model.name for p in got] == ["seasonal_naive"]
+    with pytest.raises(RuntimeError, match="busy"):  # a back-test hides nothing
+        run.predict(g, info, at, reader=reader, lags=None, targets=t)
+
+
 def test_every_model_of_the_targets_file_exists_and_the_file_is_sound():
     t = targets.load()
     assert t.reference == "seasonal_naive" and {0.01, 0.1, 0.5, 0.9, 0.99} <= set(t.quantiles)
