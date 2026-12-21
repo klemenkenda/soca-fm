@@ -4,6 +4,15 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 12, landslides and catchments (code only; nothing is deployed)
+
+- `infra landslides`, `infra catchments`, layers `landslide` and `catchments_1` to `_4` of `drsv_hidro`, migration 0020 (`hazard_at`); `GET /api/v1/exposure?hazard=landslide` (D-083). To deploy: DEPLOYMENT.md §3.14.
+
+## 2026-12-21 05:03-05:07: Plan 12, buildings and exposure deployed on sentinel
+
+- Pulled ef4a78c (PR #116), `alembic upgrade head` (0019), `ingest gurs_kn` (94 MB kept, no owners), `infra buildings`: 1,173,376 buildings, 2,108,835 residents placed; `infra exposure`; `jobs restart api`.
+- In the Q100 zones: 36,147 buildings, about 78,000 residents, 1,804 public critical entities. `GET /api/v1/exposure` answers in under 40 ms.
+
 ## 2026-12-21 05:03-05:20: longer periods and maps over the whole country deployed on sentinel (D-081)
 
 - `python -m soca_fm.fields.climate` ran once from a separate working copy (removed again) and wrote `data/fields/climate.npz` (1 MB) in about five minutes.
@@ -41,7 +50,7 @@ Times are local (CET) unless marked UTC.
 
 - Pulled `main` at #111, `registry sync`, `jobs restart api`, `jobs restart notify`, `web/` built.
 
-## 2026-12-21: Plan 12, buildings and exposure (code only; nothing is deployed)
+## 2026-12-21: Plan 12, buildings and exposure (code)
 
 - Connector `gurs_kn`, migration 0019 (`building`, `exposure_static`), `infra buildings`, `infra exposure`, `GET /api/v1/exposure` (D-080). To deploy: DEPLOYMENT.md §3.14.
 - Flood zones: 2,064 of 433,609 pieces touched themselves after the change to WGS 84, and a query that met one could fail. The importer now repairs them; migration 0019 repairs the stored ones (78 m2 of change in all).

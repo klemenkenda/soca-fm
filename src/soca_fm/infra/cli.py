@@ -12,6 +12,8 @@
     python -m soca_fm.infra population [--again]                 Census 2021 grid of 1 km -> pop_grid
     python -m soca_fm.infra utilities [--layers L,..] [--again] power, gas, wastewater, airports of the GURS cadastre
     python -m soca_fm.infra buildings [--again]        the buildings, with their estimated residents
+    python -m soca_fm.infra landslides                 the landslide map's grade at buildings and critical entities
+    python -m soca_fm.infra catchments                 the hydrographic areas of DRSV
     python -m soca_fm.infra exposure                   count again what lies in the hazard zones
     python -m soca_fm.infra check                                the numbers of plan 12's checks
 
@@ -29,7 +31,20 @@ from soca_fm.config import get_settings
 from soca_fm.registry import entities
 from soca_fm.store import db
 
-from . import buildings, exposure, hazards, health, maptiles, population, rivers, roads, units, utilities
+from . import (
+    buildings,
+    catchments,
+    exposure,
+    hazards,
+    health,
+    landslides,
+    maptiles,
+    population,
+    rivers,
+    roads,
+    units,
+    utilities,
+)
 
 log = logging.getLogger("soca_fm.infra")
 
@@ -63,6 +78,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--again", action="store_true", help="import the file even if the table holds it already")
     p = sub.add_parser("buildings", help="the buildings of the GURS real estate cadastre, with estimated residents")
     p.add_argument("--again", action="store_true", help="import the file even if the table holds it already")
+    sub.add_parser("landslides", help="the grade of the landslide map at every building and critical entity")
+    sub.add_parser("catchments", help="the hydrographic areas of DRSV, four levels")
     sub.add_parser("exposure", help="count again what lies in the hazard zones, per municipality")
     p = sub.add_parser("utilities", help="power, gas, wastewater and airports of the GURS cadastre")
     p.add_argument("--layers", help=f"comma-separated, of {', '.join(utilities.LAYERS)} (default all on disk)")
@@ -125,6 +142,15 @@ def main(argv: list[str] | None = None) -> int:
             done = buildings.run(conn, get_settings().data_dir, a.again)
             log.info("[buildings] %s", done)
             print(json.dumps(done))
+        elif a.cmd == "landslides":
+            done = landslides.run(conn, get_settings().data_dir)
+            log.info("[landslides] %s", done)
+            print(json.dumps(done))
+        elif a.cmd == "catchments":
+            entities.sync_types(conn)
+            done = catchments.run(conn, get_settings().data_dir)
+            log.info("[catchments] %s", done)
+            print(json.dumps(done))
         elif a.cmd == "exposure":
             done = exposure.refresh(conn)
             log.info("[exposure] %s", done)
@@ -156,6 +182,8 @@ def main(argv: list[str] | None = None) -> int:
                         "population": population.check(conn),
                         "utilities": utilities.check(conn),
                         "buildings": buildings.check(conn),
+                        "landslides": landslides.check(conn),
+                        "catchments": catchments.check(conn),
                         "exposure": exposure.check(conn),
                         "tiles": maptiles.check(conn),
                     },

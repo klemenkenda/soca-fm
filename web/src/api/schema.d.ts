@@ -773,7 +773,8 @@ export interface paths {
          * Buildings, residents and critical entities in hazard zones
          * @description Sums, counted in advance. **Residents are an estimate**: the 2021 census per square kilometre, spread over the
          *     residential area of the buildings there. A building counts by its point, not its outline. A municipality that
-         *     lies largely outside the flood map (compare scenario `valid`) shows few buildings because it was not mapped.
+         *     lies largely outside the hazard's map (compare scenario `valid`) shows few buildings because it was not mapped. The
+         *     landslide map shows where slides may start, not how far they reach.
          */
         get: operations["exposure_api_v1_exposure_get"];
         put?: never;
@@ -6831,9 +6832,9 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description The hazard. */
-                hazard?: "flood";
-                /** @description The flood's return period; `valid`: where the flood map says anything at all. */
-                scenario?: "Q10" | "Q100" | "Q500" | "valid";
+                hazard?: "flood" | "landslide";
+                /** @description flood: the return period, `Q100` if left out. landslide: the least susceptibility, `high` if left out. `valid`: where the hazard's map says anything at all. */
+                scenario?: ("Q10" | "Q100" | "Q500" | "medium" | "high" | "very_high" | "valid") | null;
                 /** @description Entity id of a municipality; leave out for all. */
                 municipality?: number | null;
                 /** @description `category`: by use of building and type of entity; `municipality`: buildings by municipality. */

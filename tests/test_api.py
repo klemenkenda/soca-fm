@@ -427,6 +427,9 @@ def test_exposure_answers_by_category_and_by_municipality(client):
     ok(client.get(f"{V1}/exposure", params={"by": "municipality", "scenario": "Q500"}), models.Exposure)
     assert client.get(f"{V1}/exposure", params={"scenario": "Q1000"}).status_code == 422
     assert client.get(f"{V1}/exposure", params={"hazard": "earthquake"}).status_code == 422
+    slides = ok(client.get(f"{V1}/exposure", params={"hazard": "landslide"}), models.Exposure)
+    assert slides["scenario"] == "high"
+    assert client.get(f"{V1}/exposure", params={"hazard": "landslide", "scenario": "Q100"}).status_code == 422
 
 
 def test_a_vector_tile_is_sent_as_such_and_a_tile_that_is_not_is_refused(client):
