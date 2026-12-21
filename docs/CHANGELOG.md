@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 13, live station rain without gaps (code)
+
+- `arso_live` now also stores `tp_12h_acc`, ARSO's running total of rain since 06 or 18 UTC. `rr_val` is the rain of the station's own interval: 84 of about 100 stations report every 10 minutes and are polled every 30, so it held 890 of the 2,586 mm that fell at them between polls from 18 to 21 December. The other 16 report every 30 minutes and lose nothing.
+- Amounts are differences of `tp_12h_acc`; the value at 06 and 18 UTC closes the 12 hours. `rr_val` stays as it is.
+- Not done: the running totals before the deployment are only in the raw snapshots (`raw/arso_live/files/meteo`), from which they can be read again.
+- To deploy: pull, `jobs restart arso_live` right after one of its polls; the job `registry` adds the series. The same pull on atena, which polls when sentinel does not. No migration.
+
 ## 2026-12-21: Plan 16, fewer API calls of a dashboard (code)
 
 - New: `GET /series/{id}/chart`, the series, its values, thresholds and forecast in one answer. The charts and year calendars of dashboards use it; the charts of other pages ask as before.

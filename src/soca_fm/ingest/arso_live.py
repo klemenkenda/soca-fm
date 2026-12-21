@@ -71,7 +71,9 @@ AQ_DAILY_VARS = ["pm10_dnevna", "pm2.5_dnevna", "so2_dnevna", "no2_max_urna", "o
                  "o3_max_8urna", "co_max_8urna"]
 DAILY_STAT = {"dnevna": "mean", "max_urna": "max1h", "max_8urna": "max8h"}
 EVERY_MIN = {"aq": 360, "aq_daily": 360, "meteo": 30, "hydro": 30}
-METEO_VARS = ["t", "rh", "p", "msl", "dd_val", "ff_val", "ffavg_val", "ffmax_val", "rr_val",
+# rr_val is the rain of the station's own interval, mostly 10 min: polled every 30 min it misses the rest.
+# tp_12h_acc runs on from 06 or 18 UTC, so differences of it miss nothing between two polls.
+METEO_VARS = ["t", "rh", "p", "msl", "dd_val", "ff_val", "ffavg_val", "ffmax_val", "rr_val", "tp_12h_acc",
               "gSunRadavg", "difSunRadavg", "snow", "vis_val", "tw"]
 HYDRO_VARS = {"vodostaj": "water_level_cm", "pretok": "discharge_m3s", "temp_vode": "water_temp_c",
               # sea buoy 9400 (OB Piran, NIB): wave direction is only published in this feed
