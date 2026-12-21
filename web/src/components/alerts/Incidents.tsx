@@ -49,7 +49,8 @@ export function Incidents() {
       ) : events.isError ? (
         <p className={css.quiet}>{t('state.failed')}</p>
       ) : items.length === 0 ? (
-        <p className={css.quiet}>{t('incidents.none')}</p>
+        // to a visitor "none" would be untrue: most are only shown after login
+        !me.data?.anonymous && <p className={css.quiet}>{t('incidents.none')}</p>
       ) : (
         <>
           <ul className={css.list}>
