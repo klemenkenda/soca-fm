@@ -465,11 +465,17 @@ Outlines and official codes of municipalities, administrative units and settleme
 - To deploy: pull, `alembic upgrade head` (0017), `python -m soca_fm.ingest census_grid` (reads 566 MB, keeps 1.3 MB), `python -m soca_fm.infra population` (seconds).
 - `python -m soca_fm.infra check` compares the sums with SURS.
 
-**Power, gas, wastewater, airports** (D-077; **not deployed yet**): entities from the GURS cadastre of public infrastructure.
+**Power, gas, wastewater, airports** (D-077; deployed on sentinel on 2026-12-21, 04:45): entities from the GURS cadastre of public infrastructure.
 
 - To deploy: pull, `python -m soca_fm.ingest gurs_kgi --layers power,gas,sewage,airports` (430 MB), `python -m soca_fm.infra utilities` (about a minute). No migration. A layer whose file is imported already is skipped; `--again` repeats it, `--layers power` takes one.
 - `python -m soca_fm.infra check` counts them, with the kilometres of lines by voltage.
 - `python -m soca_fm.ingest gurs_kgi` without `--layers` now fetches these layers too.
+
+**Buildings and exposure** (D-078; **not deployed yet**): the table `building` (1.17 million rows, about 250 MB) and `exposure_static`, the sums per municipality behind `GET /api/v1/exposure`.
+
+- To deploy: pull, `alembic upgrade head` (0018), `python -m soca_fm.ingest gurs_kn` (reads 694 MB into a temporary file, keeps about 100 MB without the owners' tables), `python -m soca_fm.infra buildings` (2 minutes), `python -m soca_fm.infra exposure` (2-3 minutes), `python -m soca_fm.jobs restart api`.
+- After an import of flood zones, buildings, the population grid or critical entities: `infra exposure` again. After a new population grid: `infra buildings --again` first.
+- **Never store GURS's building archive as published**: it names the owners. Always fetch it with the connector.
 
 **Vector tiles** (D-071; deployed on sentinel on 2026-12-21, 02:36): `GET /api/v1/tiles/{layer}/{z}/{x}/{y}.mvt` with the layers `roads`, `rivers`, `entities`, `floods` and `events`.
 

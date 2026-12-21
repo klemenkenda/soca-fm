@@ -673,6 +673,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/exposure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Buildings, residents and critical entities in hazard zones
+         * @description Sums, counted in advance. **Residents are an estimate**: the 2021 census per square kilometre, spread over the
+         *     residential area of the buildings there. A building counts by its point, not its outline. A municipality that
+         *     lies largely outside the flood map (compare scenario `valid`) shows few buildings because it was not mapped.
+         */
+        get: operations["exposure_api_v1_exposure_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -1907,6 +1929,73 @@ export interface components {
         EventTypeList: {
             /** Items */
             items: components["schemas"]["EventType"][];
+        };
+        /** Exposure */
+        Exposure: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** Hazard */
+            hazard: string;
+            /** Items */
+            items: components["schemas"]["ExposureItem"][];
+            /** Municipality Id */
+            municipality_id?: number | null;
+            /**
+             * People Are
+             * @default estimate
+             * @constant
+             */
+            people_are: "estimate";
+            /** Scenario */
+            scenario: string;
+        };
+        /** ExposureItem */
+        ExposureItem: {
+            /** Area All M2 */
+            area_all_m2?: number | null;
+            /**
+             * Area M2
+             * @description Floor area of the buildings in the zones.
+             */
+            area_m2?: number | null;
+            /**
+             * Category
+             * @description The buildings' main use or the entities' type.
+             * @example residential
+             */
+            category?: string | null;
+            /** Municipality */
+            municipality?: string | null;
+            /**
+             * Municipality Id
+             * @description By municipality.
+             */
+            municipality_id?: number | null;
+            /**
+             * N
+             * @description In the zones.
+             */
+            n: number;
+            /**
+             * N All
+             * @description In the municipality, or in all of them.
+             */
+            n_all: number;
+            /**
+             * People
+             * @description Estimated residents in the zones; none for entities.
+             */
+            people?: number | null;
+            /** People All */
+            people_all?: number | null;
+            /**
+             * Subject
+             * @description By category: what is counted.
+             */
+            subject?: ("building" | "entity") | null;
         };
         /** ForecastEvaluation */
         ForecastEvaluation: {
@@ -5741,6 +5830,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    exposure_api_v1_exposure_get: {
+        parameters: {
+            query?: {
+                /** @description The hazard. */
+                hazard?: "flood";
+                /** @description The flood's return period; `valid`: where the flood map says anything at all. */
+                scenario?: "Q10" | "Q100" | "Q500" | "valid";
+                /** @description Entity id of a municipality; leave out for all. */
+                municipality?: number | null;
+                /** @description `category`: by use of building and type of entity; `municipality`: buildings by municipality. */
+                by?: "category" | "municipality";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Exposure"];
                 };
             };
             /** @description An argument cannot be used. */
