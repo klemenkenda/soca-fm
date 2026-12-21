@@ -297,6 +297,7 @@
     "nearby": "Latest events nearby"
   },
   "entityMap": {
+    "supplyHint": "Assumed: the nearest substation of the distribution company, not data of the operator.",
     "title": "Map of objects",
     "about": "What the twin knows and where it is, without measurements.",
     "search": "Find an object by name",

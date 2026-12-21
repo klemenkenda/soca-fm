@@ -11,6 +11,7 @@ import { useEntity, useEntitySearch, useEntityTypes, useMapBase } from '../api/q
 import { Attribution } from '../components/Attribution';
 import { EntityDrawer } from '../components/map/EntityDrawer';
 import { corners, FIRST, GROUPS, lookOf, type Look } from '../components/map/entityKinds';
+import { glyphOf, type GlyphPart } from '../components/map/glyphs';
 import own from '../components/map/entityMap.module.css';
 import { FLOODS_FROM, floodTiles, type Flood } from '../components/map/floodZones';
 import { BASEMAPS, LeafletMap, resolve, tipOf, type Basemap } from '../components/map/Leaflet';
@@ -32,6 +33,13 @@ const FLOODS: Flood[] = ['Q10', 'Q100', 'Q500', 'valid'];
 const NETWORK_COLOUR: Record<Network, string> = { roads: 'var(--dim)', rivers: 'var(--seq-4)' };
 const NONE: never[] = [];
 
+/** A river's line by its width class: from afar thin and alike, as there are many; nearer as wide as the river. */
+function riverWidth(widthClass: number, zoom: number): number {
+  if (zoom < 9) return 0.4 + 0.1 * widthClass;
+  if (zoom < 11) return 0.5 + 0.2 * widthClass;
+  return 0.6 + 0.4 * widthClass;
+}
+
 function readOn(): Set<string> {
   try {
     const saved = localStorage.getItem(ON_KEY);
@@ -52,13 +60,26 @@ function changed<T>(old: Set<T>, members: T[], yes: boolean): Set<T> {
   return next;
 }
 
-/** The sign of a type in the list: the same shape and colour as on the map. */
-function Sign({ look, kind }: { look: Look; kind: string }) {
+/** The sign of a type in the list: the same pictogram, shape and colour as on the map. */
+function Sign({ look, kind, glyph }: { look: Look; kind: string; glyph?: GlyphPart[] }) {
   const outline = corners(look.shape, 8, 8, 5);
   const dash = look.dash?.map((d) => d / 2).join(' ');
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" className={own.sign}>
-      {kind === 'line' ? (
+      {glyph ? (
+        <>
+          <circle cx="8" cy="8" r="7.6" fill={look.colour} />
+          <g transform="translate(8 8) scale(0.56) translate(-12 -12)" fill="none" stroke="#fff" strokeLinecap="round" strokeLinejoin="round">
+            {glyph.map((part) =>
+              part.fill ? (
+                <path key={part.d} d={part.d} fill="#fff" stroke="none" />
+              ) : (
+                <path key={part.d} d={part.d} strokeWidth={part.width ?? 2} />
+              ),
+            )}
+          </g>
+        </>
+      ) : kind === 'line' ? (
         <path d="M1 12 6 5l4 5 5-7" fill="none" stroke={look.colour} strokeWidth="2.2" strokeDasharray={dash} />
       ) : kind === 'polygon' ? (
         <rect
@@ -179,10 +200,10 @@ export function EntityMapPage() {
         new VectorTiles(
           {
             url: (z, x, y) => `/api/v1/tiles/${n}/${z}/${x}/${y}.mvt`,
-            style: (p) => ({
+            style: (p, zoom) => ({
               colour,
               shape: 'circle',
-              width: n === 'roads' ? roadWidth(Number(p.class)) : 0.6 + 0.4 * Number(p.width_class ?? 0),
+              width: n === 'roads' ? roadWidth(Number(p.class)) : riverWidth(Number(p.width_class ?? 0), zoom),
               fill: 0,
             }),
             halo,
@@ -209,7 +230,9 @@ export function EntityMapPage() {
         const found = thingAt(map, latlng);
         map.getContainer().style.cursor = found ? 'pointer' : '';
         if (!found) return void tip.remove();
-        const lines = [String(found.props.name ?? ''), nameOf(String(found.props.type))];
+        const type = String(found.props.type);
+        const lines = [String(found.props.name ?? ''), nameOf(type)];
+        if (type === 'supply_area') lines.push(t('entityMap.supplyHint'));
         tip.setLatLng(latlng).setContent(tipOf(lines)).addTo(map);
       });
     };
@@ -226,7 +249,7 @@ export function EntityMapPage() {
       map.off('mousemove', over).off('mouseout movestart', out).off('click', click);
       out();
     };
-  }, [map, nameOf, pick, thingAt]);
+  }, [map, nameOf, pick, thingAt, t]);
 
   // a chosen object is brought into view, and its type is shown while it is chosen
   const entity = useEntity(selected ?? 0, lang, selected != null);
@@ -329,7 +352,7 @@ export function EntityMapPage() {
                                 checked={x.n_placed > 0 && on.has(x.code)}
                                 onChange={(e) => setOn((o) => changed(o, [x.code], e.target.checked))}
                               />
-                              <Sign look={lookOf(x.code)} kind={x.geom_kind} />
+                              <Sign look={lookOf(x.code)} kind={x.geom_kind} glyph={glyphOf(x.code)} />
                               <span className={css.srcName}>{x.name}</span>
                               <span className={css.n}>{formatNumber(x.n_placed || x.n, lang)}</span>
                             </label>

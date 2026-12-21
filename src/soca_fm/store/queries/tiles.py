@@ -30,6 +30,10 @@ from .access import Access
 EXTENT = 4096
 BUFFER = 160  # units of the tile's grid: 20 px of the web's 512 px tiles, more than half the largest symbol
 SPECK = 24  # units of the tile's grid
+# areas of water that are shown by a pictogram from afar, where the area would be a speck of colour:
+# below this many units of the grid (16 px of the web's tiles) across, a reservoir is a point
+BLOBS = ("reservoir", "water_body")
+BLOB = 128
 MAX_ZOOM = 16
 LAYERS = ("roads", "rivers", "entities", "floods", "events")
 FLOOD_SCENARIOS = ("Q10", "Q100", "Q500", "valid")
@@ -109,9 +113,13 @@ def query(
         # what is smaller than about three pixels of the screen (a bridge, a hamlet) is drawn as a point:
         # as a line or an area it would vanish in the grid of the tile. A piece of a river or a pipeline is not:
         # it belongs to a longer line
+        # (a reservoir or a lake from further: ``BLOBS``)
         params["speck"] = SPECK * pixel_m(z) / 111320
+        params["blob"] = BLOB * pixel_m(z) / 111320
+        params["blobs"] = list(BLOBS)
+        small = "(CASE WHEN e.type = ANY(%(blobs)s) THEN %(blob)s ELSE %(speck)s END)"
         geom = (
-            "CASE WHEN (t.geom_kind <> 'line' OR e.type = 'tunnel') AND ST_XMax(e.geom) - ST_XMin(e.geom) < %(speck)s AND ST_YMax(e.geom) - ST_YMin(e.geom) < %(speck)s "
+            f"CASE WHEN (t.geom_kind <> 'line' OR e.type = 'tunnel') AND ST_XMax(e.geom) - ST_XMin(e.geom) < {small} AND ST_YMax(e.geom) - ST_YMin(e.geom) < {small} "
             f"THEN ST_Transform(ST_PointOnSurface(e.geom), 3857) ELSE {_simplified('e.geom')} END"
         )
     elif layer == "floods":
