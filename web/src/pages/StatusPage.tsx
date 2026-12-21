@@ -15,6 +15,7 @@ import {
   type StatusPart,
 } from '../api/queries';
 import { hasRole } from '../auth';
+import { OpsTabs } from '../components/ops/parts';
 import { AlertList } from '../components/alerts/AlertList';
 import { Expected } from '../components/alerts/Expected';
 import { glyphOf, HAZARDS } from '../components/alerts/kinds';
@@ -46,9 +47,9 @@ const PAGE_OF: Record<string, string> = {
   loader: '/ops/loader',
   files: '/ops/loader',
   registry: '/catalogue',
-  database: '/ops',
-  averages: '/ops',
-  compression: '/ops',
+  database: '/ops/machines',
+  averages: '/ops/machines',
+  compression: '/ops/machines',
   downloads: '/ops/jobs',
   lake: '/ops/jobs',
   rules: '/alerts',
@@ -58,9 +59,9 @@ const PAGE_OF: Record<string, string> = {
   site: '/ops/processes',
   api: '/ops/processes',
   scheduler: '/ops/jobs',
-  server: '/ops',
+  server: '/ops/machines',
   backup: '/ops/jobs',
-  peer: '/ops',
+  peer: '/ops/machines',
   other: '/ops/jobs',
 };
 const STAGES = ['store', 'compute', 'serve'] as const;
@@ -86,6 +87,7 @@ export function StatusPage() {
   if (status.isError)
     return (
       <>
+        <OpsTabs />
         <header className={css.head}>
           <StateIcon state="critical" size={40} />
           <h1>{t('status.silent')}</h1>
@@ -246,6 +248,7 @@ export function StatusPage() {
 
   return (
     <>
+      <OpsTabs />
       <header className={css.head}>
         <StateIcon state={overall} size={40} />
         <div>

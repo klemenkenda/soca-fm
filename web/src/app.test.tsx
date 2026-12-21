@@ -132,7 +132,7 @@ test('nobody sees the public page, with unit and time beside every number', asyn
   expect(values).toHaveTextContent(/3\.4\s?m/i);
   expect(values).toHaveTextContent(/of 9\.9\s?b/i);
   expect(screen.getByText(/open to everybody/)).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login?next=%2Fnow');
+  expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login?next=%2F');
 });
 
 test('the overview maps the stations measured lately, counts the last day and lists what happened', async () => {
@@ -198,9 +198,9 @@ test('a 401 from any request leads to the login page', async () => {
     'GET /api/v1/auth/me': { body: ANONYMOUS },
     'GET /api/v1/sources': { status: 401, body: { title: 'Unauthorized', status: 401 } },
   });
-  const { router } = await renderApp('/now');
+  const { router } = await renderApp('/');
   await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
-  expect(router.state.location.search).toBe('?next=%2Fnow');
+  expect(router.state.location.search).toBe('?next=%2F');
 });
 
 test('a failure offers to try again; a refusal says so', async () => {

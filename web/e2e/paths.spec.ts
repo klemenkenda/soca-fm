@@ -7,8 +7,8 @@ import { ALERT, ANALYST, answers, board, dashboards, OPERATOR, READER, serveApi,
 
 test('the situation: a station opens its chart, with the thresholds', async ({ page }) => {
   const api = await serveApi(page, answers());
-  await page.goto('/'); // a visitor is taken to Slovenia now
-  await expect(page).toHaveURL(/\/now$/);
+  await page.goto('/now'); // where it was before
+  await expect(page).toHaveURL(/:\d+\/$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Slovenia now' })).toBeVisible();
   // the open warnings are on this page
   await expect(page.getByRole('link', { name: ALERT.title })).toBeVisible();
@@ -164,9 +164,9 @@ test('an analyst builds a dashboard with five widgets in the editor; it is there
   expect(api.unexpected).toEqual([]);
 });
 
-test('the first page: what works and what does not, and the details behind it', async ({ page }) => {
-  const api = await serveApi(page, answers(READER));
-  await page.goto('/');
+test('operations, the overview: what works and what does not, and the details behind it', async ({ page }) => {
+  const api = await serveApi(page, answers(OPERATOR));
+  await page.goto('/ops');
   await expect(page.getByRole('heading', { level: 1, name: '1 part needs attention' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Works Averaging/ })).toBeVisible();
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/status.png' });
@@ -187,9 +187,9 @@ test('the first page: what works and what does not, and the details behind it', 
   expect(api.unexpected.filter((u: string) => !u.includes('eurostat'))).toEqual([]);
 });
 
-test('forecasts: from the first page to the curve of one place', async ({ page }) => {
-  const api = await serveApi(page, answers(READER));
-  await page.goto('/');
+test('forecasts: from the overview to the curve of one place', async ({ page }) => {
+  const api = await serveApi(page, answers(OPERATOR));
+  await page.goto('/ops');
   await page.getByRole('button', { name: /Rivers 1 warning expected/ }).click();
   const panel = page.getByRole('complementary', { name: 'Rivers' });
   await expect(panel).toContainText('70 %');
@@ -305,8 +305,17 @@ test("ARSO's warnings: one mark for an area, before our own, and its words behin
 test('from the board to the data: a warning, an event, a risk; radiation comes before all', async ({ page }) => {
   const table = board(answers(OPERATOR));
   const dose = {
-    ...ALERT, alert_id: 9, level: 'alarm', quantity: 'dose_rate', unit: 'nSv/h', last_value: 640, threshold: 500,
-    place: 'Krško', title: 'Krško: Dose rate above the alarm level', lon: 15.5, lat: 45.95,
+    ...ALERT,
+    alert_id: 9,
+    level: 'alarm',
+    quantity: 'dose_rate',
+    unit: 'nSv/h',
+    last_value: 640,
+    threshold: 500,
+    place: 'Krško',
+    title: 'Krško: Dose rate above the alarm level',
+    lon: 15.5,
+    lat: 45.95,
   };
   const alerts = table['GET /api/v1/alerts']!.body as { items: object[] };
   table['GET /api/v1/alerts'] = { body: { ...alerts, items: [...alerts.items, dose] } };
@@ -320,7 +329,9 @@ test('from the board to the data: a warning, an event, a risk; radiation comes b
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/radiation.png' });
   await line.click();
   await expect(page.getByRole('heading', { name: 'Krško: Dose rate above the alarm level' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'What is going on' }).getByRole('listitem').first()).toContainText('Krško'); // first in the list
+  await expect(page.getByRole('region', { name: 'What is going on' }).getByRole('listitem').first()).toContainText(
+    'Krško',
+  ); // first in the list
   await expect(page.getByRole('img').first()).toBeVisible(); // the curve
   await page.getByRole('link', { name: 'Situation board' }).first().click();
   await page.locator('li[data-rank=event] a > span:first-child').first().click();

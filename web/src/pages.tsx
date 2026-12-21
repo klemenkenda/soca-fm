@@ -2,6 +2,7 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 
 import type { Role } from './api/queries';
+import { Moved } from './components/Moved';
 import { Loading } from './components/states';
 import { AlertsPage } from './pages/AlertsPage';
 import { Board } from './pages/Board';
@@ -34,8 +35,6 @@ export interface Page {
   label?: string;
   /** The least role that may open it; without one it is public. */
   least?: Role;
-  /** Where somebody who is not logged in is taken instead of being asked to log in. */
-  visitor?: string;
   /** The icon beside the name in the navigation (`shell/icons.tsx`). */
   icon?: string;
   /** The page fills the screen by itself: no menu, no frame. */
@@ -44,8 +43,8 @@ export interface Page {
 }
 
 export const PAGES: Page[] = [
-  { path: '', label: 'nav.status', least: 'viewer', icon: 'status', element: <StatusPage />, visitor: '/now' },
-  { path: 'now', label: 'nav.situation', icon: 'situation', element: <Overview /> },
+  { path: '', label: 'nav.situation', icon: 'situation', element: <Overview /> },
+  { path: 'now', element: <Moved to="/" /> },
   {
     path: 'map',
     label: 'nav.map',
@@ -74,7 +73,8 @@ export const PAGES: Page[] = [
   { path: 'catalogue/sources/:name', least: 'viewer', element: <Source /> },
   { path: 'series/:id', element: <SeriesPage /> },
   { path: 'entities/:id', element: <EntityPage /> },
-  { path: 'ops', label: 'nav.ops', least: 'operator', icon: 'ops', element: <OpsOverview /> },
+  { path: 'ops', label: 'nav.ops', least: 'operator', icon: 'ops', element: <StatusPage /> },
+  { path: 'ops/machines', least: 'operator', element: <OpsOverview /> },
   { path: 'ops/live', least: 'operator', element: <OpsLive /> },
   { path: 'ops/processes', least: 'operator', element: <OpsProcesses /> },
   { path: 'ops/jobs', least: 'operator', element: <OpsJobs /> },
