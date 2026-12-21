@@ -57,6 +57,8 @@ Each dataset enters through a **connector** like any other source (`ingest/<name
 
 *B3 and B9 are built otherwise (D-059): all public roads and paths come from the GURS cadastre of public infrastructure (CC BY 4.0, through GURS's download application), with their class; the NAP segments have no geometry, DRSI's axis is not open, OpenStreetMap is not needed. Bridges and tunnels are the cadastre's structures, not derived.*
 
+*B6 is built (D-075): Eurostat's Census 2021 grid of 1 km, the counts SURS reported (`pop_grid`); SURS's own finer grid has no open download that was found.*
+
 *B4 is begun otherwise (D-064): hospitals, health centres, pharmacies and care homes come from RIZDDZ, the official register of providers of health care, placed with GURS's register of addresses; not from OpenStreetMap. A hospital is an institution, as NIJZ counts. Schools, kindergartens, fire and police stations wait for their registers.*
 
 *B2 is half built (D-055): the lines of the DRSV hydrography (CC BY 4.0), 406,871 segments with direction of flow; the catchments are not imported.*

@@ -4,6 +4,10 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 12, population grid (code only; nothing is deployed)
+
+- Connector `census_grid`, migration 0017 (`pop_grid`), `python -m soca_fm.infra population` (D-075). To deploy: DEPLOYMENT.md §3.14, "Population".
+
 ## 2026-12-21: Slovenian names of quantities; alert titles in Slovenian (code)
 
 - `registry/quantities.csv`: a Slovenian name for each of the 132 quantities; a test requires both languages.

@@ -460,6 +460,11 @@ Outlines and official codes of municipalities, administrative units and settleme
 - `hazard_zone` takes about 700 MB in the database (430 thousand pieces); `--again` leaves the old rows to vacuum.
 - `python -m soca_fm.ingest drsv_hidro` without `--layers` now fetches the flood layers too.
 
+**Population** (D-075; **not deployed yet**): Census 2021 grid of 1 km in `pop_grid`.
+
+- To deploy: pull, `alembic upgrade head` (0017), `python -m soca_fm.ingest census_grid` (reads 566 MB, keeps 1.3 MB), `python -m soca_fm.infra population` (seconds).
+- `python -m soca_fm.infra check` compares the sums with SURS.
+
 **Vector tiles** (D-071; deployed on sentinel on 2026-12-21, 02:36): `GET /api/v1/tiles/{layer}/{z}/{x}/{y}.mvt` with the layers `roads`, `rivers`, `entities`, `floods` and `events`.
 
 - To deploy: pull, `python -m soca_fm.jobs restart api`. No migration.

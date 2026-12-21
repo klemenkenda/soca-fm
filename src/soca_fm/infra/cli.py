@@ -9,6 +9,7 @@
     python -m soca_fm.infra health [--again]                     RIZDDZ -> hospitals, health centres, pharmacies, care homes
     python -m soca_fm.infra floods [--layers L,..] [--again]     DRSV flood hazard map -> hazard_zone
     python -m soca_fm.infra exposed MUNICIPALITY [--scenario Q100]  critical entities in the flood zones
+    python -m soca_fm.infra population [--again]                 Census 2021 grid of 1 km -> pop_grid
     python -m soca_fm.infra check                                the numbers of plan 12's checks
 
 The raw files come from their connectors first (``python -m soca_fm.ingest gurs_rpe``,
@@ -25,7 +26,7 @@ from soca_fm.config import get_settings
 from soca_fm.registry import entities
 from soca_fm.store import db
 
-from . import hazards, health, maptiles, rivers, roads, units
+from . import hazards, health, maptiles, population, rivers, roads, units
 
 log = logging.getLogger("soca_fm.infra")
 
@@ -55,6 +56,8 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("exposed", help="the entities of critical types in a municipality's flood zones")
     p.add_argument("municipality")
     p.add_argument("--scenario", default="Q100", choices=["Q10", "Q100", "Q500"])
+    p = sub.add_parser("population", help="residents per cell of 1 km, Census 2021")
+    p.add_argument("--again", action="store_true", help="import the file even if the table holds it already")
     sub.add_parser("check", help="the numbers of the acceptance checks")
     a = ap.parse_args(argv)
     if not logging.getLogger().handlers:
@@ -105,6 +108,10 @@ def main(argv: list[str] | None = None) -> int:
             for done in hazards.run(conn, get_settings().data_dir, layers, a.again):
                 log.info("[floods] %s", done)
                 print(json.dumps(done))
+        elif a.cmd == "population":
+            done = population.run(conn, get_settings().data_dir, a.again)
+            log.info("[population] %s", done)
+            print(json.dumps(done))
         elif a.cmd == "exposed":
             mid = hazards.municipality_id(conn, a.municipality)
             if mid is None:
@@ -120,6 +127,7 @@ def main(argv: list[str] | None = None) -> int:
                         "roads": roads.check(conn),
                         "health": health.check(conn),
                         "floods": hazards.check(conn),
+                        "population": population.check(conn),
                         "tiles": maptiles.check(conn),
                     },
                     ensure_ascii=False,
