@@ -3,7 +3,7 @@
 // icon: no menu and no key; only the mark, the title, the time and the way to the licences. Whoever has a mouse clicks
 // an icon and gets the dashboard with the data behind it (`/situation`). Drawn without background tiles, so it needs
 // no other site and owes no credit on the page itself. Radiation comes before everything: a line over the map and the
-// largest mark, for as long as it lasts. Another line comes up when something is wrong with the board itself.
+// largest mark, for as long as it lasts; then ARSO's official warnings, in ARSO's colours, and then our own. Another line comes up when something is wrong with the board itself.
 import { useMemo, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -14,10 +14,12 @@ import { glyphOf, shapeOf } from '../components/alerts/kinds';
 import css from '../components/board/board.module.css';
 import { Glyph } from '../components/board/Glyph';
 import { useLive } from '../components/board/live';
-import { place, together, type Mark } from '../components/board/marks';
+import { place, together, within, type Mark } from '../components/board/marks';
+import { areaOf, byArea, freeSpot } from '../components/board/official';
+import { OfficialIcon } from '../components/board/OfficialIcon';
 import { roundPeople } from '../components/exposure/choice';
-import { HEIGHT, inBox, pathOf, project, WIDTH } from '../components/overview/geo';
-import { formatClock, formatNumber, formatTime, formatUnit } from '../format';
+import { HEIGHT, inBox, pathOf, project, unproject, WIDTH } from '../components/overview/geo';
+import { formatClock, formatNumber, formatSoon, formatTime, formatUnit } from '../format';
 import { useNow } from '../hooks';
 import { Mark as Logo } from '../shell/Shell';
 import { useWatch } from '../shell/Wall';
@@ -30,7 +32,7 @@ export function Board() {
   const problem = useWatch();
   const me = useMe();
   const roads = useMapRoads();
-  const { base, alerts, events, risks, centres, municipalityAt, failed } = useLive(lang);
+  const { base, alerts, official, events, risks, centres, municipalityAt, failed } = useLive(lang);
 
   const valueOf = useMemo(
     () => (a: Alert) => {
@@ -42,6 +44,10 @@ export function Board() {
   const urgent = alerts.filter((a) => a.urgent).map((a) => a.alert);
   const placed = useMemo(
     () => alerts.filter(({ alert: a }) => a.lon != null && a.lat != null && inBox(a.lon, a.lat)),
+    [alerts],
+  );
+  const urgentIds = useMemo(
+    () => new Set(alerts.filter((a) => a.urgent).map((a) => `a${a.alert.alert_id}`)),
     [alerts],
   );
   /** municipality -> the highest level of an alert in it */
@@ -65,13 +71,40 @@ export function Board() {
     [events],
   );
 
+  /** ARSO's warnings, an area each; the first of an area is the one it is drawn as */
+  const areas = useMemo(() => byArea(official).filter(([o]) => inBox(o!.lon, o!.lat)), [official]);
+
   const marks = useMemo(() => {
+    const ours = placed.map(({ alert: a, urgent }): Mark => {
+      const [x, y] = project(a.lon!, a.lat!);
+      const lines = [a.place ?? a.title, valueOf(a)].filter(Boolean);
+      return { id: `a${a.alert_id}`, x, y, r: urgent ? 28 : 17, rank: 'alert', lines, type: urgent ? 1.5 : 1 };
+    });
+    const taken: { x: number; y: number; r: number }[] = [...ours, ...live.map((e) => ({ x: e.x, y: e.y, r: 11 }))];
+    const theirs = areas.map((group): Mark => {
+      const o = group[0]!;
+      const [x, y] = project(o.lon, o.lat);
+      const r = o.severity === 3 ? 20 : 15;
+      // the middle of an area is nobody's place: the icon moves aside for those that have one
+      const at = freeSpot({ x, y }, r, taken, (p) => within(...unproject(p.x, p.y), o.geometry));
+      taken.push({ ...at, r });
+      const kinds = [...new Set(group.map((g) => t(`arso.kind.${g.hazard}`)))].join(', ');
+      const when = o.announced
+        ? t('arso.from', { time: formatSoon(o.start, lang) })
+        : o.end && t('arso.until', { time: formatSoon(o.end, lang) });
+      const lines = [t('arso.by', { what: kinds }), [areaOf(o, lang), when].filter(Boolean).join(', ')];
+      const worse = group.filter((g) => g.announced && g.severity > o.severity).sort((a, b) => b.severity - a.severity)[0];
+      if (worse) {
+        const from = t('arso.from', { time: formatSoon(worse.start, lang) });
+        lines.push(`${from}: ${t(`arso.kind.${worse.hazard}`)}, ${t(`arso.severity.${worse.severity}`)}`);
+      }
+      return { id: `o${o.id}`, ...at, r, rank: 'official', lines };
+    });
+    const first = (m: Mark) => urgentIds.has(m.id);
     const all: Mark[] = [
-      ...placed.map(({ alert: a, urgent }): Mark => {
-        const [x, y] = project(a.lon!, a.lat!);
-        const lines = [a.place ?? a.title, valueOf(a)].filter(Boolean);
-        return { id: `a${a.alert_id}`, x, y, r: urgent ? 28 : 17, rank: 'alert', lines, type: urgent ? 1.5 : 1 };
-      }),
+      ...ours.filter(first),
+      ...theirs,
+      ...ours.filter((m) => !first(m)),
       ...[...live]
         .sort((a, b) => Number(b.fresh) - Number(a.fresh) || b.ids.length - a.ids.length) // the new ones keep their names
         .map((e): Mark => {
@@ -91,10 +124,11 @@ export function Board() {
       }),
     ];
     return place(all, WIDTH, HEIGHT);
-  }, [placed, live, risks, centres, valueOf, t, lang]);
+  }, [placed, urgentIds, areas, live, risks, centres, valueOf, t, lang]);
 
   const riskOf = new Map(risks.map((r) => [`r${r.risk}-${r.row.municipality_id}`, r]));
   const eventOf = new Map(live.map((e) => [`e${e.id}`, e]));
+  const areaOfMark = new Map(areas.map((group) => [`o${group[0]!.id}`, group]));
   const alertOf = new Map(placed.map((a) => [`a${a.alert.alert_id}`, a]));
   /** municipality -> the risk whose icon stands in it */
   const tint = new Map(
@@ -106,6 +140,8 @@ export function Board() {
   const dataOf = (id: string): string => {
     const alert = alertOf.get(id);
     if (alert) return `/situation?alert=${alert.alert.alert_id}`;
+    const area = areaOfMark.get(id);
+    if (area) return `/situation?warning=${area.map((o) => o.id).join(',')}`;
     const event = eventOf.get(id);
     if (event) return `/situation?event=${event.ids.join(',')}`;
     const r = riskOf.get(id)!;
@@ -159,6 +195,16 @@ export function Board() {
               d={pathOf(m.geometry)}
             />
           ))}
+          {/* the mildest first, so that the worst lies on top */}
+          {[...areas].reverse().map(([o]) => (
+            <path
+              key={o!.id}
+              className={css.official}
+              data-severity={o!.severity}
+              data-announced={o!.announced || undefined}
+              d={pathOf(o!.geometry)}
+            />
+          ))}
           {base?.rivers.map((r) => (
             <path key={r.entity_id} className={css.river} d={pathOf(r.geometry)} />
           ))}
@@ -172,14 +218,16 @@ export function Board() {
           {[...marks].reverse().map((m) => {
             const event = eventOf.get(m.id);
             const alert = alertOf.get(m.id);
+            const area = areaOfMark.get(m.id);
+            const n = event?.ids.length ?? area?.length ?? 1;
             return (
               <li
                 key={m.id}
                 className={css.mark}
                 data-rank={m.rank}
-                data-new={event?.fresh || alert?.fresh || alert?.urgent || undefined}
+                data-new={event?.fresh || alert?.fresh || alert?.urgent || area?.some((o) => o.fresh) || undefined}
                 data-urgent={alert?.urgent || undefined}
-                data-level={alert?.alert.level}
+                data-level={alert?.alert.level ?? (area?.[0]!.severity === 3 ? 'alarm' : undefined)}
                 data-side={m.side ?? undefined}
                 style={{ left: units(m.x), top: units(m.y), '--r': units(m.r) } as CSSProperties}
               >
@@ -187,12 +235,12 @@ export function Board() {
                   <span className={css.icon}>
                     {alert ? (
                       <AlertIcon shape={shapeOf(alert.alert)} glyph={glyphOf(alert.alert)} level={alert.alert.level} />
+                    ) : area ? (
+                      <OfficialIcon {...area[0]!} />
                     ) : (
                       <Glyph of={event?.kind ?? riskOf.get(m.id)!.risk} />
                     )}
-                    {event && event.ids.length > 1 && (
-                      <b className={css.count}>{formatNumber(event.ids.length, lang)}</b>
-                    )}
+                    {n > 1 && <b className={css.count}>{formatNumber(n, lang)}</b>}
                   </span>
                   <span className={m.side ? css.name : css.hidden}>
                     {m.lines.map((l) => (

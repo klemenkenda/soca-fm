@@ -1209,7 +1209,7 @@
   },
   "live": {
     "title": "Stanje podrobno",
-    "lead": "Opozorila, dogodki in nevarnosti s situacijske table ter podatki za njimi. Dogodki so iz zadnjih 24 ur.",
+    "lead": "Opozorila (ARSO in naša), dogodki in nevarnosti s situacijske table ter podatki za njimi. Dogodki so iz zadnjih 24 ur.",
     "loggedOut": "Niste prijavljeni, zato manjkajo intervencije 112 in dogodki na cestah.",
     "list": "Kaj se dogaja",
     "show": "Prikaži",
@@ -1260,5 +1260,36 @@
     "count_two": "{{count}} uradni opozorili",
     "count_few": "{{count}} uradna opozorila",
     "count_other": "{{count}} uradnih opozoril"
+  },
+  "arso": {
+    "by": "ARSO: {{what}}",
+    "kind": {
+      "wind": "veter",
+      "rain": "dež",
+      "snow": "sneg",
+      "thunderstorm": "nevihte",
+      "heat": "vročina",
+      "cold": "mraz",
+      "avalanche": "snežni plazovi",
+      "coast": "razmere na obali",
+      "fire": "požarna ogroženost",
+      "flood": "poplave",
+      "other": "drugo"
+    },
+    "severity": {
+      "1": "rumeno opozorilo",
+      "2": "oranžno opozorilo",
+      "3": "rdeče opozorilo"
+    },
+    "from": "od {{time}}",
+    "until": "do {{time}}",
+    "inForce": "v veljavi",
+    "announced": "napovedano, še ne velja",
+    "validity": "Veljavnost",
+    "issuer": "Izdal",
+    "page": "Stran ARSO",
+    "otherLanguage": "ARSO je to objavil samo v angleščini.",
+    "inside": "Zdaj na tem območju",
+    "nothingInside": "Na tem območju ni naših opozoril in ne dogodkov."
   }
 }

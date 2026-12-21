@@ -1151,7 +1151,7 @@
   },
   "live": {
     "title": "Situation in detail",
-    "lead": "The warnings, events and risks of the situation board, with the data behind them. Events are of the last 24 hours.",
+    "lead": "The warnings (ARSO's and our own), events and risks of the situation board, with the data behind them. Events are of the last 24 hours.",
     "loggedOut": "You are not logged in, so 112 interventions and road events are missing.",
     "list": "What is going on",
     "show": "Show",
@@ -1200,5 +1200,36 @@
     },
     "count_one": "{{count}} official warning",
     "count_other": "{{count}} official warnings"
+  },
+  "arso": {
+    "by": "ARSO: {{what}}",
+    "kind": {
+      "wind": "wind",
+      "rain": "rain",
+      "snow": "snow",
+      "thunderstorm": "thunderstorms",
+      "heat": "heat",
+      "cold": "cold",
+      "avalanche": "avalanches",
+      "coast": "coastal conditions",
+      "fire": "fire danger",
+      "flood": "floods",
+      "other": "other"
+    },
+    "severity": {
+      "1": "yellow warning",
+      "2": "orange warning",
+      "3": "red warning"
+    },
+    "from": "from {{time}}",
+    "until": "until {{time}}",
+    "inForce": "in force",
+    "announced": "announced, not in force yet",
+    "validity": "Valid",
+    "issuer": "Issued by",
+    "page": "ARSO's page",
+    "otherLanguage": "ARSO wrote this in Slovenian only.",
+    "inside": "Inside this area now",
+    "nothingInside": "None of our own warnings and no events in this area."
   }
 }

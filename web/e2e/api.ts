@@ -543,6 +543,20 @@ export function board(table: Record<string, Answer>): Record<string, Answer> {
   return table;
 }
 
+/** An official warning of ARSO over some of the municipalities of `board`, `from` and `to` in hours from now. */
+export function officialWarning(id: number, type: string, severity: number, from: number, to: number, attrs: object = {}) {
+  const at = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+  return {
+    type: 'Feature', id,
+    geometry: { type: 'Polygon', coordinates: [[[13.9, 45.65], [15, 45.65], [15, 46.3], [13.9, 46.3], [13.9, 45.65]]] },
+    properties: {
+      type, source: 'meteoalarm', ext_id: String(id), t_start: at(from), t_end: at(to), lon: 14.45, lat: 45.97, geom_quality: 'approximate',
+      entity_id: null, severity, magnitude: null, first_seen: at(-5), last_seen: at(-5),
+      attrs: { office: 'weather', area: 'jugozahod', area_en: 'South-West', issuer: 'ARSO vreme', issued: at(-6), web: 'https://meteo.arso.gov.si/', ...attrs },
+    },
+  };
+}
+
 /** Answers the page's requests to the API from the table; returns the requests made and those nobody expected. */
 export async function serveApi(page: Page, table: Record<string, Answer>) {
   const made: Request[] = [];
@@ -553,6 +567,9 @@ export async function serveApi(page: Page, table: Record<string, Answer>) {
     const url = new URL(request.url());
     const key = `${request.method()} ${url.pathname}`;
     if (key === 'GET /api/v1/series/2/data') return route.fulfill({ json: DATA });
+    // the board asks for ARSO's warnings at the address of the events, with their outlines
+    const official = key === 'GET /api/v1/events' && url.searchParams.get('format') === 'geojson';
+    if (official) return route.fulfill({ json: table['official warnings']?.body ?? { type: 'FeatureCollection', features: [], attribution: [] } });
     const answer = table[key];
     if (!answer) {
       unexpected.push(key);
