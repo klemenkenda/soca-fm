@@ -103,6 +103,12 @@ def features(s: State) -> Array:
     return np.stack(out, -1).astype("float32")
 
 
+def later(a: Array) -> Array:
+    """The AHEAD days after each day: [gauge, day, AHEAD]; NaN where the record has ended."""
+    whole = np.concatenate([a, np.full((len(a), AHEAD), np.nan)], axis=1)
+    return np.stack([whole[:, h : h + a.shape[1]] for h in range(1, AHEAD + 1)], -1)
+
+
 def ahead(s: State, sim: Array, rain: Array, temp: Array) -> Array:
     """What is known of the days ahead of each day: [gauge, day, feature]; ``sim``, ``rain``, ``temp``: [gauge, day, AHEAD]."""
     fallen = np.cumsum(rain, -1) / 50

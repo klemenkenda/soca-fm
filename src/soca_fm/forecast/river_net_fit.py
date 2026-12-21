@@ -94,16 +94,10 @@ def train(x: Array, d: Array, last: Array, gauge: Any, quantiles: list[float], g
     return np.asarray(scale, dtype="float64"), members
 
 
-def later(a: Array) -> Array:
-    """The AHEAD days after each day: [gauge, day, AHEAD]; NaN where the record has ended."""
-    whole = np.concatenate([a, np.full((len(a), AHEAD), np.nan)], axis=1)
-    return np.stack([whole[:, h : h + a.shape[1]] for h in range(1, AHEAD + 1)], -1)
-
-
 def examples(s: State, y: Array, use: Any) -> tuple[Array, Array, Array, Any]:
     """(x, d, last, gauge) of every day in ``use`` whose flow, and that of the days after it, was measured (``y``)."""
-    coming = [later(a) for a in (s.sim, s.rain, s.temp)]
-    d = later(y) - y[..., None]
+    coming = [river_net.later(a) for a in (s.sim, s.rain, s.temp)]
+    d = river_net.later(y) - y[..., None]
     ok = np.isfinite(d).all(-1) & np.isfinite(coming[0]).all(-1) & use[None]
     x = np.concatenate([river_net.features(s), river_net.ahead(s, *coming)], -1)
     return x[ok], d[ok], y[ok], np.broadcast_to(np.arange(len(y))[:, None], ok.shape)[ok]

@@ -11,6 +11,9 @@ runs along straight lines through the middles of the days.
 (level against flow, days of the last ten years of the archive) says the move of the flow is worth; only the
 difference is taken, so a gauge whose zero was shifted does no harm.
 
+**What it always misses by.** The archive ends in 2024, and some gauges have carried less water since (or a new
+zero). The net is asked for the last fourteen days too, and the median of its misses is taken off.
+
 A gauge the net was not fitted on, or without a rating curve, keeps the forecast of ``chronos2_runoff``.
 """
 
@@ -29,6 +32,7 @@ from .chronos2_runoff import Chronos2Runoff
 WEIGHTS = (0.5, 0.5, 0.5)  # of the net on the first, second and third day
 DAY = 24
 MIN_HOURS = 12  # known values of a day for its mean to count
+CHECK = 14  # days behind on which the net is asked too, to see what it always misses by
 _CODE = re.compile(r"^arso:hydro:surface:(\d+):")
 
 
@@ -70,6 +74,20 @@ class RiverMix:
         self.stats = {**self.base.stats, **used}
         return dataclasses.replace(first, values=out)
 
+    @staticmethod
+    def habit(said: Array, y: Array, quantiles: list[float]) -> Array:
+        """What the net has been missing by, lately and always: [gauge, day ahead].
+
+        The median of measured less forecast over the last ``CHECK`` days, had it been asked on each of them.
+        A river that was diverted, or a gauge that was moved, since the archive ends is off by the same every
+        day; a flood it missed is a day or two of fourteen, and does not move a median."""
+        n = said.shape[2]
+        middle = said[..., int(np.argmin(np.abs(np.array(quantiles) - 0.5)))]
+        out = np.zeros((len(y), n))
+        for h in range(n):  # asked at the end of day -CHECK - 1 + j, the first day ahead is y[:, j]
+            out[:, h] = np.median(y[:, h:] - middle[:, : y.shape[1] - h, h], axis=1)
+        return out
+
     def mix(self, ctx: Context, base: Array, quantiles: list[float]) -> tuple[Array, dict[str, Any]]:
         """``base``, [series, hour, quantile], moved towards the net; and what was moved."""
         from soca_fm.forecast import river_net, runoff
@@ -97,12 +115,18 @@ class RiverMix:
         # snow: what lies at the end of a day
         lying = ctx.past_covariates[snow][rows][:, ::-1][:, ::DAY][:, ::-1][:, -sim.shape[1] :]
         state = river_net.State(y, sim, above, basin, past[rain] * DAY, past[temp], lying)
-        x = river_net.features(state)[:, -1]
-        now = dataclasses.replace(state, **{f.name: getattr(state, f.name)[:, -river_net.DAYS :] for f in dataclasses.fields(state)})  # fmt: skip
-        next_ = [
-            a[:, None].repeat(now.y.shape[1], 1) for a in (coming["runoff"] / mean[:, None], coming[rain] * DAY, coming[temp])
-        ]  # fmt: skip
-        got = net.forecast(x, river_net.ahead(now, *next_)[:, -1], y[:, -1], which)
+        x = river_net.features(state)
+        weather = (coming["runoff"] / mean[:, None], coming[rain] * DAY, coming[temp])
+        flow_rain_temp = zip((sim, state.rain, state.temp), weather, strict=True)
+        after = [river_net.later(np.concatenate([a, b], axis=1))[:, : sim.shape[1]] for a, b in flow_rain_temp]
+        every = net.forecast(
+            x[:, -CHECK - 1 :].reshape(-1, x.shape[-1]),
+            river_net.ahead(state, *after)[:, -CHECK - 1 :].reshape(len(rows) * (CHECK + 1), -1),
+            y[:, -CHECK - 1 :].reshape(-1),
+            np.repeat(which, CHECK + 1),
+        ).reshape(len(rows), CHECK + 1, river_net.AHEAD, -1)
+        got = every[:, -1]
+        got = np.clip(got + self.habit(every[:, :-1], y[:, -CHECK:], net.quantiles)[:, :, None], 0, None)
         got = np.stack([[np.interp(quantiles, net.quantiles, d) for d in g] for g in got])
         mine = np.swapaxes(days(np.swapaxes(base[rows], 1, 2)), 1, 2) / mean[:, None, None]  # [gauge, day, quantile]
         w = np.array(self.weights)[None, :, None]
