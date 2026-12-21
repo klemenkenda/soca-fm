@@ -459,7 +459,7 @@ Outlines and official codes of municipalities, administrative units and settleme
 - `hazard_zone` takes about 700 MB in the database (430 thousand pieces); `--again` leaves the old rows to vacuum.
 - `python -m soca_fm.ingest drsv_hidro` without `--layers` now fetches the flood layers too.
 
-**Vector tiles** (D-071; **not deployed yet**): `GET /api/v1/tiles/{layer}/{z}/{x}/{y}.mvt` with the layers `roads`, `rivers`, `entities`, `floods` and `events`.
+**Vector tiles** (D-071; deployed on sentinel on 2026-12-21, 02:36): `GET /api/v1/tiles/{layer}/{z}/{x}/{y}.mvt` with the layers `roads`, `rivers`, `entities`, `floods` and `events`.
 
 - To deploy: pull, `python -m soca_fm.jobs restart api`. No migration.
 - `python -m soca_fm.infra check` measures the tiles of zoom 7 (acceptance check 7); it takes a few seconds.
