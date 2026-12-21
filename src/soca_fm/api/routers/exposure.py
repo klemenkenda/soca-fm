@@ -11,6 +11,7 @@ from soca_fm.store.queries import exposure as queries
 
 from .. import cache, models
 from ..deps import Caller, Database, credits
+from ..errors import Problem
 from ..models.common import ERRORS
 
 router = APIRouter(tags=["map"], responses=ERRORS)
@@ -23,11 +24,14 @@ def exposure(
     request: Request,
     db: Database,
     access: Caller,
-    hazard: Annotated[Literal["flood"], Query(description="The hazard.")] = "flood",
+    hazard: Annotated[Literal["flood", "landslide"], Query(description="The hazard.")] = "flood",
     scenario: Annotated[
-        Literal["Q10", "Q100", "Q500", "valid"],
-        Query(description="The flood's return period; `valid`: where the flood map says anything at all."),
-    ] = "Q100",
+        Literal["Q10", "Q100", "Q500", "medium", "high", "very_high", "valid"] | None,
+        Query(
+            description="flood: the return period, `Q100` if left out. landslide: the least susceptibility, `high` if left "
+            "out. `valid`: where the hazard's map says anything at all."
+        ),
+    ] = None,
     municipality: Annotated[int | None, Query(description="Entity id of a municipality; leave out for all.")] = None,
     by: Annotated[
         Literal["category", "municipality"],
@@ -38,7 +42,11 @@ def exposure(
 ) -> Response:
     """Sums, counted in advance. **Residents are an estimate**: the 2021 census per square kilometre, spread over the
     residential area of the buildings there. A building counts by its point, not its outline. A municipality that
-    lies largely outside the flood map (compare scenario `valid`) shows few buildings because it was not mapped."""
+    lies largely outside the hazard's map (compare scenario `valid`) shows few buildings because it was not mapped. The
+    landslide map shows where slides may start, not how far they reach."""
+    scenario = scenario or queries.SCENARIOS[hazard][0]  # type: ignore[assignment]
+    if scenario not in queries.SCENARIOS[hazard]:
+        raise Problem(422, f"{hazard} has the scenarios {', '.join(queries.SCENARIOS[hazard])}.")
 
     def build() -> tuple[Any, list[int]]:
         rows = queries.exposure(db.conn, access, hazard=hazard, scenario=scenario, municipality=municipality, by=by)

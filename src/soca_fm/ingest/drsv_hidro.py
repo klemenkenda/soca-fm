@@ -11,12 +11,16 @@ flood_q10      DRSV_IKPN_Q10.zip           61 MB    integral flood hazard map: a
 flood_q100     DRSV_IKPN_Q100.zip          88 MB    10-, 100- and 500-year flow (polygons)
 flood_q500     DRSV_IKPN_Q500.zip          93 MB
 flood_valid    DRSV_IKP_OVR.zip             2 MB    the areas where the flood map's results are valid
+landslide      DRSV_Opk_Plazovi_skupna.zip 60 MB    where slides, rock falls and debris flows may start, in
+                                                    six grades (GeoZS, raster of 5 m, not a shapefile)
+catchments_1   DRSV_HGO_I.zip             0.4 MB    hydrographic areas in four levels: 6 river basins,
+   … _4        DRSV_HGO_IV.zip              1 MB    then 31, 154 and 583 areas within them
 
-Each file is a zip of ESRI shapefiles in D96/TM (EPSG:3794), text in UTF-8, replaced whole by the
+Each file but the landslide map is a zip of ESRI shapefiles in D96/TM (EPSG:3794), text in UTF-8, replaced whole by the
 publisher when the register changes (about weekly). It is kept as it came, under the date the
 server gives for it: ``raw/drsv_hidro/files/<layer>_<yyyymmdd>.zip``. A file of that date on disk
 is not fetched again, so nothing on disk is ever overwritten; the importer
-(``soca_fm.infra.rivers``, for the flood layers ``soca_fm.infra.hazards``) reads the newest.
+(``soca_fm.infra.rivers``, for the flood layers ``soca_fm.infra.hazards``, then ``landslides`` and ``catchments`` there) reads the newest.
 
 Of ``lines`` the importer uses the part ``HIDRO5_LIN_PV_TIPTV1_2`` (watercourses and relief
 channels). Each segment is drawn in the direction of flow and ends exactly where the next begins;
@@ -50,7 +54,9 @@ PROVENANCE = dict(
     licence_url="https://creativecommons.org/licenses/by/4.0/",
     attribution="Direkcija Republike Slovenije za vode, Hidrografija, <date of the file>",
     notes="Grid D96/TM (EPSG:3794), kept as published. The flood layers are the dataset 'Integralna karta "
-    "poplavne nevarnosti (IKPN)' on OPSI, same publisher and licence. The map service of the same data (geohub.gov.si) "
+    "poplavne nevarnosti (IKPN)' on OPSI, same publisher and licence. The landslide map (made by Geološki zavod "
+    "Slovenije) and the hydrographic areas fall under DRSV's general terms, CC BY 4.0 "
+    "(http://www.evode.gov.si/index.php?id=141). The map service of the same data (geohub.gov.si) "
     "refuses automated clients and is not used.",
     watch=[],
     checked="2026-12-20",
@@ -67,6 +73,11 @@ LAYERS = {
     "flood_q100": "DRSV_IKPN_Q100.zip",
     "flood_q500": "DRSV_IKPN_Q500.zip",
     "flood_valid": "DRSV_IKP_OVR.zip",
+    "landslide": "DRSV_Opk_Plazovi_skupna.zip",
+    "catchments_1": "DRSV_HGO_I.zip",
+    "catchments_2": "DRSV_HGO_II.zip",
+    "catchments_3": "DRSV_HGO_III.zip",
+    "catchments_4": "DRSV_HGO_IV.zip",
 }
 log = logging.getLogger(__name__)
 

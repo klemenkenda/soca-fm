@@ -12024,7 +12024,7 @@
     },
     "/api/v1/exposure": {
       "get": {
-        "description": "Sums, counted in advance. **Residents are an estimate**: the 2021 census per square kilometre, spread over the\nresidential area of the buildings there. A building counts by its point, not its outline. A municipality that\nlies largely outside the flood map (compare scenario `valid`) shows few buildings because it was not mapped.",
+        "description": "Sums, counted in advance. **Residents are an estimate**: the 2021 census per square kilometre, spread over the\nresidential area of the buildings there. A building counts by its point, not its outline. A municipality that\nlies largely outside the hazard's map (compare scenario `valid`) shows few buildings because it was not mapped. The\nlandslide map shows where slides may start, not how far they reach.",
         "operationId": "exposure_api_v1_exposure_get",
         "parameters": [
           {
@@ -12033,29 +12033,41 @@
             "name": "hazard",
             "required": false,
             "schema": {
-              "const": "flood",
               "default": "flood",
               "description": "The hazard.",
+              "enum": [
+                "flood",
+                "landslide"
+              ],
               "title": "Hazard",
               "type": "string"
             }
           },
           {
-            "description": "The flood's return period; `valid`: where the flood map says anything at all.",
+            "description": "flood: the return period, `Q100` if left out. landslide: the least susceptibility, `high` if left out. `valid`: where the hazard's map says anything at all.",
             "in": "query",
             "name": "scenario",
             "required": false,
             "schema": {
-              "default": "Q100",
-              "description": "The flood's return period; `valid`: where the flood map says anything at all.",
-              "enum": [
-                "Q10",
-                "Q100",
-                "Q500",
-                "valid"
+              "anyOf": [
+                {
+                  "enum": [
+                    "Q10",
+                    "Q100",
+                    "Q500",
+                    "medium",
+                    "high",
+                    "very_high",
+                    "valid"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "Scenario",
-              "type": "string"
+              "description": "flood: the return period, `Q100` if left out. landslide: the least susceptibility, `high` if left out. `valid`: where the hazard's map says anything at all.",
+              "title": "Scenario"
             }
           },
           {
