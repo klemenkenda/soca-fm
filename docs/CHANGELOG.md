@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21 05:03-05:20: longer periods and maps over the whole country deployed on sentinel (D-081)
+
+- `python -m soca_fm.fields.climate` ran once from a separate working copy (removed again) and wrote `data/fields/climate.npz` (1 MB) in about five minutes.
+- Pulled `main` at #117, `jobs restart api`, `web/` built. The answers take under a second; temperature from 101 stations, PM10 from 22.
+- After looking at it live: stronger contrast of busy cells, a smaller legend, periods as a list (web only: build `web/`).
+
 ## 2026-12-21: longer periods and maps over the whole country (code, D-081)
 
 - Map: events of 30 days, 1 year, 3 years and all years, serious accidents alone; air temperature now, PM10, yearly precipitation and mean temperature of three periods. `GET /events/density`, `GET /map/fields`, `GET /map/fields/{id}`.

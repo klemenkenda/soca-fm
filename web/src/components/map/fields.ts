@@ -39,3 +39,9 @@ export function fieldOf(field: MapField, say: (value: number) => string): FieldP
     say: (step) => say(valueOf(field, step)),
   };
 }
+
+/** The count that 98 of 100 cells do not exceed. */
+export function busy(counts: number[]): number {
+  const sorted = [...counts].sort((a, b) => a - b);
+  return sorted[Math.floor((sorted.length - 1) * 0.98)] ?? 1;
+}

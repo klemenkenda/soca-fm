@@ -191,7 +191,7 @@ export function answers(me: object = ANONYMOUS): Record<string, Answer> {
     },
     'GET /api/v1/events/density': {
       body: {
-        type: 'traffic_accident', start: '2023-06-30T00:00:00Z', end: '2026-06-30T00:00:00Z', cell_deg: 0.025, n: 61, unplaced: 1,
+        type: 'traffic_accident', start: '2023-06-29T23:00:00Z', end: '2026-06-30T00:00:00Z', cell_deg: 0.025, n: 61, unplaced: 1,
         cells: Array.from({ length: 60 }, (_, i) => ({ lon: 14 + (i % 10) * 0.025, lat: 45.8 + Math.floor(i / 10) * 0.025, n: i + 1 })),
         attribution: [],
       },
