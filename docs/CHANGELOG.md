@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21 15:46-15:50: Plan 12, official warnings deployed on sentinel
+
+- Pulled c522196 (PR #144), `jobs restart loader`, `python -m soca_fm.events types` (3 new types), `jobs restart api`, `jobs restart registry` (licence and attribution of the new source). The scheduler started `meteoalarm` itself; the first poll at 15:48 brought the warnings since 17 December. For the first minutes the API gave the source without its attribution: it keeps its table of credits for a while.
+- `gis.arso.gov.si` still answers 503: no earthquake hazard map.
+
 ## 2026-12-21: Plan 12, official warnings of ARSO (code)
 
 - Connector `meteoalarm` (job of the same name, every 10 minutes) and the kind `warnings` of events: wind, rain, snow, thunderstorms, avalanches, floods, the coast, heat, cold, fire (D-094). `GET /events` takes `ends_after`. No migration. To deploy: pull, `jobs restart loader`, `jobs restart api`; the scheduler starts the new job itself.
