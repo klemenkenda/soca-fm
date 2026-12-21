@@ -347,6 +347,7 @@ Accidents, interventions, earthquakes, lightning, road events and grid outages a
 | Read the history of one kind | `python -m soca_fm.events backfill --kind accidents` (`earthquakes`, `interventions`, `lightning`, `outages`, `road`, or `all`) |
 | Read every file of a kind again after a change of its importer | `python -m soca_fm.events backfill --kind road --again` |
 | See what is in | `python -m soca_fm.events status` |
+| Link old events to their municipality and road (D-073; **not deployed yet**) | `python -m soca_fm.events link` (all sources, about 10 minutes; `--source nap` for one). New events are linked as the loader writes them, so `jobs restart loader` first |
 
 - New files come through the loader: a connector that saves a raw file of events leaves a notice in `data\outbox`, like for a table. A poller writes such notices only after it was restarted with this code; until then the nightly `loader_reconcile` finds the files, for the kinds a backfill has already reached.
 - `alembic upgrade head` before the loader gets this code. Without `0010` an event file fails, its notice moves to `outbox\failed` and the scheduler shows an error; after the migration `python -m soca_fm.events backfill --kind …` reads it.

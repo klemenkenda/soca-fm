@@ -25,6 +25,8 @@ from psycopg.types.json import Jsonb
 from soca_fm.registry import sources as registry_sources
 from soca_fm.store import db
 
+from . import links
+
 Conn = psycopg.Connection[Any]
 
 TYPES = Path(__file__).with_name("event_types.csv")
@@ -214,7 +216,7 @@ def clean(attrs: dict[str, Any] | None) -> dict[str, Any]:
     return out
 
 
-def _stage(conn: Conn, rows: pd.DataFrame, known: set[str]) -> int:
+def _stage(conn: Conn, rows: pd.DataFrame, known: set[str], source: str = "") -> int:
     for col in ("type", "ext_id", "t_start"):
         if col not in rows:
             raise ValueError(f"events without the column {col!r}")
@@ -260,6 +262,7 @@ def _stage(conn: Conn, rows: pd.DataFrame, known: set[str]) -> int:
         conn.execute(_GEOM.format(d48="NULL"))
     if any(k is not None for k in cols["entity_key"]):
         conn.execute(_ENTITY)
+    links.stage(conn, source)  # the municipality, the road (D-073)
     conn.execute("ANALYZE _event")
     return n
 
@@ -282,7 +285,7 @@ def upsert(conn: Conn, source: str, parsed: Parsed, seen: dt.datetime, again: bo
         known = type_codes()
     with conn.transaction():
         if len(parsed.rows):
-            _stage(conn, parsed.rows, known)
+            _stage(conn, parsed.rows, known, source)
             if parsed.touch:
                 got = conn.execute(_TOUCH, params).fetchone()
                 assert got is not None

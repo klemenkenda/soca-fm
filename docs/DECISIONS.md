@@ -1140,3 +1140,16 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 - **Budget.** `npm run budget` after the build: the JavaScript of the first load (the entry and what `index.html` preloads) under 300 kB gzipped, and the map's code a chunk of its own. Today 169 kB.
 
 **Consequences.** CI's web job installs Chromium (about a minute; timeout 15 min). The timings of step 23 (interactive under 2 s, 60 fps) need Lighthouse on a machine like the users'; not yet.
+
+## D-073: Events belong to the municipality they lie in; accidents and road events name their road (2026-12-21)
+
+**Context.** Plan 12 step 15 links events to entities: 112 interventions to their municipality (done, D-048), police accidents to their municipality and the nearest road within 50 m, NAP road events to their road, grid outages to power plants and lines. An event has one `entity_id`; roads are rows of `road_edge`, not entities (D-059), and their `edge_id` changes with every import.
+
+**Decision.**
+
+- **`event.entity_id`** of an event with a point in Slovenia and no entity of its own is the municipality it lies in, for every source (accidents, road events, earthquakes, lightning). An event linked by its importer keeps its link.
+- **`event.attrs.road_edge`** of a police accident or a NAP road event: the nearest categorised public road within 50 m, by the cadastre's line id (`ext_id`), its section, class and distance. Forest and cycle roads are not considered: they would take accidents from the road beside them.
+- **`events/links.py`**: new events are linked on the importer's staged rows, before they are written; those written before by `python -m soca_fm.events link`, in pieces of 50,000 events.
+- **Outages wait for the power network** (B7): there is no line or plant entity to link them to yet.
+
+**Consequences.** `GET /events?entity=<municipality>` and every count by municipality now cover accidents, road events, earthquakes and lightning, not only 112. On sentinel, 92.5 % of a sample of 20,000 accidents lie within 50 m of a public road.
