@@ -8,6 +8,10 @@ Times are local (CET) unless marked UTC.
 
 - Checked against OpenStreetMap: the network now goes on across the border, gaps up to 5 m are closed (D-095). 488 settlements in place of 546. To deploy: pull, `python -m soca_fm.infra dependencies` (about 3 minutes).
 
+## 2026-12-21: Plan 15, ARSO's official warnings on the other pages (code)
+
+- On the map as areas (a broken edge before they begin), with the forecasts of rivers and sea, as a tile of the overview in Operations, and on the pages of places and series that lie in a warned area. The same icons and data as on the situation board. To deploy: pull, build `web/`. PR #146 was deployed at 16:03, PR #147 at 16:07.
+
 ## 2026-12-21: Plan 15, the official warnings of ARSO before our own alerts (code)
 
 - The alerts page and Slovenia now list ARSO's warnings in force or announced first, one line for all areas of a warning, with its colour, words and attribution. The menu counts them too. To deploy: pull, build `web/`.

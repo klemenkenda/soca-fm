@@ -649,7 +649,7 @@
   },
   "alerts": {
     "title": "Odprta opozorila",
-    "onMap": "Pokaži na zemljevidu",
+    "onMap": "Opozorila iz meritev",
     "data": "Tudi opozorila o podatkih",
     "none": "Ni odprtih opozoril.",
     "since": "odprto {{age}}",
@@ -1251,15 +1251,12 @@
     "web": "Stran ARSO",
     "until": "do {{to}}",
     "ahead": "napovedano, od {{from}} do {{to}}",
-    "severity": {
-      "1": "rumeno",
-      "2": "oranžno",
-      "3": "rdeče"
-    },
     "count_one": "{{count}} uradno opozorilo",
     "count_two": "{{count}} uradni opozorili",
     "count_few": "{{count}} uradna opozorila",
-    "count_other": "{{count}} uradnih opozoril"
+    "count_other": "{{count}} uradnih opozoril",
+    "here": "Uradna opozorila ARSO za ta kraj",
+    "none": "Ni uradnih opozoril."
   },
   "arso": {
     "by": "ARSO: {{what}}",
