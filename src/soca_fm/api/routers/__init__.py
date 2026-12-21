@@ -15,6 +15,7 @@ from . import (
     quantities,
     series,
     sources,
+    tiles,
 )
 
 ALL = [
@@ -22,6 +23,7 @@ ALL = [
     sources.router,
     catalogue.router,
     maps.router,
+    tiles.router,
     quantities.router,
     entities.router,
     series.router,

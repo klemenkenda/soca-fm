@@ -129,5 +129,5 @@ wave_height,Wave height,,m,sea,0,25,
 wave_period,Wave period,,s,sea,0,30,
 wind_component,Wind component,,m/s,air,-75,75,
 wind_direction,Wind direction,,deg,air,0,360,
-wind_sensor_height,Wind sensor height,,m,air,0,100,
+wind_sensor_height,Wind sensor height above sea level,,m,air,0,3000,the altitude of the road-weather station's wind sensor (DATEX II windMeasurementHeight) in metres above sea level and not above the ground
 wind_speed,Wind speed,,m/s,air,0,80,

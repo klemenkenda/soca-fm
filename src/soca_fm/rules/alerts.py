@@ -87,7 +87,8 @@ def _ts(v: Any) -> pd.Timestamp | None:
 
 
 def _py(t: pd.Timestamp | None) -> dt.datetime | None:
-    return None if t is None else t.to_pydatetime()
+    """For the database, which keeps microseconds (a span such as ``GIVE_UP * max_age`` can bring nanoseconds)."""
+    return None if t is None else t.floor("us").to_pydatetime()
 
 
 def episode(row: dict[str, Any]) -> Episode:
@@ -172,6 +173,7 @@ def apply(
                 done.updated += 1
                 if ended:
                     done.closed.append(e.alert_id)
+                    _event(cur, rule, e.alert_id)
                     lower, higher = _steps(cur, rule, who, family)
                     if higher is None:
                         _tell(cur, rule, e.alert_id, "closed", e.closed_at, notify, still=lower)
@@ -189,6 +191,7 @@ def apply(
             ).fetchone()  # fmt: skip
             if new is None:  # cannot be, under the lock: somebody opened it without one
                 continue
+            _event(cur, rule, new["alert_id"])
             if ended:
                 done.past += 1
             else:
@@ -197,6 +200,35 @@ def apply(
                     what = "escalated" if lower is not None else "opened"
                     _tell(cur, rule, new["alert_id"], what, e.opened_at, notify)
     return done
+
+
+# A hazard alert is also an event (plan 10's type ``threshold_exceedance``), so that past exceedances
+# are found among the events of a place and a time: written when the alert opens, its end when it
+# closes. The event keeps the access class of its series; one that is not public is restricted to
+# the engine's source, so only who sees everything sees it (a grant on the series' source does not
+# reach it). Nothing is written while the event type or the engine's source is missing.
+EVENT_SOURCE = "soca_rules"
+_EVENT = """
+INSERT INTO event (type, source_id, ext_id, t_start, t_end, geom, entity_id, severity, magnitude, access_class, attrs)
+SELECT 'threshold_exceedance', so.source_id, 'alert:' || a.alert_id, a.opened_at, a.closed_at, e.geom, a.entity_id,
+       CASE a.level WHEN 'info' THEN 1 WHEN 'warning' THEN 2 ELSE 3 END, a.peak_value,
+       coalesce(s.access_class, 'public'),
+       jsonb_strip_nulls(jsonb_build_object('alert_id', a.alert_id, 'rule', r.code, 'series_id', a.series_id,
+           'title', a.title, 'threshold', a.evidence->'threshold', 'unit', s.unit, 'quantity', q.code))
+  FROM alert a JOIN rule r USING (rule_id) JOIN source so ON so.name = %(source)s
+  LEFT JOIN series s ON s.series_id = a.series_id LEFT JOIN quantity q ON q.quantity_id = s.quantity_id
+  LEFT JOIN entity e ON e.entity_id = a.entity_id
+ WHERE a.alert_id = %(id)s AND a.class = 'hazard'
+   AND EXISTS (SELECT FROM event_type WHERE code = 'threshold_exceedance')
+ON CONFLICT (source_id, ext_id) DO UPDATE SET
+  t_end = EXCLUDED.t_end, severity = EXCLUDED.severity, magnitude = EXCLUDED.magnitude, attrs = EXCLUDED.attrs,
+  last_seen = now()
+"""
+
+
+def _event(cur: psycopg.Cursor[Any], rule: Rule, alert_id: int) -> None:
+    if rule.cls == "hazard":
+        cur.execute(_EVENT, {"id": alert_id, "source": EVENT_SOURCE})
 
 
 def _steps(
@@ -248,6 +280,7 @@ def close(conn: Conn, alert_id: int, at: pd.Timestamp, reason: str, notify: bool
             "UPDATE alert SET state = 'closed', closed_at = %s, evidence = %s WHERE alert_id = %s",
             [_py(at), Jsonb(evidence), alert_id],
         )
+        cur.execute(_EVENT, {"id": alert_id, "source": EVENT_SOURCE})
         if notify and row["level"] != "info":
             payload = {"alert_id": alert_id, "what": "closed", "at": at.isoformat()}
             jobs.enqueue("notify", "alert_closed", payload, dedupe_key=f"alert:{alert_id}:closed", conn=conn)

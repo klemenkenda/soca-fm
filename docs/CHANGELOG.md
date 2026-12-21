@@ -4,6 +4,33 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21 02:36: Plan 12, vector tiles deployed on sentinel
+
+- Pulled ebd553f (PR #102), `jobs restart api`. No migration. The pull also brought plan 11's rule changes (D-069) and plan 15's web changes (D-068, D-070); neither was applied by this deployment: the rules job was not restarted, `rules sync` not run, the web application not rebuilt.
+- `GET /api/v1/tiles/...` answers on sentinel: zoom 7 roads 116 kB in 230 ms uncached, entities 45 kB, events 8 kB.
+- Check 7: the largest tile of zoom 7, all layers together, 338 kB (limit 500 kB).
+
+## 2026-12-21: end-to-end paths and the size budget in CI (code, D-072)
+
+- Deployed on sentinel earlier: #101 (wall mode, print, the map's places as a list; build only).
+- Nothing to deploy: tests and CI only.
+
+## 2026-12-21: Plan 12, vector tiles (code only; nothing is deployed)
+
+- `store/queries/tiles.py` and `GET /api/v1/tiles/{layer}/{z}/{x}/{y}.mvt`: roads, rivers, entities, flood zones and events as Mapbox Vector Tiles, by zoom, the entities and events as the caller may see them (D-071). `docs/openapi.json` and the web client's types regenerated.
+- `infra/maptiles.py`: the largest tile of zoom 7 over Slovenia is 317 kB on the laptop's copy (check 7 allows 500 kB).
+- To deploy: DEPLOYMENT.md §3.14, "Vector tiles".
+## 2026-12-21: wall mode, print, the map's places as a list (code, D-070)
+
+- Deployed on sentinel earlier: #98 (the alerts page; build only).
+- To deploy: pull, build `web/`; no restart.
+
+## 2026-12-21: the alerts page and the count of open warnings (code, D-068)
+
+- Deployed on sentinel earlier: #96 (snow and rain bars; build only).
+- New in the web application: `/alerts` with filters, incidents, details and acknowledging; a count of open warnings beside "Alerts" in the menu.
+- To deploy: pull, build `web/`; no restart.
+
 ## 2026-12-21: snow and rain bars on the overview showed nothing (code, fix of D-065)
 
 - The check for broken sensors (eight median deviations from the median) was applied to every layer. Snow and rain are zero at most stations, so the median and its deviation were zero and every station with snow or rain was left out: 8 of 67 snow stations, up to 164 cm on Kanin. The check now holds for temperatures only; amounts keep the valid range alone. Test with that day's snow.
@@ -19,6 +46,12 @@ Times are local (CET) unless marked UTC.
 - Deployed on sentinel earlier today: #86 (threshold lines, scales on the overview; pull, `jobs restart api`, build).
 - New in the web application only: the first look below a series in the catalogue, descriptions and map links of series, open warnings on the overview and the map, the licence dialog before every download, one line where two thresholds share a number.
 - To deploy: pull, build `web/`; no restart.
+
+## 2026-12-21 02:07-02:22: Plan 12, flood zones deployed on sentinel
+
+- Pulled 7198ed9 (PR #97), `alembic upgrade head` (0015), downloaded the four flood layers of DRSV (245 MB), `python -m soca_fm.infra floods` (about 8 minutes; the second run skipped every layer).
+- In `hazard_zone`: Q10 51,621 zones, 343.0 km²; Q100 54,627, 579.5 km²; Q500 41,145, 746.9 km²; the area of validity 416 zones, 1,817.9 km², as on the laptop.
+- Check 5: Ljubljana's critical entities in Q100, 79 (all bridges), in 34 ms (limit 200 ms). Jobs unchanged; the loader and the API ran throughout.
 
 ## 2026-12-21: Plan 12, flood zones (code only; nothing is deployed)
 

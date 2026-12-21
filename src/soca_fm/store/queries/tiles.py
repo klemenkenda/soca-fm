@@ -1,0 +1,147 @@
+"""Vector tiles (Mapbox Vector Tile, plan 12 step 7) of the networks, the entities, the flood zones
+and the events: one layer per request, in the tile grid of web maps (EPSG:3857, z/x/y).
+
+layer      from          what, by zoom
+roads      road_edge     public roads: under z 8 motorways, expressways and main roads (class 1-4),
+                         under z 10 also regional roads (to 7), from z 10 every public road, from
+                         z 13 forest roads and paths too
+rivers     river_edge    watercourses: under z 9 those over 10 m wide, under z 11 over 2 m, then all
+entities   entity        points and lines of the given types (default: those that are not areas);
+                         under z 10 only critical types. Only what the caller may see.
+floods     hazard_zone   the zones of one flood scenario (default Q100), from z 10
+events     event         events that began in the last days (default 7, at most 31), with type,
+                         severity and start; only what the caller may see, as ``GET /events``
+
+Lines and areas are simplified by about a pixel of their zoom (``ST_SimplifyPreserveTopology``)
+before they are clipped to the tile (``ST_AsMVTGeom``, extent 4096, buffer 64).
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+import psycopg
+
+from .access import Access
+
+EXTENT = 4096
+BUFFER = 64
+MAX_ZOOM = 16
+LAYERS = ("roads", "rivers", "entities", "floods", "events")
+FLOOD_SCENARIOS = ("Q10", "Q100", "Q500", "valid")
+FLOODS_FROM = 10
+# entity types that are areas or are drawn from their own tables: not in the entity layer
+AREAS = ("country", "statistical_region", "admin_unit", "municipality", "settlement", "watercourse", "catchment")
+MEDIA_TYPE = "application/vnd.mapbox-vector-tile"
+_EARTH = 2 * math.pi * 6378137
+
+
+def pixel_m(z: int) -> float:
+    """The size of one unit of a tile's grid at zoom z, in metres of EPSG:3857."""
+    return float(_EARTH / (2**z * EXTENT))
+
+
+def valid(z: int, x: int, y: int) -> bool:
+    return 0 <= z <= MAX_ZOOM and 0 <= x < 2**z and 0 <= y < 2**z
+
+
+def _road_classes(z: int) -> int:
+    return 4 if z < 8 else 7 if z < 10 else 13 if z < 13 else 99
+
+
+def _min_width(z: int) -> int:
+    return 5 if z < 9 else 3 if z < 11 else 0
+
+
+_TILE = """
+WITH b AS (SELECT ST_TileEnvelope(%(z)s, %(x)s, %(y)s) AS env, ST_Transform(ST_TileEnvelope(%(z)s, %(x)s, %(y)s), 4326) AS env4326),
+f AS (
+  SELECT ST_AsMVTGeom({geom}, b.env, {extent}, {buffer}) AS geom, {props}
+    FROM {source}, b
+   WHERE {where}
+)
+SELECT ST_AsMVT(f.*, %(layer)s, {extent}, 'geom') FROM f WHERE f.geom IS NOT NULL
+"""
+
+
+def _simplified(column: str) -> str:
+    return f"ST_SimplifyPreserveTopology(ST_Transform({column}, 3857), %(tol)s)"
+
+
+def query(
+    layer: str,
+    access: Access,
+    z: int,
+    types: list[str] | None = None,
+    scenario: str = "Q100",
+    days: int = 7,
+) -> tuple[str | None, dict[str, Any]]:
+    """The SQL of one layer's tile and its parameters (without z/x/y); None when the layer has
+    nothing at this zoom."""
+    params: dict[str, Any] = {"layer": layer, "tol": pixel_m(z)}
+    if layer == "roads":
+        params["classes"] = _road_classes(z)
+        source, props = "road_edge r", "r.class, r.name, r.section"
+        where = "r.geom && b.env4326 AND r.class <= %(classes)s" + ("" if z >= 13 else " AND r.public_road")
+        geom = _simplified("r.geom")
+    elif layer == "rivers":
+        params["width"] = _min_width(z)
+        source, props = "river_edge r", "r.name, r.width_class, r.permanent"
+        where = "r.geom && b.env4326 AND NOT r.virtual" + (
+            " AND coalesce(r.width_class, 0) >= %(width)s" if params["width"] else ""
+        )
+        geom = _simplified("r.geom")
+    elif layer == "entities":
+        params["areas"] = list(AREAS)
+        source = "entity e JOIN entity_type t ON t.code = e.type"
+        props = "e.entity_id AS id, e.type, e.name, e.geom_quality AS quality"
+        where = f"e.geom && b.env4326 AND e.type <> ALL(%(areas)s) AND {access.clause('e.access_class')}"
+        if types:
+            where += " AND e.type = ANY(%(types)s)"
+            params["types"] = types
+        if z < 10:
+            where += " AND t.critical"
+        geom = _simplified("e.geom")
+    elif layer == "floods":
+        if z < FLOODS_FROM:
+            return None, params
+        params["scenario"] = scenario
+        source, props = "hazard_zone h", "h.scenario, h.zone_id AS zone"
+        where = "h.geom && b.env4326 AND h.hazard = 'flood' AND h.scenario = %(scenario)s"
+        geom = _simplified("h.geom")
+    elif layer == "events":
+        params["days"] = days
+        source = "event e"
+        props = "e.event_id AS id, e.type, e.severity, extract(epoch FROM e.t_start)::bigint AS t_start"
+        where = (f"e.geom && b.env4326 AND e.t_start >= now() - make_interval(days => %(days)s) "
+                 f"AND {access.clause('e.access_class', 'e.source_id')}")  # fmt: skip
+        geom = "ST_Transform(e.geom, 3857)"
+    else:
+        raise ValueError(f"not a layer: {layer!r}")
+    sql = _TILE.format(geom=geom, extent=EXTENT, buffer=BUFFER, props=props, source=source, where=where)
+    return sql, params
+
+
+def tile(conn: psycopg.Connection[Any], access: Access, layer: str, z: int, x: int, y: int, **kw: Any) -> bytes:
+    """One layer's tile as MVT bytes; empty bytes for a tile with nothing in it."""
+    if not valid(z, x, y):
+        raise ValueError(f"no tile {z}/{x}/{y}")
+    sql, params = query(layer, access, z, **kw)
+    if sql is None:
+        return b""
+    row = conn.execute(sql, {**params, "z": z, "x": x, "y": y}).fetchone()
+    return bytes(row[0]) if row and row[0] else b""
+
+
+def covering(z: int, west: float, south: float, east: float, north: float) -> list[tuple[int, int]]:
+    """(x, y) of the tiles of zoom z that cover a box in degrees."""
+
+    def xy(lon: float, lat: float) -> tuple[int, int]:
+        n = 2**z
+        r = math.radians(lat)
+        return int((lon + 180) / 360 * n), int((1 - math.asinh(math.tan(r)) / math.pi) / 2 * n)
+
+    x0, y0 = xy(west, north)
+    x1, y1 = xy(east, south)
+    return [(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]

@@ -372,6 +372,7 @@ The rules are the file `src/soca_fm/rules/rules.csv`; the table `rule` is its co
 - `check` and `replay` read the file, not the table. Both work from a separate worktree (§3.7) with `SOCA_FM_DATABASE_URL` in the environment. A replay takes about a second per pass; a step of 3 hours loses no value for rules on readings (they look 6 hours back).
 - **Notifications** (the job `notify`): the engine queues a job for every alert that opens, rises a level or ends; the worker sends it to the subscriptions that want it, one message per change and recipient, at most 10 an hour to one recipient and then one digest, a reminder once a day for an alarm nobody acknowledged. Quiet hours let only alarms through. Recipients' addresses live only in the table `subscription`, never in the repository.
 - **Hazard alerts go to subscriptions marked `--team` only**, until `SOCA_FM_RULES_OUTBOUND=1` is set in `configs\secrets.env` (PLAN.md O-5). System and data alerts go to whoever subscribed to them. The scheduler's own problems stand in the alert table as system alerts, but the worker does not mail them: the scheduler does that itself.
+- **A change of the engine's code** (`src/soca_fm/rules/`): `jobs restart rules` after the pull; the job reads its code only when it starts. The data rules `spike`, `gap`, `neighbour` and the `threshold_exceedance` events (D-069) need `rules sync` and `jobs restart rules`: `rules sync` also makes the engine's own source `soca_rules`, which its events belong to; without it, or without the event type of plan 10, no event is written and the alerts go on as before.
 - **The API of alerts** (D-063) needs nothing on deployment beyond `jobs restart api`, as every change of `src/soca_fm/api/` does: `/api/v1/alerts` (hazards for everybody, system and data alerts for operators), `POST /api/v1/alerts/{id}/ack`, `/api/v1/series/{id}/rules`, `/api/v1/cap/{id}` (CAP 1.2, status Test until `SOCA_FM_RULES_OUTBOUND=1`; its `sender` and links use `SOCA_FM_SITE_URL`).
 - **Nothing is told while the job `rules` runs with `--quiet`** (as in `services.py` now): the worker then has nothing to send. To switch telling on, remove `--quiet` from the job `rules` in `services.py` and deploy.
 - The job reports a `heartbeat` after every pass; the scheduler warns when there was none for 10 minutes. With the database away the job waits and tries again; the first pass after that judges everything.
@@ -445,7 +446,7 @@ Outlines and official codes of municipalities, administrative units and settleme
 - Needs the municipalities of register B1 (the entities' parents); no migration.
 - The entities are `restricted` while the licence of the register's publication is not stated (D-064).
 
-**Flood zones** (D-067; **not deployed yet**): the integral flood hazard map of DRSV in `hazard_zone`, and the critical entities in it.
+**Flood zones** (D-067; deployed on sentinel on 2026-12-21, 02:07-02:22, migration 0015): the integral flood hazard map of DRSV in `hazard_zone`, and the critical entities in it.
 
 | To | Run |
 |---|---|
@@ -457,6 +458,11 @@ Outlines and official codes of municipalities, administrative units and settleme
 - Order at the first deployment: `alembic upgrade head` (revision 0015: the table `hazard_zone`), the download, `infra floods`.
 - `hazard_zone` takes about 700 MB in the database (430 thousand pieces); `--again` leaves the old rows to vacuum.
 - `python -m soca_fm.ingest drsv_hidro` without `--layers` now fetches the flood layers too.
+
+**Vector tiles** (D-071; deployed on sentinel on 2026-12-21, 02:36): `GET /api/v1/tiles/{layer}/{z}/{x}/{y}.mvt` with the layers `roads`, `rivers`, `entities`, `floods` and `events`.
+
+- To deploy: pull, `python -m soca_fm.jobs restart api`. No migration.
+- `python -m soca_fm.infra check` measures the tiles of zoom 7 (acceptance check 7); it takes a few seconds.
 ### 3.15 Forecasts (plan 13)
 
 The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a file in `src/soca_fm/models/`. The job `forecast` runs it since 2026-12-21 (the owner's go): power, rivers, air and sea every six hours at :20, persistence and seasonal naive. Migration 0013 (`forecast_score`) is applied on sentinel since 2026-12-21, with the road network's 0014; the table stays empty until a run or `forecast score` is started.

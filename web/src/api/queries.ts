@@ -351,3 +351,47 @@ export function useSeriesSample(id: number, start: string, end: string, maxPoint
     staleTime: 300_000,
   });
 }
+
+export type AlertFilter = {
+  state: 'open' | 'closed' | 'all';
+  classes: AlertClass[];
+  min_level?: 'warning' | 'alarm';
+};
+
+/** Alerts by state, class and level, the newest first, a page at a time. */
+export function useAlertList(filter: AlertFilter, lang: string) {
+  return useInfiniteQuery({
+    queryKey: ['alert-list', filter, lang],
+    queryFn: ({ pageParam }) =>
+      unwrap(
+        api.GET('/api/v1/alerts', {
+          params: {
+            query: {
+              state: filter.state,
+              class: filter.classes,
+              min_level: filter.min_level,
+              limit: 100,
+              cursor: pageParam,
+              lang: lang === 'sl' ? 'sl' : 'en',
+            },
+          },
+        }),
+      ),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => page.next ?? undefined,
+    refetchInterval: 120_000,
+  });
+}
+
+/** An operator's acknowledgement of an open alert, with a note of what was seen or done. */
+export function useAcknowledge() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, note }: { id: number; note: string }) =>
+      unwrap(api.POST('/api/v1/alerts/{alert_id}/ack', { params: { path: { alert_id: id } }, body: { note } })),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['alert-list'] });
+      void client.invalidateQueries({ queryKey: ['alerts'] });
+    },
+  });
+}

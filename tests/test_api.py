@@ -421,6 +421,18 @@ def test_the_base_map_holds_outlines_only(client):
     assert body["country"] is None or body["country"]["type"] in {"Polygon", "MultiPolygon", "GeometryCollection"}
 
 
+def test_a_vector_tile_is_sent_as_such_and_a_tile_that_is_not_is_refused(client):
+    r = client.get(f"{V1}/tiles/roads/7/69/45.mvt")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/vnd.mapbox-vector-tile")
+    for layer in ("rivers", "entities", "events"):
+        assert client.get(f"{V1}/tiles/{layer}/7/69/45.mvt").status_code == 200
+    assert client.get(f"{V1}/tiles/floods/12/2213/1458.mvt", params={"scenario": "Q500"}).status_code == 200
+    assert client.get(f"{V1}/tiles/roads/3/9/0.mvt").status_code == 400
+    assert client.get(f"{V1}/tiles/roads/17/0/0.mvt").status_code == 422
+    assert client.get(f"{V1}/tiles/buildings/7/69/45.mvt").status_code == 422
+    assert client.get(f"{V1}/tiles/events/7/69/45.mvt", params={"days": 90}).status_code == 422
+
+
 def test_quantities_in_the_language_asked_for(client):
     body = ok(client.get(f"{V1}/quantities"), models.QuantityPage)
     by_code = {q["code"]: q for q in body["items"]}

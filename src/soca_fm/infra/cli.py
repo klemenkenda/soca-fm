@@ -25,7 +25,7 @@ from soca_fm.config import get_settings
 from soca_fm.registry import entities
 from soca_fm.store import db
 
-from . import hazards, health, rivers, roads, units
+from . import hazards, health, maptiles, rivers, roads, units
 
 log = logging.getLogger("soca_fm.infra")
 
@@ -120,6 +120,7 @@ def main(argv: list[str] | None = None) -> int:
                         "roads": roads.check(conn),
                         "health": health.check(conn),
                         "floods": hazards.check(conn),
+                        "tiles": maptiles.check(conn),
                     },
                     ensure_ascii=False,
                 )

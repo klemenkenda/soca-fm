@@ -4,6 +4,7 @@ import { lazy, Suspense, type ReactNode } from 'react';
 
 import type { Role } from './api/queries';
 import { Loading } from './components/states';
+import { AlertsPage } from './pages/AlertsPage';
 import { Catalogue } from './pages/Catalogue';
 import { EntityPage } from './pages/EntityPage';
 import { OpsJobs } from './pages/ops/Jobs';
@@ -42,6 +43,7 @@ export const PAGES: Page[] = [
       </Suspense>
     ),
   },
+  { path: 'alerts', label: 'nav.alerts', icon: 'alert', element: <AlertsPage /> },
   { path: 'catalogue', label: 'nav.catalogue', icon: 'catalogue', element: <Catalogue /> },
   { path: 'catalogue/sources/:name', element: <Source /> },
   { path: 'series/:id', element: <SeriesPage /> },

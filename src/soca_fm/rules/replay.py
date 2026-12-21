@@ -42,15 +42,15 @@ Conn = psycopg.Connection[Any]
 
 HANDFUL = 5.0  # alerts per station and year above which a rule is not ready
 AT_ONCE = 1000  # open alerts of one rule at one time above which it is not ready
-KINDS = ("threshold", "flatline")
+KINDS = ("threshold", "flatline", "spike", "gap", "neighbour")
 LISTED = 300  # alerts printed per rule
 STEP = pd.Timedelta(minutes=30)
 
 
 def scratch(conn: Conn) -> str:
-    """Temporary ``rule`` and ``alert`` in front of the real ones; returns the schema of the real ones."""
+    """Temporary ``rule``, ``alert`` and ``event`` in front of the real ones; returns the schema of the real ones."""
     home = conn.execute("SELECT current_schema()").fetchone()[0]  # type: ignore[index]
-    for name in ("rule", "alert"):
+    for name in ("rule", "alert", "event"):
         conn.execute(
             sql.SQL("CREATE TEMP TABLE {} (LIKE {}.{} INCLUDING ALL)").format(
                 sql.Identifier(name), sql.Identifier(home), sql.Identifier(name)
