@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21 15:00-15:10: Plan 13, weather inputs and the new issue times deployed on sentinel
+
+- Main at 221093b was already pulled; `jobs restart forecast`, `jobs restart api`. The job `ecmwf_opendata` took its half-hour period and fetched today's 00 UTC run and the 12 UTC runs of the last days at 15:01. The worker issued the slot of 08:20 UTC at once, with `chronos2_nwp` for air.
+- Scores of a back-test of air for `chronos2_nwp` (2026-11-20 to 2026-12-19, 5,692 rows) kept in `forecast_score` as origin `backtest`.
+- Found in that first run: a live run read the weather only to the end of its horizon, so the last hours ahead, which lie between values a day apart, had none (11 % of the steps; the model held the last value). Fixed in code: the read reaches a day further.
+
 ## 2026-12-21 14:48-14:55: Plan 12 part D, dependencies deployed on sentinel
 
 - Pulled 313df8d (PR #129, #134), `alembic upgrade head` (0021), `infra utilities --layers power --again` (38 new substations, 114 in all), `infra dependencies`, `infra landslides`, `infra wildfire`, `infra exposure`, `jobs restart api`.
