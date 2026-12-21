@@ -27,11 +27,19 @@ import { detailOf, glyphOf, shapeOf } from '../components/alerts/kinds';
 import { colourOf, FAMILIES, familyOf, type Family } from '../components/catalogue/fields';
 import { BASEMAPS, LeafletMap, type AlertMark, type Basemap, type Dot, type HeatCell } from '../components/map/Leaflet';
 import { FieldLegend } from '../components/map/FieldLegend';
-import { fieldOf } from '../components/map/fields';
+import { busy, fieldOf } from '../components/map/fields';
 import css from '../components/map/map.module.css';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
-import { formatAge, formatCompact, formatDay, formatInstant, formatNumber, formatUnit, plainCode } from '../format';
+import {
+  formatAge,
+  formatCompact,
+  formatInstant,
+  formatLocalDay,
+  formatNumber,
+  formatUnit,
+  plainCode,
+} from '../format';
 import { useNow, useTheme } from '../hooks';
 import { Icon } from '../shell/icons';
 
@@ -361,13 +369,19 @@ export function MapPage() {
       }
       found.push(...by.values());
     }
-    const max = new Map<string, number>();
-    for (const c of found) max.set(c.group, Math.max(max.get(c.group) ?? 1, c.n));
+    // the strongest colour is for the busiest cells of a layer, not for its one record
+    const counts = new Map<string, number[]>();
+    for (const c of found) {
+      const n = counts.get(c.group);
+      if (n) n.push(c.n);
+      else counts.set(c.group, [c.n]);
+    }
+    const top = new Map([...counts].map(([group, n]) => [group, busy(n)]));
     return found.map((c) => ({
       lon: c.lon,
       lat: c.lat,
       colour: `var(--cat-${EVENT_LAYERS.indexOf(c.group) + 1})`,
-      strength: Math.log1p(c.n) / Math.log1p(max.get(c.group) ?? 1),
+      strength: Math.min(1, Math.sqrt(c.n / top.get(c.group)!)),
       tip: [eventName(c.group), t('overview.eventCount', { count: c.n, n: formatNumber(c.n, lang) })],
     }));
     // eventName reads types.data, which groupOf already follows
@@ -659,7 +673,7 @@ export function MapPage() {
           </ul>
           {police && police.start && (
             <p className={css.hint}>
-              {t('map.policeUntil', { from: formatDay(police.start, lang), to: formatDay(police.end, lang) })}
+              {t('map.policeUntil', { from: formatLocalDay(police.start, lang), to: formatLocalDay(police.end, lang) })}
               {police.unplaced > 0 && ` ${t('map.eventsUnplaced', { n: formatNumber(police.unplaced, lang) })}`}
             </p>
           )}
@@ -684,18 +698,18 @@ export function MapPage() {
                     <span className={css.srcName}>{f ? t(`map.field.${f.id}`) : t('map.noField')}</span>
                   </label>
                   {f && f.id === fieldId && f.periods.length > 1 && (
-                    <div className={`${css.segment} ${css.sub}`} role="group" aria-label={t('map.period')}>
+                    <select
+                      className={`${css.period} ${css.sub}`}
+                      aria-label={t('map.fieldPeriod')}
+                      value={fieldPeriod}
+                      onChange={(e) => setFieldPeriod(e.target.value)}
+                    >
                       {[...f.periods].sort().map((p) => (
-                        <button
-                          key={p}
-                          type="button"
-                          aria-pressed={fieldPeriod === p}
-                          onClick={() => setFieldPeriod(p)}
-                        >
+                        <option key={p} value={p}>
                           {t(`map.periods.${p}`)}
-                        </button>
+                        </option>
                       ))}
-                    </div>
+                    </select>
                   )}
                 </li>
               ))}

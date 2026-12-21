@@ -316,7 +316,7 @@ export function LeafletMap({
         {
           stroke: false,
           fillColor: resolve(c.colour, box.current),
-          fillOpacity: 0.18 + 0.62 * c.strength,
+          fillOpacity: 0.1 + 0.75 * c.strength,
         },
       )
         .bindTooltip(tipOf(c.tip), { sticky: true, className: css.leafTip })
