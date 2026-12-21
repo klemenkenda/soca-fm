@@ -9,6 +9,13 @@ The model runs on the GPU when there is one, in half precision (D-013: the card 
 bf16), else on the CPU. ``stats`` holds what the last call cost: seconds, the device and the peak
 of GPU memory, which the run keeps with its inputs (acceptance check: under 9 GB).
 
+**With covariates** (``chronos2_nwp``): the model is also given the weather fields of the context,
+their past beside the target and their future over the steps asked for (the interface of
+``chronos-forecasting`` 3: a dictionary per series with ``target``, ``past_covariates`` and
+``future_covariates``). Series whose newest value is equally old are asked together, because the
+future of a covariate must be exactly as long as the forecast. A series without a grid point, or
+with a field that has no value ahead, is forecast without covariates, and ``stats`` counts them.
+
 Needs the extra ``tsfm`` (``torch`` and ``chronos-forecasting``); both are imported at the first
 forecast only, so that naming the model costs nothing where it is not run.
 """
@@ -43,12 +50,30 @@ def _pipeline(weights: str, device: str) -> Any:
         return _pipelines[weights, device]
 
 
+def _whole(x: Any) -> Any:
+    """A covariate without holes: read along a straight line between its values, held at the ends."""
+    ok = np.isfinite(x)
+    if ok.all():
+        return x
+    at = np.arange(len(x))
+    return np.interp(at, at[ok], x[ok])
+
+
 class Chronos2:
-    name = "chronos2"
     version = "1"
     kind = "tsfm"
 
-    def __init__(self, weights: str = WEIGHTS, batch_size: int = 256, device: str | None = None, fp16: bool = True):
+    def __init__(
+        self,
+        weights: str = WEIGHTS,
+        batch_size: int = 256,
+        device: str | None = None,
+        fp16: bool = True,
+        covariates: bool = False,
+        name: str = "chronos2",
+    ):
+        self.name = name
+        self.covariates = covariates
         self.weights = weights
         self.batch_size = batch_size
         self.device = device
@@ -66,22 +91,53 @@ class Chronos2:
         rows = np.flatnonzero((pos >= 0) & enough)
         device = self.device or ("cuda" if torch.cuda.is_available() else "cpu")
         self.stats = {"device": device, "series": len(rows), "weights": self.weights}
+        names: list[str] = []
+        if self.covariates:
+            names = sorted(set(ctx.past_covariates) & set(ctx.future_covariates))
+            if not names:
+                raise ValueError(f"{self.name} reads weather inputs and the context of {ctx.group} has none")
         if len(rows):
             gap = length - 1 - pos[rows]
-            longest = horizon + int(gap.max())
-            inputs = [y[r, : pos[r] + 1].astype(np.float32) for r in rows]
             pipe = _pipeline(self.weights, device)
             on_gpu = device.startswith("cuda")
             if on_gpu:
                 torch.cuda.reset_peak_memory_stats()
             t = time.perf_counter()
+            # past and future of every field in one row per series, so that it can be cut where the target ends
+            full = {k: np.concatenate([ctx.past_covariates[k], ctx.future_covariates[k]], axis=1) for k in names}
+            given = np.array(
+                [bool(names) and all(np.isfinite(full[k][r, pos[r] + 1 :]).any() for k in names) for r in rows],
+                dtype=bool,
+            )
+            calls: list[tuple[Any, int, list[Any]]] = []  # which of `rows`, how far, what the model is given
+            plain = np.flatnonzero(~given)
+            if len(plain):
+                series = [y[rows[i], : pos[rows[i]] + 1].astype(np.float32) for i in plain]
+                calls.append((plain, horizon + int(gap[plain].max()), series))
+            for g in sorted(set(gap[given].tolist())):
+                same = np.flatnonzero(given & (gap == g))
+                tasks = []
+                for i in same:
+                    r, cut = rows[i], pos[rows[i]] + 1
+                    whole = {k: _whole(full[k][r]).astype(np.float32) for k in names}
+                    tasks.append(
+                        {
+                            "target": y[r, :cut].astype(np.float32),
+                            "past_covariates": {k: v[:cut] for k, v in whole.items()},
+                            "future_covariates": {k: v[cut : cut + g + horizon] for k, v in whole.items()},
+                        }
+                    )
+                calls.append((same, horizon + g, tasks))
             with torch.inference_mode(), torch.autocast("cuda", dtype=torch.float16, enabled=on_gpu and self.fp16):
-                got, _mean = pipe.predict_quantiles(
-                    inputs, prediction_length=longest, quantile_levels=list(quantiles), batch_size=self.batch_size
-                )
-            values = np.stack([g.float().cpu().numpy()[0] for g in got])  # [rows, longest, quantile]
-            for i, r in enumerate(rows):
-                out[r] = values[i, gap[i] : gap[i] + horizon]
+                for which, ahead, inputs in calls:
+                    got, _mean = pipe.predict_quantiles(
+                        inputs, prediction_length=ahead, quantile_levels=list(quantiles), batch_size=self.batch_size
+                    )
+                    for i, g in zip(which, got, strict=True):
+                        values = g.float().cpu().numpy()[0]  # [ahead, quantile]
+                        out[rows[i]] = values[gap[i] : gap[i] + horizon]
+            if names:
+                self.stats.update(covariates=names, with_covariates=int(given.sum()))
             self.stats["seconds"] = round(time.perf_counter() - t, 3)
             self.stats["fp16"] = bool(on_gpu and self.fp16)
             if on_gpu:
