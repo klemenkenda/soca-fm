@@ -45,6 +45,17 @@ export interface Dot {
   tip: string[];
 }
 
+/** A direction of a road counter, coloured by how its traffic moves. */
+export interface TrafficDot {
+  place: number;
+  lon: number;
+  lat: number;
+  colour: string;
+  /** the slower, the larger */
+  radius: number;
+  tip: string[];
+}
+
 export interface HeatCell {
   lon: number;
   lat: number;
@@ -142,6 +153,8 @@ interface Props {
   base: MapBase | undefined;
   field?: FieldPicture;
   dots: Dot[];
+  /** the last lies on top */
+  traffic?: TrafficDot[];
   alerts?: AlertMark[];
   cells: HeatCell[];
   cellDeg: number;
@@ -158,6 +171,7 @@ export function LeafletMap({
   base,
   field,
   dots,
+  traffic,
   alerts,
   cells,
   cellDeg,
@@ -172,6 +186,7 @@ export function LeafletMap({
   const tiles = useRef<L.TileLayer | null>(null);
   const veil = useRef<L.LayerGroup | null>(null);
   const dotLayer = useRef<L.LayerGroup | null>(null);
+  const trafficLayer = useRef<L.LayerGroup | null>(null);
   const heatLayer = useRef<L.LayerGroup | null>(null);
   const alertLayer = useRef<L.LayerGroup | null>(null);
   const areaLayer = useRef<L.LayerGroup | null>(null);
@@ -202,6 +217,7 @@ export function LeafletMap({
     areaLayer.current = L.layerGroup().addTo(m);
     heatLayer.current = L.layerGroup().addTo(m);
     dotLayer.current = L.layerGroup().addTo(m);
+    trafficLayer.current = L.layerGroup().addTo(m);
     m.createPane('alerts').style.zIndex = '620'; // above the places, below the tooltips
     alertLayer.current = L.layerGroup().addTo(m);
     map.current = m;
@@ -401,6 +417,26 @@ export function LeafletMap({
     const m = map.current;
     if (sel && m && !m.getBounds().pad(-0.1).contains([sel.lat, sel.lon])) m.panTo([sel.lat, sel.lon]);
   }, [dots, selected, dark]);
+
+  // the counters on the roads; they take the place of their dots, so nothing lies over them
+  useEffect(() => {
+    const group = trafficLayer.current;
+    if (!group || !box.current) return;
+    group.clearLayers();
+    for (const d of traffic ?? []) {
+      L.circleMarker([d.lat, d.lon], {
+        radius: d.radius,
+        color: dark ? '#131e27' : '#ffffff',
+        weight: 1.2,
+        fillColor: resolve(d.colour, box.current),
+        fillOpacity: 1,
+      })
+        .bindTooltip(tipOf(d.tip), { direction: 'top', offset: [0, -6], className: css.leafTip })
+        .on('click', () => pick.current(d.place))
+        .addTo(group)
+        .bringToFront();
+    }
+  }, [traffic, dots, dark]);
 
   // the open alerts, above the places; alarms drawn last, so they lie on top
   useEffect(() => {

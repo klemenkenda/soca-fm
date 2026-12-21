@@ -1,5 +1,5 @@
 // Everything that is forecast: a group at a time (rivers, air ...), how fresh and how good its model
-// is, and for every series what is measured now and what the forecast says of the next hours.
+// is, and for every series what is measured now, what is expected and how good such forecasts were.
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
@@ -12,6 +12,7 @@ import {
   useQuantities,
   useStatus,
   type ForecastGroup,
+  type ForecastSeriesItem,
 } from '../api/queries';
 import { hasRole } from '../auth';
 import { OfficialWarnings } from '../components/alerts/OfficialWarnings';
@@ -82,6 +83,14 @@ export function GroupFacts({ group }: { group: ForecastGroup }) {
         })}{' '}
         {group.last ? t('forecasts.newest', { time: formatTime(group.last, lang) }) : t('forecasts.noRun')}
       </p>
+      <p>
+        {t('forecasts.model')}{' '}
+        <Link to={`/forecasts/models/${encodeURIComponent(group.model)}`}>
+          {t(`forecast.model.${group.model}`, { defaultValue: group.model })}
+        </Link>
+        {'. '}
+        {t(`forecast.modelShort.${group.model}`, { defaultValue: '' })}
+      </p>
       {group.skill.length > 0 && (
         <>
           <p>{t('forecasts.skill')}</p>
@@ -96,6 +105,27 @@ export function GroupFacts({ group }: { group: ForecastGroup }) {
         </>
       )}
     </section>
+  );
+}
+
+/** How good the forecasts of a series were on history: R2, then the error in its unit and in percent. */
+function Accuracy({ accuracy, unit }: { accuracy: ForecastSeriesItem['accuracy']; unit: string | null | undefined }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  if (accuracy?.rmse == null) return <span className={page.sub}>{t('forecasts.notTried')}</span>;
+  const rmse = `${formatNumber(Number(accuracy.rmse.toPrecision(2)), lang, 3)} ${formatUnit(unit)}`;
+  return (
+    <>
+      {accuracy.r2 != null && <span className={css.r2}>{`R² ${formatNumber(accuracy.r2, lang, 2)}`}</span>}
+      <span className={page.sub}>{t('forecasts.rmse', { value: rmse })}</span>
+      {accuracy.share != null && (
+        <span className={page.sub}>
+          {t('forecasts.share', {
+            share: `${formatNumber(100 * accuracy.share, lang, accuracy.share < 0.1 ? 1 : 0)} %`,
+          })}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -156,12 +186,9 @@ function GroupSeries({ group }: { group: string }) {
                   <thead>
                     <tr>
                       <th>{t('forecasts.place')}</th>
-                      <th>{t('forecasts.quantity')}</th>
                       <th>{t('forecasts.curve')}</th>
-                      <th className={page.num}>{t('forecasts.now')}</th>
-                      <th className={page.num}>{t('forecasts.in6')}</th>
-                      <th className={page.num}>{t('forecasts.in24')}</th>
-                      <th className={page.num}>{t('forecasts.highest')}</th>
+                      <th>{t('forecasts.values')}</th>
+                      <th>{t('forecasts.accuracy')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -172,8 +199,8 @@ function GroupSeries({ group }: { group: string }) {
                         <tr key={s.series_id}>
                           <td>
                             <Link to={`/series/${s.series_id}`}>{s.place ?? nameOf(s.quantity)}</Link>
+                            {s.place && <span className={page.sub}>{nameOf(s.quantity)}</span>}
                           </td>
-                          <td>{nameOf(s.quantity)}</td>
                           <td className={css.curveCell}>
                             {curveOf.has(s.series_id) && (
                               <SmallCurve
@@ -182,14 +209,21 @@ function GroupSeries({ group }: { group: string }) {
                               />
                             )}
                           </td>
-                          <td className={page.num} title={s.measured_at ? formatTime(s.measured_at, lang) : undefined}>
-                            {say(s.measured)}
+                          <td>
+                            <dl className={css.pairs}>
+                              <dt>{t('forecasts.now')}</dt>
+                              <dd title={s.measured_at ? formatTime(s.measured_at, lang) : undefined}>
+                                {say(s.measured)}
+                              </dd>
+                              <dt>{t('forecasts.highest')}</dt>
+                              <dd>
+                                {say(s.highest)}
+                                {s.highest_at && <small>{formatTime(s.highest_at, lang)}</small>}
+                              </dd>
+                            </dl>
                           </td>
-                          <td className={page.num}>{say(s.in_6h)}</td>
-                          <td className={page.num}>{say(s.in_24h)}</td>
-                          <td className={page.num}>
-                            {say(s.highest)}
-                            {s.highest_at && <span className={page.sub}>{formatTime(s.highest_at, lang)}</span>}
+                          <td>
+                            <Accuracy accuracy={s.accuracy} unit={s.unit} />
                           </td>
                         </tr>
                       );
@@ -203,6 +237,7 @@ function GroupSeries({ group }: { group: string }) {
                 {t('forecasts.showAll', { n: formatNumber(found.length, lang) })}
               </button>
             )}
+            <p className={css.reading}>{t('forecasts.accuracyNote')}</p>
             <Attribution credits={data.attribution} />
           </section>
         );

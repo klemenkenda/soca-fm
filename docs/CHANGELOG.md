@@ -4,6 +4,17 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 15 and 13, how good the forecasts are; a page for each model; impossible values off the map (code)
+
+- The table of forecasts is narrower: place with quantity, curve, now and highest, and the accuracy (R2, RMSE, error in percent). Each model has a page, `/forecasts/models/<name>` (`GET /forecasts/models/{model}`, D-100).
+- A newest value outside the range of its quantity is not shown as a number, but marked ("no price" for fuel); the place stays with its other values. On the map a notice says at how many places. A map of one quantity leaves such a place out. Stored values and the range alerts stay as they are.
+- To deploy: pull, `alembic upgrade head` (revision 0023), `python -m soca_fm.forecast measured` once, `jobs restart api`, `jobs restart forecast`, build `web/`.
+
+## 2026-12-21: Plan 15, traffic now on the map (code)
+
+- The road counters by their speed against the usual one, and the jams reported to NAP (`GET /map/traffic`, D-099). The old layer of slow road stretches is dropped for now and is in the backlog of `PLAN.md`. To deploy: pull, build `web/`, `jobs restart api`. No migration.
+- PR #154 (passwords and groups) was deployed at about 17:08: `alembic upgrade head` (revision 0022), `jobs restart api`, `web/` built. The account `admin` was made without a password.
+
 ## 2026-12-21: Plan 16, closed accidents leave the situation board (code)
 
 - Accidents and road closures that the road feed has ended are no longer on `/board`; `/situation` lists them as ended. 112 interventions have no end in their data and stay for 24 hours. To deploy: pull, build `web/`.

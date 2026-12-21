@@ -98,8 +98,11 @@ test('the alerts page also lists what the board shows, and what the forecasts ex
   const table = board(answers(OPERATOR));
   table['official warnings'] = {
     body: {
-      type: 'FeatureCollection', attribution: [],
-      features: [officialWarning(81, 'warning_flood', 1, -1, 6, { area_en: 'Upper Sava', text_en: 'Rivers will rise.' })],
+      type: 'FeatureCollection',
+      attribution: [],
+      features: [
+        officialWarning(81, 'warning_flood', 1, -1, 6, { area_en: 'Upper Sava', text_en: 'Rivers will rise.' }),
+      ],
     },
   };
   const api = await serveApi(page, table);
@@ -122,11 +125,14 @@ test('the alerts page also lists what the board shows, and what the forecasts ex
   expect(api.unexpected).toEqual([]);
 });
 
-test('official warnings are on the map, with the forecasts of rivers and in operations, not beside air', async ({ page }) => {
+test('official warnings are on the map, with the forecasts of rivers and in operations, not beside air', async ({
+  page,
+}) => {
   const table = answers(OPERATOR);
   table['official warnings'] = {
     body: {
-      type: 'FeatureCollection', attribution: [],
+      type: 'FeatureCollection',
+      attribution: [],
       features: [
         officialWarning(81, 'warning_flood', 2, -1, 6, { area_en: 'Upper Sava' }),
         officialWarning(82, 'warning_avalanche', 1, 5, 20, { area_en: 'North-West', office: 'snow' }),
@@ -347,9 +353,21 @@ test("ARSO's warnings: one mark for an area, before our own, and its words behin
   const table = board(answers(OPERATOR));
   table['official warnings'] = {
     body: {
-      type: 'FeatureCollection', attribution: [{ source: 'meteoalarm', title: 'MeteoAlarm', attribution: 'Vir: ARSO, prek EUMETNET MeteoAlarm', licence: 'CC BY 4.0' }],
+      type: 'FeatureCollection',
+      attribution: [
+        {
+          source: 'meteoalarm',
+          title: 'MeteoAlarm',
+          attribution: 'Vir: ARSO, prek EUMETNET MeteoAlarm',
+          licence: 'CC BY 4.0',
+        },
+      ],
       features: [
-        officialWarning(71, 'warning_wind', 3, -2, 6, { headline_en: 'Severe wind', text_en: 'Gusts up to 130 km/h.', advice_en: 'Stay indoors.' }),
+        officialWarning(71, 'warning_wind', 3, -2, 6, {
+          headline_en: 'Severe wind',
+          text_en: 'Gusts up to 130 km/h.',
+          advice_en: 'Stay indoors.',
+        }),
         officialWarning(72, 'warning_snow', 1, 10, 20, { headline_sl: 'Sneg' }),
         officialWarning(73, 'warning_rain', 1, -9, -1), // over
       ],
@@ -369,21 +387,38 @@ test("ARSO's warnings: one mark for an area, before our own, and its words behin
   await expect(page.getByText('announced, not in force yet')).toBeVisible();
   await expect(page.getByText('ARSO wrote this in Slovenian only.')).toHaveCount(1);
   await expect(page.getByText(/prek EUMETNET MeteoAlarm/)).toBeVisible();
-  await expect(page.getByRole('region', { name: 'What is going on' }).getByRole('listitem').first()).toContainText('ARSO: wind');
+  await expect(page.getByRole('region', { name: 'What is going on' }).getByRole('listitem').first()).toContainText(
+    'ARSO: wind',
+  );
   expect(api.unexpected).toEqual([]);
 });
 
-test('the board shows what the forecasts expect: beside the open warning of a place, or as a mark of its own', async ({ page }) => {
+test('the board shows what the forecasts expect: beside the open warning of a place, or as a mark of its own', async ({
+  page,
+}) => {
   const table = board(answers(OPERATOR));
-  const { items: [near] } = table['GET /api/v1/forecasts/warnings']!.body as { items: Record<string, unknown>[] };
-  const far = { ...near, alert_id: 71, entity_id: 999, series_id: 999, place: 'Hasberg', title: 'Hasberg: Discharge expected', lon: 14.26, lat: 45.83 };
+  const {
+    items: [near],
+  } = table['GET /api/v1/forecasts/warnings']!.body as { items: Record<string, unknown>[] };
+  const far = {
+    ...near,
+    alert_id: 71,
+    entity_id: 999,
+    series_id: 999,
+    place: 'Hasberg',
+    title: 'Hasberg: Discharge expected',
+    lon: 14.26,
+    lat: 45.83,
+  };
   table['GET /api/v1/forecasts/warnings'] = { body: { items: [near, far], next: null, attribution: [] } };
   const api = await serveApi(page, table);
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto('/board');
   const mark = page.locator('li[data-rank=alert]');
   await expect(mark).toHaveCount(2);
-  await expect(mark.filter({ hasText: 'Bača pri Modreju' })).toContainText(/expected from Tue 04:00 over 173 m³\/s \(62%\)/);
+  await expect(mark.filter({ hasText: 'Bača pri Modreju' })).toContainText(
+    /expected from Tue 04:00 over 173 m³\/s \(62%\)/,
+  );
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/expected.png' });
   await mark.filter({ hasText: 'Hasberg' }).locator('a > span:first-child').click();
   await expect(page.getByRole('heading', { name: 'Hasberg: Discharge expected' })).toBeVisible();
@@ -399,13 +434,18 @@ test('the details say where their data come from: a danger area, an event, a for
   await expect(origins).toHaveAttribute('open', '');
   await expect(origins.getByText('Fire risk of forests')).toBeVisible();
   await expect(origins.getByText(/within 100 m; that distance is our choice/)).toBeVisible();
-  await expect(origins.getByRole('link', { name: 'Zavod za gozdove Slovenije (ZGS)' }).first()).toHaveAttribute('href', /prostor.zgs.gov.si/);
+  await expect(origins.getByRole('link', { name: 'Zavod za gozdove Slovenije (ZGS)' }).first()).toHaveAttribute(
+    'href',
+    /prostor.zgs.gov.si/,
+  );
   await expect(origins.getByText(/fetched on 21 Dec(ember)? 2026/).first()).toBeVisible();
   await expect(origins.getByRole('link', { name: 'CC BY 4.0', exact: true })).toHaveCount(1); // the buildings once, not once a hazard
   if (process.env.SHOT) await origins.screenshot({ path: 'test-results/provenance.png' });
   await page.goto('/situation?event=1');
   await expect(page.getByText(/first received/)).toBeVisible();
-  const { items: [soon] } = answers(OPERATOR)['GET /api/v1/forecasts/warnings']!.body as { items: { alert_id: number }[] };
+  const {
+    items: [soon],
+  } = answers(OPERATOR)['GET /api/v1/forecasts/warnings']!.body as { items: { alert_id: number }[] };
   await page.goto(`/situation?alert=${soon!.alert_id}`);
   await expect(page.getByText(/Computed by SOCA-DT.*not an official forecast/)).toBeVisible();
 });
@@ -421,8 +461,10 @@ test('an open board loads itself again when a newer version is deployed', async 
   await page.waitForTimeout(500);
   expect(loads).toBe(0);
   await page.route('**/assets/index-newer.js', (route) => route.fulfill({ status: 200, body: '' }));
-  await page.route((url) => url.pathname === '/', (route) =>
-    route.fulfill({ contentType: 'text/html', body: '<script type="module" src="/assets/index-newer.js"></script>' }),
+  await page.route(
+    (url) => url.pathname === '/',
+    (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<script type="module" src="/assets/index-newer.js"></script>' }),
   );
   await page.clock.runFor('05:10');
   await expect.poll(() => loads).toBe(1);
@@ -527,12 +569,15 @@ test('a long name among the last events breaks and leaves the column as wide as 
   const table = answers(OPERATOR);
   const type = 'road_accident_reported_by_a_road_user';
   table['GET /api/v1/event-types'] = {
-    body: { items: [{ type, group: type, name: 'Nesreča po obvestilu uporabnika ceste na avtocesti proti Ljubljani' }] },
+    body: {
+      items: [{ type, group: type, name: 'Nesreča po obvestilu uporabnika ceste na avtocesti proti Ljubljani' }],
+    },
   };
   table['GET /api/v1/events'] = {
     body: {
       items: [{ event_id: 5, type, source: 'nap', ext_id: '5', t_start: new Date().toISOString(), severity: 3 }],
-      next: null, attribution: [],
+      next: null,
+      attribution: [],
     },
   };
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -540,8 +585,123 @@ test('a long name among the last events breaks and leaves the column as wide as 
   await page.goto('/');
   const card = page.locator('section', { has: page.locator('#day-title') });
   await expect(card.getByRole('listitem').first()).toBeVisible();
-  const [inner, whole] = await card.evaluate((el) => [el.scrollWidth - el.clientWidth, document.documentElement.scrollWidth - window.innerWidth]);
+  const [inner, whole] = await card.evaluate((el) => [
+    el.scrollWidth - el.clientWidth,
+    document.documentElement.scrollWidth - window.innerWidth,
+  ]);
   expect(inner).toBeLessThanOrEqual(0);
   expect(whole).toBeLessThanOrEqual(0);
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/last-events.png' });
+});
+
+test('traffic now: the counters by their speed, and the jams reported', async ({ page }) => {
+  const now = new Date().toISOString();
+  const counter = (i: number, direction: string, speed: number | null, pace: string) => ({
+    entity_id: 700 + i,
+    name: `Counter ${i}`,
+    direction,
+    road: 'A1',
+    lon: 14.3 + i * 0.12,
+    lat: 46.0 + (i % 3) * 0.1,
+    ts: now,
+    lanes: 2,
+    flow: speed == null ? 0 : 1200,
+    occupancy: 10,
+    speed,
+    usual: speed == null ? null : 100,
+    pace,
+  });
+  const api = await serveApi(page, {
+    ...answers(),
+    'GET /api/v1/map/traffic': {
+      body: {
+        counters: [
+          counter(1, 'to Ljubljana', 60, 'slow'),
+          counter(2, 'to Koper', 21, 'standing'),
+          counter(3, '', 82, 'slower'),
+          counter(4, '', 99, 'free'),
+          counter(5, '', null, 'unknown'),
+        ],
+        jams: [
+          {
+            event_id: 5,
+            lon: 14.7,
+            lat: 46.2,
+            start: now,
+            road: 'H3',
+            text_en: 'H3, congestion, 3 km',
+            text_sl: 'H3, zastoj',
+          },
+        ],
+        time: now,
+        attribution: [],
+      },
+    },
+  });
+  await page.route(/tile\.openstreetmap\.org/, (route) => route.abort());
+  await page.goto('/map');
+  const box = page.getByRole('checkbox', { name: /Road counters and jams/ });
+  await expect(box).not.toBeChecked();
+  await expect(page.getByText(/^Yellow|^Open/).first()).toBeVisible();
+  const before = await page.locator('.leaflet-alerts-pane [class*="alertMark"]').count();
+  await box.check();
+  await expect(page.locator('.leaflet-alerts-pane [class*="alertMark"]')).toHaveCount(before + 1);
+  const where = page.getByRole('list', { name: 'Where traffic is slow' }).getByRole('listitem');
+  await expect(where).toHaveText([
+    /H3, congestion, 3 km/,
+    /Counter 2, to Koper.*21 km\/h, usually 100 km\/h/,
+    /Counter 1, to Ljubljana/,
+  ]);
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/traffic.png' });
+  await page.reload(); // the choice is kept
+  await expect(box).toBeChecked();
+  expect(api.unexpected).toEqual([]);
+});
+
+test('a forecast says how good its model was, and the model has a page of its own', async ({ page }) => {
+  const api = await serveApi(page, answers());
+  await page.goto('/forecasts?group=rivers');
+  const row = page.getByRole('row', { name: /Bača pri Modreju/ });
+  await expect(row).toContainText('R² 0.91');
+  await expect(row).toContainText('RMSE 9.4 m³/s');
+  await expect(row).toContainText('mean error 8.2 %');
+  await page.getByRole('link', { name: 'Chronos-2', exact: true }).click();
+  await expect(page).toHaveURL(/\/forecasts\/models\/chronos2$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Chronos-2' })).toBeVisible();
+  const rivers = page.getByRole('region', { name: 'Rivers' });
+  await expect(rivers.getByRole('row', { name: /^Discharge/ })).toContainText('R² 0.96');
+  await expect(rivers.getByRole('row', { name: /^last value carried forward/ })).toContainText('+60 %');
+  await rivers.getByText('Newest runs').click();
+  await expect(rivers.getByText('graphics card')).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/model.png', fullPage: true });
+  expect(api.unexpected).toEqual([]);
+});
+
+test('an impossible value is no alert on the map, and a notice says at how many places one is not shown', async ({ page }) => {
+  const table = answers(OPERATOR);
+  const wrong = (id: number, entity: number) => ({
+    ...ALERT,
+    alert_id: id,
+    class: 'data',
+    rule: 'range',
+    subject: `series:${id}`,
+    entity_id: entity,
+    quantity: 'fuel_price',
+    unit: 'EUR/L',
+    title: `Station ${entity}: impossible price`,
+    last_value: 0.001,
+    lon: 14.8,
+    lat: 46.1,
+  });
+  // two fuels at one station, one at another
+  table['GET /api/v1/alerts'] = {
+    body: { items: [ALERT, wrong(501, 71), wrong(502, 71), wrong(503, 72)], next: null, attribution: [] },
+  };
+  await serveApi(page, table);
+  await page.route(/tile\.openstreetmap\.org/, (route) => route.abort());
+  await page.goto('/map');
+  await expect(page.getByRole('note')).toContainText('At 2 places a value is not shown');
+  await expect(page.getByText('impossible price')).toHaveCount(0);
+  await expect(page.getByRole('note').getByRole('link')).toHaveAttribute('href', '/alerts?class=data');
+  await expect(page.locator('.leaflet-alerts-pane [class*="alertMark"]')).toHaveCount(2); // the river, and what is expected
 });

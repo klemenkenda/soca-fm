@@ -121,6 +121,11 @@
   text-align: left; color: var(--fg); background: none; border: 0; border-radius: var(--radius-s); cursor: pointer;
 }
 .alerts button:hover, .alerts button[aria-pressed='true'] { background: var(--accent-wash); }
+.jam { display: grid; grid-template-columns: 24px 1fr; gap: 2px 8px; padding: 6px 8px; font-size: 13px; }
+.pace { width: 12px; height: 12px; margin: 3px auto 0; border-radius: 50%; }
+.paces { display: grid; gap: 4px; margin: 8px 0; padding: 0; list-style: none; font-size: 12.5px; }
+.paces li { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 8px; }
+.paces i { justify-self: center; border-radius: 50%; }
 .alerts small { grid-column: 2; color: var(--muted); font-size: 12px; }
 @media print { .side, .strip, .tools, .basemaps { display: none !important; } .page { display: block; height: auto; } .mapArea { height: 18cm; } }
 .asList { margin: 4px 0 6px; font-size: 13px; }
