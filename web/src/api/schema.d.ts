@@ -471,7 +471,7 @@ export interface paths {
         /**
          * What there is, by domain, quantity and source
          * @description The series the caller sees counted along the catalogue's paths, and with `source` that
-         *     source's variables with the time they cover.
+         *     source's variables with the time they cover. For everybody who is logged in.
          */
         get: operations["catalogue_api_v1_catalogue_get"];
         put?: never;
@@ -820,6 +820,27 @@ export interface paths {
          *     the caller may see their series. `skill` is from the back-tests, against the simple reference model.
          */
         get: operations["forecast_groups_api_v1_forecasts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecasts/{group}/curves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A week back and a week ahead of every series of a group, for small charts
+         * @description Means of three hours in lists of equal length that all begin at `start`: what was measured
+         *     (`past`) and the forecast (`p10`, `p50`, `p90`), null where there is nothing.
+         */
+        get: operations["forecast_curves_api_v1_forecasts__group__curves_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1285,7 +1306,7 @@ export interface paths {
          * How every part of the system is
          * @description Every part of the system, every live feed and every source the caller may see, each `ok`,
          *     `warning`, `critical`, `off` (not expected to run) or `unknown`. `detail`, the scheduler's own
-         *     words, is filled for operators only. A database that does not answer is told here, not with 503.
+         *     words, is filled for operators only. For everybody who is logged in. A database that does not answer is told here, not with 503.
          */
         get: operations["system_status_api_v1_status_get"];
         put?: never;
@@ -2619,6 +2640,33 @@ export interface components {
              * @enum {string}
              */
             type: "exposure_summary";
+        };
+        /** ForecastCurve */
+        ForecastCurve: {
+            /** P10 */
+            p10: (number | null)[];
+            /** P50 */
+            p50: (number | null)[];
+            /** P90 */
+            p90: (number | null)[];
+            /** Past */
+            past: (number | null)[];
+            /** Series Id */
+            series_id: number;
+        };
+        /** ForecastCurves */
+        ForecastCurves: {
+            /** Group */
+            group: string;
+            /** Items */
+            items: components["schemas"]["ForecastCurve"][];
+            /**
+             * Start
+             * @description The beginning of the first value of every list.
+             */
+            start?: string | null;
+            /** Step S */
+            step_s: number;
         };
         /** ForecastEvaluation */
         ForecastEvaluation: {
@@ -7522,6 +7570,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ForecastGroups"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    forecast_curves_api_v1_forecasts__group__curves_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastCurves"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description An argument cannot be used. */

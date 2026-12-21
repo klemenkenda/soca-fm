@@ -120,6 +120,9 @@ def require_role(least: str) -> Callable[[Access], Access]:
     return check
 
 
+Viewer = Annotated[Access, Depends(require_role("viewer"))]  # anybody who is logged in
+
+
 def require_scope(scope: str) -> Callable[[Access], Access]:
     """A dependency: the caller, who must hold this scope. A person who is logged in holds the scopes
     of the role; a token only those it was made with. Anonymous: 401; without the scope: 403."""

@@ -4,6 +4,15 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21 14:48-14:55: Plan 12 part D, dependencies deployed on sentinel
+
+- Pulled 313df8d (PR #129, #134), `alembic upgrade head` (0021), `infra utilities --layers power --again` (38 new substations, 114 in all), `infra dependencies`, `infra landslides`, `infra wildfire`, `infra exposure`, `jobs restart api`.
+- 96 supply areas, 858 assets linked to a substation, 751 road stretches with 1,160 links. Without a login none of them can be seen.
+
+## 2026-12-21: Plan 13, issue times of the forecasts and ECMWF fetched as it comes (code)
+
+- `targets.yaml`: the live groups are issued at 02:20, 08:20, 14:20 and 20:20 UTC. `ecmwf_opendata`: every half hour, to today's runs, with the 12 UTC run of the last days (D-092). To deploy: pull (the supervisor reloads itself and takes the new period of `ecmwf_opendata`), `jobs restart forecast`, `jobs restart api`.
+
 ## 2026-12-21: A series is shown by its own name (code only; not deployed)
 
 - Seen by the owner: the page of `eles:si:production_nuclear_nek` was titled "Electric generation, Slovenia", and the series of power generation on the forecasts page all carried one name. The registry knew what each is (`meta.name`, from `semantics.csv`); the API did not give it and the pages showed the quantity alone.
@@ -24,6 +33,20 @@ Times are local (CET) unless marked UTC.
 
 - `docs/DEPENDENCY-MODEL.md` reviewed by the owner, all proposals agreed; the grid comes from GURS, not OpenStreetMap (D-089).
 - `infra utilities` left out the substations that four distribution companies register without a name (Murska Sobota, Ptuj, Celje, Velenje, Kranj, ...): 114 substations instead of 76. To deploy: DEPLOYMENT.md §3.14, `infra utilities --layers power --again`, then the hazard grades and `infra exposure`.
+
+## 2026-12-21: Plan 15, what a visitor sees (code)
+
+- Without a login: Slovenia now (first page), the map, forecasts, alerts, public dashboards. The board of parts and the catalogue need a login, in the menu and in the API (`GET /status`, `GET /catalogue`: 401). See the end of D-087.
+
+## 2026-12-21: Plan 15, the forecast in the chart of the data, small curves on the forecasts page (code)
+
+- Every chart of a series up to 31 days goes on with the newest forecast: dashed, with its 10-90 % band, and a line where it was issued. Also in the map's panel, the catalogue and on dashboards.
+- `/forecasts`: a small graph in each row, a week measured and up to a week forecast (`GET /forecasts/{group}/curves`, means of 3 hours). Rivers, air and sea are forecast 3 days ahead, electricity 7.
+- `/forecasts` counted every series of a group; now only those in the newest run.
+
+## 2026-12-21 14:10: Plan 15, the board of parts and the forecasts page deployed on sentinel
+
+- Pulled a272a32 (PR #127), `jobs restart api`, `web/` built. Checked as a visitor: all parts ok but the download of history (two archives make no progress).
 
 ## 2026-12-21: Plan 13, weather forecasts as inputs of a forecast (code)
 

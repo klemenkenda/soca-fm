@@ -1,12 +1,22 @@
 // Everything that is forecast: a group at a time (rivers, air ...), how fresh and how good its model
 // is, and for every series what is measured now and what the forecast says of the next hours.
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 
-import { useForecastGroups, useForecastSeries, useQuantities, useStatus, type ForecastGroup } from '../api/queries';
+import {
+  useForecastCurves,
+  useForecastGroups,
+  useForecastSeries,
+  useMe,
+  useQuantities,
+  useStatus,
+  type ForecastGroup,
+} from '../api/queries';
+import { hasRole } from '../auth';
 import { Attribution } from '../components/Attribution';
 import { Answer, NoData } from '../components/states';
+import { SmallCurve } from '../components/status/SmallCurve';
 import { StateIcon } from '../components/status/StateIcon';
 import css from '../components/status/status.module.css';
 import { formatDuration, formatNumber, formatTime, formatUnit, plainCode, seriesLabel } from '../format';
@@ -16,7 +26,7 @@ export function ForecastsPage() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   const groups = useForecastGroups();
-  const status = useStatus(); // asked more often than the groups: the state is from here
+  const status = useStatus(hasRole(useMe().data, 'viewer')); // asked more often than the groups: the state is from here
   return (
     <>
       <h1>{t('forecasts.title')}</h1>
@@ -87,6 +97,8 @@ function GroupSeries({ group }: { group: string }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const series = useForecastSeries(group);
+  const curves = useForecastCurves(group);
+  const curveOf = useMemo(() => new Map(curves.data?.items.map((c) => [c.series_id, c])), [curves.data]);
   const quantities = useQuantities(lang);
   const [search, setSearch] = useState('');
   const [quantity, setQuantity] = useState('');
@@ -139,6 +151,7 @@ function GroupSeries({ group }: { group: string }) {
                     <tr>
                       <th>{t('forecasts.place')}</th>
                       <th>{t('forecasts.quantity')}</th>
+                      <th>{t('forecasts.curve')}</th>
                       <th className={page.num}>{t('forecasts.now')}</th>
                       <th className={page.num}>{t('forecasts.in6')}</th>
                       <th className={page.num}>{t('forecasts.in24')}</th>
@@ -155,6 +168,14 @@ function GroupSeries({ group }: { group: string }) {
                             <Link to={`/series/${s.series_id}`}>{s.place ?? nameOf(s.quantity)}</Link>
                           </td>
                           <td>{seriesLabel(s, nameOf(s.quantity))}</td>
+                          <td className={css.curveCell}>
+                            {curveOf.has(s.series_id) && (
+                              <SmallCurve
+                                curve={curveOf.get(s.series_id)!}
+                                label={t('forecasts.curveOf', { place: s.place ?? '', quantity: seriesLabel(s, nameOf(s.quantity)) })}
+                              />
+                            )}
+                          </td>
                           <td className={page.num} title={s.measured_at ? formatTime(s.measured_at, lang) : undefined}>
                             {say(s.measured)}
                           </td>

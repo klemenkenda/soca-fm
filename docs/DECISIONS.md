@@ -1367,12 +1367,14 @@ In a summer with storms Chronos-2 beats both naive forecasts at every lead time,
 
 - `/` shows only tiles: a name and a sign (green circle, orange triangle, red octagon, grey for unknown; the shape differs too, for those who do not see the colours). A click opens the details beside the board, with a link to the page that has more. The address keeps what is open (`?open=system.backup`).
 - The sections are Slovenia now, forecasts, loading and storage, rules and processing, site and machines, live data, data sources. The old overview is unchanged at `/now`; all other pages stay.
-- `GET /status` gathers the states from the scheduler's record and from the database. It works also when the database does not answer: then that is what it says.
-- **Everybody sees the state of the parts**, with a reason in general words and the times. The scheduler's own words (errors, paths, commands) are only for scope `ops`. Sources and feeds the caller may not see are left out and only counted. Alerts on sensors and sources are shown to operators, as before.
+- `GET /status` gathers the states from the scheduler's record and from the database.
+- **Everybody who is logged in sees the state of the parts**, with a reason in general words and the times. The scheduler's own words (errors, paths, commands) are only for scope `ops`. Sources and feeds the caller may not see are left out and only counted. Alerts on sensors and sources are shown to operators, as before.
 - A forecast group is orange when its newest run is an hour behind the schedule and red when two more were missed. Its accuracy is one number per range of lead times: 1 minus the geometric mean, over the series, of the error relative to the simple reference, from the back-tests.
 - Averaging and compression (timers of the database) are orange after 4 periods without a success and red after 12.
 
 **Consequences.** A new service of the scheduler appears under "Other" until it gets a place in `api/status.py`; a test fails to remind us. In wall mode `status` is the board and `overview` the old overview.
+
+**Who sees which page (the owner, later the same day).** Somebody who is not logged in sees Slovenia now (also at `/`), the map, forecasts, alerts and public dashboards; every value in them comes from a source of class `public`, whose licence allows it. The board, the catalogue and the pages of the sources need a login, and so do `GET /status` and `GET /catalogue`. `GET /sources` stays open, for the attribution the licences ask for is read from it, and so do the series, which the map and the charts need. Because a login is looked up in the database, the board cannot be opened while the database is down; `/ready` then still answers.
 
 ## D-088: Weather forecasts as inputs of a forecast, as issued; the oracle; Chronos-2 with weather runs for air (2026-12-21)
 
@@ -1454,3 +1456,28 @@ What the numbers say:
 - The cascade runs in memory over all links. It has no API route: scenario type 3 brings it, with the agreed wording. The links are read by class `internal` only.
 
 **Consequences.** 96 supply areas over the whole country, 77 % of residents in cores; 751 road stretches that alone cut off 546 settlements, 11 hospital sites and 62 care homes. `cut_off` comes from a grid without parallel circuits and is found too often. The check of ten single accesses on a map is still to be done.
+
+## D-092: Forecasts are issued at 02:20, 08:20, 14:20 and 20:20 UTC; ECMWF's runs are fetched as they come (2026-12-21)
+
+The owner asked for the best time to make the forecasts. What decides it is when their inputs arrive. Measured on 2026-12-21:
+
+| Input | When it is in our store |
+|---|---|
+| ARSO rivers and sea (`arso_live`) | every half hour, 17 to 46 minutes after the time of the value; at an issue time every series had its newest hour |
+| ARSO air quality (`arso_live`) | about three hours behind at every issue time, whatever the minute: that is how the provider publishes |
+| ELES (`eles`, `eles_slovenija`) | fetched every six hours; three to six hours behind at the issue times |
+| ECMWF 00 UTC run | in ECMWF's bucket at 07:34 UTC (20 and 21 December); the 12 UTC run at 19:34 |
+
+Before this, ECMWF was the input worst served. The job asked every twelve hours, at hours set by its last restart, only for the 00 UTC run and only up to **yesterday's**. A forecast therefore read weather that was 28 to 52 hours old.
+
+**Decisions.**
+
+- The job `ecmwf_opendata` asks every half hour, up to today's runs, and also takes the 12 UTC run of today and the two days before (`--recent-hours 12`; no archive of 12 UTC runs is built). A run that is not there yet costs a few requests and is asked again.
+- The four live groups are issued at **02:20, 08:20, 14:20 and 20:20 UTC** (`offset: 140min`), in place of 00:20, 06:20, 12:20 and 18:20. At 08:20 and 20:20 the newest ECMWF run is eight hours old, at the other two fourteen. In Slovenian time that is 09:20 and 21:20 in winter, 10:20 and 22:20 in summer: a fresh forecast at the start of the working day.
+- All four groups keep one schedule. Rivers and sea would do as well at any minute; one schedule is one thing to watch and one batch on the GPU.
+- `publication_lag.ecmwf_opendata` is 8 h (was 9): a back-test at 08:20 then reads the run the live forecast reads.
+
+**Not changed.** Every six hours stays (D-057). Power would gain from an issue time right after the ELES fetch, but that job's hours move with every restart: the scheduler knows periods, not times of day. A job that runs at set times is the remedy, for ELES and ECMWF alike; until then ECMWF is simply asked often. Air's three hours are the provider's.
+
+**Consequences.** The count of issue times in a row for the plan's live check goes on over the change (one interval is two hours longer). Back-tests of periods before today have only 00 UTC runs, so they are slightly harder on a model that reads weather than the live schedule is. 12 UTC runs add about 32,000 rows a day to `forecast_value`.
+

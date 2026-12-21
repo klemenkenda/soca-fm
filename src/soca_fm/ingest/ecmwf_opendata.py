@@ -59,11 +59,17 @@ SPEC = Connector(
     name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
     # one product: the archive since 2023 and the scheduled run are the same command; a run that is on
     # disk is not fetched again, so the scheduled run only takes what has been issued since
-    products=[Product("runs", mode="periodic", every=dt.timedelta(minutes=720), job="ecmwf_opendata",
+    # Asked every half hour, because the forecasts of plan 13 read the newest run and are issued
+    # soon after it comes: the 00 UTC run is in the bucket at about 07:35 UTC, the 12 UTC run at
+    # 19:35 (measured 2026-12-20 and 21). A run that is not there yet costs a few requests.
+    products=[Product("runs", mode="periodic", every=dt.timedelta(minutes=30), job="ecmwf_opendata",
                       title="ECMWF open forecasts (kept for a few days)", timeout=dt.timedelta(minutes=360),
-                      args="--hours 0 --params 2t,tp,10u,10v,msl,ssrd,tcc --steps "
+                      late=dt.timedelta(hours=6),
+                      args="--hours 0 --recent-hours 12 --params 2t,tp,10u,10v,msl,ssrd,tcc --steps "
                            "0,6,12,18,24,30,36,42,48,54,60,66,72,84,96,120,144,168,192,216,240")],
     options=[Opt("--hours", default="0,12", help="run hours (00/06/12/18; 06/18 are shorter)"),
+             Opt("--recent-hours", default="",
+                 help="more run hours, taken only for today and the two days before (no archive of them is built)"),
              Opt("--model", default="auto", help="auto (best IFS layout per run) | ifs/0p25 | aifs-single/0p25 ..."),
              Opt("--stream", default="oper"),
              Opt("--params", default=DEFAULT_PARAMS),
@@ -181,6 +187,7 @@ def _session():
     return _TLS.sess
 
 
+RECENT = dt.timedelta(days=2)           # --recent-hours: today and this many days before
 MISSING_AFTER = dt.timedelta(days=7)    # a run not in the bucket by then does not come any more
 
 
@@ -208,8 +215,11 @@ def process_run(day: dt.date, hour: int, opts, params, steps, lim):
     except Exception as e:
         raise RuntimeError(f"run {day} {hour:02d}z: listing failed ({e})") from e
     if model is None:
+        if not _late(day, opts):  # asked every half hour until it comes: not worth a warning
+            log.info("run %s %02dz: not in the bucket yet", day, hour)
+            return SKIPPED
         log.warning("run %s %02dz: no IFS data in bucket", day, hour)
-        return None if _late(day, opts) else SKIPPED
+        return None
     pref = run_prefix(day, hour, model, opts.stream)
     parts, n_err = [], 0
     for step in steps:
@@ -261,11 +271,14 @@ def series_meta(df: pd.DataFrame) -> list[SeriesMeta]:
 def plan(product: str, opts: Options) -> list[Chunk]:
     """One chunk per run (day and hour): ``run_<YYYYMMDD><HH>``. A run is stored as issued and never
     changes, so every chunk is closed."""
-    start, end = opts.start or START, opts.end_or_yesterday()
+    # to today: a run of today that is not in the bucket yet is asked again at the next run (SKIPPED)
+    start, end = opts.start or START, opts.end or opts.today
     hours = [int(h) for h in opts.hours.split(",")]
+    recent = [int(h) for h in (getattr(opts, "recent_hours", "") or "").split(",") if h.strip()]
     out, day = [], start
     while day <= end:
-        out += [Chunk(f"run_{day:%Y%m%d}{h:02d}", day, day, False, (day, h)) for h in hours]
+        fresh = recent if day >= opts.today - RECENT else []
+        out += [Chunk(f"run_{day:%Y%m%d}{h:02d}", day, day, False, (day, h)) for h in sorted({*hours, *fresh})]
         day += dt.timedelta(days=1)
     return out
 

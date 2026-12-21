@@ -5,11 +5,22 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 
 import type { Schemas } from '../api/client';
-import { useEntity, useEventsNear, useQuantities } from '../api/queries';
+import { useEntity, useEventsNear, useMe, useQuantities } from '../api/queries';
+import { hasRole } from '../auth';
 import { Attribution } from '../components/Attribution';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
-import { ageSeconds, formatAge, formatInstant, formatNumber, formatPeriod, formatTime, formatUnit, plainCode, seriesLabel } from '../format';
+import {
+  ageSeconds,
+  formatAge,
+  formatInstant,
+  formatNumber,
+  formatPeriod,
+  formatTime,
+  formatUnit,
+  plainCode,
+  seriesLabel,
+} from '../format';
 import { useNow } from '../hooks';
 import css from './page.module.css';
 
@@ -66,14 +77,17 @@ export function EntityPage() {
   const id = Number(useParams().id);
   const entity = useEntity(id, lang);
   const quantities = useQuantities(lang);
+  const me = useMe();
   const now = useNow();
   const [chosen, setChosen] = useState<number | null>(null);
 
   return (
     <>
-      <p className={css.crumbs}>
-        <Link to="/catalogue">{t('catalogue.title')}</Link>
-      </p>
+      {hasRole(me.data, 'viewer') && (
+        <p className={css.crumbs}>
+          <Link to="/catalogue">{t('catalogue.title')}</Link>
+        </p>
+      )}
       <Answer query={entity}>
         {(data) => {
           const groups = new Map<string, SeriesWithLatest[]>();
@@ -116,7 +130,9 @@ export function EntityPage() {
                       {data.relations.map((relation, i) => (
                         <span key={`${relation.type}-${relation.direction}-${relation.entity_id}`}>
                           {i > 0 && '; '}
-                          {t(`relation.${relation.type}.${relation.direction}`, { defaultValue: plainCode(relation.type) })}{' '}
+                          {t(`relation.${relation.type}.${relation.direction}`, {
+                            defaultValue: plainCode(relation.type),
+                          })}{' '}
                           <Link to={`/entities/${relation.entity_id}`}>{relation.name}</Link>
                         </span>
                       ))}
