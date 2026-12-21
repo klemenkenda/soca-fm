@@ -62,6 +62,7 @@
 .n { color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
 
 .block { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.block + .tree { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
 .block h2 { margin: 0 0 8px; font-size: 14px; font-weight: 650; }
 .blockHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .blockHead h2 { margin: 0; }
