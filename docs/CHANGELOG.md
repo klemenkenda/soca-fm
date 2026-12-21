@@ -9,6 +9,13 @@ Times are local (CET) unless marked UTC.
 - `air`: a calendar of the daily PM10 in Ljubljana, from the European Environment Agency's hourly values (the series of ARSO's live feed begin on 2026-12-11). `energy`: a calendar of the daily load in place of the chart of lignite, so that the dashboard stays at 15 calls.
 - To deploy: pull and `python -m soca_fm.api.dashboards sync`. They need the daily averages of the past year (below).
 
+## 2026-12-22 00:33: Plan 15, road sections on the map of objects, deployed on sentinel
+
+- The owner: the map of objects said that 155,357 road sections are without a position. NAP's table of locations has them all (D-107). PR #190: pulled 5004c7f, `jobs restart api`, `npm run build`, `python -m soca_fm.ingest nap sections` (by hand, once: `raw/nap/files/sections_15943.csv.gz`, 27 MB), `python -m soca_fm.registry sync` (52 s): 155,398 sections placed and named, none left without a line. No migration.
+- Checked as a visitor: lines from afar and near, tiles of 20 to 260 KB in 0.1 to 0.3 s, `/map/sites` 57 KB as it has no road lines. Gaps in a road are sections from which the feed has sent no travel time yet.
+- PR #186 (names of the grid points of `eobs`) was deployed at 00:13: no place is called by a bare code.
+- Open, for the owner: the lines and names are visible without logging in, as are all places, while the source `nap` is `restricted` (no public licence).
+
 ## 2026-12-22: Plan 16, the board shows interventions of the 112 for six hours (code)
 
 - Decided by the owner: an intervention leaves the situation board six hours after it began (before: 24 hours). `/situation`, the alerts page and the number in the menu keep the last 24 hours. Earthquakes, police accidents and closed roads stay as they were.
