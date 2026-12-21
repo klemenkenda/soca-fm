@@ -1,6 +1,6 @@
 """Scores of back-tests beside the scores of live runs (plan 13, D-057).
 
-Revision 0015, after 0014.
+Revision 0016, after 0015.
 
 A model that starts today has no live scores yet, but years of history to be tested on. A back-test
 may now keep its scores (never its forecasts) in ``forecast_score`` with ``origin = 'backtest'``, so
@@ -15,8 +15,8 @@ from alembic import op
 
 from soca_fm.store import grants
 
-revision = "0015"
-down_revision = "0014"
+revision = "0016"
+down_revision = "0015"
 branch_labels = None
 depends_on = None
 

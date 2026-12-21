@@ -7,12 +7,16 @@ points         DRSV_HIDRO5_TC.zip           1 MB    springs, sinks, waterfalls, 
 line_objects   DRSV_HIDRO5_LIN_OBJ.zip      2 MB    weirs, dams, embankments, steps as lines
 areas          DRSV_HIDRO5_OBM_PV.zip      45 MB    surface waters as areas (wide rivers, lakes, reservoirs)
 area_objects   DRSV_HIDRO5_OBM_OBJ.zip      3 MB    built objects as areas
+flood_q10      DRSV_IKPN_Q10.zip           61 MB    integral flood hazard map: areas flooded at the
+flood_q100     DRSV_IKPN_Q100.zip          88 MB    10-, 100- and 500-year flow (polygons)
+flood_q500     DRSV_IKPN_Q500.zip          93 MB
+flood_valid    DRSV_IKP_OVR.zip             2 MB    the areas where the flood map's results are valid
 
 Each file is a zip of ESRI shapefiles in D96/TM (EPSG:3794), text in UTF-8, replaced whole by the
 publisher when the register changes (about weekly). It is kept as it came, under the date the
 server gives for it: ``raw/drsv_hidro/files/<layer>_<yyyymmdd>.zip``. A file of that date on disk
 is not fetched again, so nothing on disk is ever overwritten; the importer
-(``soca_fm.infra.rivers``) reads the newest.
+(``soca_fm.infra.rivers``, for the flood layers ``soca_fm.infra.hazards``) reads the newest.
 
 Of ``lines`` the importer uses the part ``HIDRO5_LIN_PV_TIPTV1_2`` (watercourses and relief
 channels). Each segment is drawn in the direction of flow and ends exactly where the next begins;
@@ -21,6 +25,7 @@ hydrographic area, ``IME`` the name where the source map had one.
 
 The server answers on http only (2026-12-20); the files are public data, nothing is sent.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -40,12 +45,13 @@ PROVENANCE = dict(
     endpoints=["http://www.statika.evode.gov.si/fileadmin/vodkat/"],
     docs="https://eprostor.gov.si/imps/srv/slv/catalog.search#/metadata/ff894543-ed72-4e7e-aa48-914bbb741fa7",
     licence="CC BY 4.0, as stated in the dataset's record on the national open data portal (OPSI): "
-            "publicly accessible, free to use and reuse when the source is named",
+    "publicly accessible, free to use and reuse when the source is named",
     licence_short="CC BY 4.0",
     licence_url="https://creativecommons.org/licenses/by/4.0/",
     attribution="Direkcija Republike Slovenije za vode, Hidrografija, <date of the file>",
-    notes="Grid D96/TM (EPSG:3794), kept as published. The map service of the same data (geohub.gov.si) "
-          "refuses automated clients and is not used.",
+    notes="Grid D96/TM (EPSG:3794), kept as published. The flood layers are the dataset 'Integralna karta "
+    "poplavne nevarnosti (IKPN)' on OPSI, same publisher and licence. The map service of the same data (geohub.gov.si) "
+    "refuses automated clients and is not used.",
     watch=[],
     checked="2026-12-20",
 )
@@ -57,11 +63,19 @@ LAYERS = {
     "line_objects": "DRSV_HIDRO5_LIN_OBJ.zip",
     "areas": "DRSV_HIDRO5_OBM_PV.zip",
     "area_objects": "DRSV_HIDRO5_OBM_OBJ.zip",
+    "flood_q10": "DRSV_IKPN_Q10.zip",
+    "flood_q100": "DRSV_IKPN_Q100.zip",
+    "flood_q500": "DRSV_IKPN_Q500.zip",
+    "flood_valid": "DRSV_IKP_OVR.zip",
 }
 log = logging.getLogger(__name__)
 
 SPEC = Connector(
-    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    name=NAME,
+    domain=DOMAIN,
+    title=DESCRIPTION,
+    auth=AUTH,
+    provenance=PROVENANCE,
     # whole files of a register, not tidy tables: no chunks
     products=[Product("hydrography", mode="backfill", chunked=False)],
     # not in the scheduler's download queue: the register is fetched by hand, when it is wanted anew

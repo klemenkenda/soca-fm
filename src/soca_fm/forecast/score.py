@@ -206,7 +206,7 @@ def stored(group: Group, targets: Targets, since: Any, until: Any, conn: psycopg
 
 def write(conn: psycopg.Connection[Any], group: str, table: pd.DataFrame, origin: str = "live") -> int:
     """Rows of ``forecast_score``. ``origin``: 'live' for stored runs, 'backtest' for a back-test's scores
-    (migration 0015); the two are kept apart and never added together."""
+    (migration 0016); the two are kept apart and never added together."""
     if not len(table):
         return 0
     columns = [*KEYS, *METRICS]

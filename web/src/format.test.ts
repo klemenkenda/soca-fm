@@ -122,3 +122,14 @@ test('two thresholds at the same number are one line of the higher level, naming
     { value: 90, level: 'alarm', label: 'alert threshold / information threshold' },
   ]);
 });
+
+test('snow and rain keep their few large values: most stations have none, and those that have are the news', async () => {
+  const { plausible } = await import('./components/overview/geo');
+  // the snow of 21 Dec 2026: 59 stations without, eight with, up to 164 cm on Kanin
+  const snow = [...Array<number>(59).fill(0), 1, 1, 1, 7, 23, 31, 44, 164];
+  const amount = plausible(snow, 0, 1000, false);
+  expect(snow.filter(amount)).toHaveLength(67);
+  expect(amount(-5)).toBe(false); // outside the valid range all the same
+  // what went wrong: judged like a temperature, everything above 0.8 cm was a broken sensor
+  expect(snow.filter(plausible(snow, 0, 1000))).toHaveLength(59);
+});
