@@ -4,7 +4,9 @@
 
 **Suggested model:** Opus for part A–C (the shared framework: time helpers, poller base, chunk planning) and for the three live pollers, where a mistake loses data. Sonnet for migrating the remaining modules one by one against the checklist in part D; each migration is small and test-guarded. Haiku is enough for the mechanical renames of CLI arguments once the alias table exists.
 
-## State (2026-12-20)
+## State (2026-12-21): done
+
+Closed by the owner on 2026-12-21. Everything is merged and runs on sentinel and atena. One item is carried as a follow-up and does not keep the plan open: `arso_meteo`'s retries through `http.fetch` (part D, case 3), to be changed after its archive download has finished.
 
 🟢 done · 🟠 partly done or being worked on · ⚪ open. Decisions taken on the way: `docs/DECISIONS.md` D-029.
 
@@ -13,10 +15,10 @@
 | A Shared helpers | 🟢 | `ingest/timeutil.py`, `textutil.py`, `http.py`, `chunks.py`, `meta.py` |
 | B Contract | 🟢 | `ingest/contract.py`; the command line is built from `SPEC` (`ingest/cli.py`); `tests/test_contract.py` with a listing of `raw/<source>` from sentinel per source (`tests/fixtures/raw_listing/`, 41 sources, 18,894 names) |
 | C Poller base | 🟢 | `ingest/poller.py`, `tests/test_poller.py` |
-| C Poller migrations | 🟠 | In code: `plants_live`, `traffic` (NAP counters), `goriva` snapshot, `arso_live`, `nap`, one pull request each. **None is deployed**; the 48-hour comparison of each is open. `arso_hydro recent` stores only new rows (step 13). Not on the base, with reasons in D-029: `sos112 --live`, `radioaktivnost --latest` |
+| C Poller migrations | 🟢 | In code: `plants_live`, `traffic` (NAP counters), `goriva` snapshot, `arso_live`, `nap`, one pull request each. All run on sentinel and atena since 2026-12-20; compared with atena on the evening of the change (below). `arso_hydro recent` stores only new rows (step 13). Not on the base, with reasons in D-029: `sos112 --live`, `radioaktivnost --latest` |
 | D Other connectors | 🟢 | 38 connectors, one commit each; with the pollers every connector declares `SPEC`. `inventory` and `provenance` are reports, not connectors, and keep the plain form |
 | E Known defects | 🟢 | each its own commit with a test; see below for the one left to the owner |
-| F Scheduler from manifests | 🟠 | In code: `jobs/services.py` is built from `SPEC`; `bulk.py`, `covering()`, `COVERED_LANES`, `EXTRA_DOWNLOADS` are deleted. Not deployed. The same 25 services and 17 queues as before (`tests/fixtures/scheduler_before_plan09.json`) |
+| F Scheduler from manifests | 🟢 | In code: `jobs/services.py` is built from `SPEC`; `bulk.py`, `covering()`, `COVERED_LANES`, `EXTRA_DOWNLOADS` are deleted. Runs on both machines since 2026-12-20. The same 25 services and 17 queues as before (`tests/fixtures/scheduler_before_plan09.json`) |
 
 **Pull requests, in the order they must be merged** (each is based on the one before): #6 framework and connectors (merged) · #12 `plants_live` (merged) · #9 `traffic` · #10 `goriva` snapshot · #13 `arso_live` · #15 `nap` · #16 the scheduler.
 
@@ -36,7 +38,7 @@ Each was restarted with `jobs restart <name>` between two of its polls; after ea
 - Compared on the same evening instead of after 48 hours (owner, 2026-12-20: long tests do not hold up development); see "Compared with atena" below.
 - atena updated the same evening (20:04 to 20:20 CET), on the owner's word: `defusedxml` installed, `git pull` to `22c2dfd`, the supervisor reloaded by itself, then `traffic_nap` (20:06:57) and `nap` (20:18:57) restarted, each right after its poll and while sentinel was collecting. `plants_live` took the new code at its run of 20:11. Each made a complete poll at once. Before the pull the new code was loaded on atena from a separate worktree: every connector imports, the same four services, and the listing that sentinel's `pull_backup` asks for works under atena's Python 3.8.
 - The second pass and its cases deployed on 2026-12-20, on the owner's word: sentinel pulled at 21:47 CET, `traffic_nap` restarted at 21:56:32 and `nap` at 21:59:21; atena pulled at 22:15, `nap` restarted at 22:19:55 and `traffic_nap` at 22:37:25. Each restart came right after that poller's own poll, one machine after the other, and no poll was missed. The next polls wrote the new series records: 6,208 counter series described on each machine, and `station_id` and `variable` in the records of `nap`.
-- Still to do: a look at the first day table of `traffic` (after 01:00 on 2026-12-21).
+- The first day table of `traffic` was written on 2026-12-21 at 01:00 CET and looked at: as the acceptance check says. What is still open is `arso_meteo`'s retries (part D, case 3), after its archive download.
 - `pull_backup` on sentinel reads both forms from atena (staged polls and whole tables), so the two machines may differ in code for these days.
 
 **What a run does differently now** (all connectors on the contract):
@@ -136,7 +138,7 @@ Every connector declares what it is and how it runs in one form, uses the same h
 - [x] `SPEC` with products; `run(product, opts)`; old flags aliased. (All 42; `tests/test_contract.py` checks each and every command the scheduler starts.)
 - [x] Chunking through `chunks.plan_*` and `todo`; delete the module's own open-chunk logic and its `progress()` (the dashboard and scheduler use `plan()`). (Two accepted exceptions keep their own loop: `arso_meteo`, `atena`; cases 1 and 2 below.)
 - [x] Time conversion through `timeutil`, with the DST choice stated. (No other conversion is left in `ingest/`; the choices that differ from the default are the table in D-029.)
-- [ ] Retries through `http.fetch`; delete the local loop. (Open only for `arso_meteo`, case 3 below; `gee` and `cdse_stats` are accepted exceptions.)
+- [x] Retries through `http.fetch`; delete the local loop. (`gee` and `cdse_stats` are accepted exceptions; `arso_meteo`, case 3 below, is a follow-up by the owner's decision of 2026-12-21.)
 - [x] Metadata through `SeriesMeta`; units and period filled; coordinates numeric. (`static_layers` has no series: case 6 below.)
 - [x] No swallowed exceptions; failed chunks are logged as errors and the run exits non-zero if any chunk failed and nothing was written. (Second pass: through `run_chunks` wherever it runs; `arso_meteo`, `arso_potresi`, `atena` read one by one.)
 - [x] Empty answers for closed chunks are marked empty (today `cdse_stats`, `open_meteo`, `sistat`, `eurostat` ask again every run). (Second pass; `ecmwf_opendata` after 7 days, case 8 below.)
@@ -163,7 +165,7 @@ The eight cases that were left, as the owner decided them on 2026-12-20 (the sug
 |---|---|---|---|---|
 | 1 | Chunking | `arso_meteo` | one request covers several years of a station (a block of chunks), under the ARSO gate; it plans with `Chunk` and `todo` but has its own loop | **accepted**: `run_chunks` fetches one chunk at a time, and more requests to ARSO is what the rules forbid |
 | 2 | Chunking | `atena` | an import, not a download: one extract fills many chunks and chunks overlap at their edges | **accepted**: it runs once per archive |
-| 3 | Retries | `arso_meteo` | three attempts per block in its own loop | **open**: to change after its archive download has finished, tested against the listing first |
+| 3 | Retries | `arso_meteo` | three attempts per block in its own loop | **follow-up** (owner, 2026-12-21: does not keep the plan open): to change after its archive download has finished, tested against the listing first |
 | 4 | Retries | `gee` | the Earth Engine client raises its own errors; `http.fetch` does not apply | **accepted** |
 | 5 | Retries | `cdse_stats` | one retry with a new token after 401 | **accepted** |
 | 6 | Metadata | `static_layers` | files of other formats (borders, elevation), no series | **accepted**: there is nothing to describe |
@@ -196,7 +198,7 @@ The eight cases that were left, as the owner decided them on 2026-12-20 (the sug
 - [x] `grep -rn "tz_localize\|Europe/Ljubljana" src/soca_fm/ingest` matches only `timeutil.py`.
 - [x] For each migrated poller: sentinel on the new code with atena on the old; what both collected compared (same series, same instants; values equal within the duplicate rule). *A brief check on 2026-12-20 over the first three hours, single polls instead of day files; the 48 hours and the day files are moved to hardening, below.*
 - [x] A restart of a poller does not rewrite `series.jsonl` and does not re-poll feeds that are not due. *In tests (`tests/test_poller.py`, `tests/test_nap_poller.py`); seeing it on sentinel is moved to hardening: the restart of 2026-12-20 was the first on the new code, with no state file yet and with new fields in the records.*
-- [ ] `raw/traffic` gains one day file per day instead of one file per poll; old per-poll files untouched.
+- [x] `raw/traffic` gains one day file per day instead of one file per poll; old per-poll files untouched. (Sentinel, 2026-12-21 01:00 CET: `nap_20261220` written at the first poll of the new UTC day, 204,440 rows of 33 polls, 6,208 series, no duplicate of series and time; the 213 per-poll tables of the old code unchanged since before the migration; the loader read the day table, added nothing that the polls had not brought, and marked the 33 staged polls superseded.)
 - [x] `jobs status` shows the same set of services before and after step 14. (Sentinel, 2026-12-20 16:43: the 25 of before, plus the four that plans 05 to 07 added.)
 - [x] `bulk.py` and `dashboard/progress.py`'s per-module knowledge are gone.
 
