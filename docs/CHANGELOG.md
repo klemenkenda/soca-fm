@@ -4,6 +4,15 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 12, health providers on sentinel (01:12 to 01:15)
+
+With the owner's go, in the live checkout:
+
+- `git pull` to 78d9710 (only PR #87 was new); `python -m soca_fm.registry sync` (sources `zzzs_rizddz`, restricted, and `gurs_rn`, public).
+- `python -m soca_fm.ingest zzzs_rizddz`: `rizddz_20261220.zip`, 0.5 MB. `python -m soca_fm.ingest gurs_rn`: `addresses_20261219.zip`, 109 MB.
+- `python -m soca_fm.infra health`: 728 entities created (31 hospitals, 60 health centres, 385 pharmacies, 252 care homes), all with their municipality, 724 placed at their house number, all `restricted`. A second run skipped the files. No migration, nothing restarted.
+- `infra check`: 27 public hospitals, as NIJZ counts (check 4).
+
 ## 2026-12-21: Plan 12, hospitals and other health providers (code only; nothing is deployed)
 
 The two registers were downloaded to a laptop and imported into a local database for the trial.
