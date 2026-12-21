@@ -4,6 +4,10 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 15, the menu in a narrow window (code)
+
+- The menu opened below the page; now over it, right under the bar, always with its words. The icon of Alerts is centred again in the minimized menu. A warning from a forecast says "middle forecast at most", not "up to". To deploy: pull, build `web/`. The three counts (PR #142) were deployed at 15:35.
+
 ## 2026-12-21: Plan 15, three counts beside Alerts in the menu (code)
 
 - Open, expected and the incidents of the last 24 hours, each with its own look; their sum when the menu is minimized. To deploy: pull, build `web/`.
