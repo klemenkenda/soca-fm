@@ -8,6 +8,8 @@
   "m": <metres>}``. The cadastre's line id is kept, not ``road_edge.edge_id``, which changes with every
   import.
 
+- A grid outage belongs to the plant or line of its EIC code, where ``infra.eic`` knows it.
+
 New events are linked as they are written (``stage``, on the importer's staged rows); those written
 before are linked by ``python -m soca_fm.events link`` (``backfill``), in pieces of ``CHUNK`` events, so
 that the loader never waits long for a row.
@@ -20,6 +22,7 @@ from typing import Any
 import psycopg
 
 ROAD_SOURCES = ("police_accidents", "nap")
+OUTAGE_SOURCE = "entsoe"
 ROAD_M = 50
 CHUNK = 50_000
 Conn = psycopg.Connection[Any]
@@ -69,11 +72,24 @@ UPDATE event e SET attrs = e.attrs || jsonb_build_object('road_edge', x.road)
 """
 
 
+_STAGE_OUTAGE = """
+UPDATE _event i SET entity_id = x.entity_id FROM entity_xref x
+ WHERE x.scheme = 'eic' AND x.code = i.attrs->>'eic' AND i.entity_id IS NULL
+"""
+_BACK_OUTAGE = """
+UPDATE event e SET entity_id = x.entity_id FROM entity_xref x, source s
+ WHERE s.name = %s AND e.source_id = s.source_id AND e.type LIKE 'grid_outage%%'
+   AND x.scheme = 'eic' AND x.code = e.attrs->>'eic' AND e.entity_id IS DISTINCT FROM x.entity_id
+"""
+
+
 def stage(conn: Conn, source: str) -> None:
     """Link the importer's staged rows (the temporary table ``_event``) before they are written."""
     conn.execute(_STAGE_MUNICIPALITY)
     if source in ROAD_SOURCES:
         conn.execute(_STAGE_ROAD)
+    if source == OUTAGE_SOURCE:
+        conn.execute(_STAGE_OUTAGE)
 
 
 def _source_ids(conn: Conn, names: tuple[str, ...] | list[str]) -> list[int]:
@@ -89,7 +105,7 @@ def backfill(conn: Conn, sources: list[str] | None = None, chunk: int = CHUNK) -
         params["only"] = _source_ids(conn, sources)
     road_sources = _source_ids(conn, [s for s in ROAD_SOURCES if not sources or s in sources])
     row = conn.execute("SELECT min(event_id), max(event_id) FROM event").fetchone()
-    out = {"municipality": 0, "road": 0}
+    out = {"municipality": 0, "road": 0, "outage": 0}
     if not row or row[0] is None:
         return out
     lo, top = int(row[0]), int(row[1])
@@ -103,6 +119,9 @@ def backfill(conn: Conn, sources: list[str] | None = None, chunk: int = CHUNK) -
                 out["road"] += conn.execute(_BACK_ROAD, {"lo": lo, "hi": hi, "road_sources": road_sources}).rowcount
         conn.commit()  # the reads above opened a transaction: without this the pieces are savepoints in it
         lo = hi
+    if not sources or OUTAGE_SOURCE in sources:
+        out["outage"] = conn.execute(_BACK_OUTAGE, [OUTAGE_SOURCE]).rowcount
+        conn.commit()
     return out
 
 

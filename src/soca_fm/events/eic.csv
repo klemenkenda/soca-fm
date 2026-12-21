@@ -1,0 +1,54 @@
+eic,kind,name,target,kv
+28W-G-000000080M,plant,TE Šoštanj,Šoštanj,
+28W-G-000000082I,plant,TE-TOL,Ljubljana,
+28W-G-000000122W,plant,PE Brestanica,Krško,
+28W-G-0000000009,plant,ČHE Avče,Kanal ob Soči,
+28W-G-000000119L,known,NE Krško,plants_live:nek,
+28W-G-000000090J,known,HE Zlatoličje,plants_live:he_zlatolicje,
+28W-G-000000091H,known,HE Formin,plants_live:he_formin,
+28W-G-000000054N,unit,TE Šoštanj 4,28W-G-000000080M,
+28W-G-000000055L,unit,TE Šoštanj 5,28W-G-000000080M,
+28W-G-000000121Y,unit,TE Šoštanj 6,28W-G-000000080M,
+28W-G-000000056J,unit,TE-TOL 1,28W-G-000000082I,
+28W-G-000000057H,unit,TE-TOL 2,28W-G-000000082I,
+28W-G-000000058F,unit,TE-TOL 3,28W-G-000000082I,
+28W-G-000000008U,unit,Brestanica gas unit 1,28W-G-000000122W,
+28W-G-000000009S,unit,Brestanica gas unit 2,28W-G-000000122W,
+28W-G-0000000106,unit,Brestanica gas unit 3,28W-G-000000122W,
+28W-G-0000000130,unit,Brestanica gas unit 4,28W-G-000000122W,
+28W-G-000000014Z,unit,Brestanica gas unit 5,28W-G-000000122W,
+28W000000000008D,unit,Brestanica gas unit 6,28W-G-000000122W,
+28W-G-000000123U,unit,ČHE Avče generator,28W-G-0000000009,
+28W-G-000000041W,unit,NE Krško (Slovenian half),28W-G-000000119L,
+28W-G-000000071N,unit,HE Zlatoličje 1,28W-G-000000090J,
+28W-G-000000072L,unit,HE Zlatoličje 2,28W-G-000000090J,
+28W-G-000000023Y,unit,HE Formin 1,28W-G-000000091H,
+28W-G-000000024W,unit,HE Formin 2,28W-G-000000091H,
+10T-AT-SI-00001T,line,Kainachtal-Maribor 473,Maribor-Kainachtal,400
+10T-AT-SI-00002R,line,Kainachtal-Maribor 474,Maribor-Kainachtal,400
+10T-AT-SI-00003P,line,Obersielach-Podlog 247,Obersielach-Podlog,220
+10T-HR-SI-000014,line,Melina-Divača,Divača-Melina,400
+10T-HR-SI-000022,line,Pehlin-Divača,Divača-Pehlin,220
+10T-HR-SI-00004Z,line,Tumbri-Krško 1,Zagreb-Krško,400
+10T-HR-SI-00005X,line,Tumbri-Krško 2,Zagreb-Krško,400
+10T-IT-SI-000017,line,Divača-Padriče,Divača-Padriciano,220
+10T-IT-SI-000025,line,Divača-Redipuglia,Divača-Redipuglia,400
+10T1001C--001037,line,Cirkovce-Žerjavinec,Cirkovce-Žerjavinec,220
+10T1001C--00101B,line,Heviz-Cirkovce,,400
+10T1001C--001029,line,Podlog-Žerjavinec,,220
+28T000000000300M,line,Cirkovce-Krško,DV 2x400kV Cirkovce-Krško-Podl,400
+28T000000000301K,line,Cirkovce-Podlog,DV 2x400kV Cirkovce-Krško-Podl,400
+28T000000000302I,line,Maribor-Cirkovce 1,DV 2x400kV Maribor-Cirkovce,400
+28T000000000303G,line,Maribor-Cirkovce 2,DV 2x400kV Maribor-Cirkovce,400
+28T-0000000195-U,line,Beričevo-Kleče,,220
+28T-0000000197-O,line,Cirkovce-Podlog,Cirkovce-Podlog,220
+28T-0000000200-2,line,Kleče-Divača,Kleče-Divača,220
+28T-0000000205-O,line,Beričevo-Divača,Beričevo-Divača,400
+28T-0000000206-L,line,Beričevo-Okroglo 1,Beričevo-Okroglo,400
+28T-0000000207-I,line,Beričevo-Okroglo 2,Beričevo-Okroglo,400
+28T-0000000208-F,line,Beričevo-Podlog,Beričevo-Podlog,400
+28T-0000000209-C,line,Beričevo-Krško 1,DV 2x400 kV Bericevo-Krsko,400
+28T-0000000210-Z,line,Beričevo-Krško 2,DV 2x400 kV Bericevo-Krsko,400
+28T-0000000215-K,line,Šoštanj-Podlog,Šoštanj-Podlog,400
+28T-0000001568-7,line,Phase shifter T441 at Divača,,
+28T-0000001569-4,line,Phase shifter T442 at Divača,,

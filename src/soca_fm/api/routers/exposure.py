@@ -24,12 +24,13 @@ def exposure(
     request: Request,
     db: Database,
     access: Caller,
-    hazard: Annotated[Literal["flood", "landslide"], Query(description="The hazard.")] = "flood",
+    hazard: Annotated[Literal["flood", "landslide", "wildfire"], Query(description="The hazard.")] = "flood",
     scenario: Annotated[
-        Literal["Q10", "Q100", "Q500", "medium", "high", "very_high", "valid"] | None,
+        Literal["Q10", "Q100", "Q500", "medium", "high", "very_high", "low", "valid"] | None,
         Query(
             description="flood: the return period, `Q100` if left out. landslide: the least susceptibility, `high` if left "
-            "out. `valid`: where the hazard's map says anything at all."
+            "out. wildfire: the least degree of fire risk of a forest within 100 m, `high` if left out. "
+            "`valid` (flood, landslide): where the hazard's map says anything at all."
         ),
     ] = None,
     municipality: Annotated[int | None, Query(description="Entity id of a municipality; leave out for all.")] = None,

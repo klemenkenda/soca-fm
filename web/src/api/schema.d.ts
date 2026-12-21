@@ -6832,9 +6832,9 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description The hazard. */
-                hazard?: "flood" | "landslide";
-                /** @description flood: the return period, `Q100` if left out. landslide: the least susceptibility, `high` if left out. `valid`: where the hazard's map says anything at all. */
-                scenario?: ("Q10" | "Q100" | "Q500" | "medium" | "high" | "very_high" | "valid") | null;
+                hazard?: "flood" | "landslide" | "wildfire";
+                /** @description flood: the return period, `Q100` if left out. landslide: the least susceptibility, `high` if left out. wildfire: the least degree of fire risk of a forest within 100 m, `high` if left out. `valid` (flood, landslide): where the hazard's map says anything at all. */
+                scenario?: ("Q10" | "Q100" | "Q500" | "medium" | "high" | "very_high" | "low" | "valid") | null;
                 /** @description Entity id of a municipality; leave out for all. */
                 municipality?: number | null;
                 /** @description `category`: by use of building and type of entity; `municipality`: buildings by municipality. */

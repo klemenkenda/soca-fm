@@ -291,7 +291,7 @@ def test_an_outage_is_an_unbroken_run_of_hours_also_across_the_year(data):
     assert list(r["ext_id"]) == [f"{GEN}|2025-06-01T01:00Z", f"{GEN}|2025-12-31T22:00Z", f"{LINE}|2026-04-17T03:00Z"]
     assert r["t_end"][1] == pd.Timestamp("2026-01-01 01:00", tz="UTC") and list(r["magnitude"][:2]) == [5.0, 248.0] and pd.isna(r["magnitude"][2])
     assert list(r["severity"][:2]) == [0, 3] and pd.isna(r["severity"][2])
-    assert r["attrs"][2] == {"asset": "line", "eic": "10T-AT-SI-00001T", "series": LINE, "time_precision": "hour"}
+    assert r["attrs"][2] == {"asset": "line", "eic": "10T-AT-SI-00001T", "series": LINE, "time_precision": "hour", "name": "Kainachtal-Maribor 473"}
     assert outages.parse([]).rows.empty
 
 
@@ -406,8 +406,8 @@ def test_an_event_belongs_to_its_municipality_and_an_accident_to_its_road(store)
         assert quake == (mid, False)                                    # every source gets its municipality, only roads get a road
         # events written before: unlinked by hand, linked again by the backfill, in pieces of one event
         conn.execute("UPDATE event SET entity_id = NULL, attrs = attrs - 'road_edge'")
-        assert links.backfill(conn, chunk=1) == {"municipality": 3, "road": 1}
-        assert links.backfill(conn, chunk=1) == {"municipality": 0, "road": 0}
+        assert links.backfill(conn, chunk=1) == {"municipality": 3, "road": 1, "outage": 0}
+        assert links.backfill(conn, chunk=1) == {"municipality": 0, "road": 0, "outage": 0}
         assert links.check(conn)["police_accidents"] == {"events": 4, "with_place": 3, "placed_and_linked": 2, "with_road": 1}
 
 

@@ -484,14 +484,19 @@ Outlines and official codes of municipalities, administrative units and settleme
 - To deploy: pull, `alembic upgrade head` (0020), `python -m soca_fm.ingest drsv_hidro --layers landslide,catchments_1,catchments_2,catchments_3,catchments_4` (63 MB), `python -m soca_fm.infra catchments` (seconds), `python -m soca_fm.infra landslides` (a minute), `python -m soca_fm.infra exposure` (3 minutes), `python -m soca_fm.jobs restart api`.
 - After an import of buildings or critical entities: `infra landslides`, then `infra exposure`.
 
-**Events counted per day** (D-084; **not deployed yet**): the job `event_counts` (`python -m soca_fm.events counts`, once a day) writes `events:<type>:SI:per_day` and `events:<type>:obcina:<number>:per_day`.
+**Events counted per day** (D-084; deployed on sentinel on 2026-12-21, 05:43): the job `event_counts` (`python -m soca_fm.events counts`, once a day) writes `events:<type>:SI:per_day` and `events:<type>:obcina:<number>:per_day`.
 
-- To deploy: pull, run `python -m soca_fm.events counts` once by hand (about 5 minutes: 14 million values), `python -m soca_fm.jobs reload` so that the supervisor knows the job, `python -m soca_fm.jobs status`.
+- To deploy: pull. The supervisor reloads itself and starts the job at once; the first run took 6 minutes (13.5 million values). The table `obs` grew by 1.2 GB until the compression job packed the new rows.
 - Later runs write only what changed (about 20 seconds). A new gap in a source goes into `GAPS` in `src/soca_fm/events/counts.py`.
 
-**Reservoirs and dams** (D-085; **not deployed yet**): entities of type `reservoir` and `dam` from the state water cadastre; and the registry gives ELES's flow series to the power line they are measured on.
+**Reservoirs and dams** (D-085; deployed on sentinel on 2026-12-21, 05:51): entities of type `reservoir` and `dam` from the state water cadastre; and the registry gives ELES's flow series to the power line they are measured on.
 
 - To deploy: pull, `python -m soca_fm.ingest drsv_hidro --layers areas,area_objects` (48 MB), `python -m soca_fm.infra reservoirs` (seconds), `python -m soca_fm.infra landslides` and `python -m soca_fm.infra exposure` (dams are critical entities), `python -m soca_fm.jobs restart api`. The job `registry` links the series by itself within half an hour.
+
+**Wildfire and outages** (D-086; **not deployed yet**): the fire risk of the forest within 100 m of every building and critical entity (`hazard_at`), and ENTSO-E's outages linked to their plant or line.
+
+- To deploy: pull, `python -m soca_fm.ingest zgs --layers fire_risk` (90 MB), `python -m soca_fm.infra wildfire` (2 minutes), `python -m soca_fm.infra eic`, `python -m soca_fm.events backfill --kind outages --again` (names), `python -m soca_fm.events link --source entsoe`, `python -m soca_fm.infra exposure`, `python -m soca_fm.jobs restart api`.
+- After an import of buildings or critical entities: `infra landslides`, `infra wildfire`, then `infra exposure`. A new unit or line in Slovenia: a row in `src/soca_fm/events/eic.csv`.
 
 **Vector tiles** (D-071; deployed on sentinel on 2026-12-21, 02:36): `GET /api/v1/tiles/{layer}/{z}/{x}/{y}.mvt` with the layers `roads`, `rivers`, `entities`, `floods` and `events`.
 

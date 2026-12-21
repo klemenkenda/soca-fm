@@ -12037,14 +12037,15 @@
               "description": "The hazard.",
               "enum": [
                 "flood",
-                "landslide"
+                "landslide",
+                "wildfire"
               ],
               "title": "Hazard",
               "type": "string"
             }
           },
           {
-            "description": "flood: the return period, `Q100` if left out. landslide: the least susceptibility, `high` if left out. `valid`: where the hazard's map says anything at all.",
+            "description": "flood: the return period, `Q100` if left out. landslide: the least susceptibility, `high` if left out. wildfire: the least degree of fire risk of a forest within 100 m, `high` if left out. `valid` (flood, landslide): where the hazard's map says anything at all.",
             "in": "query",
             "name": "scenario",
             "required": false,
@@ -12058,6 +12059,7 @@
                     "medium",
                     "high",
                     "very_high",
+                    "low",
                     "valid"
                   ],
                   "type": "string"
@@ -12066,7 +12068,7 @@
                   "type": "null"
                 }
               ],
-              "description": "flood: the return period, `Q100` if left out. landslide: the least susceptibility, `high` if left out. `valid`: where the hazard's map says anything at all.",
+              "description": "flood: the return period, `Q100` if left out. landslide: the least susceptibility, `high` if left out. wildfire: the least degree of fire risk of a forest within 100 m, `high` if left out. `valid` (flood, landslide): where the hazard's map says anything at all.",
               "title": "Scenario"
             }
           },

@@ -21,12 +21,12 @@ from typing import Any
 
 import psycopg
 
-from . import landslides
+from . import landslides, wildfire
 
 Conn = psycopg.Connection[Any]
 
 # the grades of ``hazard_at`` that belong to a scenario: each scenario holds the worse ones too
-_GRADES = {"landslide": landslides.SCENARIOS}
+_GRADES = {"landslide": landslides.SCENARIOS, "wildfire": wildfire.SCENARIOS}
 _LEAST = ", ".join(f"('{h}', '{s}', {g})" for h, table in _GRADES.items() for s, g in table.items())
 _REFRESH = f"""
 CREATE TEMP TABLE _least (hazard text, scenario text, grade smallint) ON COMMIT DROP;
