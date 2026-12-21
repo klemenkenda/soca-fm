@@ -25,7 +25,7 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-21: Plan 13, ICON's rain tried on past data; the running total of rain deployed
 
 - ICON is not collected for the river forecast: alone it is worse, averaged with ECMWF it is better rain but no surely better rivers (D-105). No code. The scripts and data are in the plan-13 outputs folder on sentinel (`icon_test.py`, `icon_rain.npz`).
-- PR #177 at 23:08: pull on sentinel and atena, `jobs restart arso_live`. No `tp_12h_acc` had arrived by 23:27: since 22:29 the ssh agent on sentinel refuses to sign, so `arso_live` cannot take its way round over atena for meteo.arso.gov.si, which does not answer sentinel. `pull_backup` and `peer_status` fail for the same reason. It was so before the pull; also seen this morning at 09:05. Open.
+- PR #177 at 23:08: pull on sentinel and atena, `jobs restart arso_live`. No `tp_12h_acc` had arrived by 23:27: since 22:29 the ssh agent on sentinel refuses to sign, so `arso_live` cannot take its way round over atena for meteo.arso.gov.si, which does not answer sentinel. `pull_backup` and `peer_status` fail for the same reason. It was so before the pull; also seen this morning at 09:05. A restart of the service `ssh-agent` at 23:44 did not help; the owner loading the key again did, by 23:47. Why the agent stopped is not known. The first running totals came at 00:07 on 22 December, from 99 stations; the weather between 22:06 and then is missing. meteo.arso.gov.si still takes connections from sentinel and does not answer them.
 
 ## 2026-12-21: Plan 16, dashboards with more colour and with the forecasts (code)
 
