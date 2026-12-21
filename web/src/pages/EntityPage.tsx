@@ -9,6 +9,7 @@ import { useEntity, useEventsNear, useMe, useQuantities } from '../api/queries';
 import { hasRole } from '../auth';
 import { OfficialWarnings } from '../components/alerts/OfficialWarnings';
 import { Attribution } from '../components/Attribution';
+import { impossible, insteadOf } from '../components/possible';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
 import {
@@ -170,7 +171,9 @@ export function EntityPage() {
                                 <td className={css.num}>
                                   {latest?.value == null
                                     ? t('state.noData')
-                                    : `${formatNumber(latest.value, lang, 3)}${unit ? ` ${unit}` : ''}`}
+                                    : impossible(latest.value, series.unit, quantities.data?.get(series.quantity ?? ''))
+                                      ? t(insteadOf(series.quantity))
+                                      : `${formatNumber(latest.value, lang, 3)}${unit ? ` ${unit}` : ''}`}
                                   {latest && (
                                     <span className={css.sub}>
                                       {t('value.asOf', {

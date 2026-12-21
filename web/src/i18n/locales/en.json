@@ -601,9 +601,12 @@
   "possible": {
     "leftOut_one": "{{n}} place is not shown: its newest value is outside the possible range.",
     "leftOut_other": "{{n}} places are not shown: their newest values are outside the possible range.",
+    "marked_one": "At {{n}} place a value is not shown: it is outside the possible range.",
+    "marked_other": "At {{n}} places a value is not shown: it is outside the possible range.",
     "which": "Which ones",
-    "short": "not a possible value",
-    "here": "The newest value is outside the range that is possible for this quantity. It is kept as it came from the source, but maps leave it out."
+    "short": "outside the possible range",
+    "noPrice": "no price",
+    "here": "The newest value is outside the range that is possible for this quantity. It is not shown here; the chart and the files keep it as it came from the source."
   },
   "traffic": {
     "title": "Traffic now",

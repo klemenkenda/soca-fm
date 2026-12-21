@@ -1,5 +1,6 @@
 // Values that cannot be right (a petrol price of 0.001 EUR/L): judged by the range of the quantity, never
-// by a rule for one source. Maps leave them out and say so; the page of the series keeps the value.
+// by a rule for one source. The place stays; its impossible value is marked and not shown as a number. Only a map of
+// one quantity, where the place has nothing else to show, leaves it out and says so.
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -22,13 +23,27 @@ export function impossible(
   );
 }
 
-/** Says that something is left out because of such values; nothing when nothing is. */
-export function LeftOut({ places, to, title }: { places: number; to?: string; title?: string }) {
+/** What stands in place of such a value. For a price the provider probably means that there is none. */
+export const insteadOf = (quantity: string | null | undefined) =>
+  quantity === 'fuel_price' ? 'possible.noPrice' : 'possible.short';
+
+/** Says that values are not shown (`marked`) or whole places left out; nothing when there are none. */
+export function LeftOut({
+  places,
+  marked = false,
+  to,
+  title,
+}: {
+  places: number;
+  marked?: boolean;
+  to?: string;
+  title?: string;
+}) {
   const { t, i18n } = useTranslation();
   if (places === 0) return null;
   return (
     <p className={css.leftOut} role="note" title={title}>
-      {t('possible.leftOut', { count: places, n: formatNumber(places, i18n.language) })}
+      {t(marked ? 'possible.marked' : 'possible.leftOut', { count: places, n: formatNumber(places, i18n.language) })}
       {to && (
         <>
           {' '}

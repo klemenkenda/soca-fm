@@ -45,7 +45,7 @@ import { FieldLegend } from '../components/map/FieldLegend';
 import { busy, fieldOf } from '../components/map/fields';
 import css from '../components/map/map.module.css';
 import { inDrawingOrder, lookOf, PACES, slowOnes } from '../components/map/traffic';
-import { impossible, LeftOut } from '../components/possible';
+import { impossible, insteadOf, LeftOut } from '../components/possible';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
 import {
@@ -174,7 +174,7 @@ function Drawer({ id, onClose }: { id: number; onClose: () => void }) {
                         <span className={css.seriesName}>{name(s)}</span>
                         <span className={css.seriesValue}>
                           {impossible(s.latest?.value, s.unit, quantities.data?.get(s.quantity ?? ''))
-                            ? t('possible.short')
+                            ? t(insteadOf(s.quantity))
                             : s.latest?.value != null
                               ? `${formatNumber(s.latest.value, lang)} ${unit}`
                               : ''}
@@ -326,7 +326,7 @@ export function MapPage() {
   );
   const [showExpected, setShowExpected] = useState(true);
   const expected = useExpected(lang);
-  // a value outside its possible range says nothing of the place: such places get no mark, only a notice
+  // a value outside its possible range says nothing of the place: no alert mark; the place itself stays
   const [alertItems, wrongPlaces] = useMemo(() => {
     const all = alerts.data?.items ?? [];
     const wrong = all.filter((a) => glyphOf(a) === 'range');
@@ -654,7 +654,7 @@ export function MapPage() {
           <div className={css.official}>
             <OfficialWarnings />
           </div>
-          <LeftOut places={wrongPlaces} to="/alerts?class=data" />
+          <LeftOut marked places={wrongPlaces} to="/alerts?class=data" />
           {alerts.isSuccess && alertItems.length === 0 && wrongPlaces === 0 && (
             <p className={css.hint}>{t('alerts.none')}</p>
           )}

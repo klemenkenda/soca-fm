@@ -36,6 +36,7 @@ export function SeriesPage() {
         {(data) => {
           const code = data.quantity ?? data.variable ?? '';
           const name = quantities.data?.get(code)?.name ?? plainCode(code);
+          const wrong = impossible(data.latest?.value, data.unit, quantities.data?.get(code));
           return (
             <>
               <h1>{name}</h1>
@@ -45,7 +46,7 @@ export function SeriesPage() {
                 <div className={css.cardHead}>
                   <Value
                     label={t('series.latest')}
-                    value={data.latest?.value}
+                    value={wrong ? null : data.latest?.value}
                     unit={formatUnit(data.unit)}
                     time={data.latest?.ts}
                     timeLabel={data.time_label}
@@ -61,7 +62,7 @@ export function SeriesPage() {
                     </Download>
                   )}
                 </div>
-                {impossible(data.latest?.value, data.unit, quantities.data?.get(code)) && (
+                {wrong && (
                   <p className={states.leftOut} role="note">
                     {t('possible.here')}
                   </p>

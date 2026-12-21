@@ -677,7 +677,7 @@ test('a forecast says how good its model was, and the model has a page of its ow
   expect(api.unexpected).toEqual([]);
 });
 
-test('impossible values are not on the map, and a notice says how many places are left out', async ({ page }) => {
+test('an impossible value is no alert on the map, and a notice says at how many places one is not shown', async ({ page }) => {
   const table = answers(OPERATOR);
   const wrong = (id: number, entity: number) => ({
     ...ALERT,
@@ -700,7 +700,7 @@ test('impossible values are not on the map, and a notice says how many places ar
   await serveApi(page, table);
   await page.route(/tile\.openstreetmap\.org/, (route) => route.abort());
   await page.goto('/map');
-  await expect(page.getByRole('note')).toContainText('2 places are not shown');
+  await expect(page.getByRole('note')).toContainText('At 2 places a value is not shown');
   await expect(page.getByText('impossible price')).toHaveCount(0);
   await expect(page.getByRole('note').getByRole('link')).toHaveAttribute('href', '/alerts?class=data');
   await expect(page.locator('.leaflet-alerts-pane [class*="alertMark"]')).toHaveCount(2); // the river, and what is expected

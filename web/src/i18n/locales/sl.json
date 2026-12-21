@@ -631,9 +631,14 @@
     "leftOut_two": "{{n}} kraja nista prikazana: njuni zadnji vrednosti sta zunaj možnega območja.",
     "leftOut_few": "{{n}} kraji niso prikazani: njihove zadnje vrednosti so zunaj možnega območja.",
     "leftOut_other": "{{n}} krajev ni prikazanih: njihove zadnje vrednosti so zunaj možnega območja.",
+    "marked_one": "Na {{n}} kraju vrednost ni prikazana: je zunaj možnega območja.",
+    "marked_two": "Na {{n}} krajih vrednost ni prikazana: je zunaj možnega območja.",
+    "marked_few": "Na {{n}} krajih vrednost ni prikazana: je zunaj možnega območja.",
+    "marked_other": "Na {{n}} krajih vrednost ni prikazana: je zunaj možnega območja.",
     "which": "Kateri",
-    "short": "nemogoča vrednost",
-    "here": "Zadnja vrednost je zunaj območja, ki je za to količino mogoče. Shranjena je, kot je prišla od vira, na zemljevidih pa je ni."
+    "short": "zunaj možnega območja",
+    "noPrice": "ni cene",
+    "here": "Zadnja vrednost je zunaj območja, ki je za to količino mogoče. Tu ni prikazana; graf in datoteke jo ohranijo, kot je prišla od vira."
   },
   "traffic": {
     "title": "Promet zdaj",

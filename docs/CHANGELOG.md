@@ -7,7 +7,7 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-21: Plan 15 and 13, how good the forecasts are; a page for each model; impossible values off the map (code)
 
 - The table of forecasts is narrower: place with quantity, curve, now and highest, and the accuracy (R2, RMSE, error in percent). Each model has a page, `/forecasts/models/<name>` (`GET /forecasts/models/{model}`, D-100).
-- Places whose newest value is outside the range of its quantity get no mark on the map; a notice says how many were left out. Stored values and the range alerts stay as they are.
+- A newest value outside the range of its quantity is not shown as a number, but marked ("no price" for fuel); the place stays with its other values. On the map a notice says at how many places. A map of one quantity leaves such a place out. Stored values and the range alerts stay as they are.
 - To deploy: pull, `alembic upgrade head` (revision 0023), `python -m soca_fm.forecast measured` once, `jobs restart api`, `jobs restart forecast`, build `web/`.
 
 ## 2026-12-21: Plan 15, traffic now on the map (code)
