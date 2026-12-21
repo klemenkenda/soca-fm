@@ -520,14 +520,17 @@ def distance_km(lon1: float, lat1: float, lon2: np.ndarray, lat2: np.ndarray) ->
 NEIGHBOURS_LEAST = 3  # fewer neighbours with a value in the hour: nothing is said
 
 
-def neighbour(means: pd.DataFrame, places: pd.DataFrame, rule: Rule) -> dict[int, Samples]:
+def neighbour(
+    means: pd.DataFrame, places: pd.DataFrame, rule: Rule, judged: set[int] | None = None
+) -> dict[int, Samples]:
     """Each series against the median of the series of its quantity within ``near_km``, hour by hour.
 
     ``means``: series_id, hour (its end), value. ``places``: series_id, entity_id, quantity, lon, lat. A series
     stands apart in an hour when it is further from the median than ``value`` robust standard
     deviations of the neighbours and at least ``least``; it fires after ``persist`` such hours in a row.
     Neighbours are of the same quantity; those at the same station do not count (they are the same
-    instrument, or its twin)."""
+    instrument, or its twin). ``judged``: only these series are judged (None: all); every series is a
+    neighbour."""
     assert rule.max_age is not None and rule.value is not None and rule.least is not None
     assert rule.near_km is not None
     out: dict[int, Samples] = {}
@@ -539,6 +542,8 @@ def neighbour(means: pd.DataFrame, places: pd.DataFrame, rule: Rule) -> dict[int
     lon, lat, ent, qty = (places.loc[ids, c].to_numpy() for c in ("lon", "lat", "entity_id", "quantity"))
     grid = wide[ids].to_numpy(dtype=float)
     for j, sid in enumerate(ids):
+        if judged is not None and int(sid) not in judged:
+            continue
         near = (distance_km(lon[j], lat[j], lon, lat) <= rule.near_km) & (ent != ent[j]) & (qty == qty[j])
         if near.sum() < NEIGHBOURS_LEAST:
             continue

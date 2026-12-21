@@ -462,6 +462,7 @@ def _spike(
 
 _SCOPE = """
 SELECT s.series_id, s.period, s.entity_id, coalesce(e.name, s.key) AS place, q.code AS quantity, q.name_en AS quantity_name,
+       s.official,
        (s.unit IS NULL OR s.unit = q.unit) AS same_unit,
        ST_X(ST_PointOnSurface(e.geom)) AS lon, ST_Y(ST_PointOnSurface(e.geom)) AS lat
   FROM series s JOIN source so USING (source_id) JOIN quantity q USING (quantity_id)
@@ -524,7 +525,7 @@ SELECT series_id, date_trunc('hour', ts - interval '1 microsecond') + interval '
 
 
 def _neighbour(conn: Conn, rule: Rule, now: pd.Timestamp, stats: Stats, notify: bool) -> None:
-    """Hourly means of every series of the rule's quantities, each against its neighbours'."""
+    """Hourly means of the citizens' series of the rule's quantities, each against its neighbours' (official ones too)."""
     open_ = alerts.open_alerts(conn, [rule])
     with conn.cursor(row_factory=dict_row) as cur:
         scope = {
@@ -541,7 +542,11 @@ def _neighbour(conn: Conn, rule: Rule, now: pd.Timestamp, stats: Stats, notify: 
         means["value"] = means["value"].astype(float)
     places = pd.DataFrame([(i, r["entity_id"], r["quantity"], r["lon"], r["lat"]) for i, r in scope.items()],
                           columns=["series_id", "entity_id", "quantity", "lon", "lat"])  # fmt: skip
-    judged = evaluate.neighbour(means, places, rule)
+    # The citizens' sensors are judged; the official stations are the measure. An official station that
+    # stands apart from its neighbours for hours is a street or a chimney near it (2026-12-21 replay:
+    # 57 alerts in ten days at Kranj, Celje, Ptuj, Maribor), not a fault.
+    citizens = {i for i, r in scope.items() if not r["official"]}
+    judged = evaluate.neighbour(means, places, rule, citizens)
     stats.n["neighbour_judged"] += len(judged)
     seen = set()
     for sid, s in judged.items():

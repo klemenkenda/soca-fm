@@ -1084,10 +1084,15 @@ def test_a_citizen_sensor_far_above_the_others_near_it(store):
             "UPDATE entity SET geom = ST_SetSRID(ST_MakePoint(%s, 46.05), 4326) "
             "WHERE entity_id = (SELECT entity_id FROM series WHERE key = %s)", [14.5 + 0.02 * i, f"pm:{i}"])  # fmt: skip
         store.put(f"pm:{i}", [(m, (95.0 if i == 0 and m > -4 * 60 else 15.0 + i)) for m in range(-6 * 60, 1, 10)])
+    store.series("pm:official", "arso_live", "pm2_5", official=True)  # far above too: a street, not a fault
+    store.conn.execute(
+        "UPDATE entity SET geom = ST_SetSRID(ST_MakePoint(14.53, 46.06), 4326) "
+        "WHERE entity_id = (SELECT entity_id FROM series WHERE key = 'pm:official')")  # fmt: skip
+    store.put("pm:official", [(m, 90.0 if m > -4 * 60 else 16.0) for m in range(-6 * 60, 1, 60)])
     store.run(0)
     (a,) = store.alerts("r.code = 'neighbour_pm'")
-    assert a["subject"] == f"series:{store.ids['pm:0']}" and a["evidence"]["neighbours"] == 5
-    assert a["evidence"]["median"] == pytest.approx(18) and a["title"].endswith("far from the stations near it")
+    assert a["subject"] == f"series:{store.ids['pm:0']}" and a["evidence"]["neighbours"] == 6
+    assert a["evidence"]["median"] == pytest.approx(18.5) and a["title"].endswith("far from the stations near it")
 
 
 def test_a_series_in_another_unit_is_not_held_to_the_quantitys_range(store):
