@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import datetime as dt
+
 import pytest
 
 pytest.importorskip("fastapi")
@@ -12,7 +14,10 @@ from fastapi.testclient import TestClient  # noqa: E402
 from test_api import V1, app, insider, ok, twin  # noqa: E402, F401  (fixtures)
 
 from soca_fm.api import models  # noqa: E402
+from soca_fm.auth import Access  # noqa: E402
 from soca_fm.forecast import serve, targets  # noqa: E402
+from soca_fm.store import db as store_db  # noqa: E402
+from soca_fm.store.queries import forecasts as by_group  # noqa: E402
 
 PM10 = 13  # eea_aq:S1:pm10, public
 INTERNAL = 25  # a smart meter
@@ -134,7 +139,13 @@ def test_the_groups_are_listed_with_their_state_and_what_they_say(app, forecasts
     assert [(x["lead_bucket"], round(x["skill"], 3)) for x in air["skill"]] == [(1, 0.125), (7, -1.0)]
     said = ok(anybody.get(V1 + "/forecasts/air/series"), models.ForecastSeriesList)
     (row,) = said["items"]
-    assert row["series_id"] == PM10 and row["highest"] == 21.0 and row["in_6h"] is None  # it reaches three hours
+    assert row["series_id"] == PM10 and row["in_6h"] is None  # it reaches three hours
+    # what is past is not to be expected any more; the hour under way still counts
+    with store_db.connect() as conn:
+        for at, said in ((6, (21.0, 7)), (8, (21.0, 8)), (12, (None, None))):
+            now = dt.datetime(2026, 12, 16, at, 20, tzinfo=dt.UTC)
+            (r,) = by_group.series(conn, Access.system(), "air", "persistence", [PM10], now)[1]
+            assert (r["highest"], r["highest_at"] and r["highest_at"].astimezone(dt.UTC).hour) == said
     good = row["accuracy"]
     assert (good["n"], good["first"], good["last"]) == (
         60,

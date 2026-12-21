@@ -819,6 +819,9 @@ def test_stored_forecasts_are_scored_against_what_happened(db):
     db.execute("UPDATE forecast_score SET y_mean = NULL, y_var = NULL")
     assert score.measured(power, db) == 8 and score.measured(power, db) == 0
     filled = dict(db.execute("SELECT lead_bucket, avg(y_var) FROM forecast_score GROUP BY 1").fetchall())
+    # another stretch of days or group on the same connection
+    db.execute("UPDATE forecast_score SET y_mean = NULL, y_var = NULL WHERE lead_bucket = 7")
+    assert score.measured(power, db) == 4
     # of all the hours the day's forecasts could reach, not of the compared cells alone: near, not equal
     assert exact[7] / 2 < filled[7] < exact[7] * 2
     worse = score.skill(table).set_index(["model", "lead_bucket"])

@@ -133,7 +133,8 @@ All third-party code is bundled (no CDN), so the site works in closed networks a
   - *2026-12-21: the lint rule `local/no-literal-text` refuses words in the markup; a test compares the keys of `en` and `sl`; Playwright switches the language and sees the menu, `lang` and the dates change. What the API names comes in the language asked for: the 132 quantities have Slovenian names (`registry/quantities.csv`, a test requires both), event types, rule labels, and the titles of alerts (built from place, quantity and label, as in the messages; the English free text of an alert is left out in Slovenian). Left in the words of their publishers, as data: titles, licences and citations of sources, and the basis of a rule.*
 - [x] A new dashboard with five widgets can be created in the editor and reloaded without code changes.
   - *2026-12-21 (D-078): Playwright does it in CI: map, chart, number, warnings and text, moved with the keyboard and resized with the mouse, saved, reloaded.*
-- [ ] Playwright paths pass: open situation → click station → see chart with threshold; search catalogue → download CSV; acknowledge an alert; run a saved scenario and open its result; switch language.
+- [x] Playwright paths pass: open situation → click station → see chart with threshold; search catalogue → download CSV; acknowledge an alert; run a saved scenario and open its result; switch language.
+  - *2026-12-21: all in `e2e/paths.spec.ts`, the scenario last, with answers in the form of the API of plan 14.*
 - [x] Budgets in step 23 hold in CI.
   - *2026-12-21 (D-072, D-079): `npm run budget` checks the size of the first load (176 kB of 300 kB) and the map's own chunk; `e2e/budgets.spec.ts` the time until the first page can be used (under 2 s) and the frames of the map while it is moved (60 a second), with answers as heavy as the live ones.*
 - [x] Works with JavaScript CDN domains blocked.

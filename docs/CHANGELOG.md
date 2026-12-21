@@ -8,6 +8,10 @@ Times are local (CET) unless marked UTC.
 
 - Pulled bf7cc03 (PR #158, and #138 of another session, whose web build is its own), `ingest osm`, `infra stations` (912 and 111), `registry sync`, `jobs restart api`, `infra dependencies` (804 single road accesses, of them for 93 fire stations and 17 police places), `infra landslides`, `infra wildfire`, `infra exposure`.
 - `infra exposure` had become slow (more than ten minutes): each pipeline of up to the whole country was compared as one line with every flood zone. The lines are cut into short pieces now: half a minute on a trial copy.
+## 2026-12-21 18:34: Plan 13, rivers with rain, snow and the gauges upstream deployed on sentinel
+
+- Pulled 7accc38 (PR #160), `jobs restart forecast` and `api`. `forecast run --group rivers` once by hand at 18:38, so that the pages did not wait for the 20:20 UTC run: `chronos2_runoff` for the 14:20 UTC issue time, made with what had been measured by then. Scores of a back-test of 2 to 17 December kept as history (82,802 rows, all four models).
+- Then a fix (to deploy: pull, `jobs restart forecast`): the catchments were run from 28 days before the first ECMWF run read, as if it had been dry. The simulated flow changes by at most 1 %.
 
 ## 2026-12-21: Plan 13, river forecasts read rain, snow and the gauges upstream (code)
 
