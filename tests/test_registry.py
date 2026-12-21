@@ -756,6 +756,10 @@ def test_road_sections_get_their_line_and_name_and_keep_them(db, synced, tmp_pat
     table(9, "AC-A2")
     assert registry.sync(raw, conn=db, force=True)["sections"] == 1
     assert now() == ("A2 near Hrušica", "LINESTRING", "exact")
+    # the lines are NAP's: not for a visitor (D-108); the places of its stations are
+    assert rows(db, "SELECT access_class FROM entity WHERE entity_id = %s", [eid]) == [("restricted",)]
+    station = entity_of(db, "nap_weather_drsi2", "101")
+    assert rows(db, "SELECT access_class FROM entity WHERE entity_id = %s", [station]) == [("public",)]
     # the feed knows no name: the next sync neither takes it away nor writes the section again
     again = registry.sync(raw, conn=db, force=True)
     assert (again["sections"], again["entities"]["updated"], now()[0]) == (0, 0, "A2 near Hrušica")
