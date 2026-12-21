@@ -11,7 +11,8 @@
     "ops": "Operations",
     "map": "Map",
     "minimize": "Minimize the menu",
-    "expand": "Expand the menu"
+    "expand": "Expand the menu",
+    "alerts": "Alerts"
   },
   "header": {
     "language": "Language",
@@ -551,5 +552,52 @@
     "countAlarms_one": "{{n}} open, {{alarms}} alarms",
     "countAlarms_other": "{{n}} open, {{alarms}} alarms",
     "all": "All {{n}} on the map"
+  },
+  "alertsPage": {
+    "title": "Alerts",
+    "lead": "Warnings of hazards that the rules opened from the measurements: open ones and those that closed.",
+    "leadOperator": "The alerts the rules opened: hazards, the data and the system. An open alert is acknowledged with a note of what was seen or done.",
+    "state": "State",
+    "states": {
+      "open": "Open",
+      "closed": "Closed",
+      "all": "All"
+    },
+    "level": "Level",
+    "levels": {
+      "any": "Every level",
+      "warning": "Warnings and alarms",
+      "alarm": "Alarms"
+    },
+    "class": "Kind",
+    "classes": {
+      "hazard": "hazard",
+      "data": "data",
+      "system": "system"
+    },
+    "quantity": "Quantity",
+    "anyQuantity": "All quantities",
+    "none": "No alerts with these choices.",
+    "count_one": "{{n}} alert",
+    "count_other": "{{n}} alerts",
+    "threshold": "threshold {{value}}",
+    "status": {
+      "open": "open",
+      "acknowledged": "acknowledged",
+      "closed": "closed"
+    },
+    "opened": "Opened",
+    "closed": "Closed",
+    "acknowledged": "Acknowledged",
+    "peak": "Highest",
+    "basis": "Basis",
+    "series": "Open the series",
+    "cap": "As CAP 1.2",
+    "note": "Note: what was seen or done",
+    "acknowledge": "Acknowledge",
+    "refused": "Acknowledging needs an operator's session with the second factor.",
+    "alsoOpen_one": "{{count}} more of the same",
+    "alsoOpen_other": "{{count}} more of the same",
+    "sameIncident": "Alerts of the same series"
   }
 }
