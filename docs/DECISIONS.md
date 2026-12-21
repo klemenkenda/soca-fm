@@ -1509,7 +1509,7 @@ Plan 12, step 14. Connector `meteoalarm`, reader `events/warnings.py`.
 - **Ours stay apart.** These events are not alerts of our rules and close or open none.
 - Set aside by the owner on the same day: schools (B4) and damage in euros (step 13).
 
-## D-095: Places with a single road in, checked against OpenStreetMap; roads go on across the border (2026-12-21)
+## D-096: Places with a single road in, checked against OpenStreetMap; roads go on across the border (2026-12-21)
 
 Plan 12, part D; amends D-091. All 546 settlements said to have a single road in were compared with the OpenStreetMap extract of Slovenia (Geofabrik, 2026-12-21): is there another way for a car when that stretch is closed? 441 no (81 %), 99 yes, 6 could not be judged. OpenStreetMap is used for this check only; nothing of it is stored.
 

@@ -6,7 +6,7 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-21: Plan 12, places with a single road in corrected (code)
 
-- Checked against OpenStreetMap: the network now goes on across the border, gaps up to 5 m are closed (D-095). 488 settlements in place of 546. To deploy: pull, `python -m soca_fm.infra dependencies` (about 3 minutes).
+- Checked against OpenStreetMap: the network now goes on across the border, gaps up to 5 m are closed (D-096). 488 settlements in place of 546. To deploy: pull, `python -m soca_fm.infra dependencies` (about 3 minutes).
 
 ## 2026-12-21: Plan 15, ARSO's official warnings on the other pages (code)
 
