@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Plan 16, year calendars of air and electricity (code)
+
+- `air`: a calendar of the daily PM10 in Ljubljana, from the European Environment Agency's hourly values (the series of ARSO's live feed begin on 2026-12-11). `energy`: a calendar of the daily load in place of the chart of lignite, so that the dashboard stays at 15 calls.
+- To deploy: pull and `python -m soca_fm.api.dashboards sync`. They need the daily averages of the past year (below).
+
 ## 2026-12-22: Plan 16, the board shows interventions of the 112 for six hours (code)
 
 - Decided by the owner: an intervention leaves the situation board six hours after it began (before: 24 hours). `/situation`, the alerts page and the number in the menu keep the last 24 hours. Earthquakes, police accidents and closed roads stay as they were.

@@ -67,27 +67,27 @@
         "id": "nuclear",
         "x": 0,
         "y": 12,
-        "w": 4,
+        "w": 6,
         "h": 5
       },
       {
         "id": "hydro",
-        "x": 4,
+        "x": 6,
         "y": 12,
-        "w": 4,
+        "w": 6,
         "h": 5
       },
       {
-        "id": "coal",
-        "x": 8,
-        "y": 12,
-        "w": 4,
-        "h": 5
+        "id": "year",
+        "x": 0,
+        "y": 17,
+        "w": 12,
+        "h": 3
       },
       {
         "id": "note",
         "x": 0,
-        "y": 17,
+        "y": 20,
         "w": 12,
         "h": 2
       }
@@ -156,11 +156,11 @@
         "title_en": "Hydro, run of river",
         "title_sl": "Hidro, pretočne"
       },
-      "coal": {
-        "type": "timeseries",
-        "series_key": "ec:si:public_power:fossil_brown_coal___lignite",
-        "title_en": "Lignite",
-        "title_sl": "Lignit"
+      "year": {
+        "type": "heat_calendar",
+        "series_key": "ec:si:public_power:load",
+        "title_en": "Load, mean of each day of the last year",
+        "title_sl": "Poraba, povprečje vsakega dne v zadnjem letu"
       },
       "note": {
         "type": "text",

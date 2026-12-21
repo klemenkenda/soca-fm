@@ -50,9 +50,16 @@
         "h": 5
       },
       {
-        "id": "note",
+        "id": "year",
         "x": 0,
         "y": 16,
+        "w": 12,
+        "h": 3
+      },
+      {
+        "id": "note",
+        "x": 0,
+        "y": 19,
         "w": 12,
         "h": 2
       }
@@ -87,10 +94,16 @@
         "type": "timeseries",
         "series_key": "arso:aq:E423:o3:1h"
       },
+      "year": {
+        "type": "heat_calendar",
+        "series_key": "eea:aq:SPO-SI0003A_00005_101:PM10:hour",
+        "title_en": "PM10 in Ljubljana (Bežigrad), mean of each day of the last year",
+        "title_sl": "PM10 v Ljubljani (Bežigrad), povprečje vsakega dne v zadnjem letu"
+      },
       "note": {
         "type": "text",
-        "md_en": "**How to read this.** Hourly values are not checked yet and may be corrected. The legal limits for particles hold for the mean of a day, not for an hour, so a high hour alone is no exceedance.",
-        "md_sl": "**Kako brati.** Urne vrednosti še niso preverjene in se lahko popravijo. Zakonske meje za delce veljajo za dnevno povprečje, ne za uro, zato ena visoka ura še ni preseganje."
+        "md_en": "**How to read this.** Hourly values are not checked yet and may be corrected. The legal limits for particles hold for the mean of a day, not for an hour, so a high hour alone is no exceedance. The calendar shows the means of days in Ljubljana, as reported to the European Environment Agency; the newest days come later.",
+        "md_sl": "**Kako brati.** Urne vrednosti še niso preverjene in se lahko popravijo. Zakonske meje za delce veljajo za dnevno povprečje, ne za uro, zato ena visoka ura še ni preseganje. Koledar kaže dnevna povprečja v Ljubljani, kot so sporočena Evropski agenciji za okolje; zadnji dnevi pridejo pozneje."
       }
     }
   }
