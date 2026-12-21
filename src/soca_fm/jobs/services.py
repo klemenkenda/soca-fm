@@ -48,6 +48,9 @@ SYSTEM = [
             critical=True, group="system", feeds={"heartbeat": 10}),
     Service("loader_reconcile", "soca_fm.store.loader reconcile", 1440, title="Loader: files against the ledger, exact counts",
             group="system", timeout=600, late=2880),
+    # events per day and municipality as series (plan 12)
+    Service("event_counts", "soca_fm.events counts", 1440, title="Events counted per day and municipality",
+            group="system", timeout=60, late=2880),
     # the rules (plan 11): alerts from the values the loader brought. --quiet until somebody reads the queue "notify"
     Service("rules", "soca_fm.rules run --quiet", 1, kind="loop", title="Rules: alerts from new values",
             group="system", feeds={"heartbeat": 10}),

@@ -5,6 +5,7 @@
     python -m soca_fm.events backfill --kind road --again       every file again (the importer changed)
     python -m soca_fm.events reconcile                          the kinds already started: what the notices missed
     python -m soca_fm.events status                             events per source and type
+    python -m soca_fm.events counts                             events per day and municipality -> series (nightly job)
     python -m soca_fm.events link [--source police_accidents]   old events to their municipality and road (D-073)
 
 New files reach the store through the loader (``soca_fm.store.loader``); this is for the history
@@ -20,7 +21,7 @@ import sys
 
 from soca_fm.store import db
 
-from . import files, links, store
+from . import counts, files, links, store
 
 log = logging.getLogger("soca_fm.events")
 
@@ -40,6 +41,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--limit", type=int, help="stop after this many files (to measure)")
     p.add_argument("--again", action="store_true", help="every file, whatever the ledger says")
     sub.add_parser("reconcile", help="for the kinds already started: files the notices did not bring")
+    sub.add_parser("counts", help="count the events per day, for the country and every municipality, into series")
     sub.add_parser("status", help="events per source and type")
     p = sub.add_parser(
         "link", help="events written before to their municipality and, accidents and road events, their road"
@@ -65,6 +67,10 @@ def main(argv: list[str] | None = None) -> int:
             with db.connect() as conn:
                 print(json.dumps(links.backfill(conn, a.source)))
                 print(json.dumps(links.check(conn)))
+            return 0
+        if a.cmd == "counts":
+            with db.connect() as conn:
+                print(json.dumps(counts.run(conn)))
             return 0
         if a.cmd == "reconcile":
             rec = files.reconcile()
