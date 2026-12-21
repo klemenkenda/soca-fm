@@ -516,9 +516,11 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
             type_, nap_kind = _NAP_PLACES[dataset]
             if dataset == "ev" and code == "SI":  # the sum of all sites
                 name = "All charging sites in Slovenia"
+            # the lines of all road sections are a table of NAP, which has no public licence (D-108)
+            access = "restricted" if dataset == "fcd" else "public"
             # DARS and DRSI number their stations independently: one scheme per feed, never merged
             return at(type_, f"nap_{dataset}", code, name_=name or f"{_NAP_WORDS[dataset]} {code}", kind=nap_kind,
-                      nameless=name is None)  # fmt: skip
+                      access=access, nameless=name is None)  # fmt: skip
         return country("SI"), problem
     if source == "traffic" and code:
         return at("traffic_counter", "drsi_counter", code, road=m.get("road"), section=m.get("section"))
