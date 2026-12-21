@@ -5,6 +5,7 @@
     python -m soca_fm.events backfill --kind road --again       every file again (the importer changed)
     python -m soca_fm.events reconcile                          the kinds already started: what the notices missed
     python -m soca_fm.events status                             events per source and type
+    python -m soca_fm.events link [--source police_accidents]   old events to their municipality and road (D-073)
 
 New files reach the store through the loader (``soca_fm.store.loader``); this is for the history
 and for repairs.
@@ -19,7 +20,7 @@ import sys
 
 from soca_fm.store import db
 
-from . import files, store
+from . import files, links, store
 
 log = logging.getLogger("soca_fm.events")
 
@@ -40,6 +41,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--again", action="store_true", help="every file, whatever the ledger says")
     sub.add_parser("reconcile", help="for the kinds already started: files the notices did not bring")
     sub.add_parser("status", help="events per source and type")
+    p = sub.add_parser(
+        "link", help="events written before to their municipality and, accidents and road events, their road"
+    )
+    p.add_argument("--source", action="append", help="only this source; may be given several times")
     a = ap.parse_args(argv)
     if not logging.getLogger().handlers:
         logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
@@ -56,6 +61,11 @@ def main(argv: list[str] | None = None) -> int:
                 print(json.dumps(res))
                 failed += res["failed"]
             return 1 if failed else 0
+        if a.cmd == "link":
+            with db.connect() as conn:
+                print(json.dumps(links.backfill(conn, a.source)))
+                print(json.dumps(links.check(conn)))
+            return 0
         if a.cmd == "reconcile":
             rec = files.reconcile()
             print(json.dumps(rec, default=str))

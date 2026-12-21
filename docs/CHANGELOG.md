@@ -4,6 +4,10 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 12, events linked to municipalities and roads (code only; nothing is deployed)
+
+- `events/links.py`: an event with a point in Slovenia and no entity belongs to its municipality; a police accident or a NAP road event also names the nearest public road within 50 m (D-073). Applied to new events in the writer, to old ones with `python -m soca_fm.events link`.
+
 ## 2026-12-21 02:36: Plan 12, vector tiles deployed on sentinel
 
 - Pulled ebd553f (PR #102), `jobs restart api`. No migration. The pull also brought plan 11's rule changes (D-069) and plan 15's web changes (D-068, D-070); neither was applied by this deployment: the rules job was not restarted, `rules sync` not run, the web application not rebuilt.

@@ -378,6 +378,39 @@ def test_reading_again_changes_nothing_and_an_older_file_never_wins(store):
             event_store.upsert(conn, "seismic", event_store.Parsed(frame({"ext_id": "d", "type": "flying_saucer"})), t2)
 
 
+def test_an_event_belongs_to_its_municipality_and_an_accident_to_its_road(store):
+    """D-073: a square municipality around (14.5, 46.05), one public road and one forest road beside it."""
+    from soca_fm.events import links
+
+    with store.connect() as conn:
+        conn.execute("INSERT INTO entity (type, name, geom) VALUES ('municipality', 'KVADRAT', "
+                     "ST_Multi(ST_MakeEnvelope(14.4, 46.0, 14.6, 46.1, 4326)))")
+        conn.execute("""INSERT INTO road_edge (edge_id, ext_id, part, src_node, dst_node, class, public_road, section, name, length_m, geom)
+                        VALUES (1, 'L1', 0, 1, 2, 9, true, '123456', 'LOKALNA', 1000, ST_SetSRID(ST_MakeLine(ST_MakePoint(14.45, 46.05), ST_MakePoint(14.55, 46.05)), 4326)),
+                               (2, 'P1', 0, 3, 4, 17, false, NULL, 'GOZDNA', 1000, ST_SetSRID(ST_MakeLine(ST_MakePoint(14.45, 46.0502), ST_MakePoint(14.55, 46.0502)), 4326))""")
+        mid = conn.execute("SELECT entity_id FROM entity WHERE name = 'KVADRAT'").fetchone()[0]
+        t = dt.datetime(2026, 12, 20, 10, tzinfo=UTC)
+        near, far = 46.05 + 30 / 111_000, 46.05 + 80 / 111_000      # 30 m and 80 m north of the road
+        accidents = frame({"ext_id": "near", "x": 14.5, "y": near}, {"ext_id": "far", "x": 14.5, "y": far},
+                          {"ext_id": "abroad", "x": 13.0, "y": 45.0}, {"ext_id": "nowhere"})
+        accidents["type"] = "traffic_accident"
+        event_store.upsert(conn, "police_accidents", event_store.Parsed(accidents), t)
+        event_store.upsert(conn, "seismic", event_store.Parsed(frame({"ext_id": "q", "x": 14.5, "y": near})), t)
+        got = {r[0]: r[1:] for r in conn.execute(
+            "SELECT ext_id, entity_id, attrs->'road_edge' FROM event e JOIN source s USING (source_id) WHERE s.name = 'police_accidents'")}
+        road = got["near"][1]
+        assert got["near"][0] == mid and 28 <= road.pop("m") <= 31 and road == {"ext_id": "L1", "section": "123456", "class": 9}
+        assert got["far"] == (mid, None)                                # inside, but no public road within 50 m
+        assert got["abroad"] == (None, None) and got["nowhere"] == (None, None)
+        quake = conn.execute("SELECT entity_id, attrs ? 'road_edge' FROM event WHERE ext_id = 'q'").fetchone()
+        assert quake == (mid, False)                                    # every source gets its municipality, only roads get a road
+        # events written before: unlinked by hand, linked again by the backfill, in pieces of one event
+        conn.execute("UPDATE event SET entity_id = NULL, attrs = attrs - 'road_edge'")
+        assert links.backfill(conn, chunk=1) == {"municipality": 3, "road": 1}
+        assert links.backfill(conn, chunk=1) == {"municipality": 0, "road": 0}
+        assert links.check(conn)["police_accidents"] == {"events": 4, "with_place": 3, "placed_and_linked": 2, "with_road": 1}
+
+
 def test_the_same_earthquake_of_two_providers_is_linked(store, data):
     assert event_files.load_file(put(data, "raw/seismic/files/events_2026.csv", EMSC_CSV), "seismic").rows_new == 3
     r = event_files.load_file(put(data, "raw/arso_potresi/files/events.csv", ARSO_CSV), "arso_potresi")
