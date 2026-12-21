@@ -1222,6 +1222,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/map/traffic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Traffic now: counted speeds and reported jams
+         * @description Each direction of a road counter with its speed now against its usual one, and the jams that the
+         *     road operators report. Between the counters nothing is known. Empty for who may not see the sources.
+         */
+        get: operations["map_traffic_api_v1_map_traffic_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ops/ingest": {
         parameters: {
             query?: never;
@@ -3876,6 +3897,26 @@ export interface components {
              */
             unplaced: components["schemas"]["MapSite"][];
         };
+        /** MapTraffic */
+        MapTraffic: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** Counters */
+            counters: components["schemas"]["TrafficCounter"][];
+            /**
+             * Jams
+             * @description Jams reported by the road operators and still open.
+             */
+            jams: components["schemas"]["TrafficJam"][];
+            /**
+             * Time
+             * @description The newest count in it.
+             */
+            time?: string | null;
+        };
         /**
          * MapWidget
          * @description The newest value of a quantity at every place.
@@ -5347,6 +5388,77 @@ export interface components {
              * @example 43
              */
             sources: number;
+        };
+        /** TrafficCounter */
+        TrafficCounter: {
+            /**
+             * Direction
+             * @description As the operator names it; empty where it does not.
+             */
+            direction: string;
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * Flow
+             * @description Vehicles an hour, over all lanes.
+             */
+            flow: number;
+            /** Lanes */
+            lanes: number;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Name */
+            name: string;
+            /**
+             * Occupancy
+             * @description Percent of the time a vehicle is above the fullest lane's loop.
+             */
+            occupancy?: number | null;
+            /**
+             * Pace
+             * @description Speed against the usual one: from 90 %, 75 %, 50 %, below. Unknown: too few vehicles to say.
+             * @enum {string}
+             */
+            pace: "free" | "slower" | "slow" | "standing" | "unknown";
+            /** Road */
+            road?: string | null;
+            /**
+             * Speed
+             * @description Mean speed now, km/h; null without vehicles or without a usual speed.
+             */
+            speed?: number | null;
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+            /**
+             * Usual
+             * @description Usual speed of the same lanes in free traffic, km/h.
+             */
+            usual?: number | null;
+        };
+        /** TrafficJam */
+        TrafficJam: {
+            /** Event Id */
+            event_id: number;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Road */
+            road?: string | null;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** Text En */
+            text_en?: string | null;
+            /** Text Sl */
+            text_sl?: string | null;
         };
         /** User */
         User: {
@@ -9198,6 +9310,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MapSites"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    map_traffic_api_v1_map_traffic_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapTraffic"];
                 };
             };
             /** @description An argument cannot be used. */

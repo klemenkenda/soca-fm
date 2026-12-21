@@ -420,6 +420,7 @@ export function answers(me: object = ANONYMOUS): Record<string, Answer> {
       },
     },
     'GET /api/v1/map/sites': { body: { sites: [], unplaced: [] } },
+    'GET /api/v1/map/traffic': { body: { counters: [], jams: [], time: null, attribution: [] } },
     'GET /api/v1/map/fields': {
       body: {
         items: [

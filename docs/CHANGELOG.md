@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 15, traffic now on the map (code)
+
+- The road counters by their speed against the usual one, and the jams reported to NAP (`GET /map/traffic`, D-098). The old layer of slow road stretches is dropped for now and is in the backlog of `PLAN.md`. To deploy: pull, build `web/`, `jobs restart api`. No migration.
+- PR #154 (passwords and groups) was deployed at about 17:08: `alembic upgrade head` (revision 0022), `jobs restart api`, `web/` built. The account `admin` was made without a password.
+
 ## 2026-12-21 16:52-16:55: Plan 12, corrected single road accesses deployed on sentinel
 
 - Pulled 84f34a1 (PR #150), `python -m soca_fm.infra dependencies`: 705 stretches, 986 links, 488 settlements (546 before), 141 roads across the border. Supply areas unchanged.

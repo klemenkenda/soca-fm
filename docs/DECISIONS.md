@@ -1543,3 +1543,14 @@ The owner's wish: accounts with a username and a password, and a place in the po
 - **A new password ends the account's other sessions.**
 - **A group opens sources, a role stays with the person.** `source_grant` is for a person, an institution or a group; members see what is granted to any of these. Groups have no role: what somebody may do is read in one place.
 - **The pages belong to the portal** (`/login`, `/login/code`, `/account`, `/people`); the API answers JSON or leads there.
+
+## D-098: Traffic now comes from the counters and the reported jams, not from NAP's stretches (2026-12-21)
+
+The owner's choice, instead of the old map's layer of slow road stretches (D-024, D-081).
+
+- **What is shown.** Each direction of a road counter with its speed now, and the jams that the road operators report to NAP and that are still open. Between the counters nothing is known, and the page says so.
+- **Usual speed.** Per lane the 85th percentile of the hourly means of the last 14 days, of hours in which vehicles passed all the time (a counter without vehicles reports 0 km/h). The speed limit in the feed is no measure: it says 50 km/h on roads driven at 97. With fewer than 12 such hours a lane has no usual speed.
+- **A direction** is its lanes weighted by their vehicles, with the usual speed weighted the same way. From 90 % of the usual speed it is free, from 75 % a little slower, from 50 % slow, below that almost standing. Below 60 vehicles an hour nothing is said, unless a lane is occupied for 20 % of the time or more: then they stand.
+- **Checked** on 2026-12-21 at 17:20: the slowest were Malence, the southern and the northern bypass of Ljubljana, which NAP reported as jams at the same time.
+- **A counter that is always slow** counts as usual: this shows what is out of the ordinary, not where roads are too small.
+- **The old layer** needs the shapes of 107,000 stretches from a table of about 3 GB. It waits in the backlog (`PLAN.md`); the travel times are still collected.

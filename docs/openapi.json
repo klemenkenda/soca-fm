@@ -5746,6 +5746,53 @@
         "title": "MapSites",
         "type": "object"
       },
+      "MapTraffic": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "counters": {
+            "items": {
+              "$ref": "#/components/schemas/TrafficCounter"
+            },
+            "title": "Counters",
+            "type": "array"
+          },
+          "jams": {
+            "description": "Jams reported by the road operators and still open.",
+            "items": {
+              "$ref": "#/components/schemas/TrafficJam"
+            },
+            "title": "Jams",
+            "type": "array"
+          },
+          "time": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest count in it.",
+            "title": "Time"
+          }
+        },
+        "required": [
+          "counters",
+          "jams"
+        ],
+        "title": "MapTraffic",
+        "type": "object"
+      },
       "MapWidget": {
         "additionalProperties": false,
         "description": "The newest value of a quantity at every place.",
@@ -9405,6 +9452,181 @@
           "observations"
         ],
         "title": "Totals",
+        "type": "object"
+      },
+      "TrafficCounter": {
+        "additionalProperties": false,
+        "properties": {
+          "direction": {
+            "description": "As the operator names it; empty where it does not.",
+            "title": "Direction",
+            "type": "string"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "flow": {
+            "description": "Vehicles an hour, over all lanes.",
+            "title": "Flow",
+            "type": "number"
+          },
+          "lanes": {
+            "title": "Lanes",
+            "type": "integer"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "occupancy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Percent of the time a vehicle is above the fullest lane's loop.",
+            "title": "Occupancy"
+          },
+          "pace": {
+            "description": "Speed against the usual one: from 90 %, 75 %, 50 %, below. Unknown: too few vehicles to say.",
+            "enum": [
+              "free",
+              "slower",
+              "slow",
+              "standing",
+              "unknown"
+            ],
+            "title": "Pace",
+            "type": "string"
+          },
+          "road": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Road"
+          },
+          "speed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Mean speed now, km/h; null without vehicles or without a usual speed.",
+            "title": "Speed"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "usual": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Usual speed of the same lanes in free traffic, km/h.",
+            "title": "Usual"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "direction",
+          "lon",
+          "lat",
+          "ts",
+          "lanes",
+          "flow",
+          "pace"
+        ],
+        "title": "TrafficCounter",
+        "type": "object"
+      },
+      "TrafficJam": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "integer"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "road": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Road"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "text_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text En"
+          },
+          "text_sl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Sl"
+          }
+        },
+        "required": [
+          "event_id",
+          "lon",
+          "lat",
+          "start"
+        ],
+        "title": "TrafficJam",
         "type": "object"
       },
       "User": {
@@ -15721,6 +15943,58 @@
           }
         },
         "summary": "Every place with series, for the map",
+        "tags": [
+          "map"
+        ]
+      }
+    },
+    "/api/v1/map/traffic": {
+      "get": {
+        "description": "Each direction of a road counter with its speed now against its usual one, and the jams that the\nroad operators report. Between the counters nothing is known. Empty for who may not see the sources.",
+        "operationId": "map_traffic_api_v1_map_traffic_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapTraffic"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Traffic now: counted speeds and reported jams",
         "tags": [
           "map"
         ]

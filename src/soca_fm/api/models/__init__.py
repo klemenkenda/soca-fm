@@ -104,6 +104,7 @@ from .registry import (
     MapRoad,
     MapRoads,
     MapSites,
+    MapTraffic,
     Neighbourhood,
     Quantity,
     QuantityPage,
@@ -113,6 +114,8 @@ from .registry import (
     Source,
     SourceDetail,
     SourcePage,
+    TrafficCounter,
+    TrafficJam,
 )
 
 __all__ = [
@@ -190,6 +193,7 @@ __all__ = [
     "MapRoad",
     "MapRoads",
     "MapSites",
+    "MapTraffic",
     "Me",
     "Neighbourhood",
     "NewToken",
@@ -228,6 +232,8 @@ __all__ = [
     "Token",
     "TokenCreated",
     "TokenList",
+    "TrafficCounter",
+    "TrafficJam",
     "User",
     "UserChange",
     "UserCreated",

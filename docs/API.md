@@ -86,6 +86,7 @@ People log in with GitHub, Google or a password, by invitation only; nobody regi
 | `GET /exposure`, `GET /exposure/buildings` | What lies in a hazard area by municipality or by kind, with the time it was counted (`refreshed_at`) and the files behind it (`origins`: publisher, date, licence); the single buildings of one municipality, for admins only (D-080, D-090). |
 | `GET /events/density` | Events of a `type` per cell of about 2 km for a `period` of `month`, `year`, `years3` or `all`, with `min_severity`. The period ends with the newest event where a source publishes months later. |
 | `GET /map/fields`, `GET /map/fields/{id}` | The quantities the map can draw over the whole country, and one of them as a packed grid: air temperature and PM10 from the stations the caller may see, climate averages from SLOCLIM (D-081). |
+| `GET /map/traffic` | Traffic now: each direction of a road counter with its speed against the usual one, and the jams reported and still open (D-098). Both sources are restricted: empty for who may not see them |
 | `GET /events/types` | The types of events, and what severity 0 to 4 means for each. |
 
 An event carries the access class of its source: 112 interventions, NAP road events, ARSO's own earthquake list and

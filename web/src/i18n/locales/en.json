@@ -590,6 +590,24 @@
     "fieldAbout": "How it is made, and licences",
     "fieldSources": "Sources: {{names}}"
   },
+  "traffic": {
+    "title": "Traffic now",
+    "show": "Road counters and jams",
+    "slowCount": "{{n}} slow",
+    "pace": {
+      "standing": "Almost standing, below half the usual speed",
+      "slow": "Slow, 50 to 75 % of the usual speed",
+      "slower": "A little slower, 75 to 90 %",
+      "free": "At the usual speed",
+      "unknown": "Too few vehicles to say"
+    },
+    "speed": "{{now}} km/h, usually {{usual}} km/h",
+    "flow_one": "{{n}} vehicle an hour",
+    "flow_other": "{{n}} vehicles an hour",
+    "jam": "Reported traffic jam",
+    "where": "Where traffic is slow",
+    "note": "Measured at the counters, which are read every 15 minutes; between them only reported jams are known. The usual speed is that of free traffic in the last 14 days."
+  },
   "licence": {
     "title": "Licence of the data",
     "lead_one": "The file holds data of one source. Use it under its licence and cite it as asked.",

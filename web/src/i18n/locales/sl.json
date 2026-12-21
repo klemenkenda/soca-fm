@@ -620,6 +620,26 @@
     "fieldAbout": "Kako nastane in licence",
     "fieldSources": "Viri: {{names}}"
   },
+  "traffic": {
+    "title": "Promet zdaj",
+    "show": "Števci prometa in zastoji",
+    "slowCount": "počasi: {{n}}",
+    "pace": {
+      "standing": "Skoraj stoji, manj kot pol običajne hitrosti",
+      "slow": "Počasi, 50 do 75 % običajne hitrosti",
+      "slower": "Nekoliko počasneje, 75 do 90 %",
+      "free": "Z običajno hitrostjo",
+      "unknown": "Premalo vozil za oceno"
+    },
+    "speed": "{{now}} km/h, običajno {{usual}} km/h",
+    "flow_one": "{{n}} vozilo na uro",
+    "flow_two": "{{n}} vozili na uro",
+    "flow_few": "{{n}} vozila na uro",
+    "flow_other": "{{n}} vozil na uro",
+    "jam": "Prijavljen zastoj",
+    "where": "Kje je promet počasen",
+    "note": "Izmerjeno na števcih, ki jih beremo vsakih 15 minut; med njimi so znani le prijavljeni zastoji. Običajna hitrost je hitrost prostega prometa v zadnjih 14 dneh."
+  },
   "licence": {
     "title": "Licenca podatkov",
     "lead_one": "Datoteka vsebuje podatke enega vira. Uporabljajte jih po njegovi licenci in ga navedite, kot zahteva.",

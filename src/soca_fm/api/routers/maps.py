@@ -11,8 +11,8 @@ from fastapi import APIRouter, Path, Query, Request
 from starlette.responses import Response
 
 from soca_fm import fields
+from soca_fm.store.queries import events, registry, traffic
 from soca_fm.store.queries import fields as stations
-from soca_fm.store.queries import registry
 
 from .. import cache, models
 from ..deps import Caller, Database, credits
@@ -145,6 +145,50 @@ def map_field(
             "highest": float(v[used].max()),
             "time": max(r["ts"] for r in kept),
             "attribution": [*credits(request, db, sources), *own],
+        }, sources
+
+    return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
+
+
+TRAFFIC_FRESH = dt.timedelta(hours=1)  # the counters are asked every 15 minutes
+FEW = 60  # vehicles an hour: below that, one slow vehicle would make a jam ...
+DENSE = 20.0  # ... unless the road is this full, in percent: then they stand
+
+
+def _pace(row: dict[str, Any]) -> str:
+    """How the traffic of a direction moves against its usual speed (D-098)."""
+    if row["speed"] is None or (row["flow"] < FEW and (row["occupancy"] or 0) < DENSE):
+        return "unknown"
+    share = row["speed"] / row["usual"]
+    return "standing" if share < 0.5 else "slow" if share < 0.75 else "slower" if share < 0.9 else "free"
+
+
+@router.get("/map/traffic", response_model=models.MapTraffic, summary="Traffic now: counted speeds and reported jams")
+def map_traffic(request: Request, db: Database, access: Caller) -> Response:
+    """Each direction of a road counter with its speed now against its usual one, and the jams that the
+    road operators report. Between the counters nothing is known. Empty for who may not see the sources."""
+
+    def build() -> tuple[Any, set[int]]:
+        rows = traffic.counters(db.conn, access, dt.datetime.now(dt.UTC), TRAFFIC_FRESH)
+        jams = events.events(db.conn, access, types=["congestion"], open=True, limit=500)
+        sources = {r["source_id"] for r in rows} | {j["source_id"] for j in jams}
+        return {
+            "counters": [{**{k: v for k, v in r.items() if k != "source_id"}, "pace": _pace(r)} for r in rows],
+            "jams": [
+                {
+                    "event_id": j["event_id"],
+                    "lon": j["lon"],
+                    "lat": j["lat"],
+                    "start": j["t_start"],
+                    "road": j["attrs"].get("road"),
+                    "text_en": j["attrs"].get("text_en"),
+                    "text_sl": j["attrs"].get("text_sl"),
+                }
+                for j in jams
+                if j["lon"] is not None
+            ],
+            "time": max((r["ts"] for r in rows), default=None),
+            "attribution": credits(request, db, sources),
         }, sources
 
     return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
