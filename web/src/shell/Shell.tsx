@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
-import { useAlerts, useLogout, useMe } from '../api/queries';
+import { useAlerts, useExpected, useLogout, useMe } from '../api/queries';
 import { hasRole, returnPath, secondFactorUrl } from '../auth';
-import { useTheme } from '../hooks';
+import { useIncidents } from '../components/board/useIncidents';
+import { useNarrow, useTheme } from '../hooks';
 import { LANGUAGE_NAMES, LANGUAGES } from '../i18n';
 import type { Page } from '../pages';
 import { Icon } from './icons';
@@ -158,8 +159,10 @@ export function Shell({ pages }: { pages: Page[] }) {
   const me = useMe();
   const [menuOpen, setMenuOpen] = useState(false);
   // the menu can be minimized to its icons; the choice is kept in the browser
-  const [mini, setMini] = useState(() => localStorage.getItem(NAV_KEY) === 'mini');
-  useEffect(() => localStorage.setItem(NAV_KEY, mini ? 'mini' : 'full'), [mini]);
+  const [small, setMini] = useState(() => localStorage.getItem(NAV_KEY) === 'mini');
+  useEffect(() => localStorage.setItem(NAV_KEY, small ? 'mini' : 'full'), [small]);
+  // on a narrow screen the menu opens over the page, with its words
+  const mini = useNarrow() ? false : small;
   const location = useLocation();
   const here = location.pathname + location.search;
   const person = me.data && !me.data.anonymous ? me.data : undefined;
@@ -200,7 +203,7 @@ export function Shell({ pages }: { pages: Page[] }) {
                 >
                   <Icon name={page.icon ?? 'situation'} />
                   <span className={css.label}>{t(page.label!)}</span>
-                  {page.path === 'alerts' && <AlertCount />}
+                  {page.path === 'alerts' && <AlertCount mini={mini} />}
                 </NavLink>
               </li>
             ))}
@@ -250,21 +253,44 @@ export function Shell({ pages }: { pages: Page[] }) {
   );
 }
 
-/** The number of open warnings beside "Alerts" in the menu (the plan's alert bell), red when one is an alarm. */
-function AlertCount() {
+/** Beside "Alerts" in the menu: how many are open (red when one is an alarm), how many the forecasts expect and how
+ * many incidents the last day had. Where the menu is only icons there is room for one number, their sum. */
+function AlertCount({ mini }: { mini: boolean }) {
   const { t, i18n } = useTranslation();
-  const alerts = useAlerts(['hazard'], i18n.language);
-  const items = alerts.data?.items ?? [];
-  if (items.length === 0) return null;
-  const alarm = items.some((a) => a.level === 'alarm');
+  const lang = i18n.language;
+  const open = useAlerts(['hazard'], lang).data?.items ?? [];
+  const expected = useExpected(lang).data?.items.length ?? 0;
+  const incidents = useIncidents().items.length;
+  const counts = [
+    { of: 'open', n: open.length, text: t('alerts.count', { count: open.length, n: open.length }) },
+    { of: 'expected', n: expected, text: t('expected.count', { count: expected }) },
+    { of: 'incidents', n: incidents, text: t('incidents.count', { count: incidents }) },
+  ].filter((c) => c.n > 0);
+  if (counts.length === 0) return null;
+  const short = (n: number) => (n > 99 ? '99+' : n);
+  const words = counts.map((c) => c.text).join(', ');
+  const alarm = open.some((a) => a.level === 'alarm') || undefined;
   return (
-    <span
-      className={css.badge}
-      data-alarm={alarm || undefined}
-      title={t('alerts.count', { count: items.length, n: items.length })}
-    >
-      <span aria-hidden="true">{items.length > 99 ? '99+' : items.length}</span>
-      <span className={css.hiddenText}>{t('alerts.count', { count: items.length, n: items.length })}</span>
+    <span className={css.badges} title={words}>
+      {mini ? (
+        <span className={css.badge} data-of={counts[0]!.of} data-alarm={alarm} aria-hidden="true">
+          {short(counts.reduce((sum, c) => sum + c.n, 0))}
+        </span>
+      ) : (
+        counts.map((c) => (
+          <span
+            key={c.of}
+            className={css.badge}
+            data-of={c.of}
+            data-alarm={c.of === 'open' ? alarm : undefined}
+            title={c.text}
+            aria-hidden="true"
+          >
+            {short(c.n)}
+          </span>
+        ))
+      )}
+      <span className={css.hiddenText}>{words}</span>
     </span>
   );
 }

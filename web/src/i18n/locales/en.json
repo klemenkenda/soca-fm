@@ -700,7 +700,7 @@
     "below": "{{value}}, less than {{limit}} is not possible",
     "spike": "a jump of {{value}} and back",
     "neighbour": "{{value}}, the stations near it {{median}}",
-    "expected": "above {{threshold}} from {{from}}, probability {{probability}}%, up to {{peak}}"
+    "expected": "above {{threshold}} from {{from}}, probability {{probability}}%, middle forecast at most {{peak}}"
   },
   "alertKey": {
     "title": "What the icons mean",
@@ -1138,6 +1138,8 @@
     "title": "Incidents of the last 24 hours",
     "none": "No incidents in the last 24 hours.",
     "loggedOut": "Interventions and road events are shown after login.",
-    "all": "Show all {{n}}"
+    "all": "Show all {{n}}",
+    "count_one": "{{count}} incident in 24 hours",
+    "count_other": "{{count}} incidents in 24 hours"
   }
 }

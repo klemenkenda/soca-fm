@@ -72,10 +72,30 @@ test('the alerts page also lists what the board shows, and what the forecasts ex
   await expect(incidents.getByRole('listitem').filter({ hasText: 'fire' }).first()).toBeVisible();
   await expect(incidents.getByRole('listitem').filter({ hasText: 'traffic accident' })).toHaveCount(1);
   await expect(page.getByRole('region', { name: 'Expected warnings' })).toContainText('probability 62%');
+  // the menu counts all three
+  await expect(page.getByRole('link', { name: /1 open, 1 warning expected, 4 incidents in 24 hours/ })).toBeVisible();
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/alerts.png', fullPage: true });
   await page.getByRole('button', { name: 'Alarms', exact: true }).click(); // these have no level
   await expect(incidents).toHaveCount(0);
   expect(api.unexpected).toEqual([]);
+});
+
+test('in a narrow window the menu opens over the page with its words, also when it was minimized before', async ({
+  page,
+}) => {
+  await serveApi(page, answers());
+  await page.goto('/alerts');
+  const alerts = page.getByRole('navigation').getByRole('link', { name: /Alerts/ });
+  await page.getByRole('button', { name: 'Minimize the menu' }).click();
+  const icon = (await alerts.locator('svg').first().boundingBox())!;
+  const link = (await alerts.boundingBox())!;
+  expect(Math.abs(icon.x + icon.width / 2 - link.x - link.width / 2)).toBeLessThan(1.5); // the count does not push it
+  await page.setViewportSize({ width: 600, height: 800 });
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await expect(alerts.getByText('Alerts')).toBeInViewport();
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/narrow.png' });
+  await alerts.click();
+  await expect(alerts).toBeHidden();
 });
 
 test('the language switches every label, number and date', async ({ page }) => {

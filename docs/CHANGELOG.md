@@ -9,6 +9,14 @@ Times are local (CET) unless marked UTC.
 - Connector `meteoalarm` (job of the same name, every 10 minutes) and the kind `warnings` of events: wind, rain, snow, thunderstorms, avalanches, floods, the coast, heat, cold, fire (D-094). `GET /events` takes `ends_after`. No migration. To deploy: pull, `jobs restart loader`, `jobs restart api`; the scheduler starts the new job itself.
 - `raw/meteoalarm` is in the backup to atena.
 
+## 2026-12-21: Plan 15, the menu in a narrow window (code)
+
+- The menu opened below the page; now over it, right under the bar, always with its words. The icon of Alerts is centred again in the minimized menu. A warning from a forecast says "middle forecast at most", not "up to". To deploy: pull, build `web/`. The three counts (PR #142) were deployed at 15:35.
+
+## 2026-12-21: Plan 15, three counts beside Alerts in the menu (code)
+
+- Open, expected and the incidents of the last 24 hours, each with its own look; their sum when the menu is minimized. To deploy: pull, build `web/`.
+
 ## 2026-12-21 15:12: Plan 13 and 15, warnings from forecasts deployed on sentinel
 
 - Pulled b273217 (PR #137), `python -m soca_fm.rules sync` (32 rules), `jobs restart rules`, `jobs restart api`, `web/` built. Two warnings opened at the first pass: the Kamin (from 23 December, 66 %) and Hasberg (from 24 December, 52 %) gauges above the first high-water level. No notification was made.

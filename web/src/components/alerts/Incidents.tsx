@@ -5,14 +5,13 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { Schemas } from '../../api/client';
-import { useBoardEvents, useMapBase, useMe } from '../../api/queries';
+import { useMapBase, useMe } from '../../api/queries';
 import { formatInstant, formatNumber } from '../../format';
-import { useNow } from '../../hooks';
 import { Attribution } from '../Attribution';
-import { GLYPHS, kindOf, SHOWN_TYPES } from '../board/marks';
+import { GLYPHS } from '../board/marks';
+import { useIncidents } from '../board/useIncidents';
 import css from './Incidents.module.css';
 
-const HOUR = 3_600_000;
 const FIRST = 12;
 
 const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
@@ -27,17 +26,10 @@ export function Incidents() {
   const lang = i18n.language;
   const me = useMe();
   const base = useMapBase();
-  const now = useNow();
-  // by the quarter of an hour, as on the board: the same question, the same answer in the cache
-  const since = new Date(Math.floor((now - 24 * HOUR) / (HOUR / 4)) * (HOUR / 4)).toISOString();
-  const events = useBoardEvents(SHOWN_TYPES, since);
+  const { events, items } = useIncidents();
   const [all, setAll] = useState(false);
 
   const nameOf = new Map((base.data?.municipalities ?? []).map((m) => [m.entity_id, m.name]));
-  const items = (events.data?.items ?? []).flatMap((e) => {
-    const kind = kindOf(e);
-    return kind ? [{ e, kind }] : [];
-  });
   return (
     <section className={css.section} aria-labelledby="incidents-title">
       <h2 id="incidents-title">
