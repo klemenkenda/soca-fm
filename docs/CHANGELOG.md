@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 14, scenarios say when facilities come from OpenStreetMap (code)
+
+- The limit `L-OSM` was only in `docs/SCENARIOS.md`; results that count fire or police stations now carry it. To deploy: pull, `jobs restart scenarios`.
+- PR #128 (scenarios, type 1) was deployed at 17:50.
+
 ## 2026-12-21 18:53: Plan 15 and 14, the pages of what-if scenarios deployed on sentinel
 
 - `/scenarios`: the list, a new one (flood zone, drawn area, surroundings of a place), the result with its limits, map and files, and two results side by side. For people who are logged in; saving and running needs the scope `write:scenarios`. With them all boxes of plan 15 are ticked. No scenario has been run there yet.
