@@ -444,6 +444,19 @@ Outlines and official codes of municipalities, administrative units and settleme
 
 - Needs the municipalities of register B1 (the entities' parents); no migration.
 - The entities are `restricted` while the licence of the register's publication is not stated (D-064).
+
+**Flood zones** (D-066; **not deployed yet**): the integral flood hazard map of DRSV in `hazard_zone`, and the critical entities in it.
+
+| To | Run |
+|---|---|
+| Download the four layers (250 MB) | `python -m soca_fm.ingest drsv_hidro --layers flood_q10,flood_q100,flood_q500,flood_valid` (by hand; a file of a date on disk is not fetched again) |
+| Write the zones | `python -m soca_fm.infra floods` (about 8 minutes; `--layers` for some, `--again` to repeat a file) |
+| The critical entities in a municipality's flood zones | `python -m soca_fm.infra exposed Celje` (`--scenario Q10`, `Q100` or `Q500`) |
+| See the numbers of the acceptance checks | `python -m soca_fm.infra check` |
+
+- Order at the first deployment: `alembic upgrade head` (revision 0015: the table `hazard_zone`), the download, `infra floods`.
+- `hazard_zone` takes about 700 MB in the database (430 thousand pieces); `--again` leaves the old rows to vacuum.
+- `python -m soca_fm.ingest drsv_hidro` without `--layers` now fetches the flood layers too.
 ### 3.15 Forecasts (plan 13)
 
 The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a file in `src/soca_fm/models/`. **Nothing of it is a service yet.** Migration 0013 (`forecast_score`) is applied on sentinel since 2026-12-21, with the road network's 0014; the table stays empty until a run or `forecast score` is started.

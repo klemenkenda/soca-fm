@@ -1044,3 +1044,17 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 - **Scales on the overview's map** are drawn from the values that are plausible: inside the quantity's valid range and within eight median deviations of the median. What is left out is counted under the map, with the names in the hover. Air temperature has even steps (0.5, 1, 2, 2.5, 5 °C) over the middle 90 % of the values, six blue shades below zero and six orange above, zero always an edge when a value is below it. Water temperature has even steps in one hue; discharge and wind keep quantile classes, worked out anew from what is shown. Snow depth and precipitation are amounts and are drawn as bars on one scale, a dot where there is none.
 
 **Consequences.** A new threshold rule shows on the charts of its series without a change to the pages.
+
+## D-066: Flood zones from DRSV's integral flood hazard map, in hazard_zone (2026-12-21)
+
+**Context.** Plan 12 part E asks for a table of hazard zones, subdivided for fast intersection, with river floods from DRSV first, and acceptance check 5 asks that "entities of critical types inside Q100 flood zones in municipality X" answer in under 200 ms. DRSV publishes the integral flood hazard map (IKPN, CC BY 4.0 on OPSI) on the same server as the hydrography (D-055): the areas flooded at the 10-, 100- and 500-year flow as shapefiles (61 to 93 MB each), and the areas where its results are valid.
+
+**Decision.**
+
+- **The four layers are layers of the connector `drsv_hidro`** (`flood_q10`, `flood_q100`, `flood_q500`, `flood_valid`): same publisher, server, licence and way of keeping files.
+- **Table `hazard_zone`** (migration 0015) as plan 12 drew it: hazard, scenario, level, the zone's code, source, attributes, and the geometry in pieces of at most 256 points (`ST_Subdivide`, in D96/TM) with a GiST index. Each layer replaces its own rows; the same file is not imported twice. `level` stays empty: the hazard classes (IKRPN) are another layer, for later.
+- **The validity areas are a scenario (`valid`)**, not a mask: outside them the map says nothing, so "not in a Q100 zone" means "not flooded at Q100" only inside them. The question does not clip by them; an interface that shows "dry" should.
+- **Rings are put together by their role.** A shapefile polygon is outer rings (clockwise) and holes; each hole goes to the smallest outer ring around it, and PostGIS repairs the result by structure (`ST_MakeValid(…, 'method=structure')`). `ST_BuildArea`, tried first, lost 28 % of the area on zones whose rings touch.
+- **The question** (`hazards.exposed`, `python -m soca_fm.infra exposed`) takes the entities of critical types (`entity_type.critical`) inside the municipality's outline that intersect a zone of the scenario. Lines count (a bridge over the river is in the zone).
+
+**Consequences.** On the map of 2026-10-27: Q10 343.0 km² in 51,621 zones, Q100 579.5 km² in 54,627, Q500 746.9 km² in 41,145; validity areas 1,817.9 km². The stored area equals the area the map states (two zones of 0.00001 m² are dropped). In Ljubljana 79 critical entities stand in Q100 zones, all bridges; the question takes 31 to 97 ms (check 5). The import takes about 8 minutes for the four layers.
