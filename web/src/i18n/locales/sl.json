@@ -267,7 +267,8 @@
       "persistence": "zadnja vrednost, prenesena naprej",
       "seasonal_naive": "isti čas en cikel prej",
       "chronos2": "Chronos-2",
-      "chronos2_nwp": "Chronos-2 z vremensko napovedjo"
+      "chronos2_nwp": "Chronos-2 z vremensko napovedjo",
+      "chronos2_runoff": "Chronos-2 z dežjem, snegom in postajami gorvodno"
     },
     "rmse": "RMSE ({{unit}})",
     "r2": "R²",
@@ -275,6 +276,7 @@
     "modelShort": {
       "chronos2": "Nevronska mreža, ki se je učila na množici časovnih vrst; tu se uporablja brez dodatnega učenja.",
       "chronos2_nwp": "Nevronska mreža, ki se je učila na množici časovnih vrst; tu bere tudi vremensko napoved.",
+      "chronos2_runoff": "Nevronska mreža, ki se je učila na množici časovnih vrst; tu bere tudi pretok, pričakovan iz dežja in snega, in postaje gorvodno. To ni napoved poplav: visoke vode močno podceni.",
       "persistence": "Zadnja izmerjena vrednost ostane, kakršna je.",
       "seasonal_naive": "Vrednost ob istem času en cikel prej."
     }
@@ -1309,24 +1311,28 @@
     "about": {
       "chronos2": "Velika nevronska mreža za časovne vrste. Vidi zadnje tedne niza in poda najverjetnejši potek naprej, s pasom, v katerem naj bi bila vrednost v 8 od 10 primerov. O rekah ali zraku ne ve ničesar: nadaljuje vzorec, ki ga vidi.",
       "chronos2_nwp": "Ista mreža kot Chronos-2, ki dobi še vremensko napoved ECMWF, zato lahko vidi prihajajočo spremembo vremena.",
+      "chronos2_runoff": "Povprečje treh napovedi modela Chronos-2: samo iz postaje, s pretokom, ki ga pričakuje model snega in odtoka v porečju, in še s postajami gorvodno. Vidi prihajajoči dež in taljenje snega, izjemno poplavo pa močno podceni: 3. avgusta 2023 je dal približno osmino konice. Za poplave spremljajte opozorila ARSO.",
       "persistence": "Predpostavi, da zadnja izmerjena vrednost ostane, kakršna je. Za naslednje ure mirne reke jo je težko preseči, slaba pa je za vse, kar ima dnevni ritem.",
       "seasonal_naive": "Vrednost ob istem času en cikel prej: včeraj ali, pri elektriki, pred enim tednom. Vsi drugi modeli se merijo z njim: model, ki ni boljši, ni uporaben."
     },
     "trained": {
       "chronos2": "Množica časovnih vrst, ki so jih zbrali avtorji. Na slovenskih podatkih ga nismo učili.",
       "chronos2_nwp": "Množica časovnih vrst, ki so jih zbrali avtorji. Na slovenskih podatkih ga nismo učili.",
+      "chronos2_runoff": "Mreže Chronos-2 nismo učili. Model snega in odtoka je prilagojen dnevnim pretokom ARSO iz let 1995 do 2018 na 151 postajah.",
       "persistence": "Ničemer",
       "seasonal_naive": "Ničemer"
     },
     "input": {
       "chronos2": "Pretekle vrednosti niza, ki ga napoveduje",
       "chronos2_nwp": "Pretekle vrednosti niza in vremensko napoved ECMWF v najbližji točki mreže",
+      "chronos2_runoff": "Pretekle vrednosti postaje in najbližjih gorvodno; dež in temperatura nad porečjem, dve leti nazaj in v napovedi ECMWF naprej",
       "persistence": "Zadnjo vrednost; pas izhaja iz tega, koliko se je niz spreminjal prej",
       "seasonal_naive": "Vrednost en cikel prej; pas izhaja iz tega, koliko so se take vrednosti razlikovale prej"
     },
     "from": {
       "chronos2": "Amazon, objavljen z odprtimi utežmi,",
       "chronos2_nwp": "Amazon, objavljen z odprtimi utežmi,",
+      "chronos2_runoff": "Model odtoka je naš; Chronos-2 je izdelal Amazon, objavljen je z odprtimi utežmi,",
       "persistence": "Učbeniška metoda, naša koda",
       "seasonal_naive": "Učbeniška metoda, naša koda"
     },
