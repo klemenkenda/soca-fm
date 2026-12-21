@@ -1098,3 +1098,27 @@ def test_a_series_in_another_unit_is_not_held_to_the_quantitys_range(store):
     store.put("t:celsius", [(0, 275.0)])
     store.run(1)
     assert [a["subject"] for a in store.alerts("r.code = 'range'")] == [f"series:{store.ids['t:celsius']}"]
+
+
+def test_a_hazard_alert_is_also_an_event_with_its_start_and_end(store):
+    c = store.conn
+    c.execute("INSERT INTO event_type (code, name_en) VALUES ('threshold_exceedance', 'Threshold exceedance')")
+    assert c.execute("SELECT access_class FROM source WHERE name = 'soca_rules'").fetchone() == (
+        "public",
+    )  # rules sync
+    store.series("rad:1", "radioaktivnost", "dose_rate")
+    c.execute("UPDATE series SET access_class = 'public' WHERE key = 'rad:1'")
+    store.series("t:1", "arso_live", "air_temperature")
+    store.put("rad:1", [(0, 90), (30, 300), (60, 310)])
+    store.put("t:1", [(0, 99.0)])  # out of range: a data alert, and no event
+    store.run(61)
+    events = (
+        "SELECT type, ext_id, t_start, t_end, severity, magnitude, access_class, attrs FROM event ORDER BY event_id"
+    )
+    ((kind, ext, start, end, severity, peak, cls, attrs),) = c.execute(events).fetchall()
+    (a,) = store.alerts("a.class = 'hazard'")
+    assert (kind, start, end, severity, peak, cls) == ("threshold_exceedance", a["opened_at"], None, 2, 310, "public")
+    assert attrs["rule"] == "dose_rate_warning" and attrs["threshold"] == 250 and ext.startswith("alert:")
+    store.put("rad:1", [(120, 100), (150, 101)])
+    store.run(151)
+    assert c.execute("SELECT count(*), max(t_end) FROM event").fetchone() == (1, T0 + 120 * MIN)  # the same row, ended

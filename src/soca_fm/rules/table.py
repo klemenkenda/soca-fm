@@ -292,6 +292,11 @@ def sync(conn: psycopg.Connection[Any], path: Path | None = None) -> dict[str, i
             [r.code, r.cls, r.kind, r.level, Jsonb(r.selector()), Jsonb(r.params()), r.label_en, r.label_sl, r.basis, r.basis_url or None],
         ).rowcount  # fmt: skip
     disabled = conn.execute(_DISABLE, [list(KINDS), [r.code for r in rules]]).rowcount
+    from soca_fm.registry import sources  # the engine's own source: its events (threshold exceedances) need one
+
+    from .alerts import EVENT_SOURCE
+
+    sources.ensure(conn, EVENT_SOURCE)
     return {"rules": len(rules), "written": written, "disabled": disabled}
 
 
