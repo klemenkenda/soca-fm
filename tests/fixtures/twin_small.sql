@@ -42,9 +42,9 @@ INSERT INTO series (key, source_id, entity_id, quantity_id, variable, unit, stat
 SELECT 'arso_live:S' || i || ':t', 1, i, 1, 't', 'Cel', 'instant', '1 hour', 'measured', true, 'public',
        '{"station": "S", "name": "Air temperature at 2 m", "raw": {"operator": "somebody"}}'
 FROM generate_series(1, 6) i;
-INSERT INTO series (key, source_id, entity_id, quantity_id, variable, unit, statistic, period, kind, official, access_class)
+INSERT INTO series (key, source_id, entity_id, quantity_id, variable, unit, statistic, period, kind, official, access_class, meta)
 SELECT 'arso_live:S' || i || ':q', 1, i, 2, 'q', 'm3/s', 'instant', CASE WHEN i = 1 THEN '1 minute' ELSE '1 hour' END::interval,
-       'measured', true, 'public'
+       'measured', true, 'public', '{"name": "q"}'  -- a name that only repeats the variable: the API leaves it out
 FROM generate_series(1, 6) i;
 INSERT INTO series (key, source_id, entity_id, quantity_id, variable, unit, statistic, period, kind, official, access_class)
 SELECT 'eea_aq:S' || i || ':pm10', 2, i, 3, 'pm10', 'ug/m3', 'mean', '1 hour', 'measured', false, 'public'

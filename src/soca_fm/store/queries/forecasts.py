@@ -85,7 +85,7 @@ def series(conn: Conn, access: Access, group: str, model: str, ids: list[int]) -
     if run is None:
         return None, []
     query = f"""
-        SELECT s.series_id, s.source_id, e.name AS place, q.code AS quantity, s.meta ->> 'name' AS name, s.unit,
+        SELECT s.series_id, s.source_id, e.name AS place, q.code AS quantity, NULLIF(NULLIF(s.meta ->> 'name', s.variable), s.statistic) AS name, s.unit,
                l.ts AS measured_at,
                l.value AS measured, f.in_6h, f.in_24h, f.highest, f.highest_at
         FROM series s

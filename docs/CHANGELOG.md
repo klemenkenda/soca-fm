@@ -16,7 +16,7 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-21: A series is shown by its own name (code only; not deployed)
 
 - Seen by the owner: the page of `eles:si:production_nuclear_nek` was titled "Electric generation, Slovenia", and the series of power generation on the forecasts page all carried one name. The registry knew what each is (`meta.name`, from `semantics.csv`); the API did not give it and the pages showed the quantity alone.
-- API: a series has `name` (in `/series`, `/series/{id}`, an entity's series and the series of a forecast group). It is our description, not the provider's record, and goes to whoever may see the series.
+- API: a series has `name` (in `/series`, `/series/{id}`, an entity's series and the series of a forecast group). It is our description, not the provider's record, and goes to whoever may see the series. A name that only repeats the variable or the statistic ("sum", "max" of the earthquake counts) is left out.
 - Web: one rule, `seriesLabel`: the own name where there is one, else the quantity. Used on the series page (the quantity moves beside the place), the forecasts table (its search finds names too), the catalogue's table, the map panel, the place page and the dashboard widgets. The names are in English only.
 
 ## 2026-12-21: Plan 12 part D, dependencies between infrastructures (code)
