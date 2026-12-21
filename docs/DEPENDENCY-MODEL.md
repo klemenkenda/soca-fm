@@ -1,6 +1,6 @@
 # Dependency model
 
-*Written on 2026-12-20 for [plan 12](../plan/12-entities-and-infrastructure.md) part D, step 8. **Reviewed by the owner on 2026-12-21** (D-088); the decisions are in §11.*
+*Written on 2026-12-20 for [plan 12](../plan/12-entities-and-infrastructure.md) part D, step 8. **Reviewed by the owner on 2026-12-21** (D-089); the decisions are in §11.*
 
 This document says what the twin may claim about one piece of infrastructure depending on another, what each claim rests on, how a failure is followed through those dependencies, and how the result is worded. Scenario type 3 ([plan 14](../plan/14-scenarios.md) part D, [SCENARIOS.md](SCENARIOS.md)) and `infra/graph.py` are built on it.
 

@@ -1374,7 +1374,7 @@ In a summer with storms Chronos-2 beats both naive forecasts at every lead time,
 
 **Consequences.** A new service of the scheduler appears under "Other" until it gets a place in `api/status.py`; a test fails to remind us. In wall mode `status` is the board and `overview` the old overview.
 
-## D-088: The dependency model is agreed; the grid comes from the GURS cadastre (2026-12-21)
+## D-089: The dependency model is agreed; the grid comes from the GURS cadastre (2026-12-21)
 
 **Context.** `docs/DEPENDENCY-MODEL.md` (D-043) waited for the owner's review. It took substations from OpenStreetMap; meanwhile the cadastre is imported (D-077). Checking the cadastre's substations for the supply areas showed none in the whole north-east.
 
