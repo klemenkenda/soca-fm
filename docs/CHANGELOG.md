@@ -4,6 +4,10 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21 22:55: Plan 16, fewer API calls of a dashboard deployed on sentinel
+
+- Pulled ede7fc8 (PR #176), `jobs restart api`, then `npm ci` and `npm run build` in `web/`. Looked at live as a visitor only: `/dashboards`, `/board` and `/situation` without errors.
+
 ## 2026-12-21: Plan 16, fewer API calls of a dashboard (code)
 
 - New: `GET /series/{id}/chart`, the series, its values, thresholds and forecast in one answer. The charts and year calendars of dashboards use it; the charts of other pages ask as before.
