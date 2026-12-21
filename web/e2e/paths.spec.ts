@@ -80,6 +80,24 @@ test('the alerts page also lists what the board shows, and what the forecasts ex
   expect(api.unexpected).toEqual([]);
 });
 
+test('in a narrow window the menu opens over the page with its words, also when it was minimized before', async ({
+  page,
+}) => {
+  await serveApi(page, answers());
+  await page.goto('/alerts');
+  const alerts = page.getByRole('navigation').getByRole('link', { name: /Alerts/ });
+  await page.getByRole('button', { name: 'Minimize the menu' }).click();
+  const icon = (await alerts.locator('svg').first().boundingBox())!;
+  const link = (await alerts.boundingBox())!;
+  expect(Math.abs(icon.x + icon.width / 2 - link.x - link.width / 2)).toBeLessThan(1.5); // the count does not push it
+  await page.setViewportSize({ width: 600, height: 800 });
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await expect(alerts.getByText('Alerts')).toBeInViewport();
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/narrow.png' });
+  await alerts.click();
+  await expect(alerts).toBeHidden();
+});
+
 test('the language switches every label, number and date', async ({ page }) => {
   await serveApi(page, answers());
   await page.goto('/series/2');
