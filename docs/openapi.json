@@ -2857,6 +2857,120 @@
         "title": "ExposureItem",
         "type": "object"
       },
+      "ForecastCurve": {
+        "additionalProperties": false,
+        "properties": {
+          "p10": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "P10",
+            "type": "array"
+          },
+          "p50": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "P50",
+            "type": "array"
+          },
+          "p90": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "P90",
+            "type": "array"
+          },
+          "past": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Past",
+            "type": "array"
+          },
+          "series_id": {
+            "title": "Series Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "series_id",
+          "past",
+          "p10",
+          "p50",
+          "p90"
+        ],
+        "title": "ForecastCurve",
+        "type": "object"
+      },
+      "ForecastCurves": {
+        "additionalProperties": false,
+        "properties": {
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastCurve"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The beginning of the first value of every list.",
+            "title": "Start"
+          },
+          "step_s": {
+            "title": "Step S",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "group",
+          "step_s",
+          "items"
+        ],
+        "title": "ForecastCurves",
+        "type": "object"
+      },
       "ForecastEvaluation": {
         "additionalProperties": false,
         "properties": {
@@ -12953,6 +13067,79 @@
           }
         },
         "summary": "What is forecast, how fresh and how good",
+        "tags": [
+          "forecasts"
+        ]
+      }
+    },
+    "/api/v1/forecasts/{group}/curves": {
+      "get": {
+        "description": "Means of three hours in lists of equal length that all begin at `start`: what was measured\n(`past`) and the forecast (`p10`, `p50`, `p90`), null where there is nothing.",
+        "operationId": "forecast_curves_api_v1_forecasts__group__curves_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group",
+            "required": true,
+            "schema": {
+              "title": "Group",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastCurves"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "A week back and a week ahead of every series of a group, for small charts",
         "tags": [
           "forecasts"
         ]

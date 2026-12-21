@@ -806,6 +806,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/forecasts/{group}/curves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A week back and a week ahead of every series of a group, for small charts
+         * @description Means of three hours in lists of equal length that all begin at `start`: what was measured
+         *     (`past`) and the forecast (`p10`, `p50`, `p90`), null where there is nothing.
+         */
+        get: operations["forecast_curves_api_v1_forecasts__group__curves_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/forecasts/{group}/series": {
         parameters: {
             query?: never;
@@ -2446,6 +2467,33 @@ export interface components {
              * @description By category: what is counted.
              */
             subject?: ("building" | "entity") | null;
+        };
+        /** ForecastCurve */
+        ForecastCurve: {
+            /** P10 */
+            p10: (number | null)[];
+            /** P50 */
+            p50: (number | null)[];
+            /** P90 */
+            p90: (number | null)[];
+            /** Past */
+            past: (number | null)[];
+            /** Series Id */
+            series_id: number;
+        };
+        /** ForecastCurves */
+        ForecastCurves: {
+            /** Group */
+            group: string;
+            /** Items */
+            items: components["schemas"]["ForecastCurve"][];
+            /**
+             * Start
+             * @description The beginning of the first value of every list.
+             */
+            start?: string | null;
+            /** Step S */
+            step_s: number;
         };
         /** ForecastEvaluation */
         ForecastEvaluation: {
@@ -7259,6 +7307,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ForecastGroups"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    forecast_curves_api_v1_forecasts__group__curves_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastCurves"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description An argument cannot be used. */

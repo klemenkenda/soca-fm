@@ -163,10 +163,13 @@ test('forecasts: from the first page to the curve of one place', async ({ page }
   await expect(page.getByRole('heading', { level: 1, name: 'Forecasts' })).toBeVisible();
   const row = page.getByRole('row', { name: /Bača pri Modreju/ });
   await expect(row).toContainText('142.4 m³/s');
+  await expect(row.getByRole('img', { name: /a week measured and the forecast/ })).toBeVisible();
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/forecasts.png' });
   await row.getByRole('link').click();
   await expect(page).toHaveURL(/\/series\/2$/);
   await expect(page.getByRole('region', { name: 'Forecast' })).toBeVisible();
+  await expect(page.getByText(/^Forecast issued 21 Dec 2026/)).toBeVisible(); // in the chart of the data
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/series-forecast.png' });
   expect(api.unexpected).toEqual([]);
 });
 

@@ -55,7 +55,7 @@ export function SeriesPage() {
                 </div>
                 <SeriesChart series={data} label={name} />
               </div>
-              <SeriesForecast series={data} label={name} />
+              <SeriesForecast series={data} />
               <section className={css.section}>
                 <h2>{t('series.about')}</h2>
                 <dl className={css.facts}>

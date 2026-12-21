@@ -6,7 +6,9 @@ import sl from './i18n/locales/sl.json';
 import { ANONYMOUS, person, renderApp, stubApi } from './test/app';
 
 vi.mock('./components/TimeChart', () => ({
-  default: (props: { label: string; ts: string[] }) => <div data-testid="chart">{`${props.label} ${props.ts.length}`}</div>,
+  default: (props: { label: string; ts: string[]; forecast?: { ts: string[] } }) => (
+    <div data-testid="chart">{`${props.label} ${props.ts.length}${props.forecast ? `, forecast ${props.forecast.ts.length}` : ''}`}</div>
+  ),
 }));
 
 // Leaflet draws nothing in a page without layout: the test sees the dots it would draw instead
@@ -188,14 +190,20 @@ test('a forecast series shows the newest run of one model and how good the model
   };
   stubApi({
     ...BASE,
-    'GET /api/v1/series/2': { body: { ...SERIES, latest: LATEST, attribution: [CREDIT], meta: {} } },
+    'GET /api/v1/series/2': {
+      body: { ...SERIES, last_ts: '2026-12-21T00:00:00Z', latest: LATEST, attribution: [CREDIT], meta: {} },
+    },
     'GET /api/v1/series/2/data': { body: DATA },
     'GET /api/v1/series/2/rules': { body: { series_id: 2, items: [] } },
     'GET /api/v1/series/2/forecast': { body: FORECAST },
   });
   await renderApp('/series/2');
   const part = within(await screen.findByRole('region', { name: 'Forecast' }));
-  expect(await part.findByTestId('chart')).toHaveTextContent('Forecast: Discharge 2');
+  // the curve is drawn on in the chart of the data, but not in a year of it, where it would be a speck
+  expect(await screen.findByTestId('chart')).toHaveTextContent(/^Discharge 3$/);
+  await userEvent.click(screen.getByRole('button', { name: '7 days' }));
+  await waitFor(() => expect(screen.getByTestId('chart')).toHaveTextContent('Discharge 3, forecast 2'));
+  expect(screen.getByText(/^Forecast issued 21 Dec 2026/)).toBeInTheDocument();
   expect(part.getByText(/last value carried forward, issued 21 Dec 2026/)).toBeInTheDocument();
   // history and the issued forecasts are two tables, never added together
   expect(part.getByRole('heading', { name: 'How good it was on history' })).toBeInTheDocument();

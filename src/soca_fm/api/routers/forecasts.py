@@ -67,6 +67,27 @@ def forecast_series(group: str, request: Request, db: Database, access: Caller) 
 
 
 @router.get(
+    "/forecasts/{group}/curves",
+    response_model=models.ForecastCurves,
+    summary="A week back and a week ahead of every series of a group, for small charts",
+    responses=NOT_FOUND,
+)
+def forecast_curves(group: str, request: Request, db: Database, access: Caller) -> Response:
+    """Means of three hours in lists of equal length that all begin at `start`: what was measured
+    (`past`) and the forecast (`p10`, `p50`, `p90`), null where there is nothing."""
+    serve = _serve()
+
+    def build() -> tuple[Any, set[int]]:
+        found = next((g for g in serve.groups(db.conn, access, dt.datetime.now(dt.UTC)) if g["id"] == group), None)
+        if found is None:
+            raise not_found("group of forecasts")
+        start, rows = by_group.curves(db.conn, access, group, found["model"], found["series"])
+        return {"group": group, "start": start, "step_s": by_group.CURVE_STEP_S, "items": rows}, set()
+
+    return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
+
+
+@router.get(
     "/series/{series_id}/forecast",
     response_model=models.SeriesForecast,
     summary="The forecast of a series and how good it has been",

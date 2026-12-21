@@ -304,6 +304,22 @@ export function answers(me: object = ANONYMOUS): Record<string, Answer> {
         ],
       },
     },
+    'GET /api/v1/forecasts/rivers/curves': {
+      body: {
+        group: 'rivers',
+        start: '2026-12-14T06:00:00Z',
+        step_s: 10800,
+        items: [
+          {
+            series_id: 2,
+            past: Array.from({ length: 112 }, (_, i) => (i < 56 ? 90 + 40 * Math.sin(i / 6) : null)),
+            p10: Array.from({ length: 112 }, (_, i) => (i >= 56 && i < 80 ? 100 - i / 4 : null)),
+            p50: Array.from({ length: 112 }, (_, i) => (i >= 56 && i < 80 ? 110 : null)),
+            p90: Array.from({ length: 112 }, (_, i) => (i >= 56 && i < 80 ? 115 + i / 4 : null)),
+          },
+        ],
+      },
+    },
     'GET /api/v1/forecasts/rivers/series': {
       body: {
         group: 'rivers',

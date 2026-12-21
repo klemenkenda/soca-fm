@@ -212,12 +212,13 @@
       "warning": "Opozorilo",
       "alarm": "Alarm"
     },
-    "basis": "vir"
+    "basis": "vir",
+    "forecast": "Napoved, izdana {{issued}}, do {{to}}; vrednost je v pasu v 8 od 10 primerov."
   },
   "forecast": {
     "title": "Napoved",
     "run": "{{model}}, izdana {{issued}}, sega do {{to}}.",
-    "band": "Črta je napoved; v pasu se vrednost pričakuje v 8 primerih od 10.",
+    "band": "Njena krivulja je na zgornjem grafu.",
     "none": "Za to časovno vrsto ni shranjene trenutne napovedi modela {{model}}.",
     "origin": {
       "backtest": "Kako dobra je bila na zgodovini",
@@ -1041,6 +1042,8 @@
     "run_one": "{{n}} vrsta, doseg {{horizon}}, nov izračun na {{every}}.",
     "run_two": "{{n}} vrsti, doseg {{horizon}}, nov izračun na {{every}}.",
     "run_few": "{{n}} vrste, doseg {{horizon}}, nov izračun na {{every}}.",
-    "run_other": "{{n}} vrst, doseg {{horizon}}, nov izračun na {{every}}."
+    "run_other": "{{n}} vrst, doseg {{horizon}}, nov izračun na {{every}}.",
+    "curve": "Teden nazaj, teden naprej",
+    "curveOf": "{{place}}, {{quantity}}: izmerjeni teden in napoved"
   }
 }
