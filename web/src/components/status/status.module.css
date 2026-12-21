@@ -62,3 +62,9 @@
 }
 .filters input { width: 260px; max-width: 100%; }
 .panel .facts { margin-top: 16px; }
+.curve { display: block; }
+.curve polygon { fill: var(--band); }
+.curve line { stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 2 3; }
+.curve path { fill: none; stroke: var(--cyan); stroke-width: 1.5; stroke-linejoin: round; }
+.curve path[data-forecast] { stroke-dasharray: 3.5 2.5; }
+.curveCell { width: 246px; padding-top: 6px !important; padding-bottom: 6px !important; vertical-align: middle !important; }

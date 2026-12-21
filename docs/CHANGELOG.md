@@ -19,6 +19,20 @@ Times are local (CET) unless marked UTC.
 - `docs/DEPENDENCY-MODEL.md` reviewed by the owner, all proposals agreed; the grid comes from GURS, not OpenStreetMap (D-089).
 - `infra utilities` left out the substations that four distribution companies register without a name (Murska Sobota, Ptuj, Celje, Velenje, Kranj, ...): 114 substations instead of 76. To deploy: DEPLOYMENT.md §3.14, `infra utilities --layers power --again`, then the hazard grades and `infra exposure`.
 
+## 2026-12-21: Plan 15, what a visitor sees (code)
+
+- Without a login: Slovenia now (first page), the map, forecasts, alerts, public dashboards. The board of parts and the catalogue need a login, in the menu and in the API (`GET /status`, `GET /catalogue`: 401). See the end of D-087.
+
+## 2026-12-21: Plan 15, the forecast in the chart of the data, small curves on the forecasts page (code)
+
+- Every chart of a series up to 31 days goes on with the newest forecast: dashed, with its 10-90 % band, and a line where it was issued. Also in the map's panel, the catalogue and on dashboards.
+- `/forecasts`: a small graph in each row, a week measured and up to a week forecast (`GET /forecasts/{group}/curves`, means of 3 hours). Rivers, air and sea are forecast 3 days ahead, electricity 7.
+- `/forecasts` counted every series of a group; now only those in the newest run.
+
+## 2026-12-21 14:10: Plan 15, the board of parts and the forecasts page deployed on sentinel
+
+- Pulled a272a32 (PR #127), `jobs restart api`, `web/` built. Checked as a visitor: all parts ok but the download of history (two archives make no progress).
+
 ## 2026-12-21: Plan 13, weather forecasts as inputs of a forecast (code)
 
 - `forecast/weather.py`, `covariates` in `targets.yaml`, model `chronos2_nwp`, `backtest --oracle` (D-088). Air runs and shows `chronos2_nwp`; rivers are unchanged. To deploy: pull, `jobs restart forecast`, `jobs restart api`; DEPLOYMENT.md §3.15.

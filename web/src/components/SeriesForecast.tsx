@@ -1,17 +1,13 @@
-// The forecast of a series: the newest run of one model as a curve with its 10–90 % band, and how
+// About the forecast of a series (its curve is in the series' chart): which model and run, and how
 // that model has done on this series, on history (a back-test) and on the forecasts it issued.
-import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useForecast, type Series } from '../api/queries';
 import { formatDay, formatInstant, formatNumber, formatUnit } from '../format';
 import page from '../pages/page.module.css';
 import css from './SeriesChart.module.css';
-import { Loading } from './states';
 
-const TimeChart = lazy(() => import('./TimeChart'));
-
-export function SeriesForecast({ series, label }: { series: Series; label: string }) {
+export function SeriesForecast({ series }: { series: Series }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const answer = useForecast(series.series_id);
@@ -29,29 +25,14 @@ export function SeriesForecast({ series, label }: { series: Series; label: strin
     <section className={page.section} aria-label={t('forecast.title')}>
       <h2>{t('forecast.title')}</h2>
       {run && run.values.length > 0 ? (
-        <div className={css.chart}>
-          <Suspense fallback={<Loading />}>
-            <TimeChart
-              ts={run.values.map((v) => v.ts)}
-              value={run.values.map((v) => v.p50 ?? null)}
-              min={run.values.map((v) => v.p10 ?? null)}
-              max={run.values.map((v) => v.p90 ?? null)}
-              unit={unit}
-              localDay={series.time_label === 'local_day'}
-              periodS={series.period_s}
-              lang={lang}
-              label={`${t('forecast.title')}: ${label}`}
-            />
-          </Suspense>
-          <p className={css.summary}>
-            {t('forecast.run', {
-              model,
-              issued: formatInstant(run.issue_time, lang),
-              to: formatInstant(run.values.at(-1)!.ts, lang, series.time_label),
-            })}{' '}
-            {t('forecast.band')}
-          </p>
-        </div>
+        <p className={css.summary}>
+          {t('forecast.run', {
+            model,
+            issued: formatInstant(run.issue_time, lang),
+            to: formatInstant(run.values.at(-1)!.ts, lang, series.time_label),
+          })}{' '}
+          {t('forecast.band')}
+        </p>
       ) : (
         <p className={css.summary}>{t('forecast.none', { model })}</p>
       )}

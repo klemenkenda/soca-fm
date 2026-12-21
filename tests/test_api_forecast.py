@@ -120,9 +120,17 @@ def test_the_groups_are_listed_with_their_state_and_what_they_say(app, forecasts
     (row,) = said["items"]
     assert row["series_id"] == PM10 and row["highest"] == 21.0 and row["in_6h"] is None  # it reaches three hours
     assert anybody.get(V1 + "/forecasts/nothing/series").status_code == 404
+    assert anybody.get(V1 + "/forecasts/nothing/curves").status_code == 404
+
+    small = ok(anybody.get(V1 + "/forecasts/air/curves"), models.ForecastCurves)
+    (curve,) = small["items"]
+    assert small["start"].startswith("2026-12-09T06:00") and {len(curve[k]) for k in ("past", "p10", "p50")} == {112}
+    # 07, 08 and 09 h: two of them in the first three hours after the issue, one in the next
+    assert curve["p50"][55:59] == [None, 21.0, 21.0, None] and curve["p90"][56] == 26.0
 
     with twin.connect() as conn:
         conn.execute("UPDATE series SET access_class = 'internal' WHERE series_id = %s", [PM10])
     app.state.cache.clear()
     assert ok(anybody.get(V1 + "/forecasts"))["items"] == []
     assert anybody.get(V1 + "/forecasts/air/series").status_code == 404
+    assert anybody.get(V1 + "/forecasts/air/curves").status_code == 404

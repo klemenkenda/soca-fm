@@ -94,3 +94,18 @@ class ForecastSeriesList(Model):
     issue_time: dt.datetime | None = None
     items: list[ForecastSeriesItem]
     attribution: list[Credit] = []
+
+
+class ForecastCurve(Model):
+    series_id: int
+    past: list[float | None]
+    p10: list[float | None]
+    p50: list[float | None]
+    p90: list[float | None]
+
+
+class ForecastCurves(Model):
+    group: str
+    start: dt.datetime | None = Field(None, description="The beginning of the first value of every list.")
+    step_s: int
+    items: list[ForecastCurve]

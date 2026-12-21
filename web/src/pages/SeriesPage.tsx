@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 
 import { downloadUrl, useMe, useQuantities, useSeries } from '../api/queries';
+import { hasRole } from '../auth';
 import flow from '../components/catalogue/catalogue.module.css';
 import { Download } from '../components/Download';
 import { SeriesChart } from '../components/SeriesChart';
@@ -19,12 +20,15 @@ export function SeriesPage() {
   const series = useSeries(id);
   const quantities = useQuantities(lang);
   const me = useMe();
+  const insider = hasRole(me.data, 'viewer'); // the catalogue is for those who are logged in
 
   return (
     <>
-      <p className={css.crumbs}>
-        <Link to="/catalogue">{t('catalogue.title')}</Link>
-      </p>
+      {insider && (
+        <p className={css.crumbs}>
+          <Link to="/catalogue">{t('catalogue.title')}</Link>
+        </p>
+      )}
       <Answer query={series}>
         {(data) => {
           const code = data.quantity ?? data.variable ?? '';
@@ -55,7 +59,7 @@ export function SeriesPage() {
                 </div>
                 <SeriesChart series={data} label={name} />
               </div>
-              <SeriesForecast series={data} label={name} />
+              <SeriesForecast series={data} />
               <section className={css.section}>
                 <h2>{t('series.about')}</h2>
                 <dl className={css.facts}>
@@ -63,7 +67,11 @@ export function SeriesPage() {
                   <dd className={css.key}>{data.key}</dd>
                   <dt>{t('series.source')}</dt>
                   <dd>
-                    <Link to={`/catalogue/sources/${encodeURIComponent(data.source)}`}>{data.source}</Link>
+                    {insider ? (
+                      <Link to={`/catalogue/sources/${encodeURIComponent(data.source)}`}>{data.source}</Link>
+                    ) : (
+                      data.source
+                    )}
                   </dd>
                   {data.entity_id != null && (
                     <>
