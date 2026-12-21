@@ -77,7 +77,7 @@ ssh klemen@sentinel.ijs.si
   ```powershell
   ssh klemen@sentinel.ijs.si "pwsh -NoProfile -ExecutionPolicy Bypass -File D:\Users\Klemen\soca-fm-scratch\x.ps1"
   ```
-- An `ssh` started inside an ssh session (for example sentinel → atena) can hang waiting for input. Use `ssh -n`.
+- An `ssh` started inside an ssh session (for example sentinel → atena) can hang waiting for input. Use `ssh -n`. A connector that calls ssh itself and pipes a script into it (`atena`) cannot: started from an ssh session it waits for ever, with nothing in its log. Start it detached (`Invoke-CimMethod -ClassName Win32_Process -MethodName Create`, output to a file under `data\logs`), or let the supervisor run it.
 - Programs started from an ssh session end with it. Long jobs belong in the supervisor. For a rare one-off, start it with `Invoke-CimMethod Win32_Process -MethodName Create`.
 
 ### 3.3 Folders

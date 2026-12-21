@@ -12,6 +12,15 @@ With the owner's go, in the live checkout:
 - `python -m soca_fm.ingest zzzs_rizddz`: `rizddz_20261220.zip`, 0.5 MB. `python -m soca_fm.ingest gurs_rn`: `addresses_20261219.zip`, 109 MB.
 - `python -m soca_fm.infra health`: 728 entities created (31 hospitals, 60 health centres, 385 pharmacies, 252 care homes), all with their municipality, 724 placed at their house number, all `restricted`. A second run skipped the files. No migration, nothing restarted.
 - `infra check`: 27 public hospitals, as NIJZ counts (check 4).
+## 2026-12-21: ARSO's river and groundwater pages of summer 2020 in the live corpus (01:03 to 01:07)
+
+With the owner's go:
+
+- PR 78 (the crawl's series belong to ARSO's gauges in the registry) and PR 81 (the rest of plan 13's first part) merged; sentinel pulled.
+- `python -m soca_fm.ingest atena --what arso2020` on sentinel, in the live checkout: both extracts fetched from atena (reading only there), `arso_amp2020_surface.parquet` (2.78 M rows, 520 series) and `arso_amp2020_ground.parquet` (0.48 M rows, 156 series) written to `data\raw\atena`. Log: `data\logs\atena_arso2020_import.log`.
+- The registry job and the loader took it from there: 676 series, 3,263,520 values, 2020-05-23 to 2020-09-15, on 250 `arso_hydro` entities and four wells without an ARSO code. 147 gauges now have discharge from both the live feed and the crawl.
+- A first start of the import, straight from an ssh session, hung for 37 minutes without doing anything: the connector's own ssh to atena waits for ever when started that way. It was stopped (only its own processes) and started again detached; then it took four minutes. DEPLOYMENT.md (remote commands) says so now.
+- A back-test of the group `rivers` over summer 2020 (files only, `D:\Users\Klemen\soca-fm-plan13-out\summer2020`); numbers in D-057. The worktree `soca-fm-plan13` on sentinel stands at main.
 
 ## 2026-12-21: Plan 12, hospitals and other health providers (code only; nothing is deployed)
 
