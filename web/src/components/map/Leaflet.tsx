@@ -88,9 +88,20 @@ function rings(geometry: { [key: string]: unknown } | null | undefined): L.LatLn
   return polys.map((p) => p[0]!.map(([x, y]) => [y!, x!] as L.LatLngTuple));
 }
 
+/** An open alert at a place: a triangle, orange for a warning and red for an alarm (shape and a word, never colour alone). */
+export interface AlertMark {
+  id: number;
+  place: number | null;
+  lon: number;
+  lat: number;
+  level: string;
+  tip: string[];
+}
+
 interface Props {
   base: MapBase | undefined;
   dots: Dot[];
+  alerts?: AlertMark[];
   cells: HeatCell[];
   cellDeg: number;
   selected: number | null;
@@ -100,13 +111,14 @@ interface Props {
   label: string;
 }
 
-export function LeafletMap({ base, dots, cells, cellDeg, selected, basemap, dark, onPick, label }: Props) {
+export function LeafletMap({ base, dots, alerts, cells, cellDeg, selected, basemap, dark, onPick, label }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const tiles = useRef<L.TileLayer | null>(null);
   const veil = useRef<L.LayerGroup | null>(null);
   const dotLayer = useRef<L.LayerGroup | null>(null);
   const heatLayer = useRef<L.LayerGroup | null>(null);
+  const alertLayer = useRef<L.LayerGroup | null>(null);
   const pick = useRef(onPick);
   useEffect(() => {
     pick.current = onPick;
@@ -130,6 +142,8 @@ export function LeafletMap({ base, dots, cells, cellDeg, selected, basemap, dark
     veil.current = L.layerGroup().addTo(m);
     heatLayer.current = L.layerGroup().addTo(m);
     dotLayer.current = L.layerGroup().addTo(m);
+    m.createPane('alerts').style.zIndex = '620'; // above the places, below the tooltips
+    alertLayer.current = L.layerGroup().addTo(m);
     map.current = m;
     // while nobody has zoomed or panned, a change of size (the side panel opening) fits the country again
     let fitted = true;
@@ -269,6 +283,27 @@ export function LeafletMap({ base, dots, cells, cellDeg, selected, basemap, dark
     const m = map.current;
     if (sel && m && !m.getBounds().pad(-0.1).contains([sel.lat, sel.lon])) m.panTo([sel.lat, sel.lon]);
   }, [dots, selected, dark]);
+
+  // the open alerts, above the places; alarms drawn last, so they lie on top
+  useEffect(() => {
+    const group = alertLayer.current;
+    if (!group) return;
+    group.clearLayers();
+    for (const a of [...(alerts ?? [])].sort((x, y) => (x.level === 'alarm' ? 1 : 0) - (y.level === 'alarm' ? 1 : 0))) {
+      const icon = L.divIcon({
+        className: `${css.alertMark} ${a.level === 'alarm' ? css.alarm : css.warning}`,
+        iconSize: [24, 21],
+        iconAnchor: [12, 16],
+      });
+      const marker = L.marker([a.lat, a.lon], { icon, pane: 'alerts', keyboard: false }).bindTooltip(tipOf(a.tip), {
+        direction: 'top',
+        offset: [0, -12],
+        className: css.leafTip,
+      });
+      if (a.place != null) marker.on('click', () => pick.current(a.place!));
+      marker.addTo(group);
+    }
+  }, [alerts]);
 
   return <div ref={box} className={css.leaflet} role="region" aria-label={label} />;
 }

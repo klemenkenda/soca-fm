@@ -1,0 +1,39 @@
+.explore {
+  margin: 28px 0 8px; padding: 22px 24px 24px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius); scroll-margin-top: 20px;
+}
+.head { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-start; justify-content: space-between; margin-bottom: 14px; }
+.head h2 { margin: 0; font-size: 19px; font-weight: 650; }
+.key { margin: 4px 0 0; font-family: var(--mono); font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
+.links { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 14px; }
+.close {
+  width: 30px; height: 30px; padding: 0; font-size: 20px; line-height: 1; color: var(--muted); background: none;
+  border: 1px solid var(--line); border-radius: var(--radius-s); cursor: pointer;
+}
+.close:hover { color: var(--fg); background: var(--chip); }
+.subhead { margin: 26px 0 12px; font-size: 15px; font-weight: 650; }
+.quiet { color: var(--muted); }
+.numbers { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 0; }
+.num { padding: 10px 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-s); }
+.num dt { font-size: 12.5px; color: var(--muted); }
+.num dd { margin: 3px 0 0; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.num small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--muted); }
+.note { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-top: 18px; }
+.card { margin: 0; padding: 14px 14px 10px; border: 1px solid var(--line); border-radius: var(--radius-s); }
+.card figcaption { display: grid; gap: 2px; margin-bottom: 8px; font-size: 14px; }
+.card figcaption span { font-size: 12.5px; color: var(--muted); }
+.svg { display: block; width: 100%; height: auto; overflow: visible; }
+.axis { stroke: var(--line-strong); }
+.rule { stroke: var(--line); }
+.tick { font-size: 11px; fill: var(--dim); font-variant-numeric: tabular-nums; }
+.bar { fill: var(--accent); }
+.bar:hover { fill: var(--accent-strong); }
+.band { fill: var(--band); }
+.mean { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.hit { fill: transparent; }
+.hit:hover { fill: var(--accent-wash); fill-opacity: 0.6; }
+.table { margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+.table summary { cursor: pointer; }
+.table table { margin-top: 6px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.table th, .table td { padding: 2px 12px 2px 0; text-align: left; font-weight: 400; }

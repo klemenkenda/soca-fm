@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router';
 
 import { downloadUrl, useMe, useQuantities, useSeries } from '../api/queries';
 import flow from '../components/catalogue/catalogue.module.css';
+import { Download } from '../components/Download';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
 import { Value } from '../components/Value';
@@ -30,6 +31,7 @@ export function SeriesPage() {
           return (
             <>
               <h1>{name}</h1>
+              {data.place && <p className={css.lead}>{data.place}</p>}
               <div className={css.card}>
                 <div className={css.cardHead}>
                   <Value
@@ -41,9 +43,13 @@ export function SeriesPage() {
                     maxDigits={3}
                   />
                   {me.data?.may_download && (
-                    <a className={flow.download} href={downloadUrl({ series: [data.series_id] })} download>
+                    <Download
+                      className={flow.download}
+                      href={downloadUrl({ series: [data.series_id] })}
+                      sources={[data.source]}
+                    >
                       {t('catalogue.download')}
-                    </a>
+                    </Download>
                   )}
                 </div>
                 <SeriesChart series={data} label={name} />
@@ -60,8 +66,9 @@ export function SeriesPage() {
                   {data.entity_id != null && (
                     <>
                       <dt>{t('series.place')}</dt>
-                      <dd>
-                        <Link to={`/entities/${data.entity_id}`}>{t('series.openPlace')}</Link>
+                      <dd className={css.placeCell}>
+                        <Link to={`/entities/${data.entity_id}`}>{data.place ?? t('series.openPlace')}</Link>
+                        <Link to={`/map?place=${data.entity_id}`}>{t('explore.onMap')}</Link>
                       </dd>
                     </>
                   )}

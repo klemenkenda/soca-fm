@@ -94,3 +94,13 @@
 .barLegend { display: flex; align-items: flex-end; gap: 14px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .barLegend li { display: flex; align-items: flex-end; gap: 6px; }
 .barLegend span { display: block; width: 8px; border-radius: 2px; }
+.stack { display: grid; gap: 24px; min-width: 0; }
+.alerts { list-style: none; margin: 0; padding: 0; }
+.alerts li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 10px; padding: 9px 0; font-size: 13.5px; border-top: 1px solid var(--line); }
+.alerts li:first-child { border-top: 0; padding-top: 0; }
+.alertText { display: grid; gap: 2px; }
+.alertText small { color: var(--muted); font-size: 12.5px; }
+.tri { width: 14px; height: 12px; margin-top: 3px; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.tri[data-level='warning'] { background: var(--cat-2); }
+.tri[data-level='alarm'] { background: var(--rose); }
+.more { margin: 12px 0 0; font-size: 13.5px; }

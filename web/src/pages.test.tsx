@@ -23,6 +23,7 @@ vi.mock('./components/map/Leaflet', async (actual) => ({
 
 const CREDIT = { source: 'arso_hydro', title: 'ARSO rivers', attribution: 'Vir: ARSO', licence: 'CC BY 4.0', licence_url: 'https://example.org/cc' };
 const SERIES = {
+  place: 'Bača pri Modreju',
   series_id: 2, key: 'arso:hydro:surface:8500:discharge_m3s:daily', source: 'arso_hydro', entity_id: 1049,
   quantity: 'discharge', variable: 'discharge_m3s', unit: 'm3/s', statistic: 'mean', period_s: 86400,
   time_label: 'local_day', time_source: 'feed', kind: 'measured', official: true, access_class: 'public',
@@ -56,6 +57,9 @@ test('the catalogue goes from a field to a source; a search finds places and ser
     'GET /api/v1/catalogue': { body: { groups: GROUPS } },
     'GET /api/v1/entities': { body: { items: [{ entity_id: 1049, type: 'monitoring_station', name: 'Bača pri Modreju', geom_quality: 'exact' }], attribution: [] } },
     'GET /api/v1/series': { body: { items: [SERIES], next: null, attribution: [CREDIT] } },
+    'GET /api/v1/series/2': { body: { ...SERIES, latest: LATEST, attribution: [CREDIT], meta: {} } },
+    'GET /api/v1/series/2/data': { body: DATA },
+    'GET /api/v1/series/2/rules': { body: { series_id: 2, items: [] } },
   });
   const { router } = await renderApp('/catalogue');
   // all sources, with licence and coverage, while nothing is chosen
@@ -69,13 +73,30 @@ test('the catalogue goes from a field to a source; a search finds places and ser
   expect(router.state.location.search).toBe('?domain=hydro');
   expect(water).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByRole('button', { name: /Field water/ })).toBeInTheDocument(); // the choice as a chip
-  expect(await screen.findByRole('link', { name: 'Discharge' })).toHaveAttribute('href', '/series/2');
+  // a series is described by its place and statistic, with a way to its place on the map
+  const choose = await screen.findByRole('button', { name: 'Discharge' });
+  expect(screen.getByRole('link', { name: 'Bača pri Modreju' })).toHaveAttribute('href', '/entities/1049');
+  expect(screen.getByRole('link', { name: 'Show Bača pri Modreju on the map' })).toHaveAttribute('href', '/map?place=1049');
+  expect(screen.getByText('mean, 1 d; official')).toBeInTheDocument();
   expect(calls.some((c) => c.url.includes('/api/v1/series?') && c.url.includes('domain=hydro'))).toBe(true);
   expect(screen.queryByRole('link', { name: /Download Parquet/ })).not.toBeInTheDocument(); // nobody may not
 
+  // choosing it shows a first look at it below the list, and the choice is in the address
+  await userEvent.click(choose);
+  expect(router.state.location.search).toBe('?domain=hydro&series=2');
+  const panel = within(await screen.findByRole('region', { name: 'Discharge at Bača pri Modreju' }));
+  expect(await panel.findByTestId('chart')).toBeInTheDocument();
+  expect(await panel.findByText('The last year in numbers')).toBeInTheDocument();
+  expect(await panel.findByText('Values')).toBeInTheDocument();
+  expect(panel.getByRole('link', { name: 'Show on the map' })).toHaveAttribute('href', '/map?place=1049');
+  await userEvent.click(panel.getByRole('button', { name: 'Close' }));
+  expect(router.state.location.search).toBe('?domain=hydro');
+
   await userEvent.type(screen.getByRole('searchbox'), 'bača');
   await waitFor(() => expect(router.state.location.search).toBe('?domain=hydro&q=ba%C4%8Da'));
-  expect(await screen.findByRole('link', { name: 'Bača pri Modreju' })).toHaveAttribute('href', '/entities/1049');
+  // the place is found too, listed below the series (whose description names it as well)
+  await waitFor(() => expect(screen.getAllByRole('link', { name: 'Bača pri Modreju' })).toHaveLength(2));
+  for (const link of screen.getAllByRole('link', { name: 'Bača pri Modreju' })) expect(link).toHaveAttribute('href', '/entities/1049');
   expect(screen.getByText('monitoring station')).toBeInTheDocument();
   expect(screen.getByText('m³/s')).toBeInTheDocument();
   expect(screen.getByText(/Vir: ARSO/)).toBeInTheDocument();
@@ -91,8 +112,18 @@ test('a person of an institution that may download is offered Parquet of the cho
   });
   await renderApp('/catalogue?quantity=discharge');
   const link = await screen.findByRole('link', { name: /Download Parquet/ });
-  expect(link).toHaveAttribute('href', '/api/v1/download?quantity=discharge');
   expect(link).toHaveTextContent(/300 series, 4\s?m values/i); // compact numbers differ a little between ICU versions
+  // the file comes only after the licences of its sources are agreed to
+  await userEvent.click(link);
+  const dialog = within(await screen.findByRole('dialog', { name: 'Licence of the data' }));
+  expect(dialog.getByText('ARSO rivers')).toBeInTheDocument();
+  expect(dialog.getByRole('link', { name: 'CC BY 4.0' })).toHaveAttribute('href', 'https://example.org/cc');
+  expect(dialog.getByText('Cite as: Vir: ARSO')).toBeInTheDocument();
+  expect(dialog.getByRole('button', { name: 'Download' })).toBeDisabled();
+  await userEvent.click(dialog.getByRole('checkbox'));
+  expect(dialog.getByRole('link', { name: 'Download' })).toHaveAttribute('href', '/api/v1/download?quantity=discharge');
+  await userEvent.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
 test('a source shows its licence and its series, a page at a time', async () => {
@@ -362,6 +393,19 @@ test('the map shows measured places first, filters them, and opens a place besid
       },
     },
     'GET /api/v1/series/2/data': { body: DATA },
+    'GET /api/v1/alerts': {
+      body: {
+        items: [
+          {
+            alert_id: 7, class: 'hazard', level: 'alarm', state: 'open', rule: 'high_water_3', series_id: 2, entity_id: 1,
+            subject: 'series:2', title: 'Litija: Discharge above the third high-water level', opened_at: new Date().toISOString(),
+            last_value: 1250, threshold: 1180, unit: 'm3/s', place: 'Litija', lon: 14.8, lat: 46.06, label: 'third', evidence: {},
+          },
+        ],
+        next: null,
+        attribution: [],
+      },
+    },
   });
   await renderApp('/map');
   // models stay off until chosen: two measured places of three
@@ -372,9 +416,12 @@ test('the map shows measured places first, filters them, and opens a place besid
   await userEvent.type(screen.getByRole('searchbox', { name: 'Search places' }), 'zzz');
   expect(screen.getByText('0 places on the map')).toBeInTheDocument();
   await userEvent.clear(screen.getByRole('searchbox', { name: 'Search places' }));
-  // a place without a position is listed below the tree and opens beside the map
+  // open warnings are listed beside the map, with their level in words
   await userEvent.click(screen.getByRole('checkbox', { name: /Live only/ }));
-  await userEvent.click(screen.getByRole('button', { name: /^Litija/ }));
+  const warning = await screen.findByRole('button', { name: /Litija: Discharge above the third high-water level/ });
+  expect(warning).toHaveTextContent('Alarm');
+  // a place without a position is listed below the tree and opens beside the map
+  await userEvent.click(screen.getByRole('button', { name: /^Litija\s*\d/ }));
   const drawer = await screen.findByRole('complementary', { name: 'Place' });
   expect(await within(drawer).findByRole('heading', { name: 'Litija' })).toBeInTheDocument();
   expect(within(drawer).getByRole('link', { name: 'Open the series' })).toHaveAttribute('href', '/series/2');

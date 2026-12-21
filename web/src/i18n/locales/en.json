@@ -149,7 +149,9 @@
     "kind": "Kind",
     "official": "measured by the responsible authority",
     "statistic": "Statistic",
-    "stamp": "Time stamp"
+    "stamp": "Time stamp",
+    "description": "Description",
+    "officialShort": "official"
   },
   "kind": {
     "measured": "measured",
@@ -495,5 +497,59 @@
     "showPanel": "Expand the layers",
     "full": "Full screen",
     "exitFull": "Leave full screen"
+  },
+  "licence": {
+    "title": "Licence of the data",
+    "lead_one": "The file holds data of one source. Use it under its licence and cite it as asked.",
+    "lead_other": "The file holds data of {{count}} sources. Use each under its licence and cite each as asked.",
+    "text": "Text of the licence",
+    "cite": "Cite as: {{text}}",
+    "agree": "I will use these data under the licences above and cite the sources.",
+    "cancel": "Cancel",
+    "download": "Download"
+  },
+  "explore": {
+    "hint": "Choose a series to look at it below the list.",
+    "pick": "Look at this series below",
+    "page": "Open the series page",
+    "onMap": "Show on the map",
+    "onMapOf": "Show {{place}} on the map",
+    "close": "Close",
+    "at": "{{name}} at {{place}}",
+    "yearTitle": "The last year in numbers",
+    "n": "Values",
+    "missing": "{{share}} % missing",
+    "mean": "Mean",
+    "sd": "standard deviation {{value}}",
+    "median": "Median",
+    "middle": "90 % of values between",
+    "min": "Lowest",
+    "max": "Highest",
+    "from": "From {{from}} to {{to}}.",
+    "spread": "How the values spread",
+    "spreadHint": "Values of the last year by size; the warning lines where they fall.",
+    "day": "A typical day",
+    "dayHint": "Mean by hour of the day (local time), with the band where 80 % of the values lie.",
+    "hour": "Hour",
+    "typicalYear": "A typical year",
+    "yearHint": "Mean by month over the last year, with the band where 80 % of the values lie.",
+    "yearHintAll": "Mean by month over the whole history, with the band where 80 % of the values lie.",
+    "month": "Month",
+    "complete": "Completeness by year",
+    "completeHint": "The share of each year's days that have a value.",
+    "yearDays": "{{year}}: {{days}} days with a value ({{share}} %)"
+  },
+  "alerts": {
+    "title": "Open warnings",
+    "onMap": "Show on the map",
+    "data": "Also alerts on the data",
+    "none": "No open warnings.",
+    "since": "opened {{age}}",
+    "value": "{{value}} {{unit}}, threshold {{threshold}}",
+    "count_one": "{{n}} open",
+    "count_other": "{{n}} open",
+    "countAlarms_one": "{{n}} open, {{alarms}} alarms",
+    "countAlarms_other": "{{n}} open, {{alarms}} alarms",
+    "all": "All {{n}} on the map"
   }
 }

@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: first look at a series, open warnings, licence before downloads (code, D-066)
+
+- Deployed on sentinel earlier today: #86 (threshold lines, scales on the overview; pull, `jobs restart api`, build).
+- New in the web application only: the first look below a series in the catalogue, descriptions and map links of series, open warnings on the overview and the map, the licence dialog before every download, one line where two thresholds share a number.
+- To deploy: pull, build `web/`; no restart.
+
 ## 2026-12-21: Plan 13, what is kept of a forecast run (code only; nothing runs)
 
 - The owner's rule (D-057): a run stays whole for 90 days, then keeps only its median at the lead times 1, 3, 6, 12, 24, 48 and 72 h. It is `retention` in `targets.yaml`; `forecast/retain.py` thins, `python -m soca_fm.forecast thin [--dry]` by hand, and the worker asks for it once a day.
