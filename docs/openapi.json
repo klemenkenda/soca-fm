@@ -1018,6 +1018,36 @@
         "title": "BarWidget",
         "type": "object"
       },
+      "BufferFootprint": {
+        "additionalProperties": false,
+        "description": "Everything within a distance of an entity, at most 2000 km2.",
+        "properties": {
+          "entity_id": {
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "buffer",
+            "title": "Kind",
+            "type": "string"
+          },
+          "metres": {
+            "maximum": 25000.0,
+            "minimum": 10.0,
+            "title": "Metres",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "entity_id",
+          "metres"
+        ],
+        "title": "BufferFootprint",
+        "type": "object"
+      },
       "Catalogue": {
         "additionalProperties": false,
         "properties": {
@@ -3480,6 +3510,76 @@
           "type"
         ],
         "title": "ExposureRankingWidget",
+        "type": "object"
+      },
+      "ExposureSpec": {
+        "additionalProperties": false,
+        "description": "The assumptions of the type `exposure`: what lies inside a footprint.",
+        "properties": {
+          "area": {
+            "anyOf": [
+              {
+                "items": {
+                  "maximum": 9007199254740991.0,
+                  "minimum": 1.0,
+                  "type": "integer"
+                },
+                "maxItems": 300,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Entity ids of municipalities; none: the whole country.",
+            "title": "Area"
+          },
+          "asset_types": {
+            "anyOf": [
+              {
+                "items": {
+                  "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Types of entity to list; none: every critical type.",
+            "title": "Asset Types"
+          },
+          "footprint": {
+            "discriminator": {
+              "mapping": {
+                "buffer": "#/components/schemas/BufferFootprint",
+                "polygon": "#/components/schemas/PolygonFootprint",
+                "zone": "#/components/schemas/ZoneFootprint"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ZoneFootprint"
+              },
+              {
+                "$ref": "#/components/schemas/PolygonFootprint"
+              },
+              {
+                "$ref": "#/components/schemas/BufferFootprint"
+              }
+            ],
+            "title": "Footprint"
+          }
+        },
+        "required": [
+          "footprint"
+        ],
+        "title": "ExposureSpec",
         "type": "object"
       },
       "ExposureSummaryWidget": {
@@ -6822,6 +6922,26 @@
         "title": "Place",
         "type": "object"
       },
+      "PolygonFootprint": {
+        "additionalProperties": false,
+        "description": "A shape drawn by the user, at most 2000 km2.",
+        "properties": {
+          "kind": {
+            "const": "polygon",
+            "title": "Kind",
+            "type": "string"
+          },
+          "polygon": {
+            "$ref": "#/components/schemas/ShapePolygon"
+          }
+        },
+        "required": [
+          "kind",
+          "polygon"
+        ],
+        "title": "PolygonFootprint",
+        "type": "object"
+      },
       "Problem": {
         "additionalProperties": true,
         "description": "A failure, as RFC 9457 problem JSON (`application/problem+json`).",
@@ -7251,6 +7371,984 @@
           "entity_type"
         ],
         "title": "RelationTo",
+        "type": "object"
+      },
+      "Scenario": {
+        "additionalProperties": false,
+        "properties": {
+          "access_class": {
+            "enum": [
+              "public",
+              "restricted",
+              "internal"
+            ],
+            "title": "Access Class",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "may_run": {
+            "title": "May Run",
+            "type": "boolean"
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "string"
+          },
+          "runs": {
+            "description": "The newest 20, the newest first.",
+            "items": {
+              "$ref": "#/components/schemas/ScenarioRunItem"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "scenario_id": {
+            "title": "Scenario Id",
+            "type": "integer"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/ExposureSpec"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scenario_id",
+          "type",
+          "title",
+          "owner",
+          "access_class",
+          "created_at",
+          "spec",
+          "runs",
+          "may_run"
+        ],
+        "title": "Scenario",
+        "type": "object"
+      },
+      "ScenarioComparison": {
+        "additionalProperties": false,
+        "properties": {
+          "a": {
+            "$ref": "#/components/schemas/ScenarioRun"
+          },
+          "b": {
+            "$ref": "#/components/schemas/ScenarioRun"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScenarioDifference"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "a",
+          "b",
+          "items"
+        ],
+        "title": "ScenarioComparison",
+        "type": "object"
+      },
+      "ScenarioDifference": {
+        "additionalProperties": false,
+        "properties": {
+          "a": {
+            "$ref": "#/components/schemas/ScenarioTotal"
+          },
+          "b": {
+            "$ref": "#/components/schemas/ScenarioTotal"
+          },
+          "claim": {
+            "enum": [
+              "count",
+              "computed",
+              "could",
+              "statistical"
+            ],
+            "title": "Claim",
+            "type": "string"
+          },
+          "difference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "b less a; null when one of them may not be told.",
+            "title": "Difference"
+          },
+          "indicator": {
+            "title": "Indicator",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "indicator",
+          "unit",
+          "claim",
+          "a",
+          "b",
+          "difference"
+        ],
+        "title": "ScenarioDifference",
+        "type": "object"
+      },
+      "ScenarioExcluded": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "examples": [
+              "asset_without_position"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The type of entity.",
+            "title": "Type"
+          }
+        },
+        "required": [
+          "code",
+          "n"
+        ],
+        "title": "ScenarioExcluded",
+        "type": "object"
+      },
+      "ScenarioIndicator": {
+        "additionalProperties": false,
+        "properties": {
+          "additive": {
+            "description": "Whether its rows may be added up.",
+            "title": "Additive",
+            "type": "boolean"
+          },
+          "claim": {
+            "description": "What stands behind the number: `count` things of a register inside a shape, `computed` worked out on a network, `could` follows over stated links, `statistical` the answer of a fitted model.",
+            "enum": [
+              "count",
+              "computed",
+              "could",
+              "statistical"
+            ],
+            "title": "Claim",
+            "type": "string"
+          },
+          "code": {
+            "examples": [
+              "people_in_area"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "unit": {
+            "examples": [
+              "persons"
+            ],
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "unit",
+          "claim",
+          "additive"
+        ],
+        "title": "ScenarioIndicator",
+        "type": "object"
+      },
+      "ScenarioKind": {
+        "additionalProperties": false,
+        "properties": {
+          "claim": {
+            "enum": [
+              "count",
+              "computed",
+              "could",
+              "statistical"
+            ],
+            "title": "Claim",
+            "type": "string"
+          },
+          "code": {
+            "examples": [
+              "exposure"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "experimental": {
+            "description": "Not yet checked against a past event; to be said wherever it is shown.",
+            "title": "Experimental",
+            "type": "boolean"
+          },
+          "indicators": {
+            "items": {
+              "$ref": "#/components/schemas/ScenarioIndicator"
+            },
+            "title": "Indicators",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "spec_schema": {
+            "additionalProperties": true,
+            "description": "JSON Schema of `spec`.",
+            "title": "Spec Schema",
+            "type": "object"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "version",
+          "name",
+          "claim",
+          "experimental",
+          "indicators",
+          "spec_schema"
+        ],
+        "title": "ScenarioKind",
+        "type": "object"
+      },
+      "ScenarioKinds": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScenarioKind"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ScenarioKinds",
+        "type": "object"
+      },
+      "ScenarioLimit": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "examples": [
+              "L-NOT-FORECAST"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "en": {
+            "title": "En",
+            "type": "string"
+          },
+          "sl": {
+            "title": "Sl",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "en",
+          "sl"
+        ],
+        "title": "ScenarioLimit",
+        "type": "object"
+      },
+      "ScenarioListed": {
+        "additionalProperties": false,
+        "properties": {
+          "access_class": {
+            "enum": [
+              "public",
+              "restricted",
+              "internal"
+            ],
+            "title": "Access Class",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "last_run_finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run Finished At"
+          },
+          "last_run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run Id"
+          },
+          "last_run_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "queued",
+                  "running",
+                  "done",
+                  "failed",
+                  "cancelled"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run Status"
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "string"
+          },
+          "scenario_id": {
+            "title": "Scenario Id",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scenario_id",
+          "type",
+          "title",
+          "owner",
+          "access_class",
+          "created_at"
+        ],
+        "title": "ScenarioListed",
+        "type": "object"
+      },
+      "ScenarioMethod": {
+        "additionalProperties": false,
+        "properties": {
+          "code_commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Commit"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "version"
+        ],
+        "title": "ScenarioMethod",
+        "type": "object"
+      },
+      "ScenarioNew": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/ExposureSpec"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "exposure",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "spec"
+        ],
+        "title": "ScenarioNew",
+        "type": "object"
+      },
+      "ScenarioPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScenarioListed"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "may_create": {
+            "description": "Whether the caller may save and run scenarios.",
+            "title": "May Create",
+            "type": "boolean"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next"
+          }
+        },
+        "required": [
+          "items",
+          "may_create"
+        ],
+        "title": "ScenarioPage",
+        "type": "object"
+      },
+      "ScenarioResultRow": {
+        "additionalProperties": false,
+        "properties": {
+          "attrs": {
+            "additionalProperties": true,
+            "description": "`use` of buildings, `class` of roads, `type` and `inside` of facilities.",
+            "title": "Attrs",
+            "type": "object"
+          },
+          "below": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Given in place of a value that may not be told.",
+            "title": "Below"
+          },
+          "claim": {
+            "enum": [
+              "count",
+              "computed",
+              "could",
+              "statistical"
+            ],
+            "title": "Claim",
+            "type": "string"
+          },
+          "entity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its name.",
+            "title": "Entity"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The municipality or the facility the row is about.",
+            "title": "Entity Id"
+          },
+          "indicator": {
+            "title": "Indicator",
+            "type": "string"
+          },
+          "ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ts"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "indicator",
+          "unit",
+          "claim",
+          "attrs"
+        ],
+        "title": "ScenarioResultRow",
+        "type": "object"
+      },
+      "ScenarioResults": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScenarioResultRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "run": {
+            "$ref": "#/components/schemas/ScenarioRun"
+          }
+        },
+        "required": [
+          "run",
+          "items"
+        ],
+        "title": "ScenarioResults",
+        "type": "object"
+      },
+      "ScenarioRun": {
+        "additionalProperties": false,
+        "properties": {
+          "base_time": {
+            "description": "The state of the world the run starts from.",
+            "format": "date-time",
+            "title": "Base Time",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it failed.",
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "scenario_id": {
+            "title": "Scenario Id",
+            "type": "integer"
+          },
+          "scenario_run_id": {
+            "title": "Scenario Run Id",
+            "type": "integer"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScenarioSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Given once the run is done."
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scenario_run_id",
+          "scenario_id",
+          "status",
+          "base_time",
+          "type",
+          "title"
+        ],
+        "title": "ScenarioRun",
+        "type": "object"
+      },
+      "ScenarioRunItem": {
+        "additionalProperties": false,
+        "properties": {
+          "base_time": {
+            "description": "The state of the world the run starts from.",
+            "format": "date-time",
+            "title": "Base Time",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it failed.",
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "scenario_id": {
+            "title": "Scenario Id",
+            "type": "integer"
+          },
+          "scenario_run_id": {
+            "title": "Scenario Run Id",
+            "type": "integer"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scenario_run_id",
+          "scenario_id",
+          "status",
+          "base_time"
+        ],
+        "title": "ScenarioRunItem",
+        "type": "object"
+      },
+      "ScenarioRunNew": {
+        "additionalProperties": false,
+        "properties": {
+          "base_time": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Not in the future; now when left out. The registers are always those of today.",
+            "title": "Base Time"
+          }
+        },
+        "title": "ScenarioRunNew",
+        "type": "object"
+      },
+      "ScenarioSummary": {
+        "additionalProperties": false,
+        "description": "What a result may not be shown without.",
+        "properties": {
+          "assumptions": {
+            "$ref": "#/components/schemas/ExposureSpec"
+          },
+          "base_time": {
+            "format": "date-time",
+            "title": "Base Time",
+            "type": "string"
+          },
+          "claim": {
+            "enum": [
+              "count",
+              "computed",
+              "could",
+              "statistical"
+            ],
+            "title": "Claim",
+            "type": "string"
+          },
+          "excluded": {
+            "description": "What could not be placed and was left out.",
+            "items": {
+              "$ref": "#/components/schemas/ScenarioExcluded"
+            },
+            "title": "Excluded",
+            "type": "array"
+          },
+          "experimental": {
+            "title": "Experimental",
+            "type": "boolean"
+          },
+          "headline": {
+            "description": "Totals for a row of tiles, in order.",
+            "items": {
+              "$ref": "#/components/schemas/ScenarioTotal"
+            },
+            "title": "Headline",
+            "type": "array"
+          },
+          "inputs": {
+            "additionalProperties": true,
+            "description": "What was read: the files behind the registers, the census year.",
+            "title": "Inputs",
+            "type": "object"
+          },
+          "limits": {
+            "description": "Always to be shown beside the result.",
+            "items": {
+              "$ref": "#/components/schemas/ScenarioLimit"
+            },
+            "minItems": 1,
+            "title": "Limits",
+            "type": "array"
+          },
+          "method": {
+            "$ref": "#/components/schemas/ScenarioMethod"
+          }
+        },
+        "required": [
+          "assumptions",
+          "base_time",
+          "method",
+          "claim",
+          "experimental",
+          "inputs",
+          "limits",
+          "headline",
+          "excluded"
+        ],
+        "title": "ScenarioSummary",
+        "type": "object"
+      },
+      "ScenarioTotal": {
+        "additionalProperties": false,
+        "properties": {
+          "below": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Show as 'fewer than' this number.",
+            "title": "Below"
+          },
+          "claim": {
+            "enum": [
+              "count",
+              "computed",
+              "could",
+              "statistical"
+            ],
+            "title": "Claim",
+            "type": "string"
+          },
+          "indicator": {
+            "title": "Indicator",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when it may not be told; then `below` is given.",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "indicator",
+          "unit",
+          "claim",
+          "value"
+        ],
+        "title": "ScenarioTotal",
         "type": "object"
       },
       "SecondFactor": {
@@ -8262,6 +9360,51 @@
           "access_class"
         ],
         "title": "SeriesWithLatest",
+        "type": "object"
+      },
+      "ShapePolygon": {
+        "additionalProperties": false,
+        "description": "A GeoJSON polygon in WGS 84: the outer ring, then its holes; each ring ends where it began.",
+        "properties": {
+          "coordinates": {
+            "items": {
+              "items": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "maximum": 17.0,
+                    "minimum": 13.0,
+                    "type": "number"
+                  },
+                  {
+                    "maximum": 47.5,
+                    "minimum": 45.0,
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              "maxItems": 5000,
+              "minItems": 4,
+              "type": "array"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Coordinates",
+            "type": "array"
+          },
+          "type": {
+            "const": "Polygon",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "coordinates"
+        ],
+        "title": "ShapePolygon",
         "type": "object"
       },
       "Source": {
@@ -9674,6 +10817,39 @@
           "code"
         ],
         "title": "Xref",
+        "type": "object"
+      },
+      "ZoneFootprint": {
+        "additionalProperties": false,
+        "description": "The area of the official flood map for a return period.",
+        "properties": {
+          "hazard": {
+            "const": "flood",
+            "default": "flood",
+            "title": "Hazard",
+            "type": "string"
+          },
+          "kind": {
+            "const": "zone",
+            "title": "Kind",
+            "type": "string"
+          },
+          "scenario": {
+            "description": "The return period: 10, 100 or 500 years.",
+            "enum": [
+              "Q10",
+              "Q100",
+              "Q500"
+            ],
+            "title": "Scenario",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "scenario"
+        ],
+        "title": "ZoneFootprint",
         "type": "object"
       }
     }
@@ -16188,6 +17364,893 @@
         "summary": "The database answers; how far behind the loader is",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/scenario-runs/compare": {
+      "get": {
+        "description": "The totals of both and their differences, for two runs of one type.",
+        "operationId": "compare_api_v1_scenario_runs_compare_get",
+        "parameters": [
+          {
+            "description": "Id of a run.",
+            "in": "query",
+            "name": "a",
+            "required": true,
+            "schema": {
+              "description": "Id of a run.",
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "title": "A",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Id of the run to hold against it.",
+            "in": "query",
+            "name": "b",
+            "required": true,
+            "schema": {
+              "description": "Id of the run to hold against it.",
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "title": "B",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioComparison"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The caller may not do this."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "One of them has no results."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Two runs beside each other",
+        "tags": [
+          "scenarios"
+        ]
+      }
+    },
+    "/api/v1/scenario-runs/{run_id}": {
+      "get": {
+        "description": "The summary holds the assumptions, the limits and the totals. Show the limits wherever a number is shown.",
+        "operationId": "run_api_v1_scenario_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "title": "Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The caller may not do this."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The state of a run, and its summary once it is done",
+        "tags": [
+          "scenarios"
+        ]
+      }
+    },
+    "/api/v1/scenario-runs/{run_id}/results": {
+      "get": {
+        "description": "Per municipality, and one row per facility, always with the run's assumptions and limits. In CSV these are the\nfirst lines, each beginning with `#`; in GeoJSON the member `run`. Taking a file is written into the audit log.",
+        "operationId": "results_api_v1_scenario_runs__run_id__results_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "title": "Run Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only the rows of this indicator.",
+            "in": "query",
+            "name": "indicator",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only the rows of this indicator.",
+              "title": "Indicator"
+            }
+          },
+          {
+            "description": "`geojson`: only the rows with a place, the facilities and a drawn outline.",
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "description": "`geojson`: only the rows with a place, the facilities and a drawn outline.",
+              "enum": [
+                "json",
+                "csv",
+                "geojson"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/geo+json": {
+                "schema": {
+                  "type": "object"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioResults"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The caller may not do this."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The run is not done."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The results of a run",
+        "tags": [
+          "scenarios"
+        ]
+      }
+    },
+    "/api/v1/scenario-types": {
+      "get": {
+        "description": "The types of scenario, the schema of their assumptions and the indicators they give.",
+        "operationId": "types_api_v1_scenario_types_get",
+        "parameters": [
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioKinds"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The caller may not do this."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "What can be computed",
+        "tags": [
+          "scenarios"
+        ]
+      }
+    },
+    "/api/v1/scenarios": {
+      "get": {
+        "description": "Each with the state of its newest run.",
+        "operationId": "scenarios_api_v1_scenarios_get",
+        "parameters": [
+          {
+            "description": "Items per page.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "description": "Items per page.",
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next` of the page before; leave out for the first.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next` of the page before; leave out for the first.",
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The caller may not do this."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Saved scenarios, the newest first",
+        "tags": [
+          "scenarios"
+        ]
+      },
+      "post": {
+        "description": "Its assumptions are checked and kept; nothing is computed yet. A saved scenario is not changed any more:\nother assumptions are another scenario. It is seen by people with internal data.",
+        "operationId": "create_api_v1_scenarios_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScenarioNew"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scenario"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The caller may not do this."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Save a scenario",
+        "tags": [
+          "scenarios"
+        ]
+      }
+    },
+    "/api/v1/scenarios/{scenario_id}": {
+      "get": {
+        "description": "The assumptions and the newest runs.",
+        "operationId": "scenario_api_v1_scenarios__scenario_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scenario_id",
+            "required": true,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "title": "Scenario Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scenario"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The caller may not do this."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "One scenario with its runs",
+        "tags": [
+          "scenarios"
+        ]
+      }
+    },
+    "/api/v1/scenarios/{scenario_id}/runs": {
+      "post": {
+        "description": "Puts a run into the queue and answers at once; ask for the run until its `status` is `done` or `failed`.\nOlder runs stay.",
+        "operationId": "start_api_v1_scenarios__scenario_id__runs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scenario_id",
+            "required": true,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "title": "Scenario Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ScenarioRunNew"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The caller may not do this."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "It has a run under way."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Run a scenario",
+        "tags": [
+          "scenarios"
         ]
       }
     },

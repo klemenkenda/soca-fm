@@ -540,6 +540,18 @@ The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a
 - **What is kept** (the owner, 2026-12-21, D-057; `retention` in `targets.yaml`): a run stays whole for 90 days. After that only its median at the lead times 1, 3, 6, 12, 24, 48 and 72 h stays, for good, and the run says so in `forecast_run.inputs.thinned`. Nothing else ever changes or deletes a stored forecast (D-005), and a thinned run is not scored again: its rows in `forecast_score` stay. Providers' forecasts and scenario runs are not thinned.
 - A run made for an issue time older than one period of the group's schedule knows only what had been published by then (the publication lags of `targets.yaml`), and says so in `forecast_run.inputs`.
 
+### 3.16 Scenarios (plan 14)
+
+What-if runs (D-098). The API puts a run into the queue `scenario`, the supervisor's job `scenarios` computes it.
+
+| To | Run |
+|---|---|
+| The service: looks into the queue every two seconds | `python -m soca_fm.scenarios worker` (`--once`: one pass). After a change of `src/soca_fm/scenarios/`: `jobs restart scenarios` and `jobs restart api` |
+
+- A run that stays `queued` means that the job `scenarios` does not run. A run that failed says why in `scenario_run.error`; `data\logs\scenarios.log` has the trace. It is not tried again by itself: ask for a new run.
+- A run whose worker was stopped is taken up again at the next start, three starts at most.
+- The numbers follow the registers: after an import of zones, buildings or facilities (§3.14) old runs keep their results and name the files they were made from; new runs see the new ones.
+
 ## 4. atena
 
 Ubuntu 20.04, 16 cores, 125 GB RAM, no NVIDIA driver, clock in UTC. We have no root there, and the system's Python is 3.8. The collector therefore runs on its own **Python 3.12** in `~/soca-fm/.venv312`, installed by `uv` in the user's home (`~/.local/bin/uv`); the same version as on sentinel. `.venv` (Python 3.8) is the old environment, used only if `.venv312` is missing.

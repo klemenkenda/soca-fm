@@ -58,6 +58,7 @@ const PAGE_OF: Record<string, string> = {
   messages: '/ops/jobs',
   forecast: '/forecasts',
   events: '/map',
+  scenarios: '/ops/jobs',
   site: '/ops/processes',
   api: '/ops/processes',
   scheduler: '/ops/jobs',
