@@ -196,8 +196,19 @@ export function useEntitySearch(q: string, lang: string) {
   });
 }
 
-export function useEntity(id: number, lang: string) {
+/** Every type of entity, with how many there are and how many have a place. */
+export function useEntityTypes(lang: string) {
   return useQuery({
+    queryKey: ['entity-types', lang],
+    queryFn: () =>
+      unwrap(api.GET('/api/v1/entities/types', { params: { query: { lang: lang === 'sl' ? 'sl' : 'en' } } })),
+    staleTime: 300_000,
+  });
+}
+
+export function useEntity(id: number, lang: string, enabled = true) {
+  return useQuery({
+    enabled,
     queryKey: ['entity', id, lang],
     queryFn: () => unwrap(api.GET('/api/v1/entities/{entity_id}', { params: { path: { entity_id: id } } })),
     refetchInterval: 60_000,

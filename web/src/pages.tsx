@@ -28,6 +28,8 @@ import { StatusPage } from './pages/StatusPage';
 // the map brings Leaflet along: it is fetched when the page is opened, not with every page
 const MapPage = lazy(() => import('./pages/MapPage').then((m) => ({ default: m.MapPage })));
 
+const EntityMapPage = lazy(() => import('./pages/EntityMapPage').then((m) => ({ default: m.EntityMapPage })));
+
 // only an admin opens it
 const PeoplePage = lazy(() => import('./pages/PeoplePage').then((m) => ({ default: m.PeoplePage })));
 
@@ -66,6 +68,16 @@ export const PAGES: Page[] = [
     element: (
       <Suspense fallback={<Loading />}>
         <MapPage />
+      </Suspense>
+    ),
+  },
+  {
+    path: 'objects',
+    label: 'nav.entityMap',
+    icon: 'objects',
+    element: (
+      <Suspense fallback={<Loading />}>
+        <EntityMapPage />
       </Suspense>
     ),
   },

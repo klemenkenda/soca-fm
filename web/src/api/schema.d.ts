@@ -799,6 +799,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/entities/types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The types of entities, counted
+         * @description Every type there is a word for, with how many entities of it the caller sees and how many of
+         *     them have a place: what a map can show, and what is still missing.
+         */
+        get: operations["entity_types_api_v1_entities_types_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/entities/{entity_id}": {
         parameters: {
             query?: never;
@@ -2654,6 +2675,62 @@ export interface components {
             /** Next */
             next?: string | null;
         };
+        /** EntityType */
+        EntityType: {
+            /**
+             * Code
+             * @example fire_station
+             */
+            code: string;
+            /**
+             * Critical
+             * @description Counted as a critical place in the exposure to hazards.
+             */
+            critical: boolean;
+            /**
+             * Geom Kind
+             * @description What it is on a map: point, line or polygon.
+             */
+            geom_kind: string;
+            /**
+             * N
+             * @description Entities of this type that the caller sees; 0 also when there are some that they may not see.
+             */
+            n: number;
+            /**
+             * N Placed
+             * @description Those of them that have a place on the map.
+             */
+            n_placed: number;
+            /**
+             * Name
+             * @description In the caller's language.
+             * @example Fire station
+             */
+            name?: string | null;
+            /**
+             * Sources
+             * @description The registers they were made from (see `attribution`).
+             * @default []
+             */
+            sources: string[];
+        };
+        /** EntityTypeList */
+        EntityTypeList: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** Items */
+            items: components["schemas"]["EntityType"][];
+            /**
+             * Networks
+             * @description Tile layers that are not entities, with who to credit.
+             * @default []
+             */
+            networks: components["schemas"]["MapNetwork"][];
+        };
         /** Event */
         Event: {
             /**
@@ -4242,6 +4319,20 @@ export interface components {
             n: number;
             /** Source */
             source: string;
+        };
+        /** MapNetwork */
+        MapNetwork: {
+            /**
+             * Layer
+             * @description A layer of `/tiles/{layer}/...`.
+             * @enum {string}
+             */
+            layer: "roads" | "rivers" | "floods";
+            /**
+             * Sources
+             * @default []
+             */
+            sources: string[];
         };
         /** MapRoad */
         MapRoad: {
@@ -9204,6 +9295,56 @@ export interface operations {
                         type: "FeatureCollection";
                     };
                     "application/json": components["schemas"]["EntityPage"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    entity_types_api_v1_entities_types_get: {
+        parameters: {
+            query?: {
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityTypeList"];
                 };
             };
             /** @description An argument cannot be used. */

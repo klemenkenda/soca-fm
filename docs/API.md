@@ -18,7 +18,7 @@ latter is committed as `docs/openapi.json`, so a change of the interface shows i
 | Errors | Problem JSON (RFC 9457): `{"type", "title", "status", "detail", "instance"}`, `Content-Type: application/problem+json`. |
 | Attribution | Answers carry `attribution`: the sources they were made from, with licence. Show it wherever the data is shown. |
 | Caching | Answers carry `ETag` and `Cache-Control`. Send `If-None-Match` to get `304` when nothing changed. |
-| Limits | 60 requests a minute without logging in, 600 with. Beyond that `429` with `Retry-After`. |
+| Limits | 60 requests a minute without logging in, 600 with; map tiles are counted apart, five times as many. Beyond that `429` with `Retry-After`. |
 
 ## Who may see what
 
@@ -69,6 +69,7 @@ People log in with GitHub, Google or a password, by invitation only; nobody regi
 | `GET /sources`, `GET /sources/{name}` | Where the data comes from: licence, attribution, number and time span of series. |
 | `GET /quantities` | What is measured: code, name, canonical unit, plausible range. |
 | `GET /entities` | Stations, rivers, municipalities, …: by `type`, `bbox`, `q` (name), `within` (an entity id), `has_quantity`. `format=geojson` for a FeatureCollection (up to 5000 features). |
+| `GET /entities/types` | Every type of entity, with how many the caller sees and how many have a place; the credits of their registers. |
 | `GET /entities/{id}` | One entity: geometry, providers' identifiers, relations, its series with their latest values. |
 | `GET /entities/{id}/related` | The entities reached along relations: `type`, `depth` (1 to 5), `direction`. |
 | `GET /series` | Series by `source`, `quantity`, `entity`, `kind`, `official`, `q` (key). |

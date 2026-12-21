@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 12 and 15, a map of the objects (code)
+
+- New page `/objects` ("Zemljevid objektov"): every type of entity with its number, on the map from vector tiles, with roads, rivers and flood zones; search by name; the facts and ties of a chosen object; what has no position and what there is nothing of yet (D-103).
+- API: `GET /entities/types`; tiles of entities take areas and every zoom when types are named; tiles have an allowance of their own.
+- Web: two new packages, `@mapbox/vector-tile` and `pbf`. To deploy: pull, `jobs restart api`, in `web/` `npm ci` and `npm run build`.
+
 ## 2026-12-21: Operations: the data flow in colour, with a guess of what still waits (code only; not deployed)
 
 - Asked by the owner after the first page: more colour, and the data still to be loaded, speculated.
@@ -34,6 +40,11 @@ Times are local (CET) unless marked UTC.
 - Records still to download are not drawn. The downloads count parts (a station and a year, a month of a grid) that differ in size by orders of magnitude; scaling records by parts gave 8.5 billion for `arso_meteo` alone. The page gives the parts instead.
 - Web: `/ops/data` (tab "Data flow"), a diagram drawn in SVG without a new library (`flowLayout.ts`, `Sankey.tsx`): one colour, every node named with its count, a band or node under the pointer is told in words below; the same numbers follow as two tables. English and Slovenian.
 - To deploy: pull, `jobs restart api`, build the web application.
+
+## 2026-12-21 18:28: Plan 12, fire and police stations deployed on sentinel
+
+- Pulled bf7cc03 (PR #158, and #138 of another session, whose web build is its own), `ingest osm`, `infra stations` (912 and 111), `registry sync`, `jobs restart api`, `infra dependencies` (804 single road accesses, of them for 93 fire stations and 17 police places), `infra landslides`, `infra wildfire`, `infra exposure`.
+- `infra exposure` had become slow (more than ten minutes): each pipeline of up to the whole country was compared as one line with every flood zone. The lines are cut into short pieces now: half a minute on a trial copy.
 
 ## 2026-12-21: Plan 12, fire and police stations from OpenStreetMap (code)
 
