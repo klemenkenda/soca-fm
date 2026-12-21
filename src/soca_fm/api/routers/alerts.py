@@ -61,6 +61,10 @@ def _item(row: dict[str, Any], lang: str) -> dict[str, Any]:
     out = {k: v for k, v in row.items() if k not in _HIDDEN}
     first, second = ("label_sl", "label_en") if lang == "sl" else ("label_en", "label_sl")
     out["label"] = row[first] or row[second] or row["rule"]  # a rule written without labels: its code
+    # in the language asked for, as in the messages: the stored title and text are English
+    out["title"] = notify.title(row, lang)
+    if lang != "en":
+        out["text"] = None
     out["acknowledged_at"] = row["ack_at"]
     out["threshold"] = (row["evidence"] or {}).get("threshold")
     return out

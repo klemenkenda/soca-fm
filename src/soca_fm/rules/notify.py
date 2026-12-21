@@ -217,7 +217,8 @@ def _num(x: Any) -> str:
 
 
 def title(a: dict[str, Any], lang: str) -> str:
-    if lang == "sl" and a.get("place") and a.get("quantity_en"):  # the registry has few Slovenian names yet
+    # the stored title is English; Slovenian is put together from the place, the quantity and the label
+    if lang == "sl" and a.get("place") and a.get("quantity_en") and a.get("label_sl"):
         return f"{a['place']}: {a.get('quantity_sl') or a['quantity_en']}: {a['label_sl']}"
     return str(a["title"])
 

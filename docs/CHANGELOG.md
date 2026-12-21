@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Slovenian names of quantities; alert titles in Slovenian (code)
+
+- `registry/quantities.csv`: a Slovenian name for each of the 132 quantities; a test requires both languages.
+- `GET /alerts?lang=sl`: the title from place, quantity and label in Slovenian (as `notify.title`), no English free text.
+- To deploy: pull, `python -m soca_fm.registry sync` (or wait for the job `registry`, every 30 minutes), restart the API (`soca_fm.jobs restart api`).
+
 ## 2026-12-21: Plan 12, events linked to municipalities and roads (code only; nothing is deployed)
 
 - `events/links.py`: an event with a point in Slovenia and no entity belongs to its municipality; a police accident or a NAP road event also names the nearest public road within 50 m (D-073). Applied to new events in the writer, to old ones with `python -m soca_fm.events link`.

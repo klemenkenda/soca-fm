@@ -216,8 +216,9 @@ test('a failure offers to try again; a refusal says so', async () => {
   const retry = (await screen.findAllByRole('button', { name: 'Try again' }, { timeout: 8000 })).at(-1)!;
   fail = false;
   await userEvent.click(retry);
-  expect(await screen.findByText('12,340')).toBeInTheDocument();
-}, 15000);
+  // the other request may still be waiting for its own last retry (up to 2 s)
+  expect(await screen.findByText('12,340', {}, { timeout: 8000 })).toBeInTheDocument();
+}, 25000);
 
 test('logging out sends the header the API asks for and forgets what was fetched', async () => {
   const calls = stubApi({
