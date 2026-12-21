@@ -817,7 +817,7 @@ def operator(app, insider):
 
 def test_only_operators_reach_the_operators_endpoints(app, client, insider, scheduler):
     reader = TestClient(app, headers={"Authorization": "Bearer reader"})
-    for url in ("/ops/jobs", "/ops/jobs/nap/log", "/ops/ingest", "/ops/machines"):
+    for url in ("/ops/jobs", "/ops/jobs/nap/log", "/ops/ingest", "/ops/machines", "/ops/flow"):
         r = client.get(V1 + url)
         assert r.status_code == 401 and r.headers["content-type"] == "application/problem+json", url
         assert insider.get(V1 + url).status_code == 403, url  # may see the meters, may not operate
@@ -861,6 +861,17 @@ def test_the_end_of_a_jobs_log_without_credentials(operator, scheduler):
     for name in ("other", "nothing", "..%2Fjobs%2Fstate"):  # only the supervisor's jobs have a log here
         assert operator.get(f"{V1}/ops/jobs/{name}/log").status_code == 404, name
     assert operator.get(f"{V1}/ops/jobs/nap/log", params={"lines": 0}).status_code == 422
+
+
+def test_the_data_flow_counts_what_the_operator_may_see(operator, twin):
+    body = ok(operator.get(f"{V1}/ops/flow"), models.OpsFlow)
+    facts, node = body["facts"], {n["id"]: n["records"] for n in body["nodes"]}
+    names = [s["source"] for s in body["sources"]]
+    assert "arso_live" in names and "sunseed" not in names  # this operator has no grant on the meters
+    assert facts["collected"] == facts["db"] + facts["lake"] + facts["events"] > 0
+    for column in range(5):  # every record is in each column once
+        assert sum(n["records"] for n in body["nodes"] if n["column"] == column) == facts["collected"], column
+    assert "access:internal" not in node and node["store:db"] == facts["db"]
 
 
 def test_what_the_loader_did(operator, twin):

@@ -3639,6 +3639,216 @@
         "title": "FirstPassword",
         "type": "object"
       },
+      "FlowFacts": {
+        "additionalProperties": false,
+        "properties": {
+          "collected": {
+            "title": "Collected",
+            "type": "integer"
+          },
+          "daily": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily"
+          },
+          "db": {
+            "title": "Db",
+            "type": "integer"
+          },
+          "downloading": {
+            "description": "Sources whose download is not complete.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Downloading",
+            "type": "array"
+          },
+          "events": {
+            "title": "Events",
+            "type": "integer"
+          },
+          "hourly": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Rows of the hourly aggregate of the database, estimated.",
+            "title": "Hourly"
+          },
+          "lake": {
+            "title": "Lake",
+            "type": "integer"
+          },
+          "parts_done": {
+            "description": "Parts of all downloads that are here (a station and a year, a month of a grid).",
+            "title": "Parts Done",
+            "type": "integer"
+          },
+          "parts_planned": {
+            "title": "Parts Planned",
+            "type": "integer"
+          },
+          "series": {
+            "title": "Series",
+            "type": "integer"
+          },
+          "sources": {
+            "title": "Sources",
+            "type": "integer"
+          },
+          "sources_with_records": {
+            "title": "Sources With Records",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sources",
+          "sources_with_records",
+          "series",
+          "collected",
+          "parts_done",
+          "parts_planned",
+          "downloading",
+          "db",
+          "lake",
+          "events"
+        ],
+        "title": "FlowFacts",
+        "type": "object"
+      },
+      "FlowLink": {
+        "additionalProperties": false,
+        "properties": {
+          "records": {
+            "title": "Records",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "target",
+          "records"
+        ],
+        "title": "FlowLink",
+        "type": "object"
+      },
+      "FlowNode": {
+        "additionalProperties": false,
+        "properties": {
+          "column": {
+            "description": "0 the field of the source, 1 how far its download is, 2 the store, 3 the kind, 4 who may see it.",
+            "title": "Column",
+            "type": "integer"
+          },
+          "id": {
+            "description": "`domain:*`, `step:*`, `store:*`, `kind:*` or `access:*`.",
+            "examples": [
+              "store:lake"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "records": {
+            "title": "Records",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "column",
+          "records"
+        ],
+        "title": "FlowNode",
+        "type": "object"
+      },
+      "FlowSource": {
+        "additionalProperties": false,
+        "properties": {
+          "db": {
+            "description": "Values in the database.",
+            "title": "Db",
+            "type": "integer"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "events": {
+            "title": "Events",
+            "type": "integer"
+          },
+          "lake": {
+            "description": "Values in the lake.",
+            "title": "Lake",
+            "type": "integer"
+          },
+          "parts_done": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Parts of its downloads that are here; null: it has no download.",
+            "title": "Parts Done"
+          },
+          "parts_planned": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parts Planned"
+          },
+          "series": {
+            "title": "Series",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "step": {
+            "description": "`complete`, `downloading`, or `live`: collected live only, nothing to download.",
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "domain",
+          "series",
+          "db",
+          "lake",
+          "events",
+          "step"
+        ],
+        "title": "FlowSource",
+        "type": "object"
+      },
       "ForecastAccuracy": {
         "additionalProperties": false,
         "description": "How good the model was on history (back-tests), over the first 24 hours of its forecasts.",
@@ -6911,6 +7121,44 @@
           "max_connections"
         ],
         "title": "OpsDatabase",
+        "type": "object"
+      },
+      "OpsFlow": {
+        "additionalProperties": false,
+        "description": "The data flow in records (a value of a series or an event), as the nodes and links of a diagram.",
+        "properties": {
+          "facts": {
+            "$ref": "#/components/schemas/FlowFacts"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/FlowLink"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/FlowNode"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/FlowSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "nodes",
+          "links",
+          "sources",
+          "facts"
+        ],
+        "title": "OpsFlow",
         "type": "object"
       },
       "OpsIngest": {
@@ -17838,6 +18086,78 @@
         "summary": "Traffic now: counted speeds and reported jams",
         "tags": [
           "map"
+        ]
+      }
+    },
+    "/api/v1/ops/flow": {
+      "get": {
+        "description": "The data flow counted in records (a value of a series, or an event): by the field of the source,\ncollected or still to download, kept in the database, the lake or the table of events, what kind of\nrecord it is, and who may see it. `waiting` is an estimate from the parts the downloads still plan.\nSources the caller has no grant on are left out.",
+        "operationId": "data_flow_api_v1_ops_flow_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsFlow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Logged in, but not as an operator."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Where the records are, from the sources to the pages",
+        "tags": [
+          "ops"
         ]
       }
     },

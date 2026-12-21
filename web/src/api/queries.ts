@@ -266,6 +266,14 @@ export function useOpsIngest() {
   });
 }
 
+export function useOpsFlow() {
+  return useQuery({
+    queryKey: ['ops-flow'],
+    queryFn: () => unwrap(api.GET('/api/v1/ops/flow')),
+    refetchInterval: 300_000,
+  });
+}
+
 export function useOpsLog(name: string | undefined) {
   return useQuery({
     queryKey: ['ops-log', name],

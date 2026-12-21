@@ -15,6 +15,7 @@ const TABS = [
   { to: '/ops/processes', key: 'ops.tabs.processes' },
   { to: '/ops/jobs', key: 'ops.tabs.jobs' },
   { to: '/ops/loader', key: 'ops.tabs.loader' },
+  { to: '/ops/data', key: 'ops.tabs.flow' },
 ];
 
 export function OpsTabs() {
