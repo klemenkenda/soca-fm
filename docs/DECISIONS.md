@@ -1580,6 +1580,8 @@ The owner asked which model makes a forecast and how good it is, in numbers peop
 - **In a row of the table:** back-tests only, the first 24 hours ahead. Live scores are not mixed in.
 - **Percent** is the mean absolute error over the mean measured value, and only where zero means none: not for levels and temperatures.
 - **On the page of a model** the numbers of a group are medians over its series. The skill stays the geometric mean of D-057.
+- **Models beside each other** are compared only on the forecasts that every model tried in the group made. The models were tried on different periods (the river model with rain and snow in a calm December, Chronos-2 in the summer of 2020 too), and over all of their own forecasts the better one looked worse.
+- **No R2** for a series whose spread is below a thousandth of its size: there is nothing to explain. Below 0 only "below 0" is shown.
 - **What R2 hides.** A slow river has a high R2 with any model, the simplest too. The page of a model therefore shows it beside the other models, and says so.
 
 ## D-101: Fire and police stations come from OpenStreetMap (2026-12-21)

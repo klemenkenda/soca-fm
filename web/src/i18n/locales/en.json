@@ -263,6 +263,7 @@
     "rmse": "RMSE ({{unit}})",
     "r2": "R²",
     "aboutModel": "About the model: {{model}}",
+    "belowZero": "below 0",
     "modelShort": {
       "chronos2": "A neural network that learned from many time series and is used here without further training.",
       "chronos2_nwp": "A neural network that learned from many time series; here it also reads the weather forecast.",
@@ -1309,6 +1310,7 @@
     "skillIs": "{{skill}} against the reference",
     "coverageIs": "{{share}} inside the band",
     "period": "Tried on forecasts issued between {{from}} and {{to}}, not on every day between; {{n}} values were compared with what was measured. Each model saw only what was known at the time.",
+    "same": "All models on the same forecasts, issued between {{from}} and {{to}}: only those that every one of them made. {{n}} values of this model were compared with what was measured.",
     "runs": "Newest runs",
     "issued": "Forecast of",
     "made": "Computed",

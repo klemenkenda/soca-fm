@@ -179,8 +179,11 @@ def test_a_model_has_a_page_with_its_accuracy_beside_the_others(app, forecasts, 
     (air,) = body["groups"]
     assert air["shown"] is True and air["context_s"] == 48 * 3600 and air["weather"] == []
     assert [(m["model"], m["lead_bucket"]) for m in air["models"]] == [
-        ("persistence", 1), ("persistence", 7), ("seasonal_naive", 1)]  # fmt: skip
-    assert air["models"][0]["skill"] == pytest.approx(0.125) and air["models"][0]["n"] == 40
+        ("persistence", 1), ("seasonal_naive", 1)]  # fmt: skip
+    # beside each other only on the day that both were tried; by quantity on all days
+    assert air["models"][0]["skill"] == pytest.approx(0.5) and [m["n"] for m in air["models"]] == [10, 10]
+    assert [(q["lead_bucket"], q["n"]) for q in air["quantities"]] == [(1, 40), (7, 20)]
+    assert air["quantities"][0]["skill"] == pytest.approx(0.125)
     assert {q["model"] for q in air["quantities"]} == {"persistence"}
     first = air["quantities"][0]
     assert first["quantity"] == "pm10" and first["mae"] == pytest.approx(3.5) and first["n_series"] == 1
@@ -188,6 +191,12 @@ def test_a_model_has_a_page_with_its_accuracy_beside_the_others(app, forecasts, 
     other = ok(anybody.get(V1 + "/forecasts/models/seasonal_naive"), models.ForecastModel)
     assert other["groups"][0]["shown"] is False
     assert anybody.get(V1 + "/forecasts/models/nothing").status_code == 404
+    with twin.connect() as conn:  # a series that does not move: no spread to explain, so no R2
+        conn.execute("UPDATE forecast_score SET y_mean = 0.1, y_var = 1e-19")
+    app.state.cache.clear()
+    still = ok(anybody.get(V1 + "/forecasts/models/persistence"), models.ForecastModel)["groups"][0]
+    assert {x["r2"] for x in still["models"] + still["quantities"]} == {None}
+    assert anybody.get(V1 + f"/series/{PM10}/forecast").json()["evaluation"][0]["leads"][0]["r2"] is None
     with twin.connect() as conn:
         conn.execute("UPDATE series SET access_class = 'internal' WHERE series_id = %s", [PM10])
     app.state.cache.clear()
