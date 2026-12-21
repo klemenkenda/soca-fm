@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 13, ICON's rain tried on past data; the running total of rain deployed
+
+- ICON is not collected for the river forecast: alone it is worse, averaged with ECMWF it is better rain but no surely better rivers (D-105). No code. The scripts and data are in the plan-13 outputs folder on sentinel (`icon_test.py`, `icon_rain.npz`).
+- PR #177 at 23:08: pull on sentinel and atena, `jobs restart arso_live`. No `tp_12h_acc` had arrived by 23:27: since 22:29 the ssh agent on sentinel refuses to sign, so `arso_live` cannot take its way round over atena for meteo.arso.gov.si, which does not answer sentinel. `pull_backup` and `peer_status` fail for the same reason. It was so before the pull; also seen this morning at 09:05. Open.
+
 ## 2026-12-21: Plan 16, dashboards with more colour and with the forecasts (code)
 
 - Asked by the owner: a widget no longer scrolls by itself, the rows grow with what they hold; sources and licences are named once, at the bottom of the page; no files to download in a dashboard (the title of a chart leads to the page of its series, which has them); every series has a colour of its own.

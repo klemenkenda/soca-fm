@@ -1724,3 +1724,34 @@ In the seven weeks before (15 June to 2 August), counting each gauge and day apa
 **What limits it now is the rain.** For 3 August noon to the end of the 4th the stations measured 172 mm over the catchments in the middle, ERA5-Land has 79, and ECMWF's runs of the 2nd to the 4th had 35 to 47. No model of rivers makes good for that. Next would be a finer forecast of rain or an ensemble, and the rain measured at ARSO's stations for the days behind.
 
 **Consequences.** `chronos2` alone is no longer run for rivers, so that no more is stored than before; its back-tests stay. After every new `runoff.json` the net has to be fitted again. Gauges outside the 151, and water levels without a rating curve, keep the forecast of `chronos2_runoff`.
+
+## D-105: ICON's rain is not collected for the river forecast (2026-12-21)
+
+D-104 ends with the forecast of rain as what limits floods, and a finer one as the next thing to try. It was tried on past data before anything was built, under the condition that ICON is collected live only if it is clearly better.
+
+**The test** (research only, D-009: nothing of it is in the system). Open-Meteo's archive of previous runs has ICON-EU (6.5 km), ICON-D2 (2 km, one day ahead only) and ECMWF IFS 0.25° from early 2024, each as forecast 1, 2 and 3 days before. Both providers were taken from it, so that their rain is equally old. The flood of August 2023 is before it and could not be tested. Read at the 83 points of the 0.25° grid the catchments use, so ICON's finer grid is not used in full.
+
+**Rain** over 151 catchments against ARSO's stations, daily, February 2024 to early December 2026. Error is the mean absolute one after each forecast is scaled to the stations' total, against ECMWF's; the last columns are for catchment days of 60 mm and more:
+
+| | error, day 1 / 2 / 3 | found, day 1 / 2 / 3 | of those forecast, for nothing |
+|---|---|---|---|
+| ECMWF | – | 43 / 38 / 38 % | 34 / 32 / 42 % |
+| ICON-EU | 1 % less / 2 % more / 4 % more (none beyond chance) | 63 / 53 / 51 % | 42 / 44 / 48 % |
+| ICON-D2 | 4 % more | 62 % | 41 % |
+| mean of ECMWF and ICON-EU | **10 / 8 / 8 % less** | 54 / 50 / 45 % | 30 / 29 / 33 % |
+
+**Rivers.** The net of D-104 fitted to the end of 2018 (without the Chronos-2 part of `river_mix`), 328 days of 2024, the only year with both this archive and the daily record of flow. Only the rain of the days ahead was changed, each scaled to ERA5-Land on 2025 and 2026. The first high-water level was passed within three days 120 times, most of them in September and October:
+
+| Rain ahead | less error than persistence, all days | highest 5 % of flows | warnings at 50 %: right / for nothing |
+|---|---|---|---|
+| ECMWF | 40 / 47 / 46 % | 36 / 41 / 39 % | 37 / 32 |
+| ICON-EU | 36 / 38 / 35 % | 36 / 38 / 36 % | 46 / 106 |
+| ICON-D2 on day 1, then ICON-EU | 39 / 40 / 36 % | 39 / 40 / 37 % | 43 / 106 |
+| mean of ECMWF and ICON-EU | 40 / 46 / 44 % | 37 / 43 / 41 % | 43 / 48 |
+| ERA5-Land, as if the rain were known | 40 / 47 / 49 % | 34 / 42 / 44 % | 35 / 34 |
+
+**Decision.** Not collected. ICON alone makes the rivers worse and gives three times as many warnings for nothing. The mean of the two is better rain, but on rivers it is within chance of ECMWF alone (high flows about 3 % less error, 90 % interval from 4 to 5 % worse to 5 to 7 % better), and it gives 6 more right warnings for 16 more for nothing.
+
+**What it says about D-104.** Even ERA5-Land's rain of the days ahead takes at most 5 to 7 % off the error, on the third day. The net has learnt on ERA5-Land, which has half to two thirds of the stations' rain on the wettest days, and cannot make use of better rain than that. So the rain it learns from comes before a better forecast of it: the stations' rain for the past days (about 3 points on day 1, tried on 2026-12-21, no better warnings) and, not tried, as the rain ahead in training too.
+
+One year with two wet spells is little for floods. The mean is worth another look when the net has learnt from the stations' rain, or when more of 2025 and 2026 has a daily record of flow.
