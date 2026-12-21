@@ -1086,3 +1086,20 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 - **The bell** is a count beside "Alerts" in the menu: amber, red when one of the open warnings is an alarm; on the icon when the menu is small. It counts hazards for everybody.
 
 **Consequences.** No filter by area yet: the API has none; it comes with the areas of plan 12 if wanted.
+
+## D-069: Spikes, gaps and neighbours; hazard alerts as events; a quantity's range only in its unit (2026-12-21)
+
+**Context.** Plan 11 step 3 left `spike`, `gap` and `neighbour` for after a look at what `range`, `flatline` and `stale` raised; step 8 left the `threshold_exceedance` events for want of a source row. What the first three raised on sentinel (283 open `range` alerts) was almost all the semantic table, not sensors.
+
+**Decision.**
+
+- **A spike is one value out of line with both sides of it:** a step away of at least `least` and back again with the next value, each step larger than k robust standard deviations of the steps of the trailing day, and at least the series' resolution (its smallest step). A level that changes and stays is no spike; a value is judged when the next one has come. The first version (any jump beyond k deviations) fired on integer-degree road-weather sensors whose usual step is zero, and on a morning rise that partly stayed. Rules for air temperature (least 5 °C) and air pressure (3 hPa), official series only; never on hazard quantities, where a sudden rise is the news.
+- **A gap is counted against what the series usually delivers:** the values of the last day (ending an hour ago) against the daily count of the week before, because the live readings declare no period. Only series that usually deliver at least 24 values a day and still deliver; a silent series is the `stale` rule's. Threshold: more than half missing.
+- **Neighbours only for PM10 and PM2.5, and only citizens' sensors are judged:** hourly means against the median of at least three stations of the same quantity within 30 km (official ones included), at another station, beyond 4 robust deviations and 20 µg/m³ for three hours. Judging the official stations too gave 57 alerts in ten days at Kranj, Celje, Ptuj and Maribor: a street or chimneys near a station, not a fault. Temperature and pressure are left out: altitude and the winter inversions of the basins make a neighbour's value no expectation.
+- **The replay of 12 to 21 December 2026** (every 30 minutes): `spike_temperature` 6 alerts on road-weather sensors (one value of 15, 22, 15 °C at night), `spike_pressure` none, `gap` none, `neighbour_pm` 4 alerts on three citizens' sensors, one to two hours each.
+- The heavier `gap` and `neighbour` run every 15 minutes, not at every pass. Two new columns of `rules.csv`: `near` (km) and `least` (in the quantity's unit).
+- **A hazard alert is also an event** of plan 10's type `threshold_exceedance`, of the engine's own source `soca_rules`: written when the alert opens, its end when it closes, one row per alert. The event keeps its series' access class; one that is not public is visible only to who sees everything, since a grant on the series' source does not reach the engine's source. The replay writes its events into a temporary table.
+- **A quantity's valid range holds only for series stored in the quantity's unit.** Gas stocks kept in GWh were held to a range in TWh.
+- **Wind sensor height is metres above sea level** (the owner): its range 0 to 3000 m, not 0 to 100.
+
+**Consequences.** Deployment needs `registry sync --source nap --force` (the new range of the wind sensor height), `rules sync` (the new rules and the source `soca_rules`) and `jobs restart rules`. The 247 open alerts on the wind sensor height and the 4 on gas end by themselves at the next pass. The fuel prices of 0.001 and the counts of charging points remain for the registry (plan 05).

@@ -75,7 +75,7 @@ nap,waterFilmThickness,Water film thickness on the road,water film thickness,wat
 nap,windSpeed,Wind speed (road weather station),wind speed,wind_speed,km/h,air,yes,measured,0,270,
 nap,maximumWindSpeed,Wind gust (road weather station),wind speed,wind_speed,km/h,air,yes,measured,0,270,
 nap,windDirectionBearing,Wind direction,wind direction,wind_direction,°,air,yes,measured,0,360,
-nap,windMeasurementHeight,Wind sensor height,sensor height,wind_sensor_height,m,air,yes,metadata,0,100,
+nap,windMeasurementHeight,Wind sensor height above sea level,sensor height,wind_sensor_height,m,air,yes,metadata,0,3000,metres above sea level (the station's altitude) not above the ground: 105 to 1352 m on the road network
 nap,integerMetreDistance,Visibility,visibility,visibility,m,air,yes,measured,0,100000,DATEX II VisibilityInformation
 nap,travelTime,Travel time on the road segment,travel time,travel_time,s,traffic,yes,measured,0,36000,floating car data
 nap,travelTimeDelay,Travel time delay,travel time,travel_time,s,traffic,yes,measured,0,36000,
