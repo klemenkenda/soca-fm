@@ -1373,3 +1373,45 @@ In a summer with storms Chronos-2 beats both naive forecasts at every lead time,
 - Averaging and compression (timers of the database) are orange after 4 periods without a success and red after 12.
 
 **Consequences.** A new service of the scheduler appears under "Other" until it gets a place in `api/status.py`; a test fails to remind us. In wall mode `status` is the board and `overview` the old overview.
+
+## D-088: Weather forecasts as inputs of a forecast, as issued; the oracle; Chronos-2 with weather runs for air (2026-12-21)
+
+The owner asked for the weather inputs of plan 13 (step 4) and with them the first acceptance check.
+
+**What a model may read.** A group of `targets.yaml` may name `covariates`: a source whose runs are in `forecast_value` (ECMWF open data) and fields made of its variables. Rivers: rain and temperature. Air: wind speed, temperature and rain. `forecast/weather.py` puts them into the context:
+
+- Only runs that were out at the issue time. A run of ECMWF named 00 UTC is public about eight hours later; `publication_lag.ecmwf_opendata` is nine hours, and a group cannot name a source that has no lag there. A live run reads what the store holds.
+- For every hour the newest such run that covers it, behind the issue time as ahead of it. The past of a field is therefore ECMWF's own shortest forecast of each hour: the same kind of number as its future, and no measured weather is needed.
+- A run gives values every 6 hours (later 12 and 24). Temperature and wind are read between them along a straight line; rain, a sum counted from the start of the run, becomes the amount per hour, spread evenly over each interval.
+- Each target takes the nearest grid point that has values in the runs at hand (on the 0.25° grid never more than about 17 km away). The point is where the key of the ECMWF series says it is: only 58 of the 228 grid points have an entity with a geometry. For a river the point nearest to the gauge is not the rain over its catchment; the catchments of D-083 are the next step.
+- The weather is fetched only when a model of the run reads it.
+
+**The oracle and the leak.** `backtest --oracle` holds no run back: the hours ahead are filled from runs made after the issue time. That is a leak made on purpose, to see what a perfect weather forecast would be worth. Such a context is labelled `oracle`; its forecasts cannot be stored and its scores cannot be kept, by the code and not by habit. A context that holds a run from after its cutoff without the label raises `Leak`: the builder checks what it really read, and `run.check` checks what any context says it read. `backtest.against_oracle` compares a back-test with its oracle per lead time. The test of the deliberate leak (`tests/test_forecast.py`) uses a target that follows the weather: the oracle is 12 to 37 % better than the honest back-test, and the same leak passed off as a forecast is caught, by the guard and, with the guard taken away, by the comparison.
+
+**`chronos2_nwp`.** Chronos-2 as it comes, given the fields as known future (the covariate interface of `chronos-forecasting` 3). Nothing is trained. A series without a grid point, or without a value ahead, is forecast as by `chronos2`.
+
+**Back-tests** (sentinel, read-only, 2026-11-20 to 2026-12-20, every six hours, 120 issue times; skill against seasonal naive as in D-082):
+
+| Group | Model | 1-6 h | 7-24 h | 25-48 h | 49-72 h | coverage of 10-90 % |
+|---|---|---:|---:|---:|---:|---|
+| Air (48 series) | Chronos-2 (band calibrated, D-082) | +0.43 | +0.15 | +0.17 | +0.15 | 78 to 80 % |
+| | Chronos-2 with weather, as issued | +0.46 | +0.26 | +0.31 | +0.31 | 76 to 78 % |
+| | Chronos-2 with weather, oracle | +0.46 | +0.27 | +0.32 | +0.33 | 76 to 78 % |
+| Rivers (326 series) | Chronos-2 | +0.60 | +0.16 | +0.08 | +0.04 | 72 to 79 % |
+| | Chronos-2 with weather, as issued | +0.59 | +0.16 | +0.05 | +0.01 | 73 to 79 % |
+| | Chronos-2 with weather, oracle | +0.59 | +0.16 | +0.04 | +0.00 | 72 to 80 % |
+
+What the numbers say:
+
+- **Air: weather helps at every lead time**, most beyond six hours, and for each of the four pollutants (PM10 at two to three days: +0.34 against +0.15). Its band holds 76 to 78 % as it comes.
+- **Rivers: no gain in this month.** The error of the median is the same or slightly worse; the pinball loss is better (+0.36 against +0.29 at 25 to 48 h), so the band is better placed. It was a quiet month, the rain is that of one grid point, and ECMWF's open archive starts in 2023, so the summer of 2020, when the rivers moved, cannot be tested this way.
+- **The oracle is hardly better than the forecast**: 0 to 3 % less error on air, 0 to 1.5 % on rivers. The oracle here is ECMWF's own shortest forecast, not measured weather, and within three days ECMWF's forecast of wind and temperature changes little between runs. So on these data the comparison with the oracle cannot tell a leak from a forecast (`against_oracle` marks most cells for that reason); what guards the real back-tests is the check of the runs read, not the skill. The comparison would speak with measured weather as the oracle, or at longer leads.
+
+**Decisions.**
+
+- Air runs `chronos2_nwp` beside the others and shows it. Its scores of the back-test are kept as history.
+- Rivers keep Chronos-2 without weather. `chronos2_nwp` stays available for back-tests; it is to be tried again with rain over the catchment and on a wet period after 2023.
+- The first acceptance check of plan 13 is met, with the limit named above.
+
+**Consequences.** A live run of air reads about a month of ECMWF runs at each issue time. If the weather cannot be read, or ECMWF's runs stop arriving for more than ten days, `chronos2_nwp` has no forecast for that issue time and the page shows its last one; the other models are stored as before.
+

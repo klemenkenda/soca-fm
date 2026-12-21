@@ -96,7 +96,8 @@ groups:
     # when the rivers moved; its band is the better one in both
     models: [persistence, seasonal_naive, chronos2]
     shown: chronos2
-    # at the grid point nearest to the gauge, which is not the rain over its catchment
+    # at the grid point nearest to the gauge, which is not the rain over its catchment. No model of
+    # the group reads them yet: chronos2_nwp gained nothing in a quiet month (D-088); for back-tests
     covariates:
       source: ecmwf_opendata
       fields:
@@ -120,8 +121,10 @@ groups:
     season: 24
     every: 6h
     offset: 20min
-    models: [persistence, seasonal_naive, chronos2]
-    shown: chronos2      # 13 to 43 % less error than seasonal naive at every lead time (D-082)
+    # chronos2_nwp: Chronos-2 given ECMWF's wind, temperature and rain. 26 to 46 % less error than
+    # seasonal naive, against 15 to 43 % without the weather; its band holds 76 to 78 % as it comes (D-088)
+    models: [persistence, seasonal_naive, chronos2, chronos2_nwp]
+    shown: chronos2_nwp
     # its band held 69 % at two and three days; the factors are from the issue times of
     # 2026-11-20 to 2026-12-05 and were judged on those of the fifteen days after (D-082)
     calibration:
