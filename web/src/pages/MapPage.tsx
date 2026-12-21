@@ -45,6 +45,7 @@ import { FieldLegend } from '../components/map/FieldLegend';
 import { busy, fieldOf } from '../components/map/fields';
 import css from '../components/map/map.module.css';
 import { inDrawingOrder, lookOf, PACES, slowOnes } from '../components/map/traffic';
+import { impossible, LeftOut } from '../components/possible';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
 import {
@@ -172,7 +173,11 @@ function Drawer({ id, onClose }: { id: number; onClose: () => void }) {
                       >
                         <span className={css.seriesName}>{name(s)}</span>
                         <span className={css.seriesValue}>
-                          {s.latest?.value != null ? `${formatNumber(s.latest.value, lang)} ${unit}` : ''}
+                          {impossible(s.latest?.value, s.unit, quantities.data?.get(s.quantity ?? ''))
+                            ? t('possible.short')
+                            : s.latest?.value != null
+                              ? `${formatNumber(s.latest.value, lang)} ${unit}`
+                              : ''}
                         </span>
                         <span className={css.seriesMeta}>
                           {s.source}
@@ -321,7 +326,12 @@ export function MapPage() {
   );
   const [showExpected, setShowExpected] = useState(true);
   const expected = useExpected(lang);
-  const alertItems = useMemo(() => alerts.data?.items ?? [], [alerts.data]);
+  // a value outside its possible range says nothing of the place: such places get no mark, only a notice
+  const [alertItems, wrongPlaces] = useMemo(() => {
+    const all = alerts.data?.items ?? [];
+    const wrong = all.filter((a) => glyphOf(a) === 'range');
+    return [all.filter((a) => glyphOf(a) !== 'range'), new Set(wrong.map((a) => a.entity_id ?? a.subject)).size];
+  }, [alerts.data]);
   const coming = useMemo(() => expected.data?.items ?? [], [expected.data]);
   const marks: AlertMark[] = useMemo(
     () =>
@@ -644,7 +654,10 @@ export function MapPage() {
           <div className={css.official}>
             <OfficialWarnings />
           </div>
-          {alerts.isSuccess && alertItems.length === 0 && <p className={css.hint}>{t('alerts.none')}</p>}
+          <LeftOut places={wrongPlaces} to="/alerts?class=data" />
+          {alerts.isSuccess && alertItems.length === 0 && wrongPlaces === 0 && (
+            <p className={css.hint}>{t('alerts.none')}</p>
+          )}
           {alertItems.length > 0 && (
             <ul className={css.alerts}>
               {alertItems.slice(0, 100).map((a) => (

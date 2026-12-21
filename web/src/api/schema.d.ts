@@ -4300,8 +4300,11 @@ export interface components {
              * @description Whether this model's forecast is the one shown for the group.
              */
             shown: boolean;
-            /** State */
-            state: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "warning" | "critical" | "off" | "unknown";
             /** Step S */
             step_s: number;
             /** Title */

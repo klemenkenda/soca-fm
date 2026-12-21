@@ -1,4 +1,4 @@
-"""What was measured, beside the errors of a forecast: its mean and spread (plan 13 and 15, D-099).
+"""What was measured, beside the errors of a forecast: its mean and spread (plan 13 and 15, D-100).
 
 Revision 0023, after 0022.
 

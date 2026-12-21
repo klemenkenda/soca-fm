@@ -7,9 +7,11 @@ import { hasRole } from '../auth';
 import flow from '../components/catalogue/catalogue.module.css';
 import { OfficialWarningsAt } from '../components/alerts/OfficialWarnings';
 import { Download } from '../components/Download';
+import { impossible } from '../components/possible';
 import { SeriesChart } from '../components/SeriesChart';
 import { SeriesForecast } from '../components/SeriesForecast';
 import { Answer } from '../components/states';
+import states from '../components/states.module.css';
 import { Value } from '../components/Value';
 import { formatInstant, formatNumber, formatPeriod, formatUnit, plainCode } from '../format';
 import css from './page.module.css';
@@ -59,6 +61,11 @@ export function SeriesPage() {
                     </Download>
                   )}
                 </div>
+                {impossible(data.latest?.value, data.unit, quantities.data?.get(code)) && (
+                  <p className={states.leftOut} role="note">
+                    {t('possible.here')}
+                  </p>
+                )}
                 <SeriesChart series={data} label={name} />
               </div>
               <SeriesForecast series={data} />

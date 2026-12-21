@@ -212,7 +212,9 @@ function GroupSeries({ group }: { group: string }) {
                           <td>
                             <dl className={css.pairs}>
                               <dt>{t('forecasts.now')}</dt>
-                              <dd title={s.measured_at ? formatTime(s.measured_at, lang) : undefined}>{say(s.measured)}</dd>
+                              <dd title={s.measured_at ? formatTime(s.measured_at, lang) : undefined}>
+                                {say(s.measured)}
+                              </dd>
                               <dt>{t('forecasts.highest')}</dt>
                               <dd>
                                 {say(s.highest)}

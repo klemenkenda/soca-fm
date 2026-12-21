@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from .common import Credit, Model, StatusPart
+from .common import Credit, Model, State, StatusPart
 
 
 class ForecastStep(Model):
@@ -162,7 +162,7 @@ class ModelGroup(Model):
     id: str
     title: str
     shown: bool = Field(description="Whether this model's forecast is the one shown for the group.")
-    state: str
+    state: State
     n_series: int
     step_s: float
     horizon_s: float

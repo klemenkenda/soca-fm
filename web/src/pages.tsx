@@ -12,6 +12,7 @@ import { DashboardsPage } from './pages/DashboardsPage';
 import { EntityPage } from './pages/EntityPage';
 import { ForecastsPage } from './pages/ForecastsPage';
 import { Licences } from './pages/Licences';
+import { ModelPage } from './pages/ModelPage';
 import { OpsJobs } from './pages/ops/Jobs';
 import { OpsLive } from './pages/ops/Live';
 import { OpsLoader } from './pages/ops/Loader';
@@ -60,6 +61,7 @@ export const PAGES: Page[] = [
     ),
   },
   { path: 'forecasts', label: 'nav.forecasts', icon: 'forecast', element: <ForecastsPage /> },
+  { path: 'forecasts/models/:name', element: <ModelPage /> },
   { path: 'alerts', label: 'nav.alerts', icon: 'alert', element: <AlertsPage /> },
   { path: 'dashboards', label: 'nav.dashboards', icon: 'dashboards', element: <DashboardsPage /> },
   {

@@ -185,7 +185,9 @@ function OfGroup({ group, model }: { group: Group; model: ForecastModel }) {
                             <td key={b}>
                               <span className={css.r2}>{r2(m?.r2)}</span>
                               {m?.skill != null && n !== model.reference && (
-                                <span className={page.sub}>{t('model.skillIs', { skill: percent(m.skill, true) })}</span>
+                                <span className={page.sub}>
+                                  {t('model.skillIs', { skill: percent(m.skill, true) })}
+                                </span>
                               )}
                               {m?.coverage_80 != null && (
                                 <span className={page.sub}>
@@ -204,7 +206,13 @@ function OfGroup({ group, model }: { group: Group; model: ForecastModel }) {
             <p className={css.reading}>
               {t('model.period', {
                 from: formatDay(own.map((m) => m.first).sort()[0]!, lang),
-                to: formatDay(own.map((m) => m.last).sort().at(-1)!, lang),
+                to: formatDay(
+                  own
+                    .map((m) => m.last)
+                    .sort()
+                    .at(-1)!,
+                  lang,
+                ),
                 n: formatNumber(
                   own.reduce((sum, m) => sum + m.n, 0),
                   lang,
@@ -232,7 +240,10 @@ function OfGroup({ group, model }: { group: Group; model: ForecastModel }) {
                 {group.runs.map((r, i) => (
                   <tr key={r.issue_time}>
                     <td>
-                      {i === 0 && <StateIcon state={group.state} size={16} />} {formatTime(r.issue_time, lang)}
+                      <span className={page.placeCell}>
+                        {formatTime(r.issue_time, lang)}
+                        {i === 0 && <StateIcon state={group.state} size={16} />}
+                      </span>
                     </td>
                     <td>{formatTime(r.made_at, lang)}</td>
                     <td className={page.num}>{r.seconds == null ? '–' : `${formatNumber(r.seconds, lang, 2)} s`}</td>

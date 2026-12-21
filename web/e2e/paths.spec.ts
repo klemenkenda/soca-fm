@@ -641,3 +641,51 @@ test('traffic now: the counters by their speed, and the jams reported', async ({
   await expect(box).toBeChecked();
   expect(api.unexpected).toEqual([]);
 });
+
+test('a forecast says how good its model was, and the model has a page of its own', async ({ page }) => {
+  const api = await serveApi(page, answers());
+  await page.goto('/forecasts?group=rivers');
+  const row = page.getByRole('row', { name: /Bača pri Modreju/ });
+  await expect(row).toContainText('R² 0.91');
+  await expect(row).toContainText('RMSE 9.4 m³/s');
+  await expect(row).toContainText('mean error 8.2 %');
+  await page.getByRole('link', { name: 'Chronos-2', exact: true }).click();
+  await expect(page).toHaveURL(/\/forecasts\/models\/chronos2$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Chronos-2' })).toBeVisible();
+  const rivers = page.getByRole('region', { name: 'Rivers' });
+  await expect(rivers.getByRole('row', { name: /^Discharge/ })).toContainText('R² 0.96');
+  await expect(rivers.getByRole('row', { name: /^last value carried forward/ })).toContainText('+60 %');
+  await rivers.getByText('Newest runs').click();
+  await expect(rivers.getByText('graphics card')).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/model.png', fullPage: true });
+  expect(api.unexpected).toEqual([]);
+});
+
+test('impossible values are not on the map, and a notice says how many places are left out', async ({ page }) => {
+  const table = answers(OPERATOR);
+  const wrong = (id: number, entity: number) => ({
+    ...ALERT,
+    alert_id: id,
+    class: 'data',
+    rule: 'range',
+    subject: `series:${id}`,
+    entity_id: entity,
+    quantity: 'fuel_price',
+    unit: 'EUR/L',
+    title: `Station ${entity}: impossible price`,
+    last_value: 0.001,
+    lon: 14.8,
+    lat: 46.1,
+  });
+  // two fuels at one station, one at another
+  table['GET /api/v1/alerts'] = {
+    body: { items: [ALERT, wrong(501, 71), wrong(502, 71), wrong(503, 72)], next: null, attribution: [] },
+  };
+  await serveApi(page, table);
+  await page.route(/tile\.openstreetmap\.org/, (route) => route.abort());
+  await page.goto('/map');
+  await expect(page.getByRole('note')).toContainText('2 places are not shown');
+  await expect(page.getByText('impossible price')).toHaveCount(0);
+  await expect(page.getByRole('note').getByRole('link')).toHaveAttribute('href', '/alerts?class=data');
+  await expect(page.locator('.leaflet-alerts-pane [class*="alertMark"]')).toHaveCount(2); // the river, and what is expected
+});

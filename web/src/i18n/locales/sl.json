@@ -538,10 +538,6 @@
     "eventCount_other": "{{n}} dogodkov",
     "severity": "resnost {{n}}",
     "behind": "zaostaja",
-    "implausible_one": "{{n}} neverjetna vrednost izpuščena",
-    "implausible_two": "{{n}} neverjetni vrednosti izpuščeni",
-    "implausible_few": "{{n}} neverjetne vrednosti izpuščene",
-    "implausible_other": "{{n}} neverjetnih vrednosti izpuščenih",
     "barHint": "višina stolpca: količina (tretjina tiste na zemljevidu); pika: nič"
   },
   "map": {
@@ -629,6 +625,15 @@
     "fieldPeriod": "Obdobje zemljevida",
     "fieldAbout": "Kako nastane in licence",
     "fieldSources": "Viri: {{names}}"
+  },
+  "possible": {
+    "leftOut_one": "{{n}} kraj ni prikazan: njegova zadnja vrednost je zunaj možnega območja.",
+    "leftOut_two": "{{n}} kraja nista prikazana: njuni zadnji vrednosti sta zunaj možnega območja.",
+    "leftOut_few": "{{n}} kraji niso prikazani: njihove zadnje vrednosti so zunaj možnega območja.",
+    "leftOut_other": "{{n}} krajev ni prikazanih: njihove zadnje vrednosti so zunaj možnega območja.",
+    "which": "Kateri",
+    "short": "nemogoča vrednost",
+    "here": "Zadnja vrednost je zunaj območja, ki je za to količino mogoče. Shranjena je, kot je prišla od vira, na zemljevidih pa je ni."
   },
   "traffic": {
     "title": "Promet zdaj",

@@ -7,6 +7,7 @@ import { Link } from 'react-router';
 import { useLatest, useMapBase, useQuantities, type LatestItem } from '../../api/queries';
 import { formatAge, formatNumber, formatUnit, plainCode } from '../../format';
 import { Attribution } from '../Attribution';
+import { impossible, LeftOut } from '../possible';
 import { barTop, diverging, even, plausible, sequential, type Classes } from './geo';
 import css from './overview.module.css';
 import { BAR_MAX, SloveniaMap, type Station } from './SloveniaMap';
@@ -61,13 +62,16 @@ export function useNewest(layer: string) {
   // a broken sensor (a citizen thermometer at -110 °C) is left off the map and counted, so the scale shows the weather
   const quantity = quantities.data?.get(layer);
   const [fresh, implausible] = useMemo(() => {
-    const ok = plausible(
-      recentOnes.map((s) => s.value),
-      quantity?.valid_min,
-      quantity?.valid_max,
+    // the range of the quantity holds in its own unit; what is far from all others is judged among the rest
+    const outside = (s: Placed) => impossible(s.value, s.unit, quantity);
+    const near = plausible(
+      recentOnes.filter((s) => !outside(s)).map((s) => s.value),
+      null,
+      null,
       NEAR.has(layer),
     );
-    return [recentOnes.filter((s) => ok(s.value)), recentOnes.filter((s) => !ok(s.value))];
+    const ok = (s: Placed) => !outside(s) && near(s.value);
+    return [recentOnes.filter(ok), recentOnes.filter((s) => !ok(s))];
   }, [recentOnes, quantity, layer]);
   return { latest, fresh, implausible, name: quantity?.name ?? plainCode(layer) };
 }
@@ -126,21 +130,12 @@ export function QuantityMap({ quantity: layer }: { quantity: string }) {
           {latest.isPending
             ? t('state.loading')
             : t('overview.stations', { count: fresh.length, n: formatNumber(fresh.length, lang) })}
-          {implausible.length > 0 && (
-            <>
-              {', '}
-              <span
-                title={implausible.map((s) => `${s.name}: ${formatNumber(s.value, lang, digits)} ${unit}`).join('\n')}
-              >
-                {t('overview.implausible', {
-                  count: implausible.length,
-                  n: formatNumber(implausible.length, lang),
-                })}
-              </span>
-            </>
-          )}
         </span>
       </div>
+      <LeftOut
+        places={implausible.length}
+        title={implausible.map((s) => `${s.name}: ${formatNumber(s.value, lang, 3)} ${formatUnit(s.unit)}`).join('\n')}
+      />
       {fresh.length > 0 && (
         <details className={css.table}>
           <summary>{t('overview.asTable')}</summary>

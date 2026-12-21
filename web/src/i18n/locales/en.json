@@ -516,8 +516,6 @@
     "eventCount_other": "{{n}} events",
     "severity": "severity {{n}}",
     "behind": "behind",
-    "implausible_one": "{{n}} implausible value left out",
-    "implausible_other": "{{n}} implausible values left out",
     "barHint": "bar height: amount (a third of the map's); a dot: none"
   },
   "map": {
@@ -599,6 +597,13 @@
     "fieldPeriod": "Period of the map",
     "fieldAbout": "How it is made, and licences",
     "fieldSources": "Sources: {{names}}"
+  },
+  "possible": {
+    "leftOut_one": "{{n}} place is not shown: its newest value is outside the possible range.",
+    "leftOut_other": "{{n}} places are not shown: their newest values are outside the possible range.",
+    "which": "Which ones",
+    "short": "not a possible value",
+    "here": "The newest value is outside the range that is possible for this quantity. It is kept as it came from the source, but maps leave it out."
   },
   "traffic": {
     "title": "Traffic now",
