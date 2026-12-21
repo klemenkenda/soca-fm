@@ -7,6 +7,8 @@ import L from 'leaflet';
 import { useEffect, useRef } from 'react';
 
 import type { MapBase } from '../../api/queries';
+import { alertSvg, levelClass } from '../alerts/AlertIcon';
+import type { Glyph, Shape } from '../alerts/kinds';
 import css from './map.module.css';
 
 export const BASEMAPS = {
@@ -88,13 +90,15 @@ function rings(geometry: { [key: string]: unknown } | null | undefined): L.LatLn
   return polys.map((p) => p[0]!.map(([x, y]) => [y!, x!] as L.LatLngTuple));
 }
 
-/** An open alert at a place: a triangle, orange for a warning and red for an alarm (shape and a word, never colour alone). */
+/** An open alert at a place, with the icon the lists show (components/alerts). */
 export interface AlertMark {
   id: number;
   place: number | null;
   lon: number;
   lat: number;
   level: string;
+  shape: Shape;
+  glyph: Glyph;
   tip: string[];
 }
 
@@ -291,9 +295,10 @@ export function LeafletMap({ base, dots, alerts, cells, cellDeg, selected, basem
     group.clearLayers();
     for (const a of [...(alerts ?? [])].sort((x, y) => (x.level === 'alarm' ? 1 : 0) - (y.level === 'alarm' ? 1 : 0))) {
       const icon = L.divIcon({
-        className: `${css.alertMark} ${a.level === 'alarm' ? css.alarm : css.warning}`,
-        iconSize: [24, 21],
-        iconAnchor: [12, 16],
+        className: `${css.alertMark} ${levelClass(a.level)}`,
+        html: alertSvg(a.shape, a.glyph, 30),
+        iconSize: [30, 30],
+        iconAnchor: [15, 17],
       });
       const marker = L.marker([a.lat, a.lon], { icon, pane: 'alerts', keyboard: false }).bindTooltip(tipOf(a.tip), {
         direction: 'top',
