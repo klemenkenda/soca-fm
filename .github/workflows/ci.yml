@@ -87,7 +87,7 @@ jobs:
 
   web:                                          # the web application (plan 15)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: web
@@ -110,6 +110,12 @@ jobs:
         run: npm test
       - name: Types and build
         run: npm run build
+      - name: Size of the first load (plan 15 budget)
+        run: npm run budget
+      - name: Browser for the end-to-end paths
+        run: npx playwright install --with-deps chromium
+      - name: End-to-end paths (plan 15)
+        run: npm run e2e
 
   secrets:
     runs-on: ubuntu-latest

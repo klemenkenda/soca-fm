@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: end-to-end paths and the size budget in CI (code, D-072)
+
+- Deployed on sentinel earlier: #101 (wall mode, print, the map's places as a list; build only).
+- Nothing to deploy: tests and CI only.
+
 ## 2026-12-21: Plan 12, vector tiles (code only; nothing is deployed)
 
 - `store/queries/tiles.py` and `GET /api/v1/tiles/{layer}/{z}/{x}/{y}.mvt`: roads, rivers, entities, flood zones and events as Mapbox Vector Tiles, by zoom, the entities and events as the caller may see them (D-071). `docs/openapi.json` and the web client's types regenerated.

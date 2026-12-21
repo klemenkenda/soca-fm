@@ -46,6 +46,10 @@ export default tseslint.config(
     languageOptions: { globals: globals.browser },
   },
   {
+    files: ['scripts/**', 'e2e/**', '*.config.ts'],
+    languageOptions: { globals: globals.node },
+  },
+  {
     files: ['src/**/*.tsx'],
     ignores: ['src/**/*.test.tsx', 'src/test/**'],
     plugins: { local: { rules: { 'no-literal-text': noLiteralText } } },

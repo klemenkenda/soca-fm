@@ -1128,3 +1128,15 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 - **The check** (`infra/maptiles.py`, in `python -m soca_fm.infra check`) measures every tile of zoom 7 over Slovenia, all layers together, as a caller who sees everything.
 
 **Consequences.** On the laptop's copy of the registers the largest tile of zoom 7 is 317 kB, all layers together (roads 117, rivers 142, entities 59 kB). The web application does not draw the tiles yet; its client types know the route.
+
+## D-072: End-to-end paths in Playwright against a fixture API; the size of the first load in CI (2026-12-21)
+
+**Context.** Plan 15 asks for Playwright paths (acceptance) and performance budgets against a fixture API (step 23).
+
+**Decision.**
+
+- **Playwright** (Chromium) runs `web/e2e/` on the built application (`vite preview`). The API is answered inside the browser from a table in `web/e2e/api.ts`, no database or server; a request nobody expected is answered 404 and fails the path. The paths are: situation → station → chart with its thresholds; catalogue search → licence → CSV; an operator acknowledges an alert with a note; the language switches. Running a saved scenario is a skipped placeholder until plan 14.
+- A download is checked by its address, not its content: the browser fetches it outside the page's routes.
+- **Budget.** `npm run budget` after the build: the JavaScript of the first load (the entry and what `index.html` preloads) under 300 kB gzipped, and the map's code a chunk of its own. Today 169 kB.
+
+**Consequences.** CI's web job installs Chromium (about a minute; timeout 15 min). The timings of step 23 (interactive under 2 s, 60 fps) need Lighthouse on a machine like the users'; not yet.
