@@ -69,7 +69,9 @@ def fitted():
     s.above, s.basin = s.y, np.stack([s.y] * 3, -1)
     s.sim = np.ones((1, n))
     x, d, last, gauge = river_net_fit.examples(s, s.y, np.arange(n) >= river_net.DAYS)
-    scale, members = river_net_fit.train(x, d, last, gauge, Q, 1, seeds=1)
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(river_net_fit, "BATCH", 128)  # few examples: smaller steps, more of them
+        scale, members = river_net_fit.train(x, d, last, gauge, Q, 1, seeds=1)
     empty = np.full((1, len(river_net_fit.FLOWS)), np.nan)
     return s, x, river_net.Net(["1000"], np.ones(1), Q, scale, members, empty, river_net_fit.FLOWS, "t")
 
