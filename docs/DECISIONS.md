@@ -1415,3 +1415,14 @@ What the numbers say:
 
 **Consequences.** A live run of air reads about a month of ECMWF runs at each issue time. If the weather cannot be read, or ECMWF's runs stop arriving for more than ten days, `chronos2_nwp` has no forecast for that issue time and the page shows its last one; the other models are stored as before.
 
+## D-089: The dependency model is agreed; the grid comes from the GURS cadastre (2026-12-21)
+
+**Context.** `docs/DEPENDENCY-MODEL.md` (D-043) waited for the owner's review. It took substations from OpenStreetMap; meanwhile the cadastre is imported (D-077). Checking the cadastre's substations for the supply areas showed none in the whole north-east.
+
+**Decision.**
+
+- The owner agreed to all proposals of §11: assumed supply areas are shown to analysts and above, always as a range and marked; no probabilities; no megawatts; no default backup hours, backup is "unknown"; no water without declared data; the Slovenian wording stands.
+- Substations and lines come from GURS, not OpenStreetMap.
+- **Correction of the import of utilities:** four of the five distribution companies register a substation as a single point called "Razdelilna trans.postaja" or "0". The importer took points by name only and dropped them. A point run by a distribution company now counts, if a line of 110 kV or more passes within 200 m as before. `attrs.register.operators` names the companies that run a station, by their registration numbers in the cadastre.
+
+**Consequences.** 114 substations instead of 76, and 277 connections instead of 220. A company with several stations in one settlement gives them the same name ("RTP Maribor"), marked `unnamed`. Counts of critical entities in hazard areas made before the correction lack 38 stations.

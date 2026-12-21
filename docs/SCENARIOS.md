@@ -9,7 +9,7 @@ Plan 14 depends on plans 12 and 13, which are not started. This document therefo
 | §1–§5 What a result is, what it may claim, indicators, limits | **Fixed** by this document | – |
 | §6 Type 1, hazard footprint → exposure | Specification **provisional**; validation protocol fixed | What the flood maps contain (plan 12 part E), the building and population layers (B5, B6) |
 | §7 Type 2, road closure → accessibility | Specification **provisional**; validation protocol fixed | The road graph and how complete it is (plan 12 step 5) |
-| §8 Type 3, asset outage → cascade | Rules are in [DEPENDENCY-MODEL.md](DEPENDENCY-MODEL.md); specification **not written** | The owner's review of that document |
+| §8 Type 3, asset outage → cascade | Rules are in [DEPENDENCY-MODEL.md](DEPENDENCY-MODEL.md); specification **not written** | Reviewed on 2026-12-21; waits for `infra/graph.py` |
 | §9 Type 4, changed weather → forecast difference | **Not written**; only what must be decided before its study | Forecasters and a back-test (plan 13) |
 
 "Provisional" means: the builder may start from it, and must come back to this document, not improvise, when the real data differ from what it supposes. Each supposition is marked **S**.
