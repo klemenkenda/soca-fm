@@ -9,14 +9,19 @@ caller asks for another. The evaluation is read from ``forecast_score`` and kept
 
 from __future__ import annotations
 
+import datetime as dt
 import threading
 import time
 from typing import Any
 
+import pandas as pd
 import psycopg
 
+from soca_fm.store.queries import forecasts as queries
+from soca_fm.store.queries.access import Access
+
 from . import score
-from .targets import Targets, load, resolve
+from .targets import Group, Targets, load, resolve
 
 BAND = (100, 500, 900)  # the quantiles a chart draws: the 10-90 % band and the median
 _TTL_S = 900.0
@@ -24,9 +29,8 @@ _lock = threading.Lock()
 _groups: tuple[float, dict[int, str]] = (0.0, {})
 
 
-def group_of(conn: psycopg.Connection[Any], series_id: int, targets: Targets | None = None) -> str | None:
-    """The enabled group that forecasts the series. The membership is read from the registry at most
-    every quarter of an hour."""
+def membership(conn: psycopg.Connection[Any], targets: Targets | None = None) -> dict[int, str]:
+    """{series: the enabled group that forecasts it}, read from the registry at most every quarter of an hour."""
     global _groups
     t = targets or load()
     with _lock:
@@ -39,7 +43,56 @@ def group_of(conn: psycopg.Connection[Any], series_id: int, targets: Targets | N
                         found.setdefault(s.series_id, g.name)
             if targets is None:
                 _groups = (time.monotonic(), found)
-    return found.get(series_id)
+    return found
+
+
+def group_of(conn: psycopg.Connection[Any], series_id: int, targets: Targets | None = None) -> str | None:
+    """The enabled group that forecasts the series."""
+    return membership(conn, targets).get(series_id)
+
+
+def shown_model(group: Group, targets: Targets) -> str:
+    return group.shown or targets.reference
+
+
+def groups(conn: psycopg.Connection[Any], access: Access, now: dt.datetime) -> list[dict[str, Any]]:
+    """The groups that are forecast on a schedule, as far as the caller sees their series, each with its
+    state: a run is late when it is an hour behind its schedule, broken after two more were missed."""
+    t = load()
+    members: dict[str, list[int]] = {}
+    for series_id, name in membership(conn).items():
+        members.setdefault(name, []).append(series_id)
+    seen = {
+        r["name"]: r for r in queries.groups(conn, access, members, {g: shown_model(t.groups[g], t) for g in members})
+    }
+    out = []
+    for g in t.groups.values():
+        if g.name not in seen:
+            continue
+        newest = seen[g.name]["newest"]
+        due = g.slot(pd.Timestamp(now)).to_pydatetime()
+        state = "ok"
+        if newest is None or newest < due - 2 * g.every:
+            state = "critical"
+        elif newest < due and now - due > dt.timedelta(hours=1):
+            state = "warning"
+        out.append(
+            {
+                "id": g.name,
+                "state": state,
+                "reason": None if state == "ok" else "late",
+                "last": newest,
+                "every_s": g.every.total_seconds(),
+                "title": g.title,
+                "n_series": seen[g.name]["n_series"],
+                "model": shown_model(g, t),
+                "models": list(g.models),
+                "reference": t.reference,
+                "horizon_s": (g.step * g.horizon).total_seconds(),
+                "series": members[g.name],
+            }
+        )
+    return out
 
 
 _MODELS = """

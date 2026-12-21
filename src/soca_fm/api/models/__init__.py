@@ -27,7 +27,17 @@ from .auth import (
     UserCreated,
     UserList,
 )
-from .common import Credit, Health, Problem, Ready
+from .common import (
+    Credit,
+    Health,
+    Problem,
+    Ready,
+    Status,
+    StatusComponent,
+    StatusFeed,
+    StatusPart,
+    StatusSource,
+)
 from .dashboards import (
     Dashboard,
     DashboardChange,
@@ -52,7 +62,18 @@ from .events import (
     EventTypeList,
 )
 from .exposure import Exposure, ExposureItem
-from .forecasts import ForecastEvaluation, ForecastLead, ForecastRun, ForecastStep, SeriesForecast
+from .forecasts import (
+    ForecastEvaluation,
+    ForecastGroup,
+    ForecastGroups,
+    ForecastLead,
+    ForecastRun,
+    ForecastSeriesItem,
+    ForecastSeriesList,
+    ForecastSkill,
+    ForecastStep,
+    SeriesForecast,
+)
 from .ops import OpsIngest, OpsJobs, OpsLog, OpsMachines
 from .registry import (
     Catalogue,
@@ -112,8 +133,13 @@ __all__ = [
     "ExposureItem",
     "FeatureCollection",
     "ForecastEvaluation",
+    "ForecastGroup",
+    "ForecastGroups",
     "ForecastLead",
     "ForecastRun",
+    "ForecastSeriesItem",
+    "ForecastSeriesList",
+    "ForecastSkill",
     "ForecastStep",
     "Grant",
     "GrantChange",
@@ -153,6 +179,11 @@ __all__ = [
     "Source",
     "SourceDetail",
     "SourcePage",
+    "Status",
+    "StatusComponent",
+    "StatusFeed",
+    "StatusPart",
+    "StatusSource",
     "Token",
     "TokenCreated",
     "TokenList",

@@ -2,19 +2,68 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Request
 from starlette.responses import Response
 
 from soca_fm.store.queries import alerts as queries
+from soca_fm.store.queries import forecasts as by_group
 
 from .. import cache, models
-from ..deps import Caller, Database
+from ..deps import Caller, Database, credits
 from ..errors import Problem, not_found
 from ..models.common import ERRORS, NOT_FOUND
 
 router = APIRouter(tags=["forecasts"], responses=ERRORS)
+
+
+def _serve() -> Any:
+    try:
+        from soca_fm.forecast import serve
+    except ImportError as e:  # the extra "forecast" (PyYAML) is not installed on this machine
+        raise Problem(503, "Forecasts are not available on this server.") from e
+    return serve
+
+
+@router.get("/forecasts", response_model=models.ForecastGroups, summary="What is forecast, how fresh and how good")
+def forecast_groups(request: Request, db: Database, access: Caller) -> Response:
+    """The groups of series that are forecast on a schedule (rivers, air, sea, electricity), as far as
+    the caller may see their series. `skill` is from the back-tests, against the simple reference model."""
+    serve = _serve()
+
+    def build() -> tuple[Any, set[int]]:
+        items = serve.groups(db.conn, access, dt.datetime.now(dt.UTC))
+        for g in items:
+            del g["series"]
+            g["skill"] = by_group.skill(db.conn, access, g["id"], g["model"])
+        return {"items": items}, set()
+
+    return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
+
+
+@router.get(
+    "/forecasts/{group}/series",
+    response_model=models.ForecastSeriesList,
+    summary="What the newest forecast says for every series of a group",
+    responses=NOT_FOUND,
+)
+def forecast_series(group: str, request: Request, db: Database, access: Caller) -> Response:
+    """Per series the newest measurement and the median of the forecast: in 6 hours, in 24 hours, and the
+    highest value it reaches. The whole curve is at `/series/{series_id}/forecast`."""
+    serve = _serve()
+
+    def build() -> tuple[Any, set[int]]:
+        found = next((g for g in serve.groups(db.conn, access, dt.datetime.now(dt.UTC)) if g["id"] == group), None)
+        if found is None:
+            raise not_found("group of forecasts")
+        issued, rows = by_group.series(db.conn, access, group, found["model"], found["series"])
+        sources = {r.pop("source_id") for r in rows}
+        body = {"group": group, "model": found["model"], "issue_time": issued, "items": rows}
+        return {**body, "attribution": credits(request, db, sources)}, sources
+
+    return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
 
 
 @router.get(
@@ -43,10 +92,7 @@ def series_forecast(
     origin: `backtest` is the model tried on history, `live` the forecasts as they were issued.
     Skill is counted against the reference model on the same forecasts. A series that nothing
     forecasts answers with `forecast` null and an empty evaluation."""
-    try:
-        from soca_fm.forecast import serve
-    except ImportError as e:  # the extra "forecast" (PyYAML) is not installed on this machine
-        raise Problem(503, "Forecasts are not available on this server.") from e
+    serve = _serve()
 
     def build() -> tuple[Any, set[int]]:
         if not queries.series_seen(db.conn, access, series_id):

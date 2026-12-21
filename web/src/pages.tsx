@@ -7,6 +7,7 @@ import { AlertsPage } from './pages/AlertsPage';
 import { Catalogue } from './pages/Catalogue';
 import { DashboardsPage } from './pages/DashboardsPage';
 import { EntityPage } from './pages/EntityPage';
+import { ForecastsPage } from './pages/ForecastsPage';
 import { OpsJobs } from './pages/ops/Jobs';
 import { OpsLive } from './pages/ops/Live';
 import { OpsLoader } from './pages/ops/Loader';
@@ -15,6 +16,7 @@ import { OpsProcesses } from './pages/ops/Processes';
 import { Overview } from './pages/Overview';
 import { SeriesPage } from './pages/SeriesPage';
 import { Source } from './pages/Source';
+import { StatusPage } from './pages/StatusPage';
 
 // the map brings Leaflet along: it is fetched when the page is opened, not with every page
 const MapPage = lazy(() => import('./pages/MapPage').then((m) => ({ default: m.MapPage })));
@@ -35,7 +37,8 @@ export interface Page {
 }
 
 export const PAGES: Page[] = [
-  { path: '', label: 'nav.situation', icon: 'situation', element: <Overview /> },
+  { path: '', label: 'nav.status', icon: 'status', element: <StatusPage /> },
+  { path: 'now', label: 'nav.situation', icon: 'situation', element: <Overview /> },
   {
     path: 'map',
     label: 'nav.map',
@@ -46,6 +49,7 @@ export const PAGES: Page[] = [
       </Suspense>
     ),
   },
+  { path: 'forecasts', label: 'nav.forecasts', icon: 'forecast', element: <ForecastsPage /> },
   { path: 'alerts', label: 'nav.alerts', icon: 'alert', element: <AlertsPage /> },
   { path: 'dashboards', label: 'nav.dashboards', icon: 'dashboards', element: <DashboardsPage /> },
   {

@@ -22,6 +22,7 @@
   --emerald: #13843a;
   --amber: #a86400;
   --rose: #c2302f;
+  --state-warning: #e07b00; /* the orange of a state's icon: a filled shape, not text */
   --warn-wash: #fdf4e3;
   --bad-wash: #fcebea;
   --band: rgba(0, 124, 120, 0.14);
@@ -68,6 +69,7 @@
   --emerald: #3cbf63;
   --amber: #e5a43a;
   --rose: #ef6b6a;
+  --state-warning: #f09a2e;
   --warn-wash: #2c2414;
   --bad-wash: #301a1b;
   --band: rgba(43, 179, 171, 0.2);

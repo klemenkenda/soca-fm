@@ -7,9 +7,9 @@ import { ALERT, ANALYST, answers, dashboards, OPERATOR, serveApi } from './api';
 
 test('the situation: a station opens its chart, with the thresholds', async ({ page }) => {
   const api = await serveApi(page, answers());
-  await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
-  // the open warnings are on the first page
+  await page.goto('/now');
+  await expect(page.getByRole('heading', { level: 1, name: 'Slovenia now' })).toBeVisible();
+  // the open warnings are on this page
   await expect(page.getByRole('link', { name: ALERT.title })).toBeVisible();
   // a station on the map opens its series
   await page
@@ -127,6 +127,46 @@ test('an analyst builds a dashboard with five widgets in the editor; it is there
   await page.getByRole('button', { name: '30 days' }).click();
   await expect(page).toHaveURL(/period=30d/);
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/dash.png', fullPage: true });
+  expect(api.unexpected).toEqual([]);
+});
+
+test('the first page: what works and what does not, and the details behind it', async ({ page }) => {
+  const api = await serveApi(page, answers());
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1, name: '1 part needs attention' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Works Averaging/ })).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/status.png' });
+  await page.getByRole('button', { name: /Does not work Backup/ }).click();
+  const panel = page.getByRole('complementary', { name: 'Backup' });
+  await expect(panel).toContainText('Late: no successful run for too long');
+  await expect(page).toHaveURL(/open=system\.backup/); // the details have an address
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/status-open.png' });
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  // high water is a warning about the country, not a fault of the system
+  await page.getByRole('button', { name: /Needs attention Rivers and sea/ }).click();
+  await expect(page.getByRole('link', { name: ALERT.title })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /Society/ }).click();
+  await page.getByRole('link', { name: 'Eurostat' }).click();
+  await expect(page).toHaveURL(/catalogue\/sources\/eurostat/);
+  expect(api.unexpected.filter((u: string) => !u.includes('eurostat'))).toEqual([]);
+});
+
+test('forecasts: from the first page to the curve of one place', async ({ page }) => {
+  const api = await serveApi(page, answers());
+  await page.goto('/');
+  await page.getByRole('button', { name: /Works Rivers$/ }).click();
+  const panel = page.getByRole('complementary', { name: 'Rivers' });
+  await expect(panel).toContainText('70 %');
+  await panel.getByRole('link', { name: 'See the forecasts' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Forecasts' })).toBeVisible();
+  const row = page.getByRole('row', { name: /Bača pri Modreju/ });
+  await expect(row).toContainText('142.4 m³/s');
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/forecasts.png' });
+  await row.getByRole('link').click();
+  await expect(page).toHaveURL(/\/series\/2$/);
+  await expect(page.getByRole('region', { name: 'Forecast' })).toBeVisible();
   expect(api.unexpected).toEqual([]);
 });
 

@@ -785,6 +785,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/forecasts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is forecast, how fresh and how good
+         * @description The groups of series that are forecast on a schedule (rivers, air, sea, electricity), as far as
+         *     the caller may see their series. `skill` is from the back-tests, against the simple reference model.
+         */
+        get: operations["forecast_groups_api_v1_forecasts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecasts/{group}/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the newest forecast says for every series of a group
+         * @description Per series the newest measurement and the median of the forecast: in 6 hours, in 24 hours, and the
+         *     highest value it reaches. The whole curve is at `/series/{series_id}/forecast`.
+         */
+        get: operations["forecast_series_api_v1_forecasts__group__series_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -1202,6 +1244,28 @@ export interface paths {
          * @description One source by its name, as in the list.
          */
         get: operations["source_api_v1_sources__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How every part of the system is
+         * @description Every part of the system, every live feed and every source the caller may see, each `ok`,
+         *     `warning`, `critical`, `off` (not expected to run) or `unknown`. `detail`, the scheduler's own
+         *     words, is filled for operators only. A database that does not answer is told here, not with 503.
+         */
+        get: operations["system_status_api_v1_status_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2409,6 +2473,75 @@ export interface components {
              */
             origin: "backtest" | "live";
         };
+        /** ForecastGroup */
+        ForecastGroup: {
+            /**
+             * Detail
+             * @description The scheduler's own words; operators only.
+             */
+            detail?: string | null;
+            /**
+             * Every S
+             * @description How often it is meant to.
+             */
+            every_s?: number | null;
+            /**
+             * Horizon S
+             * @description How far ahead it reaches.
+             */
+            horizon_s: number;
+            /**
+             * Id
+             * @example loader
+             */
+            id: string;
+            /**
+             * Last
+             * @description When it last did its work.
+             */
+            last?: string | null;
+            /**
+             * Model
+             * @description The model shown.
+             */
+            model: string;
+            /** Models */
+            models: string[];
+            /**
+             * N Series
+             * @description Series of the group the caller may see.
+             */
+            n_series: number;
+            /**
+             * Reason
+             * @description What kind of problem.
+             * @example late
+             * @example stale
+             * @example crash
+             */
+            reason?: string | null;
+            /** Reference */
+            reference: string;
+            /**
+             * Since
+             * @description Since when there is a problem.
+             */
+            since?: string | null;
+            /** Skill */
+            skill: components["schemas"]["ForecastSkill"][];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "warning" | "critical" | "off" | "unknown";
+            /** Title */
+            title: string;
+        };
+        /** ForecastGroups */
+        ForecastGroups: {
+            /** Items */
+            items: components["schemas"]["ForecastGroup"][];
+        };
         /** ForecastLead */
         ForecastLead: {
             /**
@@ -2469,6 +2602,63 @@ export interface components {
             values: components["schemas"]["ForecastStep"][];
             /** Version */
             version: string;
+        };
+        /** ForecastSeriesItem */
+        ForecastSeriesItem: {
+            /**
+             * Highest
+             * @description The highest value of the median curve.
+             */
+            highest?: number | null;
+            /** Highest At */
+            highest_at?: string | null;
+            /** In 24H */
+            in_24h?: number | null;
+            /** In 6H */
+            in_6h?: number | null;
+            /** Measured */
+            measured?: number | null;
+            /** Measured At */
+            measured_at?: string | null;
+            /** Place */
+            place?: string | null;
+            /** Quantity */
+            quantity?: string | null;
+            /** Series Id */
+            series_id: number;
+            /** Unit */
+            unit?: string | null;
+        };
+        /** ForecastSeriesList */
+        ForecastSeriesList: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** Group */
+            group: string;
+            /** Issue Time */
+            issue_time?: string | null;
+            /** Items */
+            items: components["schemas"]["ForecastSeriesItem"][];
+            /** Model */
+            model: string;
+        };
+        /** ForecastSkill */
+        ForecastSkill: {
+            /**
+             * Lead Bucket
+             * @description First hour of the range of lead times.
+             */
+            lead_bucket: number;
+            /** N Series */
+            n_series: number;
+            /**
+             * Skill
+             * @description 0.4: the error was 40 % smaller than the reference model's.
+             */
+            skill: number;
         };
         /** ForecastStep */
         ForecastStep: {
@@ -4067,6 +4257,175 @@ export interface components {
              * @enum {string}
              */
             type: "stat";
+        };
+        /** Status */
+        Status: {
+            /** Components */
+            components: components["schemas"]["StatusComponent"][];
+            /** Feeds */
+            feeds: components["schemas"]["StatusFeed"][];
+            /**
+             * Feeds Hidden
+             * @description Live feeds of sources the caller may not see.
+             */
+            feeds_hidden: number;
+            /**
+             * Forecasts
+             * @description The groups of forecasts, by `id` as in `/forecasts`.
+             */
+            forecasts: components["schemas"]["StatusPart"][];
+            /** Sources */
+            sources: components["schemas"]["StatusSource"][];
+            /**
+             * Time
+             * Format: date-time
+             */
+            time: string;
+        };
+        /** StatusComponent */
+        StatusComponent: {
+            /**
+             * Count
+             * @description Downloads that run now; rules that are switched on.
+             */
+            count?: number | null;
+            /**
+             * Id
+             * @example averages
+             */
+            id: string;
+            /** Parts */
+            parts: components["schemas"]["StatusPart"][];
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "store" | "compute" | "serve";
+            /**
+             * State
+             * @description The worst of its parts.
+             * @enum {string}
+             */
+            state: "ok" | "warning" | "critical" | "off" | "unknown";
+        };
+        /** StatusFeed */
+        StatusFeed: {
+            /**
+             * Detail
+             * @description The scheduler's own words; operators only.
+             */
+            detail?: string | null;
+            /**
+             * Every S
+             * @description How often it is meant to.
+             */
+            every_s?: number | null;
+            /**
+             * Id
+             * @example loader
+             */
+            id: string;
+            /**
+             * Last
+             * @description When it last did its work.
+             */
+            last?: string | null;
+            /**
+             * Only Now
+             * @description The provider shows only current data: what is missed is lost.
+             */
+            only_now: boolean;
+            /**
+             * Reason
+             * @description What kind of problem.
+             * @example late
+             * @example stale
+             * @example crash
+             */
+            reason?: string | null;
+            /**
+             * Since
+             * @description Since when there is a problem.
+             */
+            since?: string | null;
+            /** Source */
+            source: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "warning" | "critical" | "off" | "unknown";
+            /** Title */
+            title: string;
+        };
+        /**
+         * StatusPart
+         * @description One thing that can fail: a job of the scheduler, a check of the machine, work of the database.
+         */
+        StatusPart: {
+            /**
+             * Detail
+             * @description The scheduler's own words; operators only.
+             */
+            detail?: string | null;
+            /**
+             * Every S
+             * @description How often it is meant to.
+             */
+            every_s?: number | null;
+            /**
+             * Id
+             * @example loader
+             */
+            id: string;
+            /**
+             * Last
+             * @description When it last did its work.
+             */
+            last?: string | null;
+            /**
+             * Reason
+             * @description What kind of problem.
+             * @example late
+             * @example stale
+             * @example crash
+             */
+            reason?: string | null;
+            /**
+             * Since
+             * @description Since when there is a problem.
+             */
+            since?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "warning" | "critical" | "off" | "unknown";
+        };
+        /** StatusSource */
+        StatusSource: {
+            /** Domain */
+            domain?: string | null;
+            /** First Ts */
+            first_ts?: string | null;
+            /** Last Ts */
+            last_ts?: string | null;
+            /** Live */
+            live: boolean;
+            /** N Obs */
+            n_obs: number;
+            /** N Series */
+            n_series: number;
+            /** Name */
+            name: string;
+            /**
+             * State
+             * @description `off`: an archive, nothing of it is expected now.
+             * @enum {string}
+             */
+            state: "ok" | "warning" | "critical" | "off" | "unknown";
+            /** Title */
+            title: string;
         };
         /**
          * TableWidget
@@ -6884,6 +7243,111 @@ export interface operations {
             };
         };
     };
+    forecast_groups_api_v1_forecasts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastGroups"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    forecast_series_api_v1_forecasts__group__series_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastSeriesList"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     health_api_v1_health_get: {
         parameters: {
             query?: never;
@@ -8006,6 +8470,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    system_status_api_v1_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Status"];
                 };
             };
         };

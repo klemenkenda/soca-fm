@@ -2902,6 +2902,163 @@
         "title": "ForecastEvaluation",
         "type": "object"
       },
+      "ForecastGroup": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The scheduler's own words; operators only.",
+            "title": "Detail"
+          },
+          "every_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How often it is meant to.",
+            "title": "Every S"
+          },
+          "horizon_s": {
+            "description": "How far ahead it reaches.",
+            "title": "Horizon S",
+            "type": "number"
+          },
+          "id": {
+            "examples": [
+              "loader"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it last did its work.",
+            "title": "Last"
+          },
+          "model": {
+            "description": "The model shown.",
+            "title": "Model",
+            "type": "string"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "n_series": {
+            "description": "Series of the group the caller may see.",
+            "title": "N Series",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What kind of problem.",
+            "examples": [
+              "late",
+              "stale",
+              "crash"
+            ],
+            "title": "Reason"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Since when there is a problem.",
+            "title": "Since"
+          },
+          "skill": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastSkill"
+            },
+            "title": "Skill",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "warning",
+              "critical",
+              "off",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "title",
+          "n_series",
+          "model",
+          "models",
+          "reference",
+          "horizon_s",
+          "skill"
+        ],
+        "title": "ForecastGroup",
+        "type": "object"
+      },
+      "ForecastGroups": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastGroup"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ForecastGroups",
+        "type": "object"
+      },
       "ForecastLead": {
         "additionalProperties": false,
         "properties": {
@@ -3026,6 +3183,195 @@
           "values"
         ],
         "title": "ForecastRun",
+        "type": "object"
+      },
+      "ForecastSeriesItem": {
+        "additionalProperties": false,
+        "properties": {
+          "highest": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The highest value of the median curve.",
+            "title": "Highest"
+          },
+          "highest_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Highest At"
+          },
+          "in_24h": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In 24H"
+          },
+          "in_6h": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In 6H"
+          },
+          "measured": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured"
+          },
+          "measured_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured At"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "series_id": {
+            "title": "Series Id",
+            "type": "integer"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "series_id"
+        ],
+        "title": "ForecastSeriesItem",
+        "type": "object"
+      },
+      "ForecastSeriesList": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "issue_time": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issue Time"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastSeriesItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group",
+          "model",
+          "items"
+        ],
+        "title": "ForecastSeriesList",
+        "type": "object"
+      },
+      "ForecastSkill": {
+        "additionalProperties": false,
+        "properties": {
+          "lead_bucket": {
+            "description": "First hour of the range of lead times.",
+            "title": "Lead Bucket",
+            "type": "integer"
+          },
+          "n_series": {
+            "title": "N Series",
+            "type": "integer"
+          },
+          "skill": {
+            "description": "0.4: the error was 40 % smaller than the reference model's.",
+            "title": "Skill",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lead_bucket",
+          "skill",
+          "n_series"
+        ],
+        "title": "ForecastSkill",
         "type": "object"
       },
       "ForecastStep": {
@@ -7089,6 +7435,411 @@
           "type"
         ],
         "title": "StatWidget",
+        "type": "object"
+      },
+      "Status": {
+        "additionalProperties": false,
+        "properties": {
+          "components": {
+            "items": {
+              "$ref": "#/components/schemas/StatusComponent"
+            },
+            "title": "Components",
+            "type": "array"
+          },
+          "feeds": {
+            "items": {
+              "$ref": "#/components/schemas/StatusFeed"
+            },
+            "title": "Feeds",
+            "type": "array"
+          },
+          "feeds_hidden": {
+            "description": "Live feeds of sources the caller may not see.",
+            "title": "Feeds Hidden",
+            "type": "integer"
+          },
+          "forecasts": {
+            "description": "The groups of forecasts, by `id` as in `/forecasts`.",
+            "items": {
+              "$ref": "#/components/schemas/StatusPart"
+            },
+            "title": "Forecasts",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/StatusSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "time": {
+            "format": "date-time",
+            "title": "Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "time",
+          "components",
+          "forecasts",
+          "feeds",
+          "feeds_hidden",
+          "sources"
+        ],
+        "title": "Status",
+        "type": "object"
+      },
+      "StatusComponent": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Downloads that run now; rules that are switched on.",
+            "title": "Count"
+          },
+          "id": {
+            "examples": [
+              "averages"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/StatusPart"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "stage": {
+            "enum": [
+              "store",
+              "compute",
+              "serve"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "state": {
+            "description": "The worst of its parts.",
+            "enum": [
+              "ok",
+              "warning",
+              "critical",
+              "off",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "stage",
+          "parts"
+        ],
+        "title": "StatusComponent",
+        "type": "object"
+      },
+      "StatusFeed": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The scheduler's own words; operators only.",
+            "title": "Detail"
+          },
+          "every_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How often it is meant to.",
+            "title": "Every S"
+          },
+          "id": {
+            "examples": [
+              "loader"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it last did its work.",
+            "title": "Last"
+          },
+          "only_now": {
+            "description": "The provider shows only current data: what is missed is lost.",
+            "title": "Only Now",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What kind of problem.",
+            "examples": [
+              "late",
+              "stale",
+              "crash"
+            ],
+            "title": "Reason"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Since when there is a problem.",
+            "title": "Since"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "warning",
+              "critical",
+              "off",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "title",
+          "source",
+          "only_now"
+        ],
+        "title": "StatusFeed",
+        "type": "object"
+      },
+      "StatusPart": {
+        "additionalProperties": false,
+        "description": "One thing that can fail: a job of the scheduler, a check of the machine, work of the database.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The scheduler's own words; operators only.",
+            "title": "Detail"
+          },
+          "every_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How often it is meant to.",
+            "title": "Every S"
+          },
+          "id": {
+            "examples": [
+              "loader"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it last did its work.",
+            "title": "Last"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What kind of problem.",
+            "examples": [
+              "late",
+              "stale",
+              "crash"
+            ],
+            "title": "Reason"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Since when there is a problem.",
+            "title": "Since"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "warning",
+              "critical",
+              "off",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ],
+        "title": "StatusPart",
+        "type": "object"
+      },
+      "StatusSource": {
+        "additionalProperties": false,
+        "properties": {
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "first_ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Ts"
+          },
+          "last_ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Ts"
+          },
+          "live": {
+            "title": "Live",
+            "type": "boolean"
+          },
+          "n_obs": {
+            "title": "N Obs",
+            "type": "integer"
+          },
+          "n_series": {
+            "title": "N Series",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "state": {
+            "description": "`off`: an archive, nothing of it is expected now.",
+            "enum": [
+              "ok",
+              "warning",
+              "critical",
+              "off",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "state",
+          "live",
+          "n_series",
+          "n_obs"
+        ],
+        "title": "StatusSource",
         "type": "object"
       },
       "TableWidget": {
@@ -12155,6 +12906,131 @@
         ]
       }
     },
+    "/api/v1/forecasts": {
+      "get": {
+        "description": "The groups of series that are forecast on a schedule (rivers, air, sea, electricity), as far as\nthe caller may see their series. `skill` is from the back-tests, against the simple reference model.",
+        "operationId": "forecast_groups_api_v1_forecasts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastGroups"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "What is forecast, how fresh and how good",
+        "tags": [
+          "forecasts"
+        ]
+      }
+    },
+    "/api/v1/forecasts/{group}/series": {
+      "get": {
+        "description": "Per series the newest measurement and the median of the forecast: in 6 hours, in 24 hours, and the\nhighest value it reaches. The whole curve is at `/series/{series_id}/forecast`.",
+        "operationId": "forecast_series_api_v1_forecasts__group__series_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group",
+            "required": true,
+            "schema": {
+              "title": "Group",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastSeriesList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "What the newest forecast says for every series of a group",
+        "tags": [
+          "forecasts"
+        ]
+      }
+    },
     "/api/v1/health": {
       "get": {
         "description": "Liveness: the process is up. It does not ask the database.",
@@ -13873,6 +14749,28 @@
         "summary": "One source",
         "tags": [
           "sources"
+        ]
+      }
+    },
+    "/api/v1/status": {
+      "get": {
+        "description": "Every part of the system, every live feed and every source the caller may see, each `ok`,\n`warning`, `critical`, `off` (not expected to run) or `unknown`. `detail`, the scheduler's own\nwords, is filled for operators only. A database that does not answer is told here, not with 503.",
+        "operationId": "system_status_api_v1_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "How every part of the system is",
+        "tags": [
+          "health"
         ]
       }
     },

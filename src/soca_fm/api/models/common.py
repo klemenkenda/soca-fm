@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -71,6 +71,56 @@ class Ready(Model):
         description="Seconds since the scheduler of this machine last gave a sign of life; null: never, or it "
         "cannot be told. Given also when the database does not answer.",
     )
+
+
+State = Literal["ok", "warning", "critical", "off", "unknown"]
+
+
+class StatusPart(Model):
+    """One thing that can fail: a job of the scheduler, a check of the machine, work of the database."""
+
+    id: str = Field(examples=["loader"])
+    state: State
+    reason: str | None = Field(None, description="What kind of problem.", examples=["late", "stale", "crash"])
+    since: dt.datetime | None = Field(None, description="Since when there is a problem.")
+    last: dt.datetime | None = Field(None, description="When it last did its work.")
+    every_s: float | None = Field(None, description="How often it is meant to.")
+    detail: str | None = Field(None, description="The scheduler's own words; operators only.")
+
+
+class StatusComponent(Model):
+    id: str = Field(examples=["averages"])
+    state: State = Field(description="The worst of its parts.")
+    stage: Literal["store", "compute", "serve"]
+    count: int | None = Field(None, description="Downloads that run now; rules that are switched on.")
+    parts: list[StatusPart]
+
+
+class StatusFeed(StatusPart):
+    title: str
+    source: str
+    only_now: bool = Field(description="The provider shows only current data: what is missed is lost.")
+
+
+class StatusSource(Model):
+    name: str
+    title: str
+    domain: str | None = None
+    state: State = Field(description="`off`: an archive, nothing of it is expected now.")
+    live: bool
+    n_series: int
+    n_obs: int
+    first_ts: dt.datetime | None = None
+    last_ts: dt.datetime | None = None
+
+
+class Status(Model):
+    time: dt.datetime
+    components: list[StatusComponent]
+    forecasts: list[StatusPart] = Field(description="The groups of forecasts, by `id` as in `/forecasts`.")
+    feeds: list[StatusFeed]
+    feeds_hidden: int = Field(description="Live feeds of sources the caller may not see.")
+    sources: list[StatusSource]
 
 
 #: the answers every endpoint may give beside its own
