@@ -17,6 +17,8 @@ import {
 import { hasRole } from '../auth';
 import { OpsTabs } from '../components/ops/parts';
 import { AlertList } from '../components/alerts/AlertList';
+import { OfficialWarnings } from '../components/alerts/OfficialWarnings';
+import { useOfficial } from '../components/alerts/useOfficial';
 import { Expected } from '../components/alerts/Expected';
 import { glyphOf, HAZARDS } from '../components/alerts/kinds';
 import { FAMILIES, familyOf } from '../components/catalogue/fields';
@@ -73,6 +75,7 @@ export function StatusPage() {
   const me = useMe();
   const operator = hasRole(me.data, 'operator');
   const expected = useExpected(lang);
+  const official = useOfficial();
   const alerts = useAlerts(operator ? ['hazard', 'data', 'system'] : ['hazard'], lang);
   const [params, setParams] = useSearchParams();
   const open = params.get('open');
@@ -174,6 +177,22 @@ export function StatusPage() {
         : items.length > 0
           ? 'warning'
           : 'ok';
+  // what ARSO says comes first
+  const said: Tile[] = [
+    {
+      id: 'now.official',
+      name: t('official.title'),
+      state: official.query.isError
+        ? 'unknown'
+        : official.groups.some(([o]) => o!.severity === 3)
+          ? 'critical'
+          : official.groups.length > 0
+            ? 'warning'
+            : 'ok',
+      note: official.groups.length > 0 ? t('official.count', { count: official.groups.length }) : undefined,
+      details: official.groups.length > 0 ? <OfficialWarnings /> : <p className={css.about}>{t('official.none')}</p>,
+    },
+  ];
   const nature: Tile[] = HAZARDS.flatMap((kind) => {
     const items = hazards.filter((a) => glyphOf(a) === kind);
     if (kind === 'other' && items.length === 0) return [];
@@ -228,7 +247,7 @@ export function StatusPage() {
   });
 
   const groups: { id: string; tiles: Tile[]; more?: string }[] = [
-    { id: 'now', tiles: nature },
+    { id: 'now', tiles: [...said, ...nature] },
     { id: 'forecasts', tiles: forecasts },
     ...STAGES.map((stage) => ({
       id: stage,

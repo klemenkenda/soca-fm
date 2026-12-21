@@ -534,9 +534,7 @@ export function board(table: Record<string, Answer>): Record<string, Answer> {
   });
   table['GET /api/v1/events'] = {
     body: {
-      items: [event(1, 'intervention_fire', 1), event(2, 'intervention_fire', 1), event(3, 'intervention_transport', 6), event(4, 'intervention_natural', 9),
-        { ...event(5, 'warning_flood', 3), severity: 1, source: 'meteoalarm', t_end: new Date(Date.now() + 36e5).toISOString(),
-          attrs: { area: 'Zgornja Sava', area_en: 'Zgornja Sava', text_en: 'Rivers will rise.', web: 'https://example.org' } }],
+      items: [event(1, 'intervention_fire', 1), event(2, 'intervention_fire', 1), event(3, 'intervention_transport', 6), event(4, 'intervention_natural', 9)],
       next: null, attribution: [CREDIT],
     },
   };

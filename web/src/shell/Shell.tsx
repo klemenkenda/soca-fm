@@ -263,7 +263,7 @@ function AlertCount({ mini }: { mini: boolean }) {
   const open = useAlerts(['hazard'], lang).data?.items ?? [];
   const expected = useExpected(lang).data?.items.length ?? 0;
   const incidents = useIncidents().items.length;
-  const official = useOfficial().items;
+  const official = useOfficial().groups;
   const counts = [
     { of: 'official', n: official.length, text: t('official.count', { count: official.length }) },
     { of: 'open', n: open.length, text: t('alerts.count', { count: open.length, n: open.length }) },
@@ -275,7 +275,7 @@ function AlertCount({ mini }: { mini: boolean }) {
   const words = counts.map((c) => c.text).join(', ');
   const alarms: Record<string, boolean> = {
     open: open.some((a) => a.level === 'alarm'),
-    official: official.some((w) => w.severity >= 3),
+    official: official.some(([o]) => o!.severity === 3),
   };
   const alarm = alarms.open || alarms.official || undefined;
   return (
