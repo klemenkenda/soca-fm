@@ -19,7 +19,7 @@
 #                the start of the run, as the amount per step), speed (of `variables` u and v).
 #                The source must be named under publication_lag
 #   every/offset the schedule: issue times are offset past every whole `every`, UTC. The live groups
-#                are issued at 02:20, 08:20, 14:20 and 20:20 UTC (D-089): ECMWF's 00 and 12 UTC runs
+#                are issued at 02:20, 08:20, 14:20 and 20:20 UTC (D-091): ECMWF's 00 and 12 UTC runs
 #                are in its bucket at about 07:35 and 19:35 and in our store within half an hour, so
 #                two issue times a day read weather eight hours old and the other two fourteen; and
 #                09:20 Slovenian winter time (10:20 in summer) gives a fresh forecast for the day.

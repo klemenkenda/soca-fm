@@ -568,7 +568,7 @@ def test_every_model_of_the_targets_file_exists_and_the_file_is_sound():
         assert g.slot(pd.Timestamp("2026-12-20 21:35", tz="UTC")) <= pd.Timestamp("2026-12-20 21:35", tz="UTC")
         for sel in g.select:
             assert "open_meteo" not in sel["source"]  # non-commercial data: not in a production forecast (D-009)
-    # 02:20, 08:20, 14:20, 20:20 UTC: soon after ECMWF's runs are in the store (D-089)
+    # 02:20, 08:20, 14:20, 20:20 UTC: soon after ECMWF's runs are in the store (D-091)
     assert t.group("power").slot(pd.Timestamp("2026-12-20 21:35", tz="UTC")) == pd.Timestamp(
         "2026-12-20 20:20", tz="UTC"
     )

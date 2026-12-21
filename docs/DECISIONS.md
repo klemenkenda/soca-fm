@@ -1440,3 +1440,28 @@ What the numbers say:
 - **The board** (`/board`) is a page of its own, not a dashboard on the wall. It draws its own map, so no tile service has to be reached or credited; `/licences` credits every source. Live things (open hazard alerts, events of the last 24 hours) are filled; standing risks are outlined and worded as risk, five municipalities a hazard at most, and give way where there is no room. Residents are rounded to two figures. A red line appears only when something is wrong: no connection, missing data, nobody logged in.
 
 **Consequences.** The board of a logged-out screen lacks 112 interventions and road events and says so; a session ends after 7 days at the latest, so a screen in a room has to be logged in again. The dashboard is marked as a draft: nobody of its audience has used it yet (plan 16 step 1).
+
+## D-091: Forecasts are issued at 02:20, 08:20, 14:20 and 20:20 UTC; ECMWF's runs are fetched as they come (2026-12-21)
+
+The owner asked for the best time to make the forecasts. What decides it is when their inputs arrive. Measured on 2026-12-21:
+
+| Input | When it is in our store |
+|---|---|
+| ARSO rivers and sea (`arso_live`) | every half hour, 17 to 46 minutes after the time of the value; at an issue time every series had its newest hour |
+| ARSO air quality (`arso_live`) | about three hours behind at every issue time, whatever the minute: that is how the provider publishes |
+| ELES (`eles`, `eles_slovenija`) | fetched every six hours; three to six hours behind at the issue times |
+| ECMWF 00 UTC run | in ECMWF's bucket at 07:34 UTC (20 and 21 December); the 12 UTC run at 19:34 |
+
+Before this, ECMWF was the input worst served. The job asked every twelve hours, at hours set by its last restart, only for the 00 UTC run and only up to **yesterday's**. A forecast therefore read weather that was 28 to 52 hours old.
+
+**Decisions.**
+
+- The job `ecmwf_opendata` asks every half hour, up to today's runs, and also takes the 12 UTC run of today and the two days before (`--recent-hours 12`; no archive of 12 UTC runs is built). A run that is not there yet costs a few requests and is asked again.
+- The four live groups are issued at **02:20, 08:20, 14:20 and 20:20 UTC** (`offset: 140min`), in place of 00:20, 06:20, 12:20 and 18:20. At 08:20 and 20:20 the newest ECMWF run is eight hours old, at the other two fourteen. In Slovenian time that is 09:20 and 21:20 in winter, 10:20 and 22:20 in summer: a fresh forecast at the start of the working day.
+- All four groups keep one schedule. Rivers and sea would do as well at any minute; one schedule is one thing to watch and one batch on the GPU.
+- `publication_lag.ecmwf_opendata` is 8 h (was 9): a back-test at 08:20 then reads the run the live forecast reads.
+
+**Not changed.** Every six hours stays (D-057). Power would gain from an issue time right after the ELES fetch, but that job's hours move with every restart: the scheduler knows periods, not times of day. A job that runs at set times is the remedy, for ELES and ECMWF alike; until then ECMWF is simply asked often. Air's three hours are the provider's.
+
+**Consequences.** The count of issue times in a row for the plan's live check goes on over the change (one interval is two hours longer). Back-tests of periods before today have only 00 UTC runs, so they are slightly harder on a model that reads weather than the live schedule is. 12 UTC runs add about 32,000 rows a day to `forecast_value`.
+
