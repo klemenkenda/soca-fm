@@ -500,7 +500,7 @@ Outlines and official codes of municipalities, administrative units and settleme
 - To deploy: pull, `python -m soca_fm.ingest zgs --layers fire_risk` (90 MB), `python -m soca_fm.infra wildfire` (2 minutes), `python -m soca_fm.infra eic`, `python -m soca_fm.events backfill --kind outages --again` (names), `python -m soca_fm.events link --source entsoe`, `python -m soca_fm.infra exposure`, `python -m soca_fm.jobs restart api`.
 - After an import of buildings or critical entities: `infra landslides`, `infra wildfire`, then `infra exposure`. A new unit or line in Slovenia: a row in `src/soca_fm/events/eic.csv`.
 
-**Dependencies** (D-091; **not deployed yet**): assumed supply areas of the substations, places with a single road in, and the cascade over them (docs/DEPENDENCY-MODEL.md). Everything is of class `internal`. Comes with the substations of D-089.
+**Dependencies** (D-091; deployed on sentinel on 2026-12-21, 14:48): assumed supply areas of the substations, places with a single road in, and the cascade over them (docs/DEPENDENCY-MODEL.md). Everything is of class `internal`. Comes with the substations of D-089.
 
 - To deploy: pull, `alembic upgrade head` (0021), `python -m soca_fm.infra utilities --layers power --again` (114 substations), `python -m soca_fm.infra dependencies` (3 minutes), then `infra landslides`, `infra wildfire`, `infra exposure` (new critical entities), `python -m soca_fm.jobs restart api`.
 - After an import of roads, utilities, buildings or health: `infra dependencies` again. It rebuilds the links; the areas and roads keep their entities.

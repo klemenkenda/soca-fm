@@ -6,8 +6,13 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-21: Plan 16, roads and a clock on the situation board
 
-- Merged and pulled on sentinel (14:39) with a new web build: `/board` and `/licences`. The API was not restarted, so the dashboard `exposure` is not loaded yet: the restart also takes plan 13's air model into use.
+- Deployed on sentinel: `/board` and `/licences` (14:39, pull and web build); the API with the exposure endpoints came with the restart at 15:00, and `python -m soca_fm.api.dashboards sync` then made the dashboard `exposure` (class `internal`).
 - Code: `/board` shows motorways and main roads (`GET /map/roads`), a clock with seconds, and when the loader last loaded data; warnings and events of the last hour glow, and radiation above a warning level comes before all else, with a line over the map. The board's title is SOČA-DT. A click on an icon opens the new page `/situation`: the same things as a list and a map, each with its curve, what is nearby, the measuring places around and the people at risk. To deploy: pull, `npm run build` in `web`, `jobs restart api`.
+
+## 2026-12-21 14:48-14:55: Plan 12 part D, dependencies deployed on sentinel
+
+- Pulled 313df8d (PR #129, #134), `alembic upgrade head` (0021), `infra utilities --layers power --again` (38 new substations, 114 in all), `infra dependencies`, `infra landslides`, `infra wildfire`, `infra exposure`, `jobs restart api`.
+- 96 supply areas, 858 assets linked to a substation, 751 road stretches with 1,160 links. Without a login none of them can be seen.
 
 ## 2026-12-21: Plan 13, issue times of the forecasts and ECMWF fetched as it comes (code)
 
