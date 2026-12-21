@@ -1,6 +1,6 @@
 """What the zones of each hazard hold, per municipality (plan 12, step 12): ``exposure_static``.
 
-For every scenario of ``hazard_zone`` and every municipality: the buildings by main use with their estimated
+For every scenario of ``hazard_zone``, every group of grades of ``hazard_at`` and every municipality: the buildings by main use with their estimated
 residents and their area, and the entities of critical types, each beside the municipality's total. The
 answer to "how many people live in the Q100 zone of Celje" is then a read of a few rows.
 
@@ -8,10 +8,11 @@ answer to "how many people live in the Q100 zone of Celje" is then a read of a f
 - Only entities of class ``public`` are counted, so that the table's sums may be shown to anybody.
 - Residents are the estimate of ``infra.buildings``: census cells spread over residential area. They
   are people registered there on 1 January 2021, not those present at some hour.
-- Scenario ``valid`` counts what lies where the flood map's results hold. Outside it the map says
+- Scenario ``valid`` counts what lies where the hazard's map holds. Outside it the map says
   nothing, so few exposed buildings in a municipality with a low ``valid`` share is no all-clear.
 
-``refresh`` rebuilds the table; run it after an import of zones, buildings or entities.
+``refresh`` rebuilds the table; run it after an import of zones, buildings or entities (for landslides after
+``infra.landslides``, which looks the buildings and entities up on the map).
 """
 
 from __future__ import annotations
@@ -20,12 +21,26 @@ from typing import Any
 
 import psycopg
 
+from . import landslides
+
 Conn = psycopg.Connection[Any]
 
-_REFRESH = """
+# the grades of ``hazard_at`` that belong to a scenario: each scenario holds the worse ones too
+_GRADES = {"landslide": landslides.SCENARIOS}
+_LEAST = ", ".join(f"('{h}', '{s}', {g})" for h, table in _GRADES.items() for s, g in table.items())
+_REFRESH = f"""
+CREATE TEMP TABLE _least (hazard text, scenario text, grade smallint) ON COMMIT DROP;
+INSERT INTO _least VALUES {_LEAST};
+DELETE FROM _least l WHERE NOT EXISTS (SELECT 1 FROM hazard_at a WHERE a.hazard = l.hazard);
+CREATE TEMP TABLE _scn ON COMMIT DROP AS
+SELECT DISTINCT hazard, scenario, coalesce(level, 0)::smallint AS level FROM hazard_zone
+ UNION SELECT hazard, scenario, 0::smallint FROM _least;
 CREATE TEMP TABLE _hit_b ON COMMIT DROP AS
 SELECT DISTINCT h.hazard, h.scenario, coalesce(h.level, 0)::smallint AS level, b.building_id
-  FROM hazard_zone h JOIN building b ON ST_Intersects(h.geom, b.geom);
+  FROM hazard_zone h JOIN building b ON ST_Intersects(h.geom, b.geom)
+ UNION ALL
+SELECT a.hazard, l.scenario, 0::smallint, a.ref_id
+  FROM hazard_at a JOIN _least l ON l.hazard = a.hazard AND a.grade >= l.grade WHERE a.subject = 'building';
 CREATE TEMP TABLE _e ON COMMIT DROP AS
 SELECT e.entity_id, e.type, e.geom, m.entity_id AS municipality_id
   FROM entity e JOIN entity_type t ON t.code = e.type AND t.critical
@@ -36,13 +51,16 @@ CREATE TEMP TABLE _hit_e ON COMMIT DROP AS
 SELECT DISTINCT h.hazard, h.scenario, coalesce(h.level, 0)::smallint AS level, e.entity_id, e.municipality_id
   FROM hazard_zone h JOIN _e e ON ST_Intersects(h.geom, e.geom)
   JOIN entity m ON m.entity_id = e.municipality_id
- WHERE GeometryType(e.geom) = 'POINT' OR ST_Intersects(ST_Intersection(e.geom, h.geom), m.geom);
+ WHERE GeometryType(e.geom) = 'POINT' OR ST_Intersects(ST_Intersection(e.geom, h.geom), m.geom)
+ UNION ALL
+SELECT a.hazard, l.scenario, 0::smallint, a.ref_id, a.municipality_id
+  FROM hazard_at a JOIN _least l ON l.hazard = a.hazard AND a.grade >= l.grade WHERE a.subject = 'entity';
 DELETE FROM exposure_static;
 INSERT INTO exposure_static (hazard, scenario, level, municipality_id, subject, category, n, n_all, people, people_all,
                              area_m2, area_all_m2)
 SELECT s.hazard, s.scenario, s.level, a.municipality_id, 'building', a.use, coalesce(i.n, 0), a.n, coalesce(i.people, 0), a.people,
        coalesce(i.area, 0), a.area
-  FROM (SELECT DISTINCT hazard, scenario, coalesce(level, 0)::smallint AS level FROM hazard_zone) s
+  FROM _scn s
  CROSS JOIN (SELECT municipality_id, use, count(*) AS n, sum(people) AS people, coalesce(sum(area_m2), 0) AS area
                FROM building WHERE municipality_id IS NOT NULL GROUP BY 1, 2) a
   LEFT JOIN (SELECT h.hazard, h.scenario, h.level, b.municipality_id, b.use, count(*) AS n, sum(b.people) AS people,
@@ -51,12 +69,12 @@ SELECT s.hazard, s.scenario, s.level, a.municipality_id, 'building', a.use, coal
     ON (i.hazard, i.scenario, i.level, i.municipality_id, i.use) = (s.hazard, s.scenario, s.level, a.municipality_id, a.use);
 INSERT INTO exposure_static (hazard, scenario, level, municipality_id, subject, category, n, n_all)
 SELECT s.hazard, s.scenario, s.level, a.municipality_id, 'entity', a.type, coalesce(i.n, 0), a.n
-  FROM (SELECT DISTINCT hazard, scenario, coalesce(level, 0)::smallint AS level FROM hazard_zone) s
+  FROM _scn s
  CROSS JOIN (SELECT municipality_id, type, count(*) AS n FROM _e GROUP BY 1, 2) a
   LEFT JOIN (SELECT h.hazard, h.scenario, h.level, h.municipality_id, e.type, count(*) AS n
                FROM _hit_e h JOIN _e e USING (entity_id, municipality_id) GROUP BY 1, 2, 3, 4, 5) i
     ON (i.hazard, i.scenario, i.level, i.municipality_id, i.type) = (s.hazard, s.scenario, s.level, a.municipality_id, a.type);
-DROP TABLE _hit_b, _hit_e, _e
+DROP TABLE _hit_b, _hit_e, _e, _least, _scn
 """
 
 

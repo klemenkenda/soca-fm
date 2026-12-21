@@ -1305,3 +1305,17 @@ In a summer with storms Chronos-2 beats both naive forecasts at every lead time,
 
 **Open.** Weather covariates and the test of a deliberate leak (step 4, first acceptance check); event scores and forecast rules with the replay of August 2023 (steps 16 to 19); the live check of 24 issue times is due on 2026-12-27.
 
+## D-083: Landslides as a grade at each building, not as zones; the hydrographic areas as catchments (2026-12-21)
+
+**Context.** Plan 12, part E asks for a landslide layer and B2 for catchments. DRSV publishes both under its general terms (CC BY 4.0): the warning map of Geološki zavod Slovenije at 1:25,000, as a raster of 5 m with six grades, and the hydrographic areas in four levels.
+
+**Decision.**
+
+- **The raster is not turned into polygons**: 1.6 billion cells in six grades would make millions of zones. The grade is looked up at every building's point and along every critical entity (every 25 m, the largest counts) and kept in `hazard_at` (migration 0020). `infra/geotiff.py` reads the one kind of TIFF this is; no GDAL is added.
+- **Scenarios of the exposure**: `very_high` (grade 5), `high` (4 and more), `medium` (3 and more), `valid` (mapped at all). Each holds the worse ones, as Q100 holds Q10.
+- **The combined map** is used (the largest of slides, rock falls and debris flows).
+- **Catchments** are entities of type `catchment`, the upper level as parent. An area is the land draining directly into its stretch, not all that lies upstream; the two are not to be confused when rain over a catchment is compared with a flow.
+
+**Consequences.** 649,426 of 1,173,376 buildings lie where the map exists; 93,486 stand on ground of grade 4 or 5, with an estimated 113,000 residents. The map shows where slides may start, not how far they run, and is accurate to 25 m: a reason to look closer at a place, no forecast. 774 catchments; each level covers the country (20,273 km2). There is no map layer of the landslide grades.
+
+**Not done, and why.** Earthquake: ARSO's seismic hazard map has only a map service, which was out of order. Wildfire: the Forest Service's record names no download. Schools, kindergartens, fire and police stations: no national register is open for download; the buildings' use (`education`, `emergency`) stands in for them in the exposure.

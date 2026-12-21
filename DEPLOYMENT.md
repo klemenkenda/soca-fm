@@ -473,11 +473,16 @@ Outlines and official codes of municipalities, administrative units and settleme
 - `python -m soca_fm.infra check` counts them, with the kilometres of lines by voltage.
 - `python -m soca_fm.ingest gurs_kgi` without `--layers` now fetches these layers too.
 
-**Buildings and exposure** (D-080; **not deployed yet**): the table `building` (1.17 million rows, about 250 MB) and `exposure_static`, the sums per municipality behind `GET /api/v1/exposure`.
+**Buildings and exposure** (D-080; deployed on sentinel on 2026-12-21, 05:04): the table `building` (1.17 million rows, about 250 MB) and `exposure_static`, the sums per municipality behind `GET /api/v1/exposure`.
 
 - To deploy: pull, `alembic upgrade head` (0019), `python -m soca_fm.ingest gurs_kn` (reads 694 MB into a temporary file, keeps about 100 MB without the owners' tables), `python -m soca_fm.infra buildings` (2 minutes), `python -m soca_fm.infra exposure` (2-3 minutes), `python -m soca_fm.jobs restart api`.
 - After an import of flood zones, buildings, the population grid or critical entities: `infra exposure` again. After a new population grid: `infra buildings --again` first.
 - **Never store GURS's building archive as published**: it names the owners. Always fetch it with the connector.
+
+**Landslides and catchments** (D-083; **not deployed yet**): the grade of the 1:25,000 landslide map at every building and critical entity (`hazard_at`), and the hydrographic areas as entities of type `catchment`.
+
+- To deploy: pull, `alembic upgrade head` (0020), `python -m soca_fm.ingest drsv_hidro --layers landslide,catchments_1,catchments_2,catchments_3,catchments_4` (63 MB), `python -m soca_fm.infra catchments` (seconds), `python -m soca_fm.infra landslides` (a minute), `python -m soca_fm.infra exposure` (3 minutes), `python -m soca_fm.jobs restart api`.
+- After an import of buildings or critical entities: `infra landslides`, then `infra exposure`.
 
 **Vector tiles** (D-071; deployed on sentinel on 2026-12-21, 02:36): `GET /api/v1/tiles/{layer}/{z}/{x}/{y}.mvt` with the layers `roads`, `rivers`, `entities`, `floods` and `events`.
 
