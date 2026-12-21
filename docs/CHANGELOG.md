@@ -4,12 +4,10 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
-## 2026-12-21: Plan 15 and 14, the pages of what-if scenarios (code)
+## 2026-12-21 18:34: Plan 13, rivers with rain, snow and the gauges upstream deployed on sentinel
 
-- `/scenarios`: the list, a new one (flood zone, drawn area, surroundings of a place), the result with its limits, map and files, and two results side by side. For people who are logged in; saving and running needs the scope `write:scenarios`. With them the last box of plan 15 is ticked.
-- The flood zone is not drawn on the result's map: the web has no vector tiles yet. The municipalities are coloured by the residents inside it.
-- Also: the backfill of R2 is mended, and the highest value of a forecast is one still ahead.
-- To deploy: pull, `python -m soca_fm.forecast measured` once, `jobs restart api`, build `web/`.
+- Pulled 7accc38 (PR #160), `jobs restart forecast` and `api`. `forecast run --group rivers` once by hand at 18:38, so that the pages did not wait for the 20:20 UTC run: `chronos2_runoff` for the 14:20 UTC issue time, made with what had been measured by then. Scores of a back-test of 2 to 17 December kept as history (82,802 rows, all four models).
+- Then a fix (to deploy: pull, `jobs restart forecast`): the catchments were run from 28 days before the first ECMWF run read, as if it had been dry. The simulated flow changes by at most 1 %.
 
 ## 2026-12-21: Plan 13, river forecasts read rain, snow and the gauges upstream (code)
 
@@ -23,7 +21,7 @@ Times are local (CET) unless marked UTC.
 
 - The table of forecasts is narrower: place with quantity, curve, now and highest, and the accuracy (R2, RMSE, error in percent). Each model has a page, `/forecasts/models/<name>` (`GET /forecasts/models/{model}`, D-100).
 - A newest value outside the range of its quantity is not shown as a number, but marked ("no price" for fuel); the place stays with its other values. On the map a notice says at how many places. A map of one quantity leaves such a place out. Stored values and the range alerts stay as they are.
-- PR #157 was deployed at 18:21: revision 0023, `api` and `forecast` restarted, `web/` built. `python -m soca_fm.forecast measured` failed there (one temporary table for two groups) and changed nothing.
+- To deploy: pull, `alembic upgrade head` (revision 0023), `python -m soca_fm.forecast measured` once, `jobs restart api`, `jobs restart forecast`, build `web/`.
 
 ## 2026-12-21: Plan 15, traffic now on the map (code)
 
