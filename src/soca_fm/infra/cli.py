@@ -201,8 +201,11 @@ def main(argv: list[str] | None = None) -> int:
             except ValueError as e:
                 raise SystemExit(str(e)) from None
             names = dict(conn.execute("SELECT entity_id, type || ' ' || name FROM entity WHERE entity_id = ANY(%s)",
-                                      [[r.entity_id for part in answer.values() for r in part["rows"]]]).fetchall())  # fmt: skip
-            for part, found in answer.items():
+                                      [[r.entity_id for part in ("known", "with_assumed") for r in answer[part]["rows"]]]).fetchall())  # fmt: skip
+            for lump in answer["not_followed"]:
+                print(f"not followed: {lump}, many lines without a name in one")
+            for part in ("known", "with_assumed"):
+                found = answer[part]
                 print(f"{part}: {json.dumps(found['people'])}")
                 for r in found["rows"]:
                     print(f"  {r.effect:15} {r.resource:6} {r.confidence:8} backup {r.backup:12} {names[r.entity_id]}")

@@ -40,7 +40,8 @@ def upgrade() -> None:
           entity_id   bigint PRIMARY KEY REFERENCES entity ON DELETE CASCADE,  -- type road_segment
           parent_id   bigint REFERENCES entity ON DELETE SET NULL,  -- the next such road on the way to the main network
           people      real NOT NULL,                 -- residents behind it
-          minor_road  boolean NOT NULL               -- a forest or uncategorised road leads round it
+          minor_road  boolean NOT NULL,              -- a forest or uncategorised road leads round it
+          structures  bigint[] NOT NULL DEFAULT '{}' -- the bridges and tunnels (entity) on it
         )
     """)
     grants.apply(bind)

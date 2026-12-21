@@ -305,6 +305,11 @@ def _write(
     structures: dict[int, list[int]] = defaultdict(list)
     for n, b in conn.execute(_ON):
         structures[n].append(b)
+    with conn.cursor() as cur:
+        cur.executemany(
+            "UPDATE road_access SET structures = %s WHERE entity_id = %s",
+            [(sorted(bs), entity[n]) for n, bs in structures.items()],
+        )
     links = {(p, t) for n, h in enumerate(heads) for p in places[h] for t in (of[h], *structures[n])}
     conn.execute("CREATE TEMP TABLE _link (a bigint, b bigint) ON COMMIT DROP")
     with conn.cursor() as cur, cur.copy("COPY _link FROM STDIN") as copy:

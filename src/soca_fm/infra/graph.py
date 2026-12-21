@@ -130,7 +130,7 @@ def follow(
     # (hours after the start, weakness, entity, way): an entity that no longer does its work
     queue: list[tuple[float, int, int, tuple[int, ...]]] = [(0.0, 0, f, (f,)) for f in set(failed)]
     for station, cause in cut_off(failed, stations, joins).items():
-        way = (cause, station)
+        way: tuple[int, ...] = (cause, station)
         rows.append(Row(station, "cut_off", "power", at, end, way, "derived", "none stated"))
         queue.append((0.0, RANK["derived"], station, way))
     heapq.heapify(queue)
@@ -209,8 +209,7 @@ def people(conn: Conn, failed: Collection[int], rows: Collection[Row]) -> dict[s
     # a road behind another closed one adds nobody
     got = conn.execute("""
         WITH RECURSIVE closed AS (
-          SELECT entity_id, parent_id, people FROM road_access WHERE entity_id = ANY(%(f)s)
-             OR entity_id IN (SELECT src_id FROM relation WHERE type = 'depends_on' AND dst_id = ANY(%(f)s))
+          SELECT entity_id, parent_id, people FROM road_access WHERE entity_id = ANY(%(f)s) OR structures && %(f)s::bigint[]
         ), up AS (
           SELECT entity_id, parent_id FROM closed
            UNION SELECT u.entity_id, a.parent_id FROM up u JOIN road_access a ON a.entity_id = u.parent_id
@@ -224,11 +223,27 @@ def people(conn: Conn, failed: Collection[int], rows: Collection[Row]) -> dict[s
     return out
 
 
+def unclear(conn: Conn, failed: Collection[int]) -> list[int]:
+    """Those of ``failed`` that are lines without a name at more than two stations. The cadastre does
+    not say where one such line ends and the next begins, so they are many lines in one entity, and what
+    the loss of one of them does cannot be told."""
+    got = conn.execute("""
+        SELECT e.entity_id FROM entity e WHERE e.entity_id = ANY(%s) AND e.type = 'power_line' AND e.attrs->'register' ? 'unnamed'
+           AND (SELECT count(*) FROM relation r JOIN entity s ON s.entity_id = r.dst_id AND s.type = 'substation'
+                 WHERE r.src_id = e.entity_id AND r.type = 'connects') > 2 ORDER BY 1
+    """, [list(failed)])  # fmt: skip
+    return [r[0] for r in got]
+
+
 def both(conn: Conn, failed: Collection[int], at: datetime, duration: timedelta) -> dict[str, Any]:
-    """The two answers of §5.3: over what is known, and with the assumed links as well."""
+    """The two answers of §5.3: over what is known, and with the assumed links as well. ``not_followed``
+    are the failed lines of which nothing can be said (``unclear``)."""
+    lumps = unclear(conn, failed)
+    failed = set(failed) - set(lumps)
     firm = cascade(conn, failed, at, duration, include_assumed=False)
     full = cascade(conn, failed, at, duration, include_assumed=True)
     return {
         "known": {"rows": firm, "people": people(conn, failed, firm)},
         "with_assumed": {"rows": full, "people": people(conn, failed, full)},
+        "not_followed": lumps,
     }

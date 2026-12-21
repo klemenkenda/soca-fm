@@ -71,19 +71,21 @@ def territories(conn: Conn, path: Path) -> int:
     conn.execute(f"""
         CREATE TEMP TABLE _s ON COMMIT DROP AS
         SELECT entity_id, ST_Transform(geom, {SRID}) AS geom FROM entity WHERE type = 'settlement' AND geom IS NOT NULL;
-        CREATE INDEX ON _s USING gist (geom); ANALYZE _s;
+        CREATE TEMP TABLE _piece ON COMMIT DROP AS  -- small pieces: a point is found in them a hundred times faster
+        SELECT entity_id, ST_Subdivide(geom, 32) AS geom FROM _s;
+        CREATE INDEX ON _piece USING gist (geom); ANALYZE _piece;
         CREATE TEMP TABLE _p ON COMMIT DROP AS
         SELECT company, ST_Force2D(ST_GeomFromWKB(wkb, {SRID})) AS geom FROM _obj;
         CREATE TEMP TABLE _territory ON COMMIT DROP AS
         SELECT s.entity_id, c.company, s.geom, ST_PointOnSurface(s.geom) AS p FROM _s s LEFT JOIN (
           SELECT DISTINCT ON (entity_id) entity_id, company FROM (
-            SELECT s.entity_id, p.company, count(*) AS n FROM _p p JOIN _s s ON ST_Intersects(s.geom, p.geom)
+            SELECT s.entity_id, p.company, count(*) AS n FROM _p p JOIN _piece s ON ST_Intersects(s.geom, p.geom)
              GROUP BY 1, 2) k
            ORDER BY entity_id, n DESC, company) c USING (entity_id);
         CREATE INDEX ON _territory USING gist (p); ANALYZE _territory;
         UPDATE _territory t SET company = (SELECT o.company FROM _territory o WHERE o.company IS NOT NULL
                                             ORDER BY o.p <-> t.p LIMIT 1) WHERE company IS NULL;
-        CREATE INDEX ON _territory USING gist (geom); ANALYZE _territory
+        CREATE INDEX ON _territory USING gist (geom); CREATE INDEX ON _territory (entity_id); ANALYZE _territory
     """)
     return n
 
@@ -167,8 +169,10 @@ def _cells(conn: Conn, stations: Stations) -> dict[tuple[int, tuple[int, ...]], 
     homes: dict[str, list[tuple[float, float, float]]] = defaultdict(list)
     for company, x, y, n in conn.execute(f"""
         SELECT t.company, ST_X(b.g), ST_Y(b.g), b.people
-          FROM (SELECT ST_Transform(geom, {SRID}) AS g, people FROM building WHERE people > 0) b
-          JOIN _territory t ON ST_Intersects(t.geom, b.g)
+          FROM (SELECT DISTINCT ON (h.building_id) h.g, h.people, c.entity_id  -- once, also on the edge of two pieces
+                  FROM (SELECT building_id, ST_Transform(geom, {SRID}) AS g, people FROM building WHERE people > 0) h
+                  JOIN _piece c ON ST_Intersects(c.geom, h.g) ORDER BY h.building_id, c.entity_id) b
+          JOIN _territory t USING (entity_id)
     """):
         homes[company].append((x, y, n))
     out: dict[tuple[int, tuple[int, ...]], float] = defaultdict(float)
