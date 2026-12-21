@@ -6,7 +6,7 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-21: Plan 12, population grid (code only; nothing is deployed)
 
-- Connector `census_grid`, migration 0017 (`pop_grid`), `python -m soca_fm.infra population` (D-074). To deploy: DEPLOYMENT.md §3.14, "Population".
+- Connector `census_grid`, migration 0017 (`pop_grid`), `python -m soca_fm.infra population` (D-075). To deploy: DEPLOYMENT.md §3.14, "Population".
 
 ## 2026-12-21: Plan 12, events linked to municipalities and roads (code only; nothing is deployed)
 
