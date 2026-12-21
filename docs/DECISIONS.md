@@ -1458,7 +1458,7 @@ What the numbers say:
 - **Unnamed power lines are not followed** when one entity stands for many lines: the answer lists them instead of naming 23 substations cut off.
 - The cascade runs in memory over all links. It has no API route: scenario type 3 brings it, with the agreed wording. The links are read by class `internal` only.
 
-**Consequences.** 96 supply areas over the whole country, 77 % of residents in cores; 751 road stretches that alone cut off 546 settlements, 11 hospital sites and 62 care homes. `cut_off` comes from a grid without parallel circuits and is found too often. The check of ten single accesses on a map is still to be done.
+**Consequences.** 96 supply areas over the whole country, 77 % of residents in cores; 751 road stretches that alone cut off 546 settlements, 11 hospital sites and 62 care homes. `cut_off` comes from a grid without parallel circuits and is found too often. The check of single accesses on a map followed on the same day (D-096: 705 stretches, 488 settlements).
 
 ## D-092: Forecasts are issued at 02:20, 08:20, 14:20 and 20:20 UTC; ECMWF's runs are fetched as they come (2026-12-21)
 
