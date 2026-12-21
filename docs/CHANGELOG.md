@@ -4,6 +4,16 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 16, ECMWF's forecast in a chart said correctly (code)
+
+- The caption said "a point every 12 hours"; the newest run has one every 6 hours for three days, then every 12 and 24. It now says that the circles are the values and the line only joins them.
+- Daily values and extremes (minimum, maximum) no longer get this forecast: it says what is at a moment.
+- To deploy: pull, `jobs restart api`, build `web/`.
+
+## 2026-12-21 23:27: Plan 16, dashboards with more colour and with the forecasts deployed on sentinel
+
+- `main` at `f69d8f4`, with #178 and #179: `jobs restart api`, `python -m soca_fm.api.dashboards sync` (only `energy` changed), `npm run build`. Checked as a visitor: the charts of rivers, air and weather come with forecasts, except Zagorje PM10, which has no run; ELES is hidden from visitors, as it should be.
+
 ## 2026-12-21: Plan 13, ICON's rain tried on past data; the running total of rain deployed
 
 - ICON is not collected for the river forecast: alone it is worse, averaged with ECMWF it is better rain but no surely better rivers (D-105). No code. The scripts and data are in the plan-13 outputs folder on sentinel (`icon_test.py`, `icon_rain.npz`).
@@ -13,7 +23,7 @@ Times are local (CET) unless marked UTC.
 
 - Asked by the owner: a widget no longer scrolls by itself, the rows grow with what they hold; sources and licences are named once, at the bottom of the page; no files to download in a dashboard (the title of a chart leads to the page of its series, which has them); every series has a colour of its own.
 - Forecasts: a chart says the highest value expected; `alert_list` also shows the thresholds the forecasts expect to be passed; `energy` has two more charts, offtake and production of ELES with our forecast for a week (restricted: only for who may see ELES).
-- `GET /series/{id}/chart`: a measured air temperature or wind that we do not forecast comes with ECMWF's newest run at the nearest grid point, 5 days ahead, a point every 12 hours, as issued; `weather_km` is the distance.
+- `GET /series/{id}/chart`: a measured air temperature or wind that we do not forecast comes with ECMWF's newest run at the nearest grid point, 5 days ahead, as issued; `weather_km` is the distance.
 - To deploy: pull, `jobs restart api`, `python -m soca_fm.api.dashboards sync`, build `web/`. No migration.
 
 ## 2026-12-21 23:17: Plan 15 and 14, the flood zone on the map of a scenario's result, deployed on sentinel

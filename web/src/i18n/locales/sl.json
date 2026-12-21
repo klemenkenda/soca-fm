@@ -247,7 +247,7 @@
     },
     "basis": "vir",
     "forecast": "Napoved, izdana {{issued}}, do {{to}}; vrednost je v pasu v 8 od 10 primerov.",
-    "weather": "Črtkano: napoved ECMWF, izdana {{issued}}, do {{to}}, točka na 12 ur, za točko mreže {{km}} km stran; ni prilagojena postaji.",
+    "weather": "Črtkano: napoved ECMWF, izdana {{issued}}, do {{to}}, za točko mreže {{km}} km stran; krogci so njene vrednosti, črta jih le povezuje; ni prilagojena postaji.",
     "peak": "Napoved: najvišja vrednost {{value}}, {{time}}."
   },
   "forecast": {
