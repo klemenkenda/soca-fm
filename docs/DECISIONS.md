@@ -1755,3 +1755,14 @@ D-104 ends with the forecast of rain as what limits floods, and a finer one as t
 **What it says about D-104.** Even ERA5-Land's rain of the days ahead takes at most 5 to 7 % off the error, on the third day. The net has learnt on ERA5-Land, which has half to two thirds of the stations' rain on the wettest days, and cannot make use of better rain than that. So the rain it learns from comes before a better forecast of it: the stations' rain for the past days (about 3 points on day 1, tried on 2026-12-21, no better warnings) and, not tried, as the rain ahead in training too.
 
 One year with two wet spells is little for floods. The mean is worth another look when the net has learnt from the stations' rain, or when more of 2025 and 2026 has a daily record of flow.
+
+## D-106: A place has a name that people use; its code stays inside (2026-12-21)
+
+The owner: "names like `weather_drsi2 216` mean nothing to me".
+
+- **At the source, not on the page.** The registry gives the name, so the map, the charts, the alerts, the files and the API all say the same. The provider's code stays in `entity_xref`, in `attrs.origin` and in the series' key, which do not change.
+- **The provider's own name first.** NAP's feeds in DATEX II v3 have only numbers. The same stations in the older v2.3 feeds, and the tables of car parks and charging sites, have names; the poller asks for them once a day. Station 216 of DRSI is Pečica. "CVP - " (road weather station) before a name is left out, and a charging site also gets its town when the name does not say it.
+- **Else the settlement it stands in**, for a thing with a position (DRSI's station "Test", the grid points of SLOCLIM, which had the code of their region for a name).
+- **Else words and the number** ("Road section 1000", "Air quality station SI0035A"), never the code of a feed.
+- **Titles of alerts** begin with the name of the place and are changed with it, the closed ones too.
+- **Not done:** the 155,330 road sections of the floating-car data have a road but no name in NAP's table (109 MB); 11 old air-quality stations have neither name nor position in what we have from the EEA. Positions of car parks and charging sites are in the same tables and are not read yet.

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -419,6 +420,19 @@ def test_road_weather_stations_of_two_networks_are_never_merged(groups):
     assert len(entities.clusters(same_place)) == 2
 
 
+def test_no_place_is_called_by_a_bare_code(groups):
+    for g in groups:
+        assert not re.match(r"^(weather_|wind |fcd |ev |parking |truckparking |SI0\d)", g.head.name), g.head
+    station = cluster_of(groups, "nap_weather_drsi2", "101").head  # the file of the test has no name for it
+    assert (station.name, station.nameless) == ("Road weather station 101", True)
+    record = {"series_id": "nap:weather_drsi2:216:windSpeed", "dataset": "weather_drsi2", "station": "216"}
+    called, _ = normalise.place_of("nap", record | {"name": "Pečica"})
+    assert called and (called.name, called.code, called.nameless) == ("Pečica", "216", False)
+    assert entities.clusters([normalise.place_of("nap", record)[0], called])[0].head == called
+    every, _ = normalise.place_of("nap", {"series_id": "nap:ev:SI:total", "dataset": "ev", "station": "SI"})
+    assert every and every.name == "All charging sites in Slovenia"
+
+
 def test_approximate_positions_do_not_merge_stations():
     def at(code, quality):
         return Place("monitoring_station", "arso_hydro", code, "Apače", "groundwater", 46.69, 15.89, quality)
@@ -661,6 +675,34 @@ def test_a_split_in_overrides_undoes_a_merge_and_the_series_follow(db, synced, m
     assert entity_of(db, "eea_station", "SI0003A") == merged
     assert rows(db, "SELECT (attrs->>'merged_into')::bigint FROM entity WHERE entity_id = %s", [apart]) == [(merged,)]
     assert rows(db, "SELECT count(*) FROM series WHERE entity_id = %s", [apart]) == [(0,)]
+
+
+def test_a_place_without_a_name_is_called_after_its_settlement_and_its_alerts_follow(db, synced):
+    station = entity_of(db, "nap_weather_drsi2", "101")
+    assert rows(db, "SELECT name FROM entity WHERE entity_id = %s", [station]) == [("Road weather station 101",)]
+    rule = rows(db, "SELECT rule_id FROM rule LIMIT 1") or rows(
+        db,
+        "INSERT INTO rule (code, class, kind, label_en, level, selector, params) "
+        "VALUES ('t', 'data', 'range', 't', 'info', '{}', '{}') RETURNING rule_id",
+    )
+    db.execute(
+        "INSERT INTO alert (rule_id, class, level, state, subject, opened_at, title, entity_id) "
+        "VALUES (%s, 'data', 'info', 'open', 's', now(), 'Road weather station 101: Wind: high', %s)",
+        [rule[0][0], station],
+    )
+    db.execute(
+        "INSERT INTO entity (type, name, geom) SELECT 'settlement', 'Pečica', ST_Buffer(geom, 0.001) "
+        "FROM entity WHERE entity_id = %s",
+        [station],
+    )
+    registry.sync(RAW, conn=db, force=True)
+    assert rows(db, "SELECT name, attrs->>'origin' FROM entity WHERE entity_id = %s", [station]) == [
+        ("Pečica", "nap_weather_drsi2:101")
+    ]
+    assert rows(db, "SELECT title FROM alert WHERE entity_id = %s", [station]) == [("Pečica: Wind: high",)]
+    # far from every settlement the made-up name stays
+    away = entity_of(db, "nap_weather_dars", "101")
+    assert rows(db, "SELECT name FROM entity WHERE entity_id = %s", [away]) == [("Road weather station 101",)]
 
 
 def test_dry_run_keeps_nothing(db):
