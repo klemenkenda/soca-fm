@@ -12,6 +12,13 @@ Times are local (CET) unless marked UTC.
 - Rivers and other lines of water are thinner from afar.
 - To deploy: pull, `jobs restart api`, build `web/`. No migration.
 
+## 2026-12-22 00:08: Plan 15 and 5, places have names that people use, deployed on sentinel
+
+- The owner: names like `weather_drsi2 216` mean nothing. That station is now Pečica. The poller `nap` reads the operators' names from NAP's own tables once a day: road weather and wind stations, car parks, charging sites (D-106). Codes, series ids and values are as before.
+- What has no name of its own is called after its settlement, or by words and its number ("Road section 1000"). Titles of alerts were changed with the names.
+- PR #184: pulled acb87a6, `jobs restart nap` at 00:00 between two polls, `python -m soca_fm.registry sync` once by hand at 00:07, so as not to wait for the job: 157,470 places renamed, 155,377 of them road sections. No migration, no web build.
+- Seen afterwards: 39 grid points of `eobs` still had the code of their region for a name; the rule now holds for every grid point (code; to deploy: pull, the job `registry` does the rest).
+
 ## 2026-12-21: Plan 16, ECMWF's forecast in a chart said correctly (code)
 
 - The caption said "a point every 12 hours"; the newest run has one every 6 hours for three days, then every 12 and 24. It now says that the circles are the values and the line only joins them.

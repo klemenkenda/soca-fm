@@ -472,6 +472,9 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
         **attrs: Any,
     ) -> tuple[Place | None, str | None]:
         nm = name_ or name or str(code_)
+        if type_ == "grid_point" and _NUTS3.match(nm):  # the code of its region where a name would be
+            where = f"{lat:.2f} N {lon:.2f} E" if lat is not None and lon is not None else str(code_)
+            nm, nameless = f"Grid point {where}", True
         a = tuple(sorted((k, v) for k, v in attrs.items() if v not in (None, "")))
         return Place(type_, scheme, str(code_), nm, kind, lat, lon, quality, elev, access, a, nameless), problem
 
@@ -559,11 +562,7 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
         if dataset == "stream_transformers" and m.get("transformer"):
             return at("substation", "stream_transformer", m["transformer"], access="restricted")
         if dataset == "sloclim_v2" and m.get("point_id"):
-            if name and not _NUTS3.match(name):
-                return at("grid_point", "point", m["point_id"])
-            # the file has the code of the region where a name would be
-            where = f"{lat:.2f} N {lon:.2f} E" if lat is not None and lon is not None else str(m["point_id"])
-            return at("grid_point", "point", m["point_id"], name_=f"Grid point {where}", nameless=True)
+            return at("grid_point", "point", m["point_id"])
         parts = key.split(":")
         if dataset == "energy_ljubljana" and len(parts) > 3:  # published:energy_ljubljana:<building>:...
             return at("smart_meter", "published_building", parts[2], name_=parts[2].replace("_", " ").capitalize())
