@@ -1199,7 +1199,7 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 
 **Consequences.** 76 substations, 206 lines, 18 hydropower plants, 186 gas stations, 470 transmission pipelines, 324 wastewater plants, 6 airports. An installation without a usable name is called after its settlement and marked `unnamed`; lines without a name are "Vod 110 kV". A line's name may stand on part of its route only, the rest being an unnamed line. 19 of 27 flow series find their line; the others name routes the cadastre splits at stations between. Outages carry EIC codes, for which no open list was found yet. Left out: thermal plants and ports (no usable names), and the water supply, whose file GURS flags with a warning.
 
-## D-078: Buildings without their owners, residents estimated per building, exposure counted in advance (2026-12-21)
+## D-080: Buildings without their owners, residents estimated per building, exposure counted in advance (2026-12-21)
 
 **Context.** Plan 12, B5 asks for the buildings with use and floor area, step 12 for what lies in the hazard zones per municipality. A census cell of 1 km is wider than most flood zones, so the share of a cell's area says little about the people in a zone.
 

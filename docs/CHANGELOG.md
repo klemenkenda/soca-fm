@@ -6,7 +6,7 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-21: Plan 12, buildings and exposure (code only; nothing is deployed)
 
-- Connector `gurs_kn`, migration 0018 (`building`, `exposure_static`), `infra buildings`, `infra exposure`, `GET /api/v1/exposure` (D-078). To deploy: DEPLOYMENT.md §3.14.
+- Connector `gurs_kn`, migration 0018 (`building`, `exposure_static`), `infra buildings`, `infra exposure`, `GET /api/v1/exposure` (D-080). To deploy: DEPLOYMENT.md §3.14.
 - Flood zones: 2,064 of 433,609 pieces touched themselves after the change to WGS 84, and a query that met one could fail. The importer now repairs them; migration 0018 repairs the stored ones (78 m2 of change in all).
 
 ## 2026-12-21 04:45: Plan 12, power, gas, wastewater and airports deployed on sentinel
