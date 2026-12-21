@@ -10,6 +10,7 @@ import { hasRole } from '../auth';
 import { AlertIcon } from '../components/alerts/AlertIcon';
 import { AlertKey } from '../components/alerts/AlertKey';
 import { Expected } from '../components/alerts/Expected';
+import { OfficialWarnings } from '../components/alerts/OfficialWarnings';
 import { Incidents } from '../components/alerts/Incidents';
 import { detailOf, glyphOf, lastMeasurement, shapeOf } from '../components/alerts/kinds';
 import { Attribution } from '../components/Attribution';
@@ -145,6 +146,8 @@ export function AlertsPage() {
           </label>
         )}
       </div>
+
+      {state !== 'closed' && beside && <OfficialWarnings />}
 
       {list.isPending ? (
         <Loading />

@@ -72,8 +72,14 @@ test('the alerts page also lists what the board shows, and what the forecasts ex
   await expect(incidents.getByRole('listitem').filter({ hasText: 'fire' }).first()).toBeVisible();
   await expect(incidents.getByRole('listitem').filter({ hasText: 'traffic accident' })).toHaveCount(1);
   await expect(page.getByRole('region', { name: 'Expected warnings' })).toContainText('probability 62%');
-  // the menu counts all three
-  await expect(page.getByRole('link', { name: /1 open, 1 warning expected, 4 incidents in 24 hours/ })).toBeVisible();
+  const official = page.getByRole('region', { name: 'Official warnings of ARSO' });
+  await expect(official).toContainText(/flood: Zgornja Sava/);
+  await official.getByText('What it says').click();
+  await expect(official.getByText('Rivers will rise.')).toBeVisible();
+  // the menu counts them all
+  await expect(
+    page.getByRole('link', { name: /1 official warning, 1 open, 1 warning expected, 4 incidents in 24 hours/ }),
+  ).toBeVisible();
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/alerts.png', fullPage: true });
   await page.getByRole('button', { name: 'Alarms', exact: true }).click(); // these have no level
   await expect(incidents).toHaveCount(0);
