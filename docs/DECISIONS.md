@@ -1508,3 +1508,13 @@ Plan 12, step 14. Connector `meteoalarm`, reader `events/warnings.py`.
 - **The words are the office's own**, not translated: the waters write in English only.
 - **Ours stay apart.** These events are not alerts of our rules and close or open none.
 - Set aside by the owner on the same day: schools (B4) and damage in euros (step 13).
+
+## D-095: Places with a single road in, checked against OpenStreetMap; roads go on across the border (2026-12-21)
+
+Plan 12, part D; amends D-091. All 546 settlements said to have a single road in were compared with the OpenStreetMap extract of Slovenia (Geofabrik, 2026-12-21): is there another way for a car when that stretch is closed? 441 no (81 %), 99 yes, 6 could not be judged. OpenStreetMap is used for this check only; nothing of it is stored.
+
+- **What was wrong.** 14 places have their second road through Italy, Austria or Croatia, and the cadastre ends at the border. Others hang on gaps of a few metres in the cadastre, or on roads the cadastre has as forest roads, whose own gaps were not closed.
+- **The border.** A public road up to class 9 that ends within 30 m of the border goes on, and all of these are joined outside. 128 of 141 such roads do go on in OpenStreetMap. Of the public paths (class 10) that end there only about one in three does, so they only set `minor_road`.
+- **Gaps** up to 5 m count as joined (2 m before), of forest and uncategorised roads too. Longer ones were tried: 20 m removed 7 more wrong places and 6 right ones.
+- **Result.** 488 settlements on 705 stretches. 324 are without the mark `minor_road`; of these OpenStreetMap confirms 290 and contradicts 29 (63 of 469 before).
+- **What stays wrong.** About one unmarked place in eleven has another road on OpenStreetMap: roads that the cadastre lacks or has as not public, and gaps longer than 5 m. The confidence stays `derived`. OpenStreetMap may itself be wrong, and it does not say whether a truck gets through.
