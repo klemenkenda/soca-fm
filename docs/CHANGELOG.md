@@ -15,6 +15,15 @@ Times are local (CET) unless marked UTC.
 - New in the web application only: the first look below a series in the catalogue, descriptions and map links of series, open warnings on the overview and the map, the licence dialog before every download, one line where two thresholds share a number.
 - To deploy: pull, build `web/`; no restart.
 
+## 2026-12-21: Plan 12, flood zones (code only; nothing is deployed)
+
+The flood map was downloaded to a laptop and imported into a local database for the trial.
+
+- `ingest/drsv_hidro.py`: the layers `flood_q10`, `flood_q100`, `flood_q500`, `flood_valid` (DRSV's integral flood hazard map, CC BY 4.0). `infra/shapefile.py` reads polygons.
+- Migration **0015**: `hazard_zone`.
+- `infra/hazards.py`, `python -m soca_fm.infra floods` and `exposed`: Q100 579.5 km² in 54,627 zones, as the map states; in Ljubljana 79 critical entities (bridges) in Q100 zones, found in 31 to 97 ms (D-067).
+- To deploy: DEPLOYMENT.md §3.14, "Flood zones".
+
 ## 2026-12-21: Plan 13, what is kept of a forecast run (code only; nothing runs)
 
 - The owner's rule (D-057): a run stays whole for 90 days, then keeps only its median at the lead times 1, 3, 6, 12, 24, 48 and 72 h. It is `retention` in `targets.yaml`; `forecast/retain.py` thins, `python -m soca_fm.forecast thin [--dry]` by hand, and the worker asks for it once a day.
