@@ -203,6 +203,14 @@
     "fetch": "the time we fetched it; the source gives none"
   },
   "chart": {
+    "leftOut": {
+      "raw_one": "{{n}} value outside the possible range is not drawn; the file has it.",
+      "raw_other": "{{n}} values outside the possible range are not drawn; the file has them.",
+      "1h_one": "{{n}} hour with a value outside the possible range is not drawn; the file has it.",
+      "1h_other": "{{n}} hours with a value outside the possible range are not drawn; the file has them.",
+      "1d_one": "{{n}} day with a value outside the possible range is not drawn; the file has it.",
+      "1d_other": "{{n}} days with a value outside the possible range are not drawn; the file has them."
+    },
     "range": "Range",
     "ranges": {
       "7d": "7 days",
@@ -631,8 +639,8 @@
     },
     "flow": {
       "title": "Data flow",
-      "lead": "Every record that is here, from its source to who may see it. A record is one value of a series or one event; the width of a band is the number of records it carries.",
-      "note": "Only records that are here are drawn. What the downloads still plan is counted in parts (a station and a year, a month of a grid), which differ too much in size to be turned into records. The hourly and daily averages are made from the database's values and are not drawn as records of their own.",
+      "lead": "Every record, from its source to who may see it. A record is one value of a series or one event; the width of a band is the number of records it carries, its colour the field of the source.",
+      "note": "The hatched band is a guess of what the downloads still plan: their parts (a station and a year, a month of a grid) weighed by the rows of the files of the same product that are here. It can be far off. The shares of the first two columns are of all records, here and waiting; the others of the records that are here. The hourly and daily averages are made from the database's values and are not drawn as records of their own.",
       "column": {
         "0": "Field of the source",
         "1": "Download of the source",
@@ -662,7 +670,8 @@
       "step": {
         "complete": "Source fully downloaded",
         "downloading": "Source still downloading",
-        "live": "Collected live only"
+        "live": "Collected live only",
+        "waiting": "Still to download (a guess)"
       },
       "store": {
         "db": "Database",
@@ -693,7 +702,9 @@
         "parts": "Downloads done",
         "ofParts": "{{done}} of {{planned}} parts",
         "hourly": "Hourly averages",
-        "daily": "and {{rows}} daily"
+        "daily": "and {{rows}} daily",
+        "waiting": "Still to download",
+        "guess": "a guess from the parts planned"
       },
       "stages": "The stages in numbers",
       "stage": "Stage",
@@ -702,7 +713,8 @@
       "share": "Share",
       "bySource": "By source",
       "parts": "Parts here / planned",
-      "series": "Series"
+      "series": "Series",
+      "noGuess": "No guess could be made for: {{list}}."
     }
   },
   "field": {
@@ -832,7 +844,7 @@
     "which": "Which ones",
     "short": "outside the possible range",
     "noPrice": "no price",
-    "here": "The newest value is outside the range that is possible for this quantity. It is not shown here; the chart and the files keep it as it came from the source."
+    "here": "The newest value is outside the range that is possible for this quantity. It is not shown here or in the chart; the files keep it as it came from the source."
   },
   "scenario": {
     "title": "What-if scenarios",

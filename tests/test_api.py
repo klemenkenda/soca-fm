@@ -880,8 +880,10 @@ def test_the_data_flow_counts_what_the_operator_may_see(operator, twin):
     names = [s["source"] for s in body["sources"]]
     assert "arso_live" in names and "sunseed" not in names  # this operator has no grant on the meters
     assert facts["collected"] == facts["db"] + facts["lake"] + facts["events"] > 0
-    for column in range(5):  # every record is in each column once
-        assert sum(n["records"] for n in body["nodes"] if n["column"] == column) == facts["collected"], column
+    assert facts["waiting"] >= 0 and {x["domain"] for x in body["links"]} <= {"meteo", "aq", "hydro", "energy", "other"}
+    for column in range(5):  # every record is in each column once; the first two hold what waits too
+        expected = facts["collected"] + (facts["waiting"] if column < 2 else 0)
+        assert sum(n["records"] for n in body["nodes"] if n["column"] == column) == expected, column
     assert "access:internal" not in node and node["store:db"] == facts["db"]
 
 

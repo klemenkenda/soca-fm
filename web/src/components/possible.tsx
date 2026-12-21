@@ -23,6 +23,30 @@ export function impossible(
   );
 }
 
+type Curve = Pick<Schemas['SeriesData'], 'value' | 'min' | 'max'>;
+
+/** A curve with a hole in place of every impossible value, and how many there are. An hour or a day of a
+ * coarser answer goes out whole when its lowest or highest value is impossible: its mean has it mixed in. */
+export function withoutImpossible<T extends Curve>(
+  curve: T,
+  unit: string | null | undefined,
+  quantity: Range | undefined,
+): { curve: T; left: number } {
+  const out = curve.value.map((v, i) => [v, curve.min?.[i], curve.max?.[i]].some((x) => impossible(x, unit, quantity)));
+  const left = out.filter(Boolean).length;
+  if (left === 0) return { curve, left };
+  const holes = (column: (number | null)[]) => column.map((v, i) => (out[i] ? null : v));
+  return {
+    curve: {
+      ...curve,
+      value: holes(curve.value),
+      min: curve.min && holes(curve.min),
+      max: curve.max && holes(curve.max),
+    },
+    left,
+  };
+}
+
 /** What stands in place of such a value. For a price the provider probably means that there is none. */
 export const insteadOf = (quantity: string | null | undefined) =>
   quantity === 'fuel_price' ? 'possible.noPrice' : 'possible.short';

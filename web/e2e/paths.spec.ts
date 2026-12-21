@@ -781,3 +781,31 @@ test('a scenario is saved and run, its result opens with its limits, and is held
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/scenario-compare.png', fullPage: true });
   expect(api.unexpected).toEqual([]);
 });
+
+test('an impossible value leaves a gap in the chart, a note says so, and the axis keeps to the others', async ({
+  page,
+}) => {
+  await serveApi(page, answers());
+  const ts = Array.from({ length: 48 }, (_, i) =>
+    new Date(Date.parse('2026-12-20T06:30:00Z') + i * 1800_000).toISOString(),
+  );
+  await page.route('**/api/v1/series/2/data?*', (route) =>
+    route.fulfill({
+      json: {
+        series_id: 2,
+        unit: 'm3/s',
+        start: ts[0],
+        end: '2026-12-21T06:00:01Z',
+        resolution: 'raw',
+        ts,
+        value: ts.map((_, i) => (i >= 20 && i < 25 ? -9999 : 20 + i)),
+        attribution: [],
+      },
+    }),
+  );
+  await page.goto('/series/2');
+  await expect(page.getByRole('note')).toContainText('5 values outside the possible range are not drawn');
+  await expect(page.getByText(/9[.,]?999/)).toHaveCount(0); // not in the summary either
+  await expect(page.locator('.uplot canvas')).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/gap.png', fullPage: true });
+});
