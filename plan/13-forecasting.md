@@ -2,6 +2,8 @@
 
 **Phase 3.** Depends on 04–07; forecast alerts need 11.
 
+**State, 2026-12-21, rain:** ICON was tried on 2024 to 2026 and is not collected (D-105). The rain the net learns from (ERA5-Land, too little on the wettest days) comes before a better forecast of it. `arso_live` stores ARSO's running total of rain, for the stations' rain as an input.
+
 **State, 2026-12-21, floods:** the river forecast shown is `river_mix` (D-104): Chronos-2 with runoff, moved towards a net fitted on 1995 to 2024 that can go beyond the record. Linear, MLP, LSTM, graph, TFT and N-HiTS models were compared for it. Warnings of high water were replayed for 2023 and 2024 and for August 2023 (step 16 in part, step 19: the rule stays at 50 %). Five of the six acceptance checks are met. What limits floods now is the forecast of rain.
 
 **State, 2026-12-21, rivers:** the rain, temperature and snow of each gauge's whole catchment and the gauges upstream are inputs of the river forecast (`chronos2_runoff`, D-102); tested on 2023 and 2024 with ECMWF as issued. An extreme flood is still far too low. Not done: the parts of the Drava, the Mura and the Kolpa abroad, a model trained on the archives as a whole.
