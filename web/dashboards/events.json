@@ -1,0 +1,81 @@
+{
+  "title_en": "Events and interventions",
+  "title_sl": "Dogodki in intervencije",
+  "access_class": "internal",
+  "spec": {
+    "about_en": "What happened in the country in the last days: 112 interventions, road events, lightning and more.",
+    "about_sl": "Kaj se je v zadnjih dneh dogajalo po državi: intervencije 112, dogodki na cestah, strele in drugo.",
+    "draft": true,
+    "layout": [
+      {
+        "id": "types",
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      {
+        "id": "newest",
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      {
+        "id": "days",
+        "x": 0,
+        "y": 6,
+        "w": 6,
+        "h": 6
+      },
+      {
+        "id": "alerts",
+        "x": 6,
+        "y": 6,
+        "w": 6,
+        "h": 6
+      },
+      {
+        "id": "note",
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 3
+      }
+    ],
+    "filters": {
+      "period": "7d"
+    },
+    "widgets": {
+      "types": {
+        "type": "bar",
+        "by": "type",
+        "days": 7,
+        "title_en": "Events of 7 days, by type",
+        "title_sl": "Dogodki v 7 dneh po vrsti"
+      },
+      "newest": {
+        "type": "table",
+        "source": "events",
+        "top": 11
+      },
+      "days": {
+        "type": "bar",
+        "by": "day",
+        "days": 10,
+        "title_en": "Events of 10 days, by day",
+        "title_sl": "Dogodki v 10 dneh po dnevih"
+      },
+      "alerts": {
+        "type": "alert_list",
+        "min_level": "warning",
+        "top": 8
+      },
+      "note": {
+        "type": "text",
+        "md_en": "**How to read this.** An event is one record of a source. A storm brings many records at once, and one accident can be in both the 112 records and the road feed. Some sources joined only in December 2026, so earlier days hold fewer events. Interventions and road events are shown only to those who may see them.",
+        "md_sl": "**Kako brati.** Dogodek je en zapis pri viru. Neurje prinese veliko zapisov naenkrat, ista nesreča pa je lahko v podatkih 112 in v prometnih podatkih. Nekateri viri so se pridružili šele decembra 2026, zato je prej dogodkov manj. Intervencije in dogodke na cestah vidijo le tisti, ki imajo dostop."
+      }
+    }
+  }
+}

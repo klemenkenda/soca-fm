@@ -391,7 +391,7 @@ The application under `web/` is the site: the job `dashboard` serves its built f
 | Serve a new build | nothing: files are read at each request |
 | Take a change of `src/soca_fm/dashboard/` into use | `python -m soca_fm.jobs restart dashboard` |
 
-- **Dashboards kept in files** (`web/dashboards/*.json`, D-090): `python -m soca_fm.api.dashboards sync` after a pull that changed one, after `jobs restart api`. It leaves a dashboard that somebody saved in the editor; `--force` overwrites it. No migration.
+- **Dashboards kept in files** (`web/dashboards/*.json`, D-090): `python -m soca_fm.api.dashboards sync` after a pull that changed one, after `jobs restart api`. It leaves a dashboard that somebody saved in the editor; `--force` overwrites it. A file may name a series by its key; a dashboard whose series is not in the database is left out and named in the output. No migration.
 - **A screen in a situation room:** open `/board` and log in; it renews itself. A session ends after 7 days at the latest; a red line at the top then says that somebody has to log in.
 - Node 24 is installed on sentinel. `web/dist` is not in git; without a build the site answers 503 "the web application is not built". **Build before the restart** that first brings this code.
 - A file of `web/dist` is sent as it is; every other address that is not listed in §3.5 gets the application's page, which reads the address itself.

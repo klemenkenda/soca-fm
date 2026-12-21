@@ -1541,6 +1541,43 @@
       "DashboardSpec": {
         "additionalProperties": false,
         "properties": {
+          "about_en": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One sentence: the question it answers.",
+            "title": "About En"
+          },
+          "about_sl": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "About Sl"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nobody of its audience has used it yet; the pages say so.",
+            "title": "Draft"
+          },
           "filters": {
             "$ref": "#/components/schemas/DashboardFilters"
           },

@@ -200,7 +200,7 @@ test('the language switches every label, number and date', async ({ page }) => {
 });
 
 test('an analyst builds a dashboard with five widgets in the editor; it is there after a reload', async ({ page }) => {
-  const api = await serveApi(page, dashboards(answers(ANALYST)));
+  const api = await serveApi(page, board(dashboards(answers(ANALYST))));
   await page.goto('/dashboards');
   await page.getByRole('link', { name: 'New dashboard' }).click();
   await page.getByRole('textbox', { name: 'Title in Slovenian' }).fill('Reke');
@@ -274,6 +274,32 @@ test('operations, the overview: what works and what does not, and the details be
   await page.getByRole('link', { name: 'Eurostat' }).click();
   await expect(page).toHaveURL(/catalogue\/sources\/eurostat/);
   expect(api.unexpected.filter((u: string) => !u.includes('eurostat'))).toEqual([]);
+});
+
+test('the dashboards are cards, each with a picture of itself that nobody can click into', async ({ page }) => {
+  const table = board(answers(ANALYST));
+  const spec = {
+    about_en: 'Which rivers are high now.', draft: true, filters: { period: '7d' },
+    layout: [{ id: 'a', x: 0, y: 0, w: 12, h: 4 }, { id: 'b', x: 0, y: 30, w: 12, h: 4 }],
+    widgets: { a: { type: 'text', md_en: 'In the picture', md_sl: '' }, b: { type: 'text', md_en: 'Far below', md_sl: '' } },
+  };
+  const rivers = { slug: 'rivers', title: 'Rivers', title_en: 'Rivers', title_sl: 'Reke', access_class: 'internal', version: 1, updated_at: new Date().toISOString(), may_edit: false };
+  table['GET /api/v1/dashboards'] = { body: { items: [rivers], may_create: false } };
+  table['GET /api/v1/dashboards/rivers'] = { body: { ...rivers, spec } };
+  await serveApi(page, table);
+  await page.goto('/dashboards');
+  const card = page.getByRole('main').getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Rivers', exact: true }) });
+  await expect(card.getByText('Which rivers are high now.')).toBeVisible();
+  await expect(card.getByText('draft, not validated')).toBeVisible();
+  await expect(card.getByText('In the picture')).toBeVisible();
+  await expect(page.getByText('Far below')).toHaveCount(0); // what the picture has no room for is not asked for
+  await expect(page.getByRole('main').getByRole('link')).toHaveCount(3); // the board, the situation, Rivers: none from the pictures
+  await card.locator('[inert]').click({ force: true });
+  await expect(page).toHaveURL(/\/dashboards\/rivers$/);
+  await expect(page.getByText('In the picture')).toBeVisible();
+  await expect(page.getByText('Far below')).toHaveCount(0); // not yet in view
+  await page.locator('section').last().scrollIntoViewIfNeeded();
+  await expect(page.getByText('Far below')).toBeVisible();
 });
 
 test('forecasts: from the overview to the curve of one place', async ({ page }) => {

@@ -1,0 +1,20 @@
+/* The dashboards as cards, each with a picture of itself. */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 24px; margin: 20px 0 0; padding: 0; list-style: none; }
+.card {
+  position: relative; display: flex; flex-direction: column; overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.card:hover, .card:focus-within { border-color: var(--accent); box-shadow: 0 6px 20px rgb(14 34 48 / 0.12); }
+.picture { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--bg); border-bottom: 1px solid var(--line); }
+.screen { position: absolute; top: 0; left: 0; overflow: hidden; transform-origin: 0 0; pointer-events: none; }
+.page { padding: 24px; }
+.text { display: grid; gap: 6px; padding: 16px 18px 18px; }
+.text h2 { margin: 0; font-size: 17px; font-weight: 650; }
+.text h2 a { color: inherit; text-decoration: none; }
+/* the whole card leads there */
+.text h2 a::after { content: ''; position: absolute; inset: 0; }
+.text h2 a:focus-visible { outline: none; }
+.card:has(a:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.text p { margin: 0; font-size: 14px; color: var(--muted); }
+.draft { display: inline-block; margin-left: 8px; padding: 1px 8px; font-size: 11.5px; font-weight: 600; vertical-align: 2px; color: var(--muted); background: var(--chip); border-radius: 999px; }
+@media (prefers-reduced-motion: reduce) { .card { transition: none; } }

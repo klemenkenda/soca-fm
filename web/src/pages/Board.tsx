@@ -27,10 +27,15 @@ import { useWatch } from '../shell/Wall';
 
 const units = (n: number) => `calc(var(--u) * ${n})`;
 
+/** The board on a screen: it watches the connection and the version. */
 export function Board() {
+  return <BoardPicture problem={useWatch()} />;
+}
+
+/** What the board shows; also the picture on its card among the dashboards. */
+export function BoardPicture({ problem = null }: { problem?: string | null }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const problem = useWatch();
   const me = useMe();
   const roads = useMapRoads();
   const { base, alerts, expected, official, events: told, risks, centres, municipalityAt, failed } = useLive(lang);

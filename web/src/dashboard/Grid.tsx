@@ -3,8 +3,9 @@
 import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { DashboardSpec } from '../api/queries';
+import type { DashboardSpec, DashboardWidget } from '../api/queries';
 import css from './dashboard.module.css';
+import { useSeen } from './inView';
 import { COLUMNS, moveTo, resizeTo, type Place } from './layout';
 import type { Filters } from './spec';
 import { Widget } from './widgets';
@@ -38,7 +39,19 @@ function past(layout: Place[], p: Place, down: boolean): number {
   return above.length ? Math.max(...above) : 0;
 }
 
-export function Grid({ spec, filters, editing }: { spec: DashboardSpec; filters: Filters; editing?: Editing }) {
+/** The widget from the moment it comes into view. */
+function InTime({ widget, filters }: { widget: DashboardWidget; filters: Filters }) {
+  const { ref, seen } = useSeen<HTMLDivElement>();
+  return seen ? <Widget widget={widget} filters={filters} /> : <div ref={ref} className={css.unseen} />;
+}
+
+export function Grid({ spec, filters, editing, picture }: {
+  spec: DashboardSpec;
+  filters: Filters;
+  editing?: Editing;
+  /** A picture of it: drawn whole at once, and as wide on a telephone as on a desk. */
+  picture?: boolean;
+}) {
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: string; way: Way; x: number; y: number; from: Place[] } | null>(null);
@@ -75,7 +88,7 @@ export function Grid({ spec, filters, editing }: { spec: DashboardSpec; filters:
   const dragging = { onPointerMove: go, onPointerUp: end, onPointerCancel: end };
 
   return (
-    <div ref={box} className={css.grid} data-editing={editing ? true : undefined}>
+    <div ref={box} className={css.grid} data-editing={editing ? true : undefined} data-picture={picture || undefined}>
       {spec.layout.map((p) => {
         const w = spec.widgets[p.id];
         if (!w) return null;
@@ -105,7 +118,7 @@ export function Grid({ spec, filters, editing }: { spec: DashboardSpec; filters:
             )}
             {/* while it is edited a click chooses the widget, it does not follow its links */}
             <div className={css.inside} inert={editing ? true : undefined}>
-              <Widget widget={w} filters={filters} />
+              {picture ? <Widget widget={w} filters={filters} /> : <InTime widget={w} filters={filters} />}
             </div>
             {editing && (
               <button

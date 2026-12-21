@@ -1,0 +1,117 @@
+{
+  "title_en": "Weather",
+  "title_sl": "Vreme",
+  "access_class": "internal",
+  "spec": {
+    "about_en": "What the stations measure now: temperature, snow and precipitation, and the year in Ljubljana.",
+    "about_sl": "Kaj postaje merijo zdaj: temperatura, sneg in padavine ter leto v Ljubljani.",
+    "draft": true,
+    "layout": [
+      {
+        "id": "map",
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      {
+        "id": "ljubljana",
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 2
+      },
+      {
+        "id": "maribor",
+        "x": 6,
+        "y": 2,
+        "w": 6,
+        "h": 2
+      },
+      {
+        "id": "koper",
+        "x": 6,
+        "y": 4,
+        "w": 6,
+        "h": 2
+      },
+      {
+        "id": "snow",
+        "x": 0,
+        "y": 6,
+        "w": 6,
+        "h": 6
+      },
+      {
+        "id": "rain",
+        "x": 6,
+        "y": 6,
+        "w": 6,
+        "h": 6
+      },
+      {
+        "id": "curve",
+        "x": 0,
+        "y": 12,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "wind",
+        "x": 6,
+        "y": 12,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "year",
+        "x": 0,
+        "y": 17,
+        "w": 12,
+        "h": 4
+      }
+    ],
+    "filters": {
+      "period": "7d",
+      "quantity": "air_temperature"
+    },
+    "widgets": {
+      "map": {
+        "type": "map",
+        "quantity": "$quantity"
+      },
+      "ljubljana": {
+        "type": "stat",
+        "series_key": "arso:obs:LJUBL-ANA_BEZIGRAD:t"
+      },
+      "maribor": {
+        "type": "stat",
+        "series_key": "arso:obs:MARIBOR_VRBAN-PLA:t"
+      },
+      "koper": {
+        "type": "stat",
+        "series_key": "arso:obs:KOPER_LUKA:t"
+      },
+      "snow": {
+        "type": "map",
+        "quantity": "snow_depth"
+      },
+      "rain": {
+        "type": "map",
+        "quantity": "precipitation"
+      },
+      "curve": {
+        "type": "timeseries",
+        "series_key": "arso:obs:LJUBL-ANA_BEZIGRAD:t"
+      },
+      "wind": {
+        "type": "timeseries",
+        "series_key": "arso:obs:KOPER_LUKA:ffavg_val"
+      },
+      "year": {
+        "type": "heat_calendar",
+        "series_key": "arso:meteo:daily:1895:t2m_klima"
+      }
+    }
+  }
+}
