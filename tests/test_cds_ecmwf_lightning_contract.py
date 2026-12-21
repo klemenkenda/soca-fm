@@ -86,7 +86,15 @@ def test_ecmwf_plan_and_arguments():
     opts.today = TODAY
     assert products == ["runs"] and opts.keep_grib and opts.workers == 2
     ch = E.plan("runs", opts)
-    assert [c.name for c in ch] == ["run_2026121800", "run_2026121900"] and not any(c.open for c in ch)
+    # to today: the run of this morning is asked as soon as it may be there
+    assert [c.name for c in ch] == ["run_2026121800", "run_2026121900", "run_2026122000"]
+    assert not any(c.open for c in ch)
+    # the 12 UTC run only for today and the two days before: no archive of it is built
+    _, opts = cli.parse_command(E, ["--hours", "0", "--recent-hours", "12", "--start", "2026-12-10"])
+    opts.today = dt.date(2026, 12, 14)
+    assert [c.name[4:] for c in E.plan("runs", opts)] == [
+        "2026121000", "2026121100", "2026121200", "2026121212", "2026121300", "2026121312", "2026121400", "2026121412"]
+    assert "--recent-hours 12" in E.SPEC.products[0].args and E.SPEC.products[0].every == dt.timedelta(minutes=30)
 
 
 def test_ecmwf_run_not_in_the_bucket_is_not_marked_empty(raw, monkeypatch):
