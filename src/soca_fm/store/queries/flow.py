@@ -52,6 +52,21 @@ def sources(conn: Conn, access: Access) -> list[Row]:
         return cur.execute(query).fetchall()
 
 
+def file_rows(conn: Conn, access: Access) -> list[Row]:
+    """Per source and first word of a file's name (``halfhourly``, ``archive_surface``): how many loaded
+    files and how many rows they held. What a part of a download weighs, for the guess of what waits."""
+    query = f"""
+        SELECT so.name AS source, regexp_replace(substring(f.path from '[^/]+$'), '[_.]?[0-9].*$', '') AS word,
+               count(*)::bigint AS files, coalesce(sum(f.rows_read), 0)::bigint AS rows
+        FROM ingest_file f JOIN source so ON so.source_id = f.source_id
+        WHERE f.status = 'loaded' AND f.path NOT LIKE '%%/\\_polls/%%'
+          AND {access.clause("so.access_class", "so.source_id")}
+        GROUP BY 1, 2
+    """
+    with conn.cursor(row_factory=dict_row) as cur:
+        return cur.execute(query).fetchall()
+
+
 def aggregates(conn: Conn) -> dict[str, int]:
     """{view: rows, estimated} of the continuous aggregates (``obs_1h``, ``obs_1d``): counting them would
     read hundreds of millions of rows."""
@@ -65,4 +80,4 @@ def aggregates(conn: Conn) -> dict[str, int]:
         return {r["name"]: int(r["rows"] or 0) for r in cur.execute(query).fetchall()}
 
 
-__all__ = ["aggregates", "event_records", "series_records", "sources"]
+__all__ = ["aggregates", "event_records", "file_rows", "series_records", "sources"]

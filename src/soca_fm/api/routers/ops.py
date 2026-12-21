@@ -90,7 +90,8 @@ def ingest(
 def data_flow(db: Database, access: Operator) -> Response:
     """The data flow counted in records (a value of a series, or an event): by the field of the source,
     collected or still to download, kept in the database, the lake or the table of events, what kind of
-    record it is, and who may see it. `waiting` is an estimate from the parts the downloads still plan.
+    record it is, and who may see it. `step:waiting` is a guess of the records the downloads still plan:
+    their parts, weighed by the rows of the files of the same product that are here.
     Sources the caller has no grant on are left out."""
     return _private(
         flow.build(
@@ -99,6 +100,7 @@ def data_flow(db: Database, access: Operator) -> Response:
             flow_queries.sources(db.conn, access),
             (report.snapshot() or {}).get("downloads"),
             flow_queries.aggregates(db.conn),
+            flow_queries.file_rows(db.conn, access),
         )
     )
 

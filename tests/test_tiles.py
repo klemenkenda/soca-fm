@@ -83,6 +83,17 @@ def test_entities_only_as_the_caller_may_see_them(map_data):
     assert b"LEKARNA CENTER" in only and b"MOST NA SAVI" not in only
 
 
+def test_types_asked_for_by_name_are_there_from_afar_and_areas_too(map_data):
+    map_data.execute(
+        "INSERT INTO entity (type, name, geom) VALUES ('municipality', 'OBČINA', ST_Multi(ST_MakeEnvelope(14.4, 46.0, 14.6, 46.1, 4326)))"
+    )
+    asked = {"types": ["pharmacy", "municipality", "hospital"]}
+    z7 = tiles.tile(map_data, Access.anonymous(), "entities", *Z7, **asked)
+    assert b"LEKARNA CENTER" in z7 and "OBČINA".encode() in z7
+    assert b"UKC LJUBLJANA" not in z7  # asking by name shows nothing the caller may not see
+    assert "OBČINA".encode() not in tiles.tile(map_data, Access.anonymous(), "entities", *Z12)
+
+
 def test_floods_from_zoom_ten_and_empty_tiles(map_data):
     assert tiles.tile(map_data, Access.anonymous(), "floods", *Z7) == b""
     assert b"IKPN_Q100_7" in tiles.tile(map_data, Access.anonymous(), "floods", *Z12)

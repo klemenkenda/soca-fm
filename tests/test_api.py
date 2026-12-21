@@ -484,6 +484,17 @@ def test_entities_by_type_place_name_and_what_they_measure(client):
     assert client.get(f"{V1}/entities", params={"limit": 2000}).status_code == 422
 
 
+def test_the_types_of_entities_are_counted_as_the_caller_sees_them(client, insider):
+    def counted(who):
+        body = ok(who.get(f"{V1}/entities/types"), models.EntityTypeList)
+        return {t["code"]: (t["n"], t["n_placed"]) for t in body["items"]}, body
+
+    (anon, body), (inside, _), (again, _) = counted(client), counted(insider), counted(client)
+    assert anon["station"] == (6, 6) and anon["municipality"] == (1, 1)
+    assert anon["meter"] == (0, 0) and inside["meter"] == (2, 2) and again == anon
+    assert [n["layer"] for n in body["networks"]] == ["roads", "rivers", "floods"]
+
+
 def test_entities_as_geojson(client):
     r = client.get(f"{V1}/entities", params={"format": "geojson", "type": "municipality", "limit": 5000})
     body = ok(r, models.FeatureCollection)
@@ -869,8 +880,10 @@ def test_the_data_flow_counts_what_the_operator_may_see(operator, twin):
     names = [s["source"] for s in body["sources"]]
     assert "arso_live" in names and "sunseed" not in names  # this operator has no grant on the meters
     assert facts["collected"] == facts["db"] + facts["lake"] + facts["events"] > 0
-    for column in range(5):  # every record is in each column once
-        assert sum(n["records"] for n in body["nodes"] if n["column"] == column) == facts["collected"], column
+    assert facts["waiting"] >= 0 and {x["domain"] for x in body["links"]} <= {"meteo", "aq", "hydro", "energy", "other"}
+    for column in range(5):  # every record is in each column once; the first two hold what waits too
+        expected = facts["collected"] + (facts["waiting"] if column < 2 else 0)
+        assert sum(n["records"] for n in body["nodes"] if n["column"] == column) == expected, column
     assert "access:internal" not in node and node["store:db"] == facts["db"]
 
 

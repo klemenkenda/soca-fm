@@ -2,6 +2,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { useOpsFlow } from '../../api/queries';
+import { colourOf, FAMILIES, familyOf, type Family } from '../../components/catalogue/fields';
 import { OpsTabs } from '../../components/ops/parts';
 import ops from '../../components/ops/ops.module.css';
 import { Sankey } from '../../components/ops/Sankey';
@@ -32,6 +33,21 @@ export function OpsFlow() {
         <Answer query={flow}>
           {(data) => {
             const f = data.facts;
+            // a band is drawn per family of fields: weather and weather models are one colour
+            const carried = new Map<string, { source: string; target: string; group: Family; records: number }>();
+            for (const l of data.links) {
+              const group = familyOf(l.domain);
+              const key = `${l.source}>${l.target}>${group}`;
+              const band = carried.get(key) ?? { source: l.source, target: l.target, group, records: 0 };
+              band.records += l.records;
+              carried.set(key, band);
+            }
+            const bands = [...carried.values()];
+            const legend = FAMILIES.filter((family) => bands.some((b) => b.group === family)).map((family) => ({
+              key: family,
+              name: t(`field.${family}`),
+              colour: colourOf(family),
+            }));
             return (
               <>
                 <div className={css.card}>
@@ -48,6 +64,13 @@ export function OpsFlow() {
                       <dd title={full(f.collected)}>
                         {formatCompact(f.collected, lang)}
                         <small>{t('ops.flow.fact.inSeries', { series: full(f.series) })}</small>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>{t('ops.flow.fact.waiting')}</dt>
+                      <dd title={full(f.waiting)}>
+                        {`≈ ${formatCompact(f.waiting, lang)}`}
+                        <small>{t('ops.flow.fact.guess')}</small>
                       </dd>
                     </div>
                     <div>
@@ -69,13 +92,18 @@ export function OpsFlow() {
                   </dl>
                   <Sankey
                     nodes={data.nodes}
-                    links={data.links}
+                    links={bands}
                     heads={heads}
+                    legend={legend}
+                    guessed="step:waiting"
                     nameOf={nameOf}
                     say={(n) => formatCompact(n, lang)}
                     label={t('ops.flow.title')}
                   />
                   <p className={css.hint}>{t('ops.flow.note')}</p>
+                  {f.waiting_unknown.length > 0 && (
+                    <p className={css.hint}>{t('ops.flow.noGuess', { list: f.waiting_unknown.join('; ') })}</p>
+                  )}
                 </div>
 
                 <div className={css.group}>
@@ -97,7 +125,9 @@ export function OpsFlow() {
                             <td>{nameOf(n.id)}</td>
                             <td className={css.num}>{full(n.records)}</td>
                             <td className={css.num}>
-                              {f.collected > 0 ? `${formatNumber((100 * n.records) / f.collected, lang, 1)} %` : '–'}
+                              {n.column < 2 || f.collected <= 0
+                                ? `${formatNumber((100 * n.records) / Math.max(1, f.collected + f.waiting), lang, 1)} %`
+                                : `${formatNumber((100 * n.records) / f.collected, lang, 1)} %`}
                             </td>
                           </tr>
                         ))}
@@ -115,6 +145,7 @@ export function OpsFlow() {
                           <th>{t('series.source')}</th>
                           <th>{t('ops.flow.column.1')}</th>
                           <th className={css.num}>{t('ops.flow.parts')}</th>
+                          <th className={css.num}>{t('ops.flow.step.waiting')}</th>
                           <th className={css.num}>{t('ops.flow.store.db')}</th>
                           <th className={css.num}>{t('ops.flow.store.lake')}</th>
                           <th className={css.num}>{t('ops.flow.store.event')}</th>
@@ -132,6 +163,7 @@ export function OpsFlow() {
                             <td className={css.num}>
                               {s.parts_planned ? `${full(s.parts_done)} / ${full(s.parts_planned)}` : ''}
                             </td>
+                            <td className={css.num}>{s.waiting > 0 ? `≈ ${full(s.waiting)}` : ''}</td>
                             <td className={css.num}>{full(s.db)}</td>
                             <td className={css.num}>{full(s.lake)}</td>
                             <td className={css.num}>{full(s.events)}</td>

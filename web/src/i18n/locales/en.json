@@ -5,6 +5,7 @@
   },
   "nav": {
     "label": "Main menu",
+    "entityMap": "Map of objects",
     "toggle": "Menu",
     "situation": "Slovenia now",
     "catalogue": "Catalogue",
@@ -283,6 +284,101 @@
     "chart": "Chart",
     "nearby": "Latest events nearby"
   },
+  "entityMap": {
+    "title": "Map of objects",
+    "about": "What the twin knows and where it is, without measurements.",
+    "search": "Find an object by name",
+    "found": "Objects found",
+    "notFound": "No object has this name.",
+    "first": "Main places",
+    "shown_one": "{{n}} object on the map",
+    "shown_other": "{{n}} objects on the map",
+    "group": {
+      "rescue": "Rescue and safety",
+      "health": "Health and care",
+      "energy": "Energy",
+      "water": "Water",
+      "transport": "Transport",
+      "public": "Public services",
+      "areas": "Areas and borders",
+      "measuring": "Measuring places (positions only)"
+    },
+    "unplaced": "without a position: {{n}}",
+    "allUnplaced": "known, but without a position",
+    "networks": "Networks and flood zones",
+    "network": {
+      "roads": "Roads",
+      "rivers": "Rivers and streams"
+    },
+    "floods": "Flood zones",
+    "flood": {
+      "none": "Not shown",
+      "Q10": "Often (once in 10 years)",
+      "Q100": "Rare (once in 100 years)",
+      "Q500": "Very rare (once in 500 years)",
+      "valid": "Where the maps are valid"
+    },
+    "zoomIn": "Zoom in to see the flood zones.",
+    "missing": "Nothing to show yet",
+    "missingHint": "Kinds that have no objects in the data, or that you may see only after logging in.",
+    "object": "The chosen object",
+    "open": "Open its page",
+    "noPlace": "Its position is not known.",
+    "noTies": "There are no ties to other objects to show.",
+    "more": "and {{n}} more",
+    "fact": {
+      "kind": "Kind",
+      "address": "Address",
+      "operator": "Operator",
+      "voltage": "Voltage",
+      "length": "Length",
+      "area": "Area",
+      "section": "Road section",
+      "position": "Position"
+    },
+    "kind": {
+      "volunteer": "volunteer",
+      "professional": "professional",
+      "industrial": "industrial",
+      "unknown": "not known",
+      "station": "station",
+      "office": "office",
+      "administration": "administration",
+      "special": "special unit",
+      "hydro": "hydro",
+      "overhead": "overhead",
+      "transmission": "transmission",
+      "municipal": "municipal",
+      "border": "at the border",
+      "metering-regulation": "metering and regulation"
+    }
+  },
+  "relation": {
+    "depends_on": {
+      "out": "depends on",
+      "in": "needed by"
+    },
+    "supplies": {
+      "out": "supplies",
+      "in": "supplied by"
+    },
+    "connects": {
+      "out": "connects",
+      "in": "connected by"
+    },
+    "upstream_of": {
+      "out": "flows into",
+      "in": "receives"
+    },
+    "measures": {
+      "out": "measures",
+      "in": "measured by"
+    },
+    "located_in": {
+      "out": "lies in",
+      "in": "contains"
+    }
+  },
   "entityType": {
     "monitoring_station": "monitoring station",
     "road_segment": "road segment",
@@ -533,8 +629,8 @@
     },
     "flow": {
       "title": "Data flow",
-      "lead": "Every record that is here, from its source to who may see it. A record is one value of a series or one event; the width of a band is the number of records it carries.",
-      "note": "Only records that are here are drawn. What the downloads still plan is counted in parts (a station and a year, a month of a grid), which differ too much in size to be turned into records. The hourly and daily averages are made from the database's values and are not drawn as records of their own.",
+      "lead": "Every record, from its source to who may see it. A record is one value of a series or one event; the width of a band is the number of records it carries, its colour the field of the source.",
+      "note": "The hatched band is a guess of what the downloads still plan: their parts (a station and a year, a month of a grid) weighed by the rows of the files of the same product that are here. It can be far off. The shares of the first two columns are of all records, here and waiting; the others of the records that are here. The hourly and daily averages are made from the database's values and are not drawn as records of their own.",
       "column": {
         "0": "Field of the source",
         "1": "Download of the source",
@@ -564,7 +660,8 @@
       "step": {
         "complete": "Source fully downloaded",
         "downloading": "Source still downloading",
-        "live": "Collected live only"
+        "live": "Collected live only",
+        "waiting": "Still to download (a guess)"
       },
       "store": {
         "db": "Database",
@@ -595,7 +692,9 @@
         "parts": "Downloads done",
         "ofParts": "{{done}} of {{planned}} parts",
         "hourly": "Hourly averages",
-        "daily": "and {{rows}} daily"
+        "daily": "and {{rows}} daily",
+        "waiting": "Still to download",
+        "guess": "a guess from the parts planned"
       },
       "stages": "The stages in numbers",
       "stage": "Stage",
@@ -604,7 +703,8 @@
       "share": "Share",
       "bySource": "By source",
       "parts": "Parts here / planned",
-      "series": "Series"
+      "series": "Series",
+      "noGuess": "No guess could be made for: {{list}}."
     }
   },
   "field": {

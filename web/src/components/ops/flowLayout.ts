@@ -1,6 +1,7 @@
 // The geometry of a flow diagram: nodes in columns, a band between two nodes as wide as what flows.
 export type FlowNode = { id: string; column: number; records: number };
-export type FlowLink = { source: string; target: string; records: number };
+/** `group`: what a band is coloured by; bands of one group between two nodes are one band. */
+export type FlowLink = { source: string; target: string; records: number; group?: string };
 
 export type Box = FlowNode & { x: number; y: number; h: number };
 export type Band = FlowLink & { path: string; key: string };
@@ -39,21 +40,27 @@ export function layout(nodes: FlowNode[], links: FlowLink[], width: number, heig
   const out = new Map<string, number>();
   const into = new Map<string, number>();
   const start = new Map<string, number>();
+  const keyOf = (l: FlowLink) => `${l.source}>${l.target}${l.group ? `>${l.group}` : ''}`;
+  const group = (a: FlowLink, b: FlowLink) => (a.group ?? '').localeCompare(b.group ?? '');
   const sorted = [...links].filter((l) => boxes.has(l.source) && boxes.has(l.target));
-  sorted.sort((a, b) => boxes.get(a.source)!.y - boxes.get(b.source)!.y || boxes.get(a.target)!.y - boxes.get(b.target)!.y);
+  sorted.sort(
+    (a, b) =>
+      boxes.get(a.source)!.y - boxes.get(b.source)!.y || boxes.get(a.target)!.y - boxes.get(b.target)!.y || group(a, b),
+  );
   for (const l of sorted) {
-    start.set(`${l.source}>${l.target}`, out.get(l.source) ?? 0);
+    start.set(keyOf(l), out.get(l.source) ?? 0);
     out.set(l.source, (out.get(l.source) ?? 0) + l.records * k);
   }
   const arriving = [...sorted].sort(
-    (a, b) => boxes.get(a.target)!.y - boxes.get(b.target)!.y || boxes.get(a.source)!.y - boxes.get(b.source)!.y,
+    (a, b) =>
+      boxes.get(a.target)!.y - boxes.get(b.target)!.y || boxes.get(a.source)!.y - boxes.get(b.source)!.y || group(a, b),
   );
   const bands: Band[] = [];
   for (const l of arriving) {
     const a = boxes.get(l.source)!;
     const b = boxes.get(l.target)!;
     const w = Math.max(1, l.records * k);
-    const y0 = a.y + (start.get(`${l.source}>${l.target}`) ?? 0);
+    const y0 = a.y + (start.get(keyOf(l)) ?? 0);
     const y1 = b.y + (into.get(l.target) ?? 0);
     into.set(l.target, (into.get(l.target) ?? 0) + l.records * k);
     const x0 = a.x + NODE_W;
@@ -62,7 +69,7 @@ export function layout(nodes: FlowNode[], links: FlowLink[], width: number, heig
     const r = (v: number) => Math.round(v * 10) / 10;
     bands.push({
       ...l,
-      key: `${l.source}>${l.target}`,
+      key: keyOf(l),
       path:
         `M${r(x0)},${r(y0)} C${r(mid)},${r(y0)} ${r(mid)},${r(y1)} ${r(x1)},${r(y1)} ` +
         `L${r(x1)},${r(y1 + w)} C${r(mid)},${r(y1 + w)} ${r(mid)},${r(y0 + w)} ${r(x0)},${r(y0 + w)} Z`,

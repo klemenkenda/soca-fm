@@ -12,14 +12,18 @@ The columns of the diagram, left to right:
 3. ``kind:*``     what it is: a measurement, a model's value, a statistic, an event, ...
 4. ``access:*``   who may see it in the pages and dashboards
 
-The diagram counts only records that are here. What is still to download is given in parts (a
-station and a year, a month of a grid), per source, and not in records: parts differ in size by orders
-of magnitude (a year of half-hourly values, a block of monthly ones), so scaling the records by the
-parts gave 8 billion for one source and a diagram of little else.
+What is still to download is a guess, drawn as one (``step:waiting``). The downloads count parts (a
+station and a year, a month of a grid), not records, and parts differ in size by orders of magnitude:
+scaling a source's records by its parts gave 8 billion for one source. So a download is weighed by
+the files of its own product where the loader's ledger knows them (rows per loaded file whose name
+begins with a word of the download's command: ``halfhourly``, ``daily``, ``recent``); else by the
+smallest such figure of the source; else, for a source of the lake, by the source's records per part
+that is here. A download with none of these has no guess and is named in ``waiting_unknown``.
 """
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from typing import Any
@@ -47,6 +51,49 @@ def plans(downloads: Mapping[str, Any] | None, sources: Iterable[str]) -> dict[s
     return {k: (v[0], v[1]) for k, v in out.items()}
 
 
+def _source_of(job: str, names: list[str]) -> str | None:
+    rest = job[3:] if job.startswith("dl_") else ""
+    return next((n for n in names if rest == n or rest.startswith(n + "_")), None)
+
+
+def waiting(
+    downloads: Mapping[str, Any] | None,
+    records: Mapping[str, int],
+    words: Mapping[str, list[tuple[str, int, int]]],
+) -> tuple[dict[str, int], list[str]]:
+    """({source: records still to download, a guess}, [downloads without a guess]). ``records``: what
+    each source has here; ``words``: per source (first word of a file name, files, rows) of its loaded
+    files. See the head of this module for how a download is weighed."""
+    names = sorted(records, key=len, reverse=True)
+    done_of: dict[str, int] = defaultdict(int)
+    todo = []
+    for command, d in (downloads or {}).items():
+        plan = d.get("plan") or {}
+        source = _source_of(str(d.get("job") or ""), names)
+        if not source or not plan.get("total"):
+            continue
+        done_of[source] += int(plan.get("done") or 0)
+        if int(plan["total"]) > int(plan.get("done") or 0):
+            todo.append((source, str(command), int(plan["total"]) - int(plan.get("done") or 0)))
+    out: dict[str, int] = defaultdict(int)
+    unknown = []
+    for source, command, left in todo:
+        tokens = set(re.split(r"[^a-z0-9]+", command.lower()))
+        known = [(w, f, r) for w, f, r in words.get(source, []) if f > 0 and r > 0]
+        own = [(f, r) for w, f, r in known if w.split("_")[0] in tokens]
+        if own:
+            density = sum(r for _, r in own) / sum(f for f, _ in own)
+        elif known:
+            density = min(r / f for _, f, r in known)
+        elif done_of[source] > 0 and records.get(source, 0) > 0:
+            density = records[source] / done_of[source]
+        else:
+            unknown.append(command)
+            continue
+        out[source] += round(left * density)
+    return dict(out), sorted(unknown)
+
+
 def step(plan: tuple[int, int] | None) -> str:
     """How far the download of a source is: ``live`` (it has none), ``complete`` or ``downloading``."""
     if not plan or plan[1] <= 0:
@@ -60,12 +107,13 @@ def build(
     source_rows: Iterable[Row],
     downloads: Mapping[str, Any] | None,
     aggregates: Mapping[str, int] | None = None,
+    file_rows: Iterable[Row] = (),
 ) -> dict[str, Any]:
     per: dict[str, dict[str, Any]] = {}
     for r in source_rows:
         per[r["source"]] = {
             "source": r["source"], "domain": r["domain"], "series": 0, "db": 0, "lake": 0, "events": 0,
-            "parts_done": None, "parts_planned": None, "step": "live",
+            "parts_done": None, "parts_planned": None, "step": "live", "waiting": 0,
         }  # fmt: skip
     for name, plan in plans(downloads, per).items():
         per[name]["parts_done"], per[name]["parts_planned"] = plan
@@ -87,45 +135,69 @@ def build(
         s["events"] += int(r["records"])
         cells[(s["domain"], s["step"], "event", "event", r["access_class"])] += int(r["records"])
     total = sum(cells.values())
+    words: dict[str, list[tuple[str, int, int]]] = defaultdict(list)
+    for r in file_rows:
+        words[r["source"]].append((str(r["word"]), int(r["files"]), int(r["rows"] or 0)))
+    guess, unknown = waiting(downloads, {n: s["db"] + s["lake"] + s["events"] for n, s in per.items()}, words)
+    for name, n in guess.items():
+        per[name]["waiting"] = n
     by_domain: dict[str, int] = defaultdict(int)
     for (domain, *_), n in cells.items():
         by_domain[domain] += n
+    for s in per.values():
+        by_domain[s["domain"]] += s["waiting"]
     shown = {d for d, _ in sorted(by_domain.items(), key=lambda x: -x[1])[:DOMAINS_SHOWN] if d != "other"}
     by_kind: dict[str, int] = defaultdict(int)
     for (_, _, _, kind, _), n in cells.items():
         by_kind[kind] += n
     small = {k for k, n in by_kind.items() if total and n < SMALL_KIND * total and k != "event"}
 
-    links: dict[tuple[str, str], int] = defaultdict(int)
+    # a band keeps the field of its source all the way, so the page can colour it
+    links: dict[tuple[str, str, str], int] = defaultdict(int)
     for (domain, state, store, kind, access), n in cells.items():
         d = f"domain:{domain if domain in shown else 'other'}"
         k = f"kind:{'other' if kind in small else kind}"
-        links[(d, f"step:{state}")] += n
-        links[(f"step:{state}", f"store:{store}")] += n
-        links[(f"store:{store}", k)] += n
-        links[(k, f"access:{access}")] += n
+        links[(d, f"step:{state}", domain)] += n
+        links[(f"step:{state}", f"store:{store}", domain)] += n
+        links[(f"store:{store}", k, domain)] += n
+        links[(k, f"access:{access}", domain)] += n
+    for s in per.values():
+        if s["waiting"]:
+            links[(f"domain:{s['domain'] if s['domain'] in shown else 'other'}", "step:waiting", s["domain"])] += s[
+                "waiting"
+            ]
     links = {k: v for k, v in links.items() if v > 0}
 
     order = ["domain", "step", "store", "kind", "access"]
     value: dict[str, int] = defaultdict(int)
-    for (a, b), n in links.items():
+    for (a, b, _), n in links.items():
         value[b] += n
         if a.startswith("domain:"):
             value[a] += n
     nodes = [
         {"id": i, "column": order.index(i.split(":")[0]), "records": n}
-        for i, n in sorted(value.items(), key=lambda x: (order.index(x[0].split(":")[0]), -x[1]))
+        # the largest first; what only waits stands below what is here
+        for i, n in sorted(
+            value.items(), key=lambda x: (order.index(x[0].split(":")[0]), x[0] == "step:waiting", -x[1])
+        )
     ]
     agg = dict(aggregates or {})
     return {
         "nodes": nodes,
-        "links": [{"source": a, "target": b, "records": n} for (a, b), n in sorted(links.items(), key=lambda x: -x[1])],
-        "sources": sorted(per.values(), key=lambda s: (-(s["db"] + s["lake"] + s["events"]), s["source"])),
+        "links": [
+            {"source": a, "target": b, "domain": d, "records": n}
+            for (a, b, d), n in sorted(links.items(), key=lambda x: (-x[1], x[0]))
+        ],
+        "sources": sorted(
+            per.values(), key=lambda s: (-(s["db"] + s["lake"] + s["events"] + s["waiting"]), s["source"])
+        ),
         "facts": {
             "sources": len(per),
             "sources_with_records": sum(1 for s in per.values() if s["db"] + s["lake"] + s["events"] > 0),
             "series": sum(s["series"] for s in per.values()),
             "collected": total,
+            "waiting": sum(s["waiting"] for s in per.values()),
+            "waiting_unknown": unknown,
             "parts_done": sum(s["parts_done"] or 0 for s in per.values()),
             "parts_planned": sum(s["parts_planned"] or 0 for s in per.values()),
             "downloading": sorted(n for n, s in per.items() if s["step"] == "downloading"),
@@ -138,4 +210,4 @@ def build(
     }
 
 
-__all__ = ["build", "plans", "step"]
+__all__ = ["build", "plans", "step", "waiting"]

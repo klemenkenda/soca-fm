@@ -9,6 +9,24 @@ Times are local (CET) unless marked UTC.
 - The limit `L-OSM` was only in `docs/SCENARIOS.md`; results that count fire or police stations now carry it. To deploy: pull, `jobs restart scenarios`.
 - PR #128 (scenarios, type 1) was deployed at 17:50.
 
+## 2026-12-21 19:25: Plan 12 and 15, the map of the objects deployed on sentinel
+
+- Pulled f7152d9 (PR #168), `npm ci` and `npm run build` in `web/`, `jobs restart api`. 25,738 objects of 30 types with a place are on `/objects` for a visitor.
+- Before it, at 19:09: dc3c28d (PR #164) and `infra exposure`, now quick, with the fire and police stations counted.
+
+## 2026-12-21: Plan 12 and 15, a map of the objects (code)
+
+- New page `/objects` ("Zemljevid objektov"): every type of entity with its number, on the map from vector tiles, with roads, rivers and flood zones; search by name; the facts and ties of a chosen object; what has no position and what there is nothing of yet (D-103).
+- API: `GET /entities/types`; tiles of entities take areas and every zoom when types are named; tiles have an allowance of their own.
+- Web: two new packages, `@mapbox/vector-tile` and `pbf`. To deploy: pull, `jobs restart api`, in `web/` `npm ci` and `npm run build`.
+
+## 2026-12-21: Operations: the data flow in colour, with a guess of what still waits (code only; not deployed)
+
+- Asked by the owner after the first page: more colour, and the data still to be loaded, speculated.
+- A band has the colour of the field of its source (the catalogue's families, `--field-*`), all the way from the source to who may see it; a legend names the colours, and pointing at one lights its bands. `GET /api/v1/ops/flow` gives every link its `domain`.
+- `step:waiting`, drawn hatched and marked with ≈: a guess of the records the downloads still plan. A download's parts are weighed by the rows of the loaded files of its own product (the ledger's rows per file whose name begins with a word of the command: `halfhourly`, `daily`, `recent`); else by the smallest such figure of the source; else, for a source of the lake, by its records per part that is here. On sentinel: about 1.5 billion waiting beside 1.15 billion here, 1.2 billion of it `arso_meteo`. Scaling a whole source by its parts had given 8.5 billion. A download with nothing to go by is named under the diagram.
+- To deploy: pull, `jobs restart api`, build the web application.
+
 ## 2026-12-21 18:53: Plan 15 and 14, the pages of what-if scenarios deployed on sentinel
 
 - `/scenarios`: the list, a new one (flood zone, drawn area, surroundings of a place), the result with its limits, map and files, and two results side by side. For people who are logged in; saving and running needs the scope `write:scenarios`. With them all boxes of plan 15 are ticked. No scenario has been run there yet.

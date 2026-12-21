@@ -18,7 +18,7 @@ latter is committed as `docs/openapi.json`, so a change of the interface shows i
 | Errors | Problem JSON (RFC 9457): `{"type", "title", "status", "detail", "instance"}`, `Content-Type: application/problem+json`. |
 | Attribution | Answers carry `attribution`: the sources they were made from, with licence. Show it wherever the data is shown. |
 | Caching | Answers carry `ETag` and `Cache-Control`. Send `If-None-Match` to get `304` when nothing changed. |
-| Limits | 60 requests a minute without logging in, 600 with. Beyond that `429` with `Retry-After`. |
+| Limits | 60 requests a minute without logging in, 600 with; map tiles are counted apart, five times as many. Beyond that `429` with `Retry-After`. |
 
 ## Who may see what
 
@@ -69,6 +69,7 @@ People log in with GitHub, Google or a password, by invitation only; nobody regi
 | `GET /sources`, `GET /sources/{name}` | Where the data comes from: licence, attribution, number and time span of series. |
 | `GET /quantities` | What is measured: code, name, canonical unit, plausible range. |
 | `GET /entities` | Stations, rivers, municipalities, …: by `type`, `bbox`, `q` (name), `within` (an entity id), `has_quantity`. `format=geojson` for a FeatureCollection (up to 5000 features). |
+| `GET /entities/types` | Every type of entity, with how many the caller sees and how many have a place; the credits of their registers. |
 | `GET /entities/{id}` | One entity: geometry, providers' identifiers, relations, its series with their latest values. |
 | `GET /entities/{id}/related` | The entities reached along relations: `type`, `depth` (1 to 5), `direction`. |
 | `GET /series` | Series by `source`, `quantity`, `entity`, `kind`, `official`, `q` (key). |
@@ -77,7 +78,7 @@ People log in with GitHub, Google or a password, by invitation only; nobody regi
 | `POST /data/query` | The values of up to 50 series over one range. |
 | `GET /latest` | The newest value of a `quantity` at every entity, with `bbox` and `type`: what a map draws. |
 | `GET /ops/jobs`, `GET /ops/jobs/{name}/log`, `GET /ops/ingest` | For operators (scope `ops`): the scheduler's record, the end of a job's log, what the loader did lately. Never cached. |
-| `GET /ops/flow` | For operators (scope `ops`): the data flow in records (a value of a series, or an event) as the nodes and links of a diagram: field of the source, how far its download is, where the record is kept, what kind it is, who may see it; with a line per source and the size of the hourly and daily aggregates. |
+| `GET /ops/flow` | For operators (scope `ops`): the data flow in records (a value of a series, or an event) as the nodes and links of a diagram: field of the source, how far its download is, where the record is kept, what kind it is, who may see it; with a line per source and the size of the hourly and daily aggregates. Every link names the `domain` of its source; `step:waiting` is a guess of the records the downloads still plan. |
 
 | `GET /events` | What happened, newest first: by `type` (a type stands for the types below it), `start`, `end` (of the event's beginning), `bbox`, `source`, `entity`, `min_severity`, `open` (road events still listed). `format=geojson` for a FeatureCollection (up to 5000 features). |
 | `GET /events/{id}` | One event with its geometry. |

@@ -1,0 +1,106 @@
+// What is known of an object chosen on the map of objects: its register's facts and its ties to
+// other objects, each of which can be chosen in turn. Measurements are on the object's own page.
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+
+import type { Schemas } from '../../api/client';
+import { useEntity } from '../../api/queries';
+import { formatNumber, plainCode } from '../../format';
+import { Attribution } from '../Attribution';
+import { Answer } from '../states';
+import own from './entityMap.module.css';
+import css from './map.module.css';
+
+type Detail = Schemas['EntityDetail'];
+type Tie = Schemas['RelationTo'];
+const TIES_SHOWN = 12;
+
+function Facts({ data }: { data: Detail }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const attrs: Record<string, unknown> = data.attrs ?? {};
+  const register = (attrs.register ?? {}) as Record<string, unknown>;
+  const facts: [string, string][] = [];
+  const add = (key: string, value: unknown, unit = '', digits = 1) => {
+    if (typeof value === 'number' && value > 0) facts.push([key, `${formatNumber(value, lang, digits)}${unit}`]);
+    else if (typeof value === 'string' && value) facts.push([key, value]);
+    else if (Array.isArray(value) && value.length > 0) facts.push([key, value.join(', ')]);
+  };
+  if (typeof register.kind === 'string')
+    add('kind', t(`entityMap.kind.${register.kind}`, { defaultValue: plainCode(register.kind) }));
+  add('address', register.address);
+  add('operator', register.operators ?? attrs.operator ?? attrs.franchise);
+  add('voltage', register.voltage_kv, ' kV', 0);
+  add('length', register.length_km ?? attrs.length_km, ' km');
+  add('area', register.area_km2, ' km²');
+  add('area', register.area_m2, ' m²', 0);
+  add('section', register.section);
+  if (data.lat != null && data.geom_quality !== 'exact') add('position', t(`geomQuality.${data.geom_quality}`));
+  return (
+    <dl className={own.facts}>
+      {facts.map(([key, value]) => (
+        <div key={key}>
+          <dt>{t(`entityMap.fact.${key}`)}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+interface Choice {
+  nameOf: (type: string) => string;
+  onPick: (id: number) => void;
+}
+
+function Ties({ ties, nameOf, onPick }: Choice & { ties: Tie[] }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const by = new Map<string, Tie[]>();
+  for (const r of ties) by.set(`${r.type}.${r.direction}`, [...(by.get(`${r.type}.${r.direction}`) ?? []), r]);
+  if (by.size === 0) return <p className={css.hint}>{t('entityMap.noTies')}</p>;
+  return [...by].map(([key, list]) => (
+    <section key={key} className={own.ties}>
+      <h3>{t(`relation.${key}`, { defaultValue: plainCode(key.split('.')[0]!) })}</h3>
+      <ul className={css.unplaced}>
+        {list.slice(0, TIES_SHOWN).map((r) => (
+          <li key={r.entity_id}>
+            <button type="button" onClick={() => onPick(r.entity_id)}>
+              <span className={css.srcName}>{r.name}</span>
+              <span className={css.n}>{nameOf(r.entity_type)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {list.length > TIES_SHOWN && (
+        <p className={css.hint}>{t('entityMap.more', { n: formatNumber(list.length - TIES_SHOWN, lang) })}</p>
+      )}
+    </section>
+  ));
+}
+
+export function EntityDrawer({ id, onClose, nameOf, onPick }: Choice & { id: number; onClose: () => void }) {
+  const { t, i18n } = useTranslation();
+  const entity = useEntity(id, i18n.language);
+  return (
+    <aside className={css.drawer} aria-label={t('entityMap.object')}>
+      <button type="button" className={css.close} onClick={onClose} aria-label={t('map.close')}>
+        ×
+      </button>
+      <Answer query={entity}>
+        {(data) => (
+          <>
+            <h2 className={css.drawerTitle}>{data.name}</h2>
+            <p className={css.drawerSub}>
+              {nameOf(data.type)}. <Link to={`/entities/${data.entity_id}`}>{t('entityMap.open')}</Link>
+            </p>
+            {data.lat == null && <p className={css.hint}>{t('entityMap.noPlace')}</p>}
+            <Facts data={data} />
+            <Ties ties={data.relations ?? []} nameOf={nameOf} onPick={onPick} />
+            <Attribution credits={data.attribution} />
+          </>
+        )}
+      </Answer>
+    </aside>
+  );
+}

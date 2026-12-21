@@ -1637,3 +1637,15 @@ Hourly in the summer of 2020, with ERA5-Land in place of a forecast (so better w
 **Tried and not taken:** the simulated flow alone (better in wet years, worse than Chronos-2 from the second day in summer); the logarithm of the flow (runs away on small streams). The weights of the three were chosen on the same periods as shown; the wet years and the live scores to come are the fairer test.
 
 **Consequences.** A run of the group reads two years of ECMWF runs at each issue time. If they cannot be read, or ECMWF is silent for days, `chronos2_runoff` has no forecast for that issue time and the others are stored. The run keeps the snow of each catchment at the issue time (`inputs.groups.rivers.runoff.snow_mm`). 28 days of hourly context hold few floods to learn from; a longer one is to be tried as the hourly record grows.
+
+## D-103: A map of the objects themselves, drawn from our own vector tiles (2026-12-21)
+
+The owner asked for a page like the map, without sensor data, that shows every entity the twin can depict, "so that we are aware of all that is possible".
+
+- **`/objects`**, open to everybody, each caller seeing what their role allows. Every type of the vocabulary is listed: counted, with those that have no position, and at the end the types of which there is nothing (the two reasons, no data and no permission, are not told apart, so that nothing is given away).
+- **No measurement is on it.** Measuring places are there as places, folded and off at first; what is measured is on the object's own page.
+- **Vector tiles, on Leaflet.** The answers as GeoJSON hold at most 5,000 objects; bridges, settlements and pipelines are more or heavier. The tiles of plan 12 step 7 are decoded with `@mapbox/vector-tile` and `pbf` (BSD) and drawn on a canvas; the map library stays the one the portal has.
+- **Tiles of types asked for by name** hold areas too, and at every zoom; without names the old rule stays (critical types from afar, no areas). What is smaller than about three pixels is a point, or a bridge would vanish from afar.
+- **Tiles are counted apart** in the requests per minute, five times the allowance: a visitor without a login has 60 a minute, which one look around the map would use up.
+- **Colour is the group, shape is the type** (`web/src/components/map/entityKinds.ts`). A type added to the vocabulary shows in the last group until it is named there.
+

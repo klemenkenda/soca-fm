@@ -79,15 +79,20 @@
   .boardRow { grid-template-columns: 1fr; }
 }
 
-/* the flow diagram: one hue, names beside the nodes */
+/* the flow diagram: a band has the colour of its source's field (--field-*), named in the legend */
 .flow { margin: 0; }
 .flowScroll { overflow-x: auto; }
 .flowSvg { display: block; width: 100%; min-width: 760px; height: auto; }
 .flowHead { font-size: 11.5px; font-weight: 600; fill: var(--dim); text-transform: uppercase; letter-spacing: 0.04em; }
-.flowBand { fill: var(--accent); fill-opacity: 0.2; transition: fill-opacity 120ms; }
-.flowBand[data-lit] { fill-opacity: 0.5; }
-.flowBand[data-dim] { fill-opacity: 0.08; }
+.flowBand { fill: var(--field-other); fill-opacity: 0.55; stroke: var(--panel); stroke-width: 0.6; transition: fill-opacity 120ms; }
+.flowBand[data-lit] { fill-opacity: 0.85; }
+.flowBand[data-dim] { fill-opacity: 0.12; }
 .flowBox { fill: var(--fg); }
+.flowHatchGround { fill: var(--panel); }
+.flowHatchLine { fill: var(--fg); }
+.flowLegend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 14px; padding: 0; list-style: none; color: var(--muted); font-size: 13px; }
+.flowLegend li { display: inline-flex; align-items: center; gap: 6px; cursor: default; }
+.flowSwatch { width: 11px; height: 11px; border-radius: 3px; }
 .flowNode { outline: none; cursor: default; }
 .flowNode:focus-visible .flowBox { stroke: var(--accent); stroke-width: 2; }
 .flowName { font-size: 12.5px; fill: var(--fg); paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }

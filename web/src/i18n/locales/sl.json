@@ -5,6 +5,7 @@
   },
   "nav": {
     "label": "Glavni meni",
+    "entityMap": "Zemljevid objektov",
     "toggle": "Meni",
     "situation": "Slovenija zdaj",
     "catalogue": "Katalog",
@@ -293,6 +294,103 @@
     "chart": "Graf",
     "nearby": "Zadnji dogodki v bližini"
   },
+  "entityMap": {
+    "title": "Zemljevid objektov",
+    "about": "Kaj dvojček pozna in kje je, brez meritev.",
+    "search": "Poiščite objekt po imenu",
+    "found": "Najdeni objekti",
+    "notFound": "Noben objekt nima takega imena.",
+    "first": "Glavna mesta",
+    "shown_one": "{{n}} objekt na zemljevidu",
+    "shown_two": "{{n}} objekta na zemljevidu",
+    "shown_few": "{{n}} objekti na zemljevidu",
+    "shown_other": "{{n}} objektov na zemljevidu",
+    "group": {
+      "rescue": "Reševanje in varnost",
+      "health": "Zdravstvo in oskrba",
+      "energy": "Energija",
+      "water": "Voda",
+      "transport": "Promet",
+      "public": "Javne službe",
+      "areas": "Območja in meje",
+      "measuring": "Merilna mesta (samo lega)"
+    },
+    "unplaced": "brez lege: {{n}}",
+    "allUnplaced": "znano, a brez lege",
+    "networks": "Omrežja in poplavna območja",
+    "network": {
+      "roads": "Ceste",
+      "rivers": "Reke in potoki"
+    },
+    "floods": "Poplavna območja",
+    "flood": {
+      "none": "Niso prikazana",
+      "Q10": "Pogoste (enkrat na 10 let)",
+      "Q100": "Redke (enkrat na 100 let)",
+      "Q500": "Zelo redke (enkrat na 500 let)",
+      "valid": "Kje karte veljajo"
+    },
+    "zoomIn": "Za prikaz poplavnih območij povečajte zemljevid.",
+    "missing": "Še ni kaj pokazati",
+    "missingHint": "Vrste, za katere v podatkih ni objektov ali jih vidite šele po prijavi.",
+    "object": "Izbrani objekt",
+    "open": "Odpri stran objekta",
+    "noPlace": "Lega ni znana.",
+    "noTies": "Ni povezav z drugimi objekti, ki bi jih lahko prikazali.",
+    "more": "in še {{n}}",
+    "fact": {
+      "kind": "Vrsta",
+      "address": "Naslov",
+      "operator": "Upravljavec",
+      "voltage": "Napetost",
+      "length": "Dolžina",
+      "area": "Površina",
+      "section": "Cestni odsek",
+      "position": "Lega"
+    },
+    "kind": {
+      "volunteer": "prostovoljna",
+      "professional": "poklicna",
+      "industrial": "industrijska",
+      "unknown": "ni znano",
+      "station": "postaja",
+      "office": "pisarna",
+      "administration": "uprava",
+      "special": "posebna enota",
+      "hydro": "hidroelektrarna",
+      "overhead": "nadzemni",
+      "transmission": "prenosni",
+      "municipal": "komunalna",
+      "border": "na meji",
+      "metering-regulation": "merilno-regulacijska"
+    }
+  },
+  "relation": {
+    "depends_on": {
+      "out": "odvisno od",
+      "in": "potrebuje ga"
+    },
+    "supplies": {
+      "out": "oskrbuje",
+      "in": "oskrbuje ga"
+    },
+    "connects": {
+      "out": "povezuje",
+      "in": "povezan z"
+    },
+    "upstream_of": {
+      "out": "teče v",
+      "in": "vanj teče"
+    },
+    "measures": {
+      "out": "meri",
+      "in": "meri ga"
+    },
+    "located_in": {
+      "out": "leži v",
+      "in": "v njem leži"
+    }
+  },
   "entityType": {
     "monitoring_station": "merilna postaja",
     "road_segment": "cestni odsek",
@@ -551,8 +649,8 @@
     },
     "flow": {
       "title": "Tok podatkov",
-      "lead": "Vsak zapis, ki je tukaj, od vira do tega, kdo ga sme videti. Zapis je ena vrednost niza ali en dogodek; širina traku je število zapisov, ki jih nosi.",
-      "note": "Narisani so samo zapisi, ki so že tukaj. Kar prenosi še načrtujejo, se šteje v delih (postaja in leto, mesec mreže), ki se po velikosti preveč razlikujejo, da bi jih pretvorili v zapise. Urna in dnevna povprečja nastanejo iz vrednosti v bazi in niso narisana kot lastni zapisi.",
+      "lead": "Vsak zapis, od vira do tega, kdo ga sme videti. Zapis je ena vrednost niza ali en dogodek; širina traku je število zapisov, ki jih nosi, barva pa področje vira.",
+      "note": "Črtkani trak je ocena tega, kar prenosi še načrtujejo: njihovi deli (postaja in leto, mesec mreže), uteženi z vrsticami datotek istega produkta, ki so že tukaj. Lahko je zelo netočna. Deleži prvih dveh stolpcev so od vseh zapisov, tukaj in čakajočih; ostali od zapisov, ki so tukaj. Urna in dnevna povprečja nastanejo iz vrednosti v bazi in niso narisana kot lastni zapisi.",
       "column": {
         "0": "Področje vira",
         "1": "Prenos vira",
@@ -582,7 +680,8 @@
       "step": {
         "complete": "Vir v celoti prenesen",
         "downloading": "Vir se še prenaša",
-        "live": "Samo sprotno zbiranje"
+        "live": "Samo sprotno zbiranje",
+        "waiting": "Še za prenos (ocena)"
       },
       "store": {
         "db": "Baza",
@@ -613,7 +712,9 @@
         "parts": "Prenosi opravljeni",
         "ofParts": "{{done}} od {{planned}} delov",
         "hourly": "Urna povprečja",
-        "daily": "in {{rows}} dnevnih"
+        "daily": "in {{rows}} dnevnih",
+        "waiting": "Še za prenos",
+        "guess": "ocena iz načrtovanih delov"
       },
       "stages": "Stopnje v številkah",
       "stage": "Stopnja",
@@ -622,7 +723,8 @@
       "share": "Delež",
       "bySource": "Po virih",
       "parts": "Deli tukaj / načrtovani",
-      "series": "Nizi"
+      "series": "Nizi",
+      "noGuess": "Ocene ni bilo mogoče narediti za: {{list}}."
     }
   },
   "field": {
