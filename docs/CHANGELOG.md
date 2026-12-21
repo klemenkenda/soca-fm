@@ -4,7 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
-## 2026-12-21: Plan 12, wildfire and outages on their plants (code only; nothing is deployed)
+## 2026-12-21 06:27-06:32: Plan 12, wildfire and outages on their plants deployed on sentinel
+
+- Pulled 065bdc9 (PR #124), the Forest Service's layer, `infra wildfire`, `infra eic`, the outages read again, `infra exposure`, `jobs restart api`.
+- 61,913 buildings have forest of high or very high fire risk within 100 m. 1,055 of 1,960 outages lead to their plant or line; the others are lines abroad, and a few that the cadastre does not name.
+
+## 2026-12-21: Plan 12, wildfire and outages on their plants (code)
 
 - Connector `zgs`, `infra wildfire`, `GET /api/v1/exposure?hazard=wildfire`; `infra eic` and `events/eic.csv` (D-086). To deploy: DEPLOYMENT.md §3.14.
 
