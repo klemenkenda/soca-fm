@@ -252,13 +252,15 @@ WEATHER_KM = 25.0  # the grid has a point every 0.25 degrees; a station further 
 
 def weather_ahead(conn: Conn, access: Access, series_id: int, ahead: dt.timedelta) -> Row | None:
     """For a measured temperature or wind that we do not forecast: ECMWF's newest run at the grid point
-    nearest to the station, with the distance. As issued: not corrected for the station's height."""
+    nearest to the station, with the distance. As issued: not corrected for the station's height. It says what
+    is at a moment, so extremes and values of a whole day do not get it."""
     seen = access.clause("s.access_class", "s.source_id")
     about = _rows(
         conn,
         f"""SELECT q.code, s.unit, ST_X(ST_PointOnSurface(e.geom)) AS lon, ST_Y(ST_PointOnSurface(e.geom)) AS lat
             FROM series s JOIN entity e USING (entity_id) JOIN quantity q ON q.quantity_id = s.quantity_id
             WHERE s.series_id = %(id)s AND s.kind = 'measured' AND e.geom IS NOT NULL
+              AND s.statistic IN ('instant', 'mean') AND coalesce(s.period, '0') < interval '1 day'
               AND {seen} AND {access.clause("e.access_class")}""",
         {"id": series_id},
     )
