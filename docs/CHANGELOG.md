@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21 18:34: Plan 13, rivers with rain, snow and the gauges upstream deployed on sentinel
+
+- Pulled 7accc38 (PR #160), `jobs restart forecast` and `api`. `forecast run --group rivers` once by hand at 18:38, so that the pages did not wait for the 20:20 UTC run: `chronos2_runoff` for the 14:20 UTC issue time, made with what had been measured by then. Scores of a back-test of 2 to 17 December kept as history (82,802 rows, all four models).
+- Then a fix (to deploy: pull, `jobs restart forecast`): the catchments were run from 28 days before the first ECMWF run read, as if it had been dry. The simulated flow changes by at most 1 %.
+
 ## 2026-12-21: Plan 13, river forecasts read rain, snow and the gauges upstream (code)
 
 - New model `chronos2_runoff`, shown for rivers (D-102): Chronos-2 given the flow that a snow-and-runoff model of each catchment simulates from ECMWF's forecast, and the gauges next upstream. `forecast/runoff.py`, `runoff_fit.py`, `runoff.json` (151 gauges). No migration. To deploy: pull, `jobs restart forecast`, `jobs restart api`.

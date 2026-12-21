@@ -185,12 +185,15 @@ def flow(
     r: Runoff, first: pd.Timestamp, last: pd.Timestamp, cutoff: pd.Timestamp | None
 ) -> tuple[pd.DatetimeIndex, Array, Array, dict[str, Any]]:
     """The flow (m3/s) and the snow (mm of water) of every catchment at the step ends from ``first - SPIN``
-    to ``last``, from the newest runs named at or before ``cutoff``."""
-    ends = pd.date_range((first - SPIN).ceil(STEP), last.ceil(STEP), freq=STEP)
+    (or the first run there is) to ``last``, from the newest runs named at or before ``cutoff``."""
+    used = [x for x in r.runs if cutoff is None or x[0] <= cutoff]
+    if not used or used[0][1] > first:
+        raise ValueError(f"no ECMWF runs from before {first}")
+    begin = max((first - SPIN).ceil(STEP), used[0][1])  # not from before the first run: that would be a drought
+    ends = pd.date_range(begin, last.ceil(STEP), freq=STEP)
     rain = np.full((len(r.gauges.codes), len(ends)), np.nan)
     temp = rain.copy()
     of_run = np.full(len(ends), -1)
-    used = [x for x in r.runs if cutoff is None or x[0] <= cutoff]
     for k, (_name, start, p, t) in enumerate(used):  # in the order of their names: a later run writes over
         i = int((start - ends[0]) / STEP)
         a, b = max(i, 0), min(i + p.shape[1], len(ends))
