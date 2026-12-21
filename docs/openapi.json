@@ -4290,7 +4290,7 @@
                 "type": "null"
               }
             ],
-            "description": "The highest value of the median curve.",
+            "description": "The highest value of the median curve that is still ahead.",
             "title": "Highest"
           },
           "highest_at": {

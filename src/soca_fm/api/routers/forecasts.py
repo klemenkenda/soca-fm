@@ -55,10 +55,11 @@ def forecast_series(group: str, request: Request, db: Database, access: Caller) 
     serve = _serve()
 
     def build() -> tuple[Any, set[int]]:
-        found = next((g for g in serve.groups(db.conn, access, dt.datetime.now(dt.UTC)) if g["id"] == group), None)
+        now = dt.datetime.now(dt.UTC)
+        found = next((g for g in serve.groups(db.conn, access, now) if g["id"] == group), None)
         if found is None:
             raise not_found("group of forecasts")
-        issued, rows = by_group.series(db.conn, access, group, found["model"], found["series"])
+        issued, rows = by_group.series(db.conn, access, group, found["model"], found["series"], now)
         sources = {r.pop("source_id") for r in rows}
         good = by_group.accuracy(db.conn, access, group, found["model"])
         for r in rows:

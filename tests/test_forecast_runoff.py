@@ -153,6 +153,16 @@ def test_when_ecmwf_falls_silent_there_is_no_simulated_flow(quick):
         inputs(runoff.of_runs(small(), rows, series), cutoff=T0)
 
 
+def test_the_catchments_are_run_from_the_first_run_there_is_and_not_from_a_drought_before_it(quick):
+    today = T0.floor("D")
+    rows, series = ecmwf(pd.date_range(today - pd.Timedelta("10D"), today, freq="D"))
+    _, _, used = inputs(runoff.of_runs(small(), rows, series), cutoff=T0)  # SPIN asks for more than there is
+    assert used["steps_without_run"] == 0
+    rows, series = ecmwf([today])  # nothing for the context itself
+    with pytest.raises(ValueError, match="no ECMWF runs"):
+        inputs(runoff.of_runs(small(), rows, series), cutoff=T0)
+
+
 def test_runs_on_another_grid_are_left_out():
     rows, series = ecmwf([T0.floor("D")])
     series["key"] = series["key"].str.replace("46.0_", "46.4_")  # three quarters of the catchment are gone

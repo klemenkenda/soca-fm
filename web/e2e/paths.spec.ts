@@ -3,7 +3,19 @@
 // (Running a saved scenario waits for plan 14.)
 import { expect, test } from '@playwright/test';
 
-import { ALERT, ANALYST, answers, board, dashboards, OPERATOR, people, READER, serveApi, officialWarning } from './api';
+import {
+  ALERT,
+  ANALYST,
+  OPERATOR,
+  READER,
+  answers,
+  board,
+  dashboards,
+  officialWarning,
+  people,
+  scenarios,
+  serveApi,
+} from './api';
 
 test('the situation: a station opens its chart, with the thresholds', async ({ page }) => {
   const api = await serveApi(page, answers());
@@ -501,9 +513,17 @@ test('an accident that its source has closed is not on the board, but still amon
   const table = board(answers(OPERATOR));
   const { items } = table['GET /api/v1/events']!.body as { items: { event_id: number; attrs: object }[] };
   const accident = (id: number, open: boolean, lon: number) => ({
-    ...items[2]!, event_id: id, type: 'reported_accident', source: 'nap', attrs: { open }, lon, lat: 45.8,
+    ...items[2]!,
+    event_id: id,
+    type: 'reported_accident',
+    source: 'nap',
+    attrs: { open },
+    lon,
+    lat: 45.8,
   });
-  table['GET /api/v1/events'] = { body: { items: [accident(21, true, 14.2), accident(22, false, 15.4)], next: null, attribution: [] } };
+  table['GET /api/v1/events'] = {
+    body: { items: [accident(21, true, 14.2), accident(22, false, 15.4)], next: null, attribution: [] },
+  };
   await serveApi(page, table);
   await page.goto('/board');
   await expect(page.locator('a[href*="event=21"]')).toHaveCount(1);
@@ -703,7 +723,9 @@ test('a forecast says how good its model was, and the model has a page of its ow
   expect(api.unexpected).toEqual([]);
 });
 
-test('an impossible value is no alert on the map, and a notice says at how many places one is not shown', async ({ page }) => {
+test('an impossible value is no alert on the map, and a notice says at how many places one is not shown', async ({
+  page,
+}) => {
   const table = answers(OPERATOR);
   const wrong = (id: number, entity: number) => ({
     ...ALERT,
@@ -730,4 +752,58 @@ test('an impossible value is no alert on the map, and a notice says at how many 
   await expect(page.getByText('impossible price')).toHaveCount(0);
   await expect(page.getByRole('note').getByRole('link')).toHaveAttribute('href', '/alerts?class=data');
   await expect(page.locator('.leaflet-alerts-pane [class*="alertMark"]')).toHaveCount(2); // the river, and what is expected
+});
+
+test('a scenario is saved and run, its result opens with its limits, and is held against another', async ({ page }) => {
+  const api = await serveApi(page, scenarios(answers(ANALYST)));
+  await page.route(/arcgisonline\.com/, (route) => route.abort());
+  await page.goto('/scenarios');
+  await expect(page.getByRole('link', { name: 'Celje, small flood' })).toBeVisible();
+  await page.getByRole('link', { name: 'New scenario' }).click();
+
+  // an outline needs three corners
+  await page.getByRole('radio', { name: /Drawn area/ }).check();
+  await page.getByLabel('Name', { exact: true }).fill('Celje and Laško, large flood');
+  await expect(page.getByRole('button', { name: 'Save and run' })).toBeDisabled();
+  const map = page.getByRole('region', { name: 'Map for drawing' });
+  for (const position of [
+    { x: 200, y: 150 },
+    { x: 320, y: 150 },
+    { x: 320, y: 260 },
+  ])
+    await map.click({ position });
+  await expect(page.getByText('Corners: 3')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save and run' })).toBeEnabled();
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/scenario-new.png', fullPage: true });
+
+  await page.getByRole('radio', { name: /Official flood zone/ }).check();
+  await page.getByLabel('Return period').selectOption('Q100');
+  await page.getByLabel('Municipalities').selectOption({ label: 'Celje' });
+  await page.getByLabel('Municipalities').selectOption({ label: 'Laško' });
+  await page.getByRole('button', { name: 'Save and run' }).click();
+  await expect(page).toHaveURL(/\/scenarios\/2$/);
+  const sent = api.made.find((r) => r.method() === 'POST' && r.url().endsWith('/scenarios'))!.postDataJSON();
+  expect(sent.spec.footprint).toEqual({ kind: 'zone', hazard: 'flood', scenario: 'Q100' });
+  expect(sent.spec.area).toEqual([11, 12]);
+
+  // it waits, then shows the result: residents to two digits, never without the limits
+  await expect(page.getByRole('status')).toContainText('computing');
+  const result = page.getByRole('region', { name: 'Result', exact: true });
+  await expect(result).toContainText('25,000', { timeout: 15_000 });
+  await expect(result.getByRole('region', { name: 'What the result does not say' })).toContainText('not a forecast');
+  await expect(result).toContainText('Experimental');
+  await expect(page.getByRole('row', { name: /^Celje/ })).toContainText('20,000');
+  await expect(page.getByRole('row', { name: /Osnovna šola Lava/ })).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/scenario.png', fullPage: true });
+  // each fetch of the places is written down as an export: one is enough
+  expect(api.made.filter((r) => /scenario-runs.*format=geojson/.test(r.url()))).toHaveLength(1);
+
+  await page.getByLabel('With another scenario').selectOption({ label: 'Celje, small flood' });
+  await expect(page).toHaveURL(/\/scenarios\/compare\?a=20&b=10$/);
+  const residents = page.getByRole('row', { name: /^Residents in the area/ });
+  await expect(residents).toContainText('25,000');
+  await expect(residents).toContainText('−13,000');
+  await expect(page.getByRole('row', { name: /^Residents aged 65/ })).toContainText('fewer than 10');
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/scenario-compare.png', fullPage: true });
+  expect(api.unexpected).toEqual([]);
 });

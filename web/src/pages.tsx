@@ -30,6 +30,14 @@ const MapPage = lazy(() => import('./pages/MapPage').then((m) => ({ default: m.M
 // only an admin opens it
 const PeoplePage = lazy(() => import('./pages/PeoplePage').then((m) => ({ default: m.PeoplePage })));
 
+// scenarios are for those who are logged in
+const ScenariosPage = lazy(() => import('./pages/ScenariosPage').then((m) => ({ default: m.ScenariosPage })));
+const ScenarioNewPage = lazy(() => import('./pages/ScenarioNewPage').then((m) => ({ default: m.ScenarioNewPage })));
+const ScenarioPage = lazy(() => import('./pages/ScenarioPage').then((m) => ({ default: m.ScenarioPage })));
+const ScenarioComparePage = lazy(() =>
+  import('./pages/ScenarioComparePage').then((m) => ({ default: m.ScenarioComparePage })),
+);
+
 // the dashboards bring their widgets and the editor along
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 
@@ -63,6 +71,44 @@ export const PAGES: Page[] = [
   { path: 'forecasts', label: 'nav.forecasts', icon: 'forecast', element: <ForecastsPage /> },
   { path: 'forecasts/models/:name', element: <ModelPage /> },
   { path: 'alerts', label: 'nav.alerts', icon: 'alert', element: <AlertsPage /> },
+  {
+    path: 'scenarios',
+    label: 'nav.scenarios',
+    icon: 'scenario',
+    least: 'viewer',
+    element: (
+      <Suspense fallback={<Loading />}>
+        <ScenariosPage />
+      </Suspense>
+    ),
+  },
+  {
+    path: 'scenarios/new',
+    least: 'viewer',
+    element: (
+      <Suspense fallback={<Loading />}>
+        <ScenarioNewPage />
+      </Suspense>
+    ),
+  },
+  {
+    path: 'scenarios/compare',
+    least: 'viewer',
+    element: (
+      <Suspense fallback={<Loading />}>
+        <ScenarioComparePage />
+      </Suspense>
+    ),
+  },
+  {
+    path: 'scenarios/:id',
+    least: 'viewer',
+    element: (
+      <Suspense fallback={<Loading />}>
+        <ScenarioPage />
+      </Suspense>
+    ),
+  },
   { path: 'dashboards', label: 'nav.dashboards', icon: 'dashboards', element: <DashboardsPage /> },
   {
     path: 'dashboards/:slug',

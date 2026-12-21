@@ -860,3 +860,179 @@ export async function serveApi(page: Page, table: Record<string, Answer>) {
   });
   return { made, unexpected };
 }
+
+/** Scenarios that are saved and run: a run is under way for two questions, then it is done. */
+export function scenarios(table: Record<string, Answer>): Record<string, Answer> {
+  const square = (x: number, y: number) => ({
+    type: 'Polygon',
+    coordinates: [
+      [
+        [x, y],
+        [x + 0.2, y],
+        [x + 0.2, y + 0.14],
+        [x, y + 0.14],
+        [x, y],
+      ],
+    ],
+  });
+  table['GET /api/v1/map/base'] = {
+    body: {
+      country: SI,
+      municipalities: [
+        { entity_id: 11, name: 'Celje', geometry: square(15.2, 46.2) },
+        { entity_id: 12, name: 'Laško', geometry: square(15.2, 46.06) },
+      ],
+      rivers: [],
+      bands: [],
+    },
+  };
+  const names: Record<string, [string, string]> = {
+    people_in_area: ['Residents in the area (estimate)', 'persons'],
+    people_65_plus_in_area: ['Residents aged 65 and over in the area (estimate)', 'persons'],
+    buildings_in_area: ['Buildings in the area', 'buildings'],
+    assets_in_area: ['Critical facilities in the area', 'assets'],
+    road_km_in_area: ['Public roads in the area', 'km'],
+  };
+  table['GET /api/v1/scenario-types'] = {
+    body: {
+      items: [
+        {
+          code: 'exposure',
+          version: '1',
+          name: 'What lies inside a flood area or a drawn outline',
+          claim: 'count',
+          experimental: true,
+          spec_schema: {},
+          indicators: Object.entries(names).map(([code, [name, unit]]) => ({
+            code,
+            name,
+            unit,
+            claim: 'count',
+            additive: true,
+          })),
+        },
+      ],
+    },
+  };
+  const at = '2026-12-21T09:00:00Z';
+  const total = (indicator: string, value: number | null, below?: number) => ({
+    indicator,
+    unit: names[indicator]![1],
+    claim: 'count',
+    value,
+    below: below ?? null,
+  });
+  const summary = (spec: unknown, k: number) => ({
+    assumptions: spec,
+    base_time: at,
+    method: { type: 'exposure', version: '1' },
+    claim: 'count',
+    experimental: true,
+    inputs: {},
+    limits: [
+      { code: 'L-NOT-FORECAST', en: 'This is a what-if computation, not a forecast.', sl: 'To je izračun »kaj če«.' },
+    ],
+    headline: [
+      total('people_in_area', 12_345 * k),
+      total('people_65_plus_in_area', k > 1 ? 2_480 : null, 10),
+      total('buildings_in_area', 1_204 * k),
+      total('assets_in_area', 1),
+      total('road_km_in_area', 31.42 * k),
+    ],
+    excluded: [{ code: 'asset_without_position', n: 3, type: 'school' }],
+  });
+  const old = { kind: 'zone', hazard: 'flood', scenario: 'Q10' };
+  const item = { type: 'exposure', description: null, owner: 'jan.analitik', access_class: 'internal', created_at: at };
+  const saved = [
+    { ...item, scenario_id: 1, title: 'Celje, small flood', spec: { footprint: old, area: [11], asset_types: null } },
+  ];
+  const run = (id: number, status = 'done') => ({
+    scenario_run_id: id * 10,
+    scenario_id: id,
+    status,
+    base_time: at,
+    started_at: at,
+    finished_at: status === 'done' ? at : null,
+    error: null,
+  });
+  let asked = -1; // how often the new run was asked for; -1: not started
+  const full = (id: number) => {
+    const s = saved.find((x) => x.scenario_id === id)!;
+    return { ...run(id), type: 'exposure', title: s.title, summary: summary(s.spec, id) };
+  };
+  table['GET /api/v1/scenarios'] = {
+    body: () => ({
+      items: saved.map((s) => ({
+        ...s,
+        last_run_id: s.scenario_id * 10,
+        last_run_status: 'done',
+        last_run_finished_at: at,
+      })),
+      next: null,
+      may_create: true,
+    }),
+  };
+  table['POST /api/v1/scenarios'] = {
+    body: (sent: Record<string, unknown>) => {
+      const made = { ...item, scenario_id: 2, title: String(sent.title), spec: sent.spec as (typeof saved)[0]['spec'] };
+      saved.unshift(made);
+      return { ...made, runs: [], may_run: true };
+    },
+  };
+  table['POST /api/v1/scenarios/2/runs'] = {
+    body: () => {
+      asked = 0;
+      return { ...full(2), status: 'queued', summary: null };
+    },
+  };
+  table['GET /api/v1/scenarios/2'] = {
+    body: () => ({ ...saved[0], may_run: true, runs: asked < 0 ? [] : [run(2, asked++ < 2 ? 'running' : 'done')] }),
+  };
+  const rows = (id: number, name: string, people: number) =>
+    [
+      ['people_in_area', people],
+      ['people_65_plus_in_area', people / 5],
+      ['buildings_in_area', people / 10],
+      ['road_km_in_area', 15.7],
+    ].map(([indicator, value]) => ({
+      ...total(indicator as string, value as number),
+      entity_id: id,
+      entity: name,
+      attrs: {},
+    }));
+  const asset = {
+    ...total('assets_in_area', 1),
+    entity_id: 90,
+    entity: 'Osnovna šola Lava',
+    attrs: { type: 'school', inside: true },
+  };
+  table['GET /api/v1/scenario-runs/20/results'] = {
+    // the answers for `json` and for `geojson` in one
+    body: () => ({
+      run: full(2),
+      items: [...rows(12, 'Laško', 4_690), ...rows(11, 'Celje', 20_000), asset],
+      attribution: [CREDIT],
+      features: [
+        {
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [15.27, 46.24] },
+          properties: { indicator: 'assets_in_area', entity_id: 90 },
+        },
+      ],
+    }),
+  };
+  table['GET /api/v1/scenario-runs/compare'] = {
+    body: () => {
+      const [a, b] = [full(2), full(1)];
+      return {
+        a,
+        b,
+        items: a.summary.headline.map((x, i) => {
+          const y = b.summary.headline[i]!;
+          return { ...x, a: x, b: y, difference: x.value == null || y.value == null ? null : y.value - x.value };
+        }),
+      };
+    },
+  };
+  return table;
+}

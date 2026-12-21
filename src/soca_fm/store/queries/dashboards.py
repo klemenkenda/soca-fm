@@ -33,6 +33,14 @@ def dashboards(conn: Conn, access: Access) -> list[Row]:
         ).fetchall()
 
 
+def series_number(conn: Conn, access: Access, key: str) -> int | None:
+    """The ``series_id`` of a key, for a definition file that names its series by key."""
+    row = conn.execute(
+        f"SELECT s.series_id FROM series s WHERE s.key = %s AND {access.clause('s.access_class')}", [key]
+    ).fetchone()
+    return int(row[0]) if row else None
+
+
 def dashboard(conn: Conn, access: Access, slug: str) -> Row | None:
     with conn.cursor(row_factory=dict_row) as cur:
         return cur.execute(

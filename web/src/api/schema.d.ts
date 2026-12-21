@@ -3522,7 +3522,7 @@ export interface components {
             accuracy?: components["schemas"]["ForecastAccuracy"] | null;
             /**
              * Highest
-             * @description The highest value of the median curve.
+             * @description The highest value of the median curve that is still ahead.
              */
             highest?: number | null;
             /** Highest At */

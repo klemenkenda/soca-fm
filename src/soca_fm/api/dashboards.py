@@ -47,8 +47,7 @@ def sync(conn: psycopg.Connection[Any], folder: Path = FOLDER, force: bool = Fal
     access, done = Access.system(), {}
 
     def number(key: str) -> int | None:
-        row = conn.execute("SELECT series_id FROM series WHERE key = %s", [key]).fetchone()
-        return int(row[0]) if row else None
+        return queries.series_number(conn, access, key)
 
     for path in sorted(folder.glob("*.json")):
         slug = path.stem

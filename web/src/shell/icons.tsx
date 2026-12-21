@@ -14,6 +14,12 @@ const paths: Record<string, ReactNode> = {
       <path d="M12 13.5 21 6M12 13.5l9 4.5" strokeDasharray="2.5 2.8" />
     </>
   ),
+  scenario: (
+    <>
+      <path d="M4 12h5M9 12c4 0 4-6 8-6h3M9 12c4 0 4 6 8 6h3" />
+      <path d="m18 3.5 2.5 2.5L18 8.5M18 15.5l2.5 2.5-2.5 2.5" />
+    </>
+  ),
   situation: (
     <>
       <path d="M3 12h4l3-7 4 14 3-7h4" />
