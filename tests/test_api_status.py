@@ -5,6 +5,7 @@ import time
 import pytest
 
 from soca_fm.api import models, status
+from soca_fm.api.access import Access
 from soca_fm.jobs import report, services
 from test_api import V1, app, client, insider, ok, twin  # noqa: F401  (fixtures)
 
@@ -37,13 +38,25 @@ def said(monkeypatch):
     return box
 
 
+@pytest.fixture
+def reader(insider):  # noqa: F811
+    """Somebody who is logged in, without any grant."""
+    insider.headers["Authorization"] = "Bearer reader"
+    return insider
+
+
+def test_a_visitor_is_sent_to_log_in(client, said):  # noqa: F811
+    assert client.get(f"{V1}/status").status_code == 401
+    assert client.get(f"{V1}/catalogue").status_code == 401
+
+
 def test_every_job_of_the_system_has_its_place():
     placed = {j for _, jobs in status.COMPONENTS.values() for j in jobs}
     assert placed == {s.name for s in services.SYSTEM}
 
 
-def test_all_is_well(client, said):  # noqa: F811
-    body = ok(client.get(f"{V1}/status"), models.Status)
+def test_all_is_well(reader, said):  # noqa: F811
+    body = ok(reader.get(f"{V1}/status"), models.Status)
     states = {c["id"]: c["state"] for c in body["components"]}
     assert {k for k, v in states.items() if v != "ok"} <= {
         "averages",
@@ -53,7 +66,7 @@ def test_all_is_well(client, said):  # noqa: F811
     assert "other" not in states
 
 
-def test_a_visitor_is_told_the_state_but_not_the_words(client, insider, said):  # noqa: F811
+def test_a_reader_is_told_the_state_but_not_the_words(reader, said):  # noqa: F811
     s = said["snapshot"]
     s["jobs"]["backup"]["health"] = "critical"
     s["alerts"]["open"] = [
@@ -62,7 +75,7 @@ def test_a_visitor_is_told_the_state_but_not_the_words(client, insider, said):  
         {"key": "download:sunseed --all", "job": "dl2", "level": "warning", "title": "sunseed", "text": "SECRET"},
         {"key": "disk", "level": "critical", "title": "Disk almost full", "text": "SECRET disk"},
     ]
-    answer = client.get(f"{V1}/status")
+    answer = reader.get(f"{V1}/status")
     body = ok(answer, models.Status)
     by = {c["id"]: c for c in body["components"]}
     assert by["backup"]["state"] == "critical" and by["backup"]["parts"][0]["reason"] == "late"
@@ -74,24 +87,28 @@ def test_a_visitor_is_told_the_state_but_not_the_words(client, insider, said):  
     assert body["feeds_hidden"] == 1 and [f["id"] for f in body["feeds"]] == ["arso_live"]
     assert all(p["detail"] is None for c in body["components"] for p in c["parts"])
 
-    told = insider.get(f"{V1}/status", headers={"Authorization": "Bearer ops"})
+    told = reader.get(f"{V1}/status", headers={"Authorization": "Bearer ops"})
     assert "SECRET disk" in told.text  # an operator who is logged in
-    granted = ok(insider.get(f"{V1}/status"), models.Status)  # sees the source, is not told the words
+    granted = ok(
+        reader.get(f"{V1}/status", headers={"Authorization": "Bearer good"}), models.Status
+    )  # sees the source, is not told the words
     assert granted["feeds_hidden"] == 0 and {f["id"] for f in granted["feeds"]} == {"arso_live", "meters"}
 
 
-def test_a_silent_scheduler_is_red_and_its_jobs_are_not_green(client, said):  # noqa: F811
+def test_a_silent_scheduler_is_red_and_its_jobs_are_not_green(reader, said):  # noqa: F811
     said["snapshot"] = snapshot(age_s=900.0)
-    by = {c["id"]: c for c in ok(client.get(f"{V1}/status"), models.Status)["components"]}
+    by = {c["id"]: c for c in ok(reader.get(f"{V1}/status"), models.Status)["components"]}
     assert by["scheduler"]["state"] == "critical" and by["scheduler"]["parts"][0]["reason"] == "silent"
     assert by["rules"]["state"] == "unknown" and by["database"]["parts"][0]["state"] == "ok"
 
 
-def test_a_database_that_is_down_is_told_not_thrown(client, said, monkeypatch):  # noqa: F811
-    from soca_fm.store import db as store_db
+def test_a_database_that_is_down_is_told_not_thrown(said):
+    """Of the answer itself: to know who is logged in the API needs the database too."""
 
-    monkeypatch.setattr(store_db, "connect", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no database")))
-    body = ok(client.get(f"{V1}/status"), models.Status)
+    def none():
+        raise RuntimeError("no database")
+
+    body = status.build(none, Access.anonymous())
     by = {c["id"]: c["state"] for c in body["components"]}
     assert by["database"] == "critical" and by["averages"] == "unknown" and body["sources"] == []
 

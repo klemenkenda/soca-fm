@@ -9,6 +9,14 @@ Times are local (CET) unless marked UTC.
 - Merged and pulled on sentinel (14:39) with a new web build: `/board` and `/licences`. The API was not restarted, so the dashboard `exposure` is not loaded yet: the restart also takes plan 13's air model into use.
 - Code: `/board` shows motorways and main roads (`GET /map/roads`), a clock with seconds, and when the loader last loaded data; warnings and events of the last hour glow, and radiation above a warning level comes before all else, with a line over the map. The board's title is SOČA-DT. A click on an icon opens the new page `/situation`: the same things as a list and a map, each with its curve, what is nearby, the measuring places around and the people at risk. To deploy: pull, `npm run build` in `web`, `jobs restart api`.
 
+## 2026-12-21: Plan 13, issue times of the forecasts and ECMWF fetched as it comes (code)
+
+- `targets.yaml`: the live groups are issued at 02:20, 08:20, 14:20 and 20:20 UTC. `ecmwf_opendata`: every half hour, to today's runs, with the 12 UTC run of the last days (D-092). To deploy: pull (the supervisor reloads itself and takes the new period of `ecmwf_opendata`), `jobs restart forecast`, `jobs restart api`.
+
+## 2026-12-21: Plan 12 part D, dependencies between infrastructures (code)
+
+- `infra dependencies` and `infra cascade`: what could be affected when a substation, line, road or bridge is out of service (D-091). Migration 0021. To deploy: DEPLOYMENT.md §3.14.
+
 ## 2026-12-21: Plan 16, the exposure dashboard and the situation board (code)
 
 - Dashboard `exposure`: what lies in flood, landslide and wildfire areas, by municipality, and for admins the single buildings (D-090).
@@ -19,6 +27,20 @@ Times are local (CET) unless marked UTC.
 
 - `docs/DEPENDENCY-MODEL.md` reviewed by the owner, all proposals agreed; the grid comes from GURS, not OpenStreetMap (D-089).
 - `infra utilities` left out the substations that four distribution companies register without a name (Murska Sobota, Ptuj, Celje, Velenje, Kranj, ...): 114 substations instead of 76. To deploy: DEPLOYMENT.md §3.14, `infra utilities --layers power --again`, then the hazard grades and `infra exposure`.
+
+## 2026-12-21: Plan 15, what a visitor sees (code)
+
+- Without a login: Slovenia now (first page), the map, forecasts, alerts, public dashboards. The board of parts and the catalogue need a login, in the menu and in the API (`GET /status`, `GET /catalogue`: 401). See the end of D-087.
+
+## 2026-12-21: Plan 15, the forecast in the chart of the data, small curves on the forecasts page (code)
+
+- Every chart of a series up to 31 days goes on with the newest forecast: dashed, with its 10-90 % band, and a line where it was issued. Also in the map's panel, the catalogue and on dashboards.
+- `/forecasts`: a small graph in each row, a week measured and up to a week forecast (`GET /forecasts/{group}/curves`, means of 3 hours). Rivers, air and sea are forecast 3 days ahead, electricity 7.
+- `/forecasts` counted every series of a group; now only those in the newest run.
+
+## 2026-12-21 14:10: Plan 15, the board of parts and the forecasts page deployed on sentinel
+
+- Pulled a272a32 (PR #127), `jobs restart api`, `web/` built. Checked as a visitor: all parts ok but the download of history (two archives make no progress).
 
 ## 2026-12-21: Plan 13, weather forecasts as inputs of a forecast (code)
 

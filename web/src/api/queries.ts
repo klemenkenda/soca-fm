@@ -75,15 +75,17 @@ export type StatusPart = Schemas['StatusPart'];
 export type State = StatusPart['state'];
 
 /** Every part of the system, every live feed and every source, each with its state. */
-export function useStatus() {
+export function useStatus(enabled = true) {
   return useQuery({
     queryKey: ['status'],
     queryFn: () => unwrap(api.GET('/api/v1/status')),
+    enabled,
     refetchInterval: 30_000,
   });
 }
 
 export type ForecastGroup = Schemas['ForecastGroup'];
+export type ForecastCurve = Schemas['ForecastCurve'];
 
 /** What is forecast, by group, with the accuracy of its model. */
 export function useForecastGroups(enabled = true) {
@@ -92,6 +94,16 @@ export function useForecastGroups(enabled = true) {
     queryFn: () => unwrap(api.GET('/api/v1/forecasts')),
     enabled,
     staleTime: 300_000,
+  });
+}
+
+/** Two weeks per series of a group, for the small charts. */
+export function useForecastCurves(group: string) {
+  return useQuery({
+    queryKey: ['forecast-curves', group],
+    queryFn: () => unwrap(api.GET('/api/v1/forecasts/{group}/curves', { params: { path: { group } } })),
+    staleTime: 300_000,
+    refetchInterval: 600_000,
   });
 }
 
@@ -355,10 +367,11 @@ export function useThresholds(id: number, lang: string) {
 }
 
 /** The newest forecast of a series by the model shown for it, and that model's evaluation. */
-export function useForecast(id: number) {
+export function useForecast(id: number, enabled = true) {
   return useQuery({
     queryKey: ['series-forecast', id],
     queryFn: () => unwrap(api.GET('/api/v1/series/{series_id}/forecast', { params: { path: { series_id: id } } })),
+    enabled,
     staleTime: 600_000,
   });
 }

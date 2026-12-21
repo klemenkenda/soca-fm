@@ -228,6 +228,7 @@ export const OPERATOR = {
   may_download: true,
 };
 
+export const READER = { ...OPERATOR, login: 'eva.bralka', role: 'viewer', scopes: ['read'] };
 export const ANALYST = { ...OPERATOR, login: 'jan.analitik', role: 'analyst', scopes: ['read'] };
 
 type Answer = { status?: number; body: unknown; type?: string };
@@ -300,6 +301,22 @@ export function answers(me: object = ANONYMOUS): Record<string, Answer> {
               { lead_bucket: 1, skill: 0.7, n_series: 1 },
               { lead_bucket: 7, skill: 0.4, n_series: 1 },
             ],
+          },
+        ],
+      },
+    },
+    'GET /api/v1/forecasts/rivers/curves': {
+      body: {
+        group: 'rivers',
+        start: '2026-12-14T06:00:00Z',
+        step_s: 10800,
+        items: [
+          {
+            series_id: 2,
+            past: Array.from({ length: 112 }, (_, i) => (i < 56 ? 90 + 40 * Math.sin(i / 6) : null)),
+            p10: Array.from({ length: 112 }, (_, i) => (i >= 56 && i < 80 ? 100 - i / 4 : null)),
+            p50: Array.from({ length: 112 }, (_, i) => (i >= 56 && i < 80 ? 110 : null)),
+            p90: Array.from({ length: 112 }, (_, i) => (i >= 56 && i < 80 ? 115 + i / 4 : null)),
           },
         ],
       },

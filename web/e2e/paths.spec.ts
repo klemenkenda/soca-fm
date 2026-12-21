@@ -3,11 +3,12 @@
 // (Running a saved scenario waits for plan 14.)
 import { expect, test } from '@playwright/test';
 
-import { ALERT, ANALYST, OPERATOR, answers, board, dashboards, serveApi } from './api';
+import { ALERT, ANALYST, answers, board, dashboards, OPERATOR, READER, serveApi } from './api';
 
 test('the situation: a station opens its chart, with the thresholds', async ({ page }) => {
   const api = await serveApi(page, answers());
-  await page.goto('/now');
+  await page.goto('/'); // a visitor is taken to Slovenia now
+  await expect(page).toHaveURL(/\/now$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Slovenia now' })).toBeVisible();
   // the open warnings are on this page
   await expect(page.getByRole('link', { name: ALERT.title })).toBeVisible();
@@ -31,7 +32,7 @@ test('the situation: a station opens its chart, with the thresholds', async ({ p
 });
 
 test('the catalogue: a search finds a series, and its values come as CSV after the licence', async ({ page }) => {
-  const api = await serveApi(page, answers());
+  const api = await serveApi(page, answers(READER));
   await page.goto('/catalogue');
   await page.getByRole('searchbox', { name: /Search/ }).fill('bača');
   // the series in the list below the graph (the graph has a button of the quantity too)
@@ -72,7 +73,7 @@ test('the language switches every label, number and date', async ({ page }) => {
   await page.getByRole('button', { name: 'Language and theme' }).click();
   await page.getByRole('button', { name: 'Slovensko' }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'sl');
-  await expect(page.getByRole('navigation').getByRole('link', { name: 'Katalog' })).toBeVisible();
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Zemljevid' })).toBeVisible();
   await expect(page.getByText(/21\. dec\. 2026/).first()).toBeVisible(); // dates in Slovenian
 });
 
@@ -131,7 +132,7 @@ test('an analyst builds a dashboard with five widgets in the editor; it is there
 });
 
 test('the first page: what works and what does not, and the details behind it', async ({ page }) => {
-  const api = await serveApi(page, answers());
+  const api = await serveApi(page, answers(READER));
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: '1 part needs attention' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Works Averaging/ })).toBeVisible();
@@ -154,7 +155,7 @@ test('the first page: what works and what does not, and the details behind it', 
 });
 
 test('forecasts: from the first page to the curve of one place', async ({ page }) => {
-  const api = await serveApi(page, answers());
+  const api = await serveApi(page, answers(READER));
   await page.goto('/');
   await page.getByRole('button', { name: /Works Rivers$/ }).click();
   const panel = page.getByRole('complementary', { name: 'Rivers' });
@@ -163,10 +164,13 @@ test('forecasts: from the first page to the curve of one place', async ({ page }
   await expect(page.getByRole('heading', { level: 1, name: 'Forecasts' })).toBeVisible();
   const row = page.getByRole('row', { name: /Bača pri Modreju/ });
   await expect(row).toContainText('142.4 m³/s');
+  await expect(row.getByRole('img', { name: /a week measured and the forecast/ })).toBeVisible();
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/forecasts.png' });
   await row.getByRole('link').click();
   await expect(page).toHaveURL(/\/series\/2$/);
   await expect(page.getByRole('region', { name: 'Forecast' })).toBeVisible();
+  await expect(page.getByText(/^Forecast issued 21 Dec 2026/)).toBeVisible(); // in the chart of the data
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/series-forecast.png' });
   expect(api.unexpected).toEqual([]);
 });
 
