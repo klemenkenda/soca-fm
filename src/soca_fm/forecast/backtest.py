@@ -28,7 +28,7 @@ from typing import Any
 import pandas as pd
 import psycopg
 
-from . import dataset, run, score
+from . import calibrate, dataset, run, score
 from .targets import Group, Targets, resolve
 
 log = logging.getLogger(__name__)
@@ -120,6 +120,8 @@ def run_backtest(
         },
         "rows_read": len(rows),
         "model_seconds": {k: round(v, 2) for k, v in seconds.items()},
+        # by what each model's band would have had to be multiplied to hold 80 % (calibrate.py)
+        "band_factor": calibrate.factors(pd.concat(scored, ignore_index=True)) if scored else {},
         "seconds": round(time.perf_counter() - began, 1),
         "code": run.code(),
     }
