@@ -308,6 +308,44 @@ test("ARSO's warnings: one mark for an area, before our own, and its words behin
   expect(api.unexpected).toEqual([]);
 });
 
+test('the board shows what the forecasts expect: beside the open warning of a place, or as a mark of its own', async ({ page }) => {
+  const table = board(answers(OPERATOR));
+  const { items: [near] } = table['GET /api/v1/forecasts/warnings']!.body as { items: Record<string, unknown>[] };
+  const far = { ...near, alert_id: 71, entity_id: 999, series_id: 999, place: 'Hasberg', title: 'Hasberg: Discharge expected', lon: 14.26, lat: 45.83 };
+  table['GET /api/v1/forecasts/warnings'] = { body: { items: [near, far], next: null, attribution: [] } };
+  const api = await serveApi(page, table);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/board');
+  const mark = page.locator('li[data-rank=alert]');
+  await expect(mark).toHaveCount(2);
+  await expect(mark.filter({ hasText: 'Bača pri Modreju' })).toContainText(/expected from Tue 04:00 over 173 m³\/s \(62%\)/);
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/expected.png' });
+  await mark.filter({ hasText: 'Hasberg' }).locator('a > span:first-child').click();
+  await expect(page.getByRole('heading', { name: 'Hasberg: Discharge expected' })).toBeVisible();
+  await expect(page.getByText('Forecast issued', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Expected warnings 2/ })).toBeVisible();
+  expect(api.unexpected.filter((u) => !u.includes('/999'))).toEqual([]);
+});
+
+test('an open board loads itself again when a newer version is deployed', async ({ page }) => {
+  await serveApi(page, board(answers(OPERATOR)));
+  await page.clock.install();
+  await page.goto('/board');
+  await expect(page.getByRole('heading', { name: 'SOČA-DT' })).toBeVisible();
+  let loads = 0;
+  page.on('load', () => loads++);
+  await page.clock.runFor('05:10'); // the same version: nothing happens
+  await page.waitForTimeout(500);
+  expect(loads).toBe(0);
+  await page.route('**/assets/index-newer.js', (route) => route.fulfill({ status: 200, body: '' }));
+  await page.route((url) => url.pathname === '/', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<script type="module" src="/assets/index-newer.js"></script>' }),
+  );
+  await page.clock.runFor('05:10');
+  await expect.poll(() => loads).toBe(1);
+  await expect(page.getByRole('heading', { name: 'SOČA-DT' })).toBeVisible();
+});
+
 test('from the board to the data: a warning, an event, a risk; radiation comes before all', async ({ page }) => {
   const table = board(answers(OPERATOR));
   const dose = {

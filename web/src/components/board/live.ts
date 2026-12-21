@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import {
   useAlerts,
   useBoardEvents,
+  useExpected,
   useExposure,
   useMapBase,
   useOfficialWarnings,
@@ -65,6 +66,7 @@ export function kmBetween(a: { lon: number; lat: number }, b: { lon: number; lat
 export function useLive(lang: string) {
   const base = useMapBase();
   const alertQuery = useAlerts(['hazard'], lang);
+  const expectedQuery = useExpected(lang);
   const now = useNow();
   // by the quarter of an hour: the question stays the same for a while, and so does its answer in the cache
   const quarter = Math.floor(now / (HOUR / 4)) * (HOUR / 4);
@@ -100,6 +102,16 @@ export function useLive(lang: string) {
           fresh: Date.parse(alert.opened_at) > minute - NEW,
         })),
     [alertQuery.data, minute],
+  );
+
+  /** thresholds that the forecasts expect to be passed, the soonest first; they have not happened */
+  const expected = useMemo(
+    () =>
+      (expectedQuery.data?.items ?? [])
+        .filter((a) => a.expected)
+        .sort((a, b) => Date.parse(a.expected!.from) - Date.parse(b.expected!.from))
+        .map((alert): LiveAlert => ({ alert, urgent: false, fresh: Date.parse(alert.opened_at) > minute - NEW })),
+    [expectedQuery.data, minute],
   );
 
   const official = useMemo(() => officialOf(officialQuery.data, minute), [officialQuery.data, minute]);
@@ -139,19 +151,20 @@ export function useLive(lang: string) {
     ).flat();
   }, [flood.data, landslide.data, wildfire.data]);
 
-  const queries = [base, alertQuery, eventQuery, officialQuery, flood, landslide, wildfire];
+  const queries = [base, alertQuery, eventQuery, officialQuery, expectedQuery, flood, landslide, wildfire];
   return {
     base: base.data,
     now,
     alerts,
+    expected,
     official,
     events,
     risks,
     centres,
     municipalities,
     municipalityAt,
-    credits: [alertQuery, officialQuery, eventQuery].flatMap((q) => q.data?.attribution ?? []),
-    loading: alertQuery.isPending || eventQuery.isPending || officialQuery.isPending,
+    credits: [alertQuery, officialQuery, expectedQuery, eventQuery].flatMap((q) => q.data?.attribution ?? []),
+    loading: alertQuery.isPending || eventQuery.isPending || officialQuery.isPending || expectedQuery.isPending,
     failed: queries.some((q) => q.isError),
   };
 }

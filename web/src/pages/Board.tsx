@@ -3,7 +3,8 @@
 // icon: no menu and no key; only the mark, the title, the time and the way to the licences. Whoever has a mouse clicks
 // an icon and gets the dashboard with the data behind it (`/situation`). Drawn without background tiles, so it needs
 // no other site and owes no credit on the page itself. Radiation comes before everything: a line over the map and the
-// largest mark, for as long as it lasts; then ARSO's official warnings, in ARSO's colours, and then our own. Another line comes up when something is wrong with the board itself.
+// largest mark, for as long as it lasts; then ARSO's official warnings, in ARSO's colours, then our own, and
+// then those that the forecasts expect, with a broken outline. Another line comes up when something is wrong with the board itself.
 import { useMemo, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -13,7 +14,7 @@ import { AlertIcon } from '../components/alerts/AlertIcon';
 import { glyphOf, shapeOf } from '../components/alerts/kinds';
 import css from '../components/board/board.module.css';
 import { Glyph } from '../components/board/Glyph';
-import { useLive } from '../components/board/live';
+import { useLive, type LiveAlert } from '../components/board/live';
 import { place, together, within, type Mark } from '../components/board/marks';
 import { areaOf, byArea, freeSpot } from '../components/board/official';
 import { OfficialIcon } from '../components/board/OfficialIcon';
@@ -32,7 +33,7 @@ export function Board() {
   const problem = useWatch();
   const me = useMe();
   const roads = useMapRoads();
-  const { base, alerts, official, events, risks, centres, municipalityAt, failed } = useLive(lang);
+  const { base, alerts, expected, official, events, risks, centres, municipalityAt, failed } = useLive(lang);
 
   const valueOf = useMemo(
     () => (a: Alert) => {
@@ -46,6 +47,21 @@ export function Board() {
     () => alerts.filter(({ alert: a }) => a.lon != null && a.lat != null && inBox(a.lon, a.lat)),
     [alerts],
   );
+  /** What the forecasts expect: a mark of its own, or a line beside the warning that is open at the same place. */
+  const { coming, joined } = useMemo(() => {
+    const at = (a: Alert) => (a.entity_id != null ? `e${a.entity_id}` : `s${a.series_id}`);
+    const here = new Map(placed.map(({ alert: a }) => [at(a), a.alert_id]));
+    const coming: LiveAlert[] = [];
+    const joined = new Map<number, Alert>();
+    for (const e of expected) {
+      const { alert: a } = e;
+      if (a.lon == null || a.lat == null || !inBox(a.lon, a.lat)) continue;
+      const open = here.get(at(a));
+      if (open === undefined) coming.push(e);
+      else if (!joined.has(open)) joined.set(open, a); // the soonest
+    }
+    return { coming, joined };
+  }, [expected, placed]);
   const urgentIds = useMemo(
     () => new Set(alerts.filter((a) => a.urgent).map((a) => `a${a.alert.alert_id}`)),
     [alerts],
@@ -75,12 +91,23 @@ export function Board() {
   const areas = useMemo(() => byArea(official).filter(([o]) => inBox(o!.lon, o!.lat)), [official]);
 
   const marks = useMemo(() => {
+    const expectedLine = (a: Alert) =>
+      t('board.expected', {
+        time: formatSoon(a.expected!.from, lang),
+        threshold: a.threshold != null ? `${formatNumber(a.threshold, lang, 1)} ${formatUnit(a.unit)}`.trim() : '',
+        p: formatNumber(100 * a.expected!.probability, lang, 0),
+      });
+    const forecast = coming.map(({ alert: a }): Mark => {
+      const [x, y] = project(a.lon!, a.lat!);
+      return { id: `a${a.alert_id}`, x, y, r: 15, rank: 'alert', lines: [a.place ?? a.title, expectedLine(a)] };
+    });
     const ours = placed.map(({ alert: a, urgent }): Mark => {
       const [x, y] = project(a.lon!, a.lat!);
-      const lines = [a.place ?? a.title, valueOf(a)].filter(Boolean);
+      const next = joined.get(a.alert_id);
+      const lines = [a.place ?? a.title, valueOf(a), next ? expectedLine(next) : ''].filter(Boolean);
       return { id: `a${a.alert_id}`, x, y, r: urgent ? 28 : 17, rank: 'alert', lines, type: urgent ? 1.5 : 1 };
     });
-    const taken: { x: number; y: number; r: number }[] = [...ours, ...live.map((e) => ({ x: e.x, y: e.y, r: 11 }))];
+    const taken: { x: number; y: number; r: number }[] = [...ours, ...forecast, ...live.map((e) => ({ x: e.x, y: e.y, r: 11 }))];
     const theirs = areas.map((group): Mark => {
       const o = group[0]!;
       const [x, y] = project(o.lon, o.lat);
@@ -105,6 +132,7 @@ export function Board() {
       ...ours.filter(first),
       ...theirs,
       ...ours.filter((m) => !first(m)),
+      ...forecast,
       ...[...live]
         .sort((a, b) => Number(b.fresh) - Number(a.fresh) || b.ids.length - a.ids.length) // the new ones keep their names
         .map((e): Mark => {
@@ -124,12 +152,12 @@ export function Board() {
       }),
     ];
     return place(all, WIDTH, HEIGHT);
-  }, [placed, urgentIds, areas, live, risks, centres, valueOf, t, lang]);
+  }, [placed, coming, joined, urgentIds, areas, live, risks, centres, valueOf, t, lang]);
 
   const riskOf = new Map(risks.map((r) => [`r${r.risk}-${r.row.municipality_id}`, r]));
   const eventOf = new Map(live.map((e) => [`e${e.id}`, e]));
   const areaOfMark = new Map(areas.map((group) => [`o${group[0]!.id}`, group]));
-  const alertOf = new Map(placed.map((a) => [`a${a.alert.alert_id}`, a]));
+  const alertOf = new Map([...placed, ...coming].map((a) => [`a${a.alert.alert_id}`, a]));
   /** municipality -> the risk whose icon stands in it */
   const tint = new Map(
     marks.flatMap((m) => {
@@ -234,7 +262,12 @@ export function Board() {
                 <Link to={dataOf(m.id)}>
                   <span className={css.icon}>
                     {alert ? (
-                      <AlertIcon shape={shapeOf(alert.alert)} glyph={glyphOf(alert.alert)} level={alert.alert.level} />
+                      <AlertIcon
+                        shape={shapeOf(alert.alert)}
+                        glyph={glyphOf(alert.alert)}
+                        level={alert.alert.level}
+                        expected={!!alert.alert.expected}
+                      />
                     ) : area ? (
                       <OfficialIcon {...area[0]!} />
                     ) : (

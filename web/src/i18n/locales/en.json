@@ -1130,7 +1130,8 @@
     "marks": "Warnings, events and risks",
     "radiationAlarm": "RADIATION ALARM",
     "radiationWarning": "RADIATION WARNING",
-    "more": "and {{n}} more"
+    "more": "and {{n}} more",
+    "expected": "expected from {{time}} over {{threshold}} ({{p}}%)"
   },
   "licences": {
     "title": "Data and licences",
@@ -1151,7 +1152,7 @@
   },
   "live": {
     "title": "Situation in detail",
-    "lead": "The warnings (ARSO's and our own), events and risks of the situation board, with the data behind them. Events are of the last 24 hours.",
+    "lead": "The warnings (ARSO's, our own and those the forecasts expect), events and risks of the situation board, with the data behind them. Events are of the last 24 hours.",
     "loggedOut": "You are not logged in, so 112 interventions and road events are missing.",
     "list": "What is going on",
     "show": "Show",
@@ -1184,7 +1185,8 @@
     "stations": "Nearest measuring places",
     "noStations": "No measuring place with recent data nearby.",
     "atRisk": "In danger areas in the municipality of {{name}}",
-    "km": "{{n}} km"
+    "km": "{{n}} km",
+    "issued": "Forecast issued"
   },
   "official": {
     "title": "Official warnings of ARSO",

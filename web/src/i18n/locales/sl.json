@@ -1186,7 +1186,8 @@
     "marks": "Opozorila, dogodki in nevarnosti",
     "radiationAlarm": "ALARM: POVIŠANO SEVANJE",
     "radiationWarning": "OPOZORILO: POVIŠANO SEVANJE",
-    "more": "in še {{n}}"
+    "more": "in še {{n}}",
+    "expected": "napoved: od {{time}} nad {{threshold}} ({{p}} %)"
   },
   "licences": {
     "title": "Podatki in licence",
@@ -1209,7 +1210,7 @@
   },
   "live": {
     "title": "Stanje podrobno",
-    "lead": "Opozorila (ARSO in naša), dogodki in nevarnosti s situacijske table ter podatki za njimi. Dogodki so iz zadnjih 24 ur.",
+    "lead": "Opozorila (ARSO, naša in napovedana), dogodki in nevarnosti s situacijske table ter podatki za njimi. Dogodki so iz zadnjih 24 ur.",
     "loggedOut": "Niste prijavljeni, zato manjkajo intervencije 112 in dogodki na cestah.",
     "list": "Kaj se dogaja",
     "show": "Prikaži",
@@ -1242,7 +1243,8 @@
     "stations": "Najbližja merilna mesta",
     "noStations": "V bližini ni merilnega mesta z novimi podatki.",
     "atRisk": "Na nevarnih območjih v občini {{name}}",
-    "km": "{{n}} km"
+    "km": "{{n}} km",
+    "issued": "Napoved izdana"
   },
   "official": {
     "title": "Uradna opozorila ARSO",

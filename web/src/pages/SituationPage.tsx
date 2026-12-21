@@ -67,7 +67,8 @@ export function SituationPage() {
   const municipality = Number(params.get('municipality')) || null;
   const choose = (next: Record<string, string>) => setParams(next, { replace: true });
 
-  const alert = live.alerts.find((a) => a.alert.alert_id === alertId)?.alert;
+  const ours = useMemo(() => [...live.alerts, ...live.expected], [live.alerts, live.expected]);
+  const alert = ours.find((a) => a.alert.alert_id === alertId)?.alert;
   const events = live.events.filter((e) => eventIds.includes(e.event.event_id));
   const warnings = live.official.filter((o) => warningIds.includes(o.id));
   const chosen = alertId !== null || warningIds.length > 0 || eventIds.length > 0 || (risk !== null && municipality !== null);
@@ -97,7 +98,7 @@ export function SituationPage() {
   );
   const marks = useMemo(
     () =>
-      live.alerts.flatMap(({ alert: a }) =>
+      ours.flatMap(({ alert: a }) =>
         a.lon != null && a.lat != null
           ? [
               {
@@ -108,18 +109,26 @@ export function SituationPage() {
                 level: a.level,
                 shape: shapeOf(a),
                 glyph: glyphOf(a),
-                tip: [a.title, t(`chart.level.${a.level}`)],
+                expected: !!a.expected,
+                tip: [a.title, a.expected ? t('expected.short') : t(`chart.level.${a.level}`)],
               },
             ]
           : [],
       ),
-    [live.alerts, t],
+    [ours, t],
   );
 
   const ownRow = (a: LiveAlert) => (
     <Row
       key={a.alert.alert_id}
-      icon={<AlertIcon shape={shapeOf(a.alert)} glyph={glyphOf(a.alert)} level={a.alert.level} />}
+      icon={
+        <AlertIcon
+          shape={shapeOf(a.alert)}
+          glyph={glyphOf(a.alert)}
+          level={a.alert.level}
+          expected={!!a.alert.expected}
+        />
+      }
       title={a.alert.place ?? a.alert.title}
       more={`${t(`alertKind.${glyphOf(a.alert)}`)}, ${detailOf(a.alert, t, lang, live.now)}`}
       fresh={a.fresh}
@@ -168,6 +177,11 @@ export function SituationPage() {
                     />
                   ))}
                   {live.alerts.filter((a) => !a.urgent).map(ownRow)}
+                </List>
+              )}
+              {(shown === 'all' || shown === 'alerts') && (
+                <List title={t('expected.title')} empty={t('expected.none')} n={live.expected.length}>
+                  {live.expected.map(ownRow)}
                 </List>
               )}
               {(shown === 'all' || shown === 'events') && (
@@ -321,19 +335,20 @@ function AlertDetail({ alert: a, live }: { alert: Alert; live: Live }) {
     <>
       <section className={css.card} data-level={a.level}>
         <header className={css.head}>
-          <AlertIcon shape={shapeOf(a)} glyph={glyphOf(a)} level={a.level} size={40} />
+          <AlertIcon shape={shapeOf(a)} glyph={glyphOf(a)} level={a.level} size={40} expected={!!a.expected} />
           <div>
             <h2>{a.title}</h2>
             <p>
-              {t(`chart.level.${a.level}`)}, {detailOf(a, t, lang, live.now)}
+              {a.expected ? t('expected.short') : t(`chart.level.${a.level}`)}, {detailOf(a, t, lang, live.now)}
             </p>
           </div>
         </header>
         {a.text && <p>{a.text}</p>}
         <dl className={page.facts}>
-          <dt>{t('alertsPage.opened')}</dt>
-          <dd>{formatInstant(a.opened_at, lang)}</dd>
-          {a.peak_value != null && (
+          <dt>{t(a.expected ? 'live.issued' : 'alertsPage.opened')}</dt>
+          <dd>{formatInstant(a.expected?.issued ?? a.opened_at, lang)}</dd>
+          {/* of an expected one the peak is in its line above; `peak_value` is only the highest that any run expected */}
+          {!a.expected && a.peak_value != null && (
             <>
               <dt>{t('alertsPage.peak')}</dt>
               <dd>
@@ -368,7 +383,7 @@ function OfficialDetail({ warnings, live }: { warnings: Official[]; live: Live }
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const inside = (p: At) => warnings.some((o) => within(p.lon, p.lat, o.geometry));
-  const alerts = live.alerts.filter(({ alert: a }) => a.lon != null && a.lat != null && inside({ lon: a.lon, lat: a.lat }));
+  const alerts = [...live.alerts, ...live.expected].filter(({ alert: a }) => a.lon != null && a.lat != null && inside({ lon: a.lon, lat: a.lat }));
   const events = live.events.filter(inside);
   const foreign = lang === 'sl' ? 'en' : 'sl';
   return (
@@ -610,7 +625,7 @@ function Around({
       })
       .sort((a, b) => a.d - b.d);
   const alerts = near(
-    live.alerts.filter((a: LiveAlert) => a.alert.alert_id !== skipAlert),
+    [...live.alerts, ...live.expected].filter((a: LiveAlert) => a.alert.alert_id !== skipAlert),
     ({ alert: a }) => (a.lon != null && a.lat != null ? { lon: a.lon, lat: a.lat } : null),
   );
   const events = near(
