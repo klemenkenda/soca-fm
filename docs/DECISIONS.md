@@ -1777,6 +1777,10 @@ The owner: "road segments do not show in my objects chart, it says that 155,357 
 - **On the map of objects by zoom**, as the roads are: motorways, expressways and main roads from afar, then regional roads, all from zoom 12. The panel says so.
 - **Not in `/map/sites`:** the map of measurements would have to load 155,377 more places at once.
 
+## D-108: The lines of NAP's road sections are not shown to visitors (2026-12-22)
+
+The owner decided so when the sections of D-107 were on the map. The table with their lines came under the terms of NAP's B2B registration, and no public licence was found. The class of these entities is `restricted`: a person sees them, their names and their lines after logging in, when the account's `data_class` allows it. The positions of NAP's stations, car parks and charging sites stay public, as before. To open them again: one line in `registry/normalise.py`, once NAP's terms are known to allow it.
+
 ## D-109: atena takes over single feeds that sentinel cannot get (2026-12-22)
 
 On 21 December the ssh key of sentinel stopped working at 22:29. The weather of ARSO comes over atena since ARSO's server does not answer sentinel, so it stopped, until 00:07. atena stood by, as D-023 has it, for a sentinel that is silent as a whole; this one was collecting everything else. The owner had expected atena to step in.
