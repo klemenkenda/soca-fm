@@ -4,7 +4,9 @@
 
 **Suggested model:** Opus for part A–C (the shared framework: time helpers, poller base, chunk planning) and for the three live pollers, where a mistake loses data. Sonnet for migrating the remaining modules one by one against the checklist in part D; each migration is small and test-guarded. Haiku is enough for the mechanical renames of CLI arguments once the alias table exists.
 
-## State (2026-12-20)
+## State (2026-12-21): done
+
+Closed by the owner on 2026-12-21. Everything is merged and runs on sentinel and atena. One item is carried as a follow-up and does not keep the plan open: `arso_meteo`'s retries through `http.fetch` (part D, case 3), to be changed after its archive download has finished.
 
 🟢 done · 🟠 partly done or being worked on · ⚪ open. Decisions taken on the way: `docs/DECISIONS.md` D-029.
 
@@ -13,10 +15,10 @@
 | A Shared helpers | 🟢 | `ingest/timeutil.py`, `textutil.py`, `http.py`, `chunks.py`, `meta.py` |
 | B Contract | 🟢 | `ingest/contract.py`; the command line is built from `SPEC` (`ingest/cli.py`); `tests/test_contract.py` with a listing of `raw/<source>` from sentinel per source (`tests/fixtures/raw_listing/`, 41 sources, 18,894 names) |
 | C Poller base | 🟢 | `ingest/poller.py`, `tests/test_poller.py` |
-| C Poller migrations | 🟠 | In code: `plants_live`, `traffic` (NAP counters), `goriva` snapshot, `arso_live`, `nap`, one pull request each. **None is deployed**; the 48-hour comparison of each is open. `arso_hydro recent` stores only new rows (step 13). Not on the base, with reasons in D-029: `sos112 --live`, `radioaktivnost --latest` |
+| C Poller migrations | 🟢 | In code: `plants_live`, `traffic` (NAP counters), `goriva` snapshot, `arso_live`, `nap`, one pull request each. All run on sentinel and atena since 2026-12-20; compared with atena on the evening of the change (below). `arso_hydro recent` stores only new rows (step 13). Not on the base, with reasons in D-029: `sos112 --live`, `radioaktivnost --latest` |
 | D Other connectors | 🟢 | 38 connectors, one commit each; with the pollers every connector declares `SPEC`. `inventory` and `provenance` are reports, not connectors, and keep the plain form |
 | E Known defects | 🟢 | each its own commit with a test; see below for the one left to the owner |
-| F Scheduler from manifests | 🟠 | In code: `jobs/services.py` is built from `SPEC`; `bulk.py`, `covering()`, `COVERED_LANES`, `EXTRA_DOWNLOADS` are deleted. Not deployed. The same 25 services and 17 queues as before (`tests/fixtures/scheduler_before_plan09.json`) |
+| F Scheduler from manifests | 🟢 | In code: `jobs/services.py` is built from `SPEC`; `bulk.py`, `covering()`, `COVERED_LANES`, `EXTRA_DOWNLOADS` are deleted. Runs on both machines since 2026-12-20. The same 25 services and 17 queues as before (`tests/fixtures/scheduler_before_plan09.json`) |
 
 **Pull requests, in the order they must be merged** (each is based on the one before): #6 framework and connectors (merged) · #12 `plants_live` (merged) · #9 `traffic` · #10 `goriva` snapshot · #13 `arso_live` · #15 `nap` · #16 the scheduler.
 
@@ -136,7 +138,7 @@ Every connector declares what it is and how it runs in one form, uses the same h
 - [x] `SPEC` with products; `run(product, opts)`; old flags aliased. (All 42; `tests/test_contract.py` checks each and every command the scheduler starts.)
 - [x] Chunking through `chunks.plan_*` and `todo`; delete the module's own open-chunk logic and its `progress()` (the dashboard and scheduler use `plan()`). (Two accepted exceptions keep their own loop: `arso_meteo`, `atena`; cases 1 and 2 below.)
 - [x] Time conversion through `timeutil`, with the DST choice stated. (No other conversion is left in `ingest/`; the choices that differ from the default are the table in D-029.)
-- [ ] Retries through `http.fetch`; delete the local loop. (Open only for `arso_meteo`, case 3 below; `gee` and `cdse_stats` are accepted exceptions.)
+- [x] Retries through `http.fetch`; delete the local loop. (`gee` and `cdse_stats` are accepted exceptions; `arso_meteo`, case 3 below, is a follow-up by the owner's decision of 2026-12-21.)
 - [x] Metadata through `SeriesMeta`; units and period filled; coordinates numeric. (`static_layers` has no series: case 6 below.)
 - [x] No swallowed exceptions; failed chunks are logged as errors and the run exits non-zero if any chunk failed and nothing was written. (Second pass: through `run_chunks` wherever it runs; `arso_meteo`, `arso_potresi`, `atena` read one by one.)
 - [x] Empty answers for closed chunks are marked empty (today `cdse_stats`, `open_meteo`, `sistat`, `eurostat` ask again every run). (Second pass; `ecmwf_opendata` after 7 days, case 8 below.)
@@ -163,7 +165,7 @@ The eight cases that were left, as the owner decided them on 2026-12-20 (the sug
 |---|---|---|---|---|
 | 1 | Chunking | `arso_meteo` | one request covers several years of a station (a block of chunks), under the ARSO gate; it plans with `Chunk` and `todo` but has its own loop | **accepted**: `run_chunks` fetches one chunk at a time, and more requests to ARSO is what the rules forbid |
 | 2 | Chunking | `atena` | an import, not a download: one extract fills many chunks and chunks overlap at their edges | **accepted**: it runs once per archive |
-| 3 | Retries | `arso_meteo` | three attempts per block in its own loop | **open**: to change after its archive download has finished, tested against the listing first |
+| 3 | Retries | `arso_meteo` | three attempts per block in its own loop | **follow-up** (owner, 2026-12-21: does not keep the plan open): to change after its archive download has finished, tested against the listing first |
 | 4 | Retries | `gee` | the Earth Engine client raises its own errors; `http.fetch` does not apply | **accepted** |
 | 5 | Retries | `cdse_stats` | one retry with a new token after 401 | **accepted** |
 | 6 | Metadata | `static_layers` | files of other formats (borders, elevation), no series | **accepted**: there is nothing to describe |
