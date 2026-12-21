@@ -122,7 +122,7 @@ For each: connector → importer → `entity` (+ `entity_xref` with the register
 
 14. **Official warnings** (new connector, `ingest/arso_warnings.py`): ARSO publishes weather and hydrological warnings per region; *verify the current feed address and format (CAP XML is expected) before writing the parser*. Store the raw CAP file per poll (bronze), one event per (region, hazard, validity), type `official_warning` and its sub-types (they are in `events/event_types.csv` already). Poll every 10–15 minutes through the ARSO gate. The importer is one more kind in `events/files.py` (`KINDS`), with its file pattern in `ingest/common.EVENT_FILES`; link each event to the region or municipality entities of part B. These are shown first wherever our own alerts are shown (PLAN.md O-5); plan 11, step 18 reads them.
 
-    *Built (D-094) on MeteoAlarm's feed, which carries ARSO's weather, avalanche and flood warnings in one place under CC BY 4.0: connector `ingest/meteoalarm.py`, reader `events/warnings.py`. An outline in place of a link to an entity. Showing them first beside our own alerts is the web's part (plan 15).*
+    *Declarations of fire danger by URSZR are not in it: they are published as news and PDF, and its site smok.sos112.si names no open feed.* *Built (D-094) on MeteoAlarm's feed, which carries ARSO's weather, avalanche and flood warnings in one place under CC BY 4.0: connector `ingest/meteoalarm.py`, reader `events/warnings.py`; deployed on 2026-12-21 (15:46-15:50). An outline in place of a link to an entity. Showing them first beside our own alerts is the web's part (plan 15).*
 
 ## G. Events and entities (moved here from plan 10, D-045)
 
