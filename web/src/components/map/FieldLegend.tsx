@@ -43,8 +43,12 @@ export function FieldLegend({ field }: { field: MapField }) {
             change: `${field.change > 0 ? '+' : ''}${say(field.change)}`,
           })}
       </p>
-      <p>{t(`map.fieldNote.${field.id}`)}</p>
-      <Attribution credits={field.attribution} />
+      <p>{t('map.fieldSources', { names: field.attribution.map((c) => c.title).join(', ') })}</p>
+      <details>
+        <summary>{t('map.fieldAbout')}</summary>
+        <p>{t(`map.fieldNote.${field.id}`)}</p>
+        <Attribution credits={field.attribution} />
+      </details>
     </section>
   );
 }

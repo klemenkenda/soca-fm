@@ -564,7 +564,10 @@
       "pm10": "Only within 10 km of a station; elsewhere there is nothing to base a value on. Unchecked hourly data; the daily limit is 50 µg/m³.",
       "precipitation_climate": "Average per year. The colours mean the same in all three periods.",
       "temperature_climate": "Average of the daily highest and lowest. The colours mean the same in all three periods."
-    }
+    },
+    "fieldPeriod": "Period of the map",
+    "fieldAbout": "How it is made, and licences",
+    "fieldSources": "Sources: {{names}}"
   },
   "licence": {
     "title": "Licence of the data",

@@ -594,7 +594,10 @@
       "pm10": "Samo do 10 km od postaje; drugod ni podlage za vrednost. Nepreverjeni urni podatki; dnevna mejna vrednost je 50 µg/m³.",
       "precipitation_climate": "Povprečje na leto. Barve pomenijo isto v vseh treh obdobjih.",
       "temperature_climate": "Povprečje najvišje in najnižje dnevne temperature. Barve pomenijo isto v vseh treh obdobjih."
-    }
+    },
+    "fieldPeriod": "Obdobje zemljevida",
+    "fieldAbout": "Kako nastane in licence",
+    "fieldSources": "Viri: {{names}}"
   },
   "licence": {
     "title": "Licenca podatkov",
