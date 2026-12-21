@@ -66,14 +66,21 @@ test('an operator acknowledges an open alert with a note', async ({ page }) => {
 });
 
 test('the alerts page also lists what the board shows, and what the forecasts expect', async ({ page }) => {
-  const api = await serveApi(page, board(answers(OPERATOR)));
+  const table = board(answers(OPERATOR));
+  table['official warnings'] = {
+    body: {
+      type: 'FeatureCollection', attribution: [],
+      features: [officialWarning(81, 'warning_flood', 1, -1, 6, { area_en: 'Upper Sava', text_en: 'Rivers will rise.' })],
+    },
+  };
+  const api = await serveApi(page, table);
   await page.goto('/alerts');
   const incidents = page.getByRole('region', { name: /Incidents of the last 24 hours/ });
   await expect(incidents.getByRole('listitem').filter({ hasText: 'fire' }).first()).toBeVisible();
   await expect(incidents.getByRole('listitem').filter({ hasText: 'traffic accident' })).toHaveCount(1);
   await expect(page.getByRole('region', { name: 'Expected warnings' })).toContainText('probability 62%');
   const official = page.getByRole('region', { name: 'Official warnings of ARSO' });
-  await expect(official).toContainText(/flood: Zgornja Sava/);
+  await expect(official).toContainText('Floods: Upper Sava');
   await official.getByText('What it says').click();
   await expect(official.getByText('Rivers will rise.')).toBeVisible();
   // the menu counts them all
@@ -83,6 +90,35 @@ test('the alerts page also lists what the board shows, and what the forecasts ex
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/alerts.png', fullPage: true });
   await page.getByRole('button', { name: 'Alarms', exact: true }).click(); // these have no level
   await expect(incidents).toHaveCount(0);
+  expect(api.unexpected).toEqual([]);
+});
+
+test('official warnings are on the map, with the forecasts of rivers and in operations, not beside air', async ({ page }) => {
+  const table = answers(OPERATOR);
+  table['official warnings'] = {
+    body: {
+      type: 'FeatureCollection', attribution: [],
+      features: [
+        officialWarning(81, 'warning_flood', 2, -1, 6, { area_en: 'Upper Sava' }),
+        officialWarning(82, 'warning_avalanche', 1, 5, 20, { area_en: 'North-West', office: 'snow' }),
+      ],
+    },
+  };
+  const api = await serveApi(page, table);
+  await page.goto('/map');
+  const warnings = page.getByRole('region', { name: 'Official warnings of ARSO' });
+  await expect(warnings).toContainText('Avalanches: North-West');
+  await expect(page.locator('.leaflet-container canvas').first()).toBeVisible();
+  if (process.env.SHOT) {
+    await page.waitForTimeout(1000);
+    await page.screenshot({ path: 'test-results/map-official.png' });
+  }
+  await page.goto('/forecasts?group=rivers');
+  await expect(warnings).toContainText('Floods: Upper Sava');
+  await expect(warnings).not.toContainText('Avalanches');
+  await page.goto('/ops');
+  await page.getByRole('button', { name: /Official warnings of ARSO 2 official warnings/ }).click();
+  await expect(page.getByRole('complementary').getByText('Avalanches')).toBeVisible();
   expect(api.unexpected).toEqual([]);
 });
 

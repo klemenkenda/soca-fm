@@ -1,38 +1,44 @@
-// The official warnings of ARSO: before our own alerts wherever those are listed (PLAN.md, O-5), and said to be ARSO's.
+// The official warnings of ARSO: before our own alerts wherever those are listed (PLAN.md, O-5), and said to be
+// ARSO's. With the board's icons and colours.
 import { useTranslation } from 'react-i18next';
 
+import { useEntity } from '../../api/queries';
 import { formatTime } from '../../format';
 import { Attribution } from '../Attribution';
+import { within } from '../board/marks';
+import { areaOf, wordsOf, type Official, type OfficialHazard } from '../board/official';
+import { OfficialIcon } from '../board/OfficialIcon';
 import css from '../overview/overview.module.css';
-import { useEventNames } from '../overview/eventNames';
-import { AlertIcon } from './AlertIcon';
-import type { Glyph } from './kinds';
 import own from './OfficialWarnings.module.css';
-import { useOfficial, type Official } from './useOfficial';
+import { gather, useOfficial } from './useOfficial';
 
-const GLYPH: Record<string, Glyph> = {
-  warning_flood: 'water',
-  warning_rain: 'water',
-  warning_coast: 'water',
-  warning_wind: 'air',
-  warning_heat: 'temperature',
-  warning_cold: 'temperature',
-};
-const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
+interface Props {
+  /** Only those whose area this place lies in. */
+  at?: { lon?: number | null; lat?: number | null };
+  /** Only these kinds. */
+  hazards?: OfficialHazard[];
+}
 
 /** Nothing at all when there is none. */
-export function OfficialWarnings() {
-  const { t, i18n } = useTranslation();
+export function OfficialWarnings({ at, hazards }: Props) {
+  const { t } = useTranslation();
   const { query, items } = useOfficial();
-  const { nameOf } = useEventNames(i18n.language);
   if (query.isError) return <p className={css.quiet}>{t('official.failed')}</p>;
-  if (items.length === 0) return null;
+  const groups = gather(
+    items.filter(
+      (o) =>
+        (!hazards || hazards.includes(o.hazard)) &&
+        (!at || (at.lon != null && at.lat != null && within(at.lon, at.lat, o.geometry))),
+    ),
+  );
+  if (groups.length === 0) return null;
+  const title = t(at ? 'official.here' : 'official.title');
   return (
-    <section className={own.section} aria-label={t('official.title')}>
-      <h3>{t('official.title')}</h3>
+    <section className={own.section} aria-label={title}>
+      <h3>{title}</h3>
       <ul className={css.alerts}>
-        {items.map((w) => (
-          <Warning key={w.id} of={w} name={nameOf(w.type)} />
+        {groups.map((g) => (
+          <Warning key={g[0]!.id} of={g} />
         ))}
       </ul>
       <Attribution credits={query.data?.attribution} />
@@ -40,42 +46,44 @@ export function OfficialWarnings() {
   );
 }
 
-function Warning({ of: w, name }: { of: Official; name: string }) {
+/** Those for the place of a series. The place is asked for only while there are warnings at all. */
+export function OfficialWarningsAt({ entity }: { entity: number }) {
+  return useOfficial().items.length > 0 ? <AtEntity id={entity} /> : null;
+}
+
+function AtEntity({ id }: { id: number }) {
+  const place = useEntity(id, useTranslation().i18n.language).data;
+  return place ? <OfficialWarnings at={place} /> : null;
+}
+
+function Warning({ of }: { of: Official[] }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const first = w.events[0]!.attrs;
-  // the waters service writes in English only
-  const said = (key: string) => text(first[`${key}_${lang}`]) ?? text(first[`${key}_en`]) ?? text(first[`${key}_sl`]);
-  const areas = [
-    ...new Set(w.events.map((e) => text(e.attrs[lang === 'sl' ? 'area' : 'area_en']) ?? text(e.attrs.area))),
-  ].filter((a): a is string => a != null);
-  const words = [said('text'), said('advice')].filter((x): x is string => x != null);
-  const web = text(first.web);
+  const o = of[0]!;
+  const words = [wordsOf(o, 'text', lang), wordsOf(o, 'advice', lang)].filter((w) => w.text);
+  const web = typeof o.attrs.web === 'string' && /^https?:\/\//i.test(o.attrs.web) ? o.attrs.web : null;
+  const kind = t(`arso.kind.${o.hazard}`);
+  const when = { from: formatTime(o.start, lang), to: o.end ? formatTime(o.end, lang) : '' };
   return (
     <li>
-      <AlertIcon shape="hazard" glyph={GLYPH[w.type] ?? 'other'} level={w.severity >= 3 ? 'alarm' : 'warning'} />
+      <span className={own.icon}>
+        <OfficialIcon hazard={o.hazard} severity={o.severity} announced={o.announced} />
+      </span>
       <span className={css.alertText}>
         <span>
-          <b>{name}</b>
-          {areas.length > 0 && `: ${areas.join(', ')}`}
+          <b>{kind.charAt(0).toLocaleUpperCase(lang) + kind.slice(1)}</b>
+          {`: ${[...new Set(of.map((x) => areaOf(x, lang)))].join(', ')}`}
         </span>
         <small>
-          <span className={own.colour} data-severity={Math.min(w.severity, 3)}>
-            {t(`official.severity.${Math.min(w.severity, 3)}`)}
-          </span>
-          {', '}
-          {t(w.ahead ? 'official.ahead' : 'official.until', {
-            from: formatTime(w.start, lang),
-            to: formatTime(w.end, lang),
-          })}
+          {t(`arso.severity.${o.severity}`)}, {t(o.announced ? 'official.ahead' : 'official.until', when)}
         </small>
         {(words.length > 0 || web) && (
           <details className={own.more}>
             <summary>{t('official.more')}</summary>
-            {words.map((x) => (
-              <p key={x}>{x}</p>
+            {words.map((w) => (
+              <p key={w.text}>{w.text}</p>
             ))}
-            {web && /^https?:\/\//i.test(web) && (
+            {web && (
               <a href={web} target="_blank" rel="noreferrer noopener">
                 {t('official.web')}
               </a>

@@ -633,21 +633,6 @@ export function useOfficialWarnings(at: string) {
   });
 }
 
-/** The official warnings (ARSO) that end after a time: in force or announced. */
-export function useOfficialEvents(after: string) {
-  return useQuery({
-    queryKey: ['official', after],
-    queryFn: () =>
-      unwrap(
-        api.GET('/api/v1/events', {
-          params: { query: { type: ['official_warning'], ends_after: after, limit: 1000 } },
-        }),
-      ) as Promise<Schemas['EventPage']>,
-    refetchInterval: 300_000,
-    placeholderData: (before) => before,
-  });
-}
-
 /** The events of some types since a time, for the board. */
 export function useBoardEvents(types: string[], start: string) {
   return useQuery({
