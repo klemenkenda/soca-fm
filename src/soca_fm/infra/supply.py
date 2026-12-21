@@ -46,7 +46,16 @@ SRID = 3794
 KINDS = ("Transformatorska postaja", "Steber ali drog", "Priključna omarica")
 # run by the distribution company on paper, yet they feed no distribution network
 NOT_SUPPLIER = re.compile(r"^HE 110|^TE-TOL|NEAKTIVEN|BERIČEVO", re.I)
-ASSETS = ("hospital", "health_centre", "care_home", "wastewater_plant", "gas_point", "airport")
+ASSETS = (
+    "hospital",
+    "health_centre",
+    "care_home",
+    "wastewater_plant",
+    "gas_point",
+    "airport",
+    "fire_station",
+    "police_station",
+)
 
 
 def territories(conn: Conn, path: Path) -> int:

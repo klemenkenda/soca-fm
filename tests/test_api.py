@@ -555,7 +555,8 @@ def test_series_by_source_quantity_entity_and_key(client):
 
     one = ok(client.get(f"{V1}/series/1"), models.SeriesDetail)
     assert one["key"] == "arso_live:S1:t" and one["latest"]["value"] == 24.5
-    assert one["meta"] == {"station": "S"}  # never the provider's raw record
+    assert one["meta"] == {"station": "S", "name": "Air temperature at 2 m"}  # never the provider's raw record
+    assert one["name"] == "Air temperature at 2 m" and item["name"] is None  # what the pages call the series
     assert one["first_ts"] == DAY1  # UTC, whatever zone the connection would use
     assert ok(client.get(f"{V1}/series/by-key", params={"key": "arso_live:S1:t"})) == one
     for url in (f"{V1}/series/25", f"{V1}/series/999", f"{V1}/series/by-key?key=sunseed:M1:p1", f"{V1}/series/25/data"):

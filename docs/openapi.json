@@ -4313,6 +4313,18 @@
             ],
             "title": "Measured At"
           },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the series is, in English.",
+            "title": "Name"
+          },
           "place": {
             "anyOf": [
               {
@@ -9069,6 +9081,21 @@
             ],
             "title": "N Obs"
           },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the series is, in English: it tells apart series of one place and quantity.",
+            "examples": [
+              "Production of hydro plants on the transmission grid"
+            ],
+            "title": "Name"
+          },
           "official": {
             "title": "Official",
             "type": "boolean"
@@ -9408,6 +9435,21 @@
               }
             ],
             "title": "N Obs"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the series is, in English: it tells apart series of one place and quantity.",
+            "examples": [
+              "Production of hydro plants on the transmission grid"
+            ],
+            "title": "Name"
           },
           "official": {
             "title": "Official",
@@ -9830,6 +9872,21 @@
               }
             ],
             "title": "N Obs"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the series is, in English: it tells apart series of one place and quantity.",
+            "examples": [
+              "Production of hydro plants on the transmission grid"
+            ],
+            "title": "Name"
           },
           "official": {
             "title": "Official",

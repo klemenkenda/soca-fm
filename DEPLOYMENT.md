@@ -454,6 +454,11 @@ Outlines and official codes of municipalities, administrative units and settleme
 - Needs the municipalities of register B1 (the entities' parents); no migration.
 - The entities are `restricted` while the licence of the register's publication is not stated (D-064).
 
+**Fire and police stations** (D-101): of OpenStreetMap, under the ODbL.
+
+- `python -m soca_fm.ingest osm` (5 MB, seconds; by hand, Geofabrik makes the extract nightly), then `python -m soca_fm.infra stations` (seconds). A file that lacks more than a tenth of the places held is refused.
+- After it: `infra dependencies`, `infra landslides`, `infra wildfire`, `infra exposure`, because these are critical places.
+
 **Flood zones** (D-067; deployed on sentinel on 2026-12-21, 02:07-02:22, migration 0015): the integral flood hazard map of DRSV in `hazard_zone`, and the critical entities in it.
 
 | To | Run |

@@ -1581,3 +1581,15 @@ The owner asked which model makes a forecast and how good it is, in numbers peop
 - **Percent** is the mean absolute error over the mean measured value, and only where zero means none: not for levels and temperatures.
 - **On the page of a model** the numbers of a group are medians over its series. The skill stays the geometric mean of D-057.
 - **What R2 hides.** A slow river has a high R2 with any model, the simplest too. The page of a model therefore shows it beside the other models, and says so.
+
+## D-101: Fire and police stations come from OpenStreetMap (2026-12-21)
+
+Plan 12, register B4. The owner asked for them from OpenStreetMap, since no open national register of either was found. Connector `osm`, importer `infra/stations.py`.
+
+- **The nightly extract of Geofabrik, in parts.** The public query servers were overloaded all day. The extract is a zip of 0.8 GB; its two layers of points of interest are read with requests for parts of the file, 5 MB in a few seconds, without a new dependency.
+- **What it gives** (extract of 2026-12-20): 912 fire stations and 111 police places in Slovenia. For comparison: about 1,300 volunteer fire societies, and 99 police stations by the police's own page. So some fire stations are missing, and the police places include offices, administrations and doubles in kind.
+- **Left out:** offices of the fire brigades' associations, training grounds, border crossings, municipal wardens. Two objects of a kind within 100 m are one place.
+- **The kind is read from the name** (`attrs.register.kind`) and is `unknown` where the name does not say. Most fire stations are houses of volunteers, not manned at all hours: do not read a count as a readiness.
+- **Kept separable.** The licence is the ODbL (share-alike): `attrs.origin` begins with `osm:`, `geom_quality` is `approximate`. An entity's page and the exposure answers credit it. A database given on under other terms must leave these out.
+- **Counted like other critical places** in the exposure, and in the dependencies (assumed supply area, single road in): 93 fire stations and 17 police places have a single road in.
+- An official list replaces them when there is one.

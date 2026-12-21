@@ -22,7 +22,7 @@ import { QuantityMap, useNewest } from '../components/overview/QuantityMap';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer, Failed, Loading, NoData } from '../components/states';
 import { Value } from '../components/Value';
-import { formatAge, formatDay, formatNumber, formatTime, formatUnit, plainCode } from '../format';
+import { formatAge, formatDay, formatNumber, formatTime, formatUnit, plainCode, seriesLabel } from '../format';
 import { useNow } from '../hooks';
 import css from './dashboard.module.css';
 import { ExposureBuildings, ExposureMap, ExposureRanking, ExposureSummary } from './exposure';
@@ -112,7 +112,7 @@ function useQuantityName() {
 function useNamedSeries(id: number) {
   const series = useSeries(id);
   const nameOf = useQuantityName();
-  const name = nameOf(series.data?.quantity ?? series.data?.variable);
+  const name = seriesLabel(series.data ?? {}, nameOf(series.data?.quantity ?? series.data?.variable));
   return { series, title: [series.data?.place, name].filter(Boolean).join(': ') };
 }
 
