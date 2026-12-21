@@ -191,7 +191,14 @@
       "1d": "Shown as daily means, with the band from lowest to highest."
     },
     "csv_one": "Download these values as CSV ({{count}} line)",
-    "csv_other": "Download these values as CSV ({{count}} lines)"
+    "csv_other": "Download these values as CSV ({{count}} lines)",
+    "thresholds": "Thresholds",
+    "level": {
+      "info": "Limit",
+      "warning": "Warning",
+      "alarm": "Alarm"
+    },
+    "basis": "source"
   },
   "entity": {
     "name": "Name",
@@ -439,7 +446,10 @@
     "eventCount_one": "{{n}} event",
     "eventCount_other": "{{n}} events",
     "severity": "severity {{n}}",
-    "behind": "behind"
+    "behind": "behind",
+    "implausible_one": "{{n}} implausible value left out",
+    "implausible_other": "{{n}} implausible values left out",
+    "barHint": "bar height: amount (a third of the map's); a dot: none"
   },
   "map": {
     "title": "Map",

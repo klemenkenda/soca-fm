@@ -291,3 +291,19 @@ export type MapSite = Schemas['MapSite'];
 export function useMapSites() {
   return useQuery({ queryKey: ['map-sites'], queryFn: () => unwrap(api.GET('/api/v1/map/sites')), staleTime: 300_000 });
 }
+
+export type SeriesRule = Schemas['SeriesRule'];
+
+/** The warning and alarm lines of a series, from the alert rules. */
+export function useThresholds(id: number, lang: string) {
+  return useQuery({
+    queryKey: ['series-rules', id, lang],
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/v1/series/{series_id}/rules', {
+          params: { path: { series_id: id }, query: { lang: lang === 'sl' ? 'sl' : 'en' } },
+        }),
+      ),
+    staleTime: 3_600_000,
+  });
+}

@@ -18,9 +18,19 @@ import {
 } from '../api/queries';
 import { Attribution } from '../components/Attribution';
 import { Activity } from '../components/overview/Activity';
-import { diverging, HEAT, HEAT_EDGES, heatClass, sequential, type Classes } from '../components/overview/geo';
+import {
+  barTop,
+  diverging,
+  even,
+  HEAT,
+  HEAT_EDGES,
+  heatClass,
+  plausible,
+  sequential,
+  type Classes,
+} from '../components/overview/geo';
 import css from '../components/overview/overview.module.css';
-import { SloveniaMap, type Cell, type Station } from '../components/overview/SloveniaMap';
+import { BAR_MAX, SloveniaMap, type Cell, type Station } from '../components/overview/SloveniaMap';
 import { formatAge, formatNumber, formatTime, formatUnit } from '../format';
 import { StoreStrip } from './Situation';
 
@@ -34,7 +44,10 @@ const LAYERS = [
   'water_temperature',
   'events',
 ];
-const DIVERGING = new Set(['air_temperature', 'water_temperature']);
+/** How each layer's values are shown: cold and warm around 0 °C, even steps, quantiles, or bars of the amount. */
+const DIVERGING = new Set(['air_temperature']);
+const EVEN = new Set(['water_temperature']);
+const BARS: Record<string, string> = { snow_depth: 'var(--seq-2)', precipitation: 'var(--seq-4)' };
 /** A station's value older than this is not on the map: it would not be "now". */
 const FRESH_S = 26 * 3600;
 
@@ -112,7 +125,7 @@ export function Overview() {
     code === 'events' ? t('overview.eventsLayer') : (quantities.data?.get(code)?.name ?? code.replace(/_/g, ' '));
 
   // the stations of the layer, coloured by class
-  const fresh = useMemo(
+  const recentOnes = useMemo(
     () =>
       (latest.data?.items ?? []).filter(
         (s): s is LatestItem & { lon: number; lat: number; value: number } =>
@@ -120,17 +133,31 @@ export function Overview() {
       ),
     [latest.data],
   );
+  // a broken sensor (a citizen thermometer at -110 °C) is left off the map and counted, so the scale shows the weather
+  const quantity = quantities.data?.get(layer);
+  const [fresh, implausible] = useMemo(() => {
+    const ok = plausible(
+      recentOnes.map((s) => s.value),
+      quantity?.valid_min,
+      quantity?.valid_max,
+    );
+    return [recentOnes.filter((s) => ok(s.value)), recentOnes.filter((s) => !ok(s.value))];
+  }, [recentOnes, quantity]);
   const classes = useMemo(() => {
     const values = fresh.map((s) => s.value);
-    return DIVERGING.has(layer) ? diverging(values) : sequential(values);
+    return DIVERGING.has(layer) ? diverging(values) : EVEN.has(layer) ? even(values) : sequential(values);
   }, [fresh, layer]);
   const unit = formatUnit(fresh[0]?.unit);
   const digits = layer === 'discharge' ? 1 : 1;
+  // snow and rain are amounts: a bar per station, as tall as the amount on one scale for all
+  const barColour = BARS[layer];
+  const top = barColour ? barTop(fresh.map((s) => s.value)) : 1;
   const stations: Station[] = fresh.map((s) => ({
     key: s.series_id,
     lon: s.lon,
     lat: s.lat,
-    colour: classes.colours[classes.classOf(s.value)]!,
+    colour: barColour ?? classes.colours[classes.classOf(s.value)]!,
+    bar: barColour ? s.value / top : undefined,
     href: `/series/${s.series_id}`,
     tip: (
       <>
@@ -234,7 +261,23 @@ export function Overview() {
                 <li className={css.legendUnit}>{t('overview.perCell')}</li>
               </ol>
             ) : (
-              fresh.length > 0 && <Legend classes={classes} unit={unit} digits={digits} />
+              fresh.length > 0 &&
+              (barColour ? (
+                <ol className={css.barLegend} aria-label={t('overview.legend')}>
+                  {[top / 4, top / 2, top].map((v) => (
+                    <li key={v}>
+                      <span
+                        style={{ height: 3 + (BAR_MAX * (v / top)) / 3, background: barColour }}
+                        aria-hidden="true"
+                      />
+                      {formatNumber(v, lang, 1)} {unit}
+                    </li>
+                  ))}
+                  <li className={css.legendUnit}>{t('overview.barHint')}</li>
+                </ol>
+              ) : (
+                <Legend classes={classes} unit={unit} digits={digits} />
+              ))
             )}
             <span className={css.count}>
               {isEvents
@@ -242,6 +285,21 @@ export function Overview() {
                 : latest.isPending
                   ? t('state.loading')
                   : t('overview.stations', { count: fresh.length, n: formatNumber(fresh.length, lang) })}
+              {!isEvents && implausible.length > 0 && (
+                <>
+                  {', '}
+                  <span
+                    title={implausible
+                      .map((s) => `${s.name}: ${formatNumber(s.value, lang, digits)} ${unit}`)
+                      .join('\n')}
+                  >
+                    {t('overview.implausible', {
+                      count: implausible.length,
+                      n: formatNumber(implausible.length, lang),
+                    })}
+                  </span>
+                </>
+              )}
             </span>
           </div>
           {!isEvents && fresh.length > 0 && (

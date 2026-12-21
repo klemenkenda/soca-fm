@@ -4,6 +4,36 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: Plan 13, what is kept of a forecast run (code only; nothing runs)
+
+- The owner's rule (D-057): a run stays whole for 90 days, then keeps only its median at the lead times 1, 3, 6, 12, 24, 48 and 72 h. It is `retention` in `targets.yaml`; `forecast/retain.py` thins, `python -m soca_fm.forecast thin [--dry]` by hand, and the worker asks for it once a day.
+- A thinned run is never scored again; its scores stay. Providers' forecasts and scenario runs are not thinned.
+- Still not a service: no forecast is stored on sentinel, so there is nothing to thin.
+
+## 2026-12-21: Plan 13, forecast runs through the job queue (code only; not a service)
+
+- New: `src/soca_fm/forecast/worker.py`, `python -m soca_fm.forecast worker` and `due`. The service asks the queue `forecast` for every enabled group whose issue time has come and for the day's scoring, and does the jobs one by one, each in one transaction (D-057, the owner's choice of the queue).
+- **It is not in `jobs/services.py`**: nothing starts on sentinel with a pull. Adding the service is what begins to store forecasts; that waits for the owner's word on what is kept of a run.
+- Lead buckets for horizons beyond a week (8 to 30 days, 31 days and more), for the daily groups on the archives. They exist in back-test files only; `forecast_score` admits the first five, as before.
+
+## 2026-12-21: Plan 12, health providers on sentinel (01:12 to 01:15)
+
+With the owner's go, in the live checkout:
+
+- `git pull` to 78d9710 (only PR #87 was new); `python -m soca_fm.registry sync` (sources `zzzs_rizddz`, restricted, and `gurs_rn`, public).
+- `python -m soca_fm.ingest zzzs_rizddz`: `rizddz_20261220.zip`, 0.5 MB. `python -m soca_fm.ingest gurs_rn`: `addresses_20261219.zip`, 109 MB.
+- `python -m soca_fm.infra health`: 728 entities created (31 hospitals, 60 health centres, 385 pharmacies, 252 care homes), all with their municipality, 724 placed at their house number, all `restricted`. A second run skipped the files. No migration, nothing restarted.
+- `infra check`: 27 public hospitals, as NIJZ counts (check 4).
+## 2026-12-21: ARSO's river and groundwater pages of summer 2020 in the live corpus (01:03 to 01:07)
+
+With the owner's go:
+
+- PR 78 (the crawl's series belong to ARSO's gauges in the registry) and PR 81 (the rest of plan 13's first part) merged; sentinel pulled.
+- `python -m soca_fm.ingest atena --what arso2020` on sentinel, in the live checkout: both extracts fetched from atena (reading only there), `arso_amp2020_surface.parquet` (2.78 M rows, 520 series) and `arso_amp2020_ground.parquet` (0.48 M rows, 156 series) written to `data\raw\atena`. Log: `data\logs\atena_arso2020_import.log`.
+- The registry job and the loader took it from there: 676 series, 3,263,520 values, 2020-05-23 to 2020-09-15, on 250 `arso_hydro` entities and four wells without an ARSO code. 147 gauges now have discharge from both the live feed and the crawl.
+- A first start of the import, straight from an ssh session, hung for 37 minutes without doing anything: the connector's own ssh to atena waits for ever when started that way. It was stopped (only its own processes) and started again detached; then it took four minutes. DEPLOYMENT.md (remote commands) says so now.
+- A back-test of the group `rivers` over summer 2020 (files only, `D:\Users\Klemen\soca-fm-plan13-out\summer2020`); numbers in D-057. The worktree `soca-fm-plan13` on sentinel stands at main.
+
 ## 2026-12-21: Plan 12, hospitals and other health providers (code only; nothing is deployed)
 
 The two registers were downloaded to a laptop and imported into a local database for the trial.
@@ -11,6 +41,12 @@ The two registers were downloaded to a laptop and imported into a local database
 - `ingest/zzzs_rizddz.py`: RIZDDZ, the register of providers of health care, as ZZZS publishes it nightly. `ingest/gurs_rn.py`: GURS's register of addresses (CC BY 4.0). `ingest/jgp.py`: the JGP download, now shared with `gurs_kgi`.
 - `infra/health.py`, `python -m soca_fm.infra health`: 31 hospitals (27 public, as NIJZ counts), 60 health centres, 385 pharmacies, 252 care homes; 724 of 728 placed at their house number (D-064).
 - To deploy: DEPLOYMENT.md §3.14, "Health and care".
+
+## 2026-12-21: threshold lines on the charts, better scales on the overview (code, D-065)
+
+- Earlier on 2026-12-21, deployed on sentinel: #83 (overview and map; `jobs restart api` and `jobs restart dashboard`) and #84 (minimizing the menu and the layers, full screen; build only).
+- New: `place` on series; the lines of `/series/{id}/rules` on the charts; plausible values and better classes on the overview, bars for snow and precipitation.
+- To deploy: pull, `jobs restart api`, build `web/`.
 
 ## 2026-12-21: Web application: the time axis of a chart shows the day (code only; not deployed)
 

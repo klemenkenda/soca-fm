@@ -2,7 +2,11 @@
 
     python -m soca_fm.forecast targets                     the groups and how many series each selects now
     python -m soca_fm.forecast run --group power           forecast a group for its newest issue time and store it
-    python -m soca_fm.forecast run --due                   ... every enabled group (what the scheduler will call)
+    python -m soca_fm.forecast run --due                   ... every enabled group, at once and by hand
+    python -m soca_fm.forecast worker                      the service: asks the queue "forecast" for what is due, and does it
+    python -m soca_fm.forecast worker --once               ... one pass, then exit
+    python -m soca_fm.forecast thin [--dry]                thin the runs older than the retention of targets.yaml
+    python -m soca_fm.forecast due                         what the service would ask for now (nothing is queued)
     python -m soca_fm.forecast run --group power --dry     ... nothing is stored; the forecast is summarised
     python -m soca_fm.forecast score [--group G] [--days N]   score the stored forecasts of the last N issue days
     python -m soca_fm.forecast backtest --group power --start 2026-11-01 --end 2026-12-01 [--every 24h] [--out DIR] [--forecasts]
@@ -26,7 +30,7 @@ import pandas as pd
 from soca_fm.config import get_settings
 from soca_fm.store import db
 
-from . import backtest, dataset, run, score, targets
+from . import backtest, dataset, retain, run, score, targets, worker
 
 log = logging.getLogger("soca_fm.forecast")
 
@@ -101,6 +105,23 @@ def cmd_score(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_worker(args: argparse.Namespace) -> int:
+    worker.run(passes=1 if args.once else None)
+    return 0
+
+
+def cmd_thin(args: argparse.Namespace) -> int:
+    with db.connect() as conn:
+        print(json.dumps(retain.thin(conn, targets.load(), dry=args.dry)))
+    return 0
+
+
+def cmd_due(args: argparse.Namespace) -> int:
+    with db.connect() as conn, conn.transaction(force_rollback=True):
+        print(json.dumps({"would_ask": worker.due(targets.load(), conn)}))
+    return 0
+
+
 def cmd_backtest(args: argparse.Namespace) -> int:
     t = targets.load()
     g = t.group(args.group)
@@ -138,6 +159,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--group")
     p.add_argument("--days", type=int, default=10, help="issue days to score again, counted back from today")
     p.set_defaults(f=cmd_score)
+    p = sub.add_parser("worker", help="the service of the queue forecast")
+    p.add_argument("--once", action="store_true", help="one pass, then exit")
+    p.set_defaults(f=cmd_worker)
+    p = sub.add_parser("thin", help="old runs keep only what the retention names")
+    p.add_argument("--dry", action="store_true", help="count the rows, delete nothing")
+    p.set_defaults(f=cmd_thin)
+    sub.add_parser("due", help="what the service would ask for now").set_defaults(f=cmd_due)
     p = sub.add_parser("backtest", help="forecasts for past issue times, scored, into files")
     p.add_argument("--group", required=True)
     p.add_argument("--start", required=True)

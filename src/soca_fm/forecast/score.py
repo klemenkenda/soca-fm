@@ -36,8 +36,11 @@ from soca_fm.store import db
 from . import dataset
 from .targets import Group, Targets, resolve
 
-LEAD_BUCKETS = (1, 7, 25, 49, 73)  # first hour of each: 1-6, 7-24, 25-48, 49-72, 73 and beyond
-LEAD_LABEL = {1: "1-6 h", 7: "7-24 h", 25: "25-48 h", 49: "49-72 h", 73: "73 h +"}
+# First hour of each bucket. The last two are reached only by the daily groups on the archives,
+# which are back-tested into files: the table forecast_score admits the first five (migration 0013),
+# enough for a stored forecast of up to seven days.
+LEAD_BUCKETS = (1, 7, 25, 49, 73, 169, 721)
+LEAD_LABEL = {1: "1-6 h", 7: "7-24 h", 25: "25-48 h", 49: "49-72 h", 73: "4-7 d", 169: "8-30 d", 721: "31 d +"}
 KEYS = ["model", "series_id", "issue_date", "lead_bucket"]
 METRICS = ["n", "n_all", "mae", "rmse", "pinball_avg", "crps_approx", "coverage_80", "mae_ref", "pinball_ref"]
 
@@ -167,6 +170,7 @@ _STORED = """
 SELECT m.name AS model, v.series_id, r.issue_time, v.valid_ts, v.q, v.value
   FROM forecast_run r JOIN model m USING (model_id) JOIN forecast_value v USING (run_id)
  WHERE r.scenario_run_id IS NULL AND r.status = 'done' AND r.inputs->'groups' ? %(group)s
+   AND NOT r.inputs ? 'thinned'  -- a thinned run (retain.py) has lost its quantiles: the scores it has stay as they are
    AND r.issue_time >= %(lo)s AND r.issue_time < %(hi)s AND v.series_id = ANY(%(ids)s) AND v.q > 0
 """
 _UPSERT = """

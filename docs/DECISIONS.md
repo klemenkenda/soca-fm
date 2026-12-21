@@ -313,7 +313,7 @@ None of these blocks research use, but each must be settled before the corpus, o
 - **Miren lamps: approximate position.** The platform's coordinates (one pair per lamp) lie near Solkan, about 8 km north of Miren. The user says the lamps were in Miren, so all 18 share one approximate position there (45.8954, 13.6081; `coord_source` = "approximate (settlement)"). The original values are kept as `source_lat` / `source_lon`.
 - **Left out.** The SUNSEED meters and weather on atena are the same data as `sunseed` (D-022).
 
-**Status.** Only `miren` is in the live corpus (2026-12-19); the other products wait in a scratch folder on sentinel.
+**Status.** In the live corpus: `miren` (2026-12-19) and `arso2020` (2026-12-21: 676 series, 3.26 M values; in the registry its series belong to ARSO's gauges and wells by ARSO's code, scheme `arso_hydro`, the four wells without a code to scheme `atena_amp`). The other products wait in a scratch folder on sentinel.
 
 **Open.** The meaning of the counter status code. The ARSO code of four groundwater wells, which keep `amp-<name>` ids. Licences: goriva.si, the PIC/DRSC/DARS feeds, Bicikelj and LPT state none, so ask before redistributing.
 
@@ -920,9 +920,11 @@ They say three things. For rivers the stronger naive forecast is persistence, no
 
 Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 to 90 %: the 95 % and 67 % of the two-week runs were the short window. For rivers and groundwater persistence is the naive forecast to beat, for power and air seasonal naive. Most series of the two ARSO archives ended before the test years, hence the counts. The lead buckets were made for hourly targets: for the 90 days of groundwater nearly everything falls into "beyond", so daily groups need buckets of their own (days and weeks) before their tables say much. The daily archives are validated data that came a year later; these runs ask what a model would have done had each value arrived the next day.
 
+**Rivers, summer 2020** (added 2026-12-21, once the crawl of ARSO's pages was in the corpus, D-026; group `rivers`, the crawl as history; 66 issue times from 2020-06-25 to 2020-09-11, 292 to 307 of 329 series): skill of persistence against seasonal naive by MAE +0.60 (1 to 6 h), +0.15 (7 to 24 h), +0.07 (25 to 48 h), +0.02 (49 to 72 h); the band of seasonal naive holds 76 to 79 %. In December 2026 the same group gave +0.64, +0.22, +0.16, +0.10. This is the only hourly record of the gauges besides the last 30 days: a second test period, too short to train on.
+
 **Open, for the owner.**
 
-1. What is kept of a run, and how often rivers and air are issued (the table above). Candidates: six-hourly as now; hourly with a shorter horizon; only gauges that have high-water levels; the outer quantiles only for short leads.
+1. What is kept of a run, and how often rivers and air are issued (the table above). Candidates: six-hourly as now; hourly with a shorter horizon; only gauges that have high-water levels; the outer quantiles only for short leads. **Decided by the owner, 2026-12-21:** a run is kept whole (every step, all nine quantiles) for 90 days; after that only the forecast itself, the median, at the lead times 1, 3, 6, 12, 24, 48 and 72 h stays, for good (`retention` in `targets.yaml`, `forecast/retain.py`). This is the one exception to "a stored forecast is never changed or deleted": rows go, no value changes, and the run records it. The scores are made while a run is whole and are kept for ever; the bands of an old run cannot be scored anew. The groups stay at every six hours: rivers then hold about 77 million rows of whole runs for each model at any time, and add about 9,000 rows a day for good.
 2. Whether the first groups may start running on sentinel (a service, migration 0013), baselines only, so that scoring has something to score by the time better models come. **Answered 2026-12-20:** there is plenty of history, and models are to learn and be tested on it, not on the live feeds alone. So the archives became groups of their own (below), and live runs are not needed for the models to have something to stand on; when they start is still to be said.
 3. The ECMWF runs were loaded the same night, after this part was written. Covariates, the nearest-point selection and the leak test with the `oracle` label are therefore the next step, no longer blocked.
 4. Whether the forecasts run straight from the scheduler (a job every few minutes that issues what is due) or through the `job` queue as PLAN.md §3.2 says. The first is less machinery while a cycle takes seconds on the CPU; the queue earns its place when the GPU is shared. **Decided by the owner, 2026-12-20: through the `job` queue**, as PLAN.md §3.2 has it. The scheduler puts a job in for every group that is due, a worker takes it; `forecast run --due` stays as the way to do the same by hand.
@@ -1030,3 +1032,15 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 - The rest of B4 (schools, kindergartens, fire and police stations) waits for its own official registers.
 
 **Consequences.** On the register of 2026-12-20: 31 hospitals (27 public, matching NIJZ; 4 private), 60 health centres, 385 pharmacies, 252 care homes; 724 of the 728 placed at their house number, 4 at their settlement. The 60 health centres are not NIJZ's 62 "zdravstveni domovi" one to one: the register files Osnovno zdravstvo Gorenjske, which runs several health centres, as one institute, and two student services and an ambulance service as public primary care; no check is made on them. Anonymous visitors do not see these entities while the source is restricted.
+
+## D-065: Threshold lines on the charts; scales on the overview that show the weather (2026-12-21)
+
+**Context.** The owner asked for warning and alarm lines on the charts (orange and red), and for the overview's map scales to say something: a citizen thermometer at -110 °C had spread the temperature classes over a hundred degrees. For snow and precipitation they asked for bars.
+
+**Decision.**
+
+- **Lines on a chart** are the thresholds `GET /series/{id}/rules` gives (D-063, plan 11): warning dashed in orange, alarm in red, a limit of level info grey and dashed. A line far above the data is listed under the chart, with what it is compared with and its basis, but not drawn, so it does not flatten the curve.
+- **Series carry the name of their place** (`place`), when the caller may see the place, for the catalogue's descriptions.
+- **Scales on the overview's map** are drawn from the values that are plausible: inside the quantity's valid range and within eight median deviations of the median. What is left out is counted under the map, with the names in the hover. Air temperature has even steps (0.5, 1, 2, 2.5, 5 °C) over the middle 90 % of the values, six blue shades below zero and six orange above, zero always an edge when a value is below it. Water temperature has even steps in one hue; discharge and wind keep quantile classes, worked out anew from what is shown. Snow depth and precipitation are amounts and are drawn as bars on one scale, a dot where there is none.
+
+**Consequences.** A new threshold rule shows on the charts of its series without a change to the pages.

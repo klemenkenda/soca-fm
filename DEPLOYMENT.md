@@ -77,7 +77,7 @@ ssh klemen@sentinel.ijs.si
   ```powershell
   ssh klemen@sentinel.ijs.si "pwsh -NoProfile -ExecutionPolicy Bypass -File D:\Users\Klemen\soca-fm-scratch\x.ps1"
   ```
-- An `ssh` started inside an ssh session (for example sentinel → atena) can hang waiting for input. Use `ssh -n`.
+- An `ssh` started inside an ssh session (for example sentinel → atena) can hang waiting for input. Use `ssh -n`. A connector that calls ssh itself and pipes a script into it (`atena`) cannot: started from an ssh session it waits for ever, with nothing in its log. Start it detached (`Invoke-CimMethod -ClassName Win32_Process -MethodName Create`, output to a file under `data\logs`), or let the supervisor run it.
 - Programs started from an ssh session end with it. Long jobs belong in the supervisor. For a rare one-off, start it with `Invoke-CimMethod Win32_Process -MethodName Create`.
 
 ### 3.3 Folders
@@ -433,7 +433,7 @@ Outlines and official codes of municipalities, administrative units and settleme
 - Order at the first deployment: `alembic upgrade head` (revision 0014: the table `road_edge`), the download, `infra roads`.
 - Bridges and tunnels are entities; a later file that lacks one leaves its entity and counts it as `missing`.
 
-**Health and care** (D-064; **not deployed yet**): hospitals, health centres, pharmacies and care homes of RIZDDZ, placed with GURS's register of addresses.
+**Health and care** (D-064; deployed on 2026-12-21): hospitals, health centres, pharmacies and care homes of RIZDDZ, placed with GURS's register of addresses.
 
 | To | Run |
 |---|---|
@@ -453,12 +453,17 @@ The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a
 | See the groups and how many series each selects now | `python -m soca_fm.forecast targets` |
 | Forecast a group for its newest issue time **without storing anything** | `python -m soca_fm.forecast run --group power --dry` |
 | Forecast and store (once per model and issue time; a second run changes nothing) | `python -m soca_fm.forecast run --group power`, or `--due` for every enabled group |
+| See what the service would ask the queue for now (nothing is queued) | `python -m soca_fm.forecast due` |
+| The service of the queue `forecast`: asks for what is due, does it, sleeps a minute | `python -m soca_fm.forecast worker` (`--once`: one pass). **Not in `jobs/services.py` yet**: it starts storing forecasts, which waits for the owner (D-057) |
+| See how many rows the retention would delete from old runs, deleting nothing | `python -m soca_fm.forecast thin --dry` (without `--dry` it thins; the service asks for it once a day) |
 | Score the stored forecasts of the last days against what happened | `python -m soca_fm.forecast score` (`--days 10`; needs migration 0013) |
 | Forecast past issue times and score them, **into files only** | `python -m soca_fm.forecast backtest --group rivers --start 2026-12-02 --end 2026-12-16 --every 6h` (`--out <folder>`; default `data\forecast\backtest\<group>\<period>`) |
 
 - Needs the extras `db` and `forecast` (PyYAML, pyarrow); both libraries are in sentinel's environment already.
 - `backtest`, `targets` and `run --dry` only read the database, so they may be run from a separate worktree (§3.7, with `SOCA_FM_DATABASE_URL` in the environment and `--out` outside `data`). A back-test of rivers over two weeks, every six hours, took 3.5 minutes; of power over 53 days, 11 seconds.
-- A stored forecast is never changed or deleted (D-005). Do not run `run` without `--dry` on sentinel before the owner has decided what is kept (D-057, the table of rows a day).
+- **The queue** (D-057): for every enabled group whose issue time has come the service puts one job `run` into the queue `forecast` (key `forecast:run:<group>:<issue time>`), and from 02:00 UTC one job `score` a day, which scores the last ten issue days again, and one job `thin`. A job is done in one transaction. One that fails is tried again by the queue (three attempts, 30 s and 60 s apart); the schedule never asks twice for the same issue time, so a run that failed for good is made by hand with `run --group G --issue T`. What was asked and what came of it: `SELECT kind, payload, status, attempts, error, result FROM job WHERE queue = 'forecast' ORDER BY job_id DESC`.
+- **What is kept** (the owner, 2026-12-21, D-057; `retention` in `targets.yaml`): a run stays whole for 90 days. After that only its median at the lead times 1, 3, 6, 12, 24, 48 and 72 h stays, for good, and the run says so in `forecast_run.inputs.thinned`. Nothing else ever changes or deletes a stored forecast (D-005), and a thinned run is not scored again: its rows in `forecast_score` stay. Providers' forecasts and scenario runs are not thinned.
+- Do not run `run` without `--dry`, nor `worker`, on sentinel before the owner says live runs may start.
 - A run made for an issue time older than one period of the group's schedule knows only what had been published by then (the publication lags of `targets.yaml`), and says so in `forecast_run.inputs`.
 
 ## 4. atena
