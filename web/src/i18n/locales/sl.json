@@ -1206,7 +1206,8 @@
     "marks": "Opozorila, dogodki in nevarnosti",
     "radiationAlarm": "ALARM: POVIŠANO SEVANJE",
     "radiationWarning": "OPOZORILO: POVIŠANO SEVANJE",
-    "more": "in še {{n}}"
+    "more": "in še {{n}}",
+    "expected": "napoved: od {{time}} nad {{threshold}} ({{p}} %)"
   },
   "licences": {
     "title": "Podatki in licence",
@@ -1229,7 +1230,7 @@
   },
   "live": {
     "title": "Stanje podrobno",
-    "lead": "Opozorila (ARSO in naša), dogodki in nevarnosti s situacijske table ter podatki za njimi. Dogodki so iz zadnjih 24 ur.",
+    "lead": "Opozorila (ARSO, naša in napovedana), dogodki in nevarnosti s situacijske table ter podatki za njimi. Dogodki so iz zadnjih 24 ur.",
     "loggedOut": "Niste prijavljeni, zato manjkajo intervencije 112 in dogodki na cestah.",
     "list": "Kaj se dogaja",
     "show": "Prikaži",
@@ -1262,7 +1263,52 @@
     "stations": "Najbližja merilna mesta",
     "noStations": "V bližini ni merilnega mesta z novimi podatki.",
     "atRisk": "Na nevarnih območjih v občini {{name}}",
-    "km": "{{n}} km"
+    "km": "{{n}} km",
+    "issued": "Napoved izdana"
+  },
+  "provenance": {
+    "title": "Od kod so podatki",
+    "terms": "pogoji uporabe",
+    "file": "datoteka z dne {{day}}",
+    "fetched": "preneseno {{day}}",
+    "counted": "Prešteto iz teh datotek {{time}}.",
+    "lastValue": "zadnja vrednost {{time}}",
+    "received": "prvič prejeto {{time}}",
+    "confirmed": "nazadnje videno pri viru {{time}}",
+    "measured": "Meritve",
+    "measuredHow": "Vrednosti, kot jih sporoča merilno mesto.",
+    "rule": "Opozorilo",
+    "ruleHow": "Sproži ga SOCA-DT, ko meritve ustrezajo njegovemu pravilu; podlaga pravila je navedena zgoraj. To ni uradno opozorilo.",
+    "forecast": "Napoved",
+    "forecastHow": "Izračunal jo je SOCA-DT iz meritev z modelom {{model}}, izdana {{time}}. To ni uradna napoved.",
+    "forecastWeather": "Izračunal jo je SOCA-DT iz meritev in vremenske napovedi ECMWF z modelom {{model}}, izdana {{time}}. To ni uradna napoved.",
+    "official": "Uradno opozorilo",
+    "officialHow": "Izdal ga je ARSO, prebrano je prek storitve MeteoAlarm. Besedilo, stopnja in območje so ARSO.",
+    "event": "Poročilo",
+    "eventHow": "Kot ga je sporočil vir.",
+    "eventNear": "Kot ga je sporočil vir. Kraj na zemljevidu je približen.",
+    "of": {
+      "flood": {
+        "title": "Karta poplav",
+        "how": "Območja, ki jih zalije 100-letna poplava. Karta pokriva le del države."
+      },
+      "landslide": {
+        "title": "Opozorilna karta plazov",
+        "how": "Izdelal jo je Geološki zavod Slovenije v merilu 1 : 25.000, v šestih stopnjah; tu štejeta najvišji dve. Pokaže, kje se plaz lahko sproži, ne pa, kako daleč seže."
+      },
+      "wildfire": {
+        "title": "Požarna ogroženost gozdov",
+        "how": "Štiri stopnje iz desetletnih gozdnogospodarskih načrtov; tu štejeta najvišji dve. Pove, kakšen je gozd, ne pa, kako suh je danes. Stavba šteje, če je tak gozd bliže kot 100 m; to razdaljo smo izbrali mi."
+      },
+      "buildings": {
+        "title": "Stavbe",
+        "how": "Kataster nepremičnin. Stavba šteje po eni točki, ne po obrisu."
+      },
+      "residents": {
+        "title": "Prebivalci",
+        "how": "Ocena: popis 2021 po kvadratnih kilometrih, razdeljen na stanovanja po površini."
+      }
+    }
   },
   "official": {
     "title": "Uradna opozorila ARSO",

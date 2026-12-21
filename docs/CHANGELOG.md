@@ -61,6 +61,16 @@ Times are local (CET) unless marked UTC.
 - Scores of a back-test of air for `chronos2_nwp` (2026-11-20 to 2026-12-19, 5,692 rows) kept in `forecast_score` as origin `backtest`.
 - Found in that first run: a live run read the weather only to the end of its horizon, so the last hours ahead, which lie between values a day apart, had none (11 % of the steps; the model held the last value). Fixed in code: the read reaches a day further.
 
+## 2026-12-21: Plan 16, expected warnings on the board; where the data come from; an open board takes a new version by itself (code)
+
+- The details in `/situation` say where their data come from: for floods, landslides and wildfire the publisher, what the map means and how it was counted, the date of the file and the licence, and the same for the buildings and residents; for events, ARSO's warnings, our own warnings and forecasts their source. New in `GET /exposure`: `origins`, read from `register_import`. No migration.
+- `/board` and `/situation` show what the forecasts expect (D-093): a broken outline, from when, over which threshold and how probable; beside the open warning where the place has one.
+- `/board` and wall mode ask every five minutes whether a newer version was deployed and load it. Before, a screen kept its old page until somebody reloaded it; screens open now need that once more. To deploy: pull, build `web/`, restart the job `api`.
+
+## 2026-12-21 16:18: Plan 16, ARSO's official warnings on the situation board deployed on sentinel
+
+- Pulled f46b04f (PR #148), `web/` built; nothing restarted. As a visitor, `/board` shows four areas (floods on Zgornja Sava, Srednja Sava and Spodnja Drava, avalanches in the north-west), and a click opens ARSO's warning in `/situation`.
+
 ## 2026-12-21: Plan 16, ARSO's official warnings on the situation board (code)
 
 - `/board` and `/situation` show ARSO's warnings (D-094) before our own, after radiation: areas and icons in ARSO's colours, those only announced with a broken edge. `/situation` gives ARSO's words. Visitors are no longer told that there were no events when they only cannot see them. To deploy: pull, build `web/`.

@@ -19,13 +19,31 @@ const pathOf = (name: string): string | undefined =>
 const DEFAULT_CYCLE = ['overview', 'alerts', 'map', 'status'];
 /** Newest data older than this: the line says the data are stale. */
 const STALE_S = 30 * 60;
+/** How often a screen asks whether a newer version of the application was deployed. */
+const VERSION_MS = 5 * 60_000;
+
+const ENTRY = /\/assets\/index-[\w-]+\.js/;
+/** Whether the server has another version than the one that runs here. Any doubt (no answer, a build half
+ * written) means no: the next question comes in five minutes. */
+async function isOutdated(): Promise<boolean> {
+  const mine = [...document.scripts].map((s) => ENTRY.exec(s.src)?.[0]).find(Boolean);
+  if (!mine) return false;
+  try {
+    const page = await fetch('/', { cache: 'no-store' });
+    const theirs = page.ok ? ENTRY.exec(await page.text())?.[0] : undefined;
+    if (!theirs || theirs === mine) return false;
+    return (await fetch(theirs)).ok; // not HEAD, which the server refuses; the reload finds it in the cache
+  } catch {
+    return false;
+  }
+}
 
 export function isWall(search: string): boolean {
   return new URLSearchParams(search).get('kiosk') === '1';
 }
 
 /** What a screen nobody touches needs: it polls while hidden, stays awake and asks again when the connection
- * is back. Gives the line to show when the connection is lost or the newest data are too old, else null. */
+ * is back, and it loads itself again when a newer version was deployed. Gives the line to show when the connection is lost or the newest data are too old, else null. */
 export function useWatch(): string | null {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
@@ -65,6 +83,12 @@ export function useWatch(): string | null {
       window.removeEventListener('offline', down);
     };
   }, [client]);
+
+  // nobody is there to reload it after a deployment
+  useEffect(() => {
+    const timer = setInterval(() => void isOutdated().then((yes) => yes && window.location.reload()), VERSION_MS);
+    return () => clearInterval(timer);
+  }, []);
 
   const lag = ready.data?.loader_lag_s;
   return !online || ready.isError
