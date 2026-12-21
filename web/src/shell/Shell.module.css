@@ -123,3 +123,12 @@
   .content { padding: 22px 16px 48px; }
   .shell:has(.side[data-open]) .main { order: -1; }
 }
+/* the count of open warnings beside "Alerts": amber, red when one is an alarm; on the icon when the menu is small */
+.nav a { position: relative; }
+.badge {
+  margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; font-size: 11.5px; font-weight: 700; line-height: 20px;
+  text-align: center; color: #fff; background: var(--amber); border-radius: 999px; font-variant-numeric: tabular-nums;
+}
+.badge[data-alarm] { background: var(--rose); }
+.hiddenText { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.side[data-mini] .badge { position: absolute; top: 2px; right: 6px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; }

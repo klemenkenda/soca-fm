@@ -1072,3 +1072,17 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 - **The question** (`hazards.exposed`, `python -m soca_fm.infra exposed`) takes the entities of critical types (`entity_type.critical`) inside the municipality's outline that intersect a zone of the scenario. Lines count (a bridge over the river is in the zone).
 
 **Consequences.** On the map of 2026-10-27: Q10 343.0 km² in 51,621 zones, Q100 579.5 km² in 54,627, Q500 746.9 km² in 41,145; validity areas 1,817.9 km². The stored area equals the area the map states (two zones of 0.00001 m² are dropped). In Ljubljana 79 critical entities stand in Q100 zones, all bridges; the question takes 31 to 97 ms (check 5). The import takes about 8 minutes for the four layers.
+
+## D-068: The alerts page; the count of open warnings in the menu (2026-12-21)
+
+**Context.** Plan 15 step 9 (alerts: open and past, filters, incident grouping, acknowledge with a note) and the alert bell of step 2. The API has them since D-063 (`GET /alerts`, `POST /alerts/{id}/ack`, `/cap/{id}`).
+
+**Decision.**
+
+- `/alerts` lists open, closed or all alerts, newest first, a hundred at a time; filters by level and, for operators, by kind (hazard, data, system) and by quantity, kept in the address. Others than operators are asked for hazards only, whatever the address says (the API would refuse the rest).
+- **Incidents.** Open alerts about one subject (a series above its first and second high-water level) are one row led by the highest level, then the highest threshold; the others are listed inside it. Grouping only: which alerts open is the API's (plan 15 pitfalls). Closed alerts stay one row each.
+- An alert opens to its text, opened, closed and acknowledged times, peak, quantity, basis (a link only to an address of the web), its series, its place on the map and, for a hazard, its CAP message.
+- **Acknowledging.** An operator acknowledges an open alert with a note of up to 500 characters (the API needs the session with the second factor and our header; a refusal says so).
+- **The bell** is a count beside "Alerts" in the menu: amber, red when one of the open warnings is an alarm; on the icon when the menu is small. It counts hazards for everybody.
+
+**Consequences.** No filter by area yet: the API has none; it comes with the areas of plan 12 if wanted.

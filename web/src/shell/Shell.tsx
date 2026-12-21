@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
-import { useLogout, useMe } from '../api/queries';
+import { useAlerts, useLogout, useMe } from '../api/queries';
 import { hasRole, returnPath, secondFactorUrl } from '../auth';
 import { useTheme } from '../hooks';
 import { LANGUAGE_NAMES, LANGUAGES } from '../i18n';
@@ -191,6 +191,7 @@ export function Shell({ pages }: { pages: Page[] }) {
                 >
                   <Icon name={page.icon ?? 'situation'} />
                   <span className={css.label}>{t(page.label!)}</span>
+                  {page.path === 'alerts' && <AlertCount />}
                 </NavLink>
               </li>
             ))}
@@ -237,5 +238,24 @@ export function Shell({ pages }: { pages: Page[] }) {
         </main>
       </div>
     </div>
+  );
+}
+
+/** The number of open warnings beside "Alerts" in the menu (the plan's alert bell), red when one is an alarm. */
+function AlertCount() {
+  const { t, i18n } = useTranslation();
+  const alerts = useAlerts(['hazard'], i18n.language);
+  const items = alerts.data?.items ?? [];
+  if (items.length === 0) return null;
+  const alarm = items.some((a) => a.level === 'alarm');
+  return (
+    <span
+      className={css.badge}
+      data-alarm={alarm || undefined}
+      title={t('alerts.count', { count: items.length, n: items.length })}
+    >
+      <span aria-hidden="true">{items.length > 99 ? '99+' : items.length}</span>
+      <span className={css.hiddenText}>{t('alerts.count', { count: items.length, n: items.length })}</span>
+    </span>
   );
 }

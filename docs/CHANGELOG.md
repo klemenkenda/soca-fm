@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-21: the alerts page and the count of open warnings (code, D-068)
+
+- Deployed on sentinel earlier: #96 (snow and rain bars; build only).
+- New in the web application: `/alerts` with filters, incidents, details and acknowledging; a count of open warnings beside "Alerts" in the menu.
+- To deploy: pull, build `web/`; no restart.
+
 ## 2026-12-21: snow and rain bars on the overview showed nothing (code, fix of D-065)
 
 - The check for broken sensors (eight median deviations from the median) was applied to every layer. Snow and rain are zero at most stations, so the median and its deviation were zero and every station with snow or rain was left out: 8 of 67 snow stations, up to 164 cm on Kanin. The check now holds for temperatures only; amounts keep the valid range alone. Test with that day's snow.
