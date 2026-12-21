@@ -4,6 +4,20 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Plan 16, the board shows interventions of the 112 for six hours (code)
+
+- Decided by the owner: an intervention leaves the situation board six hours after it began (before: 24 hours). `/situation`, the alerts page and the number in the menu keep the last 24 hours. Earthquakes, police accidents and closed roads stay as they were.
+- To deploy: pull and build `web/`.
+
+## 2026-12-22: the daily averages of the past year filled in on sentinel
+
+- With the owner's approval: `obs_1d` refreshed from 2025-12-15 to 2026-11-21, a month at a time, 36 s in all; about 60,000 rows of a day more in each month. The sources backfilled on 2026-12-20 had averages of the last 30 days only. Checked: four series of Energy-Charts have every day they have values for, equal to the mean of `obs`.
+- Not done: `obs_1h`, and `obs_1d` before 2025-12-15 (`python -m soca_fm.store.maintenance aggregates` does both).
+
+## 2026-12-21 23:42: Plan 16, ECMWF's forecast in a chart said correctly, deployed on sentinel
+
+- `main` at `f5bb32e`: `jobs restart api`, `npm run build`. Checked: temperature keeps ECMWF's forecast, daily values no longer get it.
+
 ## 2026-12-21: Plan 12, pictograms on the map of objects (code)
 
 - Points of most types are drawn as a white pictogram on a badge of their group's colour, in the map and in its list: following DTK 50 where it has a sign (a bridge's brackets, a dam's wall, a spring, P for parking), else the signs usual on web maps (an aeroplane, a fuel pump, a plug for charging, a flame for fire stations). Too small to read (zoomed far out) the badge is drawn alone.
