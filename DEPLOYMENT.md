@@ -388,6 +388,8 @@ The application under `web/` is the site: the job `dashboard` serves its built f
 | Serve a new build | nothing: files are read at each request |
 | Take a change of `src/soca_fm/dashboard/` into use | `python -m soca_fm.jobs restart dashboard` |
 
+- **Dashboards kept in files** (`web/dashboards/*.json`, D-090): `python -m soca_fm.api.dashboards sync` after a pull that changed one, after `jobs restart api`. It leaves a dashboard that somebody saved in the editor; `--force` overwrites it. No migration.
+- **A screen in a situation room:** open `/board` and log in; it renews itself. A session ends after 7 days at the latest; a red line at the top then says that somebody has to log in.
 - Node 24 is installed on sentinel. `web/dist` is not in git; without a build the site answers 503 "the web application is not built". **Build before the restart** that first brings this code.
 - A file of `web/dist` is sent as it is; every other address that is not listed in §3.5 gets the application's page, which reads the address itself.
 - Logging in starts in the application, goes to the provider and returns to the page the visitor came from.
@@ -497,6 +499,12 @@ Outlines and official codes of municipalities, administrative units and settleme
 
 - To deploy: pull, `python -m soca_fm.ingest zgs --layers fire_risk` (90 MB), `python -m soca_fm.infra wildfire` (2 minutes), `python -m soca_fm.infra eic`, `python -m soca_fm.events backfill --kind outages --again` (names), `python -m soca_fm.events link --source entsoe`, `python -m soca_fm.infra exposure`, `python -m soca_fm.jobs restart api`.
 - After an import of buildings or critical entities: `infra landslides`, `infra wildfire`, then `infra exposure`. A new unit or line in Slovenia: a row in `src/soca_fm/events/eic.csv`.
+
+**Dependencies** (D-091; **not deployed yet**): assumed supply areas of the substations, places with a single road in, and the cascade over them (docs/DEPENDENCY-MODEL.md). Everything is of class `internal`. Comes with the substations of D-089.
+
+- To deploy: pull, `alembic upgrade head` (0021), `python -m soca_fm.infra utilities --layers power --again` (114 substations), `python -m soca_fm.infra dependencies` (3 minutes), then `infra landslides`, `infra wildfire`, `infra exposure` (new critical entities), `python -m soca_fm.jobs restart api`.
+- After an import of roads, utilities, buildings or health: `infra dependencies` again. It rebuilds the links; the areas and roads keep their entities.
+- To ask: `python -m soca_fm.infra cascade ID [ID ...] --hours 24` prints both answers, without and with the assumed links.
 
 **Vector tiles** (D-071; deployed on sentinel on 2026-12-21, 02:36): `GET /api/v1/tiles/{layer}/{z}/{x}/{y}.mvt` with the layers `roads`, `rivers`, `entities`, `floods` and `events`.
 

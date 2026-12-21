@@ -7,6 +7,7 @@ import { useDashboard, useQuantities, type DashboardChange } from '../api/querie
 import { Answer } from '../components/states';
 import css from '../dashboard/dashboard.module.css';
 import { Editor } from '../dashboard/Editor';
+import { ExposureBar } from '../dashboard/exposure';
 import { Grid } from '../dashboard/Grid';
 import { EMPTY, isPeriod, PERIODS } from '../dashboard/spec';
 import { formatTime, plainCode } from '../format';
@@ -113,6 +114,12 @@ function One({ slug }: { slug: string }) {
                     ))}
                   </div>
                 )}
+                {own.hazard && (
+                  <>
+                    <ExposureBar first={own.hazard} />
+                    <Link to="/board">{t('nav.board')}</Link>
+                  </>
+                )}
                 {d.may_edit && (
                   <button type="button" className={page.button} onClick={() => set('edit', '1')}>
                     {t('dashboard.edit')}
@@ -123,7 +130,7 @@ function One({ slug }: { slug: string }) {
             {d.spec.layout.length === 0 ? (
               <p className={page.hint}>{t('dashboard.empty')}</p>
             ) : (
-              <Grid spec={d.spec} filters={{ period, quantity }} />
+              <Grid spec={d.spec} filters={{ period, quantity, hazard: own.hazard ?? null }} />
             )}
             <p className={css.note}>{t('dashboard.updated', { time: formatTime(d.updated_at, lang) })}</p>
           </>

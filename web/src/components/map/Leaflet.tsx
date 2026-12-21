@@ -74,7 +74,7 @@ const WORLD: L.LatLngExpression[] = [
 ];
 
 /** A hover from lines of text: names come from data, so they go in as text, never as HTML. */
-function tipOf(lines: string[]): HTMLElement {
+export function tipOf(lines: string[]): HTMLElement {
   const el = document.createElement('div');
   lines.forEach((line, i) => {
     const row = document.createElement(i === 0 ? 'b' : 'div');
@@ -85,7 +85,7 @@ function tipOf(lines: string[]): HTMLElement {
 }
 
 /** A CSS colour token as the browser resolves it: Leaflet's canvas needs real colours. */
-function resolve(colour: string, el: Element): string {
+export function resolve(colour: string, el: Element): string {
   const m = /^var\((--[\w-]+)\)$/.exec(colour);
   return m ? getComputedStyle(el).getPropertyValue(m[1]!).trim() || '#888' : colour;
 }
@@ -100,7 +100,7 @@ function rampOf(colours: string[]): number[][] {
   });
 }
 
-function rings(geometry: { [key: string]: unknown } | null | undefined): L.LatLngExpression[][] {
+export function rings(geometry: { [key: string]: unknown } | null | undefined): L.LatLngExpression[][] {
   if (!geometry) return [];
   const polys =
     geometry.type === 'Polygon'

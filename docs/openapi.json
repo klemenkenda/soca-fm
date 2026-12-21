@@ -1270,6 +1270,23 @@
         "additionalProperties": false,
         "description": "What a filter starts with; the choice of a reader is in the address.",
         "properties": {
+          "hazard": {
+            "anyOf": [
+              {
+                "enum": [
+                  "flood",
+                  "landslide",
+                  "wildfire"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With one, the dashboard has a choice of hazard, for the widgets `exposure_…`.",
+            "title": "Hazard"
+          },
           "period": {
             "default": "7d",
             "enum": [
@@ -1414,6 +1431,10 @@
                   "mapping": {
                     "alert_list": "#/components/schemas/AlertListWidget",
                     "bar": "#/components/schemas/BarWidget",
+                    "exposure_buildings": "#/components/schemas/ExposureBuildingsWidget",
+                    "exposure_map": "#/components/schemas/ExposureMapWidget",
+                    "exposure_ranking": "#/components/schemas/ExposureRankingWidget",
+                    "exposure_summary": "#/components/schemas/ExposureSummaryWidget",
                     "heat_calendar": "#/components/schemas/HeatCalendarWidget",
                     "map": "#/components/schemas/MapWidget",
                     "ranking": "#/components/schemas/RankingWidget",
@@ -1448,6 +1469,18 @@
                   },
                   {
                     "$ref": "#/components/schemas/HeatCalendarWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ExposureMapWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ExposureSummaryWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ExposureRankingWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ExposureBuildingsWidget"
                   },
                   {
                     "$ref": "#/components/schemas/TextWidget"
@@ -2781,6 +2814,141 @@
         "title": "Expectation",
         "type": "object"
       },
+      "ExposedBuilding": {
+        "additionalProperties": false,
+        "properties": {
+          "area_m2": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Floor area.",
+            "title": "Area M2"
+          },
+          "building_id": {
+            "description": "The cadastre's identifier (EID).",
+            "title": "Building Id",
+            "type": "integer"
+          },
+          "built": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Year.",
+            "title": "Built"
+          },
+          "dwellings": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dwellings"
+          },
+          "floors": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floors"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "use": {
+            "description": "Its main use.",
+            "examples": [
+              "residential"
+            ],
+            "title": "Use",
+            "type": "string"
+          },
+          "worst": {
+            "description": "The worst scenario it is in: every wider one holds it too.",
+            "examples": [
+              "Q10"
+            ],
+            "title": "Worst",
+            "type": "string"
+          }
+        },
+        "required": [
+          "building_id",
+          "lon",
+          "lat",
+          "use",
+          "worst"
+        ],
+        "title": "ExposedBuilding",
+        "type": "object"
+      },
+      "ExposedBuildings": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "hazard": {
+            "title": "Hazard",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExposedBuilding"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "municipality_id": {
+            "title": "Municipality Id",
+            "type": "integer"
+          },
+          "scenario": {
+            "title": "Scenario",
+            "type": "string"
+          },
+          "total": {
+            "description": "How many there are; `items` may hold fewer.",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "hazard",
+          "scenario",
+          "municipality_id",
+          "total",
+          "items"
+        ],
+        "title": "ExposedBuildings",
+        "type": "object"
+      },
       "Exposure": {
         "additionalProperties": false,
         "properties": {
@@ -2820,6 +2988,19 @@
             "title": "People Are",
             "type": "string"
           },
+          "refreshed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When this was counted: a snapshot of the registers.",
+            "title": "Refreshed At"
+          },
           "scenario": {
             "title": "Scenario",
             "type": "string"
@@ -2831,6 +3012,54 @@
           "items"
         ],
         "title": "Exposure",
+        "type": "object"
+      },
+      "ExposureBuildingsWidget": {
+        "additionalProperties": false,
+        "description": "The single buildings of the chosen municipality in the hazard; the API gives them to admins only.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "top": {
+            "default": 50,
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Top",
+            "type": "integer"
+          },
+          "type": {
+            "const": "exposure_buildings",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "ExposureBuildingsWidget",
         "type": "object"
       },
       "ExposureItem": {
@@ -2952,6 +3181,136 @@
           "n_all"
         ],
         "title": "ExposureItem",
+        "type": "object"
+      },
+      "ExposureMapWidget": {
+        "additionalProperties": false,
+        "description": "Municipalities coloured by what lies in the hazard the reader chose; for admins the single buildings of one.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "exposure_map",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "ExposureMapWidget",
+        "type": "object"
+      },
+      "ExposureRankingWidget": {
+        "additionalProperties": false,
+        "description": "The municipalities with the most in the hazard, by the measure the reader chose.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "top": {
+            "default": 15,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Top",
+            "type": "integer"
+          },
+          "type": {
+            "const": "exposure_ranking",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "ExposureRankingWidget",
+        "type": "object"
+      },
+      "ExposureSummaryWidget": {
+        "additionalProperties": false,
+        "description": "Buildings, estimated residents and critical facilities in the hazard, in the country or the chosen municipality.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "exposure_summary",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "ExposureSummaryWidget",
         "type": "object"
       },
       "ForecastCurve": {
@@ -13112,6 +13471,161 @@
           }
         },
         "summary": "Buildings, residents and critical entities in hazard zones",
+        "tags": [
+          "map"
+        ]
+      }
+    },
+    "/api/v1/exposure/buildings": {
+      "get": {
+        "description": "For admins only: no public view shows a single building. A building is in a hazard by its point, not its\noutline, and being in it does not say that it would be damaged. Its residents are not given: the estimate holds\nfor a municipality, not for a house.",
+        "operationId": "exposed_buildings_api_v1_exposure_buildings_get",
+        "parameters": [
+          {
+            "description": "Entity id of the municipality.",
+            "in": "query",
+            "name": "municipality",
+            "required": true,
+            "schema": {
+              "description": "Entity id of the municipality.",
+              "title": "Municipality",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The hazard.",
+            "in": "query",
+            "name": "hazard",
+            "required": false,
+            "schema": {
+              "default": "flood",
+              "description": "The hazard.",
+              "enum": [
+                "flood",
+                "landslide",
+                "wildfire"
+              ],
+              "title": "Hazard",
+              "type": "string"
+            }
+          },
+          {
+            "description": "As for `/exposure`, without `valid`.",
+            "in": "query",
+            "name": "scenario",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "Q10",
+                    "Q100",
+                    "Q500",
+                    "medium",
+                    "high",
+                    "very_high",
+                    "low"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "As for `/exposure`, without `valid`.",
+              "title": "Scenario"
+            }
+          },
+          {
+            "description": "Only this main use.",
+            "in": "query",
+            "name": "use",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this main use.",
+              "examples": [
+                "education"
+              ],
+              "title": "Use"
+            }
+          },
+          {
+            "description": "At most this many, the worst and largest first.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 1000,
+              "description": "At most this many, the worst and largest first.",
+              "maximum": 20000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExposedBuildings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The single buildings of a municipality in a hazard",
         "tags": [
           "map"
         ]

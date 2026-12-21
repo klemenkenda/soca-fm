@@ -42,6 +42,7 @@ const SOURCE = {
   first_ts: '1940-01-01T00:00:00Z', last_ts: '2024-12-31T00:00:00Z',
 };
 const BASE = {
+  'GET /api/v1/events': { body: { items: [], next: null, attribution: [] } },
   'GET /api/v1/forecasts/warnings': { body: { items: [], next: null, attribution: [] } },
   'GET /api/v1/auth/me': { body: ANONYMOUS },
   'GET /api/v1/quantities': { body: { items: [{ code: 'discharge', name: 'Discharge', unit: 'm3/s' }] } },

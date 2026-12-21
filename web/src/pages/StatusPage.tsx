@@ -280,6 +280,9 @@ export function StatusPage() {
           </section>
         ),
       )}
+      <p className={css.more}>
+        <Link to="/licences">{t('licences.title')}</Link>
+      </p>
       {chosen && <Panel key={chosen.id} tile={chosen} onClose={() => show(null)} />}
     </>
   );

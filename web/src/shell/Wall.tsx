@@ -24,18 +24,11 @@ export function isWall(search: string): boolean {
   return new URLSearchParams(search).get('kiosk') === '1';
 }
 
-export function Wall({ children }: { children: ReactNode }) {
+/** What a screen nobody touches needs: it polls while hidden, stays awake and asks again when the connection
+ * is back. Gives the line to show when the connection is lost or the newest data are too old, else null. */
+export function useWatch(): string | null {
   const { t, i18n } = useTranslation();
-  const location = useLocation();
-  const navigate = useNavigate();
   const client = useQueryClient();
-  const insider = hasRole(useMe().data, 'viewer');
-  const params = new URLSearchParams(location.search);
-  const cycle = (params.get('cycle') ?? DEFAULT_CYCLE.join(',')).split(',').filter(
-    // a screen where nobody is logged in has no board of the system
-    (name) => pathOf(name) !== undefined && (name !== 'status' || insider),
-  );
-  const every = Math.max(15, Number(params.get('every')) || 60);
   const ready = useReady();
   const [online, setOnline] = useState(() => navigator.onLine);
 
@@ -45,21 +38,6 @@ export function Wall({ children }: { children: ReactNode }) {
     client.setDefaultOptions({ ...before, queries: { ...before.queries, refetchIntervalInBackground: true } });
     return () => client.setDefaultOptions(before);
   }, [client]);
-
-  // pages in turn, keeping the wall's settings in the address
-  const search = location.search;
-  const here = location.pathname;
-  useEffect(() => {
-    if (cycle.length < 2) return;
-    const id = window.setTimeout(() => {
-      const at = cycle.findIndex((name) => pathOf(name) === here);
-      const next = cycle[(at + 1) % cycle.length]!;
-      const keep = new URLSearchParams(search);
-      for (const key of [...keep.keys()]) if (!['kiosk', 'cycle', 'every'].includes(key)) keep.delete(key);
-      void navigate(`${pathOf(next)}?${keep.toString()}`);
-    }, every * 1000);
-    return () => window.clearTimeout(id);
-  }, [cycle.join(), every, here, search, navigate]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the screen stays on; the connection is watched
   useEffect(() => {
@@ -89,12 +67,40 @@ export function Wall({ children }: { children: ReactNode }) {
   }, [client]);
 
   const lag = ready.data?.loader_lag_s;
-  const problem =
-    !online || ready.isError
-      ? t('wall.offline')
-      : lag != null && lag > STALE_S
-        ? t('wall.stale', { age: formatAge(lag, i18n.language) })
-        : null;
+  return !online || ready.isError
+    ? t('wall.offline')
+    : lag != null && lag > STALE_S
+      ? t('wall.stale', { age: formatAge(lag, i18n.language) })
+      : null;
+}
+
+export function Wall({ children }: { children: ReactNode }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const insider = hasRole(useMe().data, 'viewer');
+  const params = new URLSearchParams(location.search);
+  const cycle = (params.get('cycle') ?? DEFAULT_CYCLE.join(',')).split(',').filter(
+    // a screen where nobody is logged in has no board of the system
+    (name) => pathOf(name) !== undefined && (name !== 'status' || insider),
+  );
+  const every = Math.max(15, Number(params.get('every')) || 60);
+
+  // pages in turn, keeping the wall's settings in the address
+  const search = location.search;
+  const here = location.pathname;
+  useEffect(() => {
+    if (cycle.length < 2) return;
+    const id = window.setTimeout(() => {
+      const at = cycle.findIndex((name) => pathOf(name) === here);
+      const next = cycle[(at + 1) % cycle.length]!;
+      const keep = new URLSearchParams(search);
+      for (const key of [...keep.keys()]) if (!['kiosk', 'cycle', 'every'].includes(key)) keep.delete(key);
+      void navigate(`${pathOf(next)}?${keep.toString()}`);
+    }, every * 1000);
+    return () => window.clearTimeout(id);
+  }, [cycle.join(), every, here, search, navigate]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const problem = useWatch();
 
   return (
     <div className={css.wall}>

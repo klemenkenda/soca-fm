@@ -61,7 +61,7 @@ from .events import (
     EventType,
     EventTypeList,
 )
-from .exposure import Exposure, ExposureItem
+from .exposure import ExposedBuilding, ExposedBuildings, Exposure, ExposureItem
 from .forecasts import (
     ForecastCurve,
     ForecastCurves,
@@ -131,6 +131,8 @@ __all__ = [
     "EventSummary",
     "EventType",
     "EventTypeList",
+    "ExposedBuilding",
+    "ExposedBuildings",
     "Exposure",
     "ExposureItem",
     "FeatureCollection",

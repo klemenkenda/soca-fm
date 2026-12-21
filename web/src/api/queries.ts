@@ -11,6 +11,7 @@ import {
 } from '@tanstack/react-query';
 
 import { api, ApiError, unwrap, type Schemas } from './client';
+import type { paths } from './schema';
 
 export type Me = Schemas['Me'];
 export type Role = NonNullable<Me['role']>;
@@ -550,5 +551,67 @@ export function useMapField(id: string | null, period: string | undefined) {
     enabled: id !== null,
     staleTime: 300_000,
     refetchInterval: 600_000,
+  });
+}
+
+// ---------------------------------------------------------------- exposure and the board (plan 16)
+
+export type ExposureItem = Schemas['ExposureItem'];
+export type ExposedBuilding = Schemas['ExposedBuilding'];
+type ExposureQuery = NonNullable<paths['/api/v1/exposure']['get']['parameters']['query']>;
+type BuildingsQuery = paths['/api/v1/exposure/buildings']['get']['parameters']['query'];
+
+/** What lies in a hazard: by municipality, or by kind in the country or one municipality. Counted after an import. */
+export function useExposure(
+  hazard: NonNullable<ExposureQuery['hazard']>,
+  scenario: NonNullable<ExposureQuery['scenario']>,
+  by: NonNullable<ExposureQuery['by']>,
+  municipality: number | null = null,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['exposure', hazard, scenario, by, municipality],
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/v1/exposure', {
+          params: { query: { hazard, scenario, by, municipality: municipality ?? undefined } },
+        }),
+      ),
+    enabled,
+    staleTime: 3_600_000,
+    refetchInterval: 3_600_000,
+  });
+}
+
+/** Every single building of a municipality in a hazard. The API gives them to admins only. */
+export function useExposedBuildings(
+  hazard: NonNullable<BuildingsQuery['hazard']>,
+  scenario: NonNullable<BuildingsQuery['scenario']>,
+  municipality: number | null,
+  admin: boolean,
+) {
+  return useQuery({
+    queryKey: ['exposed-buildings', hazard, scenario, municipality],
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/v1/exposure/buildings', {
+          params: { query: { hazard, scenario, municipality: municipality!, limit: 20_000 } },
+        }),
+      ),
+    enabled: admin && municipality !== null,
+    staleTime: 3_600_000,
+  });
+}
+
+/** The events of some types since a time, for the board. */
+export function useBoardEvents(types: string[], start: string) {
+  return useQuery({
+    queryKey: ['board-events', types.join(), start],
+    queryFn: () =>
+      unwrap(api.GET('/api/v1/events', { params: { query: { type: types, start, limit: 1000 } } })) as Promise<
+        Schemas['EventPage']
+      >,
+    refetchInterval: 60_000,
+    placeholderData: (before) => before, // the next quarter of an hour must not empty the board
   });
 }

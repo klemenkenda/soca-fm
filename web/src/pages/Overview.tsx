@@ -238,6 +238,9 @@ export function Overview() {
         </div>
         <Attribution credits={week.data?.attribution} />
       </section>
+      <p className={css.quiet}>
+        <Link to="/licences">{t('licences.title')}</Link>
+      </p>
     </>
   );
 }

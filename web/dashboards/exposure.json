@@ -1,0 +1,69 @@
+{
+  "title_en": "Exposure to hazards (draft, not validated)",
+  "title_sl": "Ogroženost (osnutek, ni potrjeno)",
+  "access_class": "internal",
+  "spec": {
+    "layout": [
+      {
+        "id": "map",
+        "x": 0,
+        "y": 0,
+        "w": 8,
+        "h": 8
+      },
+      {
+        "id": "summary",
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 8
+      },
+      {
+        "id": "ranking",
+        "x": 0,
+        "y": 8,
+        "w": 5,
+        "h": 7
+      },
+      {
+        "id": "buildings",
+        "x": 5,
+        "y": 8,
+        "w": 7,
+        "h": 7
+      },
+      {
+        "id": "note",
+        "x": 0,
+        "y": 15,
+        "w": 12,
+        "h": 3
+      }
+    ],
+    "filters": {
+      "period": "7d",
+      "hazard": "flood"
+    },
+    "widgets": {
+      "map": {
+        "type": "exposure_map"
+      },
+      "summary": {
+        "type": "exposure_summary"
+      },
+      "ranking": {
+        "type": "exposure_ranking",
+        "top": 20
+      },
+      "buildings": {
+        "type": "exposure_buildings",
+        "top": 100
+      },
+      "note": {
+        "type": "text",
+        "md_en": "**How to read this.** A building counts when its point lies in the hazard area; that does not mean it would be damaged. **Residents are an estimate** from the 2021 census per square kilometre: good for a municipality, not for a house. The degrees do not add up: a wider one holds the narrower.\n\n**Floods and landslides** are mapped only in places: a grey municipality is not mapped, which does not mean it is safe. The landslide map shows where a slide may start, not how far it runs. **Wildfire:** forest of that degree of fire risk within 100 m of the building; the distance is our choice. A line or bridge that crosses a border counts in each municipality.",
+        "md_sl": "**Kako brati.** Stavba šteje, če je njena točka v nevarnem območju; to ne pomeni, da bi bila poškodovana. **Prebivalci so ocena** iz popisa 2021 po kvadratnih kilometrih: velja za občino, ne za hišo. Stopnje se ne seštevajo: širša vsebuje ožjo.\n\n**Poplave in plazovi** so kartirani le ponekod: siva občina ni kartirana, kar ne pomeni, da je varna. Karta plazov pove, kje se plaz lahko začne, ne kako daleč seže. **Požar:** gozd z razglašeno stopnjo ogroženosti v 100 m od stavbe; razdaljo smo izbrali sami. Daljnovod ali most čez mejo občin šteje v vsaki od njih."
+      }
+    }
+  }
+}

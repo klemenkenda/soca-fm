@@ -10,6 +10,7 @@ import { hasRole } from '../auth';
 import { AlertIcon } from '../components/alerts/AlertIcon';
 import { AlertKey } from '../components/alerts/AlertKey';
 import { Expected } from '../components/alerts/Expected';
+import { Incidents } from '../components/alerts/Incidents';
 import { detailOf, glyphOf, lastMeasurement, shapeOf } from '../components/alerts/kinds';
 import { Attribution } from '../components/Attribution';
 import { Failed, Loading } from '../components/states';
@@ -81,6 +82,9 @@ export function AlertsPage() {
     set('class', next.length ? next.join(',') : 'hazard');
   };
 
+  // what has no level and no quantity is left out when one is asked for
+  const beside = level !== 'alarm' && !quantity && classes.includes('hazard');
+
   const all = list.data?.pages.flatMap((p) => p.items) ?? [];
   const items = quantity ? all.filter((a) => a.quantity === quantity) : all;
   const groups = incidents(items);
@@ -142,8 +146,6 @@ export function AlertsPage() {
         )}
       </div>
 
-      {state === 'open' && level !== 'alarm' && <Expected most={30} />}
-
       {list.isPending ? (
         <Loading />
       ) : list.isError ? (
@@ -183,6 +185,8 @@ export function AlertsPage() {
           <Attribution credits={[...credits.values()]} />
         </>
       )}
+      {state === 'open' && beside && <Expected most={30} />}
+      {state !== 'closed' && beside && <Incidents />}
     </>
   );
 }

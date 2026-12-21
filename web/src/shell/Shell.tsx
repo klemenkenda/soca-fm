@@ -13,7 +13,7 @@ import { Icon } from './icons';
 import css from './Shell.module.css';
 import { isWall, Wall } from './Wall';
 
-function Mark() {
+export function Mark() {
   return (
     <svg className={css.mark} viewBox="0 0 32 32" aria-hidden="true">
       <rect width="32" height="32" rx="8" fill="currentColor" />
@@ -165,6 +165,7 @@ export function Shell({ pages }: { pages: Page[] }) {
   const person = me.data && !me.data.anonymous ? me.data : undefined;
   const visible = pages.filter((page) => page.label && hasRole(me.data, page.least));
 
+  if (pages.some((page) => page.bare && location.pathname === `/${page.path}`)) return <Outlet />;
   if (isWall(location.search))
     return (
       <Wall>

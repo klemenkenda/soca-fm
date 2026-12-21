@@ -786,6 +786,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/exposure/buildings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The single buildings of a municipality in a hazard
+         * @description For admins only: no public view shows a single building. A building is in a hazard by its point, not its
+         *     outline, and being in it does not say that it would be damaged. Its residents are not given: the estimate holds
+         *     for a municipality, not for a house.
+         */
+        get: operations["exposed_buildings_api_v1_exposure_buildings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/forecasts": {
         parameters: {
             query?: never;
@@ -1835,6 +1857,11 @@ export interface components {
          */
         DashboardFilters: {
             /**
+             * Hazard
+             * @description With one, the dashboard has a choice of hazard, for the widgets `exposure_…`.
+             */
+            hazard?: ("flood" | "landslide" | "wildfire") | null;
+            /**
              * Period
              * @default 7d
              * @enum {string}
@@ -1894,7 +1921,7 @@ export interface components {
             layout: components["schemas"]["Place"][];
             /** Widgets */
             widgets: {
-                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["TextWidget"];
+                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["TextWidget"];
             };
         };
         /** DashboardVersion */
@@ -2483,6 +2510,65 @@ export interface components {
              */
             probability: number;
         };
+        /** ExposedBuilding */
+        ExposedBuilding: {
+            /**
+             * Area M2
+             * @description Floor area.
+             */
+            area_m2?: number | null;
+            /**
+             * Building Id
+             * @description The cadastre's identifier (EID).
+             */
+            building_id: number;
+            /**
+             * Built
+             * @description Year.
+             */
+            built?: number | null;
+            /** Dwellings */
+            dwellings?: number | null;
+            /** Floors */
+            floors?: number | null;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /**
+             * Use
+             * @description Its main use.
+             * @example residential
+             */
+            use: string;
+            /**
+             * Worst
+             * @description The worst scenario it is in: every wider one holds it too.
+             * @example Q10
+             */
+            worst: string;
+        };
+        /** ExposedBuildings */
+        ExposedBuildings: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** Hazard */
+            hazard: string;
+            /** Items */
+            items: components["schemas"]["ExposedBuilding"][];
+            /** Municipality Id */
+            municipality_id: number;
+            /** Scenario */
+            scenario: string;
+            /**
+             * Total
+             * @description How many there are; `items` may hold fewer.
+             */
+            total: number;
+        };
         /** Exposure */
         Exposure: {
             /**
@@ -2502,8 +2588,36 @@ export interface components {
              * @constant
              */
             people_are: "estimate";
+            /**
+             * Refreshed At
+             * @description When this was counted: a snapshot of the registers.
+             */
+            refreshed_at?: string | null;
             /** Scenario */
             scenario: string;
+        };
+        /**
+         * ExposureBuildingsWidget
+         * @description The single buildings of the chosen municipality in the hazard; the API gives them to admins only.
+         */
+        ExposureBuildingsWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * Top
+             * @default 50
+             */
+            top: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "exposure_buildings";
         };
         /** ExposureItem */
         ExposureItem: {
@@ -2549,6 +2663,65 @@ export interface components {
              * @description By category: what is counted.
              */
             subject?: ("building" | "entity") | null;
+        };
+        /**
+         * ExposureMapWidget
+         * @description Municipalities coloured by what lies in the hazard the reader chose; for admins the single buildings of one.
+         */
+        ExposureMapWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "exposure_map";
+        };
+        /**
+         * ExposureRankingWidget
+         * @description The municipalities with the most in the hazard, by the measure the reader chose.
+         */
+        ExposureRankingWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * Top
+             * @default 15
+             */
+            top: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "exposure_ranking";
+        };
+        /**
+         * ExposureSummaryWidget
+         * @description Buildings, estimated residents and critical facilities in the hazard, in the country or the chosen municipality.
+         */
+        ExposureSummaryWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "exposure_summary";
         };
         /** ForecastCurve */
         ForecastCurve: {
@@ -7342,6 +7515,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Exposure"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    exposed_buildings_api_v1_exposure_buildings_get: {
+        parameters: {
+            query: {
+                /** @description Entity id of the municipality. */
+                municipality: number;
+                /** @description The hazard. */
+                hazard?: "flood" | "landslide" | "wildfire";
+                /** @description As for `/exposure`, without `valid`. */
+                scenario?: ("Q10" | "Q100" | "Q500" | "medium" | "high" | "very_high" | "low") | null;
+                /** @description Only this main use. */
+                use?: string | null;
+                /** @description At most this many, the worst and largest first. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExposedBuildings"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description An argument cannot be used. */
