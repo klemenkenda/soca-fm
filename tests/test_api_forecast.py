@@ -168,6 +168,12 @@ def test_a_station_we_do_not_forecast_has_the_weather_of_the_nearest_grid_point(
         pytest.approx(7.0)
     ] * 3  # Celsius; ten days on is too far
     assert "ecmwf_opendata" in [c["source"] for c in chart["data"]["attribution"]]  # its licence asks for it
+    kinds = ("statistic = 'max'", "statistic = 'mean', period = '1 day'", "statistic = 'mean', period = '15 min'")
+    for days, (kind, has) in enumerate(zip(kinds, (False, False, True), strict=True), 8):  # new days: not cached
+        with store_db.connect() as conn:
+            conn.execute(f"UPDATE series SET {kind} WHERE series_id = %s", [station])
+        other = ok(anybody.get(V1 + f"/series/{station}/chart", params={"days": days}))
+        assert (other["weather_km"] is not None, other["forecast"] is not None) == (has, has)
     ours = ok(anybody.get(V1 + f"/series/{PM10}/chart"))
     assert ours["weather_km"] is None and ours["forecast"]["kind"] == "baseline"
 

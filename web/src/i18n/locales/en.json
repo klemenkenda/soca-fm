@@ -233,7 +233,7 @@
     },
     "basis": "source",
     "forecast": "Forecast issued {{issued}}, to {{to}}; the band holds the value 8 times out of 10.",
-    "weather": "Dashed: ECMWF's forecast issued {{issued}}, to {{to}}, a point every 12 hours, for a grid point {{km}} km away; not corrected for the station.",
+    "weather": "Dashed: ECMWF's forecast issued {{issued}}, to {{to}}, for a grid point {{km}} km away; the circles are its values, the line only joins them; not corrected for the station.",
     "peak": "Forecast: highest {{value}}, {{time}}."
   },
   "forecast": {
