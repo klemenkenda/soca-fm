@@ -393,7 +393,15 @@ test('the board: the map, the risks and the way to the licences, and nothing els
   const table = board(answers(OPERATOR));
   const api = await serveApi(page, table);
   await page.setViewportSize({ width: 1920, height: 1080 });
+  const told = table['GET /api/v1/events']!.body as { items: { event_id: number; t_start: string }[] };
+  const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+  told.items.push(
+    { ...told.items[2]!, event_id: 5, t_start: hoursAgo(5), first_seen: hoursAgo(5), type: 'intervention_rescue' } as never,
+    { ...told.items[2]!, event_id: 6, t_start: hoursAgo(7), first_seen: hoursAgo(7), type: 'intervention_hazmat' } as never,
+  );
   await page.goto('/board');
+  await expect(page.locator('a[href="/situation?event=5"]')).toBeAttached();
+  await expect(page.locator('a[href="/situation?event=6"]')).toHaveCount(0); // the 112's stay for six hours
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   const marks = page.getByRole('list').locator('li > a > span > span'); // the names: an item itself has no size
   await expect(marks.filter({ hasText: 'Bača pri Modreju' })).toBeVisible();

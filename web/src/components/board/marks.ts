@@ -25,6 +25,14 @@ export function kindOf(e: { type: string; magnitude?: number | null }): Kind | n
   return !kind || (kind === 'quake' && (e.magnitude ?? 0) < FELT) ? null : kind;
 }
 
+const INTERVENTION_FOR = 6 * 3_600_000;
+
+/** Whether an intervention of the 112 is too old for the board, which shows them for six hours; the source does not
+ * say when one ends. Other events are not judged by this. */
+export function isPastIntervention(e: { type: string; t_start: string }, now: number): boolean {
+  return e.type.startsWith('intervention_') && now - Date.parse(e.t_start) >= INTERVENTION_FOR;
+}
+
 /** On a grid of 24, drawn as lines. */
 export const GLYPHS: Record<Kind | Risk, string> = {
   fire: 'M12 21.5c-4 0-6.8-2.7-6.8-6.4 0-3 1.9-4.9 3.5-6.9C10 6.5 10.8 4.8 10.7 2.5c3.2 1.5 5.1 4.3 5 7.3 1-.5 1.5-1.4 1.6-2.5 1.1 1.7 1.7 4 1.5 7.3-.3 4-3 6.9-6.8 6.900Z',
