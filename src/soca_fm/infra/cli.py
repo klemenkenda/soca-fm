@@ -14,6 +14,7 @@
     python -m soca_fm.infra buildings [--again]        the buildings, with their estimated residents
     python -m soca_fm.infra landslides                 the landslide map's grade at buildings and critical entities
     python -m soca_fm.infra catchments                 the hydrographic areas of DRSV
+    python -m soca_fm.infra reservoirs                 reservoirs and earth dams
     python -m soca_fm.infra exposure                   count again what lies in the hazard zones
     python -m soca_fm.infra check                                the numbers of plan 12's checks
 
@@ -40,6 +41,7 @@ from . import (
     landslides,
     maptiles,
     population,
+    reservoirs,
     rivers,
     roads,
     units,
@@ -80,6 +82,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--again", action="store_true", help="import the file even if the table holds it already")
     sub.add_parser("landslides", help="the grade of the landslide map at every building and critical entity")
     sub.add_parser("catchments", help="the hydrographic areas of DRSV, four levels")
+    sub.add_parser("reservoirs", help="reservoirs and earth dams of the state water cadastre")
     sub.add_parser("exposure", help="count again what lies in the hazard zones, per municipality")
     p = sub.add_parser("utilities", help="power, gas, wastewater and airports of the GURS cadastre")
     p.add_argument("--layers", help=f"comma-separated, of {', '.join(utilities.LAYERS)} (default all on disk)")
@@ -151,6 +154,11 @@ def main(argv: list[str] | None = None) -> int:
             done = catchments.run(conn, get_settings().data_dir)
             log.info("[catchments] %s", done)
             print(json.dumps(done))
+        elif a.cmd == "reservoirs":
+            entities.sync_types(conn)
+            done = reservoirs.run(conn, get_settings().data_dir)
+            log.info("[reservoirs] %s", done)
+            print(json.dumps(done))
         elif a.cmd == "exposure":
             done = exposure.refresh(conn)
             log.info("[exposure] %s", done)
@@ -184,6 +192,7 @@ def main(argv: list[str] | None = None) -> int:
                         "buildings": buildings.check(conn),
                         "landslides": landslides.check(conn),
                         "catchments": catchments.check(conn),
+                        "reservoirs": reservoirs.check(conn),
                         "exposure": exposure.check(conn),
                         "tiles": maptiles.check(conn),
                     },

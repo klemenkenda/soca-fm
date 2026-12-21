@@ -489,6 +489,10 @@ Outlines and official codes of municipalities, administrative units and settleme
 - To deploy: pull, run `python -m soca_fm.events counts` once by hand (about 5 minutes: 14 million values), `python -m soca_fm.jobs reload` so that the supervisor knows the job, `python -m soca_fm.jobs status`.
 - Later runs write only what changed (about 20 seconds). A new gap in a source goes into `GAPS` in `src/soca_fm/events/counts.py`.
 
+**Reservoirs and dams** (D-085; **not deployed yet**): entities of type `reservoir` and `dam` from the state water cadastre; and the registry gives ELES's flow series to the power line they are measured on.
+
+- To deploy: pull, `python -m soca_fm.ingest drsv_hidro --layers areas,area_objects` (48 MB), `python -m soca_fm.infra reservoirs` (seconds), `python -m soca_fm.infra landslides` and `python -m soca_fm.infra exposure` (dams are critical entities), `python -m soca_fm.jobs restart api`. The job `registry` links the series by itself within half an hour.
+
 **Vector tiles** (D-071; deployed on sentinel on 2026-12-21, 02:36): `GET /api/v1/tiles/{layer}/{z}/{x}/{y}.mvt` with the layers `roads`, `rivers`, `entities`, `floods` and `events`.
 
 - To deploy: pull, `python -m soca_fm.jobs restart api`. No migration.

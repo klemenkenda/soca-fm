@@ -233,3 +233,23 @@ def test_nothing_on_disk_says_what_to_download(ready):
     db, tmp = ready
     with pytest.raises(FileNotFoundError, match="gurs_kgi --layers power,gas"):
         utilities.run(db, tmp)
+
+
+def test_the_registry_gives_a_flow_series_to_its_line_and_keeps_it_there(db):
+    """ELES's metadata names no line, so without the code of the importer the series is the country's."""
+    entities.sync_types(db)
+    ids = [
+        db.execute("INSERT INTO entity (type, name) VALUES (%s, %s) RETURNING entity_id", row).fetchone()[0]
+        for row in (("country", "Slovenia"), ("power_line", "Beričevo-Podlog"))
+    ]
+    db.execute("INSERT INTO entity_xref (entity_id, scheme, code) VALUES (%s, 'iso3166', 'SI')", [ids[0]])
+    db.execute(
+        "INSERT INTO entity_xref (entity_id, scheme, code) VALUES (%s, 'eles_line', '400_kv_bericevo_podlog')", [ids[1]]
+    )
+    from soca_fm.registry import series
+
+    keys = ("eles:line_flow:400_kv_bericevo_podlog", "eles:line_flow:400_kv_maribor_krsko")
+    normals = series.normalised("eles", [{"series_id": k, "variable": "line_flow", "unit": "MW"} for k in keys])
+    series.sync(db, "eles", normals)
+    assert series.sync(db, "eles", normals) == 0
+    assert dict(db.execute("SELECT key, entity_id FROM series").fetchall()) == {keys[0]: ids[1], keys[1]: ids[0]}

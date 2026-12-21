@@ -54,11 +54,15 @@ _FIELDS = (
     "source_id, entity_id, quantity_id, variable, unit, statistic, period, time_label, time_source, "
     "kind, official, access_class, backend, needs_review, meta"
 )
+# ELES names no place in its metadata. Where a power line is known to carry the flow (``infra.utilities``
+# gives it the code ``eles_line:<slug>``), the series belongs to that line and not to the country.
 _SELECT = """
-SELECT s.key, %(source_id)s, x.entity_id, q.quantity_id, s.variable, s.unit, s.statistic, s.period, s.time_label,
+SELECT s.key, %(source_id)s, coalesce(line.entity_id, x.entity_id), q.quantity_id, s.variable, s.unit, s.statistic, s.period, s.time_label,
        s.time_source, s.kind, s.official, %(access)s, s.backend, s.needs_review, s.meta
   FROM _series s
   LEFT JOIN entity_xref x ON x.scheme = s.scheme AND x.code = s.code
+  LEFT JOIN entity_xref line ON line.scheme = 'eles_line'
+       AND line.code = CASE WHEN starts_with(s.key, 'eles:line_flow:') THEN substr(s.key, 16) END
   LEFT JOIN quantity q ON q.code = s.quantity
 """
 _UPSERT = (
