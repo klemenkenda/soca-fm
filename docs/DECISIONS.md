@@ -1440,3 +1440,17 @@ What the numbers say:
 - **The board** (`/board`) is a page of its own, not a dashboard on the wall. It draws its own map, so no tile service has to be reached or credited; `/licences` credits every source. Live things (open hazard alerts, events of the last 24 hours) are filled; standing risks are outlined and worded as risk, five municipalities a hazard at most, and give way where there is no room. Residents are rounded to two figures. A red line appears only when something is wrong: no connection, missing data, nobody logged in.
 
 **Consequences.** The board of a logged-out screen lacks 112 interventions and road events and says so; a session ends after 7 days at the latest, so a screen in a room has to be logged in again. The dashboard is marked as a draft: nobody of its audience has used it yet (plan 16 step 1).
+
+## D-091: Dependencies: supply areas by company from the cadastre, single road accesses, the cascade in memory (2026-12-21)
+
+**Context.** The reviewed dependency model (D-089) left the building of it open: whose territory a village is in, how the uncertain part of an area is kept, how a road can be an entity.
+
+**Decision.**
+
+- **Territory by who runs the poles.** The cadastre names who runs each of 640,000 poles, cabinets and transformer stations; a settlement belongs to the company with the most of them. No list of municipalities is needed.
+- **The uncertain part is exact.** Where a second substation is less than 1.25 times as far as the nearest, the place is contested; that border is a circle, so the core is an intersection of circles. Residents are kept by the set of stations that might feed them, so any set of failed stations gives a true range and nobody is counted twice.
+- **A single access is an entity** (`road_segment`, class `internal`): consecutive road edges with the same places behind them. The road graph has gaps; a road ending within 2 m of another counts as joined here, though not in `road_edge` (D-059), because a missed single access is better than an invented one.
+- **Unnamed power lines are not followed** when one entity stands for many lines: the answer lists them instead of naming 23 substations cut off.
+- The cascade runs in memory over all links. It has no API route: scenario type 3 brings it, with the agreed wording. The links are read by class `internal` only.
+
+**Consequences.** 96 supply areas over the whole country, 77 % of residents in cores; 751 road stretches that alone cut off 546 settlements, 11 hospital sites and 62 care homes. `cut_off` comes from a grid without parallel circuits and is found too often. The check of ten single accesses on a map is still to be done.
