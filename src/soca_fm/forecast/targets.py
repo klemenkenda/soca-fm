@@ -28,6 +28,7 @@ def lead_bucket(lead_h: Any) -> Any:
 
 
 HOWS = ("level", "rate", "speed")
+RUNOFF_SOURCE = "ecmwf_opendata"  # whose rain and temperature drive the catchments (runoff.py)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -71,6 +72,7 @@ class Group:
     # model -> lead bucket -> the factor its band is widened by (calibrate.py); none: as the model gives it
     calibration: dict[str, dict[int, float]] = dataclasses.field(default_factory=dict)
     covariates: Covariates | None = None  # weather forecasts as inputs, as issued (weather.py)
+    runoff: bool = False  # river gauges: simulated flow and the gauges upstream as inputs (runoff.py)
 
     def slot(self, now: pd.Timestamp) -> pd.Timestamp:
         """The newest scheduled issue time at or before ``now``."""
@@ -158,7 +160,10 @@ def parse(doc: dict[str, Any]) -> Targets:
                 str(m): {int(b): float(k) for b, k in by.items()} for m, by in (g.get("calibration") or {}).items()
             },
             covariates=_covariates(name, g.get("covariates")),
+            runoff=bool(g.get("runoff", False)),
         )
+        if group.runoff and RUNOFF_SOURCE not in lags:
+            raise ValueError(f"group {name}: publication_lag must name {RUNOFF_SOURCE!r}, which drives the runoff")
         if group.covariates and group.covariates.source not in lags:
             # a provider's run is published hours after the time it is named by: never left to a default
             raise ValueError(f"group {name}: publication_lag must name {group.covariates.source!r}")

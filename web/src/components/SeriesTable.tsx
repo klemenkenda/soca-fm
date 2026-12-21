@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 
 import type { Schemas } from '../api/client';
 import { useQuantities } from '../api/queries';
-import { formatDay, formatNumber, formatPeriod, formatUnit, plainCode } from '../format';
+import { formatDay, formatNumber, formatPeriod, formatUnit, plainCode, seriesLabel } from '../format';
 import css from '../pages/page.module.css';
 import { Icon } from '../shell/icons';
 import { Attribution } from './Attribution';
@@ -66,7 +66,7 @@ export function SeriesTable({
             {items.map((series) => {
               const code = series.quantity ?? series.variable ?? '';
               const unit = formatUnit(series.unit);
-              const name = quantities.data?.get(code)?.name ?? plainCode(code);
+              const name = seriesLabel(series, quantities.data?.get(code)?.name ?? plainCode(code));
               const chosen = picked === series.series_id;
               return (
                 <tr

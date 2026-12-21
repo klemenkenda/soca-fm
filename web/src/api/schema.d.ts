@@ -3535,6 +3535,11 @@ export interface components {
             measured?: number | null;
             /** Measured At */
             measured_at?: string | null;
+            /**
+             * Name
+             * @description What the series is, in English.
+             */
+            name?: string | null;
             /** Place */
             place?: string | null;
             /** Quantity */
@@ -5430,6 +5435,12 @@ export interface components {
             last_ts?: string | null;
             /** N Obs */
             n_obs?: number | null;
+            /**
+             * Name
+             * @description What the series is, in English: it tells apart series of one place and quantity.
+             * @example Production of hydro plants on the transmission grid
+             */
+            name?: string | null;
             /** Official */
             official: boolean;
             /**
@@ -5567,6 +5578,12 @@ export interface components {
             };
             /** N Obs */
             n_obs?: number | null;
+            /**
+             * Name
+             * @description What the series is, in English: it tells apart series of one place and quantity.
+             * @example Production of hydro plants on the transmission grid
+             */
+            name?: string | null;
             /** Official */
             official: boolean;
             /**
@@ -5729,6 +5746,12 @@ export interface components {
             latest?: components["schemas"]["Latest"] | null;
             /** N Obs */
             n_obs?: number | null;
+            /**
+             * Name
+             * @description What the series is, in English: it tells apart series of one place and quantity.
+             * @example Production of hydro plants on the transmission grid
+             */
+            name?: string | null;
             /** Official */
             official: boolean;
             /**

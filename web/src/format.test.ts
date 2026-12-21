@@ -1,4 +1,4 @@
-import { axisLabel, formatAge, formatCompact, formatDay, formatNumber, formatTime, formatDuration } from './format';
+import { seriesLabel, axisLabel, formatAge, formatCompact, formatDay, formatNumber, formatTime, formatDuration } from './format';
 
 test('numbers follow the language', () => {
   expect(formatNumber(12345.6, 'sl')).toBe('12.345,6');
@@ -138,4 +138,12 @@ test('what is no number is a dash, and a duration is in the units people use', (
   expect(formatNumber(NaN, 'sl')).toBe('–');
   expect(formatDuration(5 * 3600, 'sl')).toBe('5 ur');
   expect(formatDuration(3 * 86400, 'en')).toBe('3 days');
+});
+
+test('a series is called by its own name, and by its quantity where it has none', () => {
+  const own = 'Production of hydro plants on the transmission grid';
+  expect(seriesLabel({ name: own }, 'Electric power')).toBe(own);
+  expect(seriesLabel({ name: null }, 'Electric power')).toBe('Electric power');
+  expect(seriesLabel({ name: '  ' }, 'Electric power')).toBe('Electric power');
+  expect(seriesLabel({}, 'Electric power')).toBe('Electric power');
 });

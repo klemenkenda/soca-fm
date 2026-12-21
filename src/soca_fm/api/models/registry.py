@@ -194,6 +194,11 @@ class Series(Model):
     entity_id: int | None = None
     quantity: str | None = Field(None, examples=["air_temperature"])
     variable: str | None = Field(None, description="The provider's own name of the variable.")
+    name: str | None = Field(
+        None,
+        description="What the series is, in English: it tells apart series of one place and quantity.",
+        examples=["Production of hydro plants on the transmission grid"],
+    )
     unit: str | None = None
     statistic: str = Field(examples=["instant"])
     period_s: float | None = Field(None, description="Seconds between values; null: irregular.")

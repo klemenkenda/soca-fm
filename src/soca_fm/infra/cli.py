@@ -7,6 +7,7 @@
     python -m soca_fm.infra roads [--again]                      the GURS road network -> road_edge, bridges, tunnels
     python -m soca_fm.infra route LON LAT LON LAT                the shortest way on the public roads, in km
     python -m soca_fm.infra health [--again]                     RIZDDZ -> hospitals, health centres, pharmacies, care homes
+    python -m soca_fm.infra stations [--again]                   OpenStreetMap -> fire and police stations
     python -m soca_fm.infra floods [--layers L,..] [--again]     DRSV flood hazard map -> hazard_zone
     python -m soca_fm.infra exposed MUNICIPALITY [--scenario Q100]  critical entities in the flood zones
     python -m soca_fm.infra population [--again]                 Census 2021 grid of 1 km -> pop_grid
@@ -52,6 +53,7 @@ from . import (
     rivers,
     road_access,
     roads,
+    stations,
     supply,
     units,
     utilities,
@@ -80,6 +82,8 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument(name, type=float)
     p = sub.add_parser("health", help="hospitals, health centres, pharmacies and care homes of RIZDDZ")
     p.add_argument("--again", action="store_true", help="import the files even if the database holds them already")
+    p = sub.add_parser("stations", help="fire and police stations of OpenStreetMap")
+    p.add_argument("--again", action="store_true", help="import the file even if the database holds it already")
     p = sub.add_parser("floods", help="the zones of DRSV's flood hazard map")
     p.add_argument("--layers", help=f"comma-separated, of {', '.join(hazards.LAYERS)} (default all on disk)")
     p.add_argument("--again", action="store_true", help="import the files even if the table holds them already")
@@ -144,6 +148,11 @@ def main(argv: list[str] | None = None) -> int:
             entities.sync_types(conn)
             done = health.run(conn, get_settings().data_dir, a.again)
             log.info("[health] %s", done)
+            print(json.dumps(done, ensure_ascii=False))
+        elif a.cmd == "stations":
+            entities.sync_types(conn)
+            done = stations.run(conn, get_settings().data_dir, a.again)
+            log.info("[stations] %s", done)
             print(json.dumps(done, ensure_ascii=False))
         elif a.cmd == "floods":
             layers = [x.strip() for x in a.layers.split(",")] if a.layers else None

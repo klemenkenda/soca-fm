@@ -1581,3 +1581,57 @@ The owner asked which model makes a forecast and how good it is, in numbers peop
 - **Percent** is the mean absolute error over the mean measured value, and only where zero means none: not for levels and temperatures.
 - **On the page of a model** the numbers of a group are medians over its series. The skill stays the geometric mean of D-057.
 - **What R2 hides.** A slow river has a high R2 with any model, the simplest too. The page of a model therefore shows it beside the other models, and says so.
+
+## D-101: Fire and police stations come from OpenStreetMap (2026-12-21)
+
+Plan 12, register B4. The owner asked for them from OpenStreetMap, since no open national register of either was found. Connector `osm`, importer `infra/stations.py`.
+
+- **The nightly extract of Geofabrik, in parts.** The public query servers were overloaded all day. The extract is a zip of 0.8 GB; its two layers of points of interest are read with requests for parts of the file, 5 MB in a few seconds, without a new dependency.
+- **What it gives** (extract of 2026-12-20): 912 fire stations and 111 police places in Slovenia. For comparison: about 1,300 volunteer fire societies, and 99 police stations by the police's own page. So some fire stations are missing, and the police places include offices, administrations and doubles in kind.
+- **Left out:** offices of the fire brigades' associations, training grounds, border crossings, municipal wardens. Two objects of a kind within 100 m are one place.
+- **The kind is read from the name** (`attrs.register.kind`) and is `unknown` where the name does not say. Most fire stations are houses of volunteers, not manned at all hours: do not read a count as a readiness.
+- **Kept separable.** The licence is the ODbL (share-alike): `attrs.origin` begins with `osm:`, `geom_quality` is `approximate`. An entity's page and the exposure answers credit it. A database given on under other terms must leave these out.
+- **Counted like other critical places** in the exposure, and in the dependencies (assumed supply area, single road in): 93 fire stations and 17 police places have a single road in.
+- An official list replaces them when there is one.
+
+## D-102: River forecasts read the rain, the snow and the gauges upstream (2026-12-21)
+
+The owner asked that a river forecast consider the gauges upstream and the weather: the snow lying, temperature and rain. Until now each gauge was forecast from its own record alone; the weather at the nearest grid point had not helped (D-088).
+
+**What is new.** `forecast/runoff.py` gives a gauge two inputs:
+
+- **`runoff`**: the flow its catchment should give, from a small conceptual model (HBV: a snowpack in five bands of elevation, soil, a fast and a slow store, the channel; `forecast/_hbv.py`), run in steps of six hours from two years before the issue time and on through ECMWF's forecast. Snow, wet soil and slow flow are therefore what the weather since then has made them.
+- **`upstream`**: the discharge measured at the gauges next above, together. Past only.
+
+**The catchment** is every stream that flows to the gauge on the register of waters (D-055); rain and temperature are the mean over the grid points around those streams, by their length. The areas of D-083 were not needed. Abroad nothing is seen: the Drava, the Mura and the Kolpa lack most of their catchment, and there the gauges upstream carry what is known.
+
+**The fit** (`forecast/runoff_fit.py`, a few minutes, writes `forecast/runoff.json`): 14 parameters for each of 151 gauges on ARSO's daily discharge of 1995 to 2018 and ERA5-Land from Copernicus (CC BY). In 2019 to 2024, which the fit has not seen, the Kling-Gupta efficiency is 0.76 in the middle (0.54 and 0.87 at 10 and 90 % of the gauges; 1 is perfect). The simulated snow follows ERA5-Land's snow depth (correlation 0.93). It has not been compared with ARSO's snow stations.
+
+**`chronos2_runoff`** is the mean of three forecasts of Chronos-2: from the gauge alone, with `runoff`, and with both inputs. Nothing in Chronos-2 is trained.
+
+**Back-tests.** Hourly, 2026-12-02 to 12-18, every 12 hours, 33 issue times, 326 series, ECMWF as issued; skill against seasonal naive:
+
+| Model | 1-6 h | 7-24 h | 25-48 h | 49-72 h | coverage of 10-90 % |
+|---|---:|---:|---:|---:|---|
+| Chronos-2 | +0.55 | +0.10 | +0.06 | +0.04 | 74 to 81 % |
+| Chronos-2 with runoff | +0.56 | +0.19 | +0.20 | +0.18 | 76 to 81 % |
+| the same, oracle | +0.56 | +0.19 | +0.21 | +0.20 | 76 to 80 % |
+
+Daily means, 2023 and 2024, ECMWF as issued, every sixth day, 148 gauges, made with a prototype of the same method; less error than persistence:
+
+| Model | day 1 | day 2 | day 3 | highest 5 % of flows, day 2: error | and bias |
+|---|---:|---:|---:|---:|---:|
+| Chronos-2 | 16 % | 23 % | 19 % | 5 % more | -76 % |
+| Chronos-2 with runoff | 30 % | 44 % | 40 % | 33 % less | -47 % |
+
+Hourly in the summer of 2020, with ERA5-Land in place of a forecast (so better weather than anyone had): 34 against 32 % less error than seasonal naive at 7 to 24 h, 30 against 30 at 25 to 48 h, 24 against 26 at 49 to 72 h.
+
+**What it does not do.**
+
+- **An extreme flood is still far too low.** On the morning of 3 August 2023 it gave 13 % of the peak in the middle over the 41 gauges that rose above eight times their mean, on the 4th 14 % (Chronos-2: 10 and 7 %), and only on the 5th, when the water was there, 73 % (41 %). Even its 90 % quantile gave a fifth to a quarter of the peak the day before. It must not be read as a flood forecast; ARSO's warnings are that.
+- In the first six hours the newest value held (persistence, +0.65) is still better in the mean over series, as before.
+- Dams and power plants are not known to it.
+
+**Tried and not taken:** the simulated flow alone (better in wet years, worse than Chronos-2 from the second day in summer); the logarithm of the flow (runs away on small streams). The weights of the three were chosen on the same periods as shown; the wet years and the live scores to come are the fairer test.
+
+**Consequences.** A run of the group reads two years of ECMWF runs at each issue time. If they cannot be read, or ECMWF is silent for days, `chronos2_runoff` has no forecast for that issue time and the others are stored. The run keeps the snow of each catchment at the issue time (`inputs.groups.rivers.runoff.snow_mm`). 28 days of hourly context hold few floods to learn from; a longer one is to be tried as the hourly record grows.
