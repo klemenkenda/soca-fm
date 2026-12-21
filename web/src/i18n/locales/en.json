@@ -15,7 +15,8 @@
     "alerts": "Alerts",
     "dashboards": "Dashboards",
     "status": "Overview",
-    "forecasts": "Forecasts"
+    "forecasts": "Forecasts",
+    "board": "Situation board"
   },
   "header": {
     "language": "Language",
@@ -735,7 +736,11 @@
       "table": "Newest events",
       "bar": "Events counted",
       "heat_calendar": "A year by days",
-      "text": "Text"
+      "text": "Text",
+      "exposure_map": "Exposure: map",
+      "exposure_summary": "Exposure: numbers",
+      "exposure_ranking": "Most exposed municipalities",
+      "exposure_buildings": "Single buildings"
     },
     "counts": {
       "open_alarms": "Open alarms",
@@ -993,5 +998,130 @@
     "run_other": "{{n}} series, {{horizon}} ahead, computed anew every {{every}}.",
     "curve": "Week back, week ahead",
     "curveOf": "{{place}}, {{quantity}}: a week measured and the forecast"
+  },
+  "exposure": {
+    "hazard": "Hazard",
+    "hazards": {
+      "flood": "Floods",
+      "landslide": "Landslides",
+      "wildfire": "Wildfire"
+    },
+    "degree": "Degree",
+    "degrees": {
+      "flood": {
+        "Q10": "10-year flood",
+        "Q100": "100-year flood",
+        "Q500": "500-year flood"
+      },
+      "landslide": {
+        "very_high": "Very large",
+        "high": "Large or more",
+        "medium": "Medium or more"
+      },
+      "wildfire": {
+        "very_high": "Very high",
+        "high": "High or more",
+        "medium": "Medium or more",
+        "low": "Low or more"
+      }
+    },
+    "measure": "Show",
+    "measures": {
+      "people": "Residents (estimate)",
+      "people_share": "Share of residents",
+      "buildings": "Buildings",
+      "buildings_share": "Share of buildings"
+    },
+    "mapLabel": "Map of municipalities: {{hazard}}",
+    "wholeCountry": "Whole country",
+    "country": "Slovenia",
+    "municipality": "Municipality",
+    "unmapped": "not mapped",
+    "unmappedLong": "The map of this hazard does not cover this municipality. That does not mean it is safe.",
+    "partly": "Only {{share}} % of the buildings are on the hazard's map",
+    "partlyKey": "mapped in part",
+    "of": "of {{total}}",
+    "byUse": "Buildings by use",
+    "critical": "Critical facilities",
+    "counted": "Counted {{time}}",
+    "adminsOnly": "Single buildings are shown to admins only.",
+    "chooseMunicipality": "Choose a municipality on the map or in the list to see its buildings.",
+    "useOf": "Use",
+    "allUses": "all",
+    "shown": "Shown {{n}} of {{total}}, the most endangered and largest first",
+    "area": "Area (m²)",
+    "floors": "Floors",
+    "dwellings": "Dwellings",
+    "built": "Built",
+    "cadastre": "Building {{id}} in the real estate cadastre",
+    "use": {
+      "residential": "Homes",
+      "agriculture": "Farm buildings",
+      "garage": "Garages",
+      "other": "Other",
+      "industry": "Industry",
+      "commerce": "Shops and offices",
+      "culture": "Culture and sport",
+      "accommodation": "Accommodation",
+      "public": "Public administration",
+      "education": "Schools and kindergartens",
+      "utilities": "Utilities",
+      "emergency": "Emergency services",
+      "health": "Health and care",
+      "unknown": "Use not known"
+    },
+    "facility": {
+      "border_crossing": "Border crossing",
+      "power_plant": "Power plant",
+      "substation": "Substation",
+      "power_line": "Power line",
+      "gas_point": "Gas network point",
+      "dam": "Dam",
+      "gas_pipeline": "Gas pipeline",
+      "fuel_depot": "Fuel depot",
+      "bridge": "Bridge",
+      "tunnel": "Tunnel",
+      "airport": "Airport",
+      "port": "Port",
+      "hospital": "Hospital",
+      "health_centre": "Health centre",
+      "care_home": "Care home",
+      "fire_station": "Fire station",
+      "police_station": "Police station",
+      "civil_protection_unit": "Civil protection unit",
+      "water_source": "Water source",
+      "water_treatment": "Water treatment plant",
+      "wastewater_plant": "Wastewater treatment plant",
+      "telecom_site": "Telecommunications site"
+    }
+  },
+  "board": {
+    "title": "Situation in Slovenia",
+    "licences": "Data and licences",
+    "incomplete": "Some of the data could not be loaded: the map is not complete.",
+    "loggedOut": "Nobody is logged in: 112 interventions and road events are not on the map.",
+    "quake": "earthquake {{m}}",
+    "kind": {
+      "fire": "fire",
+      "nature": "natural disaster",
+      "crash": "traffic accident",
+      "hazmat": "hazardous substance",
+      "rescue": "rescue",
+      "closure": "road closed"
+    },
+    "risk": {
+      "flood": "flood risk: {{n}} people",
+      "landslide": "landslide risk: {{n}} people",
+      "wildfire": "wildfire risk: {{n}} people"
+    }
+  },
+  "licences": {
+    "title": "Data and licences",
+    "lead": "Whose the data on this site are, and on what terms they may be used.",
+    "source": "Source",
+    "credit": "Credit",
+    "licence": "Licence",
+    "none": "not stated",
+    "terms": "terms"
   }
 }

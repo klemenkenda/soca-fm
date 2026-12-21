@@ -15,7 +15,8 @@
     "alerts": "Opozorila",
     "dashboards": "Nadzorne plošče",
     "status": "Pregled",
-    "forecasts": "Napovedi"
+    "forecasts": "Napovedi",
+    "board": "Situacijska tabla"
   },
   "header": {
     "language": "Jezik",
@@ -775,7 +776,11 @@
       "table": "Najnovejši dogodki",
       "bar": "Število dogodkov",
       "heat_calendar": "Leto po dnevih",
-      "text": "Besedilo"
+      "text": "Besedilo",
+      "exposure_map": "Ogroženost: zemljevid",
+      "exposure_summary": "Ogroženost: številke",
+      "exposure_ranking": "Najbolj ogrožene občine",
+      "exposure_buildings": "Posamezne stavbe"
     },
     "counts": {
       "open_alarms": "Odprti alarmi",
@@ -1045,5 +1050,130 @@
     "run_other": "{{n}} vrst, doseg {{horizon}}, nov izračun na {{every}}.",
     "curve": "Teden nazaj, teden naprej",
     "curveOf": "{{place}}, {{quantity}}: izmerjeni teden in napoved"
+  },
+  "exposure": {
+    "hazard": "Nevarnost",
+    "hazards": {
+      "flood": "Poplave",
+      "landslide": "Plazovi",
+      "wildfire": "Gozdni požar"
+    },
+    "degree": "Stopnja",
+    "degrees": {
+      "flood": {
+        "Q10": "10-letna poplava",
+        "Q100": "100-letna poplava",
+        "Q500": "500-letna poplava"
+      },
+      "landslide": {
+        "very_high": "Zelo velika",
+        "high": "Velika ali več",
+        "medium": "Srednja ali več"
+      },
+      "wildfire": {
+        "very_high": "Zelo velika",
+        "high": "Velika ali več",
+        "medium": "Srednja ali več",
+        "low": "Majhna ali več"
+      }
+    },
+    "measure": "Prikaži",
+    "measures": {
+      "people": "Prebivalci (ocena)",
+      "people_share": "Delež prebivalcev",
+      "buildings": "Stavbe",
+      "buildings_share": "Delež stavb"
+    },
+    "mapLabel": "Zemljevid občin: {{hazard}}",
+    "wholeCountry": "Vsa država",
+    "country": "Slovenija",
+    "municipality": "Občina",
+    "unmapped": "ni kartirano",
+    "unmappedLong": "Karta te nevarnosti občine ne zajema. To ne pomeni, da je varna.",
+    "partly": "Karta nevarnosti zajema le {{share}} % stavb",
+    "partlyKey": "kartirano delno",
+    "of": "od {{total}}",
+    "byUse": "Stavbe po rabi",
+    "critical": "Kritični objekti",
+    "counted": "Prešteto {{time}}",
+    "adminsOnly": "Posamezne stavbe vidijo le administratorji.",
+    "chooseMunicipality": "Za prikaz stavb izberite občino na zemljevidu ali seznamu.",
+    "useOf": "Raba",
+    "allUses": "vse",
+    "shown": "Prikazanih {{n}} od {{total}}, najprej najbolj ogrožene in največje",
+    "area": "Površina (m²)",
+    "floors": "Etaže",
+    "dwellings": "Stanovanja",
+    "built": "Zgrajeno",
+    "cadastre": "Stavba {{id}} v katastru nepremičnin",
+    "use": {
+      "residential": "Stanovanjske stavbe",
+      "agriculture": "Kmetijske stavbe",
+      "garage": "Garaže",
+      "other": "Drugo",
+      "industry": "Industrija",
+      "commerce": "Trgovine in pisarne",
+      "culture": "Kultura in šport",
+      "accommodation": "Nastanitve",
+      "public": "Javna uprava",
+      "education": "Šole in vrtci",
+      "utilities": "Komunalna infrastruktura",
+      "emergency": "Zaščita in reševanje",
+      "health": "Zdravstvo in oskrba",
+      "unknown": "Raba ni znana"
+    },
+    "facility": {
+      "border_crossing": "Mejni prehod",
+      "power_plant": "Elektrarna",
+      "substation": "Transformatorska postaja",
+      "power_line": "Daljnovod",
+      "gas_point": "Točka plinovodnega omrežja",
+      "dam": "Pregrada",
+      "gas_pipeline": "Plinovod",
+      "fuel_depot": "Skladišče goriva",
+      "bridge": "Most",
+      "tunnel": "Predor",
+      "airport": "Letališče",
+      "port": "Pristanišče",
+      "hospital": "Bolnišnica",
+      "health_centre": "Zdravstveni dom",
+      "care_home": "Dom za starejše",
+      "fire_station": "Gasilska postaja",
+      "police_station": "Policijska postaja",
+      "civil_protection_unit": "Enota civilne zaščite",
+      "water_source": "Vodni vir",
+      "water_treatment": "Priprava pitne vode",
+      "wastewater_plant": "Čistilna naprava",
+      "telecom_site": "Telekomunikacijski objekt"
+    }
+  },
+  "board": {
+    "title": "Stanje v Sloveniji",
+    "licences": "Podatki in licence",
+    "incomplete": "Dela podatkov ni bilo mogoče naložiti: zemljevid ni popoln.",
+    "loggedOut": "Brez prijave: intervencij 112 in dogodkov na cestah ni na zemljevidu.",
+    "quake": "potres {{m}}",
+    "kind": {
+      "fire": "požar",
+      "nature": "naravna nesreča",
+      "crash": "prometna nesreča",
+      "hazmat": "nevarna snov",
+      "rescue": "reševanje",
+      "closure": "zapora ceste"
+    },
+    "risk": {
+      "flood": "poplavno ogroženih: {{n}}",
+      "landslide": "plazovno ogroženih: {{n}}",
+      "wildfire": "požarno ogroženih: {{n}}"
+    }
+  },
+  "licences": {
+    "title": "Podatki in licence",
+    "lead": "Čigavi so podatki na tej strani in pod kakšnimi pogoji se smejo uporabljati.",
+    "source": "Vir",
+    "credit": "Navedba vira",
+    "licence": "Licenca",
+    "none": "ni navedena",
+    "terms": "pogoji"
   }
 }
