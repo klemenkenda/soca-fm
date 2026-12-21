@@ -6,9 +6,14 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-21 02:36: Plan 12, vector tiles deployed on sentinel
 
-- Pulled ebd553f (PR #102), `jobs restart api`. No migration. The pull also brought plan 11's rule changes (D-069) and plan 15's web changes (D-068, D-070); neither was applied: the rules job was not restarted, `rules sync` not run, the web application not rebuilt.
+- Pulled ebd553f (PR #102), `jobs restart api`. No migration. The pull also brought plan 11's rule changes (D-069) and plan 15's web changes (D-068, D-070); neither was applied by this deployment: the rules job was not restarted, `rules sync` not run, the web application not rebuilt.
 - `GET /api/v1/tiles/...` answers on sentinel: zoom 7 roads 116 kB in 230 ms uncached, entities 45 kB, events 8 kB.
 - Check 7: the largest tile of zoom 7, all layers together, 338 kB (limit 500 kB).
+
+## 2026-12-21: end-to-end paths and the size budget in CI (code, D-072)
+
+- Deployed on sentinel earlier: #101 (wall mode, print, the map's places as a list; build only).
+- Nothing to deploy: tests and CI only.
 
 ## 2026-12-21: Plan 12, vector tiles (code only; nothing is deployed)
 

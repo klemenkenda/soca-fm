@@ -1,0 +1,245 @@
+// The API as the end-to-end paths see it: answers from a table, inside the browser (no database,
+// no server). A request nobody expected is answered 404 and listed, so a path that needs more says so.
+import type { Page, Request } from '@playwright/test';
+
+const CREDIT = {
+  source: 'arso_hydro',
+  title: 'ARSO rivers',
+  attribution: 'Vir: ARSO',
+  licence: 'CC BY 4.0',
+  licence_url: 'https://example.org/cc',
+};
+export const SERIES = {
+  series_id: 2,
+  key: 'arso:hydro:surface:8500:discharge_m3s:live',
+  source: 'arso_hydro',
+  entity_id: 1049,
+  place: 'Bača pri Modreju',
+  quantity: 'discharge',
+  variable: 'discharge_m3s',
+  unit: 'm3/s',
+  statistic: 'instant',
+  period_s: 1800,
+  time_label: 'instant',
+  time_source: 'feed',
+  kind: 'measured',
+  official: true,
+  access_class: 'public',
+  first_ts: '2026-12-14T00:00:00Z',
+  last_ts: '2026-12-21T06:00:00Z',
+  n_obs: 336,
+};
+const LATEST = { ts: '2026-12-21T06:00:00Z', value: 131, prev_ts: '2026-12-21T05:30:00Z', prev_value: 126 };
+const ts = Array.from({ length: 48 }, (_, i) =>
+  new Date(Date.parse('2026-12-20T06:30:00Z') + i * 1800_000).toISOString(),
+);
+const DATA = {
+  series_id: 2,
+  unit: 'm3/s',
+  start: ts[0],
+  end: '2026-12-21T06:00:01Z',
+  resolution: 'raw',
+  ts,
+  value: ts.map((_, i) => 20 + i * 2.3),
+  attribution: [CREDIT],
+};
+const SOURCE = {
+  name: 'arso_hydro',
+  title: 'ARSO rivers',
+  domain: 'hydro',
+  publisher: 'ARSO',
+  access_class: 'public',
+  n_series: 3250,
+  n_obs: 5_000_000,
+  licence: 'CC BY 4.0',
+  licence_url: 'https://example.org/cc',
+  attribution: 'Vir: ARSO',
+  landing_url: 'https://example.org',
+  first_ts: '1940-01-01T00:00:00Z',
+  last_ts: '2026-12-21T06:00:00Z',
+};
+export const ALERT = {
+  alert_id: 7,
+  class: 'hazard',
+  level: 'warning',
+  state: 'open',
+  rule: 'high_water_2',
+  series_id: 2,
+  entity_id: 1049,
+  subject: 'series:2',
+  title: 'Bača pri Modreju: Discharge above the second high-water level',
+  opened_at: '2026-12-21T04:00:00Z',
+  last_value: 131,
+  threshold: 128,
+  peak_value: 131,
+  peak_ts: '2026-12-21T06:00:00Z',
+  unit: 'm3/s',
+  place: 'Bača pri Modreju',
+  lon: 13.77,
+  lat: 46.14,
+  label: 'second high-water level',
+  quantity: 'discharge',
+  evidence: {},
+  closed_at: null,
+  acknowledged_at: null,
+  basis: 'ARSO, station-specific high-water thresholds',
+  basis_url: 'https://example.org/hw',
+  text: 'Above 128 m3/s.',
+};
+const SI = {
+  type: 'Polygon',
+  coordinates: [
+    [
+      [13.4, 45.43],
+      [16.6, 45.43],
+      [16.6, 46.87],
+      [13.4, 46.87],
+      [13.4, 45.43],
+    ],
+  ],
+};
+
+export const ANONYMOUS = { anonymous: true, via: 'anonymous', scopes: [], sees_everything: false };
+export const OPERATOR = {
+  anonymous: false,
+  user_id: 1,
+  login: 'ana.novak',
+  role: 'operator',
+  via: 'session',
+  scopes: ['read', 'ops'],
+  sees_everything: false,
+  may_download: true,
+};
+
+type Answer = { status?: number; body: unknown; type?: string };
+
+export function answers(me: object = ANONYMOUS): Record<string, Answer> {
+  return {
+    'GET /api/v1/auth/me': { body: me },
+    'GET /api/v1/auth/providers': { body: { items: [] } },
+    'GET /api/v1/quantities': {
+      body: {
+        items: [
+          { code: 'discharge', name: 'Discharge', unit: 'm3/s', valid_min: 0, valid_max: 6000 },
+          { code: 'air_temperature', name: 'Air temperature', unit: '°C', valid_min: -50, valid_max: 60 },
+        ],
+      },
+    },
+    'GET /api/v1/sources': { body: { items: [SOURCE] } },
+    'GET /api/v1/ready': {
+      body: {
+        status: 'ok',
+        database: true,
+        last_loaded: new Date().toISOString(),
+        loader_lag_s: 30,
+        supervisor_age_s: 5,
+      },
+    },
+    'GET /api/v1/latest': {
+      body: {
+        items: [
+          {
+            ...SERIES,
+            series_id: 2,
+            name: 'Bača pri Modreju',
+            lon: 13.77,
+            lat: 46.14,
+            value: 4.2,
+            unit: '°C',
+            ts: new Date().toISOString(),
+            age_s: 600,
+            official: true,
+          },
+        ],
+        attribution: [CREDIT],
+      },
+    },
+    'GET /api/v1/map/base': { body: { country: SI, municipalities: [], rivers: [], bands: [] } },
+    'GET /api/v1/events/summary': {
+      body: {
+        start: '2026-12-14T06:00:00Z',
+        end: '2026-12-21T06:00:00Z',
+        cell_deg: 0.05,
+        by_hour: [],
+        cells: [],
+        attribution: [],
+      },
+    },
+    'GET /api/v1/events/types': { body: { items: [] } },
+    'GET /api/v1/events': { body: { items: [], next: null, attribution: [] } },
+    'GET /api/v1/alerts': { body: { items: [ALERT], next: null, attribution: [CREDIT] } },
+    'POST /api/v1/alerts/7/ack': { body: { ...ALERT, acknowledged_at: new Date().toISOString() } },
+    'GET /api/v1/catalogue': {
+      body: {
+        groups: [{ domain: 'hydro', quantity: 'discharge', source: 'arso_hydro', n_series: 1, n_obs: 336 }],
+        n_variables: 1,
+      },
+    },
+    'GET /api/v1/series': { body: { items: [SERIES], next: null, attribution: [CREDIT] } },
+    'GET /api/v1/entities': { body: { items: [], next: null, attribution: [] } },
+    'GET /api/v1/series/2': { body: { ...SERIES, latest: LATEST, attribution: [CREDIT], meta: {} } },
+    'GET /api/v1/series/2/rules': {
+      body: {
+        series_id: 2,
+        items: [
+          {
+            rule: 'high_water_1',
+            class: 'hazard',
+            level: 'warning',
+            value: 92,
+            unit: 'm3/s',
+            label: 'first high-water level',
+            compared: 'a reading',
+            basis: 'ARSO',
+            basis_url: null,
+            alerts: true,
+          },
+          {
+            rule: 'high_water_2',
+            class: 'hazard',
+            level: 'warning',
+            value: 128,
+            unit: 'm3/s',
+            label: 'second high-water level',
+            compared: 'a reading',
+            basis: 'ARSO',
+            basis_url: null,
+            alerts: true,
+          },
+          {
+            rule: 'high_water_3',
+            class: 'hazard',
+            level: 'alarm',
+            value: 173,
+            unit: 'm3/s',
+            label: 'third high-water level',
+            compared: 'a reading',
+            basis: 'ARSO',
+            basis_url: null,
+            alerts: true,
+          },
+        ],
+      },
+    },
+  };
+}
+
+/** Answers the page's requests to the API from the table; returns the requests made and those nobody expected. */
+export async function serveApi(page: Page, table: Record<string, Answer>) {
+  const made: Request[] = [];
+  const unexpected: string[] = [];
+  await page.route('**/api/v1/**', async (route) => {
+    const request = route.request();
+    made.push(request);
+    const url = new URL(request.url());
+    const key = `${request.method()} ${url.pathname}`;
+    if (key === 'GET /api/v1/series/2/data') return route.fulfill({ json: DATA });
+    const answer = table[key];
+    if (!answer) {
+      unexpected.push(key);
+      return route.fulfill({ status: 404, json: { title: 'Not found', status: 404 } });
+    }
+    return route.fulfill({ status: answer.status ?? 200, json: answer.body });
+  });
+  return { made, unexpected };
+}
