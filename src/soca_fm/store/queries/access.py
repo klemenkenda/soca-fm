@@ -12,6 +12,11 @@ from typing import Protocol
 
 
 class Access(Protocol):
+    @property
+    def everything(self) -> bool:
+        """An admin or a job of ours: sees every class and every source."""
+        ...
+
     def clause(self, class_column: str, source_column: str | None = None) -> str:
         """An SQL condition made only of the class words and integers, never of request values."""
         ...
