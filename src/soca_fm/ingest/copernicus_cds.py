@@ -113,7 +113,8 @@ PRODUCTS = {
     "era5land_ts": ("CDS", "reanalysis-era5-land-timeseries", "point", "1950-01-02"),
     "era5_ts": ("CDS", "reanalysis-era5-single-levels-timeseries", "point", "1940-01-01"),
     "cams_solar_ts": ("ADS", "cams-solar-radiation-timeseries", "point", "2004-01-01"),
-    "efas_historical": ("EWDS", "efas-historical", "year", "1991-01-01"),
+    # EWDS cost limit 1500: a year of the three variables costs 4464, a quarter 1116; version 5 starts in 1992
+    "efas_historical": ("EWDS", "efas-historical", "quarter", "1992-01-01"),
     "glofas_historical": ("EWDS", "cems-glofas-historical", "year", "1979-01-01"),
     "efas_forecast": ("EWDS", "efas-forecast", "month", "2018-10-10"),
     # ADS cost limit 5000 fields = days × variables × lead hours → 8 days × 6 × 97 = 4656
@@ -121,6 +122,11 @@ PRODUCTS = {
     "cams_eu_reanalysis": ("ADS", "cams-europe-air-quality-reanalyses", "month", "2013-01-01"),
 }
 log = logging.getLogger(__name__)
+
+# Days after which the provider has released a day. A file is asked for once, so its month or quarter must
+# be released to its last day: earlier the request is refused, or the file would lack days for ever.
+RELEASED_AFTER = {"efas_historical": dt.timedelta(days=8),     # 6 days by the catalogue
+                  "efas_forecast": dt.timedelta(days=32)}      # 30 days by the catalogue
 
 # the NUTS3 statistical regions of Slovenia: the names of the point files need only these, not the
 # boundaries that geo.region_centroids() reads (and may have to download)
@@ -154,9 +160,10 @@ def _month_bounds(year: int, month: int) -> tuple[dt.date, dt.date]:
 
 
 def request_for(product: str, start: dt.date, end: dt.date, point=None, year=None, month=None) -> dict:
-    """Build the retrieve() body (field names from each dataset's form.json)."""
+    """Build the retrieve() body (field names from each dataset's form.json). ``month``: one, several or all (None)."""
     days = [f"{d:02d}" for d in range(1, 32)]
-    months = [f"{m:02d}" for m in range(1, 13)] if month is None else [f"{month:02d}"]
+    wanted = range(1, 13) if month is None else [month] if isinstance(month, int) else month
+    months = [f"{m:02d}" for m in wanted]
     if product == "era5land_ts":
         return {"variable": ERA5LAND_VARS, "location": {"longitude": point.lon, "latitude": point.lat},
                 "date": [f"{start}/{end}"], "data_format": "csv"}
@@ -268,7 +275,8 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     """Point products: one file per point, the whole series. With ``--end`` it is named by both dates
     (``era5_ts_ljubljana_19400101_20261210``, closed). Without, it reaches the latest day available and
     is open: named by its start alone, replacing the files that earlier runs wrote with an end date.
-    Gridded products: one file per day-block / year / month under files/<product>/."""
+    Gridded products: one file per day-block / month / quarter / year under files/<product>/; those of
+    ``RELEASED_AFTER`` only once their last day is released."""
     store, dataset, mode, dstart = PRODUCTS[product]
     start = opts.start or parse_date(dstart)
     end = opts.end or opts.today - LAG
@@ -283,12 +291,23 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     elif mode == "year":
         jobs = [(str(y), max(start, dt.date(y, 1, 1)), min(end, dt.date(y, 12, 31)),
                  dict(start=start, end=end, year=y, month=None)) for y in range(start.year, end.year + 1)]
+    elif mode == "quarter":
+        jobs = []
+        for y in range(start.year, end.year + 1):
+            for q in range(1, 5):
+                a, b = dt.date(y, 3 * q - 2, 1), _month_bounds(y, 3 * q)[1]
+                if a <= end and b >= start:
+                    jobs.append((f"{y}q{q}", a, b, dict(start=start, end=end, year=y,
+                                                        month=tuple(range(3 * q - 2, 3 * q + 1)))))
     else:
         jobs = []
         for d in pd.date_range(start.replace(day=1), end, freq="MS"):
             a, b = _month_bounds(d.year, d.month)
             jobs.append((f"{d.year}{d.month:02d}", max(start, a), min(end, b),
                          dict(start=start, end=end, year=d.year, month=d.month)))
+    if product in RELEASED_AFTER:
+        newest = opts.today - RELEASED_AFTER[product]
+        jobs = [j for j in jobs if _month_bounds(j[2].year, j[2].month)[1] <= newest]
     ext = _ext(product)      # the file as delivered is the record: its place tells the plan it is done
     return [Chunk(f"{product}_{tag}", a, b, False, kw, path=f"files/{product}/{product}_{tag}.{ext}")
             for tag, a, b, kw in jobs]

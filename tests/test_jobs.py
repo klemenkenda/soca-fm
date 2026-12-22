@@ -54,6 +54,8 @@ def test_the_connectors_declare_what_ran_before_plan_09():
     arso["wells"] = 150.0
     expected["arso_live"]["title"] = "ARSO air quality, weather, rivers and groundwater"
     assert now == expected
+    # Sentinel-1 and 5P come from Earth Engine (D-019)
+    before["lanes"]["credentials:cdse"] = ["cdse_stats --products s2_ndvi"]
     queues = lanes()
     assert {k: sorted(v) for k, v in queues.items()} == {k: sorted(v) for k, v in before["lanes"].items()}
     for key, cmds in before["lanes"].items():                    # one connector's commands keep their order

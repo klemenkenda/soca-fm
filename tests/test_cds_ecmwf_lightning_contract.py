@@ -40,10 +40,38 @@ def test_cds_open_point_chunk_is_named_by_its_start():
 
 def test_cds_gridded_names_and_regions_offline():
     _, opts = _opts(["--product", "efas_historical", "--start", "2024-03-01", "--end", "2025-02-01"])
-    assert [c.name for c in C.plan("efas_historical", opts)] == ["efas_historical_2024", "efas_historical_2025"]
+    assert [c.name for c in C.plan("efas_historical", opts)] == [
+        "efas_historical_2024q1", "efas_historical_2024q2", "efas_historical_2024q3", "efas_historical_2024q4",
+        "efas_historical_2025q1"]
     _, opts = _opts(["--product", "cams_eu_forecast", "--start", "2024-01-01", "--end", "2024-01-10"])
     assert [c.name for c in C.plan("cams_eu_forecast", opts)] == ["cams_eu_forecast_20240101", "cams_eu_forecast_20240109"]
     assert len(C._point_ids("towns,regions")) == len(set(C._point_ids("towns,regions"))) > 12
+
+
+def test_efas_is_asked_in_parts_the_provider_accepts_and_has_released():
+    _, opts = _opts(["--product", "efas_historical"])
+    quarters = C.plan("efas_historical", opts)
+    assert (quarters[0].name, quarters[-1].name) == ("efas_historical_1992q1", "efas_historical_2026q3")
+    assert len(quarters) == 34 * 4 + 3
+    r = C.request_for("efas_historical", **quarters[-1].item)
+    assert (r["hyear"], r["hmonth"]) == (["2026"], ["07", "08", "09"])
+    # the provider's cost: 1500 is the limit
+    assert len(r["variable"]) * len(r["hmonth"]) * len(r["hday"]) * len(r["time"]) == 1116
+    opts.today = dt.date(2027, 1, 7)
+    assert C.plan("efas_historical", opts)[-1].name == "efas_historical_2026q3"
+    opts.today = dt.date(2027, 1, 8)
+    assert C.plan("efas_historical", opts)[-1].name == "efas_historical_2026q4"
+
+    _, opts = _opts(["--product", "efas_forecast"])
+    months = C.plan("efas_forecast", opts)
+    assert (months[0].name, months[-1].name) == ("efas_forecast_201810", "efas_forecast_202610")
+    opts.today = dt.date(2026, 12, 31)
+    assert C.plan("efas_forecast", opts)[-1].name == "efas_forecast_202610"
+    opts.today = dt.date(2027, 1, 1)
+    assert C.plan("efas_forecast", opts)[-1].name == "efas_forecast_202611"
+    # an end inside a month that is not released does not let the month in
+    _, opts = _opts(["--product", "efas_forecast", "--start", "2026-10-01", "--end", "2026-11-10"])
+    assert [c.name for c in C.plan("efas_forecast", opts)] == ["efas_forecast_202610"]
 
 
 def test_cds_old_file_is_adopted_then_replaced(raw, monkeypatch):
