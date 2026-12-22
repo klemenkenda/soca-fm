@@ -53,6 +53,9 @@ class SeriesForecast(Model):
     model: str | None = Field(description="The model shown.")
     models: list[str] = Field(description="The models that forecast the series.")
     reference: str = Field(description="The model every skill is counted against.")
+    beside: int | None = Field(
+        None, description="When `group` is null: a series of the same quantity at the same place that is forecast."
+    )
     forecast: ForecastRun | None = Field(description="The newest run; null when there is none yet.")
     evaluation: list[ForecastEvaluation]
 
@@ -63,14 +66,27 @@ class ForecastSkill(Model):
     n_series: int
 
 
+class ForecastError(Model):
+    quantity: str | None = None
+    unit: str | None = None
+    lead_bucket: int = Field(description="First hour of the range of lead times.")
+    mae: float = Field(description="Mean absolute error on history, in `unit`: the median over the series.")
+    mae_reference: float | None = Field(None, description="The same of the reference model, on the same forecasts.")
+    n_series: int
+
+
 class ForecastGroup(StatusPart):
     title: str
     n_series: int = Field(description="Series of the group the caller may see.")
     model: str = Field(description="The model shown.")
     models: list[str]
     reference: str
+    step_s: float = Field(
+        description="The time between two values. From a day on, a value is the mean of the step before it."
+    )
     horizon_s: float = Field(description="How far ahead it reaches.")
     skill: list[ForecastSkill]
+    errors: list[ForecastError] = Field(description="How far off the forecasts usually were, in real units.")
 
 
 class ForecastGroups(Model):
@@ -78,7 +94,8 @@ class ForecastGroups(Model):
 
 
 class ForecastAccuracy(Model):
-    """How good the model was on history (back-tests), over the first 24 hours of its forecasts."""
+    """How good the model was on history (back-tests), over the first 24 hours of its forecasts; for a group with
+    a value a day, over the days 4 to 7."""
 
     n: int = Field(description="Forecast values compared with what was measured.")
     first: dt.date
@@ -105,6 +122,10 @@ class ForecastSeriesItem(Model):
     in_24h: float | None = None
     highest: float | None = Field(None, description="The highest value of the median curve that is still ahead.")
     highest_at: dt.datetime | None = None
+    last: float | None = Field(None, description="The last value of the median curve: where it ends.")
+    last_at: dt.datetime | None = None
+    lon: float | None = None
+    lat: float | None = None
     accuracy: ForecastAccuracy | None = Field(None, description="Null: the model was not tried on this series.")
 
 

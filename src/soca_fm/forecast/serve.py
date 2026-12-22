@@ -88,6 +88,7 @@ def groups(conn: psycopg.Connection[Any], access: Access, now: dt.datetime) -> l
                 "model": shown_model(g, t),
                 "models": list(g.models),
                 "reference": t.reference,
+                "step_s": g.step.total_seconds(),
                 "horizon_s": (g.step * g.horizon).total_seconds(),
                 "series": members[g.name],
             }
@@ -157,6 +158,20 @@ def _reads_weather(name: str) -> bool:
     from .run import reads_weather
 
     return reads_weather([name])
+
+
+_BESIDE = """
+SELECT o.series_id FROM series s JOIN series o USING (entity_id, quantity_id)
+ WHERE s.series_id = %(id)s AND o.series_id <> s.series_id AND o.series_id = ANY(%(members)s)
+ ORDER BY o.series_id LIMIT 1
+"""
+
+
+def beside(conn: psycopg.Connection[Any], series_id: int) -> int | None:
+    """For a series that no group forecasts: one of the same quantity at the same place that is forecast (the live
+    feed of a well beside its hourly page). The caller asks whether the reader may see it."""
+    row = conn.execute(_BESIDE, {"id": series_id, "members": list(membership(conn))}).fetchone()
+    return int(row[0]) if row else None
 
 
 _MODELS = """

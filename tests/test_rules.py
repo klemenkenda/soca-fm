@@ -324,6 +324,7 @@ def test_range_and_stale():
     stale = BY_CODE["stale"]  # silent for 3 periods, at least 6 h
     assert evaluate.stale_limit(stale, dt.timedelta(hours=1)) == 6 * H
     assert evaluate.stale_limit(stale, dt.timedelta(days=1)) == 72 * H and evaluate.stale_limit(stale, None) == 6 * H
+    assert evaluate.stale_limit(stale, None, 36.0) == 36 * H  # a well that reports once a day
     (e,) = step(None, None, evaluate.stale(NOW - 7 * H, 6 * H, NOW), NOW)
     assert e.opened_at == NOW - H and e.closed_at is None
     e.alert_id = 1
@@ -753,6 +754,19 @@ def test_two_evaluators_make_one_alert_and_tell_once(store):
     got = store.alerts()
     assert len(got) == 40 and len({(a["rule"], a["subject"]) for a in got}) == 40
     assert len(store.told()) == 20 and {k for k, _ in store.told()} == {"alert_opened"}  # of the top step each
+
+
+def test_a_well_that_reports_once_a_day_is_silent_after_a_day_and_a_half(store):
+    store.conn.execute("UPDATE rule SET enabled = false WHERE kind IN ('gap', 'spike')")
+    for key in ("well", "gauge"):
+        store.series(key, "arso_live", "air_temperature")
+        store.put(key, [(0, 9.0)])
+    store.conn.execute("""UPDATE series SET meta = meta || '{"silent_after_h": 36}' WHERE key = 'well'""")
+    store.run(24 * 60)
+    assert [a["subject"] for a in store.alerts()] == [f"series:{store.ids['gauge']}"]
+    store.run(37 * 60)
+    got = {a["subject"]: a["opened_at"] for a in store.alerts()}
+    assert got[f"series:{store.ids['well']}"] == T0 + 36 * 60 * MIN
 
 
 def test_silence_of_a_series_and_of_a_whole_source(store):

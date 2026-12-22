@@ -65,6 +65,27 @@ def skill(conn: Conn, access: Access, group: str, model: str) -> list[Row]:
     return _rows(conn, query, {"group": group, "model": model})
 
 
+def typical_error(conn: Conn, access: Access, group: str, model: str) -> list[Row]:
+    """Per quantity and lead time how far off the median forecast was in the back-tests, in the quantity's unit:
+    the mean absolute error of every series, and of these the median, so that half of the places are better.
+    ``mae_reference`` is the same of the reference model on the same forecasts."""
+    query = f"""
+        SELECT q.code AS quantity, x.unit, x.lead_bucket, count(*) AS n_series,
+               percentile_cont(0.5) WITHIN GROUP (ORDER BY x.mae) AS mae,
+               percentile_cont(0.5) WITHIN GROUP (ORDER BY x.mae_ref) AS mae_reference
+        FROM (SELECT f.series_id, s.quantity_id, s.unit, f.lead_bucket, sum(f.mae * f.n) / sum(f.n) AS mae,
+                     sum(f.mae_ref * f.n) / sum(f.n) AS mae_ref
+              FROM forecast_score f JOIN model m USING (model_id) JOIN series s ON s.series_id = f.series_id
+              WHERE f.target_group = %(group)s AND m.name = %(model)s AND f.origin = 'backtest' AND f.n > 0
+                AND {access.clause("s.access_class", "s.source_id")}
+              GROUP BY 1, 2, 3, 4) x
+        LEFT JOIN quantity q ON q.quantity_id = x.quantity_id
+        WHERE x.mae IS NOT NULL
+        GROUP BY 1, 2, 3 ORDER BY 1, 2, 3
+    """
+    return _rows(conn, query, {"group": group, "model": model})
+
+
 # the pieces of an accuracy, from rows of forecast_score `f`: the error of the median, R2 against the mean of
 # what was measured, and the error in percent of that mean. Rows without y_var have no R2, and neither has a
 # series that hardly moves (spread below a thousandth of its size): there is nothing to explain, and what is
@@ -85,10 +106,11 @@ sum(f.mae_ref * f.n) / sum(f.n) AS mae_ref, sum(f.coverage_80 * f.n) / sum(f.n) 
 NO_PERCENT = ("water_level", "sea_level", "sea_temperature", "water_temperature", "air_temperature",
               "groundwater_level", "groundwater_level_rel_surface")  # fmt: skip
 FIRST_DAY = (1, 7)  # the lead buckets of the first 24 hours
+LATER_DAYS = (73,)  # that of the days 4 to 7, for a group that says a value a day
 
 
-def accuracy(conn: Conn, access: Access, group: str, model: str) -> dict[int, Row]:
-    """Per series how good the model was in the back-tests over the first 24 hours of a forecast."""
+def accuracy(conn: Conn, access: Access, group: str, model: str, leads: tuple[int, ...] = FIRST_DAY) -> dict[int, Row]:
+    """Per series how good the model was in the back-tests over these lead times: the first 24 hours of a forecast."""
     query = f"""
         SELECT x.*, 1 - x.mae / nullif(x.mae_ref, 0) AS skill,
                CASE WHEN q.code = ANY(%(no_percent)s) OR NOT x.y_mean > 0 THEN NULL ELSE x.mae / x.y_mean END AS share
@@ -100,7 +122,7 @@ def accuracy(conn: Conn, access: Access, group: str, model: str) -> dict[int, Ro
         JOIN series s ON s.series_id = x.series_id LEFT JOIN quantity q ON q.quantity_id = s.quantity_id
         WHERE {access.clause("s.access_class", "s.source_id")}
     """
-    values = {"group": group, "model": model, "leads": list(FIRST_DAY), "no_percent": list(NO_PERCENT)}
+    values = {"group": group, "model": model, "leads": list(leads), "no_percent": list(NO_PERCENT)}
     keep = ("n", "first", "last", "mae", "rmse", "r2", "share", "skill")
     return {r["series_id"]: {k: r[k] for k in keep} for r in _rows(conn, query, values)}
 
@@ -176,7 +198,8 @@ def series(
     query = f"""
         SELECT s.series_id, s.source_id, e.name AS place, q.code AS quantity, NULLIF(NULLIF(s.meta ->> 'name', s.variable), s.statistic) AS name, s.unit,
                l.ts AS measured_at,
-               l.value AS measured, f.in_6h, f.in_24h, f.highest, f.highest_at
+               l.value AS measured, f.in_6h, f.in_24h, f.highest, f.highest_at, f.last, f.last_at,
+               ST_X(ST_PointOnSurface(e.geom)) AS lon, ST_Y(ST_PointOnSurface(e.geom)) AS lat
         FROM series s
         JOIN (SELECT v.series_id,
                      (array_agg(v.value ORDER BY v.valid_ts) FILTER (WHERE v.valid_ts >= %(at)s + interval '6 hours'))[1]
@@ -185,7 +208,9 @@ def series(
                        AS in_24h,
                      max(v.value) FILTER (WHERE v.valid_ts > %(past)s) AS highest,
                      (array_agg(v.valid_ts ORDER BY v.value DESC NULLS LAST, v.valid_ts)
-                       FILTER (WHERE v.valid_ts > %(past)s))[1] AS highest_at
+                       FILTER (WHERE v.valid_ts > %(past)s))[1] AS highest_at,
+                     (array_agg(v.value ORDER BY v.valid_ts DESC) FILTER (WHERE v.valid_ts > %(past)s))[1] AS last,
+                     max(v.valid_ts) FILTER (WHERE v.valid_ts > %(past)s) AS last_at
               FROM forecast_value v
               WHERE v.run_id = %(run)s AND v.q = 500 AND v.series_id = ANY(%(ids)s) AND v.valid_ts >= %(at)s - interval '1 day'
               GROUP BY v.series_id) f ON f.series_id = s.series_id
@@ -205,10 +230,13 @@ CURVE_BACK = dt.timedelta(days=7)
 CURVE_N = 2 * int(CURVE_BACK.total_seconds()) // CURVE_STEP_S
 
 
-def curves(conn: Conn, access: Access, group: str, model: str, ids: list[int]) -> tuple[dt.datetime | None, list[Row]]:
+def curves(
+    conn: Conn, access: Access, group: str, model: str, ids: list[int], step: dt.timedelta = dt.timedelta(hours=1)
+) -> tuple[dt.datetime | None, list[Row]]:
     """Two weeks per series around the newest run, in means of three hours: ``past`` is measured, from a
     week before the run up to now; ``p10``, ``p50`` and ``p90`` are its forecast, at most a week ahead.
-    Each list starts at the same moment, which is returned; None where there is nothing."""
+    Each list starts at the same moment, which is returned; None where there is nothing. The mean of a whole
+    day, which is labelled by the end of the day, is put in the middle of it, where it lies on the hours."""
     run = _newest(conn, group, model)
     if run is None:
         return None, []
@@ -221,14 +249,14 @@ def curves(conn: Conn, access: Access, group: str, model: str, ids: list[int]) -
           SELECT o.series_id, 0 AS q, o.ts, o.mean AS value FROM obs_1h o
           WHERE o.series_id = ANY(ARRAY(SELECT series_id FROM mine)) AND o.ts >= %(start)s AND o.ts < %(end)s
           UNION ALL
-          SELECT f.series_id, f.q, f.valid_ts, f.value FROM forecast_value f JOIN mine USING (series_id)
-          WHERE f.run_id = %(run)s AND f.q IN (100, 500, 900) AND f.valid_ts >= %(at)s AND f.valid_ts < %(end)s
+          SELECT f.series_id, f.q, f.valid_ts - %(half)s, f.value FROM forecast_value f JOIN mine USING (series_id)
+          WHERE f.run_id = %(run)s AND f.q IN (100, 500, 900) AND f.valid_ts >= %(at)s AND f.valid_ts - %(half)s < %(end)s
         )
         SELECT series_id, q, floor(extract(epoch FROM ts - %(start)s) / %(step)s)::int AS k, avg(value) AS value
         FROM v WHERE value IS NOT NULL GROUP BY 1, 2, 3
     """
     args = {"ids": ids, "start": start, "end": start + 2 * CURVE_BACK, "run": run["run_id"], "at": run["issue_time"],
-            "step": CURVE_STEP_S}  # fmt: skip
+            "step": CURVE_STEP_S, "half": step / 2 if step >= dt.timedelta(days=1) else dt.timedelta(0)}  # fmt: skip
     names = {0: "past", 100: "p10", 500: "p50", 900: "p90"}
     out: dict[int, Row] = {}
     for r in _rows(conn, query, args):
@@ -239,7 +267,7 @@ def curves(conn: Conn, access: Access, group: str, model: str, ids: list[int]) -
     return start, [row for _, row in sorted(out.items()) if any(v is not None for v in row["p50"])]
 
 
-__all__ = ["CURVE_STEP_S", "accuracy", "curves", "evaluation", "groups", "series", "skill"]
+__all__ = ["CURVE_STEP_S", "accuracy", "curves", "evaluation", "groups", "series", "skill", "typical_error"]
 
 
 # quantity of a station -> the fields of ECMWF that say it, and how they become its value and unit

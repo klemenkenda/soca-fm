@@ -1112,7 +1112,7 @@ export interface paths {
         /**
          * What the newest forecast says for every series of a group
          * @description Per series the newest measurement and the median of the forecast: in 6 hours, in 24 hours, and the
-         *     highest value it reaches, with the accuracy of the model on history. The whole curve is at `/series/{series_id}/forecast`.
+         *     highest and the last value it reaches, with the accuracy of the model on history. The whole curve is at `/series/{series_id}/forecast`.
          */
         get: operations["forecast_series_api_v1_forecasts__group__series_get"];
         put?: never;
@@ -3587,7 +3587,8 @@ export interface components {
         };
         /**
          * ForecastAccuracy
-         * @description How good the model was on history (back-tests), over the first 24 hours of its forecasts.
+         * @description How good the model was on history (back-tests), over the first 24 hours of its forecasts; for a group with
+         *     a value a day, over the days 4 to 7.
          */
         ForecastAccuracy: {
             /**
@@ -3658,6 +3659,30 @@ export interface components {
             /** Step S */
             step_s: number;
         };
+        /** ForecastError */
+        ForecastError: {
+            /**
+             * Lead Bucket
+             * @description First hour of the range of lead times.
+             */
+            lead_bucket: number;
+            /**
+             * Mae
+             * @description Mean absolute error on history, in `unit`: the median over the series.
+             */
+            mae: number;
+            /**
+             * Mae Reference
+             * @description The same of the reference model, on the same forecasts.
+             */
+            mae_reference?: number | null;
+            /** N Series */
+            n_series: number;
+            /** Quantity */
+            quantity?: string | null;
+            /** Unit */
+            unit?: string | null;
+        };
         /** ForecastEvaluation */
         ForecastEvaluation: {
             /**
@@ -3691,6 +3716,11 @@ export interface components {
              * @description The scheduler's own words; operators only.
              */
             detail?: string | null;
+            /**
+             * Errors
+             * @description How far off the forecasts usually were, in real units.
+             */
+            errors: components["schemas"]["ForecastError"][];
             /**
              * Every S
              * @description How often it is meant to.
@@ -3745,6 +3775,11 @@ export interface components {
              * @enum {string}
              */
             state: "ok" | "warning" | "critical" | "off" | "unknown";
+            /**
+             * Step S
+             * @description The time between two values. From a day on, a value is the mean of the step before it.
+             */
+            step_s: number;
             /** Title */
             title: string;
         };
@@ -3852,6 +3887,17 @@ export interface components {
             in_24h?: number | null;
             /** In 6H */
             in_6h?: number | null;
+            /**
+             * Last
+             * @description The last value of the median curve: where it ends.
+             */
+            last?: number | null;
+            /** Last At */
+            last_at?: string | null;
+            /** Lat */
+            lat?: number | null;
+            /** Lon */
+            lon?: number | null;
             /** Measured */
             measured?: number | null;
             /** Measured At */
@@ -6222,6 +6268,11 @@ export interface components {
         };
         /** SeriesForecast */
         SeriesForecast: {
+            /**
+             * Beside
+             * @description When `group` is null: a series of the same quantity at the same place that is forecast.
+             */
+            beside?: number | null;
             /** Evaluation */
             evaluation: components["schemas"]["ForecastEvaluation"][];
             /** @description The newest run; null when there is none yet. */

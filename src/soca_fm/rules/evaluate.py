@@ -513,10 +513,11 @@ def out_of_range(ts: pd.Timestamp, value: float, lo: float | None, hi: float | N
     return s
 
 
-def stale_limit(rule: Rule, period: dt.timedelta | None) -> pd.Timedelta:
-    """How long a series of this period may be silent."""
+def stale_limit(rule: Rule, period: dt.timedelta | None, own_h: float | None = None) -> pd.Timedelta:
+    """How long a series of this period may be silent. ``own_h``: the least hours that the series itself is given
+    (``meta.silent_after_h``), for one that reports more seldom than its source."""
     assert rule.max_age is not None and rule.value is not None
-    return max(pd.Timedelta(rule.max_age), rule.value * pd.Timedelta(period or 0))
+    return max(pd.Timedelta(rule.max_age), rule.value * pd.Timedelta(period or 0), pd.Timedelta(hours=own_h or 0))
 
 
 FORGET = pd.Timedelta(days=7)  # silent for longer: the series has ended, nobody waits for it

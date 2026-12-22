@@ -38,6 +38,7 @@ def forecast_groups(request: Request, db: Database, access: Caller) -> Response:
         for g in items:
             del g["series"]
             g["skill"] = by_group.skill(db.conn, access, g["id"], g["model"])
+            g["errors"] = by_group.typical_error(db.conn, access, g["id"], g["model"])
         return {"items": items}, set()
 
     return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
@@ -51,7 +52,7 @@ def forecast_groups(request: Request, db: Database, access: Caller) -> Response:
 )
 def forecast_series(group: str, request: Request, db: Database, access: Caller) -> Response:
     """Per series the newest measurement and the median of the forecast: in 6 hours, in 24 hours, and the
-    highest value it reaches, with the accuracy of the model on history. The whole curve is at `/series/{series_id}/forecast`."""
+    highest and the last value it reaches, with the accuracy of the model on history. The whole curve is at `/series/{series_id}/forecast`."""
     serve = serving()
 
     def build() -> tuple[Any, set[int]]:
@@ -61,7 +62,8 @@ def forecast_series(group: str, request: Request, db: Database, access: Caller) 
             raise not_found("group of forecasts")
         issued, rows = by_group.series(db.conn, access, group, found["model"], found["series"], now)
         sources = {r.pop("source_id") for r in rows}
-        good = by_group.accuracy(db.conn, access, group, found["model"])
+        leads = by_group.LATER_DAYS if found["step_s"] >= 86400 else by_group.FIRST_DAY
+        good = by_group.accuracy(db.conn, access, group, found["model"], leads)
         for r in rows:
             r["accuracy"] = good.get(r["series_id"])
         body = {"group": group, "model": found["model"], "issue_time": issued, "items": rows}
@@ -105,7 +107,8 @@ def forecast_curves(group: str, request: Request, db: Database, access: Caller) 
         found = next((g for g in serve.groups(db.conn, access, dt.datetime.now(dt.UTC)) if g["id"] == group), None)
         if found is None:
             raise not_found("group of forecasts")
-        start, rows = by_group.curves(db.conn, access, group, found["model"], found["series"])
+        start, rows = by_group.curves(db.conn, access, group, found["model"], found["series"],
+                                       dt.timedelta(seconds=found["step_s"]))  # fmt: skip
         return {"group": group, "start": start, "step_s": by_group.CURVE_STEP_S, "items": rows}, set()
 
     return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
@@ -145,6 +148,9 @@ def series_forecast(
         body = serve.of_series(db.conn, series_id, model)
         if model is not None and body["group"] is not None and model not in body["models"]:
             raise not_found("model")
+        if body["group"] is None:
+            other = serve.beside(db.conn, series_id)
+            body["beside"] = other if other and queries.series_seen(db.conn, access, other) else None
         return body, set()
 
     return cache.respond(request, access, ttl=cache.TTL_LIST, build=build, extra=(model or "",))

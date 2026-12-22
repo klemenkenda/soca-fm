@@ -261,6 +261,8 @@
   "forecast": {
     "title": "Napoved",
     "run": "{{model}}, izdana {{issued}}, sega do {{to}}.",
+    "beside": "Ta niz nima svoje napovedi, ima pa jo ista količina na istem mestu.",
+    "besideLink": "Poglej napoved",
     "band": "Njena krivulja je na zgornjem grafu.",
     "none": "Za to časovno vrsto ni shranjene trenutne napovedi modela {{model}}.",
     "origin": {
@@ -1563,6 +1565,31 @@
     },
     "openForecasts": "Poglej napovedi"
   },
+  "wells": {
+    "title": "Kje se bo voda dvignila in kje znižala",
+    "counts": "{{day}} bo gladina predvidoma višja kot zdaj v toliko vrtinah: {{rise}}, nižja v toliko: {{fall}}; sprememba pod {{cm}} cm: {{steady}}.",
+    "mapLabel": "Zemljevid vrtin po pričakovani spremembi",
+    "order": "Vrstni red",
+    "orders": {
+      "place": "Po imenu",
+      "rise": "Najprej največji dvig",
+      "fall": "Najprej največji upad"
+    },
+    "now": "Globina zdaj",
+    "expected": "Pričakovano",
+    "water": "Voda",
+    "above": "{{value}} nad površjem",
+    "same": "brez spremembe",
+    "higher": "{{value}} višje",
+    "lower": "{{value}} nižje",
+    "classes": {
+      "fallMuch": "nižje za {{large}} cm ali več",
+      "fall": "nižje za {{small}} do {{large}} cm",
+      "steady": "manj kot {{small}} cm gor ali dol",
+      "rise": "višje za {{small}} do {{large}} cm",
+      "riseMuch": "višje za {{large}} cm ali več"
+    }
+  },
   "forecasts": {
     "title": "Napovedi",
     "lead": "Kaj modeli pričakujejo v naslednjih urah in dneh. Odprite kraj za celotno krivuljo s pasom.",
@@ -1571,6 +1598,7 @@
     "series": "Kraji",
     "group": {
       "rivers": "Reke",
+      "groundwater": "Podzemna voda",
       "air": "Kakovost zraka",
       "sea": "Morje",
       "power": "Elektrika",
@@ -1578,7 +1606,17 @@
     },
     "newest": "Najnovejša je od {{time}}.",
     "noRun": "Napovedi še ni.",
-    "skill": "Na preteklih podatkih je bila napaka za toliko manjša kot pri preprosti primerjavi (ista ura en cikel prej):",
+    "usualError": "Običajna napaka.",
+    "usualErrorIs": "Za koliko so se napovedi v povprečju razlikovale od poznejših meritev, preizkušeno na preteklih podatkih. Napaka 10 cm pomeni, da se je napoved običajno zmotila za približno 10 cm navzgor ali navzdol. Manj je bolje, napaka pa raste, čim dlje naprej gleda napoved. Črtkana črta je preprosto ugibanje: razmik med črtama je tisto, kar doda model. Številke veljajo za srednji kraj: pri polovici krajev je napaka manjša, pri polovici večja.",
+    "ours": "naša napoved",
+    "guess": "preprosto ugibanje: enako kot en cikel prej (dan, pri elektriki teden)",
+    "guessDaily": "preprosto ugibanje: nič se ne spremeni",
+    "offBy": "napaka {{value}}",
+    "guessOffBy": "preprosto ugibanje {{value}}",
+    "graphOf": "{{quantity}}: običajna napaka glede na to, kako daleč naprej gleda napoved",
+    "rmse": "RMSE {{value}}",
+    "share": "povprečna napaka {{share}}",
+    "ahead": "Koliko naprej",
     "search": "Poišči kraj",
     "place": "Kraj",
     "quantity": "Količina",
@@ -1594,10 +1632,9 @@
     "curveOf": "{{place}}, {{quantity}}: izmerjeni teden in napoved",
     "values": "Izmerjeno in pričakovano",
     "accuracy": "Natančnost v preteklosti",
-    "accuracyNote": "Natančnost velja za prvih 24 ur napovedi, preizkušeno na preteklih podatkih. R² je 1 pri popolni napovedi in 0 pri taki, ki ni boljša od povprečja niza. RMSE je običajna velikost napake. Napaka v odstotkih je glede na povprečno izmerjeno vrednost; vodostaji in temperature je nimajo, ker je njihova ničla dogovorjena.",
+    "accuracyNote": "Natančnost pove, za koliko se je v povprečju zmotilo prvih 24 ur napovedi, preizkušeno na preteklih podatkih. R² je 1 pri popolni napovedi in 0 pri taki, ki ni boljša od povprečja niza.",
+    "accuracyNoteDaily": "Natančnost pove, za koliko so se v povprečju zmotili dnevi od 4 do 7 napovedi, preizkušeno na preteklih podatkih. R² je 1 pri popolni napovedi in 0 pri taki, ki ni boljša od povprečja niza.",
     "notTried": "še ni preizkušeno na preteklih podatkih",
-    "rmse": "RMSE {{value}}",
-    "share": "povprečna napaka {{share}}",
     "model": "Vrednosti napoveduje model",
     "seriesCount_one": "{{count}} niz",
     "seriesCount_two": "{{count}} niza",

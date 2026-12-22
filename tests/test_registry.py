@@ -444,6 +444,16 @@ def test_no_place_is_called_by_a_bare_code(groups):
     assert every and every.name == "All charging sites in Slovenia"
 
 
+def test_a_live_feed_of_a_well_may_be_silent_for_longer():
+    def meta(key, source="arso_live"):
+        record = {"series_id": key, "variable": "gw_level_rel_surface_cm", "unit": "cm", "domain": "hydro"}
+        return normalise.normalise(source, record).meta
+
+    well = "arso:hydro:ground:01005:gw_level_rel_surface_cm"
+    assert meta(well + ":live")["silent_after_h"] == 36
+    assert "silent_after_h" not in meta(well + ":hourly", "arso_hydro")
+
+
 def test_approximate_positions_do_not_merge_stations():
     def at(code, quality):
         return Place("monitoring_station", "arso_hydro", code, "Apače", "groundwater", 46.69, 15.89, quality)

@@ -94,6 +94,14 @@ export function SeriesChart({ series, label }: { series: Series; label: string }
 
 export const hasNoValue = (answer: SeriesData) => answer.value.every((v) => v == null);
 
+/** A forecast of daily means over readings of the hour: each mean, labelled by the end of its day, lies in the
+ * middle of the day. Of a series that is daily itself the labels are its own. */
+export function placed(ts: string, step: string, period_s: number | null | undefined): string {
+  const days = Number(/^(\d+) days?/.exec(step)?.[1] ?? 0);
+  if (days < 1 || (period_s ?? 0) >= 86400) return ts;
+  return new Date(Date.parse(ts) - (days * 86400_000) / 2).toISOString();
+}
+
 /** The highest middle value of a forecast after the last measured one. */
 function highestAhead(forecast: { ts: string[]; value: (number | null)[] } | undefined, last: string | null | undefined) {
   let top: { v: number; ts: string } | undefined;
@@ -133,20 +141,20 @@ export function Curve({ series, label, stored, start, end, rules, run, weatherKm
     label: `${x.label} ${formatNumber(x.value, lang, 3)}`,
   }));
   const unit = formatUnit(series.unit);
-  const last_ts = series.last_ts;
+  const { last_ts, period_s } = series;
   const forecast = useMemo(
     () =>
       // a series that went silent long ago has a forecast that lies apart from its data
       run && run.values.length > 0 && last_ts && Date.parse(run.issue_time) - Date.parse(last_ts) < 3 * 86400_000
         ? {
             issued: run.issue_time,
-            ts: run.values.map((v) => v.ts),
+            ts: run.values.map((v) => placed(v.ts, run.step, period_s)),
             value: run.values.map((v) => v.p50 ?? null),
             min: run.values.map((v) => v.p10 ?? null),
             max: run.values.map((v) => v.p90 ?? null),
           }
         : undefined,
-    [run, last_ts],
+    [run, last_ts, period_s],
   );
 
   if (quantities.isPending) return <Loading />; // else an impossible value would show for a moment

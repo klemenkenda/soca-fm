@@ -383,7 +383,12 @@ export function answers(me: object = ANONYMOUS): Record<string, Answer> {
             model: 'chronos2',
             models: ['chronos2'],
             reference: 'seasonal_naive',
+            step_s: 3600,
             horizon_s: 259200,
+            errors: [
+              { quantity: 'discharge', unit: 'm3/s', lead_bucket: 1, mae: 2.13, mae_reference: 7.1, n_series: 1 },
+              { quantity: 'discharge', unit: 'm3/s', lead_bucket: 7, mae: 5.4, mae_reference: 9, n_series: 1 },
+            ],
             skill: [
               { lead_bucket: 1, skill: 0.7, n_series: 1 },
               { lead_bucket: 7, skill: 0.4, n_series: 1 },

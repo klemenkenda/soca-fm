@@ -9,8 +9,14 @@ const PAD = 3;
 
 type Values = (number | null)[];
 
-/** The points of a line, broken where a value is missing. */
-export function path(values: Values, x: (i: number) => number, y: (v: number) => number): string {
+/** The points of a line, broken where a value is missing. A forecast has no gaps: where it says a value a day,
+ * the places between them are empty, and `joined` draws through. */
+export function path(values: Values, x: (i: number) => number, y: (v: number) => number, joined = false): string {
+  if (joined)
+    return values
+      .flatMap((v, i) => (v == null ? [] : [`${x(i).toFixed(1)} ${y(v).toFixed(1)}`]))
+      .map((p, i) => (i ? 'L' : 'M') + p)
+      .join('');
   let out = '';
   values.forEach((v, i) => {
     if (v == null) return;
@@ -40,7 +46,7 @@ export function SmallCurve({ curve, label }: { curve: ForecastCurve; label: stri
       )}
       <line x1={W / 2} x2={W / 2} y1={0} y2={H} />
       <path d={path(curve.past, x, y)} />
-      <path d={path(curve.p50, x, y)} data-forecast="" />
+      <path d={path(curve.p50, x, y, true)} data-forecast="" />
     </svg>
   );
 }

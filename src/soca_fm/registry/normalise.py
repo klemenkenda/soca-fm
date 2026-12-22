@@ -710,6 +710,9 @@ def normalise(source: str, record: dict[str, Any], table: Any = None) -> NormalR
     for k in ("valid_min", "valid_max"):
         if sem.get(k) is not None:
             meta[k] = sem[k]
+    if key.startswith("arso:hydro:ground:") and key.endswith(":live"):
+        # a third of the wells report once a day; the rule ``stale`` waits this long before it calls one silent
+        meta["silent_after_h"] = 36
     if said:
         meta["statistic_detail"] = said
     if said_unit and u != str(said_unit):
