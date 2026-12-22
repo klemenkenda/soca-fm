@@ -140,6 +140,13 @@ class ExposureBuildingsWidget(Widget):
     top: int = Field(50, ge=1, le=200)
 
 
+class BuoyWidget(Widget):
+    """The oceanographic buoy Vida: the drawing of the sea at the buoy, or one of the pictures that go with it."""
+
+    type: Literal["buoy"]
+    view: Literal["scene", "currents", "year", "layers", "rose", "storms"] = "scene"
+
+
 class TextWidget(Widget):
     """Words: paragraphs, headings, lists, bold and links in Markdown; never HTML."""
 
@@ -163,6 +170,7 @@ AnyWidget = Annotated[
     | ExposureSummaryWidget
     | ExposureRankingWidget
     | ExposureBuildingsWidget
+    | BuoyWidget
     | TextWidget,
     Field(discriminator="type"),
 ]

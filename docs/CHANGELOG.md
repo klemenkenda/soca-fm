@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: A dashboard of the buoy Vida, D-134 (code)
+
+- New dashboard The sea off Piran: the buoy Vida (`buoy-vida`, restricted as its source): a drawing of the sea at the buoy with each value where it is measured and its age, the current by depth and hour, the year of the sea beside the years since 2008, surface against bottom with the oxygen, the roses of wind and waves, the highest waves. A new kind of widget, `buoy`, with these six views.
+- Left out, and said so on the page: currents at 20 to 22 m, high waves without wind, air values that cannot be.
+- To deploy: pull, `jobs restart api` (the new kind of widget), web build, `python -m soca_fm.api.dashboards sync`. The long views need the daily values since 2008 (`python -m soca_fm.store.maintenance aggregates`).
+
 ## 2026-12-22: The Austrian gauges in the web application (code)
 
 - The dashboard Rivers and sea across the border has the Drava at Lavamünd and the Mura at Mureck too, before they reach Slovenia. The credit of `ehyd` says that its readings are not validated, and its page what cannot be compared. The note on `geosphere` says which maps have its stations.

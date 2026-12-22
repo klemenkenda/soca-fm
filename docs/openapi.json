@@ -1050,6 +1050,60 @@
         "title": "BufferFootprint",
         "type": "object"
       },
+      "BuoyWidget": {
+        "additionalProperties": false,
+        "description": "The oceanographic buoy Vida: the drawing of the sea at the buoy, or one of the pictures that go with it.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "buoy",
+            "title": "Type",
+            "type": "string"
+          },
+          "view": {
+            "default": "scene",
+            "enum": [
+              "scene",
+              "currents",
+              "year",
+              "layers",
+              "rose",
+              "storms"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "BuoyWidget",
+        "type": "object"
+      },
       "Catalogue": {
         "additionalProperties": false,
         "properties": {
@@ -1656,6 +1710,7 @@
                   "mapping": {
                     "alert_list": "#/components/schemas/AlertListWidget",
                     "bar": "#/components/schemas/BarWidget",
+                    "buoy": "#/components/schemas/BuoyWidget",
                     "exposure_buildings": "#/components/schemas/ExposureBuildingsWidget",
                     "exposure_map": "#/components/schemas/ExposureMapWidget",
                     "exposure_ranking": "#/components/schemas/ExposureRankingWidget",
@@ -1714,6 +1769,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/ExposureBuildingsWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/BuoyWidget"
                   },
                   {
                     "$ref": "#/components/schemas/TextWidget"

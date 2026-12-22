@@ -861,11 +861,41 @@ export function indicator(code: string) {
   return { ...about, value: 2, of: 3, computed_at: new Date().toISOString(), items: places, items_total: 3, attribution: [CREDIT] };
 }
 
+/** The buoy Vida: its 56 series, and for each a value every half hour, or a day's. */
+function buoy(table: Record<string, Answer>) {
+  const parts = [
+    'sea_temp_3m_c', 'sea_temp_bottom_c', 'salinity_3m_psu', 'dissolved_oxygen_mgl', 'par_umol_m2s', 'air_temp_c', 'rh_pct', 'wind_speed_ms',
+    'wind_gust_ms', 'wind_dir_deg', 'wave_height_mean_m', 'wave_height_max_m', 'wave_period_mean_s', 'wave_dir_mean_deg',
+    ...Array.from({ length: 21 }, (_, i) => [`current_e_${i + 2}m_cms`, `current_n_${i + 2}m_cms`]).flat(),
+  ];
+  const level = (id: number) => 3 + (id % 14);
+  const items = parts.map((variable, i) => ({
+    ...SERIES, series_id: 900 + i, key: `nib:buoy:vida:${variable}:30min`, source: 'nib_buoy', variable, access_class: 'restricted',
+    latest: { ...LATEST, value: level(900 + i) },
+  }));
+  for (const item of items) table[`GET /api/v1/series/${item.series_id}`] = { body: item };
+  table['GET /api/v1/series'] = { body: { items, next: null, attribution: [CREDIT] } };
+  table['GET /api/v1/series/by-key'] = { body: { ...SERIES, latest: LATEST, attribution: [CREDIT], meta: {} } };
+  table['POST /api/v1/data/query'] = {
+    body: (asked: { series: number[]; start: string; resolution: string }) => {
+      const step = asked.resolution === '1d' ? 86_400_000 : 1_800_000;
+      const n = asked.resolution === '1d' ? 6900 : 336;
+      const at = Array.from({ length: n }, (_, i) => new Date(Date.parse(asked.start) + i * step).toISOString().replace('.000', ''));
+      const wave = (id: number, by = 0) => at.map((_, i) => level(id) + by + 2 * Math.sin((i * step) / 5e9));
+      return {
+        start: asked.start, end: at.at(-1), resolution: asked.resolution, attribution: [CREDIT],
+        series: asked.series.map((id) => ({ series_id: id, unit: '', ts: at, value: wave(id), min: wave(id, -1), max: wave(id, 1) })),
+      };
+    },
+  };
+}
+
 export function fromFile(table: Record<string, Answer>, slug: string): Record<string, Answer> {
   const file = JSON.parse(readFileSync(new URL(`../dashboards/${slug}.json`, import.meta.url), 'utf8')) as {
     spec: { widgets: Record<string, { series_key?: string; series?: number; code?: string }> };
   };
   const numbers = new Map<string, number>();
+  if (slug === 'buoy-vida') buoy(table);
   for (const widget of Object.values(file.spec.widgets)) {
     if (widget.code) table[`GET /api/v1/indicators/${widget.code}`] = { body: indicator(widget.code) };
     const key = widget.series_key;
