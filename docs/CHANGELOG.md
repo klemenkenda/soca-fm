@@ -4,6 +4,16 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Plan 16, the daily report waits until the page is whole (code)
+
+- The first report made on sentinel (01:35, sent to nobody) was printed while most widgets were still loading, and passed as good because only its size was checked. The browser is now led over its debugging port (`reports/browser.py`): it prints when every widget is drawn and nothing is loading. A widget that failed or a refused request means no report.
+- New package `websockets` in the extra `api`.
+- To deploy: pull, `uv pip install "websockets>=14"` (or the extra `api` again). No migration, no restart.
+
+## 2026-12-22 01:35: Deployed, indicators and the daily report on request
+
+sentinel at `b0d8273` (01:18: API restarted, `ops-collection` and `data-quality` made, `rivers` and `air` changed, web built) and at `ed83609` (01:35: `daily-situation` made).
+
 ## 2026-12-22: Plan 16, a daily report on request (code)
 
 - `python -m soca_fm.reports daily [--to ADDRESS]`: prints the new public dashboard `daily-situation` with Edge or Chrome without a window, keeps it as `data/reports/daily/<day>.pdf` and mails it to the addresses given, each by itself. Without `--to` nothing is sent.
