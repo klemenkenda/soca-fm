@@ -1374,6 +1374,7 @@
       "clock": "The clock is wrong",
       "download": "Makes no progress",
       "failed": "The last run failed",
+      "worse": "Less accurate than the simplest forecast over the last 30 days, so it gives no warnings",
       "paused": "Paused by an operator"
     },
     "nature": {

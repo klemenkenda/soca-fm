@@ -1428,6 +1428,7 @@
       "clock": "Ura ni točna",
       "download": "Ne napreduje",
       "failed": "Zadnji zagon ni uspel",
+      "worse": "V zadnjih 30 dneh manj natančna od najpreprostejše napovedi, zato ne opozarja",
       "paused": "Ustavil ga je operater"
     },
     "nature": {

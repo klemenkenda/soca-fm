@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Plan 13 closed; a forecast that does worse than naive warns of nothing (code)
+
+- Asked by the owner (D-124). Over 30 days of live scores, from the seventh day of scores on: the group's open forecast warnings end, none opens, and the page Operations marks the group. No group is below zero now.
+- Plan 13 is done. To the backlog (`PLAN.md` §7a): traffic, event scores by the hour, the catchments abroad, providers' forecasts as scored models, more inputs for groundwater. MSTL is dropped.
+- To deploy: pull, restart `rules` and `api`, `npm run build` in `web`. No migration.
+
 ## 2026-12-22: Plan 15, Operations in the menu says how many parts of the system need attention (code)
 
 - Asked by the owner. The number is that of the heading on the page Operations: components, processing (rules, forecasts, messages, scenarios), live sources and stalled downloads. Amber, red when a part is broken, "!" when the system does not answer. Alerts on measured values are not in it. Operators and admins see it.
