@@ -389,6 +389,7 @@
     "ended": "NIB od {{day}} ni poslal nobene vrednosti."
   },
   "sourceNote": {
+    "radioaktivnost": "Do 2. septembra 2018 je vir meritvam pripisoval za eno uro prepozen čas: za padavine je to potrjeno od leta 2006, za hitrost doze pa zelo verjetno. Vrednosti hranimo, kot so objavljene. Starejši merilniki so poleg tega novo hitrost doze dali le vsakih 60 do 90 minut, odvisno od postaje do let 2022 do 2024, zato se porast po dežju pokaže do približno eno uro pozneje.",
     "eea_aq": "Urne vrednosti od 2001 do 2004 imajo verjetno za eno uro prepozen čas, ozon leta 2000 pa nima uporabnega dnevnega poteka; vzrok ni znan. Dnevnih povprečij in poznejših let to ne zadeva.",
     "bike_share": "Kolesa in prosta stojala vsakih 10 minut, kot jih objavljajo sistemi. Pokvarjena kolesa in stojala niso všteta, zato vsota ni vedno enaka številu stojal, na nekaterih postajah pa je koles več kot stojal. Postaja je lahko zaprta, na primer pozimi, in vseeno kaže kolesa. Za Ljubljano so tudi podatki od januarja do oktobra 2014, vmes pa jih ni.",
     "lpt_parking": "Prosta mesta za dnevne uporabnike vsakih 10 minut, s strani podjetja LPT. Tu so samo parkirišča, ki objavijo število: ni parkirišč P+R in tistih samo za abonente.",

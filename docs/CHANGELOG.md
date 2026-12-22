@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Older radiation readings are labelled one hour late by the source, a note, D-158 (code)
+
+- The source page of `radioaktivnost` and its series that began before 3 September 2018 say so, in both languages. No stored value changes.
+- To deploy: pull, web build. No migration, no restart.
+
 ## 2026-12-22: The value before the newest is never a hidden one (code)
 
 - `prev_value` of the API ignored the flag: for the buoy Vida it still gave 65.35 °C and 409 % humidity. The loader now keeps the last value that is not hidden. No page, rule or alert uses the field.

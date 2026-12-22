@@ -72,7 +72,7 @@ export function SeriesPage() {
                   </p>
                 )}
                 <SeriesChart series={data} label={name} />
-                <SourceNote source={data.source} />
+                <SourceNote source={data.source} first={data.first_ts} />
               </div>
               <SeriesForecast series={data} />
               <section className={css.section}>
