@@ -13,7 +13,10 @@ The distribution-company series are NOT the consumption of end users: rooftop so
 negative on sunny days. National gross consumption (gross_est) adds the estimated self-consumption.
 Timestamps are the UTC start of the interval (checked against the hourly ``eles`` source). The source has no
 data for one hour on each autumn clock change. Net consumption is published about 80 days later than the
-rest, so the last months are refreshed on every run. Values are kept as published, spikes included.
+rest, so the last months are refreshed once a day. Values are kept as published, spikes included.
+
+In between a run takes only the last two days (``recent_<dataset>``, written over each time), about 20 kB. To find
+the report's address costs 140 kB, so it is remembered for a day (D-125).
 """
 from __future__ import annotations
 
@@ -21,9 +24,11 @@ import base64
 import datetime as dt
 import json
 import re
+import time
 
 import pandas as pd
 
+from . import common
 from .chunks import Chunk, run_chunks
 from .common import RateLimiter, get_session, write_series_meta
 from .contract import Connector, Options, Product
@@ -80,11 +85,12 @@ TABLES = {   # dataset -> (table, id column, {source id: (variable, label)})
         "B20": ("production_other_nonrenewable", "Other non-renewable production"),
         "B25": ("production_storage", "Battery storage")}),
 }
-REFRESH_OPEN = dt.timedelta(hours=5)    # the service runs every 6 hours; the open months are asked again each time
+REFRESH_OPEN = dt.timedelta(hours=20)   # the open months are asked again once a day
+RECENT_DAYS = 2      # yesterday and today: more than lies between two refreshes of the open months
 SPEC = Connector(
     name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
-    products=[Product("data", mode="periodic", every=dt.timedelta(minutes=360), job="eles_slovenija",
-                      title="ELES line flows", timeout=dt.timedelta(minutes=360))],
+    products=[Product("data", mode="periodic", every=dt.timedelta(minutes=15), job="eles_slovenija",
+                      title="ELES line flows", timeout=dt.timedelta(minutes=360), late=dt.timedelta(hours=6))],
 )   # --only picks consumption, production and installed
 SCHEMES = {"PS.1B PS.2": "metered", "PS.3A": "selfsupply_individual", "PS.3B": "selfsupply_community",
            "Skupaj": "total"}
@@ -125,6 +131,28 @@ class Report:
 
     def __init__(self):
         self.sess, self.lim = get_session(), RateLimiter(1.5)
+        self.remembered = self._recall()
+        if not self.remembered:
+            self._find()
+
+    @staticmethod
+    def _memory():
+        return common.CACHE_DIR / "eles_report.json"
+
+    def _recall(self) -> bool:
+        """Take the address found less than a day ago."""
+        try:
+            known = json.loads(self._memory().read_text(encoding="utf-8"))
+            if not 0 <= time.time() - known["found"] < REFRESH_OPEN.total_seconds():
+                return False
+            self.api, self.model, key = known["api"], known["model"], known["key"]
+        except (OSError, ValueError, KeyError, TypeError):
+            return False
+        self.sess.headers["X-PowerBI-ResourceKey"] = key
+        return True
+
+    def _find(self) -> None:
+        self.remembered = False
         m = re.search(r"app\.powerbi\.com/view\?r=([\w=-]+)", self._get(PAGE).text)
         if not m:
             raise RuntimeError("ELES page layout changed: no Power BI report found")
@@ -137,6 +165,12 @@ class Report:
         self.sess.headers["X-PowerBI-ResourceKey"] = key
         self.model = self._get(f"{self.api}/{key}/modelsAndExploration?preferReadOnlySession=true").json()[
             "models"][0]["id"]
+        memory = self._memory()
+        memory.parent.mkdir(parents=True, exist_ok=True)
+        part = memory.with_name(memory.name + ".part")
+        part.write_text(json.dumps({"found": time.time(), "api": self.api, "model": self.model, "key": key}),
+                        encoding="utf-8")
+        part.replace(memory)
 
     def _get(self, url):
         with self.lim:
@@ -145,6 +179,15 @@ class Report:
         return r
 
     def query(self, tables: dict, select: list, where: list = ()) -> list[list]:
+        try:
+            return self._query(tables, select, where)
+        except (OSError, ValueError, LookupError, RuntimeError):   # requests' errors are OSErrors
+            if not self.remembered:
+                raise
+        self._find()         # the report may have moved since its address was found
+        return self._query(tables, select, where)
+
+    def _query(self, tables: dict, select: list, where: list = ()) -> list[list]:
         q = {"Version": 2, "From": [{"Name": a, "Entity": e, "Type": 0} for a, e in tables.items()],
              "Select": [{**s, "Name": f"c{i}"} for i, s in enumerate(select)],
              "Where": [{"Condition": w} for w in where]}
@@ -234,6 +277,16 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     return out
 
 
+def recent(opts: Options) -> list[Chunk]:
+    """The last days of each dataset, for a run that reaches the present. They are in the open months too, so
+    ``plan`` does not list them."""
+    if opts.start or opts.end:
+        return []
+    until = opts.today + dt.timedelta(days=1)
+    a = until - dt.timedelta(days=RECENT_DAYS)
+    return [Chunk(f"recent_{d}", a, opts.today, True, (d, a, until)) for d in TABLES if opts.wants(d)]
+
+
 def run(product: str, opts: Options) -> list[str]:
     unknown = [x for x in opts.only or () if x not in (*TABLES, "installed")]
     if unknown:
@@ -256,6 +309,9 @@ def run(product: str, opts: Options) -> list[str]:
             write_series_meta(NAME, meta.pop("installed"))
 
     names = run_chunks(NAME, chunks, fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)
+    # what the open months have just brought is not asked again
+    late = [c for c in recent(opts) if f"{c.item[0]}_{opts.today:%Y_%m}" not in names]
+    names += run_chunks(NAME, late, fetch_one, opts, refresh_open_after=dt.timedelta(0), after=after)
     if not opts.dry_run:
         write_series_meta(NAME, quarter_hour_meta([d for d in TABLES if opts.wants(d)]))
     return names

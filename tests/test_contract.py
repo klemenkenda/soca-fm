@@ -185,6 +185,7 @@ ALLOWED_WRITES = {
     ("atena", "fetch", "open:a"), ("atena", "fetch", "open:wb"),
     ("ecmwf_opendata", "process_run", "write_bytes"),
     ("eea_aq", "run", "to_csv"),
+    ("eles_slovenija", "_find", "write_text"),   # the address of the report, remembered for a day
     ("eobs", "download", "open:wb"),
     ("nib_buoy", "_ca_bundle", "write_text"),
     ("provenance", "backfill", "write_text"), ("provenance", "check_links", "write_text"),
