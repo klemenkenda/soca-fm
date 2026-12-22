@@ -294,6 +294,7 @@
   "sourceNote": {
     "eea_aq": "Hourly values of 2001 to 2004 are probably stamped one hour late, and ozone of 2000 has no usable course of the day; the reason is not known. The daily means and all later years are not affected.",
     "bike_share": "Bikes and free docks every 10 minutes, as the systems publish them. Bikes and docks that are out of order are not counted, so the two need not add up to the number of docks, and at some stations more bikes stand than there are docks. A station may be closed, for example for the winter, and still show bikes. For Ljubljana there are also values from January to October 2014, with nothing in between.",
+    "lpt_parking": "Free spaces for visitors every 10 minutes, from the page of the city's company LPT. Only car parks that give a number are here: not the P+R sites, nor those for tenants only.",
     "ehyd": "Raw readings of gauges in Austria that the publisher has not checked. About one value an hour arrives, normally 45 to 90 minutes old. Each lake counts its level from its own zero, so levels of two lakes cannot be compared. Power plants regulate the Drava, the Möll and the Mura. No Slovenian high-water levels hold for these gauges, so they raise no warnings.",
     "geosphere": "Weather stations in Austria, not in Slovenia: the main map has them all, the maps of one quantity only those within 10 km of the border, and rankings none; no Slovenian warning thresholds hold for them. The newest values are not checked by the publisher; 14 days after the end of a month they are replaced by the checked archive. Precipitation is the sum of 10 minutes.",
     "pc_fvg": "Automatic readings that the publisher does not validate. Each river gauge counts its level from its own zero, so levels of two gauges cannot be compared. Sea level is above the Italian height datum (IGM) and not comparable with Koper. No high-water levels are known for these gauges, so they raise no warnings. Waves can be hours late."
@@ -1287,6 +1288,7 @@
       "traffic": "Traffic counts (DRSI, DARS)",
       "copernicus_cds": "Reanalysis and floods (Copernicus)",
       "ecmwf_opendata": "Weather forecast (ECMWF)",
+      "lpt_parking": "Car parks of Ljubljana (LPT)",
       "power_cuts": "Power cuts (distributors)",
       "sos112": "Emergency interventions (112)",
       "cdse_stats": "Satellites by region (Copernicus)",

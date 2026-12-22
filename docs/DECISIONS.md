@@ -2262,3 +2262,17 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 - **Three kinds of days look different.** The past; today, with the newest reading; and the days ahead, violet and dashed, the water striped where only a higher level would reach. Without a forecast the slider ends today and says so.
 - **What is not known stays empty.** Days without a level are hatched on the slider and grey in the drawing, and play runs through them. Above the highest level seen from space there is no area. Below 250 cm there is no outline: specks show how much water there is, not where.
 - **Scenery is named as scenery**: hills, trees, reeds, birds and the colours of the floor.
+
+## D-152: Free spaces at Ljubljana's car parks from the page of LPT, with a login only (2026-12-22)
+
+**Context.** The twin had no car park in Ljubljana. The city's company LPT shows the state of its car parks on a public page. It names no licence and no terms of use, its robots.txt allows everything, and there is no open feed.
+
+**Decision.**
+
+- **`restricted`** until LPT says otherwise, as for ELES and Borzen: the owner agreed on 2026-12-22. The car parks as objects are restricted too, with name and place only. An object has no source of its own, so an account that is cleared for restricted data sees that they exist without a grant for LPT, but no number.
+- **Only car parks that give a number** (24 of 51), and only the spaces for visitors. A word such as "free" or "open" is not made into a number.
+- **The page's clock is the time of a value.** It has no date, so a page that stands still stores nothing, and a clock over an hour old is an error.
+- **Places** come from LPT's pages, for four car parks from OpenStreetMap (marked in `coord_source`). PH Kolezija, PH Rog and Pokopališče Polje are given by neither and have no position.
+- **2014 is a step of its own.** The crawl of 16 car parks was never loaded (`atena`, `bundle2014`). Its car parks have other numbers; which is which today is to be checked before the two are joined.
+
+**Consequences.** No history between 2014 and the first run. A change of the page's layout stops the source with an error instead of giving wrong counts.
