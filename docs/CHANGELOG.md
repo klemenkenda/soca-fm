@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Forecast of the level and area of Lake Cerknica, D-146 (code)
+
+- New forecast group `lake_cerknica` with the model `lake_level`: ten days, once a day at 08:20 UTC. New series `soca:cerknica:level:daily`, written by the job `cerknica`. `infra.cerknica.outlook()` gives the coming days with their ranges and the courses of earlier years. For the dashboard: `web/src/dashboard/lake/floor.png`, the level from which each pixel is water.
+- To deploy: pull, `infra cerknica --again` (about 26,000 new values, the daily level since 1954; the area is written again as it is), `jobs restart forecast` and `api`, web build. The first forecast comes at the next 08:20 UTC.
+
 ## 2026-12-22: Lake Cerknica, corrections after a look at the live pages (code)
 
 - The panel of the map names the Copernicus Sentinel data, as their licence asks. The largest extent is dashed also when the lake is chosen, as the text says. The whole lake is in view beside the panel. The lake's page has paragraphs, details behind "More", and the names of its series in both languages.

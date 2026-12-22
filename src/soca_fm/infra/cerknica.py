@@ -7,6 +7,11 @@
   say it: the area, and the ends of the range that holds 9 of 10 errors on years not used for the fit, its upper end
   reaching at least to an independent map (ZRC SAZU, 2026), which has more water than our curve. They stand
   once by the day (``daily``, from ARSO's validated archive) and once at the times of the gauge (``live``).
+- **The level by the day** (``soca:cerknica:level:daily``) is one series over ARSO's archive and, after it, the means of
+  the live gauge. The forecast of the lake (D-146) is made for this series and not for the gauge's own, which the
+  river forecasts have: two groups on one series would overwrite each other's scores.
+- **What comes** (``outlook``): the stored forecast as level and area, each with its range, and apart from it what
+  the lake did in earlier years from a similar level at this time of the year.
 - **No value** where the gauge has none (ARSO publishes none of 2025-01-01 to 2026-11-16) and above ``top_cm``, where
   no scene was seen.
 
@@ -21,6 +26,7 @@ import json
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import psycopg
@@ -32,6 +38,7 @@ from soca_fm.store import loader
 SCHEME, CODE = "soca_fm", "lake_cerknica"
 SOURCE = "arso_hydro"  # whose level it is; a rule on silence watches the gauge itself, not this
 DERIVED = "derived:cerknica"
+LOCAL = ZoneInfo("Europe/Ljubljana")
 NAME = "Cerkniško jezero"
 GAUGES = ("arso_hydro:5680", "arso_hydro:5670")
 LEVEL = "arso:hydro:surface:5680:water_level_cm:"
@@ -45,6 +52,13 @@ NAMES = {
     "area_low": "Area of Lake Cerknica, lower end of the range",
     "area_high": "Area of Lake Cerknica, upper end of the range",
 }
+DAILY = "soca:cerknica:level:daily"
+GROUP, MODEL = "lake_cerknica", "lake_level"  # of the forecast (forecast/targets.yaml)
+HOURS = 18  # of a day must be there for its mean
+CURRENT = dt.timedelta(hours=36)  # an older forecast is not shown as one
+RAIN_DAYS = 7  # days ahead for which the forecast of rain still says much (correlation 0.5; 0.3 on the eighth)
+SEASON, LIKE = 15, 15  # an earlier year is like this one within so many days of the date and cm of the level
+COURSE = 60  # days
 Conn = psycopg.Connection[Any]
 
 _LAKE = """
@@ -79,6 +93,37 @@ SELECT o.ts, avg(o.value) FROM obs o JOIN series s USING (series_id)
  WHERE s.key = ANY(%s) AND o.value IS NOT NULL AND o.ts >= %s
    AND NOT EXISTS (SELECT 1 FROM flag f WHERE f.flag_id = o.flag AND f.masks)
  GROUP BY o.ts ORDER BY o.ts
+"""
+
+_DAILY = """
+INSERT INTO series AS s (key, source_id, entity_id, quantity_id, variable, unit, statistic, period, time_label,
+                         time_source, kind, access_class, meta)
+SELECT %(key)s, source_id, (SELECT entity_id FROM entity WHERE type = 'monitoring_station' AND attrs->>'origin' = %(gauge)s
+                             ORDER BY entity_id LIMIT 1),
+       (SELECT quantity_id FROM quantity WHERE code = 'water_level'), 'water_level_cm', 'cm', 'mean', '1 day',
+       'local_day', 'feed', 'derived', %(access)s, %(meta)s::jsonb FROM source WHERE name = %(source)s
+ON CONFLICT (key) DO UPDATE SET (entity_id, access_class, meta) = (EXCLUDED.entity_id, EXCLUDED.access_class, EXCLUDED.meta)
+ WHERE (s.entity_id, s.access_class, s.meta) IS DISTINCT FROM (EXCLUDED.entity_id, EXCLUDED.access_class, EXCLUDED.meta)
+"""
+# days of the archive, and where it has none the mean of the hours of the live gauge
+_DAYS = """
+WITH seen AS (
+  SELECT s.key, o.ts, o.value FROM obs o JOIN series s USING (series_id)
+   WHERE s.key = ANY(%(keys)s) AND o.value IS NOT NULL AND o.ts >= %(since)s
+     AND NOT EXISTS (SELECT 1 FROM flag f WHERE f.flag_id = o.flag AND f.masks)),
+archive AS (SELECT (ts AT TIME ZONE 'UTC')::date AS day, value FROM seen WHERE key = %(archive)s),
+hours AS (SELECT date_trunc('hour', ts AT TIME ZONE 'Europe/Ljubljana') AS hour, avg(value) AS value
+            FROM seen WHERE key <> %(archive)s GROUP BY 1),
+live AS (SELECT hour::date AS day, avg(value) AS value FROM hours GROUP BY 1 HAVING count(*) >= %(hours)s)
+SELECT day, value FROM archive UNION ALL
+SELECT day, value FROM live WHERE day > %(since)s::date AND day < %(today)s AND NOT EXISTS (SELECT 1 FROM archive a WHERE a.day = live.day)
+ ORDER BY 1
+"""
+_FORECAST = """
+SELECT r.run_id, r.issue_time, r.inputs->'groups'->%(group)s->'covariates'->'runs_ahead' AS rain
+  FROM forecast_run r JOIN model m USING (model_id)
+ WHERE m.name = %(model)s AND r.scenario_run_id IS NULL AND r.status = 'done' AND r.inputs->'groups' ? %(group)s
+   AND r.issue_time > %(since)s AND r.issue_time <= %(at)s ORDER BY r.issue_time DESC LIMIT 1
 """
 
 
@@ -170,9 +215,90 @@ def _values(conn: Conn, lake: int, step: str, again: bool) -> dict[str, int]:
     return {"levels": len(rows), "too_high": int((~known).sum())}
 
 
+def _level(conn: Conn, again: bool, at: dt.datetime) -> int:
+    """The daily means of the level up to yesterday."""
+    meta = {"name": "Level of Lake Cerknica at Dolenje Jezero, mean of the day", "calculated": True, "from": LEVEL + "live"}
+    conn.execute(_DAILY, {"key": DAILY, "source": SOURCE, "gauge": GAUGES[0], "access": sources.access_class(SOURCE),
+                          "meta": json.dumps(meta)})  # fmt: skip
+    found = conn.execute(
+        "SELECT series_id, (SELECT max(ts) FROM obs o WHERE o.series_id = s.series_id) FROM series s WHERE key = %s", [DAILY]
+    ).fetchone()
+    assert found is not None
+    since = dt.datetime(1900, 1, 1, tzinfo=dt.UTC) if again or not found[1] else found[1] - AGAIN
+    rows = conn.execute(_DAYS, {"keys": [LEVEL + s for s in ("daily", "hourly", "live")], "archive": LEVEL + "daily",
+                                "since": since, "hours": HOURS, "today": at.astimezone(LOCAL).date()}).fetchall()  # fmt: skip
+    if rows:
+        ts = np.array([d for d, _ in rows], "datetime64[us]")
+        table = pa.table({
+            "series_id": np.full(len(rows), found[0], np.int32), "ts": pa.array(ts, pa.timestamp("us", tz="UTC")),
+            "value": np.array([v for _, v in rows], float), "flag": np.zeros(len(rows), np.int16),
+        })  # fmt: skip
+        loader._store_obs(conn, table, overwrite=True)
+    return len(rows)
+
+
+def _m2(low: float, middle: float, high: float) -> list[float] | None:
+    """The area of a forecast level: the error of the level and that of the curve together, as independent ones."""
+    at = area([low, middle, high]) * 1e6
+    if not np.isfinite(at[1]).all():
+        return None
+    mid, least, most = at[1]
+    # a level above the highest scene has no area: the end of the curve stands for it, its range is the widest
+    down, up = mid - at[0][0], (at[2][0] if np.isfinite(at[2][0]) else area([calibration()["top_cm"]])[0][0] * 1e6) - mid
+    return [round(max(mid - float(np.hypot(down, mid - least)), 0)), round(mid), round(mid + float(np.hypot(up, most - mid)))]
+
+
+def courses(days: dict[dt.date, float], today: dt.date, level: float) -> list[dict[str, Any]]:
+    """What the lake did in earlier years from a similar level at this time of the year: one course a year, from the
+    day most like today in level. Not a forecast."""
+    out = []
+    for year in range(min(days, default=today).year, today.year):
+        middle = dt.date(year, today.month, min(today.day, 28))
+        near = [middle + dt.timedelta(days=i) for i in range(-SEASON, SEASON + 1)]
+        like = [(abs(days[d] - level), abs((d - middle).days), d) for d in near if d in days and abs(days[d] - level) <= LIKE]
+        if not like:
+            continue
+        start = min(like)[2]
+        course = [days.get(start + dt.timedelta(days=i)) for i in range(1, COURSE + 1)]
+        if sum(v is not None for v in course) >= COURSE // 2:
+            out.append({"year": year, "level_cm": course})
+    return out
+
+
+def outlook(conn: Conn, at: dt.datetime) -> dict[str, Any]:
+    """The coming days: ``days`` from tomorrow on, each ``level_cm`` and ``area_m2`` as [low, middle, high] (5, 50 and 95 %;
+    the area with the error of the curve in it, None above ``top_cm``), and ``past``, the courses of earlier years from the
+    same day on. ``issued_at`` is None and ``days`` empty when there is no forecast of the last 36 hours."""
+    out: dict[str, Any] = {"issued_at": None, "rain_from": None, "rain_days": RAIN_DAYS, "days": [], "past": []}
+    rows = conn.execute("SELECT o.ts, o.value FROM obs o JOIN series s USING (series_id) WHERE s.key = %s ORDER BY o.ts", [DAILY])
+    level = {ts.astimezone(dt.UTC).date(): float(v) for ts, v in rows if v is not None}
+    today = at.astimezone(LOCAL).date()
+    run = conn.execute(_FORECAST, {"group": GROUP, "model": MODEL, "since": at - CURRENT, "at": at}).fetchone()
+    if run:
+        today = run[1].astimezone(LOCAL).date()
+        found: dict[dt.date, dict[int, float]] = {}
+        for ts, q, v in conn.execute(
+            """SELECT v.valid_ts, v.q, v.value FROM forecast_value v JOIN series s USING (series_id)
+                WHERE v.run_id = %s AND s.key = %s AND v.q IN (50, 500, 950) ORDER BY v.valid_ts""", [run[0], DAILY]
+        ):  # fmt: skip
+            found.setdefault(ts.astimezone(dt.UTC).date(), {})[q] = float(v)
+        out["days"] = [
+            {"day": d, "level_cm": [round(q[k], 1) for k in (50, 500, 950)], "area_m2": _m2(q[50], q[500], q[950])}
+            for d, q in found.items()
+            if d > today and len(q) == 3
+        ]
+        if out["days"]:
+            out["issued_at"], out["rain_from"] = run[1], max(run[2] or [None])
+    newest = max(level, default=None)
+    if newest and (today - newest).days <= 2:
+        out["past"] = courses(level, today, level[newest])
+    return out
+
+
 def run(conn: Conn, again: bool = False) -> dict[str, Any]:
     """The lake, its gauges and its area up to the newest level."""
     with conn.transaction():
         lake = _lake(conn)
         conn.execute(_MEASURES, [lake, DERIVED, list(GAUGES)])
-        return {"entity_id": lake, **{step: _values(conn, lake, step, again) for step in FROM}}
+        done = {step: _values(conn, lake, step, again) for step in FROM}
+        return {"entity_id": lake, **done, "days": _level(conn, again, dt.datetime.now(dt.UTC))}

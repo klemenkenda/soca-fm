@@ -6,7 +6,7 @@ and the season. It was fitted on 1990 to 2024 with the rain of ERA5-Land (``scri
 reads ECMWF's forecast as issued, and for the days behind the first day of each earlier run.
 
 The band is what a fit on 1990 to 2022 missed by with ECMWF's own forecasts of 2023 and 2024, apart for much and for
-little rain ahead. Fit and live forecast use the same ``features``, so the two cannot drift apart.
+little rain ahead, and widened until it held 9 of 10 values in either year. Fit and live forecast use the same ``features``, so the two cannot drift apart.
 """
 
 from __future__ import annotations

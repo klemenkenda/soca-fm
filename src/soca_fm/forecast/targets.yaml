@@ -254,6 +254,29 @@ groups:
         period: 1h
     history: [arso_hydro]  # the same readings under the name the pages' table had until 21 December 2026
 
+  lake_cerknica:
+    title: Level of Lake Cerknica, daily means of the next ten days
+    enabled: true
+    step: 1D
+    horizon: 10          # as far as ECMWF's rain reaches; half the error of "as today" on every one of them (D-146)
+    context: 120         # the level of the last week, and 90 days of rain
+    min_context: 8
+    max_stale: 1
+    season: 1            # the reference is "no change since the last day"
+    every: 1D
+    offset: 500min       # 08:20 UTC, like the groundwater: ECMWF's run of 00 UTC is in by then
+    # trees over the level, the rain behind and ECMWF's rain ahead (lake_level.py)
+    models: [persistence, seasonal_naive, lake_level]
+    shown: lake_level
+    covariates:
+      source: ecmwf_opendata
+      fields:
+        rain: {variable: tp, how: rate}
+    select:
+      - source: arso_hydro
+        keys: [soca:cerknica:level:daily]
+        kind: derived
+
   groundwater_hourly:
     title: Groundwater level below the surface, hourly pages of ARSO (last 30 days, and summer 2020)
     # Off: no feed brings these values as they are measured. They come with each run of

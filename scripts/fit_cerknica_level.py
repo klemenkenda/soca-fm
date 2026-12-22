@@ -5,7 +5,8 @@
         python scripts/fit_cerknica_level.py fit cerknica.csv       # writes src/soca_fm/forecast/lake_level.npz
 
 Test: fitted on 1990 to 2022, asked on every day of 2023 and 2024 that has a level and ECMWF's run of 00 UTC, with what
-was known that morning. The band comes from these errors. Then the trees are fitted again on all years.
+was known that morning. The band comes from these errors, widened until that of one year holds 9 of 10 values of the
+other, whichever the year. Then the trees are fitted again on all years.
 """
 
 from __future__ import annotations
@@ -93,10 +94,10 @@ def fit(file: str) -> None:
     moved = np.stack([level.shift(-k).to_numpy() for k in at], 1) - levels[:, -1:]
     rain_behind = past(rain, lake.BACK)
 
-    def grow(use: Any) -> Any:
+    def grow(use: Any, rain_known: bool = True) -> Any:
         x, y = [], []
         for k in range(1, lake.AHEAD + 1):
-            f = lake.features(levels, rain_behind, true_rain, first, k)
+            f = lake.features(levels, rain_behind, true_rain * rain_known, first, k)
             ok = use & np.isfinite(moved[:, k - 1]) & np.isfinite(f).all(1)
             x.append(f[ok])
             y.append(moved[ok, k - 1] / np.sqrt(k))
@@ -134,15 +135,25 @@ def fit(file: str) -> None:
         return out
 
     y, seen = year[asked], np.isfinite(error)
+    blind = lake.Trees(**packed(grow(year < TESTED, False), none, "test"))
+    no_rain = moved[asked] - blind.change(levels[asked], past(behind, lake.BACK)[asked], ahead[asked] * 0, first[asked])
+    summer = np.isin(days.month.to_numpy()[asked], range(5, 10))
     print("days asked", len(error), "rain factor", round(factor, 3), "before March 2024", round(factor_old, 3))
-    print("mean error, cm, by day ahead   ", np.nanmean(np.abs(error), 0).round(1))
-    print("the same, as on the last day   ", np.nanmean(np.abs(moved[asked]), 0).round(1))
-    for a in np.unique(y):
-        b = spread(y != a)[much.astype(int), at[None, :]]
+    for name, use in {"all": y > 0, "2023": y == 2023, "2024": y == 2024, "May to Sep": summer, "Oct to Apr": ~summer}.items():
+        print(f"mean error in cm by day ahead, {name}, {use.sum()} days")
+        for what, e in {"as on the last day": moved[asked], "rain ahead unknown": no_rain, "with ECMWF's rain": error}.items():
+            print(f"   {what:20}", *(f"{v:5.1f}" for v in np.nanmean(np.abs(e[use]), 0)))
+
+    def holds(a: int, wider: float) -> Any:
+        b = spread(y != a)[much.astype(int), at[None, :]] * wider
         inside = (error >= b[..., 1]) & (error <= b[..., 7])
-        print(f"5-95 % band of the other year holds in {a}", [round(inside[(y == a) & seen[:, k], k].mean(), 2) for k in at])
+        return np.array([inside[(y == a) & seen[:, k], k].mean() for k in at])
+
+    wider = next(w for w in np.arange(1, 2, 0.05) if all(holds(a, w).min() >= 0.9 for a in np.unique(y)))
+    for a in np.unique(y):
+        print(f"5-95 % band of the other year, {wider:.2f} times as wide, holds in {a}", *holds(a, wider).round(2))
     model = grow(year <= level.last_valid_index().year)
-    out = packed(model, spread(np.ones(len(y), bool)), f"1990-{level.last_valid_index():%Y}")
+    out = packed(model, spread(np.ones(len(y), bool)) * wider, f"1990-{level.last_valid_index():%Y}")
     check = lake.features(levels, rain_behind, true_rain, first, 5)[200:2200]
     assert np.allclose(lake.Trees(**out).of(check), model.predict(check), atol=1e-4)
     np.savez_compressed(lake.FILE, **out)
