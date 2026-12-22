@@ -69,6 +69,7 @@ ignore = ["E501"]
 "src/soca_fm/jobs/*" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "SIM", "RUF", "B0", "B9", "F541"]
 "src/soca_fm/__init__.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "SIM", "RUF", "B0", "B9", "F541"]
 "src/soca_fm/semantics.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "SIM", "RUF", "B0", "B9", "F541"]
+"scripts/groundwater/*" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "SIM", "RUF", "B0", "B9", "F401", "F403", "F405", "F821", "F841", "F541"]  # experiments kept to be run again
 "scripts/*" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "SIM", "RUF", "B0", "B9", "F401", "F841", "F541"]
 "tests/test_[!r]*.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "SIM", "RUF", "B0", "B9", "F401", "F811", "F841", "F541"]
 "tests/conftest.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "SIM", "RUF", "B0", "B9", "F401", "F811", "F841", "F541"]

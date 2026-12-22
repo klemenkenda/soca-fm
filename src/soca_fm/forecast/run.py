@@ -34,6 +34,7 @@ from soca_fm.store import db
 from . import calibrate, dataset
 from . import runoff as runoff_inputs
 from . import weather as weather_inputs
+from . import wells as wells_inputs
 from .targets import Group, Targets, resolve
 
 log = logging.getLogger(__name__)
@@ -72,6 +73,7 @@ def predict(
     weather: weather_inputs.Weather | None = None,
     oracle: bool = False,
     runoff: runoff_inputs.Runoff | None = None,
+    wells: wells_inputs.Wells | None = None,
 ) -> list[Prediction]:
     """The forecasts of every model of the group for one issue time. Series without enough
     context are left out for all models alike, so that the models are compared on the same cases.
@@ -80,9 +82,14 @@ def predict(
     taking the others with them: the failure is logged and the model has no forecast for this issue
     time. A back-test names none, so that nothing is hidden there.
 
-    ``weather``, ``runoff``, ``oracle``: the covariates of the group, see ``dataset.build_context``."""
+    ``weather``, ``runoff``, ``oracle``: the covariates of the group, see ``dataset.build_context``.
+    ``wells``: what the groundwater models read (wells.py), cut at the same time as the other weather."""
     ctx = dataset.build_context(group, series, issue_time, reader=reader, lags=lags, weather=weather, oracle=oracle,
                                 runoff=runoff)  # fmt: skip
+    if wells is not None:
+        cutoff = ctx.issue_time - lags.lag(wells_inputs.SOURCE) if lags is not None else ctx.issue_time
+        ctx.wells = wells.at(ctx.issue_time, cutoff)
+        ctx.inputs["wells"] = ctx.wells[1].info
     check(ctx.inputs, ctx.issue_time)
     ok = dataset.usable(ctx, group)
     kept = [s for s, k in zip(ctx.series, ok, strict=True) if k]
@@ -137,12 +144,17 @@ def reads_runoff(names: Sequence[str]) -> bool:
     return any(getattr(models.load(name), "runoff", False) for name in names)
 
 
+def reads_wells(names: Sequence[str]) -> bool:
+    """Whether any of the models reads the weather at the wells."""
+    return any(getattr(models.load(name), "wells", False) for name in names)
+
+
 def check(inputs: dict[str, Any], issue_time: pd.Timestamp) -> None:
     """Refuse a context whose covariates are from after its issue time unless it is labelled an oracle.
 
     The context builder guards itself; this reads what the context says it used, so that a context
     built in some other way is held to the same rule."""
-    for what in ("covariates", "runoff"):
+    for what in ("covariates", "runoff", "wells"):
         cov = inputs.get(what)
         if not cov or cov.get("label") == "oracle":
             continue
@@ -287,8 +299,17 @@ def issue(
                 except Exception:
                     log.exception("group %s: no runoff inputs for %s", group.name, at)
                     runoff = None
+            wells = None
+            if group.wells and reads_wells(todo):
+                try:
+                    with c.transaction():
+                        wells = wells_inputs.from_store(c, at)
+                        wells.at(at)
+                except Exception:
+                    log.exception("group %s: no weather at the wells for %s", group.name, at)
+                    wells = None
             predictions = predict(group, series, at, reader=dataset.store_reader(c), lags=targets if late else None,
-                                  targets=targets, only=todo, weather=weather, runoff=runoff,
+                                  targets=targets, only=todo, weather=weather, runoff=runoff, wells=wells,
                                   spare=[m for m in todo if m != targets.reference])  # fmt: skip
             version = code()
             for p in predictions:

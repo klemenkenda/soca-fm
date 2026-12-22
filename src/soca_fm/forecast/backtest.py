@@ -31,6 +31,7 @@ import psycopg
 from . import calibrate, dataset, run, score
 from . import runoff as runoff_inputs
 from . import weather as weather_inputs
+from . import wells as wells_inputs
 from .targets import Group, Targets, resolve
 
 log = logging.getLogger(__name__)
@@ -90,6 +91,9 @@ def run_backtest(
     runoff = None
     if group.runoff and run.reads_runoff(models or group.models):
         runoff = runoff_inputs.loaded(group.step * group.horizon, conn, issues[0], issues[-1])
+    wells = None
+    if group.wells and run.reads_wells(models or group.models):
+        wells = wells_inputs.from_store(conn, issues[0], issues[-1])
     if oracle and weather is None and runoff is None:
         raise ValueError(f"group {group.name} names no covariates: there is nothing to be an oracle of")
     seen = score.truth(reader, series, group.step, issues[0].floor(group.step) + group.step, hi)
@@ -99,7 +103,7 @@ def run_backtest(
     seconds: dict[str, float] = {}
     for at in issues:
         predictions = run.predict(group, series, at, reader=reader, lags=targets, targets=targets, only=models,
-                                  weather=weather, oracle=oracle, runoff=runoff)  # fmt: skip
+                                  weather=weather, oracle=oracle, runoff=runoff, wells=wells)  # fmt: skip
         issued = [run.long_frame(p.model.name, at, p.forecast) for p in predictions]
         for p in predictions:
             seconds[p.model.name] = seconds.get(p.model.name, 0.0) + p.seconds
