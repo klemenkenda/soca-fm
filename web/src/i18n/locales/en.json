@@ -782,7 +782,7 @@
       "allDone": "Everything that was planned is here.",
       "kind": {
         "here": "here",
-        "missing": "missing",
+        "missing": "missing, or without its last days",
         "open": "not closed yet (the current year)",
         "empty": "nothing at the provider"
       },

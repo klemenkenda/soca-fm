@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 
 from soca_fm.ingest import cli, common, copernicus_cds as C, ecmwf_opendata as E, lightning as L
+from soca_fm.ingest.contract import default_options
 from soca_fm.ingest.geo import Point
 
 TODAY = dt.date(2026, 12, 20)
@@ -202,3 +203,54 @@ def test_cds_gridded_files_on_disk_count_as_done(raw):
     (raw / f"{plan[0].name}.nc").write_bytes(b"x")
     (d / f"{plan[0].name}.nc").unlink()
     assert cli.progress_of(command)[0] == len(plan) - 1
+
+
+def test_cds_gridded_file_cut_short_is_fetched_once_more_and_the_old_one_stays_until_then(raw, monkeypatch):
+    """D-135: the last eight days of CAMS were asked for while they were still growing."""
+    import os
+
+    from soca_fm.ingest import chunks
+    fail, asked = [True], []
+
+    class Client:
+        def retrieve(self, dataset, req, target):
+            asked.append(target)
+            open(target, "wb").write(b"half")
+            if fail[0]:
+                raise RuntimeError("the queue is full")
+            open(target, "wb").write(b"new")
+    monkeypatch.setattr(C, "client", lambda store: Client())
+
+    def opts(day):
+        return cli.parse_command(C, ["--product", "cams_eu_forecast", "--start", "2026-12-01"])[1], day
+    o, day = opts(dt.date(2026, 12, 21))
+    o.today = day
+    last = C.plan("cams_eu_forecast", o)[-1]
+    assert last.end == dt.date(2026, 12, 13) and last.start == dt.date(2026, 12, 9)       # five of its eight days
+    for c in C.plan("cams_eu_forecast", o):
+        f = raw / c.path
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(b"old")
+        t = dt.datetime(2026, 12, 21, 12).timestamp()
+        os.utime(f, (t, t))
+    f = raw / last.path
+    left = {}
+    for day in (dt.date(2026, 12, 22), dt.date(2026, 12, 24), dt.date(2026, 12, 25)):
+        o.today = day
+        plan = [c for c in C.plan("cams_eu_forecast", o) if (raw / c.path).exists()]
+        left[day.day] = [c.name for c in chunks.todo(C.NAME, plan, today=day)]
+    assert left == {22: [], 24: [], 25: [last.name]}                                       # 16 December + 8 days
+    monkeypatch.setattr(C, "plan", lambda *a, real=C.plan: [c for c in real(*a) if c.name == last.name])
+    with pytest.raises(RuntimeError):
+        C.run("cams_eu_forecast", o)
+    assert f.read_bytes() == b"old"
+    fail[0] = False
+    assert C.run("cams_eu_forecast", o) == [last.name] and f.read_bytes() == b"new"
+    t = dt.datetime(2026, 12, 25, 12).timestamp()
+    os.utime(f, (t, t))
+    assert C.run("cams_eu_forecast", o) == [] and len(asked) == 2
+
+
+def test_ecmwf_run_is_whole_on_its_own_day(raw):
+    opts = default_options(E.SPEC, today=dt.date(2026, 12, 22))
+    assert {c.end for c in E.plan("runs", opts)} == {None}

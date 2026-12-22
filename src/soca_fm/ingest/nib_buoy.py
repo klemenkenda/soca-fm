@@ -129,6 +129,7 @@ SPEC = Connector(
         Download("", queue="noauth:nib_buoy"),
     ],
 )
+SETTLE = dt.timedelta(days=2)
 REFRESH_OPEN = dt.timedelta(hours=1)  # the current year is asked again at every run (a run is at most daily)
 
 
@@ -271,7 +272,9 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     return [
         c
         for g in groups
-        for c in plan_years(start, end, today=opts.today, item=g, name=lambda a, b, is_open, g=g: f"{g}_{a.year}")
+        for c in plan_years(
+            start, end, today=opts.today, item=g, name=lambda a, b, is_open, g=g: f"{g}_{a.year}", settle=SETTLE
+        )
     ]
 
 

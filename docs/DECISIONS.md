@@ -2080,9 +2080,24 @@ The operators asked for a picture of the downloads that are not finished yet, wi
 **Decision.** The page counts the parts that the connectors plan (`chunks.detail`), by the years they reach into:
 
 - *here*: the file is on the disk. An open part counts also when only the file under its older name is there, and only through what the connector itself declares (`Chunk.supersedes`); the page then says of which day it is;
-- *missing*: closed at the provider and not here. Finished means that nothing is missing, whatever the last run ended with;
+- *missing*: closed at the provider and not here, or here without its last days (D-135). Finished means that nothing is missing, whatever the last run ended with;
 - *not closed yet* and *nothing at the provider* are neither here nor missing.
 
 The end of a download is given as a span between its speed over the last day and over the last three hours: when a provider is down for a day the two differ tenfold, and either one alone would mislead. Of those that only wait no end is given.
 
 **Not done.** Gaps inside the files that did arrive are not looked for, and the page says so.
+
+## D-135: A closed part is complete only if it was fetched after its end (2026-12-22)
+
+**Context.** An archive is fetched in parts (a year, a month, eight days), and a closed part on disk counted as done, whenever it was written. A part that keeps its name when it closes then stays as it was at its last fetch. On 1 January 2027 that would have frozen the year 2026 of `cmems`, `nib_buoy`, `cdse_stats`, `police_accidents` and `open_meteo` at 18 December, and in February that of `arso_meteo`. It had already happened to `open_meteo prevruns` (18 to 20 December missing) and to the newest files of `cams_eu_forecast`.
+
+**Decision.**
+
+- **Done means fetched after the last day plus `settle`**, the time the provider takes to deliver that day: none by default; NIB 2 days, Open-Meteo 7, Copernicus grids 8, Sentinel statistics 10, ARSO's archive 31, reanalyses of the sea 60, GloFAS and the police 120.
+- **Asked once more means once.** When the time has come the part is asked for again, and the answer counts whatever it holds, also nothing: accidents that end in June are not asked for at every run. Only a failure is tried again.
+- **The day of the fetch is kept beside the files** (`raw/<source>/_written/<part>`). The time of the file counts where there is no record, or where it is older (an older copy was put back). A file copied without its time looks newer, and then the record holds. The files of before have no record: on sentinel the times of 76 of them, the 2026 parts of six sources, agree with the retrieval records.
+- **Old parts are not looked at**: what had ended, with its `settle`, before 17 December 2026 was fetched after its end, because the first download was on the 18th.
+- **`arso_meteo` asks only for the days since**, from a week before its newest value, and adds them to the file: about 125 requests in place of 1,500 for the half-hourly stations.
+- A file of a Copernicus grid is replaced only when the new one has arrived.
+
+**Left for later** (the owner's to decide): how often open parts are refreshed during the year.

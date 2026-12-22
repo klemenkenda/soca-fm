@@ -341,3 +341,109 @@ def test_run_chunks_in_parallel_and_skipped(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="nothing was written"):
         chunks.run_chunks("s", [Chunk("boom")], fetch_one, Options(), workers=4)
     assert chunks.run_chunks("s", [Chunk("later")], fetch_one, Options(), workers=4) == []   # skipped: no failure
+
+
+# ------------------------------------------------------------------ closed means complete (D-135)
+DEC18, JAN3 = dt.date(2026, 12, 18), dt.date(2027, 1, 3)
+
+
+@pytest.fixture
+def parts(tmp_path, monkeypatch):
+    """A provider of one file per year, and a way to run it on a day: ``run(day)`` -> the years it was asked for."""
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    monkeypatch.setattr(common, "PROVENANCE_DIR", tmp_path / "prov")
+
+    class Parts:
+        settle = dt.timedelta(days=1)
+        answer = staticmethod(lambda c: pd.DataFrame(
+            {"series_id": ["a"], "timestamp": [pd.Timestamp("2026-06-30", tz="UTC")], "value": [1.0]}))
+
+        def plan(self, day):
+            return chunks.plan_years(dt.date(2025, 1, 1), day - dt.timedelta(days=1), today=day, settle=self.settle,
+                                     name=lambda a, b, is_open: str(a.year))
+
+        def run(self, day, fail=False):
+            asked = []
+
+            def fetch_one(c):
+                asked.append(c.name)
+                if fail:
+                    raise RuntimeError("provider down")
+                return self.answer(c)
+            try:
+                chunks.run_chunks("s", self.plan(day), fetch_one, Options(today=day), refresh_open_after=chunks.NEVER)
+            except RuntimeError:
+                assert fail
+            for name in asked:
+                if common.out_path("s", name).exists() and not fail:
+                    self.time_of(name, day)
+            return asked
+
+        def time_of(self, name, day):
+            t = dt.datetime.combine(day, dt.time(12)).timestamp()
+            os.utime(common.out_path("s", name), (t, t))
+
+        def left(self, day):
+            d, t, o = chunks.progress("s", self.plan(day), today=day)
+            return t - d - o
+    return Parts()
+
+
+def test_a_year_fetched_before_its_end_is_asked_once_more(parts):
+    assert parts.run(DEC18) == ["2025", "2026"]
+    assert parts.left(DEC18) == 0 and parts.run(dt.date(2026, 12, 30)) == []       # open: as before
+    assert parts.left(JAN3) == 1                                                  # the scheduler starts it again
+    assert parts.run(JAN3) == ["2026", "2027"]
+    # the answer ends on 30 June, as the police's does: that is all there is, and nobody asks again
+    for day in (JAN3, dt.date(2027, 1, 4), dt.date(2027, 6, 1), dt.date(2028, 6, 1)):
+        assert "2026" not in [c.name for c in chunks.todo("s", parts.plan(day), today=day)]
+
+
+def test_a_year_is_not_asked_before_its_last_day_can_be_had(parts):
+    parts.settle = dt.timedelta(days=60)
+    parts.run(DEC18)
+    assert parts.left(JAN3) == 0 and "2026" not in parts.run(JAN3)
+    assert parts.run(dt.date(2027, 3, 1)) == []                                     # 31 December + 60 days
+    assert parts.run(dt.date(2027, 3, 2)) == ["2026"] and parts.run(dt.date(2027, 3, 3)) == []
+
+
+def test_a_year_fetched_after_its_end_is_done(parts):
+    parts.run(JAN3)
+    assert parts.left(JAN3) == 0 and parts.run(dt.date(2027, 1, 4)) == []
+
+
+def test_nothing_new_or_nothing_at_all_ends_the_asking_and_a_failure_does_not(parts):
+    parts.run(DEC18)
+    assert parts.run(JAN3, fail=True) == ["2026", "2027"] and parts.run(JAN3, fail=True) == ["2026", "2027"]
+    parts.answer = lambda c: None                                                 # the provider has nothing (any more)
+    assert "2026" in parts.run(JAN3) and "2026" not in parts.run(dt.date(2027, 1, 4))
+    assert common.out_path("s", "2026").exists()                                  # what we had stays
+    assert parts.left(dt.date(2027, 1, 4)) == 0
+
+
+def test_nothing_yet_is_not_nothing_for_good(parts):
+    parts.settle, parts.answer = dt.timedelta(days=60), lambda c: None
+    parts.run(JAN3)
+    assert not (common.source_dir("s") / "_empty" / "2026").exists() and parts.left(JAN3) == 0
+    parts.run(dt.date(2027, 3, 5))
+    assert (common.source_dir("s") / "_empty" / "2026").exists()
+    assert "2026" not in [c.name for c in chunks.todo("s", parts.plan(dt.date(2027, 9, 1)), today=dt.date(2027, 9, 1))]
+
+
+def test_the_record_and_not_the_time_of_a_copied_file_says_when_it_was_fetched(parts):
+    parts.run(DEC18)
+    parts.time_of("2026", dt.date(2027, 1, 2))                                     # copied without its time: looks newer
+    assert parts.left(JAN3) == 1
+    parts.run(JAN3)
+    parts.time_of("2026", dt.date(2027, 5, 1))
+    assert parts.left(dt.date(2027, 5, 2)) == 0
+    parts.time_of("2026", DEC18)                                                  # the copy of December put back
+    assert parts.left(dt.date(2027, 5, 2)) == 1
+
+
+def test_files_from_before_the_records_are_judged_by_their_time_and_old_years_not_at_all(parts):
+    parts.run(DEC18)
+    assert {p.name for p in (common.source_dir("s") / "_written").iterdir()} == {"2026"}       # none for 2025
+    (common.source_dir("s") / "_written" / "2026").unlink()
+    parts.time_of("2025", dt.date(2025, 3, 1))                                     # whatever the file says
+    assert [c.name for c in chunks.todo("s", parts.plan(JAN3), today=JAN3)] == ["2026", "2027"]

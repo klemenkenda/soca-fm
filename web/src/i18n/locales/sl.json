@@ -814,7 +814,7 @@
       "allDone": "Vse načrtovano je tu.",
       "kind": {
         "here": "je tu",
-        "missing": "manjka",
+        "missing": "manjka ali je brez zadnjih dni",
         "open": "še ni zaključeno (tekoče leto)",
         "empty": "pri ponudniku ni ničesar"
       },
