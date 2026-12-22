@@ -139,7 +139,8 @@ test('a day ahead is called a forecast and shown with its range', async () => {
   const card = screen.getByRole('heading', { name: '23 December 2023' }).closest('section')!;
   expect(within(card).getByText('Forecast, not certain')).toBeInTheDocument();
   expect(within(card).getByText(/\(330–380\)/)).toBeInTheDocument();
-  expect(screen.getByText(/striped where only a higher level would/)).toBeInTheDocument();
+  expect(screen.getByText(/lowest \(solid\) and the highest shore \(dashed\)/)).toBeInTheDocument();
+  expect(screen.getByText('Forecast for tomorrow')).toBeInTheDocument();
   expect(screen.queryByText(/There is no forecast/)).not.toBeInTheDocument();
   expect(screen.queryByText(/rain is hardly foreseen/)).not.toBeInTheDocument();
   fireEvent.keyDown(slider, { key: 'ArrowRight' }); // beyond the days for which rain is foreseen

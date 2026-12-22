@@ -11,6 +11,24 @@ Times are local (CET) unless marked UTC.
 - The pages of Vida and of Lake Cerknica lead to their dashboards. On that of Vida, the sentence about the storms counts those that are listed, and a part whose newest value is marked as invalid says so (the air sensor). A page left open fetches new daily values, and the dashboard is no longer marked as a draft, as saved in the editor.
 - To deploy: pull, web build.
 
+## 2026-12-22: Lake Cerknica: play of the coming days (code)
+
+- A button of its own plays the forecast from today to its last day, one day a second; without a forecast it is not there. Play from the past slows to the same pace when it reaches today. Two violet lines show the lowest and the highest shore expected, and the picture itself says "Forecast" and, after the seventh day, that rain is hardly foreseen.
+- The lines of the earlier years begin with their own level and are no longer joined to today's.
+- To deploy: pull, web build.
+
+## 2026-12-22: Lake Cerknica, the courses of earlier years begin at the level of now (code)
+
+- They were matched to the mean of the day before and drawn from the newest reading, so on a day when the lake rose by 30 cm they lay too low, and a day late. Now they are matched to the newest reading. The forecast itself was not affected.
+- To deploy: pull, `jobs restart api`.
+
+## 2026-12-22: Small power plants and airfields on the map of objects, D-144 (code)
+
+- `python -m soca_fm.infra plants`: 9 more large plants, positions for TE Šoštanj, TE-TOL, PE Brestanica and ČHE Avče, the airports Portorož and Cerklje ob Krki; and as new types that are not critical some 830 small plants and 36 airfields. Connector `osm` has a new product `power` (by hand, a download of 0.3 GB of which 0.5 MB stays), which needs the new extra `osm`.
+- Maribor, Novo mesto and Ljubljana airports were called after the villages they lie in.
+- From the deployment of the power cuts: the loader puts a notice it does not know into `outbox\unknown` and tries it again when it next starts; before, it ticked off the first files of a new source of events as done. `registry sync --source X` works for a source that has only events.
+- To deploy: pull, `uv pip install -e ".[osm]"`, `ingest osm power`, `infra utilities --layers power,airports --again`, `infra plants`, then `infra landslides`, `infra wildfire`, `infra exposure` and `infra dependencies` (15 new critical places); `jobs restart loader`, `jobs restart api`, web build. No migration.
+
 ## 2026-12-22: Lake Cerknica: the coming days on its dashboard (code)
 
 - The slider goes on into the days of the forecast (D-146), each with its range; from the eighth day on the page says that rain is hardly foreseen. A new picture, the coming weeks: the forecast, and what the lake did in earlier years from a similar level, named as past years and not as a forecast.

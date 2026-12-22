@@ -27,8 +27,11 @@ import { placeName } from '../placeName';
 type EntityType = Schemas['EntityType'];
 
 const ON_KEY = 'soca-objects-on';
-/** set once the lakes, which came later, were added to what somebody had chosen before */
-const LAKES_KEY = 'soca-objects-lakes';
+/** types that came later, each with the key that says it was added once to what somebody had chosen before */
+const LATER: [key: string, types: string[]][] = [
+  ['soca-objects-lakes', ['water_body']],
+  ['soca-objects-plants', ['small_power_plant', 'airfield']],
+];
 const BASE_KEY = 'soca-objects-base';
 const NETWORKS = ['roads', 'rivers'] as const;
 type Network = (typeof NETWORKS)[number];
@@ -51,7 +54,7 @@ function readOn(): Set<string> {
     if (saved) {
       const on = new Set(JSON.parse(saved) as string[]);
       // who switched everything off wants an empty map
-      if (on.size > 0 && !localStorage.getItem(LAKES_KEY)) on.add('water_body');
+      if (on.size > 0) for (const [key, types] of LATER) if (!localStorage.getItem(key)) types.forEach((x) => on.add(x));
       return on;
     }
   } catch {
@@ -135,7 +138,7 @@ export function EntityMapPage() {
   });
   useEffect(() => {
     localStorage.setItem(ON_KEY, JSON.stringify([...on]));
-    localStorage.setItem(LAKES_KEY, '1');
+    for (const [key] of LATER) localStorage.setItem(key, '1');
   }, [on]);
   useEffect(() => localStorage.setItem(BASE_KEY, basemap), [basemap]);
 
@@ -395,6 +398,7 @@ export function EntityMapPage() {
                             {x.code === 'road_segment' && x.n_placed > 0 && on.has(x.code) && Math.round(zoom) < SECTIONS_FROM && (
                               <p className={own.lack}>{t('entityMap.zoomInRoads')}</p>
                             )}
+                            {x.code === 'small_power_plant' && x.n_placed > 0 && <p className={own.lack}>{t('entityMap.plantsHint')}</p>}
                             {x.n_placed < x.n && (
                               <p className={own.lack}>
                                 {x.n_placed === 0
