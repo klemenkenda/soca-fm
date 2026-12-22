@@ -12,7 +12,7 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-22: Alerts: values that look wrong apart from data that do not come, D-132 (code)
 
 - New class `values` beside `data`: a jump, a spike, a flat line, an impossible value, a value far from its neighbours. The page Alerts opens for operators with hazards and these; the silent sensors are one click away. A count of their own in the menu and on the operations page.
-- To deploy: pull, `alembic upgrade head` (0024), `rules sync`, `jobs restart rules` and `api`, web build.
+- Deployed on sentinel at 16:11 (af3d0e2).
 
 ## 2026-12-22: Shorter CI (code)
 
