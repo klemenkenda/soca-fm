@@ -71,6 +71,7 @@ export function Meter({
   share,
   level,
   tag,
+  part,
 }: {
   label: string;
   value: string;
@@ -79,6 +80,8 @@ export function Meter({
   share: number | null | undefined;
   level: Level;
   tag?: string;
+  /** A part of the bar in a colour of its own, 0 to 1, and what it is. */
+  part?: { share: number; text: string };
 }) {
   const { t } = useTranslation();
   return (
@@ -102,8 +105,15 @@ export function Meter({
           aria-valuemax={100}
           aria-valuenow={Math.round(share * 100)}
         >
-          <div className={css.fill} style={{ width: `${Math.min(100, Math.max(0, share * 100))}%` }} />
+          {part && <div className={css.part} style={{ width: `${Math.min(share, part.share) * 100}%` }} />}
+          <div className={css.fill} style={{ width: `${Math.min(100, Math.max(0, (share - (part ? Math.min(share, part.share) : 0)) * 100))}%` }} />
         </div>
+      )}
+      {part && (
+        <small className={css.partText}>
+          <i aria-hidden="true" />
+          {part.text}
+        </small>
       )}
     </div>
   );

@@ -18,6 +18,20 @@ export const inBox = (lon: number, lat: number) =>
 type Position = number[];
 type Geometry = { [key: string]: unknown };
 
+/** Whether a point lies in a GeoJSON polygon or multipolygon (even-odd, so a hole is outside). */
+export function inside(geometry: Geometry, lon: number, lat: number): boolean {
+  const c = geometry.coordinates;
+  const rings = geometry.type === 'MultiPolygon' ? (c as Position[][][]).flat() : geometry.type === 'Polygon' ? (c as Position[][]) : [];
+  let odd = false;
+  for (const points of rings)
+    for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+      const [x1, y1] = points[i] as [number, number];
+      const [x2, y2] = points[j] as [number, number];
+      if (y1 > lat !== y2 > lat && lon < ((x2 - x1) * (lat - y1)) / (y2 - y1) + x1) odd = !odd;
+    }
+  return odd;
+}
+
 function ring(points: Position[], close: boolean): string {
   let d = '';
   points.forEach(([lon, lat], i) => {

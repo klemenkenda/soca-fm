@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Graphics card and temperatures of the machines, the map within 10 km of the border, coloured arrows (code)
+
+- Machines: load, memory, temperature and power of an NVIDIA card (`nvidia-smi`, at most 10 s; after a failure asked again in 10 minutes), with their curves of the day; the temperature of the processor where the system tells it (Linux; Windows does not). RAM is in the units it is sold in, 256 GB and not 275, with the part that WSL (Docker with the database) holds.
+- Slovenia now and the maps of a quantity: only stations in the country and up to 10 km outside it; the others are not in the count, the scale or the table.
+- An arrow up is green and an arrow down red, everywhere: records of the last day, forecasts, wells.
+- To deploy: pull (the supervisor reloads itself), `jobs restart api`, web build; pull on atena too for the temperature of its processor.
+
 ## 2026-12-22: A new source may be met by two processes at once (code)
 
 - When `geosphere` was deployed, the loader and the registry were restarted together, both made its row in `source`, and the first live file failed (UniqueViolation on `source_name_key`); its notice was put back by hand. `registry.sources.ensure` now lets the second one wait and read the row of the first.

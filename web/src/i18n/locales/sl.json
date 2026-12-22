@@ -624,14 +624,15 @@
       "physical_two": "{{count}} fizični",
       "physical_few": "{{count}} fizična",
       "physical_other": "{{count}} fizičnih",
-      "memory": "Pomnilnik",
+      "memory": "Pomnilnik (RAM)",
       "system": "Sistem",
       "boot": "Teče",
       "since": "od {{time}} ({{age}})",
       "supervisor": "Razporejevalnik",
       "clock": "Ura",
       "clockOk": "točna",
-      "clockOff": "prehiteva za {{seconds}} s"
+      "clockOff": "prehiteva za {{seconds}} s",
+      "gpu": "Grafična kartica"
     },
     "cpu": "Procesor",
     "load": "obremenitev {{load}}",
@@ -644,7 +645,10 @@
     "curves": {
       "cpu": "Procesor, 24 h",
       "memory": "Pomnilnik, 24 h",
-      "dataFree": "Prosti disk, 24 h"
+      "dataFree": "Prosti disk, 24 h",
+      "gpu": "GPU, 24 h",
+      "gpuMemory": "Pomn. GPU, 24 h",
+      "gpuTemp": "Temp. GPU, 24 h"
     },
     "count": {
       "jobs": "opravil",
@@ -791,7 +795,13 @@
     "complete_one": "{{count}} končan",
     "complete_two": "{{count}} končana",
     "complete_few": "{{count}} končani",
-    "complete_other": "{{count}} končanih"
+    "complete_other": "{{count}} končanih",
+    "cpuTemp": "Temperatura procesorja",
+    "gpu": "GPU",
+    "gpuMemory": "Pomnilnik GPU",
+    "gpuTemp": "Temperatura GPU",
+    "power": "{{now}} W od {{limit}} W",
+    "memoryVm": "od tega {{size}} v WSL: Docker z bazo"
   },
   "field": {
     "water": "Voda",

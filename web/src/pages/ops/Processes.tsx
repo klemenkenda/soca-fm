@@ -6,7 +6,7 @@ import { EVERY, useOpsMachines } from '../../api/queries';
 import css from '../../components/ops/ops.module.css';
 import { OpsTabs } from '../../components/ops/parts';
 import { Answer } from '../../components/states';
-import { formatAge, formatBytes, formatNumber } from '../../format';
+import { formatAge, formatMemory, formatNumber } from '../../format';
 import page from '../page.module.css';
 
 export function OpsProcesses() {
@@ -59,7 +59,7 @@ export function OpsProcesses() {
                                 </td>
                                 <td className={page.num}>{p.pid}</td>
                                 <td className={css.short}>{formatAge(sample.at - p.started, lang)}</td>
-                                <td className={page.num}>{formatBytes(p.rss, lang)}</td>
+                                <td className={page.num}>{formatMemory(p.rss, lang)}</td>
                                 <td className={page.num}>{pct(p.cpu_pct)}</td>
                                 <td className={page.num}>{formatNumber(p.children, lang)}</td>
                               </tr>
@@ -90,7 +90,7 @@ export function OpsProcesses() {
                                     <td><span className={page.key}>{p.command}</span></td>
                                     <td className={page.num}>{p.pid}</td>
                                     <td className={css.short}>{p.started == null ? '' : formatAge(sample.at - p.started, lang)}</td>
-                                    <td className={page.num}>{p.rss == null ? '' : formatBytes(p.rss, lang)}</td>
+                                    <td className={page.num}>{p.rss == null ? '' : formatMemory(p.rss, lang)}</td>
                                     <td className={page.num}>{pct(p.cpu_pct)}</td>
                                   </tr>
                                 ))}
@@ -116,7 +116,7 @@ export function OpsProcesses() {
                                 <tr key={p.pid}>
                                   <td>{p.name}</td>
                                   <td className={page.num}>{p.pid}</td>
-                                  <td className={page.num}>{formatBytes(p.rss, lang)}</td>
+                                  <td className={page.num}>{formatMemory(p.rss, lang)}</td>
                                 </tr>
                               ))}
                             </tbody>

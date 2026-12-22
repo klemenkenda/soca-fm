@@ -178,12 +178,25 @@ class MachineFacts(Model):
     python: str
 
 
+class Gpu(Model):
+    name: str
+    gpu_pct: float | None = None
+    memory_used: float | None = Field(None, description="Bytes.")
+    memory_total: float | None = Field(None, description="Bytes.")
+    temp_c: float | None = None
+    power_w: float | None = None
+    power_limit_w: float | None = None
+
+
 class MachineSample(Model):
     at: float
     disks: list[Disk]
     cpu_pct: float | None = None
+    cpu_temp_c: float | None = Field(None, description="The hottest sensor of the processor; null on Windows.")
+    gpus: list[Gpu] = Field([], description="NVIDIA graphics cards; empty without any or while they do not answer.")
     load: list[float] | None = Field(None, description="Load over 1, 5 and 15 minutes; null on Windows.")
-    memory_used: int | None = None
+    memory_used: int | None = Field(None, description="RAM in use, without what the system would give back.")
+    memory_vm: int | None = Field(None, description="Of it, held by the virtual machine of Docker (Windows).")
     memory_pct: float | None = None
     swap_pct: float | None = None
     processes: list[JobProcess] = Field(description="The supervisor and the processes of its jobs.")
@@ -203,7 +216,8 @@ class OpsMachine(Model):
     facts: MachineFacts | None = None
     sample: MachineSample | None = None
     history: list[list[float | None]] = Field(
-        description="A point every 5 minutes for a day: time, cpu %, memory %, free GB of the data disk, load."
+        description="A point every 5 minutes for a day: time, cpu %, memory %, free GB of the data disk, load, "
+        "GPU %, GPU memory %, GPU °C (older points are shorter)"
     )
     services: dict[str, Any] | None = None
     jobs: dict[str, Any] | None = None

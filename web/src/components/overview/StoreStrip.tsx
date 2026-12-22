@@ -75,12 +75,15 @@ function LastDays({ days, what }: { days: number[] | undefined; what: string }) 
     <>
       <span>
         <b>{t(what, { n: formatCount(last, i18n.language) })}</b>
-        {change != null &&
-          (change === 0
-            ? t('situation.asBefore')
-            : t(change > 0 ? 'situation.more' : 'situation.fewer', {
-                share: formatNumber(Math.abs(change), i18n.language, 0),
-              }))}
+        {change != null && (
+          <span data-way={change > 0 ? 'up' : change < 0 ? 'down' : undefined}>
+            {change === 0
+              ? t('situation.asBefore')
+              : t(change > 0 ? 'situation.more' : 'situation.fewer', {
+                  share: formatNumber(Math.abs(change), i18n.language, 0),
+                })}
+          </span>
+        )}
       </span>
       <span className={css.days} role="img" aria-label={t('situation.days', { list: days.map((n) => formatCount(n, i18n.language)).join(', ') })}>
         {days.map((n, i) => (

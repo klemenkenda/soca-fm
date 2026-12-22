@@ -125,6 +125,9 @@ p { margin: 0 0 12px; }
 a { color: var(--accent); text-decoration: none; }
 a:hover { color: var(--accent-strong); text-decoration: underline; text-underline-offset: 3px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* more or less than before, and where a value goes: up green, down red, wherever an arrow says it */
+span[data-way='up'] { color: var(--emerald); }
+span[data-way='down'] { color: var(--rose); }
 ::selection { background: var(--accent-wash); }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }

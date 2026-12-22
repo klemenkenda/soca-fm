@@ -1,6 +1,6 @@
 // One quantity on the map of the country: every station by its newest value, with the legend, the
 // same values as a table, and whose they are. The overview and the dashboards draw it.
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -8,7 +8,7 @@ import { useLatest, useMapBase, useQuantities, type LatestItem } from '../../api
 import { formatAge, formatNumber, formatUnit, plainCode } from '../../format';
 import { Attribution } from '../Attribution';
 import { impossible, LeftOut } from '../possible';
-import { barTop, diverging, inBox, plausible, sequential, WIND, type Classes } from './geo';
+import { barTop, diverging, inBox, inside, plausible, sequential, WIND, type Classes } from './geo';
 import css from './overview.module.css';
 import { BAR_MAX, SloveniaMap, type Station } from './SloveniaMap';
 
@@ -75,14 +75,22 @@ export function useNewest(layer: string) {
   return { latest, fresh, implausible, name: quantity?.name ?? plainCode(layer) };
 }
 
+/** A neighbour's station farther than this from the border says nothing about Slovenia. One of the bands of the map. */
+const BORDER_KM = 10;
+
 export function QuantityMap({ quantity: layer }: { quantity: string }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const base = useMapBase();
   const { latest, fresh: everywhere, implausible: wrong, name } = useNewest(layer);
-  // a station beyond the edge of the map is not drawn, so it neither counts nor stretches the scale
-  const fresh = useMemo(() => everywhere.filter((s) => inBox(s.lon, s.lat)), [everywhere]);
-  const implausible = wrong.filter((s) => inBox(s.lon, s.lat));
+  // only the country and a strip along its border; the others neither count nor stretch the scale
+  const strip = base.data?.bands?.find((b) => b.km === BORDER_KM)?.geometry;
+  const shown = useCallback(
+    (s: Placed) => inBox(s.lon, s.lat) && (strip ? inside(strip, s.lon, s.lat) : !abroad(s)),
+    [strip],
+  );
+  const fresh = useMemo(() => everywhere.filter(shown), [everywhere, shown]);
+  const implausible = wrong.filter(shown);
   const classes = useMemo(() => {
     const values = fresh.map((s) => s.value);
     return DEGREES.has(layer) ? diverging(values) : sequential(values, layer.startsWith('wind') ? WIND : undefined);
