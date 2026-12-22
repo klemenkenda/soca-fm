@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Air quality of EEA: the time label of the hourly series, D-140 (code)
+
+- EEA's hours are in UTC+1 and were read as UTC, so a value carries the end of its hour, not the start. The hourly series of `eea_aq` now say `period_end`; no value and no time is moved. Until now days above a limit and the history of the air forecasts counted these hours one hour late.
+- A note on the source: 2001 to 2004 are probably one hour later still; ozone of 2000 has no usable course of the day.
+- To deploy: pull; `python -c "from soca_fm.ingest import eea_aq; eea_aq.label_series()"` (or wait for the next run of the job); `python -m soca_fm.registry sync --source eea_aq`; web build. The back-tests of the air forecasts were made with the old label and have to be run again.
+
 ## 2026-12-22: Lakes as objects (code)
 
 - `python -m soca_fm.infra lakes`: the lakes of the state water cadastre as water bodies, and the gauges on them (D-136).
