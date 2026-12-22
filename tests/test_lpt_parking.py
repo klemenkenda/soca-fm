@@ -1,13 +1,17 @@
 """Car parks of Ljubljana (``ingest/lpt_parking.py``). The fixture is the page's table of 2026-12-22, cut to 8 rows."""
 
+import json
 from pathlib import Path
 
 import pandas as pd
 import pytest
 
-from soca_fm import semantics
+from soca_fm import registry, semantics
+from soca_fm.auth import Access
 from soca_fm.ingest import common, lpt_parking
 from soca_fm.registry import normalise
+from soca_fm.registry.sources import ACCESS
+from soca_fm.store.queries import registry as queries
 
 PAGE = (Path(__file__).parent / "fixtures" / "lpt_parking" / "page.html").read_text("utf-8")
 ASKED = pd.Timestamp("2026-12-22 21:32:10", tz="UTC")
@@ -75,3 +79,32 @@ def test_a_page_that_stands_still_stores_nothing(tmp_path, monkeypatch):
     assert p.run(once=True) == {"parks": 0}
     Answer.content = PAGE.replace("22:27", "22:32").encode()
     assert p.run(once=True) == {"parks": 5}
+
+
+def test_nobody_without_a_grant_sees_a_car_park_or_its_numbers(db, tmp_path):
+    """No login: nothing at all. A login: no series; cleared for restricted data, the name and place. A grant: all."""
+    assert ACCESS["lpt_parking"][0] == "restricted"
+    folder = tmp_path / "lpt_parking"
+    folder.mkdir()
+    lines = [json.dumps({"source": "lpt_parking", **m.record()}) for m in lpt_parking.parse(PAGE, ASKED)[1]]
+    (folder / "series.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    registry.sync(tmp_path, conn=db)
+    (source_id,) = db.execute("SELECT source_id FROM source WHERE name = 'lpt_parking'").fetchone()
+    ids = [i for (i,) in db.execute("SELECT series_id FROM series WHERE source_id = %s", [source_id])]
+    assert len(ids) == 5
+    both = frozenset({"public", "restricted"})
+    for access, places, numbers in (
+        (Access(), 0, 0),
+        (Access(user_id=1, via="session"), 0, 0),
+        (Access(user_id=1, via="session", classes=both), 5, 0),
+        (Access(user_id=1, via="session", classes=both, restricted_sources=frozenset({source_id})), 5, 5),
+    ):
+        seen = queries.entities(db, access, type="car_park")
+        assert len(seen) == places and "336" not in str(
+            queries.entity(db, access, seen[0]["entity_id"]) if seen else ""
+        )
+        assert next(t["n"] for t in queries.entity_types(db, access) if t["code"] == "car_park") == places
+        assert len(queries.visible_series(db, access, ids)) == numbers
+        assert len(queries.series(db, access, source="lpt_parking")) == numbers
+        assert ("lpt_parking" in str(queries.map_sites(db, access))) == bool(numbers)
+        assert (queries.series_one(db, access, series_id=ids[0]) is not None) == bool(numbers)

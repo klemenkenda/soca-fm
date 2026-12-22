@@ -573,7 +573,8 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
         return at("bike_station", "bike_share", code, system=m.get("system"), docks=m.get("docks_total"),
                   country=m.get("country") if m.get("country") != "SI" else None)  # fmt: skip
     if source == "lpt_parking" and code:
-        return at("car_park", "lpt_parking", code, spaces=m.get("capacity"), operator="LPT")
+        # nothing of LPT without a login (D-152); its number of spaces stays with the series, which need a grant
+        return at("car_park", "lpt_parking", code, access="restricted", operator="LPT")
     if source == "geosphere" and code:
         return at("monitoring_station", "geosphere", code, kind="meteo", country="AT")
     if source == "sensor_community" and code:

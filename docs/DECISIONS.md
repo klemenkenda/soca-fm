@@ -2269,7 +2269,7 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 
 **Decision.**
 
-- **`restricted`** until LPT says otherwise, as for ELES and Borzen.
+- **`restricted`** until LPT says otherwise, as for ELES and Borzen: the owner agreed on 2026-12-22. The car parks as objects are restricted too, with name and place only. An object has no source of its own, so an account that is cleared for restricted data sees that they exist without a grant for LPT, but no number.
 - **Only car parks that give a number** (24 of 51), and only the spaces for visitors. A word such as "free" or "open" is not made into a number.
 - **The page's clock is the time of a value.** It has no date, so a page that stands still stores nothing, and a clock over an hour old is an error.
 - **Places** come from LPT's pages, for four car parks from OpenStreetMap (marked in `coord_source`). PH Kolezija, PH Rog and Pokopališče Polje are given by neither and have no position.
