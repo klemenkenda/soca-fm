@@ -13,6 +13,8 @@ import { useWords } from './words';
 
 /** Days a second while it plays. */
 const SPEEDS = [7, 30, 120];
+/** Days a second from today on: slow enough to see each day of the forecast. */
+const AHEAD = 1;
 
 export const waterOf = (lake: Lake, level: number | null, between?: [number, number] | null): Water => ({
   level,
@@ -143,6 +145,12 @@ function Land({ part }: { part: 'behind' | 'before' }) {
   );
 }
 
+const Sign = ({ pause }: { pause: boolean }) => (
+  <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+    <path d={pause ? 'M5 3h4v14H5zM11 3h4v14h-4z' : 'M5 2.500 17 10 5 17.500z'} fill="currentColor" />
+  </svg>
+);
+
 export function Scene({ lake }: { lake: Lake }) {
   const { t, lang, day, num, size, say, compare } = useWords(lake);
   const { ref, width } = useWidth();
@@ -151,7 +159,7 @@ export function Scene({ lake }: { lake: Lake }) {
   const index = useChosen(lake);
   const m = lake.at(index);
   const still = useStill();
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState<'years' | 'ahead' | null>(null);
   const [speed, setSpeed] = useState(SPEEDS[1]!);
   const marks = useMemo(() => presets(lake), [lake]);
   // the next page begins with today again
@@ -167,27 +175,35 @@ export function Scene({ lake }: { lake: Lake }) {
     let [frame, last, rest] = [0, performance.now(), 0];
     const step = (time: number) => {
       const i = now.current;
-      rest += (Math.min(100, time - last) / 1000) * speed * (lake.level(i) === null ? 6 : 1);
+      rest += (Math.min(100, time - last) / 1000) * (i >= lake.today ? AHEAD : speed * (lake.level(i) === null ? 6 : 1));
       last = time;
-      const by = Math.floor(rest);
+      let by = Math.floor(rest);
       if (by > 0) {
         rest -= by;
-        choose(Math.min(lake.end, i + by));
+        // nothing of today is left over for the days ahead
+        if (i < lake.today && i + by >= lake.today) [by, rest] = [lake.today - i, 0];
+        now.current = Math.min(lake.end, i + by);
+        choose(now.current);
       }
-      if (i + by >= lake.end) setPlaying(false);
+      if (i + by >= lake.end) setPlaying(null);
       else frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
   }, [playing, speed, lake]);
   const go = (i: number | null) => {
-    setPlaying(false);
+    setPlaying(null);
     choose(i);
   };
   const play = () => {
     // from today there is little or nowhere to go, and the year before was not published: it shows how the flood came
-    if (!playing && index >= lake.today) choose(Math.max(0, marks.flood - 180));
-    setPlaying(!playing);
+    if (playing !== 'years' && index >= lake.today) choose(Math.max(0, marks.flood - 180));
+    setPlaying(playing === 'years' ? null : 'years');
+  };
+  const playAhead = () => {
+    // from today on, or on from where it was stopped
+    if (playing !== 'ahead' && (index <= lake.today || index >= lake.end)) choose(null);
+    setPlaying(playing === 'ahead' ? null : 'ahead');
   };
 
   const month = m.date.getUTCMonth() + 1;
@@ -199,9 +215,15 @@ export function Scene({ lake }: { lake: Lake }) {
           <div className={css.scene} data-narrow={narrow || undefined}>
             <div className={css.picture} style={{ height }}>
               <Land part="behind" />
-              <Water3D lake={lake} moment={m} width={width} height={height} narrow={narrow} still={still || playing} />
+              <Water3D lake={lake} moment={m} width={width} height={height} narrow={narrow} still={still || playing !== null} />
               <Land part="before" />
               {m.level === null && <p className={css.unknown}>{t('lake.noLevel')}</p>}
+              {m.kind === 'future' && (
+                <p className={css.ahead}>
+                  <strong>{t('lake.aheadSign', { count: index - lake.today })}</strong>
+                  {index > lake.rainEnds && <span>{t('lake.rainShort')}</span>}
+                </p>
+              )}
             </div>
             <div className={css.cards} aria-live={playing ? 'off' : 'polite'}>
               <section className={css.card} data-kind={m.kind}>
@@ -209,8 +231,11 @@ export function Scene({ lake }: { lake: Lake }) {
                 <h3 className={css.day}>{day(m.date)}</h3>
                 {m.level !== null && (
                   <p>
-                    {t('lake.level')} <strong>{t('lake.cm', { v: num(m.level, 0) })}</strong>
-                    {m.between && ` (${num(m.between[0], 0)}–${num(m.between[1], 0)})`}
+                    {t('lake.level')}{' '}
+                    <span className={css.whole}>
+                      <strong>{t('lake.cm', { v: num(m.level, 0) })}</strong>
+                      {m.between && ` (${num(m.between[0], 0)}–${num(m.between[1], 0)})`}
+                    </span>
                   </p>
                 )}
                 {m.kind === 'today' && lake.raw.ts && (
@@ -237,12 +262,16 @@ export function Scene({ lake }: { lake: Lake }) {
           </div>
 
           <div className={css.controls}>
-            <button type="button" className={css.play} onClick={play} aria-pressed={playing}>
-              <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
-                <path d={playing ? 'M5 3h4v14H5zM11 3h4v14h-4z' : 'M5 2.500 17 10 5 17.500z'} fill="currentColor" />
-              </svg>
-              {t(playing ? 'lake.pause' : 'lake.play')}
+            <button type="button" className={css.play} onClick={play} aria-pressed={playing === 'years'}>
+              <Sign pause={playing === 'years'} />
+              {t(playing === 'years' ? 'lake.pause' : 'lake.play')}
             </button>
+            {lake.end > lake.today && (
+              <button type="button" className={css.play} data-ahead onClick={playAhead} aria-pressed={playing === 'ahead'}>
+                <Sign pause={playing === 'ahead'} />
+                {t(playing === 'ahead' ? 'lake.pause' : 'lake.playAhead')}
+              </button>
+            )}
             <div className={board.segment} role="group" aria-label={t('lake.speed')}>
               {SPEEDS.map((s) => (
                 <button key={s} type="button" aria-pressed={speed === s} onClick={() => setSpeed(s)}>

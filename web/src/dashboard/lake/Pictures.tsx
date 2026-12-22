@@ -205,7 +205,7 @@ export function Weeks({ lake }: { lake: Lake }) {
                 </text>
               ))}
               {courses.map((c) => (
-                <path key={c.year} className={css.course} d={line([...(ahead[0]!.level === null ? [] : [[x(0), y(ahead[0]!.level)] as [number, number]]), ...c.levels.flatMap((v, k) => (c.from + k <= today ? [] : [v == null ? null : ([x(c.from + k - today), y(v)] as [number, number])]))])} />
+                <path key={c.year} className={css.course} d={line(c.levels.flatMap((v, k) => (c.from + k < today ? [] : [v == null ? null : ([x(c.from + k - today), y(v)] as [number, number])])))} />
               ))}
               {ahead.length > 1 && (
                 <>

@@ -66,6 +66,8 @@ export interface Cast {
   far: Float32Array;
   /** 0 to 255: the edge of the lake is soft. */
   edge: Uint8Array;
+  /** The level that floods each point of the whole picture, never outside the lake; not for a small picture. */
+  all: Float32Array | null;
 }
 export function cast(floor: Floor, view: View): Cast {
   const { width, height } = view;
@@ -107,9 +109,14 @@ export function cast(floor: Floor, view: View): Cast {
       edge.push(Math.min(255, (weight - 0.25) * 510));
     }
   }
+  let all: Float32Array | null = null;
+  if (width > 200) {
+    all = new Float32Array(width * height).fill(Infinity);
+    for (let k = 0; k < at.length; k++) all[at[k]!] = floods[k]!;
+  }
   const most = far.reduce((a, b) => Math.max(a, b), -Infinity);
   const least = far.reduce((a, b) => Math.min(a, b), Infinity);
-  return { view, at: Uint32Array.from(at), floods: Float32Array.from(floods), far: Float32Array.from(far, (v) => (v - least) / (most - least || 1)), edge: Uint8Array.from(edge) };
+  return { view, at: Uint32Array.from(at), floods: Float32Array.from(floods), far: Float32Array.from(far, (v) => (v - least) / (most - least || 1)), edge: Uint8Array.from(edge), all };
 }
 
 export interface Water {
@@ -125,6 +132,13 @@ export interface Water {
 /** The same speck at the same place in every picture. */
 const speck = (i: number) => (((i * 2654435761) >>> 0) % 1000) / 1000;
 
+/** Is this point the last one under water at a level, seen from a point or two away? */
+function shore(all: Float32Array, i: number, width: number, level: number): boolean {
+  if (all[i]! > level) return false;
+  return [i - 1, i + 1, i - 2, i + 2, i - width, i + width].some((n) => !(all[n]! <= level));
+}
+const VIOLET = [92, 52, 190] as const;
+
 export function paint(ctx: CanvasRenderingContext2D, c: Cast, water: Water) {
   const { width, height } = c.view;
   const image = ctx.createImageData(width, height);
@@ -133,6 +147,8 @@ export function paint(ctx: CanvasRenderingContext2D, c: Cast, water: Water) {
   const sure = water.between ? water.between[0] : level;
   const most = water.between ? water.between[1] : level;
   const loose = level !== null && level < water.certain;
+  // around a forecast two lines: the lowest and the highest shore that are expected; none where nobody knows the shore
+  const lines = water.between && c.all ? water.between.map((v) => (v < water.certain ? null : v)) : null;
   for (let k = 0; k < c.at.length; k++) {
     const i = c.at[k]!;
     const f = c.floods[k]!;
@@ -158,6 +174,11 @@ export function paint(ctx: CanvasRenderingContext2D, c: Cast, water: Water) {
         g += (190 - 92 * deep + sky * 0.8 - g) * wet;
         b += (214 - 62 * deep + sky * 0.5 - b) * wet;
       }
+    }
+    if (lines) {
+      const [low, high] = lines;
+      const dash = (i % width + Math.floor(i / width)) % 12 < 7;
+      if ((low != null && shore(c.all!, i, width, low)) || (dash && high != null && shore(c.all!, i, width, high))) [r, g, b] = VIOLET;
     }
     const o = i * 4;
     px[o] = r;
