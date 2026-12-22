@@ -88,8 +88,9 @@ def ingest(
 
 @router.get("/flow", response_model=models.OpsFlow, summary="Where the records are, from the sources to the pages")
 def data_flow(db: Database, access: Operator) -> Response:
-    """The data flow counted in records (a value of a series, or an event): by the field of the source,
-    collected or still to download, kept in the database, the lake or the table of events, what kind of
+    """The data flow counted in records (a value of a series or a forecast, an event, a row of a register):
+    by the field of the source, collected or still to download, kept in the database, the lake, the table
+    of events or a register, what kind of
     record it is, and who may see it. `step:waiting` is a guess of the records the downloads still plan:
     their parts, weighed by the rows of the files of the same product that are here.
     Sources the caller has no grant on are left out."""
@@ -101,6 +102,8 @@ def data_flow(db: Database, access: Operator) -> Response:
             (report.snapshot() or {}).get("downloads"),
             flow_queries.aggregates(db.conn),
             flow_queries.file_rows(db.conn, access),
+            flow_queries.forecast_records(db.conn, access),
+            flow_queries.register_records(db.conn, access),
         )
     )
 

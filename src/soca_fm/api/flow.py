@@ -6,9 +6,11 @@ of the downloads, and returns the nodes and links of a Sankey diagram with a lin
 The columns of the diagram, left to right:
 
 0. ``domain:*``   the field of the source (weather, energy, ...); the smallest are one node
-1. ``step:*``     how far the download of the record's source is: complete, still downloading, or a
-                  source that is only collected live (it has no archive to download)
-2. ``store:*``    where a collected record is kept: the database, the lake, the table of events
+1. ``step:*``     how far the download of the record's source is: complete, still downloading, a
+                  source that is only collected live (it has no archive to download), or a register
+                  downloaded whole now and then (places, buildings, zones: nothing over time)
+2. ``store:*``    where a collected record is kept: the database (a forecast's values too), the lake,
+                  the table of events, or a register (a row of a place, a building, a grid cell)
 3. ``kind:*``     what it is: a measurement, a model's value, a statistic, an event, ...
 4. ``access:*``   who may see it in the pages and dashboards
 
@@ -94,6 +96,11 @@ def waiting(
     return dict(out), sorted(unknown)
 
 
+def _here(s: Mapping[str, Any]) -> int:
+    """The records of a source that are here, in any store."""
+    return int(s["db"] + s["lake"] + s["events"] + s.get("registers", 0))
+
+
 def step(plan: tuple[int, int] | None) -> str:
     """How far the download of a source is: ``live`` (it has none), ``complete`` or ``downloading``."""
     if not plan or plan[1] <= 0:
@@ -108,16 +115,27 @@ def build(
     downloads: Mapping[str, Any] | None,
     aggregates: Mapping[str, int] | None = None,
     file_rows: Iterable[Row] = (),
+    forecast_rows: Iterable[Row] = (),
+    register_rows: Iterable[Row] = (),
 ) -> dict[str, Any]:
     per: dict[str, dict[str, Any]] = {}
     for r in source_rows:
         per[r["source"]] = {
-            "source": r["source"], "domain": r["domain"], "series": 0, "db": 0, "lake": 0, "events": 0,
+            "source": r["source"], "domain": r["domain"], "series": 0, "db": 0, "lake": 0, "events": 0, "registers": 0,
             "parts_done": None, "parts_planned": None, "step": "live", "waiting": 0,
         }  # fmt: skip
     for name, plan in plans(downloads, per).items():
         per[name]["parts_done"], per[name]["parts_planned"] = plan
         per[name]["step"] = step(plan)
+    series_rows, event_rows, register_rows = list(series_rows), list(event_rows), list(register_rows)
+    # a source with registers and nothing over time is not "live": it is downloaded whole now and then
+    over_time = {r["source"] for r in series_rows if r["records"]} | {r["source"] for r in event_rows}
+    forecast_rows = list(forecast_rows)
+    over_time |= {r["source"] for r in forecast_rows if r["records"]}
+    for r in register_rows:
+        s = per.get(r["source"])
+        if s is not None and s["step"] == "live" and r["source"] not in over_time and r["records"]:
+            s["step"] = "register"
     # (domain, step, store, kind, access) -> records
     cells: dict[tuple[str, str, str, str, str], int] = defaultdict(int)
     for r in series_rows:
@@ -134,11 +152,23 @@ def build(
             continue
         s["events"] += int(r["records"])
         cells[(s["domain"], s["step"], "event", "event", r["access_class"])] += int(r["records"])
+    for r in forecast_rows:
+        s = per.get(r["source"])
+        if s is None:
+            continue
+        s["db"] += int(r["records"])
+        cells[(s["domain"], s["step"], "db", str(r["kind"] or "forecast"), r["access_class"])] += int(r["records"])
+    for r in register_rows:
+        s = per.get(r["source"])
+        if s is None:
+            continue
+        s["registers"] += int(r["records"])
+        cells[(s["domain"], s["step"], "register", "register", r["access_class"])] += int(r["records"])
     total = sum(cells.values())
     words: dict[str, list[tuple[str, int, int]]] = defaultdict(list)
     for r in file_rows:
         words[r["source"]].append((str(r["word"]), int(r["files"]), int(r["rows"] or 0)))
-    guess, unknown = waiting(downloads, {n: s["db"] + s["lake"] + s["events"] for n, s in per.items()}, words)
+    guess, unknown = waiting(downloads, {n: _here(s) for n, s in per.items()}, words)
     for name, n in guess.items():
         per[name]["waiting"] = n
     by_domain: dict[str, int] = defaultdict(int)
@@ -150,7 +180,7 @@ def build(
     by_kind: dict[str, int] = defaultdict(int)
     for (_, _, _, kind, _), n in cells.items():
         by_kind[kind] += n
-    small = {k for k, n in by_kind.items() if total and n < SMALL_KIND * total and k != "event"}
+    small = {k for k, n in by_kind.items() if total and n < SMALL_KIND * total and k not in ("event", "register")}
 
     # a band keeps the field of its source all the way, so the page can colour it
     links: dict[tuple[str, str, str], int] = defaultdict(int)
@@ -188,12 +218,10 @@ def build(
             {"source": a, "target": b, "domain": d, "records": n}
             for (a, b, d), n in sorted(links.items(), key=lambda x: (-x[1], x[0]))
         ],
-        "sources": sorted(
-            per.values(), key=lambda s: (-(s["db"] + s["lake"] + s["events"] + s["waiting"]), s["source"])
-        ),
+        "sources": sorted(per.values(), key=lambda s: (-(_here(s) + s["waiting"]), s["source"])),
         "facts": {
             "sources": len(per),
-            "sources_with_records": sum(1 for s in per.values() if s["db"] + s["lake"] + s["events"] > 0),
+            "sources_with_records": sum(1 for s in per.values() if _here(s) > 0),
             "series": sum(s["series"] for s in per.values()),
             "collected": total,
             "waiting": sum(s["waiting"] for s in per.values()),
@@ -204,6 +232,7 @@ def build(
             "db": sum(s["db"] for s in per.values()),
             "lake": sum(s["lake"] for s in per.values()),
             "events": sum(s["events"] for s in per.values()),
+            "registers": sum(s["registers"] for s in per.values()),
             "hourly": agg.get("obs_1h"),
             "daily": agg.get("obs_1d"),
         },

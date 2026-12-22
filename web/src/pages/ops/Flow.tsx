@@ -149,6 +149,7 @@ export function OpsFlow() {
                           <th className={css.num}>{t('ops.flow.store.db')}</th>
                           <th className={css.num}>{t('ops.flow.store.lake')}</th>
                           <th className={css.num}>{t('ops.flow.store.event')}</th>
+                          <th className={css.num}>{t('ops.flow.store.register')}</th>
                           <th className={css.num}>{t('ops.flow.series')}</th>
                         </tr>
                       </thead>
@@ -167,6 +168,7 @@ export function OpsFlow() {
                             <td className={css.num}>{full(s.db)}</td>
                             <td className={css.num}>{full(s.lake)}</td>
                             <td className={css.num}>{full(s.events)}</td>
+                            <td className={css.num}>{full(s.registers)}</td>
                             <td className={css.num}>{full(s.series)}</td>
                           </tr>
                         ))}

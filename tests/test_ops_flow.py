@@ -95,3 +95,34 @@ def test_nothing_is_lost_between_the_columns():
     first = out["sources"][0]
     assert first | {"source": "arso_meteo", "step": "downloading", "parts_done": 3, "parts_planned": 6} == first
     assert first["waiting"] == 304
+
+
+def test_forecasts_and_registers_are_records_too():
+    """A forecast keeps its values apart from ``n_obs``, a register its rows in tables of its own: both count,
+    and a source with only a register is downloaded whole, not collected live."""
+    sources = SOURCES + [{"source": "gurs", "domain": "static"}, {"source": "ecmwf", "domain": "meteo"}]
+    series = SERIES + [
+        {
+            "source": "ecmwf",
+            "backend": "forecast",
+            "kind": "forecast",
+            "access_class": "public",
+            "series": 4,
+            "records": 0,
+        }
+    ]
+    forecasts = [{"source": "ecmwf", "kind": "forecast", "access_class": "public", "records": 700}]
+    registers = [
+        {"source": "gurs", "access_class": "public", "records": 5000},
+        {"source": "arso_meteo", "access_class": "public", "records": 20},  # stations of a source with series
+    ]
+    out = flow.build(series, EVENTS, sources, DOWNLOADS, None, FILES, forecasts, registers)
+    by = {s["source"]: s for s in out["sources"]}
+    assert by["ecmwf"] | {"db": 700, "step": "live"} == by["ecmwf"]
+    assert by["gurs"] | {"registers": 5000, "step": "register"} == by["gurs"]
+    assert by["arso_meteo"]["registers"] == 20 and by["arso_meteo"]["step"] == "downloading"
+    node = {n["id"]: n for n in out["nodes"]}
+    assert node["store:register"]["records"] == 5020 and node["kind:register"]["records"] == 5020
+    assert node["step:register"]["records"] == 5000 and node["kind:forecast"]["records"] == 700
+    assert out["facts"]["registers"] == 5020 and out["facts"]["collected"] == 1051 + 700 + 5020
+    assert out["facts"]["sources_with_records"] == 4

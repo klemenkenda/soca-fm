@@ -42,6 +42,42 @@ def event_records(conn: Conn, access: Access) -> list[Row]:
         return cur.execute(query).fetchall()
 
 
+def forecast_records(conn: Conn, access: Access) -> list[Row]:
+    """Per source and class of access: the values of its forecasts, of the kind ``forecast`` also when they
+    forecast a measured series (a river's flow, the load). A forecast keeps its values in
+    ``forecast_value``, one per run, step and quantile, not in ``n_obs``; this is the one count here that
+    reads a big table (seconds), which the page, refreshed every few minutes, can bear."""
+    query = f"""
+        SELECT so.name AS source, 'forecast' AS kind, s.access_class, count(*)::bigint AS records
+        FROM forecast_value v JOIN series s ON s.series_id = v.series_id JOIN source so ON so.source_id = s.source_id
+        WHERE {access.clause("so.access_class", "so.source_id")}
+        GROUP BY 1, 2, 3
+    """
+    with conn.cursor(row_factory=dict_row) as cur:
+        return cur.execute(query).fetchall()
+
+
+def register_records(conn: Conn, access: Access) -> list[Row]:
+    """Per source: the rows of its registers (places, lines, buildings, grid cells, hazard zones). The
+    rows of each register as last imported (``register_import``, keyed ``<source>:<register>``), or the
+    places that name it as their origin when that is more (a register imported without a note)."""
+    query = f"""
+        WITH imported AS (
+            SELECT split_part(register, ':', 1) AS source, sum(rows)::bigint AS n FROM register_import GROUP BY 1
+        ), placed AS (
+            SELECT coalesce(attrs->'register'->>'source', split_part(attrs->>'origin', ':', 1)) AS source,
+                   count(*)::bigint AS n
+            FROM entity GROUP BY 1
+        )
+        SELECT so.name AS source, so.access_class,
+               greatest(coalesce(i.n, 0), coalesce(p.n, 0))::bigint AS records
+        FROM source so LEFT JOIN imported i ON i.source = so.name LEFT JOIN placed p ON p.source = so.name
+        WHERE (i.n > 0 OR p.n > 0) AND {access.clause("so.access_class", "so.source_id")}
+    """
+    with conn.cursor(row_factory=dict_row) as cur:
+        return cur.execute(query).fetchall()
+
+
 def sources(conn: Conn, access: Access) -> list[Row]:
     """Every source the caller may see, also one without a record yet."""
     query = f"""
