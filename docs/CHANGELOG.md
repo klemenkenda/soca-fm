@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The loader ticks off the working copy of the radiation readings (code)
+
+- Since #291 the notice for `raw/radioaktivnost/_polls/live/latest.parquet` went into `outbox\unknown` at every poll, 48 a day, with a warning. No reading was lost: they come with the tables of the days. The loader now knows this one file and ticks it off. Notices it really does not know are kept aside as before.
+- To deploy: pull, `jobs restart loader`. The notices of this file already set aside clear themselves at that start. Nothing to delete.
+
 ## 2026-12-22: Older radiation readings are labelled one hour late by the source, a note, D-158 (code)
 
 - The source page of `radioaktivnost` and its series that began before 3 September 2018 say so, in both languages. No stored value changes.
