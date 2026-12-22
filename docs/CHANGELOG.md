@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Three downloads of history that could not get further (code)
+
+- `efas_historical` is asked by quarter, not by year: a year costs 4464 at the provider and 1500 is the limit, a quarter costs 1116. It starts in 1992, where version 5 starts. About 140 requests.
+- EFAS files are asked for only when their last day is released (forecasts after 30 days, the history after 6; we wait 32 and 8). Before, the newest months were refused each time.
+- `cdse_stats` downloads Sentinel-2 NDVI only, which is complete. Sentinel-1 and 5P come from Earth Engine (D-019); the queue still asked CDSE for them, without the processing units.
+- To deploy: pull; the supervisor reloads itself. No migration.
+
 ## 2026-12-22: ELES's load and production every 15 minutes (code)
 
 - `eles_slovenija` runs every 15 minutes instead of every 6 hours and takes the last two days only; the open months once a day (D-125). The load of Elektro Ljubljana's network is among its series.

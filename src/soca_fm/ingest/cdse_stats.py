@@ -124,9 +124,10 @@ SPEC = Connector(
     products=[Product("zonal", mode="backfill")],
     options=[Opt("--regions", default="nuts3", help="nuts3 | SI | comma list of NUTS3 ids")],
     aliases=[Alias("--products", to="only")],      # the Sentinel products: s2_ndvi, s1_vv, s5p_no2, s5p_co,
-    # the commands of the scheduler's download queue
+    # the commands of the scheduler's download queue: NDVI only. Sentinel-1 and 5P come from Earth Engine
+    # (gee, D-019); here they would use up the free processing units and never finish.
     downloads=[
-        Download("", queue="credentials:cdse"),
+        Download("--products s2_ndvi", queue="credentials:cdse"),
     ],
 )
 
