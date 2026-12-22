@@ -376,6 +376,7 @@
   "sourceNote": {
     "eea_aq": "Urne vrednosti od 2001 do 2004 imajo verjetno za eno uro prepozen čas, ozon leta 2000 pa nima uporabnega dnevnega poteka; vzrok ni znan. Dnevnih povprečij in poznejših let to ne zadeva.",
     "bike_share": "Kolesa in prosta stojala vsakih 10 minut, kot jih objavljajo sistemi. Pokvarjena kolesa in stojala niso všteta, zato vsota ni vedno enaka številu stojal, na nekaterih postajah pa je koles več kot stojal. Postaja je lahko zaprta, na primer pozimi, in vseeno kaže kolesa. Za Ljubljano so tudi podatki od januarja do oktobra 2014, vmes pa jih ni.",
+    "lpt_parking": "Prosta mesta za dnevne uporabnike vsakih 10 minut, s strani podjetja LPT. Tu so samo parkirišča, ki objavijo število: ni parkirišč P+R in tistih samo za abonente.",
     "ehyd": "Surove meritve postaj v Avstriji, ki jih izdajatelj ni preveril. Pride približno ena vrednost na uro, običajno stara od 45 do 90 minut. Vsako jezero meri gladino od svoje ničle, zato gladin dveh jezer ni mogoče primerjati. Pretok Drave, Möll in Mure uravnavajo elektrarne. Slovenske visokovodne vrednosti za te postaje ne veljajo, zato opozoril iz njih ni.",
     "geosphere": "Vremenske postaje v Avstriji, ne v Sloveniji: glavni zemljevid ima vse, zemljevidi posamezne količine le tiste do 10 km od meje, lestvice nobene; slovenski pragovi za opozorila zanje ne veljajo. Najnovejših vrednosti izdajatelj še ni preveril; 14 dni po koncu meseca jih nadomesti preverjeni arhiv. Padavine so vsota 10 minut.",
     "pc_fvg": "Samodejne meritve, ki jih izdajatelj ne preverja. Vsak vodomer meri vodostaj od svoje ničle, zato vodostajev dveh postaj ni mogoče primerjati. Višina morja je nad italijanskim višinskim izhodiščem (IGM) in ni primerljiva s Koprom. Visokovodne vrednosti za te postaje niso znane, zato opozoril iz njih ni. Podatki o valovih lahko zamujajo več ur."
@@ -1411,6 +1412,7 @@
       "traffic": "Štetje prometa (DRSI, DARS)",
       "copernicus_cds": "Reanaliza in poplave (Copernicus)",
       "ecmwf_opendata": "Vremenska napoved (ECMWF)",
+      "lpt_parking": "Parkirišča v Ljubljani (LPT)",
       "power_cuts": "Izklopi elektrike (distributerji)",
       "sos112": "Intervencije (112)",
       "cdse_stats": "Sateliti po regijah (Copernicus)",

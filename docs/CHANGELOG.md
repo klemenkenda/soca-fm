@@ -11,6 +11,11 @@ Times are local (CET) unless marked UTC.
 - The slider, Play and the picture of all days, made for Lake Cerknica, are parts of their own now (`web/src/dashboard/through/`); nothing changes on that page.
 - To deploy: pull, `jobs restart api`, web build.
 
+## 2026-12-22: Car parks of Ljubljana, live, D-152 (code)
+
+- New source `lpt_parking`: free spaces at 24 car parks of LPT, every 10 minutes, with a login only, since LPT states no licence. Three of them have no position yet.
+- To deploy: pull, `jobs restart loader`, wait for the first load of `lpt_parking`, then `jobs restart registry` once and `jobs restart api`; web build for the names. The supervisor starts the loop `lpt_parking` (do not start it by hand). No migration.
+
 ## 2026-12-22: Lake Cerknica: play of the coming days (code)
 
 - A button of its own plays the forecast from today to its last day, one day a second; without a forecast it is not there. Play from the past slows to the same pace when it reaches today. Two violet lines show the lowest and the highest shore expected, and the picture itself says "Forecast" and, after the seventh day, that rain is hardly foreseen.
