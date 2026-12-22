@@ -29,7 +29,7 @@ from soca_fm.jobs import common as C
 
 log = logging.getLogger("soca_fm.reports")
 LOCAL = ZoneInfo("Europe/Ljubljana")
-FOLDER = C.DATA_DIR / "reports"
+FOLDER = C.JOBS.parent / "reports"
 LEAST_BYTES = 20_000  # a PDF of an empty page is smaller
 LAG_S = 3600  # the loader may be this far behind; older data are not sent as today's
 BROWSERS = (
