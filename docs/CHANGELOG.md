@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Prices and number of flats and houses sold, per municipality, D-159 (code)
+
+- New source `gurs_etn`: monthly from 2008, from GURS's register of property sales. Only counts and medians from at least 5 sales; no single deals. A month appears about four months after its end.
+- To deploy: pull, `registry sync`, restart the jobs. The new job `gurs_etn` fetches the files of 2007 to 2026 at its first run, about 60 MB, then two files a month. `jobs restart api`, web build. No migration.
+
 ## 2026-12-22: The 16-bit numbers are on the list for the hardening (plan)
 
 - Plan 20 has a new item, by the owner's decision: the numbers of sources, quantities and forecast models go from 16 to 32 bits, with the columns concerned, their sizes and how to do it. Until then numbers are only spent on what is new (#282) and a check warns in time (#297).

@@ -2312,3 +2312,31 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 **Decision.** The label is corrected to m/s and the values stay as they came. Turning them into km/h would have meant rewriting stored values, their hourly and daily means and the files, for the same information. `semantics.csv` can now name one dataset of a source (`wind:windSpeed`), which wins over the plain variable.
 
 **If the feed is ever corrected**, its values become 3.6 times larger from one day to the next, and the label has to change from that day on. The valid range of m/s (75 and 90) catches only the strongest of them.
+
+## D-159: What flats and houses are sold for, per municipality and month (2026-12-22)
+
+**Context.** The twin held nothing on the property market. GURS publishes its register of sales (Evidenca trga nepremičnin) under CC BY 4.0, a file per year since 2007, through the download service we already use. A deal in it has an address and a price: even without names it can point to a person.
+
+**Decision.**
+
+- **Only counts and medians per municipality and month are stored.** Single deals stay in the raw files: not in the database, the API, the map, the search or this repository, tests included. A median needs at least 5 sales.
+- **No median may give a single deal away.** Two overlapping windows that differ by one sale do: in the files of 2025 and 2026, 18 of 1,532 pairs of neighbour windows gave the exact price of one sale. So the next 12-month median of a municipality is written only when at least 5 sales have come in and at least 5 dropped out since the last one written, which leaves small municipalities one value a year, in December. Medians of a single month are for the country only. Prices are rounded, flats to 10 EUR per m² and houses to 5,000 EUR, as the median of an odd number of sales is the price of one of them. Still possible: who keeps old copies can compare them after a late deal came in; the rounding blurs that.
+- **Which deals count:** free market and voluntary auctions, without those GURS marks as another kind of deal or with unsuitable data; the whole of one flat or one house. A deal with several flats, or with a shop beside the flat, is left out, as its price cannot be divided; parking spaces, garages, side rooms and land may come with it. Newly built ones are left out, as they are sold with VAT and at other prices.
+- **The price** is that of the contract, for flats per m² of **usable** area (without balconies, cellars and garages), as GURS does it. Left out as errors: usable area under 10 m²; under 200 or over 20,000 EUR per m²; houses under 5,000 or over 5 million EUR. For houses with land GURS gives no price per m², so we give the median price of a house.
+- **Few municipalities have 5 sales in a month**, so there is also the median of the last twelve months, for flats and for houses.
+- **The month is that of the contract. It is written 120 days after its end**, and only when the files of all that time are here. Of the contracts of 2025, 83 % were registered within 60 days of the end of the month and 94 % within 120. The newest months are therefore left out by rule, not shown as a fall in sales.
+- **Fetched once a month**: this year's and last year's file, when their date is new; older years once.
+
+**Checked** against published medians for used flats in 2025. Those of Ljubljana and Maribor were found in press reports on GURS's yearly report; those of Kranj and Celje only at Global Property Guide. The yearly report itself was not opened.
+
+| EUR per m² | published | ours |
+|---|---|---|
+| Ljubljana | 5,050 | 4,936 |
+| Maribor | 2,670 | 2,659 |
+| Kranj | 3,620 | 3,619 |
+| Celje | 2,660 | 2,635 |
+
+The differences were not traced. Two likely reasons: GURS's areas may not be the municipalities, and it worked from another date of the register.
+
+**Consequences.** GURS changed how deals are reported in the second half of 2013 and the first half of 2015, so compare across these with care. Months already written can change a little when late deals come in. Rents (from 2013, same service) are left for later: how much of the market they cover was not checked.
+

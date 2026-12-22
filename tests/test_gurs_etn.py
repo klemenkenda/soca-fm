@@ -1,0 +1,233 @@
+"""Property sales (``ingest/gurs_etn.py``). Every deal here is invented; no real one belongs in the repository."""
+
+import datetime as dt
+import io
+import json
+import zipfile
+
+import pandas as pd
+import pytest
+
+from soca_fm import semantics
+from soca_fm.ingest import common, gurs_etn, jgp
+from soca_fm.ingest.contract import default_options
+from soca_fm.registry import normalise
+
+DEAL = "ID_POSLA,VRSTA_KUPOPRODAJNEGA_POSLA,DATUM_SKLENITVE_POGODBE,POGODBENA_CENA_ODSKODNINA,TRZNOST_POSLA"
+PART = "ID_POSLA,OBCINA,VRSTA_DELA_STAVBE,NOVOGRADNJA,PRODANI_DELEZ_DELA_STAVBE,UPORABNA_POVRSINA,ULICA"
+
+
+def zipped(deals, parts) -> bytes:
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        for what, head, table in (("POSLI", DEAL, deals), ("DELISTAVB", PART, parts)):
+            text = "\n".join([head, *(",".join(map(str, r)) for r in table)])
+            z.writestr(f"ETN_SLO_2024_KPP_KPP_{what}_20250601.csv", text.encode("utf-8-sig"))
+    return out.getvalue()
+
+
+def flat(i, day="10.03.2024", price=100_000, area=50, place="ŽALEC", kind=1, market=5, new="", share="1/1", part=2):
+    return (i, kind, day, price, market), (i, place, part, new, share, area, "Izmišljena ulica")
+
+
+def singles(tmp_path, *rows, beside=()):
+    path = tmp_path / "f.zip"
+    path.write_bytes(zipped([d for d, _ in rows], [p for _, p in rows] + list(beside)))
+    return gurs_etn.singles(path).set_index("deal")["price"].to_dict()
+
+
+def test_only_whole_single_used_market_sales_count(tmp_path):
+    got = singles(
+        tmp_path,
+        flat(1),
+        flat(2, kind=2),  # a voluntary auction
+        flat(3, kind=3),  # an enforced sale
+        flat(4, kind=4),  # within a family
+        flat(5, market=2),  # marked by GURS: unsuitable data
+        flat(6, market=3),  # another kind of deal
+        flat(7, new=1),
+        flat(8, share="1/2"),
+        flat(9, area=5),
+        flat(10, area=""),
+        flat(11, price=1),  # 0.02 EUR per m2
+        flat(12, day=""),
+        flat(13, part=1, price=200_000),  # a house: its price, not a price per m2
+        flat(14),
+        flat(15),
+        flat(16, part=8),  # a shop
+        beside=[
+            (14, "ŽALEC", 3, "", "1/1", 12, ""),  # with a parking space
+            (15, "ŽALEC", 2, "", "1/1", 60, ""),  # two flats for one price
+        ],
+    )
+    assert got == {"1": 2000, "2": 2000, "13": 200_000, "14": 2000}
+
+
+def test_a_month_is_written_when_the_late_deals_are_in():
+    day = pd.Timestamp
+    months = gurs_etn.complete({2024: day("2026-11-21"), 2025: day("2026-11-21"), 2026: day("2026-11-21")})
+    # 120 days after the end of June is 28 October; after the end of July, 28 November
+    assert (str(months[0]), str(months[-1]), len(months)) == ("2024-01", "2026-06", 30)
+    # the deals of the autumn are in the file of the next year: without it the year ends in August
+    alone = gurs_etn.complete({2024: day("2026-11-21")})
+    assert (str(alone[0]), str(alone[-1])) == ("2024-01", "2024-08")
+    # a file made while its year ran says nothing of the rest of that year
+    assert str(gurs_etn.complete({2024: day("2024-09-30")})[-1]) == "2024-05"
+    assert gurs_etn.complete({}).empty
+
+
+def deals(n, month="2024-03", price=2000.0, place="zalec", kind=gurs_etn.FLAT):
+    return pd.DataFrame(
+        {"deal": range(n), "kind": kind, "place": place, "month": pd.Period(month, "M"), "price": price}
+    )
+
+
+def test_a_median_needs_five_sales_and_a_window_all_its_months():
+    months = pd.period_range("2024-01", "2025-03", freq="M")
+    df = gurs_etn.monthly(pd.concat([deals(4), deals(1, "2024-12", 9000.0)]), months, ["zalec", "bled"])
+    got = {k: g.set_index("timestamp")["value"] for k, g in df.groupby("series_id")}
+    sales = got["gurs_etn:zalec:flat_sales"]
+    assert len(sales) == 15 and sales["2024-03-01"] == 4 and sales["2024-04-01"] == 0
+    assert got["gurs_etn:bled:flat_sales"].sum() == 0 and got["gurs_etn:SI:flat_sales"].sum() == 5
+    assert "gurs_etn:zalec:flat_price_m2" not in got  # four sales, and one
+    year = got["gurs_etn:zalec:flat_price_m2_12m"]
+    assert year.to_dict() == {pd.Timestamp("2024-12-01"): 2000}  # January and February differ from it by no sale
+    # with only eleven months no window is whole
+    assert not any("12m" in k for k in gurs_etn.monthly(deals(9), months[:11], ["zalec"])["series_id"])
+
+
+def test_no_two_windows_differ_by_a_few_sales():
+    months = pd.period_range("2023-01", "2026-06", freq="M")
+    small = pd.Series(1, index=months)  # one sale a month: May is five sales from one December and seven from the next
+    got = [str(m) for m in gurs_etn.apart(small, months[11:])]
+    assert got == ["2023-12", "2024-05", "2024-12", "2025-05", "2025-12", "2026-05"]
+    fewer = pd.Series([i % 2 for i in range(len(months))], index=months)  # six a year: the calendar years alone
+    assert [str(m) for m in gurs_etn.apart(fewer, months[11:])] == ["2023-12", "2024-12", "2025-12"]
+    town = pd.Series(5, index=months)
+    assert gurs_etn.apart(town, months[11:]) == list(months[11:])
+    for sales in (small * 2, small * 3, pd.Series([i * 7 % 6 for i in range(len(months))], index=months)):
+        got = gurs_etn.apart(sales, months[11:])
+        assert {"2023-12", "2024-12", "2025-12"} <= {str(m) for m in got}
+        for a, b in ((a, b) for a in got for b in got if a < b and (b - a).n < 12):
+            assert sales[a + 1 : b].sum() >= 5 and sales[a - 11 : b - 12].sum() >= 5
+        # a month more changes nothing that was written
+        assert gurs_etn.apart(sales[:-3], months[11:-3]) == [m for m in got if m <= months[-4]]
+
+
+def overlapping(table):
+    """Pairs of written 12-month medians that share months, with the sales that the written counts show between them."""
+    t = {k: g.set_index(g["timestamp"].dt.to_period("M"))["value"] for k, g in table.groupby("series_id")}
+    for key, medians in t.items():
+        if key.endswith("_12m"):
+            counts = t[key.rsplit(":", 1)[0] + (":flat_sales" if "flat" in key else ":house_sales")]
+            for a, b in ((a, b) for a in medians.index for b in medians.index if a < b and (b - a).n < 12):
+                yield key, a, b, counts[a + 1 : b].sum(), counts[a - 11 : b - 12].sum()
+
+
+def test_counts_beside_medians_give_no_single_sale_away():
+    months = pd.period_range("2024-01", "2025-12", freq="M")
+    # five sales in the first year, then one more in March: with a median for March its price would be known
+    one_more = pd.concat([deals(5, "2024-06", 2000.0), deals(1, "2025-03", 9000.0)])
+    got = gurs_etn.monthly(one_more, months, ["zalec"])
+    here = got[got["series_id"] == "gurs_etn:zalec:flat_price_m2_12m"]
+    assert [str(x)[:7] for x in here["timestamp"]] == ["2024-12"]
+    assert got[got["series_id"] == "gurs_etn:zalec:flat_sales"].set_index("timestamp")["value"]["2025-03-01"] == 1
+    # places of all sizes, both kinds: judged by what a reader sees
+    many = [
+        deals((i * size + size) % (size + 2), str(m), 1000.0 + 37 * i, f"p{size}", kind)
+        for size in range(1, 12) for i, m in enumerate(months) for kind in (gurs_etn.FLAT, gurs_etn.HOUSE)
+    ]  # fmt: skip
+    pairs = list(overlapping(gurs_etn.monthly(pd.concat(many), months, [f"p{s}" for s in range(1, 12)])))
+    assert len(pairs) > 50 and all(came >= 5 and went >= 5 for *_, came, went in pairs)
+
+
+def test_prices_are_rounded_and_a_months_median_is_for_the_country_alone():
+    months = pd.period_range("2024-01", "2024-12", freq="M")
+    both = pd.concat([deals(5, price=2004.0), deals(5, price=203_100.0, kind=gurs_etn.HOUSE)])
+    got = gurs_etn.monthly(both, months, ["zalec"]).set_index("series_id")["value"]
+    assert got["gurs_etn:SI:flat_price_m2"] == got["gurs_etn:zalec:flat_price_m2_12m"] == 2000
+    assert got["gurs_etn:zalec:house_price_12m"] == 205_000 and "gurs_etn:zalec:flat_price_m2" not in got
+
+
+class Resp:
+    def __init__(self, js=None, content=b"", status=200):
+        self.js, self.content, self.status_code = js, content, status
+
+    def json(self):
+        return self.js
+
+    def raise_for_status(self):
+        assert self.status_code < 400
+
+    def iter_content(self, n):
+        yield self.content
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return None
+
+
+@pytest.fixture
+def jgp_answers(tmp_path, monkeypatch):
+    """GURS with a file for 2024 and 2025 and none yet for 2026."""
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    monkeypatch.setattr(common, "PROVENANCE_DIR", tmp_path / "provenance")
+    rows_ = [flat(100 * m + i, day=f"05.{m:02d}.2024") for m in range(1, 13) for i in range(5)]
+    body = zipped([d for d, _ in rows_], [p for _, p in rows_])
+    asked = []
+
+    class S:
+        def get(self, url, params=None, **kw):
+            year = (params or {}).get("filterYear")
+            asked.append((url.rsplit("/", 1)[-1], year))
+            if year == "2026":
+                return Resp(status=404)
+            if url.endswith("/result"):
+                name = f"ETN_SLO_{year}_KPP_20260103.zip"
+                return Resp({"statusText": "OK", "file": {"name": name}, "fileSize": len(body)})
+            return Resp({"url": "https://example.invalid/x"}) if url.endswith("/file") else Resp(content=body)
+
+    monkeypatch.setattr(gurs_etn, "get_session", lambda *a, **k: S())
+    return tmp_path, asked
+
+
+def options(**kw):
+    o = default_options(gurs_etn.SPEC, start=dt.date(2024, 1, 1), **kw)
+    o.today = dt.date(2026, 1, 5)
+    return o
+
+
+def test_a_run_writes_one_table_and_no_single_deal(jgp_answers):
+    root, asked = jgp_answers
+    assert gurs_etn.run("sales", options()) == ["sales_2024_20260103.zip", "sales_2025_20260103.zip", "monthly"]
+    asked.clear()
+    assert gurs_etn.run("sales", options()) == ["monthly"]
+    assert asked == [("result", "2025"), ("result", "2026")]  # 2024 has ended and is here
+    raw = root / "gurs_etn"
+    df = pd.read_parquet(raw / "monthly.parquet")
+    assert sorted(df.columns) == ["series_id", "timestamp", "value"]
+    got = df[df["series_id"] == "gurs_etn:SI:flat_price_m2"]
+    assert len(got) == 12 and set(got["value"]) == {2000.0}
+    metas = [json.loads(x) for x in (raw / "series.jsonl").read_text("utf-8").splitlines()]
+    assert "Izmišljena" not in json.dumps(metas, ensure_ascii=False)
+    # nothing finer than the municipality in a key or beside it
+    assert {k.split(":")[1] for k in df["series_id"]} == {"SI", "zalec"}
+    assert all(set(m) & {"address", "street", "settlement"} == set() and m.get("lat") is None for m in metas)
+    n = {m["series_id"]: normalise.normalise("gurs_etn", m, semantics.rows()) for m in metas}
+    one, si = n["gurs_etn:zalec:flat_price_m2_12m"], n["gurs_etn:SI:flat_sales"]
+    assert (one.place.scheme, one.place.code, one.quantity_code, one.statistic) == (
+        "obcina",
+        "zalec",
+        "flat_price",
+        "median",
+    )
+    assert si.place.type == "country" and si.quantity_code == "property_sales" and not one.review and not si.review
+
+
+def test_a_year_that_has_ended_must_have_its_file(jgp_answers):
+    o = options()
+    o.today = dt.date(2027, 2, 1)
+    with pytest.raises(jgp.NotPrepared):
+        gurs_etn.run("sales", o)

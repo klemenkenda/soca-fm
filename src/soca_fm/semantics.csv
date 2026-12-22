@@ -421,4 +421,9 @@ bike_share,docks_free,Free docks at a bike-sharing station,count,docks_free,coun
 lpt_parking,free_spaces,Free car-park spaces for visitors (LPT Ljubljana),count,vacant_spaces,count,traffic,yes,measured,0,10000,spaces let by the month are not counted
 ehyd,discharge_m3s,River discharge,discharge,discharge,m3/s,surface water,yes,measured,0,6000,Drava and Mura basins in Austria; raw data; regulated by power plants
 ehyd,water_level_cm,Water level above gauge zero,water level,water_level,cm,surface water,yes,measured,-1000,3000,lakes in Carinthia; each gauge has its own zero; raw data
+gurs_etn,flat_sales,Used flats sold in the month,count,property_sales,sales,market,,statistic,0,5000,whole single flats on the free market
+gurs_etn,flat_price_m2,"Price of used flats, median of the month",price,flat_price,EUR/m2,market,,statistic,200,20000,the country only; from at least 5 sales; per m2 of usable area; rounded to 10
+gurs_etn,flat_price_m2_12m,"Price of used flats, median of the last 12 months",price,flat_price,EUR/m2,market,,statistic,200,20000,from at least 5 sales; rounded to 10; the month named is the last of the twelve; small municipalities in December only
+gurs_etn,house_sales,Used houses sold in the month,count,property_sales,sales,market,,statistic,0,5000,whole single houses on the free market
+gurs_etn,house_price_12m,"Price of a used house, median of the last 12 months",price,house_price,EUR,market,,statistic,5000,5000000,from at least 5 sales; with the land; rounded to 5000; small municipalities in December only
 *,*,{variable},,,,,,,,,no semantic row yet
