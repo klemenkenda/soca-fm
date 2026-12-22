@@ -13,6 +13,13 @@ AccessClass = Literal["public", "restricted", "internal"]
 
 
 # ------------------------------------------------------------------ sources, quantities
+class Citation(Model):
+    text: str = Field(description="Who made the product and what it is called.")
+    doi: str | None = Field(
+        None, description="Its DOI; null when its record names none.", examples=["10.24381/ee82e357"]
+    )
+
+
 class Source(Model):
     name: str = Field(description="The identifier of the source.", examples=["arso_live"])
     title: str = Field(examples=["ARSO live measurements"])
@@ -22,6 +29,9 @@ class Source(Model):
     licence: str | None = Field(None, examples=["CC BY 4.0"])
     licence_url: str | None = None
     attribution: str | None = None
+    citations: list[Citation] = Field(
+        [], description="The products of the source that we hold, as their publishers ask to be cited."
+    )
     access_class: AccessClass
     n_series: int = Field(description="Series of this source that the caller may see.")
     n_road_sections: int = Field(

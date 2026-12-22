@@ -118,3 +118,44 @@ def test_beside_the_data_only_what_belongs_to_them_is_credited(db):
     assert lake == "Direkcija Republike Slovenije za vode, Hidrografija" and "Real estate cadastre" in cadastre
     slides, same = (c["attribution"] for c in deps.credits(request, twin, ids, whole=True))
     assert "Geološki zavod Slovenije" in slides and same == cadastre
+
+
+def test_only_products_we_hold_are_cited_each_with_its_doi(tmp_path):
+    mods = sources.modules()
+    assert credits.cited(mods["cmems"], "cmems", None) == credits.cited(mods["cmems"], "cmems", tmp_path) == []
+    put(tmp_path / "cmems", "wav_my_1993.parquet", "ssh_anfc_2026.parquet.part")
+    [one] = credits.cited(mods["cmems"], "cmems", tmp_path)
+    assert one["doi"] == "10.48670/mds-00376" and "Waves Reanalysis" in one["text"] and "http" not in one["text"]
+    put(tmp_path / "copernicus_cds", "files/efas_historical/efas_historical_2020.nc")
+    [one] = credits.cited(mods["copernicus_cds"], "copernicus_cds", tmp_path)
+    assert one["doi"] == "10.24381/cds.e3458969"
+    put(tmp_path / "gee", "s1_SI041_2020.parquet", "mod16a2_2020.parquet")
+    dois = [c["doi"] for c in credits.cited(mods["gee"], "gee", tmp_path)]
+    assert sorted(dois, key=str) == ["10.5067/MODIS/MOD16A2GF.061", None]  # Sentinel-1 has none in our records
+
+
+def test_every_product_says_which_files_are_its_own():
+    for name in ("gee", "cmems", "copernicus_cds"):
+        prov = sources.modules()[name].PROVENANCE
+        assert set(prov["held"]) == set(prov["products"]), name
+
+
+def test_published_datasets_are_cited_from_the_records_of_their_repositories(tmp_path):
+    raw, records = tmp_path / "raw", tmp_path / "provenance" / "published" / "records"
+    records.mkdir(parents=True)
+    text = "Novak, Ana (2025). Wells [dataset]. Zenodo. https://doi.org/10.5281/zenodo.1"
+    for key in ("wells", "not_here"):
+        (records / f"{key}.json").write_text(json.dumps({"citation_text": text}), encoding="utf-8")
+    put(raw / "published", "files/wells/a.csv")
+    got = credits.cited(sources.modules()["published"], "published", raw)
+    assert got == [{"text": "Novak, Ana (2025). Wells [dataset]. Zenodo.", "doi": "10.5281/zenodo.1"}]
+
+
+def test_the_sources_come_with_their_citations(db, tmp_path):
+    from soca_fm.auth.access import Access
+    from soca_fm.store.queries import registry
+
+    put(tmp_path / "cmems", "wav_my_1993.parquet")
+    sources.sync(db, {n: sources.modules()[n] for n in ("cmems", "gurs_kn")}, tmp_path)
+    got = {r["name"]: r["citations"] for r in registry.sources(db, Access.system())}
+    assert [c["doi"] for c in got["cmems"]] == ["10.48670/mds-00376"] and got["gurs_kn"] == []

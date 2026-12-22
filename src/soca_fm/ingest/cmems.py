@@ -44,9 +44,8 @@ PROVENANCE = dict(
     licence="Copernicus Marine Service licence (free; attribution required)",
     licence_short="Copernicus Marine licence",
     licence_url="https://marine.copernicus.eu/user-corner/service-commitments-and-licence",
-    attribution="This study has been conducted using E.U. Copernicus Marine Service Information; product DOIs "
-    "below (guidance: https://help.marine.copernicus.eu/en/articles/"
-    "4444611-how-to-cite-or-reference-copernicus-marine-products-and-services)",
+    attribution="This study has been conducted using E.U. Copernicus Marine Service Information; each product with "
+    "its DOI on the page Data and licences",
     products={
         "cmems_SST_MED_SST_L4_REP_OBSERVATIONS_010_021": "E.U. Copernicus Marine Service (2015). Mediterranean Sea - "
         "High Resolution L4 Sea Surface Temperature Reprocessed. Mercator Ocean International. "
@@ -64,7 +63,16 @@ PROVENANCE = dict(
         "Analysis and Forecast (MEDSEA_ANALYSISFORECAST_PHY_006_013). Mercator Ocean International. "
         "https://doi.org/10.48670/mds-00359",
     },
-    notes="Dataset-to-product mapping and DOIs from the Copernicus Marine STAC catalogue; cite the product version "
+    held={
+        "cmems_SST_MED_SST_L4_REP_OBSERVATIONS_010_021": ["sst_rep_*"],
+        "cmems_obs-sst_med_phy_nrt_l4-0.063deg_P1D-m": ["sst_nrt_*"],
+        "cmems_mod_med_phy-ssh_my_4.2km_PT1H-m, cmems_mod_med_phy-temp_my_4.2km_P1D-m": ["ssh_my_*", "temp_my_*"],
+        "cmems_mod_med_wav_my_4.2km_PT1H-i": ["wav_my_*"],
+        "cmems_mod_med_phy-ssh_anfc_4.2km_PT15M-i": ["ssh_anfc_*"],
+    },
+    notes="How to cite: https://help.marine.copernicus.eu/en/articles/"
+    "4444611-how-to-cite-or-reference-copernicus-marine-products-and-services. "
+    "Dataset-to-product mapping and DOIs from the Copernicus Marine STAC catalogue; cite the product version "
     "actually used (the dataset id is part of every retrieval record).",
     checked="2026-12-19",
 )

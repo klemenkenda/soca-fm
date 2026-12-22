@@ -14,6 +14,9 @@ A day is written 2026-12-14, which reads the same in every language; several as 
 
 ``PROVENANCE["credit"]`` may hold a shorter wording for beside the data, where the full one names what is not shown
 there. The full text is on the page Data and licences, and with what needs all of it.
+
+That page also lists how to cite the products of a source: those of ``PROVENANCE["products"]`` whose files we have,
+by ``PROVENANCE["held"]`` (product: patterns of its files), or what ``citations(raw)`` of the connector says.
 """
 
 from __future__ import annotations
@@ -77,6 +80,26 @@ def fill(text: str, folder: Path | None) -> str:
         return inner
 
     return _PART.sub(part, text)
+
+
+_DOI = re.compile(r"https?://doi\.org/(10\.\d+/[^\s;)]+?)\.?(?=[\s;)]|$)")
+
+
+def cited(module: Any, name: str, raw: Path | None) -> list[dict[str, str | None]]:
+    """[{text, doi}] of the products of a source that we hold; the DOI None when its record names none."""
+    if raw is None:
+        return []
+    if hasattr(module, "citations"):
+        found = module.citations(raw)
+    else:
+        prov = module.PROVENANCE if isinstance(getattr(module, "PROVENANCE", None), dict) else {}
+        products = prov.get("products") or {}
+        found = [
+            products[p]["citation"] if isinstance(products[p], dict) else products[p]
+            for p, patterns in (prov.get("held") or {}).items()
+            if any(f.is_file() and f.suffix != ".part" for g in patterns for f in (raw / name).glob(g))
+        ]
+    return [{"text": _DOI.sub("", t).strip(), "doi": m[1] if (m := _DOI.search(t)) else None} for t in found]
 
 
 def filled(provenance: dict[str, Any], folder: Path | None) -> dict[str, Any]:

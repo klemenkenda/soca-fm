@@ -40,7 +40,28 @@ export function Licences() {
                       {insider ? <Link to={`/catalogue/sources/${s.name}`}>{s.title}</Link> : s.title}
                       {s.publisher && <span className={css.sub}>{s.publisher}</span>}
                     </td>
-                    <td>{creditOf(s)}</td>
+                    <td>
+                      {creditOf(s)}
+                      {s.citations.length > 0 && (
+                        <details>
+                          <summary>{t('licences.cited', { count: s.citations.length })}</summary>
+                          <ul>
+                            {s.citations.map((c) => (
+                              <li key={c.doi ?? c.text}>
+                                {c.text}{' '}
+                                {c.doi ? (
+                                  <a href={`https://doi.org/${c.doi}`} rel="noreferrer noopener" target="_blank">
+                                    {c.doi}
+                                  </a>
+                                ) : (
+                                  t('licences.noDoi')
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
+                    </td>
                     <td>
                       {s.licence ?? t('licences.none')}
                       {isWeb(s.licence_url) && (

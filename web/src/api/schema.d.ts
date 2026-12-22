@@ -2430,6 +2430,20 @@ export interface components {
              */
             variable: string;
         };
+        /** Citation */
+        Citation: {
+            /**
+             * Doi
+             * @description Its DOI; null when its record names none.
+             * @example 10.24381/ee82e357
+             */
+            doi?: string | null;
+            /**
+             * Text
+             * @description Who made the product and what it is called.
+             */
+            text: string;
+        };
         /**
          * Credit
          * @description A source to name wherever the data of an answer is shown.
@@ -6827,6 +6841,12 @@ export interface components {
             /** Attribution */
             attribution?: string | null;
             /**
+             * Citations
+             * @description The products of the source that we hold, as their publishers ask to be cited.
+             * @default []
+             */
+            citations: components["schemas"]["Citation"][];
+            /**
              * Domain
              * @example meteo
              */
@@ -6890,6 +6910,12 @@ export interface components {
             access_class: "public" | "restricted" | "internal";
             /** Attribution */
             attribution?: string | null;
+            /**
+             * Citations
+             * @description The products of the source that we hold, as their publishers ask to be cited.
+             * @default []
+             */
+            citations: components["schemas"]["Citation"][];
             /**
              * Domain
              * @example meteo

@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Products of large sources with their DOIs on Data and licences (code)
+
+- Google Earth Engine, Copernicus Marine, the Copernicus Climate Data Store and the published datasets said "product DOIs below" where nothing was listed. The page now lists each product we hold files of, with its authors and DOI; the sentences point there. Where our records name no DOI (Sentinel-1 and Sentinel-5P), it says so.
+- All 34 DOIs were asked at doi.org on 22 December and carry the titles we have. Not listed, as we hold no files of them: the sea level forecast of Copernicus Marine and the CAMS reanalyses.
+- Deploy: restart the API, build the web; the registry job writes the lists at its next run.
+
 ## 2026-12-22: Credits with real dates in place of placeholders (code)
 
 - The credits of 13 sources said `<date of the file>`, `[year]`, `<code>` and the like. The registry now fills in dates, years and table names from the files we hold at every sync (`registry/credits.py`), so they follow new downloads; what is not known is left out.

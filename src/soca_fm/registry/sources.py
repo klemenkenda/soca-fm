@@ -92,6 +92,7 @@ def describe(name: str, module: Any, raw: Path | None = None) -> dict[str, Any]:
     """The row of one ingest module. ``raw``: where the files are, for the dates in its credit."""
     prov = getattr(module, "PROVENANCE", None)
     prov = credits.filled(prov if isinstance(prov, dict) else {}, Path(raw) / name if raw else None)
+    cited = credits.cited(module, name, Path(raw) if raw else None)
     text = " ".join(str(getattr(module, "DESCRIPTION", "") or name).split())
     watch = prov.get("watch") or []
     watch = [watch] if isinstance(watch, str) else list(watch)
@@ -112,7 +113,11 @@ def describe(name: str, module: Any, raw: Path | None = None) -> dict[str, Any]:
         "access_class": access_class(name),
         "watch": "; ".join(str(w) for w in watch) or None,
         "meta": json.dumps(
-            {"provenance": prov, "access_reason": ACCESS.get(name, ("", "not listed in registry/sources.py"))[1]},
+            {
+                "provenance": prov,
+                "access_reason": ACCESS.get(name, ("", "not listed in registry/sources.py"))[1],
+                **({"citations": cited} if cited else {}),
+            },
             ensure_ascii=False,
             sort_keys=True,
             default=str,
