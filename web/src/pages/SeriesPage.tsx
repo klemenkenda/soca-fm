@@ -6,6 +6,7 @@ import { downloadUrl, useMe, useQuantities, useSeries } from '../api/queries';
 import { hasRole } from '../auth';
 import flow from '../components/catalogue/catalogue.module.css';
 import { OfficialWarningsAt } from '../components/alerts/OfficialWarnings';
+import { SourceNote } from '../components/Attribution';
 import { Download } from '../components/Download';
 import { impossible } from '../components/possible';
 import { SeriesChart } from '../components/SeriesChart';
@@ -70,6 +71,7 @@ export function SeriesPage() {
                   </p>
                 )}
                 <SeriesChart series={data} label={name} />
+                <SourceNote source={data.source} />
               </div>
               <SeriesForecast series={data} />
               <section className={css.section}>

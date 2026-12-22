@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: The Italian gauges in the web application (code)
+
+- Wherever values of `pc_fvg` are shown, the credit says that they are not validated; the pages of the source and of its series say what cannot be compared. A new dashboard, Rivers and sea across the border, has the Soča at Gorizia, the Vipava at Savogna d'Isonzo, the Natisone, the Slizza, the sea level at Trieste and the waves off Grado. The days above a source's variables no longer cover each other when it is a day old.
+- To deploy: pull, web build, then `python -m soca_fm.api.dashboards sync`.
+
 ## 2026-12-22: Slovenia now: names in Events by hour are whole (code)
 
 - The names of the kinds take the room that the longest needs; "Emergency interventions (112)" ran under the graph.

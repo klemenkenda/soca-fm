@@ -87,7 +87,11 @@
     "asOf": "{{time}} ({{age}})",
     "of": "of {{total}}"
   },
+  "sourceNote": {
+    "pc_fvg": "Automatic readings that the publisher does not validate. Each river gauge counts its level from its own zero, so levels of two gauges cannot be compared. Sea level is above the Italian height datum (IGM) and not comparable with Koper. No high-water levels are known for these gauges, so they raise no warnings. Waves can be hours late."
+  },
   "attribution": {
+    "unvalidated": "automatic readings, not validated",
     "label": "Data sources",
     "licence": "licence {{licence}}"
   },
