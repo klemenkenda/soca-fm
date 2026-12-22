@@ -1,11 +1,14 @@
 // A list of series, a page at a time.
 import type { UseInfiniteQueryResult, InfiniteData } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import type { CSSProperties } from 'react';
 import { Link } from 'react-router';
 
 import type { Schemas } from '../api/client';
 import { useQuantities } from '../api/queries';
-import { formatDay, formatNumber, formatPeriod, formatUnit, plainCode, seriesLabel } from '../format';
+import { quantityColour } from '../colours';
+import { formatCount, formatDay, formatNumber, formatPeriod, formatUnit, plainCode, seriesLabel } from '../format';
+import flow from './catalogue/catalogue.module.css';
 import css from '../pages/page.module.css';
 import { Icon } from '../shell/icons';
 import { Attribution } from './Attribution';
@@ -75,6 +78,11 @@ export function SeriesTable({
                   className={chosen ? css.picked : undefined}
                 >
                   <td>
+                    <span
+                      className={flow.dot}
+                      style={{ '--c': quantityColour(series.quantity) } as CSSProperties}
+                      aria-hidden="true"
+                    />
                     {onPick ? (
                       <button
                         type="button"
@@ -118,7 +126,9 @@ export function SeriesTable({
                       ? `${formatDay(series.first_ts, lang)} – ${formatDay(series.last_ts, lang)}`
                       : t('state.noData')}
                   </td>
-                  <td className={css.num}>{series.n_obs == null ? '' : formatNumber(series.n_obs, lang)}</td>
+                  <td className={css.num} title={series.n_obs == null ? undefined : formatNumber(series.n_obs, lang)}>
+                    {series.n_obs == null ? '' : formatCount(series.n_obs, lang)}
+                  </td>
                 </tr>
               );
             })}

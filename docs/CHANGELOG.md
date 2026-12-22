@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Catalogue: numbers, licences and colours (code)
+
+- Large counts are written 1.94M, the exact number stays in the title. A licence is named by its short name in the table of sources, the whole text is on the page of the source. Every series has the colour of its field in the lists and in its charts.
+- To deploy: pull and web build.
+
 ## 2026-12-22: Situation in detail: a larger map, events by kind (code)
 
 - The map fills the page until something is chosen. Events have the colours of the board, an earthquake is named with its magnitude.

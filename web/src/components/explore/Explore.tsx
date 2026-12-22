@@ -8,6 +8,7 @@ import { Link } from 'react-router';
 import { downloadUrl, useMe, useQuantities, useSeriesSample, useThresholds, type Series } from '../../api/queries';
 import { formatDay, formatNumber, formatUnit, plainCode, seriesLabel } from '../../format';
 import { Download } from '../Download';
+import { toneOf } from '../../colours';
 import { SeriesChart } from '../SeriesChart';
 import { Loading } from '../states';
 import css from './explore.module.css';
@@ -70,7 +71,7 @@ export function Explore({ series, onClose }: { series: Series; onClose?: () => v
   const lines = (rules.data?.items ?? []).map((r) => ({ value: r.value, level: r.level }));
 
   return (
-    <section className={css.explore} aria-labelledby="explore-title">
+    <section className={css.explore} style={toneOf(series.quantity)} aria-labelledby="explore-title">
       <header className={css.head}>
         <div>
           <h2 id="explore-title">{series.place ? t('explore.at', { name, place: series.place }) : name}</h2>

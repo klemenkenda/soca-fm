@@ -13,7 +13,7 @@ import { SeriesForecast } from '../components/SeriesForecast';
 import { Answer } from '../components/states';
 import states from '../components/states.module.css';
 import { Value } from '../components/Value';
-import { formatInstant, formatNumber, formatPeriod, formatUnit, plainCode, seriesLabel } from '../format';
+import { formatCount, formatInstant, formatNumber, formatPeriod, formatUnit, plainCode, seriesLabel } from '../format';
 import css from './page.module.css';
 
 export function SeriesPage() {
@@ -121,7 +121,9 @@ export function SeriesPage() {
                       : t('state.noData')}
                   </dd>
                   <dt>{t('series.values')}</dt>
-                  <dd>{data.n_obs == null ? t('state.noData') : formatNumber(data.n_obs, lang)}</dd>
+                  <dd title={data.n_obs == null ? undefined : formatNumber(data.n_obs, lang)}>
+                    {data.n_obs == null ? t('state.noData') : formatCount(data.n_obs, lang)}
+                  </dd>
                   <dt>{t('source.access')}</dt>
                   <dd>{t(`access.${data.access_class}`)}</dd>
                 </dl>
