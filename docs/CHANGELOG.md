@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22 03:40: Deployed, the groundwater forecast
+
+- sentinel and atena at `74d4de3` (#219). On sentinel: `data\forecast\groundwater_mix.npz` put in place (30 MB, SHA-256 `62a7ea85d46017e2...`; not in git), `forecast` and `api` restarted, web built.
+- First forecast stored at 03:39: issue time 21 December 08:20 UTC, 95 wells, seven days. `persistence` and `seasonal_naive` have only the first days of most wells: their band needs 30 differences, and the hourly record is five weeks old. They fill by about 28 December.
+- Today's pages of the wells were asked at night, before the change, so in the forecast of 22 December half of the wells start from 20 December.
+
 ## 2026-12-22 02:53: Deployed, fast scenarios and pages that reload after an update
 
 sentinel at the merge of #217 (with #173): web built, `scenarios` restarted. Celje at 100 years, run again: 2.3 s instead of 461 s, every row of the result the same.
