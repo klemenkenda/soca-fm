@@ -1,8 +1,10 @@
 """Sensor.Community (formerly luftdaten.info): citizen air sensors in Slovenia, 15-minute means.
 
 Sensors in Slovenia are found through the live API (country=SI); values come from the public daily archive
-(one CSV per sensor and day, a reading every ~2.5 min, UTC). Readings are averaged to 15 minutes, stored at the
-interval start:
+(one CSV per sensor and day, a reading every ~2.5 min, UTC), and, while it is current, from the live API
+itself (product ``live``, every 5 minutes, the readings of the last 5 minutes, about 2 kB). Both go to the
+same series: the archive's whole day, which comes the day after, replaces the live means. Readings are
+averaged to 15 minutes, stored at the interval start:
   pm10, pm25 (ug/m3; SDS011 and similar), temperature (degC), humidity (%), pressure (hPa, station level)
 
 Low-cost sensors without calibration: PM is too high in humid air and fog, temperature is affected by sun and
@@ -17,6 +19,7 @@ import datetime as dt
 import io
 import json
 import logging
+from typing import Any
 
 import pandas as pd
 
@@ -27,6 +30,7 @@ from .contract import Connector, Options, Product
 from .geo import TOWNS
 from .http import fetch
 from .meta import SeriesMeta, period
+from .poller import FeedSpec, Poller
 
 NAME = "sensor_community"
 DOMAIN = "aq"
@@ -96,12 +100,18 @@ def mask_humid(pm: pd.DataFrame, humidity: pd.Series | None) -> pd.DataFrame:
     return pm
 
 
+LIVE_EVERY = dt.timedelta(minutes=5)     # the live API gives the readings of the last 5 minutes
 SPEC = Connector(
     name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
     products=[Product("archive", mode="periodic", every=dt.timedelta(days=1), job="sensor_community",
                       title="Sensor.Community citizen sensors", timeout=dt.timedelta(minutes=2880),
                       late=dt.timedelta(minutes=4500),
-                      )],     # planned from the sensors of the last run (sensors.json)
+                      ),      # planned from the sensors of the last run (sensors.json)
+              # the present, minutes behind; the archive brings the same the day after, so a gap is not lost
+              # a loop, not a job per poll: the readings of the last half hour are kept in memory
+              Product("live", mode="poll", every=LIVE_EVERY, job="sensor_community_live", args="live",
+                      title="Sensor.Community citizen sensors, live", feeds={"live": dt.timedelta(minutes=30)})],
+    default=("archive",),
 )
 REFRESH_OPEN = dt.timedelta(hours=20)     # a month still being written is asked again once a day
 EMPTY_MONTHS = 12                         # this many empty months in a row: the sensor did not exist before
@@ -198,7 +208,86 @@ def meta_of(sid: int, s: dict, series: set[str]) -> list[SeriesMeta]:
             for var, unit, _, label in VARS.values() if f"{NAME}:{sid}:{var}" in series]
 
 
-def run(product: str, opts: Options) -> list[str]:
+def parse_live(records: list[dict]) -> tuple[pd.DataFrame, dict[int, dict]]:
+    """The live API's records -> readings (sensor, location, timestamp, var, value) and the sensors in them."""
+    rows, sensors = [], {}
+    for x in records:
+        loc, sen = x.get("location") or {}, x.get("sensor") or {}
+        try:
+            lat, lon, sid = float(loc["latitude"]), float(loc["longitude"]), int(sen["id"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if loc.get("indoor") or not (BOX[0] <= lat <= BOX[1] and BOX[2] <= lon <= BOX[3]):
+            continue
+        sensors[sid] = {"type": sen.get("sensor_type", {}).get("name"), "lat": lat, "lon": lon,
+                        "elevation": loc.get("altitude"), "location": loc["id"]}
+        ts = pd.to_datetime(x.get("timestamp"), utc=True, errors="coerce")
+        for v in x.get("sensordatavalues") or ():
+            if v.get("value_type") in VARS and not pd.isna(ts):
+                var, _, scale, _ = VARS[v["value_type"]]
+                try:
+                    rows.append((sid, loc["id"], ts, var, float(v["value"]) * scale))
+                except (TypeError, ValueError):
+                    continue
+    return pd.DataFrame(rows, columns=["sensor", "location", "ts", "var", "value"]), sensors
+
+
+class Live(Poller):
+    """The live API, every 5 minutes. A 15-minute mean is made of the readings of the polls in it: the
+    readings of the last half hour are kept in memory, and each poll writes again the means of the
+    quarter hours it touched (the last poll wins). After a restart a quarter hour may be short of a poll."""
+
+    source = NAME
+    feeds = {"live": FeedSpec(every=LIVE_EVERY)}
+    log_feeds = False
+    KEEP = pd.Timedelta(minutes=30)
+
+    def __init__(self, session=None):
+        self.session = session
+        self.recent = pd.DataFrame(columns=["sensor", "location", "ts", "var", "value"])
+
+    def fetch(self, feed: str) -> bytes:
+        self.session = self.session or get_session()
+        r = self.session.get(LIVE, timeout=60)
+        r.raise_for_status()
+        return r.content
+
+    def parse(self, feed: str, payload: bytes, fetched_at: pd.Timestamp) -> tuple[pd.DataFrame, list[Any]]:
+        new, sensors = parse_live(json.loads(payload))
+        if new.empty:
+            return pd.DataFrame(columns=["series_id", "timestamp", "value", "quality_flag"]), []
+        new["q"] = new["ts"].dt.floor("15min")
+        old = self.recent[self.recent["ts"] > fetched_at - self.KEEP] if not self.recent.empty else self.recent
+        both = new if old.empty else pd.concat([old, new], ignore_index=True)
+        self.recent = both.drop_duplicates(["sensor", "var", "ts"], keep="last").reset_index(drop=True)
+        touched = set(zip(new["sensor"], new["q"], strict=True))
+        r = self.recent.assign(q=self.recent["ts"].dt.floor("15min"))
+        r = r[[k in touched for k in zip(r["sensor"], r["q"], strict=True)]]
+        m = r.groupby(["sensor", "location", "var", "q"], as_index=False)["value"].mean()
+        m["series_id"] = NAME + ":" + m["sensor"].astype(str) + ":" + m["var"]
+        m["value"] = m["value"].round(3)
+        m["quality_flag"] = (m["var"].isin(PM) & (m["value"] >= PM_TOP)).map({True: "invalid", False: ""})
+        out = []
+        for _, g in m.groupby("location"):
+            df = g.rename(columns={"q": "timestamp"})[["series_id", "timestamp", "value", "quality_flag"]]
+            rh = df[df["series_id"].str.endswith(":humidity")]
+            out.append(mask_humid(df, rh.set_index("timestamp")["value"] if not rh.empty else None))
+        df = pd.concat(out, ignore_index=True)
+        metas = [x for sid, s in sensors.items() for x in meta_of(sid, s, set(df["series_id"]))]
+        return df, metas
+
+
+def run(product: str, opts: Options) -> list[str] | None:
+    if product == "live":
+        if opts.dry_run:
+            return []
+        poller = Live()
+        if not opts.once:
+            poller.run()                   # for ever
+        stats = poller.run(once=True)
+        if stats and all(n < 0 for n in stats.values()):
+            raise RuntimeError("the live API could not be read")
+        return [f"_polls/{k}" for k, n in stats.items() if n > 0]
     if opts.dry_run:
         return run_chunks(NAME, plan(product, opts), None, opts, refresh_open_after=REFRESH_OPEN)
     arc = Archive(opts.today)

@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Plan 11, citizen sensors live (code)
+
+- Asked by the owner: the citizen sensors were a day behind. `sensor_community live`, a new loop `sensor_community_live` on sentinel, asks Sensor.Community's live API for Slovenia every 5 minutes (about 2 kB, only the last 5 minutes). Same series as the archive, 15-minute means; the archive's day replaces them the day after (D-120).
+- To deploy: pull, then the supervisor starts the new loop (do not start it by hand).
+
 ## 2026-12-22: Plan 11, citizen PM in fog is no measurement, late days are judged (code)
 
 - Asked by the owner: Sostro's citizen sensor showed PM10 above 1,000 ug/m3 for days and no alert came. Not a unit: the sensor reads 999.9 at most, its humidity was 100 % throughout, and ARSO's stations nearby had 3 to 20. Fog, counted as dust.
