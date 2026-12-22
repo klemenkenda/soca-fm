@@ -516,6 +516,8 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
     if source == "pc_fvg" and code:
         kind = "sea" if m.get("kind") == "sea" else "hydro"
         return at("monitoring_station", "pc_fvg", code, kind=kind, country="IT", water_body=m.get("river"))
+    if source == "ehyd" and code:
+        return at("monitoring_station", "ehyd", code, kind="hydro", country="AT", water_body=m.get("river"))
     if source == "geosphere" and code:
         return at("monitoring_station", "geosphere", code, kind="meteo", country="AT")
     if source == "sensor_community" and code:
