@@ -704,25 +704,43 @@ type ExposureQuery = NonNullable<paths['/api/v1/exposure']['get']['parameters'][
 type BuildingsQuery = paths['/api/v1/exposure/buildings']['get']['parameters']['query'];
 
 /** What lies in a hazard: by municipality, or by kind in the country or one municipality. Counted after an import. */
+type Hazard = NonNullable<ExposureQuery['hazard']>;
+type Extent = NonNullable<ExposureQuery['scenario']>;
+const exposureOf = (
+  hazard: Hazard,
+  scenario: Extent,
+  by: NonNullable<ExposureQuery['by']>,
+  municipality: number | null = null,
+) => ({
+  queryKey: ['exposure', hazard, scenario, by, municipality],
+  queryFn: () =>
+    unwrap(
+      api.GET('/api/v1/exposure', {
+        params: { query: { hazard, scenario, by, municipality: municipality ?? undefined } },
+      }),
+    ),
+  staleTime: 3_600_000,
+  refetchInterval: 3_600_000,
+});
+
 export function useExposure(
-  hazard: NonNullable<ExposureQuery['hazard']>,
-  scenario: NonNullable<ExposureQuery['scenario']>,
+  hazard: Hazard,
+  scenario: Extent,
   by: NonNullable<ExposureQuery['by']>,
   municipality: number | null = null,
   enabled = true,
 ) {
-  return useQuery({
-    queryKey: ['exposure', hazard, scenario, by, municipality],
-    queryFn: () =>
-      unwrap(
-        api.GET('/api/v1/exposure', {
-          params: { query: { hazard, scenario, by, municipality: municipality ?? undefined } },
-        }),
-      ),
-    enabled,
-    staleTime: 3_600_000,
-    refetchInterval: 3_600_000,
-  });
+  return useQuery({ ...exposureOf(hazard, scenario, by, municipality), enabled });
+}
+
+const together = (all: { data?: Schemas['Exposure']; isError: boolean }[]) => ({
+  items: all.map((x) => x.data?.items),
+  isError: all.some((x) => x.isError),
+});
+
+/** The municipalities at several extents of the hazards, in the order asked. */
+export function useExposures(wanted: { risk: Hazard; degree: Extent }[]) {
+  return useQueries({ queries: wanted.map((x) => exposureOf(x.risk, x.degree, 'municipality')), combine: together });
 }
 
 /** Every single building of a municipality in a hazard. The API gives them to admins only. */

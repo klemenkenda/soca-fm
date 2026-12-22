@@ -1801,9 +1801,21 @@
       "nuclear": "nuclear or other event"
     },
     "risk": {
-      "flood": "flood risk: {{n}} people",
-      "landslide": "landslide risk: {{n}} people",
-      "wildfire": "wildfire risk: {{n}} people"
+      "flood": {
+        "Q10": "{{n}} people at risk in a 10-year flood",
+        "Q100": "{{n}} people at risk in a 100-year flood",
+        "Q500": "{{n}} people at risk in a 500-year flood"
+      },
+      "landslide": {
+        "very_high": "{{n}} people at very high landslide risk",
+        "high": "{{n}} people at high landslide risk",
+        "medium": "{{n}} people at medium or higher landslide risk"
+      },
+      "wildfire": {
+        "very_high": "{{n}} people at very high wildfire risk",
+        "high": "{{n}} people at high wildfire risk",
+        "medium": "{{n}} people at medium or higher wildfire risk"
+      }
     },
     "loaded": "Data last refreshed: {{time}}",
     "marks": "Warnings, events and risks",
@@ -1831,7 +1843,7 @@
   },
   "live": {
     "title": "Situation in detail",
-    "lead": "The warnings (ARSO's, our own and those the forecasts expect), events and risks of the situation board, with the data behind them. Events are of the last 24 hours.",
+    "lead": "The warnings (ARSO's, our own and those the forecasts expect) and events of the situation board, with the data behind them, and the places with the most people at risk at any time. Events are of the last 24 hours.",
     "loggedOut": "You are not logged in, so 112 interventions and road events are missing.",
     "list": "What is going on",
     "show": "Show",
@@ -1865,7 +1877,12 @@
     "noStations": "No measuring place with recent data nearby.",
     "atRisk": "In danger areas in the municipality of {{name}}",
     "km": "{{n}} km",
-    "issued": "Forecast issued"
+    "issued": "Forecast issued",
+    "extents": {
+      "flood": "The board shows the 10-year flood under a yellow warning, the 100-year one under orange and the 500-year one under red. This is our choice; ARSO does not say how far the water will reach.",
+      "landslide": "The board counts the most prone slopes under a yellow warning of rain, more of them under orange and red. This is our choice, not ARSO's.",
+      "wildfire": "The board counts the most endangered forests under a yellow warning of fire, more of them under orange and red. This is our choice, not ARSO's."
+    }
   },
   "provenance": {
     "title": "Where the data come from",
@@ -1891,15 +1908,15 @@
     "of": {
       "flood": {
         "title": "Flood map",
-        "how": "Areas flooded by a 100-year flood. The map covers only part of the country."
+        "how": "Areas flooded by a 10-, 100- and 500-year flood. The map covers only part of the country."
       },
       "landslide": {
         "title": "Landslide warning map",
-        "how": "By Geološki zavod Slovenije, 1:25,000, in six grades; the two highest count here. It shows where slides may start, not how far they reach."
+        "how": "By Geološki zavod Slovenije, 1:25,000, in six grades; the two highest count unless the table says otherwise. It shows where slides may start, not how far they reach."
       },
       "wildfire": {
         "title": "Fire risk of forests",
-        "how": "Four degrees, from the ten-year forest plans; the two highest count here. It says how a forest is, not how dry it is today. A building counts if such forest is within 100 m; that distance is our choice."
+        "how": "Four degrees, from the ten-year forest plans; the two highest count unless the table says otherwise. It says how a forest is, not how dry it is today. A building counts if such forest is within 100 m; that distance is our choice."
       },
       "buildings": {
         "title": "Buildings",

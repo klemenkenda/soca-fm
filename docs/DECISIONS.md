@@ -1999,3 +1999,17 @@ The owner: temperatures under 10 °C must not be shown in warm colours, kinds of
 - **Credits** name the provider without its own "Vir:", since "Data sources:" is before it, and the licence by its name. The page Data and licences has the full texts.
 
 The first page also shows what the last 24 hours brought and how that compares with the day before (`GET /api/v1/growth`: numbers only, open to everybody, as the totals of D-126).
+
+## D-128: The board shows a standing risk only where something makes it matter, and counts people by the strength of it (2026-12-22)
+
+**Context.** The board (D-090) always shaded the municipalities with the most people in the zones of floods, landslides and forest fires. The owner asked why Ljubljana was on it on a day when nothing happened: on a board of the situation, a shaded municipality reads as a warning. The people were always those of a 100-year flood, whatever was going on.
+
+**Decision.** `web/src/components/board/risks.ts`:
+
+- **When.** Flood: ARSO warns of floods or rain, or a gauge of a river or the sea is above a warning level or expected to be. Landslide: ARSO warns of rain. Wildfire: ARSO warns of fire. In force or announced. ARSO's warning counts for the municipalities whose middle lies in its area, a gauge for the one it stands in.
+- **How many people.** Yellow, orange and red stand for the 10-, 100- and 500-year flood; for the very high, the high and the medium grade of landslide and fire. A warning of ours counts as yellow, an alarm as orange. The strongest cause decides. The difference is large: Ljubljana has about 970, 13,500 and 27,000 people at the three floods.
+- **This reading is ours.** ARSO does not say how far water will reach. The page behind the board says so, and lists all three extents.
+- **At most five municipalities a risk**, those with the most people, chosen among those concerned; under 50 people is less than the estimate can tell.
+- `/situation` lists the places with the most people at any time, at the 100-year flood and the high grades, as before.
+
+**Tried and not done.** The flood zones themselves in place of whole municipalities: at the size of the country they are slivers, and all but Ljubljansko barje disappeared under their icons. Landslides and fires have no zones in the database, only a grade for each building.

@@ -10,6 +10,7 @@ import { Link, useSearchParams } from 'react-router';
 import {
   useEntity,
   useExposure,
+  useExposures,
   useMapSites,
   useMe,
   useQuantities,
@@ -22,7 +23,8 @@ import { detailOf, glyphOf, shapeOf } from '../components/alerts/kinds';
 import { Attribution } from '../components/Attribution';
 import { eventColour, quakeColour } from '../colours';
 import { Glyph } from '../components/board/Glyph';
-import { kmBetween, RISKS, useLive, type LiveAlert, type LiveEvent } from '../components/board/live';
+import { EXTENT, RISKS } from '../components/board/risks';
+import { kmBetween, useLive, type LiveAlert, type LiveEvent } from '../components/board/live';
 import { within, type Risk } from '../components/board/marks';
 import { areaOf, byArea, SEVERITY_COLOUR, wordsOf, type Official } from '../components/board/official';
 import { OfficialIcon } from '../components/board/OfficialIcon';
@@ -204,7 +206,7 @@ export function SituationPage() {
                       key={`${r.risk}-${r.row.municipality_id}`}
                       icon={<Glyph of={r.risk} />}
                       title={r.row.municipality ?? ''}
-                      more={t(`board.risk.${r.risk}`, { n: formatNumber(roundPeople(r.row.people!), lang) })}
+                      more={t(`board.risk.${r.risk}.${r.degree}`, { n: formatNumber(roundPeople(r.row.people!), lang) })}
                       chosen={r.risk === risk && r.row.municipality_id === municipality}
                       onClick={() => choose({ risk: r.risk, municipality: String(r.row.municipality_id) })}
                     />
@@ -576,6 +578,14 @@ function Exposed({ id, first }: { id: number; first?: Risk }) {
     wildfire: null,
   };
   const order = first ? [first, ...RISKS.filter((r) => r !== first)] : RISKS;
+  // the risk that was asked for at each of its extents, the others at the one shown first
+  const extents = [EXTENT[first ?? 'flood'][1], EXTENT[first ?? 'flood'][2], EXTENT[first ?? 'flood'][3]];
+  const wider = useExposures(first ? extents.map((degree) => ({ risk: first, degree })) : []);
+  const lines = order.flatMap((r) =>
+    r === first
+      ? extents.map((degree, i) => ({ r, degree, items: wider.items[i], isError: wider.isError }))
+      : [{ r, degree: START[r], items: inside[r].data?.items, isError: inside[r].isError }],
+  );
   return (
     <>
       <table className={css.table}>
@@ -587,16 +597,16 @@ function Exposed({ id, first }: { id: number; first?: Risk }) {
           </tr>
         </thead>
         <tbody>
-          {order.map((r) => {
-            const row = inside[r].data?.items.find((x) => x.municipality_id === id);
+          {lines.map(({ r, degree, items, isError }) => {
+            const row = items?.find((x) => x.municipality_id === id);
             const waits = MAPPED_IN_PART[r] && !reach[r]?.data;
             const cover = MAPPED_IN_PART[r] ? coverOf(reach[r]?.data?.items ?? [])(id) : 1;
-            const none = inside[r].isError || reach[r]?.isError ? t('state.failed') : waits || !row ? '–' : t('exposure.unmapped');
+            const none = isError || reach[r]?.isError ? t('state.failed') : waits || !row ? '–' : t('exposure.unmapped');
             const known = row && !waits && cover > 0;
             return (
-              <tr key={r}>
+              <tr key={`${r}-${degree}`}>
                 <td>
-                  {t(`exposure.hazards.${r}`)}, {t(`exposure.degrees.${r}.${START[r]}`).toLocaleLowerCase(lang)}
+                  {t(`exposure.hazards.${r}`)}, {t(`exposure.degrees.${r}.${degree}`).toLocaleLowerCase(lang)}
                   {known && cover < 0.95 && (
                     <small>{t('exposure.partly', { share: formatNumber(100 * cover, lang, 0) })}</small>
                   )}
@@ -608,6 +618,7 @@ function Exposed({ id, first }: { id: number; first?: Risk }) {
           })}
         </tbody>
       </table>
+      {first && <p className={css.quiet}>{t(`live.extents.${first}`)}</p>}
       <RiskProvenance hazards={order} open={first !== undefined} />
       {me.data && !me.data.anonymous && (
         <p className={css.links}>
