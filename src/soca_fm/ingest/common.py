@@ -29,6 +29,7 @@ not use ``requests`` (cdsapi, copernicusmarine, Earth Engine) call
 ``save_*`` call ``record_retrieval()``. The static facts per source (publisher,
 landing page, licence, citation) live in each module's ``PROVENANCE`` dict.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -51,8 +52,15 @@ import requests
 
 from .. import config
 from . import http as _http
-from .http import (USER_AGENT, FetchError, fetch, get_session, is_secret_name,  # noqa: F401  (re-exported)
-                   redact_obj, redact_url)
+from .http import (
+    USER_AGENT,
+    FetchError,
+    fetch,
+    get_session,
+    is_secret_name,  # noqa: F401  (re-exported)
+    redact_obj,
+    redact_url,
+)
 
 # The names below are imported all over the package (and replaced in tests): they stay, the
 # values come from the settings (soca_fm.config).
@@ -61,7 +69,7 @@ DATA_DIR = config.get_settings().data_dir
 RAW_DIR = DATA_DIR / "raw"
 CACHE_DIR = DATA_DIR / "_cache"
 PROVENANCE_DIR = DATA_DIR / "provenance"
-OUTBOX_DIR = DATA_DIR / "outbox"     # notices for the loader (plan 06): one small file per table written
+OUTBOX_DIR = DATA_DIR / "outbox"  # notices for the loader (plan 06): one small file per table written
 SECRETS_FILE = config.SECRETS_FILE
 
 
@@ -112,11 +120,19 @@ def report_waiting(state: str, why: str, seconds: float | None = None) -> None:
         d = CACHE_DIR / "job_status"
         d.mkdir(parents=True, exist_ok=True)
         now = time.time()
-        (d / f"{os.getpid()}.json").write_text(json.dumps({
-            "pids": [os.getpid(), os.getppid()],   # parent: the venv launcher the dashboard lists
-            "state": state, "why": why, "since": now, "until": now + seconds if seconds else None}),
-            encoding="utf-8")
-    except OSError:      # status is cosmetic: never stop a download for it
+        (d / f"{os.getpid()}.json").write_text(
+            json.dumps(
+                {
+                    "pids": [os.getpid(), os.getppid()],  # parent: the venv launcher the dashboard lists
+                    "state": state,
+                    "why": why,
+                    "since": now,
+                    "until": now + seconds if seconds else None,
+                }
+            ),
+            encoding="utf-8",
+        )
+    except OSError:  # status is cosmetic: never stop a download for it
         pass
 
 
@@ -147,8 +163,9 @@ class RateLimiter:
         return False
 
 
-def cached_download(url: str, name: str, session: requests.Session | None = None,
-                    max_age_days: float | None = None) -> Path:
+def cached_download(
+    url: str, name: str, session: requests.Session | None = None, max_age_days: float | None = None
+) -> Path:
     """Download ``url`` once into the cache dir and return the local path."""
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     path = CACHE_DIR / name
@@ -176,8 +193,8 @@ def cached_download(url: str, name: str, session: requests.Session | None = None
 # --------------------------------------------------------------------------- #
 # Request bodies to these paths carry credentials (OAuth token endpoints, logins): never recorded.
 _NO_BODY_PATH = re.compile(r"(?i)(token|oauth|openid|login|auth)")
-_MAX_REQUESTS_KEPT = 50      # distinct requests listed per record (the total is counted)
-_MAX_PENDING = 5000          # pending requests kept per thread between two saves
+_MAX_REQUESTS_KEPT = 50  # distinct requests listed per record (the total is counted)
+_MAX_PENDING = 5000  # pending requests kept per thread between two saves
 _pending = threading.local()
 _prov_lock = threading.Lock()
 _code_version: dict | None = None
@@ -197,7 +214,7 @@ def _request_body(req) -> object | None:
             body = body.decode("utf-8")
         except UnicodeDecodeError:
             return None
-    if not isinstance(body, str):      # streamed or file bodies
+    if not isinstance(body, str):  # streamed or file bodies
         return None
     ctype = (req.headers.get("Content-Type") or "").lower()
     try:
@@ -239,7 +256,7 @@ def _push_request(entry: dict) -> None:
     if lst is None:
         lst = _pending.reqs = []
     lst.append(entry)
-    if len(lst) > _MAX_PENDING:          # a loop that fetches without saving: keep the newest
+    if len(lst) > _MAX_PENDING:  # a loop that fetches without saving: keep the newest
         _pending.dropped = getattr(_pending, "dropped", 0) + len(lst) - _MAX_PENDING // 2
         del lst[: len(lst) - _MAX_PENDING // 2]
 
@@ -282,8 +299,14 @@ def _take_requests() -> tuple[list[dict], int]:
     _pending.reqs, _pending.dropped = [], 0
     out: dict[tuple, dict] = {}
     for e in lst:
-        key = (e.get("method"), e.get("url"), json.dumps(e.get("body"), sort_keys=True, default=str),
-               json.dumps(e.get("request"), sort_keys=True, default=str), e.get("api"), e.get("dataset"))
+        key = (
+            e.get("method"),
+            e.get("url"),
+            json.dumps(e.get("body"), sort_keys=True, default=str),
+            json.dumps(e.get("request"), sort_keys=True, default=str),
+            e.get("api"),
+            e.get("dataset"),
+        )
         if key in out:
             o = out[key]
             o["n"] = o.get("n", 1) + 1
@@ -301,9 +324,10 @@ def code_version() -> dict:
     if _code_version is None:
         info: dict = {"package": "soca-fm"}
         try:
+
             def git(*a):
-                return subprocess.run(["git", "-C", str(PROJECT_ROOT), *a], capture_output=True,
-                                      text=True, timeout=10)
+                return subprocess.run(["git", "-C", str(PROJECT_ROOT), *a], capture_output=True, text=True, timeout=10)
+
             r = git("rev-parse", "HEAD")
             if r.returncode == 0:
                 info["commit"] = r.stdout.strip()
@@ -328,7 +352,7 @@ def provenance_file(source: str, stem: str) -> Path:
     return d / f"{stem}.jsonl"
 
 
-ON_WRITE: list = []   # callbacks (source, chunk, kind, rows) after every saved file; see soca_fm.jobs.child
+ON_WRITE: list = []  # callbacks (source, chunk, kind, rows) after every saved file; see soca_fm.jobs.child
 _notice_n = 0
 _notice_lock = threading.Lock()
 
@@ -352,8 +376,9 @@ def write_notice(source: str, file: str, sha256: str | None, rows: int | None, k
         name = f"{now:%Y%m%dT%H%M%S%f}-{socket.gethostname()}-{os.getpid()}-{n}.json"
         OUTBOX_DIR.mkdir(parents=True, exist_ok=True)
         tmp = OUTBOX_DIR / (name + ".part")
-        tmp.write_text(json.dumps({"path": file, "source": source, "sha256": sha256, "rows": rows, "kind": kind}),
-                       encoding="utf-8")
+        tmp.write_text(
+            json.dumps({"path": file, "source": source, "sha256": sha256, "rows": rows, "kind": kind}), encoding="utf-8"
+        )
         os.replace(tmp, OUTBOX_DIR / name)
         return OUTBOX_DIR / name
     except OSError as e:
@@ -367,7 +392,8 @@ EVENT_FILES = re.compile(
     r"^raw/(?:arso_potresi/files/events\.csv|seismic/files/events_\d{4}\.csv|lightning/files/flashes_\d{4}-\d{2}\.csv"
     r"|police_accidents/files/pn\d{4}\.zip|nap/files/\d{8}/(?:events_tisa|events|roadworks)_\d{8}T\d{6}\.gz"
     r"|sos112/files/interventions_\d{4}\.json\.gz|sos112/files/live_events\.parquet"
-    r"|meteoalarm/files/\d{8}/warnings_\d{8}T\d{6}\.json\.gz)$")
+    r"|meteoalarm/files/\d{8}/warnings_\d{8}T\d{6}\.json\.gz)$"
+)
 
 
 def note_events_file(source: str, path: Path | str, content: bytes | None = None) -> Path | None:
@@ -384,9 +410,17 @@ def note_events_file(source: str, path: Path | str, content: bytes | None = None
         return None
 
 
-def record_retrieval(source: str, path: Path | str | None = None, *, chunk: str | None = None,
-                     df: pd.DataFrame | None = None, content: bytes | None = None,
-                     kind: str = "download", request: dict | str | None = None, **extra) -> None:
+def record_retrieval(
+    source: str,
+    path: Path | str | None = None,
+    *,
+    chunk: str | None = None,
+    df: pd.DataFrame | None = None,
+    content: bytes | None = None,
+    kind: str = "download",
+    request: dict | str | None = None,
+    **extra,
+) -> None:
     """Append one provenance record for a file ``source`` wrote (never raises).
 
     ``kind``: download (fetched now), empty (asked, nothing there), derived (built
@@ -410,22 +444,22 @@ def record_retrieval(source: str, path: Path | str | None = None, *, chunk: str 
                 rec["sha256"] = hashlib.sha256(content).hexdigest() if content is not None else sha256_file(p)
         if df is not None and len(df):
             ts = pd.to_datetime(df["timestamp"], utc=True, errors="coerce")
-            rec.update(rows=int(len(df)), series=int(df["series_id"].nunique()),
-                       first=str(ts.min()), last=str(ts.max()))
+            rec.update(
+                rows=int(len(df)), series=int(df["series_id"].nunique()), first=str(ts.min()), last=str(ts.max())
+            )
         rec["requests"] = reqs
         if total > len(reqs):
             rec["n_requests"] = total
         if kind == "download" and not reqs:
             rec["kind"] = "derived"
         rec.update({k: v for k, v in extra.items() if v is not None})
-        rec.update(code=code_version(), host=socket.gethostname(),
-                   argv=[Path(sys.argv[0]).name] + sys.argv[1:])
+        rec.update(code=code_version(), host=socket.gethostname(), argv=[Path(sys.argv[0]).name] + sys.argv[1:])
         line = json.dumps(rec, ensure_ascii=False, default=str) + "\n"
         f = provenance_file(source, f"retrievals-{dt.date.today():%Y%m%d}-{socket.gethostname()}-{os.getpid()}")
         with _prov_lock, f.open("a", encoding="utf-8") as fh:
             fh.write(line)
         if df is not None and len(df) and "bytes" in rec and not Path(rec["file"]).is_absolute():
-            write_notice(source, rec["file"], rec.get("sha256"), rec.get("rows"), rec["kind"])   # a tidy table
+            write_notice(source, rec["file"], rec.get("sha256"), rec.get("rows"), rec["kind"])  # a tidy table
         for hook in ON_WRITE:
             hook(source, rec.get("chunk"), rec["kind"], rec.get("rows"))
     except Exception as e:  # provenance must never break a download
@@ -532,8 +566,7 @@ def save_frame(df: pd.DataFrame, source: str, name: str) -> Path | None:
     else:
         df.to_csv(tmp, index=False, compression="gzip")
     tmp.replace(path)
-    log.info("[%s] saved %s (%d rows, %d series)", source, path.name, len(df),
-             df["series_id"].nunique())
+    log.info("[%s] saved %s (%d rows, %d series)", source, path.name, len(df), df["series_id"].nunique())
     record_retrieval(source, path, chunk=name, df=df)
     return path
 
@@ -567,7 +600,7 @@ def _replace(tmp: Path, path: Path, tries: int = 200) -> None:
         try:
             tmp.replace(path)
             return
-        except PermissionError:          # Windows: a reader has the file open
+        except PermissionError:  # Windows: a reader has the file open
             if i == tries - 1:
                 raise
             time.sleep(0.01 + 0.005 * (i % 7))
@@ -592,7 +625,7 @@ class _FileLock:
                         continue
                 except OSError:
                     pass
-                if time.monotonic() > end:     # better a rare lost merge than a download that never ends
+                if time.monotonic() > end:  # better a rare lost merge than a download that never ends
                     log.warning("lock %s not released in %d s: going on without it", self.path.name, self.wait_s)
                     return self
                 time.sleep(0.05)
@@ -611,7 +644,8 @@ def write_series_meta(source: str, records: Iterable) -> Path:
     The file is written only if the merge changes it (pollers call this at every poll, and readers
     rebuild their indexes when it changes), through a temporary file, so a reader never sees half
     of it; a lock file keeps two processes of one source from losing each other's records."""
-    from .meta import to_records      # SeriesMeta or dicts; validated there (plan 09)
+    from .meta import to_records  # SeriesMeta or dicts; validated there (plan 09)
+
     records = to_records(source, records)
     path = source_dir(source) / "series.jsonl"
     with _FileLock(path.with_name("series.jsonl.lock")):
@@ -623,7 +657,7 @@ def write_series_meta(source: str, records: Iterable) -> Path:
                 if line.strip():
                     try:
                         rec = json.loads(line)
-                    except ValueError:       # a line damaged by an earlier, unprotected write
+                    except ValueError:  # a line damaged by an earlier, unprotected write
                         continue
                     existing[rec["series_id"]] = rec
         for rec in records:
@@ -637,7 +671,7 @@ def write_series_meta(source: str, records: Iterable) -> Path:
             f.write(new)
         try:
             _replace(tmp, path)
-        except PermissionError:          # a reader that never lets go: write in place, as before
+        except PermissionError:  # a reader that never lets go: write in place, as before
             log.warning("[%s] series.jsonl is held open by a reader: written in place", source)
             with path.open("w", encoding="utf-8", newline="\n") as f:
                 f.write(new)
@@ -645,24 +679,22 @@ def write_series_meta(source: str, records: Iterable) -> Path:
     return path
 
 
-def tidy(df: pd.DataFrame, id_cols: list[str] | str, time_col: str, value_cols: list[str],
-         prefix: str) -> pd.DataFrame:
+def tidy(df: pd.DataFrame, id_cols: list[str] | str, time_col: str, value_cols: list[str], prefix: str) -> pd.DataFrame:
     """Melt a wide frame into tidy (series_id, timestamp, value).
 
     series_id = prefix + ':' + '/'.join(id_cols values) + ':' + value column name
     """
     if isinstance(id_cols, str):
         id_cols = [id_cols]
-    long = df.melt(id_vars=id_cols + [time_col], value_vars=value_cols,
-                   var_name="variable", value_name="value")
+    long = df.melt(id_vars=id_cols + [time_col], value_vars=value_cols, var_name="variable", value_name="value")
     ids = long[id_cols].astype(str).agg("/".join, axis=1) if id_cols else ""
     long["series_id"] = prefix + ":" + ids + ":" + long["variable"].astype(str)
     return long.rename(columns={time_col: "timestamp"})[["series_id", "timestamp", "value"]]
 
 
 _PERIOD_PATTERNS = [
-    (r"^(\d{4})M(\d{2})$", lambda y, m: f"{y}-{m}-01"),          # SiStat 2000M01
-    (r"^(\d{4})-(\d{2})$", lambda y, m: f"{y}-{m}-01"),          # Eurostat 2000-01
+    (r"^(\d{4})M(\d{2})$", lambda y, m: f"{y}-{m}-01"),  # SiStat 2000M01
+    (r"^(\d{4})-(\d{2})$", lambda y, m: f"{y}-{m}-01"),  # Eurostat 2000-01
     (r"^(\d{4})Q([1-4])$", lambda y, q: f"{y}-{3 * int(q) - 2:02d}-01"),
     (r"^(\d{4})-Q([1-4])$", lambda y, q: f"{y}-{3 * int(q) - 2:02d}-01"),
     (r"^(\d{4})-?S([12])$", lambda y, h: f"{y}-{6 * int(h) - 5:02d}-01"),  # semesters 2024-S1, 2024S2
@@ -692,8 +724,11 @@ def parse_period(code: str) -> pd.Timestamp | None:
         return None
 
 
-def jsonstat_frame(js: dict, prefix: str, day_dim: str | None = None,
-                   ) -> tuple[pd.DataFrame, dict[str, dict]]:
+def jsonstat_frame(
+    js: dict,
+    prefix: str,
+    day_dim: str | None = None,
+) -> tuple[pd.DataFrame, dict[str, dict]]:
     """Flatten a JSON-stat 2.0 dataset (SiStat, Eurostat) into tidy rows.
 
     series_id = prefix + ':' + '/'.join(codes of non-time dims).

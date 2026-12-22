@@ -16,6 +16,7 @@ http://127.0.0.1, for which no certificate is valid).
 The old pages (sensor map, heatmaps, catalogue, jobs) and what fed them were removed on 2026-12-20
 (D-050); the application under web/ replaces them.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -37,8 +38,8 @@ log = logging.getLogger("soca_fm.dashboard")
 
 
 class State:
-    https_port = 0              # set while HTTPS is served: HTTP then redirects to it
-    hsts = False                # the certificate is from a CA: browsers may insist on HTTPS
+    https_port = 0  # set while HTTPS is served: HTTP then redirects to it
+    hsts = False  # the certificate is from a CA: browsers may insist on HTTPS
 
 
 def is_loopback(ip: str) -> bool:
@@ -51,12 +52,15 @@ def is_loopback(ip: str) -> bool:
 
 def public_alerts(a: dict) -> dict:
     levels = [p.get("level") for p in a["open"]]
-    return {"restricted": True, "count": len(levels),
-            "worst": "critical" if "critical" in levels else levels[0] if levels else None}
+    return {
+        "restricted": True,
+        "count": len(levels),
+        "worst": "critical" if "critical" in levels else levels[0] if levels else None,
+    }
 
 
 PACKED = ("text/", "application/json", "application/javascript", "image/svg", "application/geo+json")
-_packed: dict = {}        # static file -> (mtime_ns, size, gzip bytes)
+_packed: dict = {}  # static file -> (mtime_ns, size, gzip bytes)
 
 
 def _static_body(f: Path, st, ctype: str, accepts_gzip: bool) -> tuple[bytes, bool]:
@@ -71,17 +75,21 @@ def _static_body(f: Path, st, ctype: str, accepts_gzip: bool) -> tuple[bytes, bo
 APP_DIST = Path(__file__).resolve().parents[3] / "web" / "dist"
 # the map page's background tiles come from Esri and OpenStreetMap; nothing else is loaded from elsewhere
 TILE_HOSTS = "https://server.arcgisonline.com https://tile.openstreetmap.org"
-APP_POLICY = (f"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {TILE_HOSTS}; "
-              "frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+APP_POLICY = (
+    f"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {TILE_HOSTS}; "
+    "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+)
 
 
 class Server(ThreadingHTTPServer):
     """A visitor (mostly a scanner) that drops the connection or fails the TLS handshake is not an
     error of ours: one debug line, no traceback in the log."""
+
     daemon_threads = True
 
     def handle_error(self, request, client_address):
         import sys
+
         e = sys.exc_info()[1]
         if isinstance(e, (ConnectionError, TimeoutError, ssl.SSLError, OSError)):
             log.debug("connection from %s ended: %s", client_address[0], type(e).__name__)
@@ -91,21 +99,21 @@ class Server(ThreadingHTTPServer):
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "soca-fm-dashboard"
-    protocol_version = "HTTP/1.1"     # connections are kept: a page's 20 requests are not 20 TLS handshakes
-    timeout = 30                      # ... but an idle one does not hold its thread for ever
-    dist = APP_DIST                   # the built web application (plan 15)
+    protocol_version = "HTTP/1.1"  # connections are kept: a page's 20 requests are not 20 TLS handshakes
+    timeout = 30  # ... but an idle one does not hold its thread for ever
+    dist = APP_DIST  # the built web application (plan 15)
 
     def _tls(self) -> bool:
         return isinstance(self.connection, ssl.SSLSocket)
 
-    forwarded = False                 # this answer is the API's: its own headers stand
+    forwarded = False  # this answer is the API's: its own headers stand
 
-    def end_headers(self):              # on every answer, whichever branch wrote it
+    def end_headers(self):  # on every answer, whichever branch wrote it
         if not self.forwarded:
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Security-Policy", APP_POLICY)
             self.send_header("Referrer-Policy", "same-origin")
-        if self.close_connection:       # tell the visitor, who would else reuse it and fail
+        if self.close_connection:  # tell the visitor, who would else reuse it and fail
             self.send_header("Connection", "close")
         if State.hsts and self._tls():
             self.send_header("Strict-Transport-Security", "max-age=31536000")
@@ -113,8 +121,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def _to_https(self, path: str) -> bool:
         """Answer a plain HTTP request with a redirect; False if it is to be served as it is."""
-        if (not State.https_port or self._tls() or path.startswith("/.well-known/acme-challenge/")
-                or is_loopback(self.client_address[0])):
+        if (
+            not State.https_port
+            or self._tls()
+            or path.startswith("/.well-known/acme-challenge/")
+            or is_loopback(self.client_address[0])
+        ):
             return False
         host = re.sub(r":\d+$", "", self.headers.get("Host", ""))
         if not re.fullmatch(r"[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\]", host):
@@ -133,8 +145,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):  # quieter access log
         log.debug("%s %s", self.address_string(), fmt % args)
 
-    def _send(self, code: int, body: bytes, ctype: str, cache: str = "no-store", packed: bool = False,
-              etag: str = ""):
+    def _send(self, code: int, body: bytes, ctype: str, cache: str = "no-store", packed: bool = False, etag: str = ""):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         if packed:
@@ -155,9 +166,21 @@ class Handler(BaseHTTPRequestHandler):
 
     # ------------------------------------------------------------------ /api/v1: the API of the digital twin
     API_PREFIX = "/api/v1"
-    API_BODY_MAX = 1 << 20            # bytes of a request body passed on; the API takes small JSON only
-    HOP = frozenset({"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer",
-                     "transfer-encoding", "upgrade", "content-length", "host"})
+    API_BODY_MAX = 1 << 20  # bytes of a request body passed on; the API takes small JSON only
+    HOP = frozenset(
+        {
+            "connection",
+            "keep-alive",
+            "proxy-authenticate",
+            "proxy-authorization",
+            "te",
+            "trailer",
+            "transfer-encoding",
+            "upgrade",
+            "content-length",
+            "host",
+        }
+    )
 
     def _is_api(self, path: str) -> bool:
         return path == self.API_PREFIX or path.startswith(self.API_PREFIX + "/")
@@ -172,6 +195,7 @@ class Handler(BaseHTTPRequestHandler):
         import http.client
 
         from ..jobs.common import setting
+
         upstream = setting("SOCA_FM_API_UPSTREAM")
         if not upstream:
             return self._json({"error": "unknown endpoint"}, 404)
@@ -186,8 +210,11 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
             return self._json({"error": "request body too large"}, 413)
         body = self.rfile.read(length) if length else None
-        headers = {k: v for k, v in self.headers.items()
-                   if k.lower() not in self.HOP and not k.lower().startswith(("x-forwarded-", "forwarded"))}
+        headers = {
+            k: v
+            for k, v in self.headers.items()
+            if k.lower() not in self.HOP and not k.lower().startswith(("x-forwarded-", "forwarded"))
+        }
         headers["X-Forwarded-For"] = self.client_address[0]
         headers["X-Forwarded-Proto"] = "https" if self._tls() else "http"
         if self.headers.get("Host"):
@@ -206,7 +233,7 @@ class Handler(BaseHTTPRequestHandler):
         self.forwarded = True
         try:
             self.send_response(answer.status)
-            for k, v in answer.getheaders():      # a list: several Set-Cookie lines stay several
+            for k, v in answer.getheaders():  # a list: several Set-Cookie lines stay several
                 if k.lower() not in self.HOP and k.lower() not in ("server", "date"):
                     self.send_header(k, v)
             self.send_header("Content-Length", str(len(data)))
@@ -223,7 +250,7 @@ class Handler(BaseHTTPRequestHandler):
             if not self._to_https(path):
                 self._forward()
             return
-        self.close_connection = True          # a body, if any, is not read: the connection cannot be kept
+        self.close_connection = True  # a body, if any, is not read: the connection cannot be kept
         if not self._to_https(path):
             self._json({"error": "unknown endpoint"}, 404)
 
@@ -236,16 +263,19 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if self._is_api(path):
                 return self._forward()
-            if path == "/api/jobs":               # atena watches the supervisor through age_s
+            if path == "/api/jobs":  # atena watches the supervisor through age_s
                 from ..jobs import report
+
                 s = report.snapshot()
                 self._json({"restricted": True, "age_s": s["age_s"], "now": s["now"]})
-            elif path == "/api/alerts":           # the supervisor asks this of its own site
+            elif path == "/api/alerts":  # the supervisor asks this of its own site
                 from ..jobs import report
+
                 self._json(public_alerts(report.alerts()))
-            elif path.startswith("/tiles/"):      # /tiles/<map>/<z>/<x>/<y>.jpg: GURS background, cached
+            elif path.startswith("/tiles/"):  # /tiles/<map>/<z>/<x>/<y>.jpg: GURS background, cached
                 from . import tiles
-                parts = path[len("/tiles/"):].split("/")
+
+                parts = path[len("/tiles/") :].split("/")
                 try:
                     name, z, x, y = parts[0], int(parts[1]), int(parts[2]), int(parts[3].split(".")[0])
                 except (IndexError, ValueError):
@@ -257,21 +287,22 @@ class Handler(BaseHTTPRequestHandler):
                     self._send(200, body, "image/jpeg", "public, max-age=2592000")
             elif path.startswith("/.well-known/acme-challenge/"):
                 from .acme_cert import CHALLENGES
+
                 token = path.rsplit("/", 1)[-1]
                 f = CHALLENGES / token
                 if not token.replace("-", "").replace("_", "").isalnum() or not f.is_file():
                     return self._send(404, b"not found", "text/plain")
                 self._send(200, f.read_bytes(), "text/plain")
-            elif path.startswith("/api/"):        # no page of the application lives there: an old or wrong address
+            elif path.startswith("/api/"):  # no page of the application lives there: an old or wrong address
                 self._json({"error": "unknown endpoint"}, 404)
             else:
                 self._app_file(path)
-        except (BrokenPipeError, ConnectionError, TimeoutError):   # the visitor left
+        except (BrokenPipeError, ConnectionError, TimeoutError):  # the visitor left
             self.close_connection = True
         except Exception:  # never kill the server on one bad request
             ref = uuid.uuid4().hex[:8]
             log.exception("request failed (ref %s): %s", ref, self.path.split("?", 1)[0])
-            try:                 # what went wrong is in the log, not in the answer
+            try:  # what went wrong is in the log, not in the answer
                 self._json({"error": "internal error", "ref": ref}, 500)
             except OSError:
                 self.close_connection = True
@@ -283,12 +314,13 @@ class Handler(BaseHTTPRequestHandler):
         rel = urllib.parse.unquote(path).lstrip("/")
         f = (root / rel).resolve()
         if not rel or root not in f.parents or not f.is_file():
-            if "." in rel.rsplit("/", 1)[-1]:              # a file was meant, and there is none
+            if "." in rel.rsplit("/", 1)[-1]:  # a file was meant, and there is none
                 return self._send(404, b"not found", "text/plain")
             f = root / "index.html"
             if not f.is_file():
-                return self._send(503, b"the web application is not built: npm ci && npm run build in web/",
-                                  "text/plain")
+                return self._send(
+                    503, b"the web application is not built: npm ci && npm run build in web/", "text/plain"
+                )
         ctype = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
         if ctype.startswith("text/") or ctype.endswith("javascript"):
             ctype += "; charset=utf-8"
@@ -309,6 +341,7 @@ class Handler(BaseHTTPRequestHandler):
 def cert_watcher(ctx: ssl.SSLContext, cert: Path, key: Path):
     """Reload the certificate when the files change; renew Let's Encrypt certs < 30 days."""
     from . import acme_cert
+
     mtime, last_renew_try = cert.stat().st_mtime, 0.0
     while True:
         time.sleep(600)
@@ -335,12 +368,14 @@ def main(argv=None):
     p.add_argument("--cert", default=None, help="PEM certificate (default data/dashboard/tls/cert.pem)")
     p.add_argument("--key", default=None, help="PEM private key (default data/dashboard/tls/key.pem)")
     a = p.parse_args(argv)
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
-                        datefmt="%H:%M:%S")
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s", datefmt="%H:%M:%S"
+    )
     servers = []
     if a.https_port:
         from ..ingest.common import DATA_DIR
         from .tls import default_hostnames, ensure_self_signed
+
         cert = Path(a.cert) if a.cert else DATA_DIR / "dashboard" / "tls" / "cert.pem"
         key = Path(a.key) if a.key else DATA_DIR / "dashboard" / "tls" / "key.pem"
         if ensure_self_signed(cert, key, default_hostnames()):
@@ -352,6 +387,7 @@ def main(argv=None):
         s.socket = ctx.wrap_socket(s.socket, server_side=True, do_handshake_on_connect=False)
         servers.append(s)
         from .acme_cert import is_acme_cert
+
         State.https_port, State.hsts = a.https_port, not a.cert and is_acme_cert()
         threading.Thread(target=cert_watcher, args=(ctx, cert, key), daemon=True).start()
         log.info("web site on https://%s:%d/", a.host, a.https_port)

@@ -13,6 +13,7 @@ sensor of the same place reads ``HUMID`` % or more in that quarter hour, and at 
 (``PM_TOP``, the SDS011's 999.9 ug/m3), where it no longer measures. Positions are rounded by the project. Only sensors that were online in some run are known, so sensors
 that stopped before December 2026 are missing.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -34,7 +35,9 @@ from .poller import FeedSpec, Poller
 
 NAME = "sensor_community"
 DOMAIN = "aq"
-DESCRIPTION = "Sensor.Community citizen sensors in Slovenia: PM10, PM2.5, temperature, humidity, pressure (15-min means)"
+DESCRIPTION = (
+    "Sensor.Community citizen sensors in Slovenia: PM10, PM2.5, temperature, humidity, pressure (15-min means)"
+)
 AUTH = None
 LIVE = "https://data.sensor.community/airrohr/v1/filter/country=SI"
 ARCHIVE = "https://archive.sensor.community"
@@ -50,17 +53,31 @@ PROVENANCE = dict(
     checked="2026-12-19",
 )
 FIRST = dt.date(2015, 10, 1)
-BOX = (45.4, 46.9, 13.3, 16.7)     # a sensor may have stood in another country before
-VARS = {"P1": ("pm10", "µg/m3", 1, "PM10"), "P2": ("pm25", "µg/m3", 1, "PM2.5"),
-        "temperature": ("temperature", "°C", 1, "Air temperature"),
-        "humidity": ("humidity", "%", 1, "Relative humidity"), "pressure": ("pressure", "hPa", 0.01, "Air pressure")}
+BOX = (45.4, 46.9, 13.3, 16.7)  # a sensor may have stood in another country before
+VARS = {
+    "P1": ("pm10", "µg/m3", 1, "PM10"),
+    "P2": ("pm25", "µg/m3", 1, "PM2.5"),
+    "temperature": ("temperature", "°C", 1, "Air temperature"),
+    "humidity": ("humidity", "%", 1, "Relative humidity"),
+    "pressure": ("pressure", "hPa", 0.01, "Air pressure"),
+}
 # settlement or city district at the (rounded) position, from OpenStreetMap
-PLACES = {3627: "Ravne na Koroškem – Tolsti Vrh", 4950: "Ljubljana – Vič", 11115: "Ljubljana – Sostro",
-          30315: "Ljubljana – Koseze", 36499: "Gozd Martuljek", 44525: "Deskle", 51963: "Ljubljana – Štepanjsko naselje",
-          63169: "Ljubljana – Vevče", 73114: "Seča", 89929: "Maribor", 94619: "Nova Gorica – Rožna Dolina"}
+PLACES = {
+    3627: "Ravne na Koroškem – Tolsti Vrh",
+    4950: "Ljubljana – Vič",
+    11115: "Ljubljana – Sostro",
+    30315: "Ljubljana – Koseze",
+    36499: "Gozd Martuljek",
+    44525: "Deskle",
+    51963: "Ljubljana – Štepanjsko naselje",
+    63169: "Ljubljana – Vevče",
+    73114: "Seča",
+    89929: "Maribor",
+    94619: "Nova Gorica – Rožna Dolina",
+}
 PM = ("pm10", "pm25")
-HUMID = 95.0       # % relative humidity: water droplets are counted as particles
-PM_TOP = 999.9     # ug/m3: the top of the SDS011's range (also the PMS sensors'), not a measurement
+HUMID = 95.0  # % relative humidity: water droplets are counted as particles
+PM_TOP = 999.9  # ug/m3: the top of the SDS011's range (also the PMS sensors'), not a measurement
 log = logging.getLogger(__name__)
 
 
@@ -79,8 +96,11 @@ def parse_day(text: str, sensor: int) -> pd.DataFrame:
     for c, (var, _, scale, _) in VARS.items():
         if c in df.columns:
             m = pd.to_numeric(df[c], errors="coerce").groupby(ts).mean().dropna() * scale
-            out.append(pd.DataFrame({"series_id": f"{NAME}:{sensor}:{var}", "timestamp": m.index,
-                                     "value": m.round(3).to_numpy()}))
+            out.append(
+                pd.DataFrame(
+                    {"series_id": f"{NAME}:{sensor}:{var}", "timestamp": m.index, "value": m.round(3).to_numpy()}
+                )
+            )
     if not out:
         return pd.DataFrame(columns=["series_id", "timestamp", "value", "quality_flag"])
     df = pd.concat(out, ignore_index=True)
@@ -100,21 +120,39 @@ def mask_humid(pm: pd.DataFrame, humidity: pd.Series | None) -> pd.DataFrame:
     return pm
 
 
-LIVE_EVERY = dt.timedelta(minutes=5)     # the live API gives the readings of the last 5 minutes
+LIVE_EVERY = dt.timedelta(minutes=5)  # the live API gives the readings of the last 5 minutes
 SPEC = Connector(
-    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
-    products=[Product("archive", mode="periodic", every=dt.timedelta(days=1), job="sensor_community",
-                      title="Sensor.Community citizen sensors", timeout=dt.timedelta(minutes=2880),
-                      late=dt.timedelta(minutes=4500),
-                      ),      # planned from the sensors of the last run (sensors.json)
-              # the present, minutes behind; the archive brings the same the day after, so a gap is not lost
-              # a loop, not a job per poll: the readings of the last half hour are kept in memory
-              Product("live", mode="poll", every=LIVE_EVERY, job="sensor_community_live", args="live",
-                      title="Sensor.Community citizen sensors, live", feeds={"live": dt.timedelta(minutes=30)})],
+    name=NAME,
+    domain=DOMAIN,
+    title=DESCRIPTION,
+    auth=AUTH,
+    provenance=PROVENANCE,
+    products=[
+        Product(
+            "archive",
+            mode="periodic",
+            every=dt.timedelta(days=1),
+            job="sensor_community",
+            title="Sensor.Community citizen sensors",
+            timeout=dt.timedelta(minutes=2880),
+            late=dt.timedelta(minutes=4500),
+        ),  # planned from the sensors of the last run (sensors.json)
+        # the present, minutes behind; the archive brings the same the day after, so a gap is not lost
+        # a loop, not a job per poll: the readings of the last half hour are kept in memory
+        Product(
+            "live",
+            mode="poll",
+            every=LIVE_EVERY,
+            job="sensor_community_live",
+            args="live",
+            title="Sensor.Community citizen sensors, live",
+            feeds={"live": dt.timedelta(minutes=30)},
+        ),
+    ],
     default=("archive",),
 )
-REFRESH_OPEN = dt.timedelta(hours=20)     # a month still being written is asked again once a day
-EMPTY_MONTHS = 12                         # this many empty months in a row: the sensor did not exist before
+REFRESH_OPEN = dt.timedelta(hours=20)  # a month still being written is asked again once a day
+EMPTY_MONTHS = 12  # this many empty months in a row: the sensor did not exist before
 
 
 def known_sensors() -> dict[int, dict]:
@@ -139,9 +177,13 @@ class Archive:
             loc = x["location"]
             if loc.get("indoor"):
                 continue
-            known[x["sensor"]["id"]] = {"type": x["sensor"]["sensor_type"]["name"], "lat": float(loc["latitude"]),
-                                        "lon": float(loc["longitude"]), "elevation": loc.get("altitude"),
-                                        "location": loc["id"]}
+            known[x["sensor"]["id"]] = {
+                "type": x["sensor"]["sensor_type"]["name"],
+                "lat": float(loc["latitude"]),
+                "lon": float(loc["longitude"]),
+                "elevation": loc.get("altitude"),
+                "location": loc["id"],
+            }
         path.write_text(json.dumps(known, indent=1), "utf-8")
         return known
 
@@ -152,8 +194,11 @@ class Archive:
     def day(self, sid: int, kind: str, day: dt.date) -> str | None:
         f = f"{day}_{kind.lower()}_sensor_{sid}.csv"
         # finished years are moved into a folder of their own, most of them gzipped
-        urls = [f"{ARCHIVE}/{day}/{f}"] if day.year == self.today.year else [
-            f"{ARCHIVE}/{day.year}/{day}/{f}.gz", f"{ARCHIVE}/{day.year}/{day}/{f}", f"{ARCHIVE}/{day}/{f}"]
+        urls = (
+            [f"{ARCHIVE}/{day}/{f}"]
+            if day.year == self.today.year
+            else [f"{ARCHIVE}/{day.year}/{day}/{f}.gz", f"{ARCHIVE}/{day.year}/{day}/{f}", f"{ARCHIVE}/{day}/{f}"]
+        )
         for u in urls:
             r = self._get(u)
             if r.status_code == 404:
@@ -188,8 +233,15 @@ def plan(product: str, opts: Options, sensors: dict[int, dict] | None = None) ->
     for sid, s in sorted(sensors.items(), key=lambda kv: kv[1]["type"] in PM_TYPES):
         for m in months:
             last = m.end_time.date()
-            out.append(Chunk(f"{sid}_{m}", m.start_time.date(), min(last, end), last >= end - dt.timedelta(days=3),
-                             item=(sid, s["type"])))
+            out.append(
+                Chunk(
+                    f"{sid}_{m}",
+                    m.start_time.date(),
+                    min(last, end),
+                    last >= end - dt.timedelta(days=3),
+                    item=(sid, s["type"]),
+                )
+            )
     return out
 
 
@@ -197,15 +249,35 @@ PM_TYPES = ("SDS011", "SDS021", "PMS1003", "PMS3003", "PMS5003", "PMS6003", "PMS
 
 
 def meta_of(sid: int, s: dict, series: set[str]) -> list[SeriesMeta]:
-    return [SeriesMeta(f"{NAME}:{sid}:{var}", domain=DOMAIN, station_id=str(s["location"]),
-                       station_name=place_name(s["location"], s["lat"], s["lon"]), variable=var, unit=unit,
-                       period=period("15min"), statistic="mean", time_label="period_start", time_source="feed",
-                       lat=s["lat"], lon=s["lon"], coord_source="Sensor.Community, rounded by the project",
-                       extra={"freq": "15min", "label": f"{label}, citizen sensor {sid}",
-                              "elevation": s["elevation"], "sensor_type": s["type"], "region": "SI",
-                              "covariate_type": "past", "timestamp_note": "UTC start of the 15-min interval",
-                              "provenance": f"Sensor.Community, {ARCHIVE}"})
-            for var, unit, _, label in VARS.values() if f"{NAME}:{sid}:{var}" in series]
+    return [
+        SeriesMeta(
+            f"{NAME}:{sid}:{var}",
+            domain=DOMAIN,
+            station_id=str(s["location"]),
+            station_name=place_name(s["location"], s["lat"], s["lon"]),
+            variable=var,
+            unit=unit,
+            period=period("15min"),
+            statistic="mean",
+            time_label="period_start",
+            time_source="feed",
+            lat=s["lat"],
+            lon=s["lon"],
+            coord_source="Sensor.Community, rounded by the project",
+            extra={
+                "freq": "15min",
+                "label": f"{label}, citizen sensor {sid}",
+                "elevation": s["elevation"],
+                "sensor_type": s["type"],
+                "region": "SI",
+                "covariate_type": "past",
+                "timestamp_note": "UTC start of the 15-min interval",
+                "provenance": f"Sensor.Community, {ARCHIVE}",
+            },
+        )
+        for var, unit, _, label in VARS.values()
+        if f"{NAME}:{sid}:{var}" in series
+    ]
 
 
 def parse_live(records: list[dict]) -> tuple[pd.DataFrame, dict[int, dict]]:
@@ -219,8 +291,13 @@ def parse_live(records: list[dict]) -> tuple[pd.DataFrame, dict[int, dict]]:
             continue
         if loc.get("indoor") or not (BOX[0] <= lat <= BOX[1] and BOX[2] <= lon <= BOX[3]):
             continue
-        sensors[sid] = {"type": sen.get("sensor_type", {}).get("name"), "lat": lat, "lon": lon,
-                        "elevation": loc.get("altitude"), "location": loc["id"]}
+        sensors[sid] = {
+            "type": sen.get("sensor_type", {}).get("name"),
+            "lat": lat,
+            "lon": lon,
+            "elevation": loc.get("altitude"),
+            "location": loc["id"],
+        }
         ts = pd.to_datetime(x.get("timestamp"), utc=True, errors="coerce")
         for v in x.get("sensordatavalues") or ():
             if v.get("value_type") in VARS and not pd.isna(ts):
@@ -283,7 +360,7 @@ def run(product: str, opts: Options) -> list[str] | None:
             return []
         poller = Live()
         if not opts.once:
-            poller.run()                   # for ever
+            poller.run()  # for ever
         stats = poller.run(once=True)
         if stats and all(n < 0 for n in stats.values()):
             raise RuntimeError("the live API could not be read")
@@ -293,9 +370,9 @@ def run(product: str, opts: Options) -> list[str] | None:
     arc = Archive(opts.today)
     sensors = arc.sensors()
     log.info("%s: %d sensors", NAME, len(sensors))
-    gap: dict[int, int] = {}                # per sensor: empty months in a row (newest first)
-    seen: dict[int, set[str]] = {}          # per sensor: series stored in this run, for its metadata
-    humid: dict[tuple[int, str], pd.Series] = {}   # (place, month): humidity by quarter hour, for the PM there
+    gap: dict[int, int] = {}  # per sensor: empty months in a row (newest first)
+    seen: dict[int, set[str]] = {}  # per sensor: series stored in this run, for its metadata
+    humid: dict[tuple[int, str], pd.Series] = {}  # (place, month): humidity by quarter hour, for the PM there
 
     def flush(only_others_than: int | None = None):
         for sid in [k for k in seen if k != only_others_than]:
@@ -303,7 +380,7 @@ def run(product: str, opts: Options) -> list[str] | None:
 
     def fetch_one(c: Chunk):
         sid, kind = c.item
-        if gap.get(sid, 0) >= EMPTY_MONTHS:     # before the sensor existed: marked empty without asking
+        if gap.get(sid, 0) >= EMPTY_MONTHS:  # before the sensor existed: marked empty without asking
             return None
         days = [d.date() for d in pd.date_range(c.start, c.end)]
         df = arc.month(sid, kind, days, probe=gap.get(sid, 0) > 0)
@@ -320,10 +397,11 @@ def run(product: str, opts: Options) -> list[str] | None:
         return df
 
     def after(c: Chunk, df):
-        flush(only_others_than=c.item[0])       # the sensors before this one are finished
+        flush(only_others_than=c.item[0])  # the sensors before this one are finished
 
     try:
-        return run_chunks(NAME, plan(product, opts, sensors), fetch_one, opts, refresh_open_after=REFRESH_OPEN,
-                          after=after)
+        return run_chunks(
+            NAME, plan(product, opts, sensors), fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after
+        )
     finally:
         flush()

@@ -34,6 +34,7 @@ Politeness: every request passes the gate shared by all ARSO jobs (_arso_net: 20
 --pause seconds apart, daily limit, fallback through atena), station-list lookups included; a run stops after MAX_FAILS consecutive failed stations (rerun to resume).
 License: "Vir: ARSO".
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -57,23 +58,27 @@ from .timeutil import cet_to_utc
 
 NAME = "arso_hydro"
 DOMAIN = "hydro"
-MAX_FAILS = 5   # consecutive failed stations: ARSO is down or refusing us, stop asking
+MAX_FAILS = 5  # consecutive failed stations: ARSO is down or refusing us, stop asking
 DESCRIPTION = "ARSO rivers/sea/groundwater: validated daily archive (1900s→2024) + hourly recent pages"
 AUTH = None
 PROVENANCE = dict(
     publisher="Agencija Republike Slovenije za okolje (ARSO, Slovenian Environment Agency)",
     landing="https://vode.arso.gov.si/hidarhiv/",
-    endpoints=["https://vode.arso.gov.si/hidarhiv", "https://www.arso.gov.si/vode/podatki/",
-               "https://www.arso.gov.si/xml/vode/hidro_podatki_zadnji.xml", "https://gis.arso.gov.si/geoserver/ows",
-               "https://gis.arso.gov.si/related/atom/inspire/data/SI.ARSO.HIDR_MER_POV_VOD.zip",
-               "https://gis.arso.gov.si/related/atom/inspire/data/SI.ARSO.HID_MON_PODZ_VOD.zip",
-               "https://download.geonames.org/export/dump/SI.zip"],
+    endpoints=[
+        "https://vode.arso.gov.si/hidarhiv",
+        "https://www.arso.gov.si/vode/podatki/",
+        "https://www.arso.gov.si/xml/vode/hidro_podatki_zadnji.xml",
+        "https://gis.arso.gov.si/geoserver/ows",
+        "https://gis.arso.gov.si/related/atom/inspire/data/SI.ARSO.HIDR_MER_POV_VOD.zip",
+        "https://gis.arso.gov.si/related/atom/inspire/data/SI.ARSO.HID_MON_PODZ_VOD.zip",
+        "https://download.geonames.org/export/dump/SI.zip",
+    ],
     licence="CC BY 4.0 (ARSO lists its monitoring data on OPSI as 'Priznanje avtorstva (CC BY 4.0)', "
-            "no restrictions, cite the source); the ARSO pages themselves state no licence",
+    "no restrictions, cite the source); the ARSO pages themselves state no licence",
     licence_url="https://podatki.gov.si/dataset/hidroloski-monitoring-podzemnih-voda-meritve-gladine-podzemne-vode",
     attribution="Vir: ARSO. Approximate station positions: GeoNames (CC BY 4.0), https://www.geonames.org",
     notes="Validated archive (hidarhiv) lags about one year; the AMP pages ('recent') hold the last 30 days only, "
-          "so the sub-daily archive is built from our own repeated retrievals (see provenance records).",
+    "so the sub-daily archive is built from our own repeated retrievals (see provenance records).",
     checked="2026-12-19",
 )
 
@@ -85,27 +90,56 @@ INSPIRE = {  # INSPIRE ATOM downloads (EnvironmentalMonitoringFacility, EPSG:425
     "ground": "https://gis.arso.gov.si/related/atom/inspire/data/SI.ARSO.HID_MON_PODZ_VOD.zip",
 }
 KIND = {"surface": "pov_arhiv_tab.php", "ground": "pod_arhiv_tab.php"}
-VARS = {"vodostaj": "water_level_cm", "pretok": "discharge_m3s", "temp. vode": "water_temp_c",
-        "temperatura vode": "water_temp_c", "nivo": "gw_level_m_asl",
-        # sea stations (recent pages)
-        "gladina morja": "water_level_cm", "temperatura morja": "water_temp_c",
-        "višina valov": "wave_height_m", "perioda valovanja": "wave_period_s",
-        "hitrost morskega toka 2m": "current_speed_2m_cms", "hitrost morskega toka 10m": "current_speed_10m_cms"}
+VARS = {
+    "vodostaj": "water_level_cm",
+    "pretok": "discharge_m3s",
+    "temp. vode": "water_temp_c",
+    "temperatura vode": "water_temp_c",
+    "nivo": "gw_level_m_asl",
+    # sea stations (recent pages)
+    "gladina morja": "water_level_cm",
+    "temperatura morja": "water_temp_c",
+    "višina valov": "wave_height_m",
+    "perioda valovanja": "wave_period_s",
+    "hitrost morskega toka 2m": "current_speed_2m_cms",
+    "hitrost morskega toka 10m": "current_speed_10m_cms",
+}
 # The recent pages of the wells give "nivo" as the water table relative to the ground surface in cm
 # (negative: below it); only the validated archive gives metres above sea level. Same name as in the
 # 2020 crawl of these pages (atena).
 RECENT_GROUND = {"gw_level_m_asl": "gw_level_rel_surface_cm"}
-UNITS = {"water_level_cm": "cm", "discharge_m3s": "m3/s", "water_temp_c": "°C", "gw_level_m_asl": "m a.s.l.",
-         "gw_level_rel_surface_cm": "cm",
-         "wave_height_m": "m", "wave_period_s": "s", "current_speed_2m_cms": "cm/s",
-         "current_speed_10m_cms": "cm/s"}
+UNITS = {
+    "water_level_cm": "cm",
+    "discharge_m3s": "m3/s",
+    "water_temp_c": "°C",
+    "gw_level_m_asl": "m a.s.l.",
+    "gw_level_rel_surface_cm": "cm",
+    "wave_height_m": "m",
+    "wave_period_s": "s",
+    "current_speed_2m_cms": "cm/s",
+    "current_speed_10m_cms": "cm/s",
+}
 # Sea buoys absent from the hidarhiv menus (no validated archive): recent pages only.
 # 9400 position from hidro_podatki_zadnji.xml; 9410 is not in that feed (approximate).
 SEA_BUOYS = [
-    {"sifra": "9400", "station_name": "OB Piran (NIB)", "water_body": "Jadransko morje", "kind": "surface",
-     "lat": 45.55084, "lon": 13.54542, "coord_source": "hidro_podatki_zadnji"},
-    {"sifra": "9410", "station_name": "Debeli Rtič", "water_body": "Jadransko morje", "kind": "surface",
-     "lat": 45.59, "lon": 13.70, "coord_source": "approximate (cape)"},
+    {
+        "sifra": "9400",
+        "station_name": "OB Piran (NIB)",
+        "water_body": "Jadransko morje",
+        "kind": "surface",
+        "lat": 45.55084,
+        "lon": 13.54542,
+        "coord_source": "hidro_podatki_zadnji",
+    },
+    {
+        "sifra": "9410",
+        "station_name": "Debeli Rtič",
+        "water_body": "Jadransko morje",
+        "kind": "surface",
+        "lat": 45.59,
+        "lon": 13.70,
+        "coord_source": "approximate (cape)",
+    },
 ]
 log = logging.getLogger(__name__)
 
@@ -115,8 +149,7 @@ def _options(html: str, name: str) -> list[tuple[str, str]]:
     sel = soup.find("select", attrs={"name": name})
     if not sel:
         return []
-    return [(o.get("value", o.text).strip(), " ".join(o.text.split()))
-            for o in sel.find_all("option")]
+    return [(o.get("value", o.text).strip(), " ".join(o.text.split())) for o in sel.find_all("option")]
 
 
 def list_stations(sess, kind: str) -> pd.DataFrame:
@@ -141,8 +174,11 @@ def _var(col: str) -> str:
 
 
 def fetch_archive(sess, kind: str, sifra: str, y0: int, y1: int) -> pd.DataFrame:
-    r = sess.get(f"{HIDARHIV}/{KIND[kind]}", params={
-        "p_postaja": sifra, "p_od_leto": y0, "p_do_leto": y1, "b_oddo_CSV": 1}, timeout=120)
+    r = sess.get(
+        f"{HIDARHIV}/{KIND[kind]}",
+        params={"p_postaja": sifra, "p_od_leto": y0, "p_do_leto": y1, "b_oddo_CSV": 1},
+        timeout=120,
+    )
     r.raise_for_status()
     text = r.content.decode("utf-8", errors="replace")
     if not text.startswith("Datum"):
@@ -165,18 +201,20 @@ def fetch_recent(sess, kind: str, sifra: str) -> pd.DataFrame:
     tables = [t for t in pd.read_html(io.StringIO(r.text)) if "Datum" in t.columns]
     if not tables:
         return pd.DataFrame()
-    return recent_frame(tables[-1], kind, sifra)   # the first match is the page layout table wrapping the data table
+    return recent_frame(tables[-1], kind, sifra)  # the first match is the page layout table wrapping the data table
 
 
 def recent_frame(t: pd.DataFrame, kind: str, sifra: str) -> pd.DataFrame:
     """The data table of a recent page -> tidy rows."""
-    t["timestamp"] = cet_to_utc(pd.to_datetime(t["Datum"], format="%d.%m.%Y %H:%M", errors="coerce"))   # D-004
+    t["timestamp"] = cet_to_utc(pd.to_datetime(t["Datum"], format="%d.%m.%Y %H:%M", errors="coerce"))  # D-004
     long = t.melt(id_vars="timestamp", value_vars=[c for c in t.columns if c not in ("Datum", "timestamp")])
     var = long["variable"].map(_var)
     if kind == "ground":
         var = var.replace(RECENT_GROUND)
     long["series_id"] = f"arso:hydro:{kind}:{sifra}:" + var + ":hourly"
-    long["value"] = pd.to_numeric(long["value"].astype("string").str.replace(",", "."), errors="coerce")  # "-" = no data
+    long["value"] = pd.to_numeric(
+        long["value"].astype("string").str.replace(",", "."), errors="coerce"
+    )  # "-" = no data
     return long.dropna(subset=["value", "timestamp"])[["series_id", "timestamp", "value"]]
 
 
@@ -201,6 +239,7 @@ def _norm_name(s) -> str:
 def inspire_stations(sess, kind: str) -> pd.DataFrame:
     """localId, name, lat, lon of ARSO's INSPIRE monitoring facilities."""
     import zipfile
+
     r = sess.get(INSPIRE[kind], timeout=120)
     r.raise_for_status()
     save_raw(r.content, NAME, f"inspire_{kind}.zip")
@@ -221,7 +260,7 @@ def inspire_stations(sess, kind: str) -> pd.DataFrame:
                     elif tag == "name" and "name" not in rec:
                         rec["name"] = (e.text or "").strip()
                     elif tag == "pos" and "lat" not in rec:
-                        lat, lon = (float(x) for x in e.text.split()[:2])   # EPSG:4258: lat lon
+                        lat, lon = (float(x) for x in e.text.split()[:2])  # EPSG:4258: lat lon
                         rec["lat"], rec["lon"] = lat, lon
                 if rec.get("id") and "lat" in rec:
                     rows.append(rec)
@@ -241,21 +280,26 @@ def add_inspire_coords(sess, st: pd.DataFrame) -> pd.DataFrame:
         if kind == "surface":
             lut = {r.id: (r.lat, r.lon) for r in ins.itertuples()}
             key = st["sifra"].astype(str)
-        else:   # "Podgorje (Pod -1/14)" vs archive "Podgorje (Pod-1/14)"
-            lut = {_norm_name(r.name): (r.lat, r.lon) for r in ins.itertuples()}   # " - " occurs inside "(Men - 2/14)"
+        else:  # "Podgorje (Pod -1/14)" vs archive "Podgorje (Pod-1/14)"
+            lut = {_norm_name(r.name): (r.lat, r.lon) for r in ins.itertuples()}  # " - " occurs inside "(Men - 2/14)"
             key = st["station_name"].map(_norm_name)
         miss = (st["kind"] == kind) & st["lat"].isna()
         hit = miss & key.isin(lut.keys())
         st.loc[hit, "lat"] = [lut[k][0] for k in key[hit]]
         st.loc[hit, "lon"] = [lut[k][1] for k in key[hit]]
         st.loc[hit, "coord_source"] = "inspire" if kind == "surface" else "inspire (name match)"
-        log.info("INSPIRE %s: %d facilities, filled %d of %d missing coordinates",
-                 kind, len(ins), int(hit.sum()), int(miss.sum()))
+        log.info(
+            "INSPIRE %s: %d facilities, filled %d of %d missing coordinates",
+            kind,
+            len(ins),
+            int(hit.sum()),
+            int(miss.sum()),
+        )
     return st
 
 
-GEONAMES_SI = "https://download.geonames.org/export/dump/SI.zip"   # CC BY 4.0
-WFS = "https://gis.arso.gov.si/geoserver/ows"   # ARSO GIS ("Atlas okolja"); layer names discovered
+GEONAMES_SI = "https://download.geonames.org/export/dump/SI.zip"  # CC BY 4.0
+WFS = "https://gis.arso.gov.si/geoserver/ows"  # ARSO GIS ("Atlas okolja"); layer names discovered
 WFS_LAYER_HINTS = ("HIDR", "HID_", "POV_VOD", "PODZ", "VODOMER", "MM_HID")
 
 
@@ -264,8 +308,11 @@ def wfs_layers(sess) -> list[str]:
     r = sess.get(WFS, params={"service": "WFS", "version": "2.0.0", "request": "GetCapabilities"}, timeout=60)
     r.raise_for_status()
     root = xml_fromstring(r.content)
-    names = [e.text for e in root.iter() if e.tag.endswith("}Name") and e.text and
-             any(h in e.text.upper() for h in WFS_LAYER_HINTS)]
+    names = [
+        e.text
+        for e in root.iter()
+        if e.tag.endswith("}Name") and e.text and any(h in e.text.upper() for h in WFS_LAYER_HINTS)
+    ]
     return sorted(set(names))
 
 
@@ -277,9 +324,18 @@ def wfs_coords(sess, st: pd.DataFrame) -> pd.DataFrame:
     names = {_norm_name(n): s for n, s in zip(st["station_name"], st["sifra"].astype(str))}
     found: dict[str, tuple[float, float, str]] = {}
     for layer in wfs_layers(sess):
-        r = sess.get(WFS, params={"service": "WFS", "version": "2.0.0", "request": "GetFeature",
-                                  "typeNames": layer, "outputFormat": "application/json",
-                                  "srsName": "EPSG:4326"}, timeout=180)
+        r = sess.get(
+            WFS,
+            params={
+                "service": "WFS",
+                "version": "2.0.0",
+                "request": "GetFeature",
+                "typeNames": layer,
+                "outputFormat": "application/json",
+                "srsName": "EPSG:4326",
+            },
+            timeout=180,
+        )
         if r.status_code != 200 or not r.headers.get("content-type", "").startswith("application/json"):
             log.warning("WFS layer %s: HTTP %s %s", layer, r.status_code, r.headers.get("content-type"))
             continue
@@ -287,24 +343,37 @@ def wfs_coords(sess, st: pd.DataFrame) -> pd.DataFrame:
         if not feats:
             continue
         props = feats[0].get("properties", {}).keys()
+
         def score(k):
             return sum(str(f["properties"].get(k, "")).strip().split(".")[0] in ids for f in feats)
+
         key = max(props, key=score, default=None)
         by_id = key is not None and score(key) >= max(5, len(feats) // 10)
         n0 = len(found)
         for f in feats:
-            lon, lat = f["geometry"]["coordinates"][:2]   # GeoJSON: lon, lat
+            lon, lat = f["geometry"]["coordinates"][:2]  # GeoJSON: lon, lat
             if not (45 < lat < 47.5 and 13 < lon < 17):
                 continue
             sid = str(f["properties"].get(key, "")).strip().split(".")[0] if by_id else None
-            if sid not in ids:   # fall back to the station name
-                nm = next((str(v) for k, v in f["properties"].items() if "IME" in k.upper() or "NAZIV" in k.upper()
-                           or "NAME" in k.upper()), "")
+            if sid not in ids:  # fall back to the station name
+                nm = next(
+                    (
+                        str(v)
+                        for k, v in f["properties"].items()
+                        if "IME" in k.upper() or "NAZIV" in k.upper() or "NAME" in k.upper()
+                    ),
+                    "",
+                )
                 sid = names.get(_norm_name(nm)) or names.get(_norm_name(nm.split(" - ")[0]))
             if sid and sid not in found:
                 found[sid] = (lat, lon, f"wfs:{layer}")
-        log.info("WFS %s: %d features, id field %s, %d stations matched", layer, len(feats),
-                 key if by_id else "(by name)", len(found) - n0)
+        log.info(
+            "WFS %s: %d features, id field %s, %d stations matched",
+            layer,
+            len(feats),
+            key if by_id else "(by name)",
+            len(found) - n0,
+        )
     upd = st["sifra"].astype(str).map(found)
     want = upd.notna() & (st["lat"].isna() | st["coord_source"].astype(str).str.startswith("approximate"))
     st.loc[want, "lat"] = [v[0] for v in upd[want]]
@@ -317,6 +386,7 @@ def wfs_coords(sess, st: pd.DataFrame) -> pd.DataFrame:
 def _place(name: str) -> str:
     """'Šoštanj I' -> 'Šoštanj', 'Črnci (S-1059)' -> 'Črnci', 'Bača pri Modreju' stays."""
     import re
+
     s = re.sub(r"\(.*?\)", "", str(name)).strip()
     s = re.sub(r"\s+(?:[IVX]+|\d+)$", "", s).strip()
     return s.split(" - ")[0].strip()
@@ -328,6 +398,7 @@ def add_settlement_coords(sess, st: pd.DataFrame) -> pd.DataFrame:
     are left empty. Marked coord_source='approximate (settlement)'."""
     import math
     import zipfile
+
     st = st.copy()
     try:
         r = sess.get(GEONAMES_SI, timeout=120)
@@ -337,9 +408,16 @@ def add_settlement_coords(sess, st: pd.DataFrame) -> pd.DataFrame:
         return st
     save_raw(r.content, NAME, "geonames_SI.zip")
     with zipfile.ZipFile(io.BytesIO(r.content)) as z:
-        g = pd.read_csv(z.open("SI.txt"), sep="\t", header=None, quoting=3, dtype=str,
-                        usecols=[1, 2, 4, 5, 6], names=["name", "ascii", "lat", "lon", "fclass"])
-    g = g[g["fclass"].isin(["P", "S", "L"])]   # populated places first; sites/areas (e.g. springs, mills)
+        g = pd.read_csv(
+            z.open("SI.txt"),
+            sep="\t",
+            header=None,
+            quoting=3,
+            dtype=str,
+            usecols=[1, 2, 4, 5, 6],
+            names=["name", "ascii", "lat", "lon", "fclass"],
+        )
+    g = g[g["fclass"].isin(["P", "S", "L"])]  # populated places first; sites/areas (e.g. springs, mills)
     g["lat"], g["lon"] = g["lat"].astype(float), g["lon"].astype(float)
     g["key"] = g["name"].map(_norm_name)
     cand = {k: list(zip(v["lat"], v["lon"], v["fclass"])) for k, v in g.groupby("key")}
@@ -363,11 +441,14 @@ def add_settlement_coords(sess, st: pd.DataFrame) -> pd.DataFrame:
 def update_series_coords(st: pd.DataFrame) -> int:
     """Write station coordinates into existing series metadata (no data download)."""
     import json
+
     path = source_dir(NAME) / "series.jsonl"
     if not path.exists():
         return 0
-    lut = {str(r.sifra): (float(r.lat), float(r.lon), r.coord_source)
-           for r in st.dropna(subset=["lat", "lon"]).itertuples()}
+    lut = {
+        str(r.sifra): (float(r.lat), float(r.lon), r.coord_source)
+        for r in st.dropna(subset=["lat", "lon"]).itertuples()
+    }
     recs = []
     for line in path.read_text(encoding="utf-8").splitlines():
         if not line.strip():
@@ -382,25 +463,47 @@ def update_series_coords(st: pd.DataFrame) -> int:
 
 # --------------------------------------------------------------------------- #
 SPEC = Connector(
-    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE, lane="arso",
-    products=[Product("archive", mode="backfill"),                    # one file per station, whole history
-              Product("recent", mode="periodic"),                     # one file per station and run day
-              # the hourly record of every well that has such a page, before its 30 days are over (D-118)
-              Product("wells", mode="periodic", every=dt.timedelta(minutes=30), job="arso_wells",
-                      # half of the wells report once a day, at 06 UTC, and the forecast is made at 08:20 (D-121)
-                      args="--mode wells --between 06:40-08:10",
-                      title="ARSO groundwater: hourly record of the wells", timeout=dt.timedelta(hours=10),
-                      late=dt.timedelta(days=4)),
-              Product("stations", mode="import", chunked=False)],     # the station table and coordinates
+    name=NAME,
+    domain=DOMAIN,
+    title=DESCRIPTION,
+    auth=AUTH,
+    provenance=PROVENANCE,
+    lane="arso",
+    products=[
+        Product("archive", mode="backfill"),  # one file per station, whole history
+        Product("recent", mode="periodic"),  # one file per station and run day
+        # the hourly record of every well that has such a page, before its 30 days are over (D-118)
+        Product(
+            "wells",
+            mode="periodic",
+            every=dt.timedelta(minutes=30),
+            job="arso_wells",
+            # half of the wells report once a day, at 06 UTC, and the forecast is made at 08:20 (D-121)
+            args="--mode wells --between 06:40-08:10",
+            title="ARSO groundwater: hourly record of the wells",
+            timeout=dt.timedelta(hours=10),
+            late=dt.timedelta(days=4),
+        ),
+        Product("stations", mode="import", chunked=False),
+    ],  # the station table and coordinates
     default=("archive",),
-    options=[Opt("--kinds", default="surface,ground"),
-             Opt("--between", help="wells: ask only between these times of the day (UTC), 06:40-08:10"),
-             Opt("--stations", default="all", help="'all' or comma-separated sifra codes"),
-             Opt("--pause", type=float, default=15.0, help="seconds to wait after each response"),
-             Opt("--wait-wfs", type=float, default=0,
-                 help="stations: retry every HOURS until ARSO's WFS answers, then update and exit")],
-    aliases=[Alias("--mode", to="product"), Alias("--from-year", to="start", year=True),
-             Alias("--to-year", to="end", year=True)],
+    options=[
+        Opt("--kinds", default="surface,ground"),
+        Opt("--between", help="wells: ask only between these times of the day (UTC), 06:40-08:10"),
+        Opt("--stations", default="all", help="'all' or comma-separated sifra codes"),
+        Opt("--pause", type=float, default=15.0, help="seconds to wait after each response"),
+        Opt(
+            "--wait-wfs",
+            type=float,
+            default=0,
+            help="stations: retry every HOURS until ARSO's WFS answers, then update and exit",
+        ),
+    ],
+    aliases=[
+        Alias("--mode", to="product"),
+        Alias("--from-year", to="start", year=True),
+        Alias("--to-year", to="end", year=True),
+    ],
     # the commands of the scheduler's download queue
     downloads=[
         Download("--mode archive", queue="noauth:arso_hydro"),
@@ -413,6 +516,7 @@ FIRST_YEAR = 1900
 
 def _station_table(sess, kinds, refresh=False) -> pd.DataFrame:
     from .common import CACHE_DIR
+
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     path = CACHE_DIR / "arso_hydro_stations.csv"
     if path.exists() and not refresh:
@@ -427,7 +531,7 @@ def _station_table(sess, kinds, refresh=False) -> pd.DataFrame:
         st = add_settlement_coords(sess, st)
         try:
             st = wfs_coords(sess, st)
-        except Exception as e:   # ARSO GIS portal often down (503)
+        except Exception as e:  # ARSO GIS portal often down (503)
             log.warning("ARSO WFS unavailable (%s) — positions stay approximate where marked", e)
         st.to_csv(path, index=False)
     extra = pd.DataFrame([b for b in SEA_BUOYS if b["sifra"] not in set(st["sifra"].astype(str))])
@@ -440,10 +544,13 @@ def _stations_offline(kinds: list[str]) -> pd.DataFrame:
     """The station table without asking ARSO: the table kept by the last run, else the stations
     that have a file in the archive."""
     from .common import CACHE_DIR
+
     if (CACHE_DIR / "arso_hydro_stations.csv").exists():
         return _station_table(None, kinds)
     d = source_dir(NAME)
-    names = {p.name.split(".")[0] for p in d.glob("archive_*_*.*")} | {p.name for p in (d / "_empty").glob("archive_*_*")}
+    names = {p.name.split(".")[0] for p in d.glob("archive_*_*.*")} | {
+        p.name for p in (d / "_empty").glob("archive_*_*")
+    }
     rows = [{"sifra": n.split("_")[2], "kind": n.split("_")[1]} for n in sorted(names) if len(n.split("_")) == 3]
     rows += [b for b in SEA_BUOYS if b["sifra"] not in {r["sifra"] for r in rows}]
     st = pd.DataFrame(rows, columns=["sifra", "kind"]) if not rows else pd.DataFrame(rows)
@@ -458,6 +565,7 @@ def load_seen() -> dict[str, pd.Timestamp]:
     """The newest instant stored per hourly series by the recent pages. Absent or damaged: nothing
     is known, and the next run stores the whole page as the runs before plan 09 did."""
     import json
+
     try:
         raw = json.loads(_seen_path().read_text(encoding="utf-8"))
         return {k: pd.Timestamp(v) for k, v in raw.items()} if isinstance(raw, dict) else {}
@@ -473,6 +581,7 @@ def _save_seen(seen: dict) -> None:
     import os
 
     from .common import _replace
+
     path = _seen_path()
     tmp = path.with_name(f"{path.name}.{os.getpid()}.part")
     tmp.write_text(json.dumps({k: v.isoformat() for k, v in sorted(seen.items())}), encoding="utf-8")
@@ -488,7 +597,7 @@ def only_new(df: pd.DataFrame, seen: dict) -> pd.DataFrame:
 
 
 def _chunks(product: str, st: pd.DataFrame, opts: Options) -> list[Chunk]:
-    if product == "archive":   # the buoys have no validated archive
+    if product == "archive":  # the buoys have no validated archive
         st = st[~st["sifra"].astype(str).isin({b["sifra"] for b in SEA_BUOYS})]
     if opts.get("stations", "all") != "all":
         st = st[st["sifra"].isin(opts.stations.split(","))]
@@ -512,7 +621,7 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     """archive: one file per station (``archive_<kind>_<sifra>``), asked once. recent: one file per
     station and run day (``recent_<kind>_<sifra>_<day>``) with the rows newer than those of the
     runs before it."""
-    if product == "wells":       # the same files as of "recent": a page asked today is not asked again
+    if product == "wells":  # the same files as of "recent": a page asked today is not asked again
         return _chunks("recent", _wells(), opts)
     return _chunks(product, _stations_offline(opts.get("kinds", "surface,ground").split(",")), opts)
 
@@ -526,11 +635,11 @@ def _within(span: str, now: dt.datetime | None = None) -> bool:
 def run(product: str, opts: Options) -> list[str] | None:
     if opts.dry_run:
         return [] if product == "stations" else run_chunks(NAME, plan(product, opts), lambda c: None, opts)
-    if product == "wells":        # a live service: it does not queue behind the archives, only for its turn
+    if product == "wells":  # a live service: it does not queue behind the archives, only for its turn
         if opts.get("between") and not _within(opts.get("between")):
-            return []             # not the time of day; a page asked today is not asked again anyway
+            return []  # not the time of day; a page asked today is not asked again anyway
         return _run(product, opts, arso_session(pause=opts.get("pause", 15.0)), ["ground"])
-    sess = arso_session(wait=True, pause=opts.get("pause", 15.0))   # paces every request; failures: rerun to resume
+    sess = arso_session(wait=True, pause=opts.get("pause", 15.0))  # paces every request; failures: rerun to resume
     kinds = opts.get("kinds", "surface,ground").split(",")
     wait_wfs = opts.get("wait_wfs", 0)
     if product == "stations" and wait_wfs:
@@ -557,8 +666,13 @@ def _run(product: str, opts: Options, sess, kinds) -> list[str] | None:
     if product == "stations":
         n = update_series_coords(st)
         have = st["lat"].notna()
-        log.info("stations: %d of %d with coordinates (%s); %d series updated", int(have.sum()), len(st),
-                 st.loc[have, "coord_source"].value_counts().to_dict(), n)
+        log.info(
+            "stations: %d of %d with coordinates (%s); %d series updated",
+            int(have.sum()),
+            len(st),
+            st.loc[have, "coord_source"].value_counts().to_dict(),
+            n,
+        )
         for kind in ("surface", "ground"):
             m = st[(st["kind"] == kind) & ~have]
             log.info("%s stations still without coordinates: %d", kind, len(m))
@@ -567,8 +681,8 @@ def _run(product: str, opts: Options, sess, kinds) -> list[str] | None:
     log.info("%d stations (%s), mode=%s", len(todo), ",".join(kinds), product)
     if wells and not todo:
         raise RuntimeError("no well with an hourly page is known: run --mode recent --kinds ground once")
-    y0 = (opts.start.year if opts.start else FIRST_YEAR)
-    y1 = (opts.end.year if opts.end else opts.today.year)
+    y0 = opts.start.year if opts.start else FIRST_YEAR
+    y1 = opts.end.year if opts.end else opts.today.year
     fails = [0]
     seen = load_seen() if product == "recent" else {}
 
@@ -576,13 +690,20 @@ def _run(product: str, opts: Options, sess, kinds) -> list[str] | None:
         s = c.item
         try:
             with turn(NAME, yield_after=True):
-                df = (fetch_archive(sess, s["kind"], s["sifra"], y0, y1)
-                      if product == "archive" else fetch_recent(sess, s["kind"], s["sifra"]))
+                df = (
+                    fetch_archive(sess, s["kind"], s["sifra"], y0, y1)
+                    if product == "archive"
+                    else fetch_recent(sess, s["kind"], s["sifra"])
+                )
         except Exception:
             fails[0] += 1
-            if fails[0] >= MAX_FAILS:     # ARSO is down or refusing us: stop asking
-                log.error("%s %s failed, the %dth station in a row: stopping, rerun later to resume",
-                          s["kind"], s["sifra"], fails[0])
+            if fails[0] >= MAX_FAILS:  # ARSO is down or refusing us: stop asking
+                log.error(
+                    "%s %s failed, the %dth station in a row: stopping, rerun later to resume",
+                    s["kind"],
+                    s["sifra"],
+                    fails[0],
+                )
                 raise StopRun(f"{fails[0]} stations failed in a row") from None
             raise
         fails[0] = 0
@@ -590,19 +711,34 @@ def _run(product: str, opts: Options, sess, kinds) -> list[str] | None:
 
     def after(c: Chunk, df):
         s = c.item
-        if product == "recent":       # after the file is on disk: what it holds need not be stored again
+        if product == "recent":  # after the file is on disk: what it holds need not be stored again
             seen.update(df.groupby("series_id")["timestamp"].max().to_dict())
             _save_seen(seen)
-        write_series_meta(NAME, [
-            SeriesMeta(sid, domain=DOMAIN, station_id=s["sifra"], station_name=_text(s.get("station_name")),
-                       lat=to_number(s.get("lat")), lon=to_number(s.get("lon")),
-                       variable=sid.split(":")[4], unit=UNITS.get(sid.split(":")[4]),
-                       period="1 day" if sid.endswith(":daily") else "1 hour",
-                       time_label="local_day" if sid.endswith(":daily") else None, time_source="feed",
-                       extra={"water_body": _text(s.get("water_body")), "kind": s["kind"],
-                              "gauge_zero_m": _text(s.get("kota_0")),
-                              "freq": "1D" if sid.endswith(":daily") else "1h"})
-            for sid in df["series_id"].unique()])
+        write_series_meta(
+            NAME,
+            [
+                SeriesMeta(
+                    sid,
+                    domain=DOMAIN,
+                    station_id=s["sifra"],
+                    station_name=_text(s.get("station_name")),
+                    lat=to_number(s.get("lat")),
+                    lon=to_number(s.get("lon")),
+                    variable=sid.split(":")[4],
+                    unit=UNITS.get(sid.split(":")[4]),
+                    period="1 day" if sid.endswith(":daily") else "1 hour",
+                    time_label="local_day" if sid.endswith(":daily") else None,
+                    time_source="feed",
+                    extra={
+                        "water_body": _text(s.get("water_body")),
+                        "kind": s["kind"],
+                        "gauge_zero_m": _text(s.get("kota_0")),
+                        "freq": "1D" if sid.endswith(":daily") else "1h",
+                    },
+                )
+                for sid in df["series_id"].unique()
+            ],
+        )
 
     # archive: a station listed but without archived values at all (e.g. 5400) is marked empty.
     # recent: a page with nothing new is marked too, under the name of the day, so it is asked once a day

@@ -27,7 +27,10 @@ BROWSERS = (
 )
 WAIT_S = 60.0
 QUIET_S = 1.0
-WIDTH, HEIGHT = 716, 12_000  # as wide as the paper between its margins, so that charts fill it; higher than any dashboard: all is in view
+WIDTH, HEIGHT = (
+    716,
+    12_000,
+)  # as wide as the paper between its margins, so that charts fill it; higher than any dashboard: all is in view
 # what the page says of itself: widgets drawn, still loading, failed
 STATE = """(() => {
   const all = [...document.querySelectorAll('section[data-type]')];

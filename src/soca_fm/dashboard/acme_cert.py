@@ -10,6 +10,7 @@ files the dashboard's HTTPS listener loads; the dashboard reloads them itself.
 --staging uses Let's Encrypt's test CA (untrusted certificates, generous limits)
 and writes to tls-staging/ so a working production certificate is never replaced.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -40,8 +41,11 @@ def _client(directory_url: str, account_dir: Path):
         pk = serialization.load_pem_private_key(key_file.read_bytes(), password=None)
     else:
         pk = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-        key_file.write_bytes(pk.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-                                              serialization.NoEncryption()))
+        key_file.write_bytes(
+            pk.private_bytes(
+                serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+            )
+        )
     jwk = jose.JWKRSA(key=pk)
     net = client.ClientNetwork(jwk, user_agent="soca-fm-dashboard")
     directory = client.ClientV2.get_directory(directory_url, net)
@@ -62,8 +66,9 @@ def issue(domain: str, staging: bool = False) -> Path:
 
     acme, jwk = _client(STAGING if staging else PROD, ACME_DIR / ("staging" if staging else "prod"))
     key = ec.generate_private_key(ec.SECP256R1())
-    key_pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-                                serialization.NoEncryption())
+    key_pem = key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
     order = acme.new_order(crypto_util.make_csr(key_pem, [domain]))
     CHALLENGES.mkdir(parents=True, exist_ok=True)
     written = []
@@ -86,14 +91,22 @@ def issue(domain: str, staging: bool = False) -> Path:
         (out / name).write_bytes(data)
     (out / "key.pem.new").replace(out / "key.pem")
     (out / "cert.pem.new").replace(out / "cert.pem")
-    (out / "issuer.json").write_text(json.dumps({"ca": "letsencrypt-staging" if staging else "letsencrypt",
-                                                 "domain": domain, "issued": dt.datetime.now().isoformat()}))
+    (out / "issuer.json").write_text(
+        json.dumps(
+            {
+                "ca": "letsencrypt-staging" if staging else "letsencrypt",
+                "domain": domain,
+                "issued": dt.datetime.now().isoformat(),
+            }
+        )
+    )
     log.info("certificate written to %s", out / "cert.pem")
     return out / "cert.pem"
 
 
 def days_left(cert: Path) -> float | None:
     from cryptography import x509
+
     if not cert.exists():
         return None
     c = x509.load_pem_x509_certificate(cert.read_bytes())
@@ -111,8 +124,9 @@ def main(argv=None):
     p.add_argument("--domain", default="sentinel.ijs.si")
     p.add_argument("--staging", action="store_true", help="use the Let's Encrypt test CA")
     a = p.parse_args(argv)
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
-                        datefmt="%H:%M:%S")
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s", datefmt="%H:%M:%S"
+    )
     issue(a.domain, a.staging)
 
 

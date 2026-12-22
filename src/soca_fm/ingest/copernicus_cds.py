@@ -19,6 +19,7 @@ Point products (``*_ts``) are tidied; gridded ones are stored raw under
 raw/copernicus_cds/files/<product>/ for later point/catchment extraction.
 License: Copernicus licence (free, attribution); CEMS floods: attribution.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -31,82 +32,127 @@ import pandas as pd
 
 from . import limits
 from .chunks import SAVED, Chunk, run_chunks
-from .common import (chunk_dates, get_secret, note_request, out_path, parse_date, record_retrieval, source_dir,
-                     write_series_meta)
+from .common import (
+    chunk_dates,
+    get_secret,
+    note_request,
+    out_path,
+    parse_date,
+    record_retrieval,
+    source_dir,
+    write_series_meta,
+)
 from .contract import Alias, Connector, Download, Opt, Options, Product
 from .geo import SI_BBOX, TOWNS, resolve_points
 from .meta import SeriesMeta, period
 
 NAME = "copernicus_cds"
 DOMAIN = "nwp"
-DESCRIPTION = "CDS/ADS/EWDS: ERA5(-Land) point series, EFAS/GloFAS discharge (hist + issued fc), CAMS AQ issued forecasts"
+DESCRIPTION = (
+    "CDS/ADS/EWDS: ERA5(-Land) point series, EFAS/GloFAS discharge (hist + issued fc), CAMS AQ issued forecasts"
+)
 AUTH = "CDSAPI_KEY (ECMWF personal access token)"
 PROVENANCE = dict(
     publisher="Copernicus Climate Change Service (C3S), Atmosphere Monitoring Service (CAMS) and Emergency "
-              "Management Service (CEMS), implemented by ECMWF",
+    "Management Service (CEMS), implemented by ECMWF",
     landing="https://cds.climate.copernicus.eu/",
-    endpoints=["https://cds.climate.copernicus.eu/api", "https://ads.atmosphere.copernicus.eu/api",
-               "https://ewds.climate.copernicus.eu/api"],
+    endpoints=[
+        "https://cds.climate.copernicus.eu/api",
+        "https://ads.atmosphere.copernicus.eu/api",
+        "https://ewds.climate.copernicus.eu/api",
+    ],
     licence="CC BY 4.0 (ERA5 and CAMS datasets); CEMS-FLOODS datasets licence (EFAS, GloFAS)",
     licence_short="CC BY 4.0; CEMS-FLOODS licence",
     licence_url="https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land-timeseries",
     attribution="Cite each dataset by its DOI (products below); licence per dataset from the CDS/ADS/EWDS catalogue",
     products={
         "reanalysis-era5-land-timeseries": dict(
-            licence="CC BY 4.0", url="https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land-timeseries",
+            licence="CC BY 4.0",
+            url="https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land-timeseries",
             citation="C3S (2025). ERA5 Land hourly time-series data from 1950 to present. ECMWF. "
-                     "https://doi.org/10.24381/ee82e357"),
+            "https://doi.org/10.24381/ee82e357",
+        ),
         "reanalysis-era5-single-levels-timeseries": dict(
             licence="CC BY 4.0",
             url="https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels-timeseries",
             citation="C3S (2025). ERA5 hourly time-series data on single levels from 1940 to present. ECMWF. "
-                     "https://doi.org/10.24381/1cf1ad76"),
+            "https://doi.org/10.24381/1cf1ad76",
+        ),
         "cams-solar-radiation-timeseries": dict(
-            licence="CC BY 4.0", url="https://ads.atmosphere.copernicus.eu/datasets/cams-solar-radiation-timeseries",
+            licence="CC BY 4.0",
+            url="https://ads.atmosphere.copernicus.eu/datasets/cams-solar-radiation-timeseries",
             citation="Copernicus Atmosphere Monitoring Service (2020). CAMS solar radiation time-series. ECMWF. "
-                     "https://doi.org/10.24381/5cab0912"),
+            "https://doi.org/10.24381/5cab0912",
+        ),
         "cams-europe-air-quality-forecasts": dict(
             licence="CC BY 4.0",
             url="https://ads.atmosphere.copernicus.eu/datasets/cams-europe-air-quality-forecasts",
             citation="Copernicus Atmosphere Monitoring Service (2020). CAMS European air quality forecasts. ECMWF. "
-                     "https://doi.org/10.24381/a4005cee"),
+            "https://doi.org/10.24381/a4005cee",
+        ),
         "cams-europe-air-quality-reanalyses": dict(
             licence="CC BY 4.0",
             url="https://ads.atmosphere.copernicus.eu/datasets/cams-europe-air-quality-reanalyses",
             citation="Copernicus Atmosphere Monitoring Service (2021). CAMS European air quality reanalyses. ECMWF. "
-                     "https://doi.org/10.24381/7cc0465a"),
+            "https://doi.org/10.24381/7cc0465a",
+        ),
         "efas-historical": dict(
-            licence="CEMS-FLOODS datasets licence", url="https://ewds.climate.copernicus.eu/datasets/efas-historical",
+            licence="CEMS-FLOODS datasets licence",
+            url="https://ewds.climate.copernicus.eu/datasets/efas-historical",
             citation="Wetterhall, F. (2019). River discharge and related historical data from the European Flood "
-                     "Awareness System. ECMWF. https://doi.org/10.24381/cds.e3458969"),
+            "Awareness System. ECMWF. https://doi.org/10.24381/cds.e3458969",
+        ),
         "efas-forecast": dict(
-            licence="CEMS-FLOODS datasets licence", url="https://ewds.climate.copernicus.eu/datasets/efas-forecast",
+            licence="CEMS-FLOODS datasets licence",
+            url="https://ewds.climate.copernicus.eu/datasets/efas-forecast",
             citation="Wetterhall, F. (2019). River discharge and related forecasted data by the European Flood "
-                     "Awareness System. ECMWF. https://doi.org/10.24381/cds.9f696a7a"),
+            "Awareness System. ECMWF. https://doi.org/10.24381/cds.9f696a7a",
+        ),
         "cems-glofas-historical": dict(
             licence="CEMS-FLOODS datasets licence",
             url="https://ewds.climate.copernicus.eu/datasets/cems-glofas-historical",
             citation="Zsoter, E. (2019). River discharge historical data from the Global Flood Awareness System. "
-                     "ECMWF. https://doi.org/10.24381/cds.a4fdd6b9"),
+            "ECMWF. https://doi.org/10.24381/cds.a4fdd6b9",
+        ),
     },
     notes="Licences, DOIs and titles from the CDS/ADS/EWDS catalogue API (api/catalogue/v1/collections/<id>).",
     checked="2026-12-19",
 )
 
-URLS = {"CDS": "https://cds.climate.copernicus.eu/api",
-        "ADS": "https://ads.atmosphere.copernicus.eu/api",
-        "EWDS": "https://ewds.climate.copernicus.eu/api"}
+URLS = {
+    "CDS": "https://cds.climate.copernicus.eu/api",
+    "ADS": "https://ads.atmosphere.copernicus.eu/api",
+    "EWDS": "https://ewds.climate.copernicus.eu/api",
+}
 # [N, W, S, E] with a small margin around Slovenia
-AREA = [round(SI_BBOX[3] + 0.1, 2), round(SI_BBOX[0] - 0.1, 2),
-        round(SI_BBOX[1] - 0.1, 2), round(SI_BBOX[2] + 0.1, 2)]
+AREA = [round(SI_BBOX[3] + 0.1, 2), round(SI_BBOX[0] - 0.1, 2), round(SI_BBOX[1] - 0.1, 2), round(SI_BBOX[2] + 0.1, 2)]
 
-ERA5LAND_VARS = ["2m_temperature", "2m_dewpoint_temperature", "surface_pressure", "total_precipitation",
-                 "surface_solar_radiation_downwards", "snow_depth", "snowfall", "skin_temperature",
-                 "volumetric_soil_water_level_1", "volumetric_soil_water_level_2",
-                 "volumetric_soil_water_level_3", "10m_u_component_of_wind", "10m_v_component_of_wind"]
-ERA5_VARS = ["2m_temperature", "total_precipitation", "10m_u_component_of_wind", "10m_v_component_of_wind",
-             "instantaneous_10m_wind_gust", "mean_sea_level_pressure", "total_cloud_cover",
-             "boundary_layer_height", "surface_solar_radiation_downwards"]
+ERA5LAND_VARS = [
+    "2m_temperature",
+    "2m_dewpoint_temperature",
+    "surface_pressure",
+    "total_precipitation",
+    "surface_solar_radiation_downwards",
+    "snow_depth",
+    "snowfall",
+    "skin_temperature",
+    "volumetric_soil_water_level_1",
+    "volumetric_soil_water_level_2",
+    "volumetric_soil_water_level_3",
+    "10m_u_component_of_wind",
+    "10m_v_component_of_wind",
+]
+ERA5_VARS = [
+    "2m_temperature",
+    "total_precipitation",
+    "10m_u_component_of_wind",
+    "10m_v_component_of_wind",
+    "instantaneous_10m_wind_gust",
+    "mean_sea_level_pressure",
+    "total_cloud_cover",
+    "boundary_layer_height",
+    "surface_solar_radiation_downwards",
+]
 
 # product -> (store, dataset, mode, earliest date)
 PRODUCTS = {
@@ -125,18 +171,36 @@ log = logging.getLogger(__name__)
 
 # Days after which the provider has released a day. A file is asked for once, so its month or quarter must
 # be released to its last day: earlier the request is refused, or the file would lack days for ever.
-RELEASED_AFTER = {"efas_historical": dt.timedelta(days=8),     # 6 days by the catalogue
-                  "efas_forecast": dt.timedelta(days=32)}      # 30 days by the catalogue
+RELEASED_AFTER = {
+    "efas_historical": dt.timedelta(days=8),  # 6 days by the catalogue
+    "efas_forecast": dt.timedelta(days=32),
+}  # 30 days by the catalogue
 
 # the NUTS3 statistical regions of Slovenia: the names of the point files need only these, not the
 # boundaries that geo.region_centroids() reads (and may have to download)
-REGION_IDS = ("SI031", "SI032", "SI033", "SI034", "SI035", "SI036", "SI037", "SI038",
-              "SI041", "SI042", "SI043", "SI044")
-POINT_REFRESH = dt.timedelta(days=30)      # a point series reaching "now" is asked again after a month
-LAG = dt.timedelta(days=8)                 # the newest day asked for: ERA5 and CAMS lag behind
+REGION_IDS = (
+    "SI031",
+    "SI032",
+    "SI033",
+    "SI034",
+    "SI035",
+    "SI036",
+    "SI037",
+    "SI038",
+    "SI041",
+    "SI042",
+    "SI043",
+    "SI044",
+)
+POINT_REFRESH = dt.timedelta(days=30)  # a point series reaching "now" is asked again after a month
+LAG = dt.timedelta(days=8)  # the newest day asked for: ERA5 and CAMS lag behind
 
 SPEC = Connector(
-    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    name=NAME,
+    domain=DOMAIN,
+    title=DESCRIPTION,
+    auth=AUTH,
+    provenance=PROVENANCE,
     products=[Product(p, mode="import" if p == "cams_eu_reanalysis" else "backfill") for p in PRODUCTS],
     options=[Opt("--points", default="towns,regions", help="point products: towns|regions|grid:0.25|all")],
     aliases=[Alias("--product", to="product")],
@@ -165,52 +229,106 @@ def request_for(product: str, start: dt.date, end: dt.date, point=None, year=Non
     wanted = range(1, 13) if month is None else [month] if isinstance(month, int) else month
     months = [f"{m:02d}" for m in wanted]
     if product == "era5land_ts":
-        return {"variable": ERA5LAND_VARS, "location": {"longitude": point.lon, "latitude": point.lat},
-                "date": [f"{start}/{end}"], "data_format": "csv"}
+        return {
+            "variable": ERA5LAND_VARS,
+            "location": {"longitude": point.lon, "latitude": point.lat},
+            "date": [f"{start}/{end}"],
+            "data_format": "csv",
+        }
     if product == "era5_ts":
-        return {"variable": ERA5_VARS, "location": {"longitude": point.lon, "latitude": point.lat},
-                "date": [f"{start}/{end}"], "data_format": "csv"}
+        return {
+            "variable": ERA5_VARS,
+            "location": {"longitude": point.lon, "latitude": point.lat},
+            "date": [f"{start}/{end}"],
+            "data_format": "csv",
+        }
     if product == "cams_solar_ts":
-        return {"sky_type": "observed_cloud", "location": {"longitude": point.lon, "latitude": point.lat},
-                "altitude": ["-999."], "date": [f"{start}/{end}"], "time_step": "1hour",
-                "time_reference": "universal_time", "data_format": "csv"}
+        return {
+            "sky_type": "observed_cloud",
+            "location": {"longitude": point.lon, "latitude": point.lat},
+            "altitude": ["-999."],
+            "date": [f"{start}/{end}"],
+            "time_step": "1hour",
+            "time_reference": "universal_time",
+            "data_format": "csv",
+        }
     if product == "efas_historical":
-        return {"system_version": ["version_5_0"],
-                "variable": ["river_discharge_in_the_last_6_hours", "snow_depth_water_equivalent",
-                             "soil_wetness_index"],
-                "model_levels": "surface_level", "hyear": [str(year)], "hmonth": months, "hday": days,
-                "time": ["00:00", "06:00", "12:00", "18:00"], "data_format": "netcdf",
-                "download_format": "unarchived", "area": AREA}
+        return {
+            "system_version": ["version_5_0"],
+            "variable": ["river_discharge_in_the_last_6_hours", "snow_depth_water_equivalent", "soil_wetness_index"],
+            "model_levels": "surface_level",
+            "hyear": [str(year)],
+            "hmonth": months,
+            "hday": days,
+            "time": ["00:00", "06:00", "12:00", "18:00"],
+            "data_format": "netcdf",
+            "download_format": "unarchived",
+            "area": AREA,
+        }
     if product == "glofas_historical":
         # field names per the EWDS constraints.json (2026): year/month/day + timespan
-        return {"system_version": ["version_4_0"], "hydrological_model": ["lisflood"],
-                "product_type": ["consolidated"], "timespan": ["time_mean"],
-                "variable": ["average_river_discharge_in_the_last_24_hours"],
-                "year": [str(year)], "month": months, "day": days, "data_format": "netcdf",
-                "download_format": "unarchived", "area": AREA}
+        return {
+            "system_version": ["version_4_0"],
+            "hydrological_model": ["lisflood"],
+            "product_type": ["consolidated"],
+            "timespan": ["time_mean"],
+            "variable": ["average_river_discharge_in_the_last_24_hours"],
+            "year": [str(year)],
+            "month": months,
+            "day": days,
+            "data_format": "netcdf",
+            "download_format": "unarchived",
+            "area": AREA,
+        }
     if product == "efas_forecast":
-        return {"system_version": ["operational"], "originating_centre": "ecmwf",
-                "product_type": ["high_resolution_forecast"],
-                "variable": ["river_discharge_in_the_last_6_hours"], "model_levels": "surface_level",
-                "year": [str(year)], "month": months, "day": days, "time": ["00:00"],
-                "leadtime_hour": [str(h) for h in range(6, 241, 6)], "data_format": "netcdf",
-                "download_format": "unarchived", "area": AREA}
+        return {
+            "system_version": ["operational"],
+            "originating_centre": "ecmwf",
+            "product_type": ["high_resolution_forecast"],
+            "variable": ["river_discharge_in_the_last_6_hours"],
+            "model_levels": "surface_level",
+            "year": [str(year)],
+            "month": months,
+            "day": days,
+            "time": ["00:00"],
+            "leadtime_hour": [str(h) for h in range(6, 241, 6)],
+            "data_format": "netcdf",
+            "download_format": "unarchived",
+            "area": AREA,
+        }
     if product == "cams_eu_forecast":
         if month is None:
             a, b = start, end
         else:
             first, last = _month_bounds(year, month)
             a, b = max(start, first), min(end, last)
-        return {"variable": ["nitrogen_dioxide", "ozone", "particulate_matter_10um",
-                             "particulate_matter_2.5um", "sulphur_dioxide", "carbon_monoxide"],
-                "model": ["ensemble"], "level": ["0"], "date": [f"{a}/{b}"], "type": ["forecast"],
-                "time": ["00:00"], "leadtime_hour": [str(h) for h in range(0, 97)],
-                "data_format": "netcdf_zip", "area": AREA}
+        return {
+            "variable": [
+                "nitrogen_dioxide",
+                "ozone",
+                "particulate_matter_10um",
+                "particulate_matter_2.5um",
+                "sulphur_dioxide",
+                "carbon_monoxide",
+            ],
+            "model": ["ensemble"],
+            "level": ["0"],
+            "date": [f"{a}/{b}"],
+            "type": ["forecast"],
+            "time": ["00:00"],
+            "leadtime_hour": [str(h) for h in range(0, 97)],
+            "data_format": "netcdf_zip",
+            "area": AREA,
+        }
     if product == "cams_eu_reanalysis":
-        return {"variable": ["nitrogen_dioxide", "ozone", "particulate_matter_10um",
-                             "particulate_matter_2.5um"],
-                "model": ["ensemble"], "level": ["0"], "type": ["validated_reanalysis"],
-                "year": [str(year)], "month": [f"{month:02d}"]}
+        return {
+            "variable": ["nitrogen_dioxide", "ozone", "particulate_matter_10um", "particulate_matter_2.5um"],
+            "model": ["ensemble"],
+            "level": ["0"],
+            "type": ["validated_reanalysis"],
+            "year": [str(year)],
+            "month": [f"{month:02d}"],
+        }
     raise KeyError(product)
 
 
@@ -237,20 +355,27 @@ def parse_point_csv(content: bytes, product: str, point) -> pd.DataFrame:
     frames = []
     for b in blobs:
         df = _read_cds_csv(b)
-        tcol = next(c for c in df.columns
-                    if c.lower() in ("valid_time", "time", "date", "observation period"))
+        tcol = next(c for c in df.columns if c.lower() in ("valid_time", "time", "date", "observation period"))
         ts = pd.to_datetime(df[tcol].astype(str).str.split("/").str[0], utc=True, errors="coerce")
         for c in df.columns:
             if c == tcol or c.lower() in ("latitude", "longitude", "lat", "lon"):
                 continue
             if pd.api.types.is_numeric_dtype(df[c]):
-                frames.append(pd.DataFrame({"series_id": f"cds:{product}:{point.id}:{c.replace(' ', '_')}",
-                                            "timestamp": ts, "value": df[c]}))
+                frames.append(
+                    pd.DataFrame(
+                        {
+                            "series_id": f"cds:{product}:{point.id}:{c.replace(' ', '_')}",
+                            "timestamp": ts,
+                            "value": df[c],
+                        }
+                    )
+                )
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
 
 def client(store: str):
     import cdsapi  # optional dependency: soca-fm[cds]
+
     return cdsapi.Client(url=URLS[store], key=get_secret("CDSAPI_KEY"), quiet=True, progress=False)
 
 
@@ -282,35 +407,62 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     end = opts.end or opts.today - LAG
     if mode == "point":
         if opts.end:
-            return [Chunk(f"{product}_{i}_{start:%Y%m%d}_{end:%Y%m%d}", start, end, False, i)
-                    for i in _point_ids(opts.points)]
-        return [Chunk(f"{product}_{i}_{start:%Y%m%d}", start, end, True, i,
-                      supersedes=(f"{product}_{i}_{start:%Y%m%d}_????????",)) for i in _point_ids(opts.points)]
+            return [
+                Chunk(f"{product}_{i}_{start:%Y%m%d}_{end:%Y%m%d}", start, end, False, i)
+                for i in _point_ids(opts.points)
+            ]
+        return [
+            Chunk(
+                f"{product}_{i}_{start:%Y%m%d}",
+                start,
+                end,
+                True,
+                i,
+                supersedes=(f"{product}_{i}_{start:%Y%m%d}_????????",),
+            )
+            for i in _point_ids(opts.points)
+        ]
     if mode == "days8":
         jobs = [(f"{a:%Y%m%d}", a, b, dict(start=a, end=b)) for a, b in chunk_dates(start, end, 8)]
     elif mode == "year":
-        jobs = [(str(y), max(start, dt.date(y, 1, 1)), min(end, dt.date(y, 12, 31)),
-                 dict(start=start, end=end, year=y, month=None)) for y in range(start.year, end.year + 1)]
+        jobs = [
+            (
+                str(y),
+                max(start, dt.date(y, 1, 1)),
+                min(end, dt.date(y, 12, 31)),
+                dict(start=start, end=end, year=y, month=None),
+            )
+            for y in range(start.year, end.year + 1)
+        ]
     elif mode == "quarter":
         jobs = []
         for y in range(start.year, end.year + 1):
             for q in range(1, 5):
                 a, b = dt.date(y, 3 * q - 2, 1), _month_bounds(y, 3 * q)[1]
                 if a <= end and b >= start:
-                    jobs.append((f"{y}q{q}", a, b, dict(start=start, end=end, year=y,
-                                                        month=tuple(range(3 * q - 2, 3 * q + 1)))))
+                    jobs.append(
+                        (f"{y}q{q}", a, b, dict(start=start, end=end, year=y, month=tuple(range(3 * q - 2, 3 * q + 1))))
+                    )
     else:
         jobs = []
         for d in pd.date_range(start.replace(day=1), end, freq="MS"):
             a, b = _month_bounds(d.year, d.month)
-            jobs.append((f"{d.year}{d.month:02d}", max(start, a), min(end, b),
-                         dict(start=start, end=end, year=d.year, month=d.month)))
+            jobs.append(
+                (
+                    f"{d.year}{d.month:02d}",
+                    max(start, a),
+                    min(end, b),
+                    dict(start=start, end=end, year=d.year, month=d.month),
+                )
+            )
     if product in RELEASED_AFTER:
         newest = opts.today - RELEASED_AFTER[product]
         jobs = [j for j in jobs if _month_bounds(j[2].year, j[2].month)[1] <= newest]
-    ext = _ext(product)      # the file as delivered is the record: its place tells the plan it is done
-    return [Chunk(f"{product}_{tag}", a, b, False, kw, path=f"files/{product}/{product}_{tag}.{ext}")
-            for tag, a, b, kw in jobs]
+    ext = _ext(product)  # the file as delivered is the record: its place tells the plan it is done
+    return [
+        Chunk(f"{product}_{tag}", a, b, False, kw, path=f"files/{product}/{product}_{tag}.{ext}")
+        for tag, a, b, kw in jobs
+    ]
 
 
 def _adopted(c: Chunk) -> bool:
@@ -331,7 +483,7 @@ def run(product: str, opts: Options) -> list[str]:
     if not opts.force:
         if mode == "point":
             chunks = [c for c in chunks if not (c.open and _adopted(c))]
-        else:      # the files are the record: one on disk is not asked for again
+        else:  # the files are the record: one on disk is not asked for again
             chunks = [c for c in chunks if not (source_dir(NAME) / c.path).exists()]
     holder: dict = {}
 
@@ -366,11 +518,24 @@ def run(product: str, opts: Options) -> list[str]:
         if df is None or df.empty:
             return
         pt = points()[c.item]
-        write_series_meta(NAME, [SeriesMeta(
-            sid, domain="meteo", station_id=pt.id, station_name=pt.name, variable=sid.split(":")[-1],
-            period=period("1h"), time_source="feed", lat=pt.lat, lon=pt.lon,
-            aliases={"point_id": "station_id", "point_name": "station_name"},
-            extra={"product": product, "dataset": dataset, "freq": "1h", "covariate_type": "past"})
-            for sid in df["series_id"].unique()])
+        write_series_meta(
+            NAME,
+            [
+                SeriesMeta(
+                    sid,
+                    domain="meteo",
+                    station_id=pt.id,
+                    station_name=pt.name,
+                    variable=sid.split(":")[-1],
+                    period=period("1h"),
+                    time_source="feed",
+                    lat=pt.lat,
+                    lon=pt.lon,
+                    aliases={"point_id": "station_id", "point_name": "station_name"},
+                    extra={"product": product, "dataset": dataset, "freq": "1h", "covariate_type": "past"},
+                )
+                for sid in df["series_id"].unique()
+            ],
+        )
 
     return run_chunks(NAME, chunks, fetch_one, opts, refresh_open_after=POINT_REFRESH, after=after)

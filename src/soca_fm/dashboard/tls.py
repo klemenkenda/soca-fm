@@ -1,4 +1,5 @@
 """Self-signed TLS certificate for the dashboard (until a CA-issued one is installed)."""
+
 from __future__ import annotations
 
 import datetime as dt
@@ -26,14 +27,21 @@ def ensure_self_signed(cert: Path, key: Path, hostnames: list[str]) -> bool:
         except ValueError:
             sans.append(x509.DNSName(h))
     now = dt.datetime.now(dt.timezone.utc)
-    c = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(k.public_key())
-         .serial_number(x509.random_serial_number()).not_valid_before(now - dt.timedelta(days=1))
-         .not_valid_after(now + dt.timedelta(days=825))
-         .add_extension(x509.SubjectAlternativeName(sans), critical=False)
-         .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
-         .sign(k, hashes.SHA256()))
-    key.write_bytes(k.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-                                    serialization.NoEncryption()))
+    c = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(k.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - dt.timedelta(days=1))
+        .not_valid_after(now + dt.timedelta(days=825))
+        .add_extension(x509.SubjectAlternativeName(sans), critical=False)
+        .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
+        .sign(k, hashes.SHA256())
+    )
+    key.write_bytes(
+        k.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+    )
     cert.write_bytes(c.public_bytes(serialization.Encoding.PEM))
     return True
 

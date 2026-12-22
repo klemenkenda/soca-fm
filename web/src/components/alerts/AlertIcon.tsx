@@ -36,6 +36,7 @@ const GLYPHS: Record<Glyph, { line?: string; solid?: string }> = {
   flatline: { line: 'M4 4v16h17M7.5 11.5H20' },
   range: { line: 'M3 10h18M3 20.5h18M12 16V3M8 6.5 12 2.5l4 4' },
   spike: { line: 'M1.5 18H8l4-14 4 14h6.5' },
+  jump: { line: 'M2 6h9v12h11' },
   neighbour: {
     solid:
       'M5 15.5a2 2 0 1 1 0 4 2 2 0 0 1 0-4ZM11 17.5a2 2 0 1 1 0 4 2 2 0 0 1 0-4ZM9.5 11a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z',

@@ -4,6 +4,7 @@ A connector declares its scheduled products and its download commands in ``SPEC`
 (``ingest/contract.py``); here they become the scheduler's services and download queues. Only the
 services of the system itself are listed in this file.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -12,16 +13,16 @@ from typing import Dict, Optional
 
 @dataclass(frozen=True)
 class Service:
-    name: str                     # job id, also the log file name
-    args: str                     # what follows ``python -m``
-    every: float = 1440           # minutes between runs (kind "every") or polls (kind "loop")
-    kind: str = "every"           # every: start, work, exit; loop: keep one process alive
+    name: str  # job id, also the log file name
+    args: str  # what follows ``python -m``
+    every: float = 1440  # minutes between runs (kind "every") or polls (kind "loop")
+    kind: str = "every"  # every: start, work, exit; loop: keep one process alive
     title: str = ""
-    critical: bool = False        # the provider shows only current data: a gap is lost for good
-    feeds: Dict[str, float] = field(default_factory=dict)   # feed -> minutes without a write before we worry
-    timeout: float = 360          # minutes after which an "every" run counts as stuck
+    critical: bool = False  # the provider shows only current data: a gap is lost for good
+    feeds: Dict[str, float] = field(default_factory=dict)  # feed -> minutes without a write before we worry
+    timeout: float = 360  # minutes after which an "every" run counts as stuck
     late: Optional[float] = None  # minutes without a good run before we worry (default below)
-    on: str = "sentinel"          # comma list: sentinel, atena (in parallel), standby (atena, if sentinel is down)
+    on: str = "sentinel"  # comma list: sentinel, atena (in parallel), standby (atena, if sentinel is down)
     group: str = "live"
 
     @property
@@ -37,39 +38,125 @@ class Service:
 SYSTEM = [
     # the system itself
     Service("dashboard", "soca_fm.dashboard --port 80", 1440, kind="loop", title="This web site", group="system"),
-    Service("pull_backup", "soca_fm.jobs.pull_backup", 30, title="Fill gaps from the backup on atena", group="system",
-            timeout=60, late=240),
-    Service("peer_status", "soca_fm.jobs.peer_status", 5, title="What atena runs and how it is (operators' page)",
-            group="system", timeout=10, late=60),
-    Service("registry", "soca_fm.registry sync", 30, title="Registry of series and stations", group="system",
-            timeout=30, late=240),
+    Service(
+        "pull_backup",
+        "soca_fm.jobs.pull_backup",
+        30,
+        title="Fill gaps from the backup on atena",
+        group="system",
+        timeout=60,
+        late=240,
+    ),
+    Service(
+        "peer_status",
+        "soca_fm.jobs.peer_status",
+        5,
+        title="What atena runs and how it is (operators' page)",
+        group="system",
+        timeout=10,
+        late=60,
+    ),
+    Service(
+        "registry",
+        "soca_fm.registry sync",
+        30,
+        title="Registry of series and stations",
+        group="system",
+        timeout=30,
+        late=240,
+    ),
     # the loader (plan 06): raw tables into the database. It reports a "heartbeat" while the database answers
-    Service("loader", "soca_fm.store.loader run", 1, kind="loop", title="Loader: new files into the database",
-            critical=True, group="system", feeds={"heartbeat": 10}),
-    Service("loader_reconcile", "soca_fm.store.loader reconcile", 1440, title="Loader: files against the ledger, exact counts",
-            group="system", timeout=600, late=2880),
+    Service(
+        "loader",
+        "soca_fm.store.loader run",
+        1,
+        kind="loop",
+        title="Loader: new files into the database",
+        critical=True,
+        group="system",
+        feeds={"heartbeat": 10},
+    ),
+    Service(
+        "loader_reconcile",
+        "soca_fm.store.loader reconcile",
+        1440,
+        title="Loader: files against the ledger, exact counts",
+        group="system",
+        timeout=600,
+        late=2880,
+    ),
     # events per day and municipality as series (plan 12)
-    Service("event_counts", "soca_fm.events counts", 1440, title="Events counted per day and municipality",
-            group="system", timeout=60, late=2880),
+    Service(
+        "event_counts",
+        "soca_fm.events counts",
+        1440,
+        title="Events counted per day and municipality",
+        group="system",
+        timeout=60,
+        late=2880,
+    ),
     # the rules (plan 11): alerts from the values the loader brought. --quiet until somebody reads the queue "notify"
-    Service("rules", "soca_fm.rules run --quiet", 1, kind="loop", title="Rules: alerts from new values",
-            group="system", feeds={"heartbeat": 10}),
+    Service(
+        "rules",
+        "soca_fm.rules run --quiet",
+        1,
+        kind="loop",
+        title="Rules: alerts from new values",
+        group="system",
+        feeds={"heartbeat": 10},
+    ),
     # notifications (plan 11, part C): sends what the rules queued, to the subscriptions. Without subscriptions it sends nothing
-    Service("notify", "soca_fm.rules notify", 1, kind="loop", title="Notifications of alerts",
-            group="system", feeds={"heartbeat": 10}),
+    Service(
+        "notify",
+        "soca_fm.rules notify",
+        1,
+        kind="loop",
+        title="Notifications of alerts",
+        group="system",
+        feeds={"heartbeat": 10},
+    ),
     # forecasts (plan 13): asks the queue "forecast" for every group that is due, for the day's scores and thinning
-    Service("forecast", "soca_fm.forecast worker", 1, kind="loop", title="Forecasts: runs, scores, retention",
-            group="system", feeds={"heartbeat": 10}),
+    Service(
+        "forecast",
+        "soca_fm.forecast worker",
+        1,
+        kind="loop",
+        title="Forecasts: runs, scores, retention",
+        group="system",
+        feeds={"heartbeat": 10},
+    ),
     # what-if scenarios (plan 14): computes the runs somebody asked for; without any it only looks into the queue
-    Service("scenarios", "soca_fm.scenarios worker", 1, kind="loop", title="Scenarios: what-if runs",
-            group="system", feeds={"heartbeat": 10}),
-    Service("lake", "soca_fm.store.lake build --if-needed", 360, title="Research corpora as sorted Parquet",
-            group="system", timeout=720, late=2880),
+    Service(
+        "scenarios",
+        "soca_fm.scenarios worker",
+        1,
+        kind="loop",
+        title="Scenarios: what-if runs",
+        group="system",
+        feeds={"heartbeat": 10},
+    ),
+    Service(
+        "lake",
+        "soca_fm.store.lake build --if-needed",
+        360,
+        title="Research corpora as sorted Parquet",
+        group="system",
+        timeout=720,
+        late=2880,
+    ),
     # the API (plan 08), on the loopback address; the web site passes /api/v1 on to it (SOCA_FM_API_UPSTREAM)
-    Service("api", "soca_fm.api --port 8001", 1440, kind="loop", title="API of the digital twin (/api/v1)",
-            group="system"),
-    Service("backup", "soca_fm.jobs.backup", 1440, title="Backup of data and settings", group="system",
-            timeout=600, late=2880),
+    Service(
+        "api", "soca_fm.api --port 8001", 1440, kind="loop", title="API of the digital twin (/api/v1)", group="system"
+    ),
+    Service(
+        "backup",
+        "soca_fm.jobs.backup",
+        1440,
+        title="Backup of data and settings",
+        group="system",
+        timeout=600,
+        late=2880,
+    ),
 ]
 
 
@@ -77,11 +164,12 @@ def _minutes(t) -> float:
     return t.total_seconds() / 60
 
 
-BROKEN: dict[str, str] = {}       # connector module -> why it cannot be imported (its services are missing!)
+BROKEN: dict[str, str] = {}  # connector module -> why it cannot be imported (its services are missing!)
 
 
 def _connectors() -> dict:
     from ..ingest import cli
+
     return {n: m for n, m in cli.discover(BROKEN).items() if hasattr(m, "SPEC")}
 
 
@@ -93,9 +181,16 @@ def from_spec(spec, product) -> Service:
     if product.late is not None:
         kw["late"] = _minutes(product.late)
     return Service(
-        product.job, " ".join(f"soca_fm.ingest {spec.name} {product.args}".split()), _minutes(product.every),
-        kind="loop" if product.mode == "poll" else "every", title=product.title or spec.title, critical=product.critical,
-        feeds={f: _minutes(t) for f, t in product.feeds.items()}, on=",".join(product.hosts or spec.hosts), **kw)
+        product.job,
+        " ".join(f"soca_fm.ingest {spec.name} {product.args}".split()),
+        _minutes(product.every),
+        kind="loop" if product.mode == "poll" else "every",
+        title=product.title or spec.title,
+        critical=product.critical,
+        feeds={f: _minutes(t) for f, t in product.feeds.items()},
+        on=",".join(product.hosts or spec.hosts),
+        **kw,
+    )
 
 
 def _build() -> tuple[list[Service], dict[str, list[str]]]:

@@ -3,6 +3,7 @@
 The state is rebuilt from files after every start: data/jobs/state.json (decisions) and the run
 records of the jobs. Jobs outlive the supervisor, so restarting it does not interrupt them.
 """
+
 from __future__ import annotations
 
 import dataclasses
@@ -27,18 +28,18 @@ from .services import BROKEN, Service, lanes, services
 
 TICK_S = 15
 PLAN_MIN = 30
-RETRY_MIN = (5, 15, 60)               # an "every" job after 1, 2, 3+ failures (never later than its period)
-STALL_WAIT_H = (0.5, 1, 6, 24, 72)    # a download after n attempts that got no further
-CRASHES = 4                           # restarts within an hour that count as "keeps crashing"
+RETRY_MIN = (5, 15, 60)  # an "every" job after 1, 2, 3+ failures (never later than its period)
+STALL_WAIT_H = (0.5, 1, 6, 24, 72)  # a download after n attempts that got no further
+CRASHES = 4  # restarts within an hour that count as "keeps crashing"
 MIN_FREE_GB = 50
-SITE = C.setting("SOCA_FM_SITE_URL").rstrip("/")     # the public site; empty: nothing asks it, mails carry no link
+SITE = C.setting("SOCA_FM_SITE_URL").rstrip("/")  # the public site; empty: nothing asks it, mails carry no link
 CLOCK_URLS = ("https://www.cloudflare.com", "https://www.google.com", "https://www.arnes.si")
 CLOCK_EVERY_S = 3600
 CLOCK_WARN_S, CLOCK_CRIT_S = 30, 120
-LAG_EVERY_S, LAG_MIN = 60, 15         # notices that wait for the loader longer than 15 min are a problem
-TAKE_OVER = 1.5                       # atena collects a feed sentinel has no values of for this many periods (D-116)
-BLIND = 4                             # asked so often (~8 minutes) without learning what sentinel has: all feeds
-DB_EVERY_S, DB_FAILS = 60, 3          # the database is asked once a minute; three silent minutes are a problem
+LAG_EVERY_S, LAG_MIN = 60, 15  # notices that wait for the loader longer than 15 min are a problem
+TAKE_OVER = 1.5  # atena collects a feed sentinel has no values of for this many periods (D-116)
+BLIND = 4  # asked so often (~8 minutes) without learning what sentinel has: all feeds
+DB_EVERY_S, DB_FAILS = 60, 3  # the database is asked once a minute; three silent minutes are a problem
 log = logging.getLogger("soca_fm.jobs")
 
 
@@ -52,6 +53,7 @@ def clock_offset(urls=CLOCK_URLS, timeout: float = 10) -> float | None:
 
     The header has whole seconds and the request takes time, so only offsets of many seconds mean anything."""
     from email.utils import parsedate_to_datetime
+
     for url in urls:
         try:
             t0 = time.time()
@@ -66,16 +68,20 @@ def clock_offset(urls=CLOCK_URLS, timeout: float = 10) -> float | None:
 def clock_problem(offset: float | None) -> dict[str, dict]:
     if offset is None or abs(offset) < CLOCK_WARN_S:
         return {}
-    return {"clock": {"level": "critical" if abs(offset) >= CLOCK_CRIT_S else "warning",
-                      "title": f"The clock is {abs(offset):.0f} s {'ahead' if offset > 0 else 'behind'}",
-                      "text": "Readings stamped with the time of this machine are off by as much. "
-                              "The clock is not corrected from here."}}
+    return {
+        "clock": {
+            "level": "critical" if abs(offset) >= CLOCK_CRIT_S else "warning",
+            "title": f"The clock is {abs(offset):.0f} s {'ahead' if offset > 0 else 'behind'}",
+            "text": "Readings stamped with the time of this machine are off by as much. "
+            "The clock is not corrected from here.",
+        }
+    }
 
 
 def database_problem(url: str, timeout: int = 5) -> str | None:
     """None if the database answers ``SELECT 1``, else why not (without addresses or names)."""
     try:
-        import psycopg                           # only the machine with a database has it
+        import psycopg  # only the machine with a database has it
     except ImportError:
         return "the psycopg package is not installed"
     try:
@@ -84,8 +90,15 @@ def database_problem(url: str, timeout: int = 5) -> str | None:
         return None
     except (psycopg.Error, OSError) as e:
         text = str(e).lower()
-        why = ("refused" if "refused" in text else "timed out" if "timeout" in text or "timed out" in text
-               else "not allowed in" if "authentication" in text or "password" in text else "")
+        why = (
+            "refused"
+            if "refused" in text
+            else "timed out"
+            if "timeout" in text or "timed out" in text
+            else "not allowed in"
+            if "authentication" in text or "password" in text
+            else ""
+        )
         return f"{type(e).__name__}{': ' + why if why else ''}"
 
 
@@ -125,20 +138,28 @@ def problems(s: Service, j: dict, now: float, since: float) -> dict[str, dict]:
     if stale:
         names = ", ".join(sorted(stale)[:6]) + (" …" if len(stale) > 6 else "")
         out[f"stale:{s.name}"] = {
-            "level": "critical" if s.critical else "warning", "job": s.name,
+            "level": "critical" if s.critical else "warning",
+            "job": s.name,
             "title": f"{s.name}: no new data in {len(stale)} of {len(s.feeds)} feeds",
-            "text": f"{names}: nothing for {max(stale.values()) / 60:.0f} min.{err}"}
+            "text": f"{names}: nothing for {max(stale.values()) / 60:.0f} min.{err}",
+        }
     if s.kind == "every" and not stale:
         quiet = now - max(j.get("last_ok") or 0, since)
         if quiet > s.max_late * 60:
             out[f"late:{s.name}"] = {
-                "level": "critical" if s.critical or quiet > 3 * s.max_late * 60 else "warning", "job": s.name,
+                "level": "critical" if s.critical or quiet > 3 * s.max_late * 60 else "warning",
+                "job": s.name,
                 "title": f"{s.name}: no successful run for {quiet / 3600:.0f} h",
-                "text": f"Planned every {s.every / 60:g} h, {j.get('fails', 0)} failed runs in a row.{err}"}
+                "text": f"Planned every {s.every / 60:g} h, {j.get('fails', 0)} failed runs in a row.{err}",
+            }
     recent = [t for t in j.get("restarts", []) if now - t < 3600]
     if len(recent) >= CRASHES:
-        out[f"crash:{s.name}"] = {"level": "critical", "job": s.name, "title": f"{s.name}: keeps crashing",
-                                  "text": f"{len(recent)} restarts in the last hour.{err}"}
+        out[f"crash:{s.name}"] = {
+            "level": "critical",
+            "job": s.name,
+            "title": f"{s.name}: keeps crashing",
+            "text": f"{len(recent)} restarts in the last hour.{err}",
+        }
     return out
 
 
@@ -170,8 +191,7 @@ def silent_feeds(ages: dict, paused: list) -> dict[str, list[str]] | None:
         have = ages.get(s.name)
         if not isinstance(have, dict):
             return None
-        silent = [f for f in s.feeds
-                  if have.get(f) is None or have[f] > TAKE_OVER * period(f"{s.name}/_polls/{f}")]
+        silent = [f for f in s.feeds if have.get(f) is None or have[f] > TAKE_OVER * period(f"{s.name}/_polls/{f}")]
         if silent:
             out[s.name] = silent
     return out
@@ -194,7 +214,7 @@ def sentinel_says(site: str) -> tuple[float | None, dict[str, list[str]] | None]
         if "supervisor_age_s" in body:
             return body["supervisor_age_s"], silent_feeds(body.get("feeds_age_s") or {}, body.get("feeds_paused") or [])
     except (urllib.error.HTTPError, ValueError, AttributeError, TypeError):
-        pass                                    # no API there, or an older one: the old address
+        pass  # no API there, or an older one: the old address
     with urllib.request.urlopen(site + "/api/jobs", timeout=30) as r:
         return json.loads(r.read().decode("utf-8")).get("age_s"), None
 
@@ -224,14 +244,19 @@ class Supervisor:
         self.machine = Machine()
         if old.get("boot") and self.boot - old["boot"] > 300:
             gap = (self.started - (old.get("at") or self.started)) / 60
-            self.alerts.note(f"{socket.gethostname()} was restarted at {dt.datetime.fromtimestamp(self.boot):%d %b %H:%M}; "
-                             f"the jobs stood still for about {gap:.0f} min and are running again.")
-            self.since = self.started            # feeds get their normal time to come back
+            self.alerts.note(
+                f"{socket.gethostname()} was restarted at {dt.datetime.fromtimestamp(self.boot):%d %b %H:%M}; "
+                f"the jobs stood still for about {gap:.0f} min and are running again."
+            )
+            self.since = self.started  # feeds get their normal time to come back
 
     # -------------------------------------------------------------- processes
     def look(self, max_age: float = 60) -> None:
         if time.time() - self.rows_at > max_age:
-            self.rows, self.rows_at = [r for r in C.listing() if "soca_fm" in r[1] and "soca_fm.jobs.child" not in r[1]], time.time()
+            self.rows, self.rows_at = (
+                [r for r in C.listing() if "soca_fm" in r[1] and "soca_fm.jobs.child" not in r[1]],
+                time.time(),
+            )
 
     def by_hand(self, args: str) -> int | None:
         """pid of a process running the same command outside the supervisor."""
@@ -261,14 +286,21 @@ class Supervisor:
         with path.open("ab") as f:
             for n, flag in enumerate(flags):
                 try:
-                    p = subprocess.Popen(cmd, stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=str(C.PROJECT_ROOT),
-                                         env={**os.environ, "PYTHONUNBUFFERED": "1"}, creationflags=flag,
-                                         start_new_session=os.name != "nt")
+                    p = subprocess.Popen(
+                        cmd,
+                        stdout=f,
+                        stderr=subprocess.STDOUT,
+                        stdin=subprocess.DEVNULL,
+                        cwd=str(C.PROJECT_ROOT),
+                        env={**os.environ, "PYTHONUNBUFFERED": "1"},
+                        creationflags=flag,
+                        start_new_session=os.name != "nt",
+                    )
                     break
                 except PermissionError:
                     if n == len(flags) - 1:
                         raise
-        self.procs[job] = p                      # kept so that finished children are reaped
+        self.procs[job] = p  # kept so that finished children are reaped
         log.info("started %s (pid %d)", job, p.pid)
 
     def stop(self, name: str, j: dict) -> None:
@@ -284,7 +316,7 @@ class Supervisor:
             self.procs.pop(name)
         r = C.read_json(C.RUNS / f"{name}.json") or {}
         begun, running = j.get("last_start"), j.get("state") == "running"
-        if not r or (begun and r["started"] < begun - 5):      # no record of the current run yet
+        if not r or (begun and r["started"] < begun - 5):  # no record of the current run yet
             if running and now - begun > 180:
                 self.ended(name, j, {"exit": 1, "errors": 1, "last_error": "did not start"}, now)
             return j.get("state") == "running"
@@ -300,7 +332,7 @@ class Supervisor:
         if C.alive(r["pid"], r["born"]):
             j.update(state="running", pid=r["pid"], last_start=begun or r["started"])
             return True
-        if running:                              # gone without a word: machine restarted or killed
+        if running:  # gone without a word: machine restarted or killed
             self.ended(name, j, {**r, "exit": None}, now)
         return False
 
@@ -309,14 +341,22 @@ class Supervisor:
         ok = run_ok(r)
         j.update(state="idle", last_end=at, ended=r.get("finished"), last_exit=r.get("exit"), pid=None)
         if not ok:
-            j["last_error"] = r.get("last_error") or ("the process disappeared" if r.get("exit") is None else f"exit code {r['exit']}")
+            j["last_error"] = r.get("last_error") or (
+                "the process disappeared" if r.get("exit") is None else f"exit code {r['exit']}"
+            )
         if ok:
             j["last_ok"], j["fails"] = at, 0
         elif r.get("exit") is None:
-            j["last_start"] = None               # run it again at once
+            j["last_start"] = None  # run it again at once
         else:
             j["fails"] = j.get("fails", 0) + 1
-        log.log(logging.INFO if ok else logging.WARNING, "%s ended (exit %s, %s errors)", name, r.get("exit"), r.get("errors"))
+        log.log(
+            logging.INFO if ok else logging.WARNING,
+            "%s ended (exit %s, %s errors)",
+            name,
+            r.get("exit"),
+            r.get("errors"),
+        )
 
     # -------------------------------------------------------------- live services
     def waits_for_peer(self, s: Service) -> bool:
@@ -331,7 +371,11 @@ class Supervisor:
         feeds = {f: limit for f, limit in s.feeds.items() if f in silent}
         if not feeds:
             return None
-        return s if len(feeds) == len(s.feeds) else dataclasses.replace(s, args=f"{s.args} --feeds {','.join(feeds)}", feeds=feeds)
+        return (
+            s
+            if len(feeds) == len(s.feeds)
+            else dataclasses.replace(s, args=f"{s.args} --feeds {','.join(feeds)}", feeds=feeds)
+        )
 
     def live(self, now: float) -> None:
         for s in services(self.role):
@@ -344,19 +388,19 @@ class Supervisor:
                     self.stop(s.name, j)
                     running = False
                 j["last_start"] = None
-                j["asked"] = now                 # not a crash
+                j["asked"] = now  # not a crash
             j["paused"] = (C.CONTROL / f"pause-{s.name}").exists()
             duty = self.duty(s)
             j["standby"] = duty is None
             if duty is not None and self.role != "sentinel" and "standby" in s.on.split(","):
-                if running and j.get("duty", s.args) != duty.args:      # other feeds than before
+                if running and j.get("duty", s.args) != duty.args:  # other feeds than before
                     self.stop(s.name, j)
                     running, j["asked"] = False, now
                 if j.get("duty") != duty.args:
                     log.info("%s: taking over from sentinel: %s", s.name, ", ".join(duty.feeds))
                     j["watched_from"] = j["asked"] = now
                 j["duty"], s = duty.args, duty
-                j["covers"] = list(duty.feeds)           # for the operators' page: judged by these alone
+                j["covers"] = list(duty.feeds)  # for the operators' page: judged by these alone
             elif duty is None:
                 j.pop("covers", None)
                 if j.pop("duty", None):
@@ -370,12 +414,18 @@ class Supervisor:
                 if s.kind == "every" and j.get("pid") and now - j["last_start"] > s.timeout * 60:
                     log.error("%s: stuck for %.0f min, stopping it", s.name, (now - j["last_start"]) / 60)
                     C.kill(j["pid"])
-                    j.update(state="idle", last_start=now, last_end=now, pid=None, fails=j.get("fails", 0) + 1,
-                             last_error=f"stopped after {s.timeout:.0f} min")
+                    j.update(
+                        state="idle",
+                        last_start=now,
+                        last_end=now,
+                        pid=None,
+                        fails=j.get("fails", 0) + 1,
+                        last_error=f"stopped after {s.timeout:.0f} min",
+                    )
                 j["next"] = (j.get("last_write") or j["last_start"]) + s.every * 60 if s.kind == "loop" else None
                 continue
             recent = [t for t in j.get("restarts", []) if now - t < 3600]
-            if s.kind == "loop":                 # at once, but slower when it keeps crashing
+            if s.kind == "loop":  # at once, but slower when it keeps crashing
                 due = recent[-1] + 600 if len(recent) >= CRASHES else now
             else:
                 due = next_due(s, j, now)
@@ -384,7 +434,7 @@ class Supervisor:
                 j["state"] = "idle"
                 continue
             pid = self.by_hand(s.args)
-            if pid:                              # started by hand: let it work, do not double it
+            if pid:  # started by hand: let it work, do not double it
                 j.update(state="by hand", pid=pid)
                 continue
             if s.kind == "loop" and j.get("watched_from") and now - j.get("asked", 0) > 60:
@@ -401,9 +451,14 @@ class Supervisor:
         if self.plan_proc is None and now - max(self.plan.get("at", 0), self.plan_at) > PLAN_MIN * 60:
             self.plan_at = now
             with (C.LOGS / "jobs_plan.log").open("wb") as f:
-                self.plan_proc = subprocess.Popen([sys.executable, "-X", "utf8", "-m", "soca_fm.jobs.plan"], stdout=f,
-                                                  stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=str(C.PROJECT_ROOT),
-                                                  creationflags=0x08000000 if os.name == "nt" else 0)
+                self.plan_proc = subprocess.Popen(
+                    [sys.executable, "-X", "utf8", "-m", "soca_fm.jobs.plan"],
+                    stdout=f,
+                    stderr=subprocess.STDOUT,
+                    stdin=subprocess.DEVNULL,
+                    cwd=str(C.PROJECT_ROOT),
+                    creationflags=0x08000000 if os.name == "nt" else 0,
+                )
 
     def downloads(self, now: float) -> None:
         """Each lane works through its commands one at a time, again and again until done."""
@@ -449,7 +504,7 @@ class Supervisor:
     def judge(d: dict) -> None:
         """After a run: wait longer each time it got no further (quota used up, provider down)."""
         d["judged"] = d["last_end"]
-        if d.get("last_start") is None:          # interrupted: go on at once
+        if d.get("last_start") is None:  # interrupted: go on at once
             d["not_before"] = 0
             return
         planned = d.get("plan") and "total" in d["plan"]
@@ -464,8 +519,11 @@ class Supervisor:
         out = {}
         self.free_gb = round(shutil.disk_usage(str(C.DATA_DIR)).free / 1e9, 1)
         if self.free_gb < MIN_FREE_GB:
-            out["disk"] = {"level": "critical", "title": f"Disk almost full: {self.free_gb:.0f} GB left",
-                           "text": f"Downloads need at least {MIN_FREE_GB} GB."}
+            out["disk"] = {
+                "level": "critical",
+                "title": f"Disk almost full: {self.free_gb:.0f} GB left",
+                "text": f"Downloads need at least {MIN_FREE_GB} GB.",
+            }
         if now - self.clock_at > CLOCK_EVERY_S:
             self.clock_at, self.clock = now, clock_offset()
         out.update(clock_problem(self.clock))
@@ -481,8 +539,11 @@ class Supervisor:
                 self.peer_at = now
                 self.ask_sentinel(now)
             if not self.peer.get("ok", True):
-                out["peer"] = {"level": "critical", "title": "sentinel is down",
-                               "text": f"{self.peer.get('why')}. atena collects the current-data feeds meanwhile."}
+                out["peer"] = {
+                    "level": "critical",
+                    "title": "sentinel is down",
+                    "text": f"{self.peer.get('why')}. atena collects the current-data feeds meanwhile.",
+                }
         return out
 
     def check_web(self, now: float) -> dict:
@@ -493,25 +554,35 @@ class Supervisor:
                     self.web_fails = 0 if r.status == 200 else self.web_fails + 1
             except Exception:
                 self.web_fails += 1
-            if self.web_fails and self.web_fails % 10 == 0:      # alive but not answering
+            if self.web_fails and self.web_fails % 10 == 0:  # alive but not answering
                 (C.CONTROL / "restart-dashboard").touch()
         if self.web_fails < 5:
             return {}
-        return {"web": {"level": "critical", "title": "The web site does not answer",
-                        "text": f"{self.web_fails} failed checks in a row; it is restarted after every 10."}}
+        return {
+            "web": {
+                "level": "critical",
+                "title": "The web site does not answer",
+                "text": f"{self.web_fails} failed checks in a row; it is restarted after every 10.",
+            }
+        }
 
     def check_database(self, now: float) -> dict:
         url = C.setting("SOCA_FM_DATABASE_URL")
-        if not url:                              # this installation has no database
+        if not url:  # this installation has no database
             return {}
         if now - self.db_at > DB_EVERY_S:
             self.db_at, self.db_why = now, database_problem(url)
             self.db_fails = self.db_fails + 1 if self.db_why else 0
         if self.db_fails < DB_FAILS:
             return {}
-        return {"database": {"level": "critical", "title": "The database does not answer",
-                             "text": f"{self.db_fails} failed checks in a row ({self.db_why}). Collection goes on; "
-                                     "nothing is loaded into the store meanwhile."}}
+        return {
+            "database": {
+                "level": "critical",
+                "title": "The database does not answer",
+                "text": f"{self.db_fails} failed checks in a row ({self.db_why}). Collection goes on; "
+                "nothing is loaded into the store meanwhile.",
+            }
+        }
 
     def check_loader(self, now: float) -> dict:
         """Notices that wait for the loader too long (plan 11, step 4): files are collected, the store falls behind."""
@@ -520,43 +591,69 @@ class Supervisor:
         n, oldest = self.lag
         if oldest < LAG_MIN * 60:
             return {}
-        return {"loader_lag": {"level": "critical" if oldest > 4 * LAG_MIN * 60 else "warning", "job": "loader",
-                               "title": f"The loader is {oldest / 60:.0f} min behind",
-                               "text": f"{n} notices of new files wait; the oldest for {oldest / 60:.0f} min. "
-                                       "The files are safe; the database and the pages lag."}}
+        return {
+            "loader_lag": {
+                "level": "critical" if oldest > 4 * LAG_MIN * 60 else "warning",
+                "job": "loader",
+                "title": f"The loader is {oldest / 60:.0f} min behind",
+                "text": f"{n} notices of new files wait; the oldest for {oldest / 60:.0f} min. "
+                "The files are safe; the database and the pages lag.",
+            }
+        }
 
     def check_atena(self, now: float) -> dict:
         b = C.read_json(C.JOBS / "backup.json")
-        if not b:                                # no backup set up yet
+        if not b:  # no backup set up yet
             self.peer = {}
             return {}
         seen = b.get("peer_at") or 0
-        self.peer = {"name": "atena", "ok": now - seen < 5400, "seen": seen or None, "jobs": b.get("peer_jobs"),
-                     "pulled": b.get("pulled"), "pulled_at": b.get("pulled_at")}
+        self.peer = {
+            "name": "atena",
+            "ok": now - seen < 5400,
+            "seen": seen or None,
+            "jobs": b.get("peer_jobs"),
+            "pulled": b.get("pulled"),
+            "pulled_at": b.get("pulled_at"),
+        }
         if self.peer["ok"]:
             return {}
         when = f"Last sign of life {dt.datetime.fromtimestamp(seen):%d %b %H:%M}." if seen else "It never answered."
-        return {"peer": {"level": "critical", "title": "The backup on atena is silent",
-                         "text": f"{when} sentinel itself keeps collecting."}}
+        return {
+            "peer": {
+                "level": "critical",
+                "title": "The backup on atena is silent",
+                "text": f"{when} sentinel itself keeps collecting.",
+            }
+        }
 
     def ask_sentinel(self, now: float) -> None:
-        if not SITE:                    # not told where the site is: it cannot be watched
-            self.peer = {"name": "sentinel", "fails": 0, "why": "SOCA_FM_SITE_URL is not set", "ok": True,
-                         "seen": self.peer.get("seen")}
+        if not SITE:  # not told where the site is: it cannot be watched
+            self.peer = {
+                "name": "sentinel",
+                "fails": 0,
+                "why": "SOCA_FM_SITE_URL is not set",
+                "ok": True,
+                "seen": self.peer.get("seen"),
+            }
             return
         why, silent = None, None
         try:
-            age, silent = sentinel_says(SITE)                                # its own clock: ours differs
+            age, silent = sentinel_says(SITE)  # its own clock: ours differs
             if age is None or age > 600:
                 why = "The web site answers, but the job supervisor has stopped"
         except Exception as e:
             why = f"{SITE} does not answer ({type(e).__name__})"
         fails = 0 if why is None else self.peer.get("fails", 0) + 1
-        self.peer = {"name": "sentinel", "fails": fails, "why": why, "ok": fails < 4,          # ~8 minutes
-                     # what to collect goes by the data alone; not told: as it was, and all feeds after a while
-                     "blind": 0 if silent is not None else self.peer.get("blind", 0) + 1,
-                     "silent": (self.peer.get("silent") or {}) if silent is None else silent,
-                     "seen": now if why is None else self.peer.get("seen")}
+        self.peer = {
+            "name": "sentinel",
+            "fails": fails,
+            "why": why,
+            "ok": fails < 4,  # ~8 minutes
+            # what to collect goes by the data alone; not told: as it was, and all feeds after a while
+            "blind": 0 if silent is not None else self.peer.get("blind", 0) + 1,
+            "silent": (self.peer.get("silent") or {}) if silent is None else silent,
+            "seen": now if why is None else self.peer.get("seen"),
+        }
 
     # -------------------------------------------------------------- main loop
     def tick(self) -> None:
@@ -565,39 +662,72 @@ class Supervisor:
         if self.role == "sentinel":
             self.downloads(now)
         found = self.surroundings(now)
-        for module, why in BROKEN.items():       # its services are not in the list: nothing else would notice
-            found[f"import:{module}"] = {"level": "critical", "job": module, "title": f"{module}: the connector cannot be loaded",
-                                         "text": f"Whatever it runs is not scheduled. {C.clean(why)}"}
+        for module, why in BROKEN.items():  # its services are not in the list: nothing else would notice
+            found[f"import:{module}"] = {
+                "level": "critical",
+                "job": module,
+                "title": f"{module}: the connector cannot be loaded",
+                "text": f"Whatever it runs is not scheduled. {C.clean(why)}",
+            }
         for s in services(self.role):
             j = self.jobs[s.name]
             if j["standby"]:
                 j["health"] = "ok"
-                j["watched_from"] = now          # its limits count from the moment it takes over
+                j["watched_from"] = now  # its limits count from the moment it takes over
                 continue
             p = problems(self.duty(s) or s, j, now, max(self.since, j.get("watched_from") or 0))
-            j["health"] = ("critical" if any(x["level"] == "critical" for x in p.values()) else "warning" if p else "ok")
+            j["health"] = "critical" if any(x["level"] == "critical" for x in p.values()) else "warning" if p else "ok"
             found.update(p)
         for c, d in self.down.items():
             if d["state"] == "waiting" and d.get("stalls", 0) >= 3:
                 found[f"download:{c}"] = {
-                    "level": "warning", "job": d["job"], "title": f"{c[:70]}: no progress in {d['stalls']} attempts",
+                    "level": "warning",
+                    "job": d["job"],
+                    "title": f"{c[:70]}: no progress in {d['stalls']} attempts",
                     "text": f"Next attempt {dt.datetime.fromtimestamp(d['not_before']):%d %b %H:%M}."
-                            + (f" Last error: {d['last_error']}" if d.get("last_error") else "")}
+                    + (f" Last error: {d['last_error']}" if d.get("last_error") else ""),
+                }
         self.alerts.update(found)
         self.save(now)
-        try:                                     # for the operators' page; never a reason to stop
+        try:  # for the operators' page; never a reason to stop
             self.machine.update(now, self.jobs, background=True)
         except Exception:
             log.exception("machine record not written")
         self.alerts.mail(SITE + "/jobs/" if SITE else "")
 
     def save(self, now: float) -> None:
-        info = {s.name: {"kind": s.kind, "every": s.every, "title": s.title, "critical": s.critical, "group": s.group,
-                         "command": s.command, "limits": s.feeds, "on": s.on} for s in services(self.role)}
-        C.write_json(C.STATE, {
-            "at": now, "host": socket.gethostname(), "role": self.role, "pid": os.getpid(), "started": self.started,
-            "since": self.since, "boot": self.boot, "free_gb": self.free_gb, "clock_offset_s": self.clock, "services": info,
-            "jobs": {k: self.jobs[k] for k in info}, "downloads": self.down, "alerts": self.alerts.dump(), "peer": self.peer})
+        info = {
+            s.name: {
+                "kind": s.kind,
+                "every": s.every,
+                "title": s.title,
+                "critical": s.critical,
+                "group": s.group,
+                "command": s.command,
+                "limits": s.feeds,
+                "on": s.on,
+            }
+            for s in services(self.role)
+        }
+        C.write_json(
+            C.STATE,
+            {
+                "at": now,
+                "host": socket.gethostname(),
+                "role": self.role,
+                "pid": os.getpid(),
+                "started": self.started,
+                "since": self.since,
+                "boot": self.boot,
+                "free_gb": self.free_gb,
+                "clock_offset_s": self.clock,
+                "services": info,
+                "jobs": {k: self.jobs[k] for k in info},
+                "downloads": self.down,
+                "alerts": self.alerts.dump(),
+                "peer": self.peer,
+            },
+        )
 
 
 def arso_route(now: float) -> dict[str, dict]:
@@ -611,18 +741,34 @@ def arso_route(now: float) -> dict[str, dict]:
     out, host = {}, (net.HOST or "atena").split("@")[-1]
     ok, failed = st.get("tunnel_ok") or 0, st.get("tunnel_failed") or 0
     if failed > ok and now - failed < 6 * 3600:
-        out["arso_tunnel"] = {"level": "critical", "job": "arso_live", "title": f"The ssh tunnel to {host} is down",
-                              "text": f"ARSO does not answer sentinel directly, so nothing from ARSO comes in. "
-                                      f"Last try {dt.datetime.fromtimestamp(failed):%d %b %H:%M}: {st.get('tunnel_error') or ''}"}
+        out["arso_tunnel"] = {
+            "level": "critical",
+            "job": "arso_live",
+            "title": f"The ssh tunnel to {host} is down",
+            "text": f"ARSO does not answer sentinel directly, so nothing from ARSO comes in. "
+            f"Last try {dt.datetime.fromtimestamp(failed):%d %b %H:%M}: {st.get('tunnel_error') or ''}",
+        }
     via = [h for h, until in (st.get("via") or {}).items() if until > now]
     if via:
-        out["arso_direct"] = {"level": "warning", "job": "arso_live", "title": "ARSO does not answer sentinel directly",
-                              "text": f"Requests to {', '.join(sorted(via))} go through the ssh tunnel to {host}"
-                                      + (f", last direct try {dt.datetime.fromtimestamp(st['direct_failed']):%d %b %H:%M}"
-                                         if st.get("direct_failed") else "") + ". A firewall between sentinel and ARSO?"}
+        out["arso_direct"] = {
+            "level": "warning",
+            "job": "arso_live",
+            "title": "ARSO does not answer sentinel directly",
+            "text": f"Requests to {', '.join(sorted(via))} go through the ssh tunnel to {host}"
+            + (
+                f", last direct try {dt.datetime.fromtimestamp(st['direct_failed']):%d %b %H:%M}"
+                if st.get("direct_failed")
+                else ""
+            )
+            + ". A firewall between sentinel and ARSO?",
+        }
     if (st.get("paused_until") or 0) > now:
-        out["arso_paused"] = {"level": "warning", "job": "arso_live", "title": "Requests to ARSO are paused",
-                              "text": f"Until {dt.datetime.fromtimestamp(st['paused_until']):%d %b %H:%M}: {st.get('reason') or ''}"}
+        out["arso_paused"] = {
+            "level": "warning",
+            "job": "arso_live",
+            "title": "Requests to ARSO are paused",
+            "text": f"Until {dt.datetime.fromtimestamp(st['paused_until']):%d %b %H:%M}: {st.get('reason') or ''}",
+        }
     return out
 
 
@@ -633,10 +779,12 @@ def lock():
     try:
         if os.name == "nt":
             import msvcrt
+
             f.seek(0)
             msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
         else:
             import fcntl
+
             fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
         return f
     except OSError:

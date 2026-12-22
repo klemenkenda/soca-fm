@@ -31,6 +31,7 @@ the first poll of a new UTC day the previous day is merged into <feed>_<YYYYMMDD
 repeated values (overlapping windows) removed; the latest snapshot of a value wins. Every request
 waits its turn at the ARSO gate (``_arso_net``).
 """
+
 from __future__ import annotations
 
 import csv
@@ -58,18 +59,20 @@ AUTH = None
 PROVENANCE = dict(
     publisher="Agencija Republike Slovenije za okolje (ARSO, Slovenian Environment Agency)",
     landing="https://meteo.arso.gov.si/met/sl/weather/observ/surface/",
-    endpoints=["https://www.arso.gov.si/xml/zrak/ones_zrak_urni_podatki_zadnji.xml",
-               "https://www.arso.gov.si/xml/zrak/ones_zrak_urni_podatki_7dni.xml",
-               "https://www.arso.gov.si/xml/zrak/ones_zrak_dnevni_podatki_zadnji.xml",
-               "https://meteo.arso.gov.si/uploads/probase/www/observ/surface/text/sl/observationAms_si_latest.xml",
-               "https://www.arso.gov.si/xml/vode/hidro_podatki_zadnji.xml"],
+    endpoints=[
+        "https://www.arso.gov.si/xml/zrak/ones_zrak_urni_podatki_zadnji.xml",
+        "https://www.arso.gov.si/xml/zrak/ones_zrak_urni_podatki_7dni.xml",
+        "https://www.arso.gov.si/xml/zrak/ones_zrak_dnevni_podatki_zadnji.xml",
+        "https://meteo.arso.gov.si/uploads/probase/www/observ/surface/text/sl/observationAms_si_latest.xml",
+        "https://www.arso.gov.si/xml/vode/hidro_podatki_zadnji.xml",
+    ],
     docs="https://www.arso.gov.si/zrak/kakovost%20zraka/podatki/",
     licence="CC BY 4.0 (ARSO lists its monitoring data on OPSI as 'Priznanje avtorstva (CC BY 4.0)', "
-            "no restrictions, cite the source); the ARSO pages themselves state no licence",
+    "no restrictions, cite the source); the ARSO pages themselves state no licence",
     licence_url="https://podatki.gov.si/dataset/podatki-o-meritvah-na-samodejnih-meteoroloskih-postajah",
     attribution="Vir: ARSO",
     notes="Rolling feeds (latest value, 7-day AQ window): the archive exists only through our own polling, so the "
-          "provenance records are the only evidence of when each value was seen.",
+    "provenance records are the only evidence of when each value was seen.",
     checked="2026-12-19",
 )
 
@@ -83,19 +86,47 @@ FEEDS = {  # in the order of a round: aq_latest before aq, which fills what it m
     "wells": "https://www.arso.gov.si/vode/podatki/podzem_vode_amp/podt_30.html",
 }
 AQ_VARS = ["pm10", "pm2.5", "no2", "nox", "o3", "so2", "co", "benzen"]
-AQ_DAILY_VARS = ["pm10_dnevna", "pm2.5_dnevna", "so2_dnevna", "no2_max_urna", "o3_max_urna", "so2_max_urna",
-                 "o3_max_8urna", "co_max_8urna"]
+AQ_DAILY_VARS = [
+    "pm10_dnevna",
+    "pm2.5_dnevna",
+    "so2_dnevna",
+    "no2_max_urna",
+    "o3_max_urna",
+    "so2_max_urna",
+    "o3_max_8urna",
+    "co_max_8urna",
+]
 DAILY_STAT = {"dnevna": "mean", "max_urna": "max1h", "max_8urna": "max8h"}
 # aq is looked at every hour too, but asked for only when aq_latest missed an hour (``Live.fetch``)
 EVERY_MIN = {"aq_latest": 60, "aq": 60, "aq_daily": 360, "meteo": 30, "hydro": 30, "wells": 30}
 HOUR = pd.Timedelta(hours=1)
 # rr_val is the rain of the station's own interval, mostly 10 min: polled every 30 min it misses the rest.
 # tp_12h_acc runs on from 06 or 18 UTC, so differences of it miss nothing between two polls.
-METEO_VARS = ["t", "rh", "p", "msl", "dd_val", "ff_val", "ffavg_val", "ffmax_val", "rr_val", "tp_12h_acc",
-              "gSunRadavg", "difSunRadavg", "snow", "vis_val", "tw"]
-HYDRO_VARS = {"vodostaj": "water_level_cm", "pretok": "discharge_m3s", "temp_vode": "water_temp_c",
-              # sea buoy 9400 (OB Piran, NIB): wave direction is only published in this feed
-              "znacilna_visina_valov": "wave_height_m", "smer_valovanja": "wave_dir_deg"}
+METEO_VARS = [
+    "t",
+    "rh",
+    "p",
+    "msl",
+    "dd_val",
+    "ff_val",
+    "ffavg_val",
+    "ffmax_val",
+    "rr_val",
+    "tp_12h_acc",
+    "gSunRadavg",
+    "difSunRadavg",
+    "snow",
+    "vis_val",
+    "tw",
+]
+HYDRO_VARS = {
+    "vodostaj": "water_level_cm",
+    "pretok": "discharge_m3s",
+    "temp_vode": "water_temp_c",
+    # sea buoy 9400 (OB Piran, NIB): wave direction is only published in this feed
+    "znacilna_visina_valov": "wave_height_m",
+    "smer_valovanja": "wave_dir_deg",
+}
 log = logging.getLogger(__name__)
 
 
@@ -109,7 +140,7 @@ def _num(x):
 def _cet(s: str):
     """ARSO local timestamp in CET (UTC+1, no DST) → UTC."""
     ts = pd.to_datetime(s, errors="coerce", dayfirst=("." in s))
-    return None if pd.isna(ts) else timeutil.cet_to_utc(ts)      # D-004
+    return None if pd.isna(ts) else timeutil.cet_to_utc(ts)  # D-004
 
 
 def parse_aq(root):
@@ -124,11 +155,21 @@ def parse_aq(root):
             if val is not None:
                 sid = f"arso:aq:{sifra}:{v.replace('.', '')}:1h"
                 rows.append((sid, ts, val))
-                meta[sid] = SeriesMeta(sid, domain="aq", station_id=sifra, station_name=p.findtext("merilno_mesto"),
-                                       lat=to_number(p.get("wgs84_sirina")), lon=to_number(p.get("wgs84_dolzina")), variable=v,
-                                       unit="mg/m3" if v == "co" else "µg/m3", period="1 hour", statistic="mean",
-                                       time_label="period_end", aliases={"pollutant": "variable"},
-                                       extra={"freq": "1h"})
+                meta[sid] = SeriesMeta(
+                    sid,
+                    domain="aq",
+                    station_id=sifra,
+                    station_name=p.findtext("merilno_mesto"),
+                    lat=to_number(p.get("wgs84_sirina")),
+                    lon=to_number(p.get("wgs84_dolzina")),
+                    variable=v,
+                    unit="mg/m3" if v == "co" else "µg/m3",
+                    period="1 hour",
+                    statistic="mean",
+                    time_label="period_end",
+                    aliases={"pollutant": "variable"},
+                    extra={"freq": "1h"},
+                )
     return pd.DataFrame(rows, columns=["series_id", "timestamp", "value"]), list(meta.values())
 
 
@@ -149,11 +190,21 @@ def parse_aq_daily(root):
             stat = DAILY_STAT[stat]
             sid = f"arso:aq:{sifra}:{pol.replace('.', '')}:1d_{stat}"
             rows.append((sid, ts, val))
-            meta[sid] = SeriesMeta(sid, domain="aq", station_id=sifra, station_name=p.findtext("merilno_mesto"),
-                                   lat=to_number(p.get("wgs84_sirina")), lon=to_number(p.get("wgs84_dolzina")), variable=pol,
-                                   unit="mg/m3" if pol == "co" else "µg/m3", period="1 day", statistic=stat,
-                                   time_label="local_day", aliases={"pollutant": "variable"},
-                                   extra={"freq": "1d", "day": "calendar day (CET)"})
+            meta[sid] = SeriesMeta(
+                sid,
+                domain="aq",
+                station_id=sifra,
+                station_name=p.findtext("merilno_mesto"),
+                lat=to_number(p.get("wgs84_sirina")),
+                lon=to_number(p.get("wgs84_dolzina")),
+                variable=pol,
+                unit="mg/m3" if pol == "co" else "µg/m3",
+                period="1 day",
+                statistic=stat,
+                time_label="local_day",
+                aliases={"pollutant": "variable"},
+                extra={"freq": "1d", "day": "calendar day (CET)"},
+            )
     return pd.DataFrame(rows, columns=["series_id", "timestamp", "value"]), list(meta.values())
 
 
@@ -161,8 +212,9 @@ def parse_meteo(root):
     rows, meta = [], {}
     for m in root.iter("metData"):
         sid0 = (m.findtext("domain_meteosiId") or m.findtext("domain_shortTitle") or "").strip("_ ")
-        ts = pd.to_datetime((m.findtext("valid_UTC") or "").replace(" UTC", ""),
-                            format="%d.%m.%Y %H:%M", errors="coerce")
+        ts = pd.to_datetime(
+            (m.findtext("valid_UTC") or "").replace(" UTC", ""), format="%d.%m.%Y %H:%M", errors="coerce"
+        )
         if pd.isna(ts) or not sid0:
             continue
         ts = timeutil.as_utc(ts)
@@ -171,10 +223,16 @@ def parse_meteo(root):
             if val is not None:
                 sid = f"arso:obs:{sid0}:{v}"
                 rows.append((sid, ts, val))
-                meta[sid] = SeriesMeta(sid, domain="meteo", station_id=sid0,
-                                       station_name=m.findtext("domain_longTitle"), lat=to_number(m.findtext("domain_lat")),
-                                       lon=to_number(m.findtext("domain_lon")), variable=v,
-                                       extra={"elevation": m.findtext("domain_altitude")})
+                meta[sid] = SeriesMeta(
+                    sid,
+                    domain="meteo",
+                    station_id=sid0,
+                    station_name=m.findtext("domain_longTitle"),
+                    lat=to_number(m.findtext("domain_lat")),
+                    lon=to_number(m.findtext("domain_lon")),
+                    variable=v,
+                    extra={"elevation": m.findtext("domain_altitude")},
+                )
     return pd.DataFrame(rows, columns=["series_id", "timestamp", "value"]), list(meta.values())
 
 
@@ -186,8 +244,10 @@ def parse_hydro(root):
         if ts is None:
             continue
         # three high-water thresholds, published for the station's leading quantity only
-        high = {var: [_num(p.findtext(f"{n}_vv_{tag}")) for n in ("prvi", "drugi", "tretji")]
-                for tag, var in (("vodostaj", "water_level_cm"), ("pretok", "discharge_m3s"))}
+        high = {
+            var: [_num(p.findtext(f"{n}_vv_{tag}")) for n in ("prvi", "drugi", "tretji")]
+            for tag, var in (("vodostaj", "water_level_cm"), ("pretok", "discharge_m3s"))
+        }
         for tag, var in HYDRO_VARS.items():
             val = _num(p.findtext(tag))
             if val is not None:
@@ -196,9 +256,16 @@ def parse_hydro(root):
                 extra = {"water_body": p.findtext("reka")}
                 if None not in high.get(var, [None]):
                     extra["high_water"] = high[var]
-                meta[sid] = SeriesMeta(sid, domain="hydro", station_id=sifra, station_name=p.findtext("merilno_mesto"),
-                                       lat=to_number(p.get("wgs84_sirina")), lon=to_number(p.get("wgs84_dolzina")), variable=var,
-                                       extra=extra)
+                meta[sid] = SeriesMeta(
+                    sid,
+                    domain="hydro",
+                    station_id=sifra,
+                    station_name=p.findtext("merilno_mesto"),
+                    lat=to_number(p.get("wgs84_sirina")),
+                    lon=to_number(p.get("wgs84_dolzina")),
+                    variable=var,
+                    extra=extra,
+                )
     return pd.DataFrame(rows, columns=["series_id", "timestamp", "value"]), list(meta.values())
 
 
@@ -219,7 +286,7 @@ def parse_wells(page: str):
     for text in map(html.unescape, points):
         name = " ".join(text.split("\n")[0].split())
         when = re.search(r"(\d{1,2}\.\d{1,2}\.\d{4}) ob (\d{1,2}:\d{2})", text)
-        if not when or "izvirih" in text:             # "Trenutno ni podatkov", a spring
+        if not when or "izvirih" in text:  # "Trenutno ni podatkov", a spring
             continue
         if name not in codes:
             log.warning("[%s] a well on ARSO's map is not in assets/arso_wells.csv: %s", NAME, name)
@@ -227,48 +294,82 @@ def parse_wells(page: str):
         w = codes[name]
         ts = timeutil.cet_to_utc(pd.to_datetime(f"{when[1]} {when[2]}", format="%d.%m.%Y %H:%M"))
         for var, unit, sign, pattern in (
-                ("gw_level_rel_surface_cm", "cm", -1, r"Globina do podzemne vode\s+(-?[\d.,]+)\s*cm"),
-                ("water_temp_c", "°C", 1, r"Temperatura podzemne vode\s+(-?[\d.,]+)\s*st")):
+            ("gw_level_rel_surface_cm", "cm", -1, r"Globina do podzemne vode\s+(-?[\d.,]+)\s*cm"),
+            ("water_temp_c", "°C", 1, r"Temperatura podzemne vode\s+(-?[\d.,]+)\s*st"),
+        ):
             m = re.search(pattern, text)
             val = _num(m[1]) if m else None
             if val is None:
                 continue
             sid = f"arso:hydro:ground:{w['sifra']}:{var}:live"
             rows.append((sid, ts, sign * val))
-            meta[sid] = SeriesMeta(sid, domain="hydro", station_id=w["sifra"], station_name=w["station_name"],
-                                   lat=to_number(w["lat"]), lon=to_number(w["lon"]), variable=var, unit=unit,
-                                   extra={"water_body": w["water_body"], "kind": "ground"})
+            meta[sid] = SeriesMeta(
+                sid,
+                domain="hydro",
+                station_id=w["sifra"],
+                station_name=w["station_name"],
+                lat=to_number(w["lat"]),
+                lon=to_number(w["lon"]),
+                variable=var,
+                unit=unit,
+                extra={"water_body": w["water_body"], "kind": "ground"},
+            )
     return pd.DataFrame(rows, columns=["series_id", "timestamp", "value"]), list(meta.values())
 
 
-PARSERS = {"aq_latest": parse_aq, "aq": parse_aq, "aq_daily": parse_aq_daily, "meteo": parse_meteo, "hydro": parse_hydro}
+PARSERS = {
+    "aq_latest": parse_aq,
+    "aq": parse_aq,
+    "aq_daily": parse_aq_daily,
+    "meteo": parse_meteo,
+    "hydro": parse_hydro,
+}
 
 
 SPEC = Connector(
-    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE, lane="arso",
+    name=NAME,
+    domain=DOMAIN,
+    title=DESCRIPTION,
+    auth=AUTH,
+    provenance=PROVENANCE,
+    lane="arso",
     # waits its turn behind ARSO backfills: wide limits per feed
-    products=[Product("feeds", mode="poll", every=dt.timedelta(minutes=30), critical=True, job="arso_live", args="--loop",
-                      title="ARSO air quality, weather, rivers and groundwater", hosts=("sentinel", "standby"),
-                      # aq is not watched: it is silent while aq_latest has every hour (D-117)
-                      feeds={"aq_latest": dt.timedelta(minutes=180), "aq_daily": dt.timedelta(minutes=600),
-                             "meteo": dt.timedelta(minutes=150), "hydro": dt.timedelta(minutes=150),
-                             "wells": dt.timedelta(minutes=150)})],
+    products=[
+        Product(
+            "feeds",
+            mode="poll",
+            every=dt.timedelta(minutes=30),
+            critical=True,
+            job="arso_live",
+            args="--loop",
+            title="ARSO air quality, weather, rivers and groundwater",
+            hosts=("sentinel", "standby"),
+            # aq is not watched: it is silent while aq_latest has every hour (D-117)
+            feeds={
+                "aq_latest": dt.timedelta(minutes=180),
+                "aq_daily": dt.timedelta(minutes=600),
+                "meteo": dt.timedelta(minutes=150),
+                "hydro": dt.timedelta(minutes=150),
+                "wells": dt.timedelta(minutes=150),
+            },
+        )
+    ],
     aliases=[Alias("--feeds", to="only"), Alias("--loop", to="none", takes_value=False)],
 )
 
 
 class Live(Poller):
     source = NAME
-    feeds = {f: FeedSpec(every=dt.timedelta(minutes=m), raw_every=1) for f, m in EVERY_MIN.items()}   # latest wins
-    stamp = "%Y%m%dT%H%M"         # the names the staged snapshots always had: <feed>_<day>T<HHMM>
-    log_feeds = True              # the dashboard reads the times of the feeds from these lines
+    feeds = {f: FeedSpec(every=dt.timedelta(minutes=m), raw_every=1) for f, m in EVERY_MIN.items()}  # latest wins
+    stamp = "%Y%m%dT%H%M"  # the names the staged snapshots always had: <feed>_<day>T<HHMM>
+    log_feeds = True  # the dashboard reads the times of the feeds from these lines
 
     def __init__(self, session=None):
         self.session = session
-        self.versions: dict[str, str] = {}   # {feed: the ETag of its last answer}
-        self.fill = True                     # aq is asked for once at the start: what was missed before it
+        self.versions: dict[str, str] = {}  # {feed: the ETag of its last answer}
+        self.fill = True  # aq is asked for once at the start: what was missed before it
         self.hour: pd.Timestamp | None = None  # the newest hour aq_latest brought
-        self.same = False                    # the last answer was "unchanged"
+        self.same = False  # the last answer was "unchanged"
 
     def poll_feed(self, feed: str, state: dict) -> int:
         """An unchanged answer means that we have all there is: atena must not step in for it (D-116)."""
@@ -285,7 +386,7 @@ class Live(Poller):
         self.session = self.session or arso_session()
         ask = {"If-None-Match": self.versions[feed]} if feed in self.versions else {}
         try:
-            with turn(NAME):          # every request to ARSO waits its turn
+            with turn(NAME):  # every request to ARSO waits its turn
                 r = self.session.get(FEEDS[feed], timeout=120, headers=ask)
             if r.status_code == 304:
                 self.same = True
@@ -293,7 +394,7 @@ class Live(Poller):
             r.raise_for_status()
         except Exception:
             if feed == "aq_latest":
-                self.fill = True      # the hour it would have brought: from the 7 days
+                self.fill = True  # the hour it would have brought: from the 7 days
             raise
         if r.headers.get("ETag"):
             self.versions[feed] = r.headers["ETag"]
@@ -319,7 +420,7 @@ class Live(Poller):
         return PARSERS[feed](xml_fromstring(payload))
 
     def raw_name(self, feed: str, fetched_at: pd.Timestamp) -> str:
-        return f"{feed}/{fetched_at:%Y%m%d}/{feed}_{fetched_at.strftime(self.stamp)}.{"html" if feed == "wells" else "xml"}.gz"
+        return f"{feed}/{fetched_at:%Y%m%d}/{feed}_{fetched_at.strftime(self.stamp)}.{'html' if feed == 'wells' else 'xml'}.gz"
 
 
 def run(product: str, opts: Options) -> list[str] | None:
@@ -331,7 +432,7 @@ def run(product: str, opts: Options) -> list[str] | None:
         return []
     poller = Live()
     if not opts.once:
-        poller.run(feeds)                  # for ever
+        poller.run(feeds)  # for ever
     stats = poller.run(feeds, once=True)
     if stats and all(n < 0 for n in stats.values()):
         raise RuntimeError(f"no feed could be read: {', '.join(stats)}")

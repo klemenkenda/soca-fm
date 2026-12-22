@@ -4,7 +4,7 @@ One row per rule:
 
   code            stable name; alerts point to it, so a code is never reused for another meaning
   class           system | data | hazard
-  kind            threshold | range | flatline | stale | spike | gap | neighbour | scheduler (a problem
+  kind            threshold | range | flatline | stale | spike | jump | gap | neighbour | scheduler (a problem
                   the scheduler found: the engine copies it from the scheduler's state file; max_age =
                   how old that file may be)
                   forecast_exceedance: the newest forecast is held against the threshold rules of the
@@ -17,27 +17,30 @@ One row per rule:
   statistic       threshold: what the value is compared as: ``mean`` over ``period``, or ``instant``
   period          threshold: averaging period the value is defined for (1h, 8h, 1d); empty: a reading.
                   flatline: the least time the equal values must span. spike: the trailing window whose
-                  jumps are the measure. gap: the window whose missing values are counted (empty: 1d).
+                  jumps are the measure (jump: the same). gap: the window whose missing values are counted (empty: 1d).
                   neighbour: the period of the means compared (1h). forecast_exceedance: how far ahead
                   the forecast counts
   value           threshold: the number, in the unit of the quantity. stale: k (periods of silence).
                   flatline: only equal values above this count (empty: any). spike, neighbour: k, in
                   robust standard deviations. gap: the share of missing values (0.25 = a quarter).
+                  jump: k, times the usual large step (99 of 100 steps of the window are smaller).
                   forecast_exceedance: the least probability that opens a warning
   value_from      threshold: ``constant``, ``series_meta:<name>.<i>`` (element i of a list in the
                   series' own metadata) or ``entity_attr:<name>`` (an attribute of its entity)
   persist         threshold: consecutive periods that must all be above the value.
-                  flatline: equal consecutive values. spike: the least number of earlier jumps in the
+                  flatline: equal consecutive values. spike, jump: the least number of earlier jumps in the
                   window. neighbour: consecutive periods that must all stand apart
   hold            threshold on readings: the value must stay above for this long (a time span); empty:
                   one reading is enough. A short test of a probe or a spike of a second then opens nothing
   together        threshold: at least this many series of the rule must be above at the same time
-                  (empty: 1). For a network that judges itself so: the radiation alarm needs three meters
+                  (empty: 1). For a network that judges itself so: the radiation alarm needs three meters.
+                  jump: this many series of one source must jump within an hour; the alert is then one,
+                  about the source
   max_age         a value older than this says nothing about now. stale: the least time of silence
   min_coverage    threshold on a mean: share of the hours that must have a value
   hysteresis      an alert ends only below value - hysteresis: "5%" or a number in the unit; empty: 5%
   near            neighbour: how far the neighbours may be ("25km")
-  least           spike, neighbour: the smallest jump or difference that counts, in the quantity's unit
+  least           spike, jump, neighbour: the smallest jump or difference that counts, in the quantity's unit
                   (below it a quiet series' tiny scale would make every step an outlier)
   label_en, label_sl, basis, basis_url, note
 
@@ -70,7 +73,18 @@ COLUMNS = (
     "basis", "basis_url", "note",
 )  # fmt: skip
 CLASSES = ("system", "data", "hazard")
-KINDS = ("threshold", "range", "flatline", "stale", "spike", "gap", "neighbour", "scheduler", "forecast_exceedance")
+KINDS = (
+    "threshold",
+    "range",
+    "flatline",
+    "stale",
+    "spike",
+    "jump",
+    "gap",
+    "neighbour",
+    "scheduler",
+    "forecast_exceedance",
+)
 LEVELS = {"info": 1, "warning": 2, "alarm": 3}
 PERIODS = {"": None, "1h": dt.timedelta(hours=1), "8h": dt.timedelta(hours=8), "1d": dt.timedelta(days=1)}
 DEFAULT_HYSTERESIS = "5%"
@@ -190,7 +204,8 @@ def _rule(r: dict[str, str]) -> Rule:
     max_age = span(r["max_age"])
     hold = span(r["hold"])
     together = int(r["together"]) if r["together"] else 1
-    need(kind == "threshold" or (hold is None and together == 1), "hold and together belong to thresholds")
+    need(kind == "threshold" or hold is None, "hold belongs to thresholds")
+    need(kind in ("threshold", "jump") or together == 1, "together belongs to thresholds and jumps")
     need(hold is None or not r["period"], "hold is for readings: a mean has its period and persist")
     need(together >= 1, "together is at least 1")
     near = _KM.match(r["near"])
@@ -198,8 +213,8 @@ def _rule(r: dict[str, str]) -> Rule:
     need(bool(r["near"]) == (kind == "neighbour"), "near belongs to neighbour rules, and they need it")
     least = float(r["least"]) if r["least"] else None
     need(
-        least is None or kind in ("spike", "neighbour", "forecast_exceedance"),
-        "least belongs to spike, neighbour and forecast_exceedance rules",
+        least is None or kind in ("spike", "jump", "neighbour", "forecast_exceedance"),
+        "least belongs to spike, jump, neighbour and forecast_exceedance rules",
     )
     if kind == "threshold":
         need(r["class"] == "hazard", "a threshold is a hazard rule")
@@ -228,10 +243,10 @@ def _rule(r: dict[str, str]) -> Rule:
         if kind == "stale":
             need(value is not None and value > 0, "value (k) is needed")
             need(bool(r["sources"]), "a stale rule names the sources that publish current data")
-        if kind in ("spike", "neighbour"):
+        if kind in ("spike", "jump", "neighbour"):
             need(value is not None and value > 0 and least is not None, "value (k) and least are needed")
             need("*" not in r["quantity"], f"a {kind} rule names its quantities")
-        if kind == "spike":
+        if kind in ("spike", "jump"):
             need(span(r["period"]) is not None and persist >= 6, "period (the window) and persist (at least 6)")
         if kind == "neighbour":
             need(r["period"] == "1h" and persist >= 1, "period 1h, and persist")

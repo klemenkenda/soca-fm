@@ -16,6 +16,7 @@ Requires ``pip install eccodes`` (binary wheels include the ecCodes library).
 S3 returns 'SlowDown' when hammered: requests are rate-limited.
 License: CC BY 4.0.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -45,7 +46,7 @@ PROVENANCE = dict(
     licence_short="CC BY 4.0",
     licence_url="https://www.ecmwf.int/en/terms-use",
     attribution="Source: ECMWF open data, https://www.ecmwf.int (CC BY 4.0); fields cropped to Slovenia and "
-                "converted to time series",
+    "converted to time series",
     checked="2026-12-19",
 )
 
@@ -56,27 +57,43 @@ START = dt.date(2023, 1, 18)
 log = logging.getLogger(__name__)
 
 SPEC = Connector(
-    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    name=NAME,
+    domain=DOMAIN,
+    title=DESCRIPTION,
+    auth=AUTH,
+    provenance=PROVENANCE,
     # one product: the archive since 2023 and the scheduled run are the same command; a run that is on
     # disk is not fetched again, so the scheduled run only takes what has been issued since
     # Asked every half hour, because the forecasts of plan 13 read the newest run and are issued
     # soon after it comes: the 00 UTC run is in the bucket at about 07:35 UTC, the 12 UTC run at
     # 19:35 (measured 2026-12-20 and 21). A run that is not there yet costs a few requests.
-    products=[Product("runs", mode="periodic", every=dt.timedelta(minutes=30), job="ecmwf_opendata",
-                      title="ECMWF open forecasts (kept for a few days)", timeout=dt.timedelta(minutes=360),
-                      late=dt.timedelta(hours=6),
-                      args="--hours 0 --recent-hours 12 --params 2t,tp,10u,10v,msl,ssrd,tcc --steps "
-                           "0,6,12,18,24,30,36,42,48,54,60,66,72,84,96,120,144,168,192,216,240")],
-    options=[Opt("--hours", default="0,12", help="run hours (00/06/12/18; 06/18 are shorter)"),
-             Opt("--recent-hours", default="",
-                 help="more run hours, taken only for today and the two days before (no archive of them is built)"),
-             Opt("--model", default="auto", help="auto (best IFS layout per run) | ifs/0p25 | aifs-single/0p25 ..."),
-             Opt("--stream", default="oper"),
-             Opt("--params", default=DEFAULT_PARAMS),
-             Opt("--steps", default=DEFAULT_STEPS),
-             Opt("--keep-grib", action="store_true", help="also keep raw global GRIB2 fields"),
-             Opt("--workers", type=int, default=6,
-                 help="runs fetched in parallel (S3 handles it; SlowDown -> backoff)")],
+    products=[
+        Product(
+            "runs",
+            mode="periodic",
+            every=dt.timedelta(minutes=30),
+            job="ecmwf_opendata",
+            title="ECMWF open forecasts (kept for a few days)",
+            timeout=dt.timedelta(minutes=360),
+            late=dt.timedelta(hours=6),
+            args="--hours 0 --recent-hours 12 --params 2t,tp,10u,10v,msl,ssrd,tcc --steps "
+            "0,6,12,18,24,30,36,42,48,54,60,66,72,84,96,120,144,168,192,216,240",
+        )
+    ],
+    options=[
+        Opt("--hours", default="0,12", help="run hours (00/06/12/18; 06/18 are shorter)"),
+        Opt(
+            "--recent-hours",
+            default="",
+            help="more run hours, taken only for today and the two days before (no archive of them is built)",
+        ),
+        Opt("--model", default="auto", help="auto (best IFS layout per run) | ifs/0p25 | aifs-single/0p25 ..."),
+        Opt("--stream", default="oper"),
+        Opt("--params", default=DEFAULT_PARAMS),
+        Opt("--steps", default=DEFAULT_STEPS),
+        Opt("--keep-grib", action="store_true", help="also keep raw global GRIB2 fields"),
+        Opt("--workers", type=int, default=6, help="runs fetched in parallel (S3 handles it; SlowDown -> backoff)"),
+    ],
 )
 
 
@@ -86,8 +103,9 @@ LAYOUT_PREFERENCE = ["ifs/0p25", "ifs/0p4-beta", "0p4-beta"]
 
 def get(sess, lim, url, **kw):
     """GET with S3 'SlowDown' (503) backoff: eight tries, 1, 2, 4 ... 60 s apart."""
-    r = http_fetch(sess, url, attempts=8, backoff=lambda n: min(60, 2 ** n), retry_on=(503,), limiter=lim,
-                   timeout=120, **kw)
+    r = http_fetch(
+        sess, url, attempts=8, backoff=lambda n: min(60, 2**n), retry_on=(503,), limiter=lim, timeout=120, **kw
+    )
     if r.status_code == 503:
         r.raise_for_status()
     return r
@@ -95,14 +113,19 @@ def get(sess, lim, url, **kw):
 
 def detect_model_path(sess, lim, day: dt.date, hour: int, wanted: str) -> str | None:
     """Return the model sub-path present for this run (``wanted`` or a fallback)."""
-    r = get(sess, lim, f"{BUCKET}/", params={"list-type": "2", "prefix": f"{day:%Y%m%d}/{hour:02d}z/",
-                                             "delimiter": "/"})
+    r = get(
+        sess, lim, f"{BUCKET}/", params={"list-type": "2", "prefix": f"{day:%Y%m%d}/{hour:02d}z/", "delimiter": "/"}
+    )
     tops = set(re.findall(r"<Prefix>[^<]*?/\d\dz/([^<]+?)/</Prefix>", r.text))
     if wanted.split("/")[0] in tops and wanted != "auto":
         return wanted
     if "ifs" in tops:
-        r2 = get(sess, lim, f"{BUCKET}/", params={"list-type": "2", "prefix": f"{day:%Y%m%d}/{hour:02d}z/ifs/",
-                                                  "delimiter": "/"})
+        r2 = get(
+            sess,
+            lim,
+            f"{BUCKET}/",
+            params={"list-type": "2", "prefix": f"{day:%Y%m%d}/{hour:02d}z/ifs/", "delimiter": "/"},
+        )
         subs = set(re.findall(r"<Prefix>[^<]*?/ifs/([^<]+?)/</Prefix>", r2.text))
         for cand in LAYOUT_PREFERENCE:
             if cand.startswith("ifs/") and cand[4:] in subs:
@@ -131,13 +154,13 @@ def crop_grib(blob: bytes, box=BOX) -> pd.DataFrame:
     off = 0
     while off < len(blob):
         # each GRIB message starts with 'GRIB' and declares its total length (bytes 8–15, GRIB2)
-        if blob[off:off + 4] != b"GRIB":
+        if blob[off : off + 4] != b"GRIB":
             nxt = blob.find(b"GRIB", off + 1)
             if nxt < 0:
                 break
             off = nxt
-        length = int.from_bytes(blob[off + 8:off + 16], "big")
-        h = eccodes.codes_new_from_message(blob[off:off + length])
+        length = int.from_bytes(blob[off + 8 : off + 16], "big")
+        h = eccodes.codes_new_from_message(blob[off : off + length])
         off += length
         try:
             g = lambda k: eccodes.codes_get(h, k)
@@ -155,9 +178,19 @@ def crop_grib(blob: bytes, box=BOX) -> pd.DataFrame:
             issue = pd.Timestamp(f"{g('dataDate')}{g('dataTime'):04d}", tz="UTC")
             valid = issue + pd.Timedelta(hours=int(g("step")))
             la, lo = np.meshgrid(lats[jj], lons[ii], indexing="ij")
-            rows.append(pd.DataFrame({"param": g("shortName"), "lat": la.ravel().round(3),
-                                      "lon": lo.ravel().round(3), "value": vals.ravel(),
-                                      "issue_time": issue, "timestamp": valid, "units": g("units")}))
+            rows.append(
+                pd.DataFrame(
+                    {
+                        "param": g("shortName"),
+                        "lat": la.ravel().round(3),
+                        "lon": lo.ravel().round(3),
+                        "value": vals.ravel(),
+                        "issue_time": issue,
+                        "timestamp": valid,
+                        "units": g("units"),
+                    }
+                )
+            )
         finally:
             eccodes.codes_release(h)
     return pd.concat(rows, ignore_index=True) if rows else pd.DataFrame()
@@ -187,8 +220,8 @@ def _session():
     return _TLS.sess
 
 
-RECENT = dt.timedelta(days=2)           # --recent-hours: today and this many days before
-MISSING_AFTER = dt.timedelta(days=7)    # a run not in the bucket by then does not come any more
+RECENT = dt.timedelta(days=2)  # --recent-hours: today and this many days before
+MISSING_AFTER = dt.timedelta(days=7)  # a run not in the bucket by then does not come any more
 
 
 def _late(day: dt.date, opts) -> bool:
@@ -248,11 +281,12 @@ def process_run(day: dt.date, hour: int, opts, params, steps, lim):
         log.warning("run %s %02dz: no step there yet", day, hour)
         return None if _late(day, opts) else SKIPPED
     df = pd.concat(parts, ignore_index=True)
-    df["series_id"] = ("ecmwf:" + df["lat"].map("{:.2f}".format) + "_" + df["lon"].map("{:.2f}".format)
-                       + ":" + df["param"])
+    df["series_id"] = (
+        "ecmwf:" + df["lat"].map("{:.2f}".format) + "_" + df["lon"].map("{:.2f}".format) + ":" + df["param"]
+    )
     df["model"] = model
     df = df[COLUMNS]
-    if n_err:      # kept under a partial name; the next run asks for the full set
+    if n_err:  # kept under a partial name; the next run asks for the full set
         save_frame(df, NAME, name + "_partial")
         raise Incomplete(f"{len(parts)} steps ok, {n_err} failed; kept as {name}_partial")
     log.info("run %s %02dz (%s): %d steps, %d rows", day, hour, model, len(parts), len(df))
@@ -262,10 +296,19 @@ def process_run(day: dt.date, hour: int, opts, params, steps, lim):
 def series_meta(df: pd.DataFrame) -> list[SeriesMeta]:
     """One record per grid point and parameter of a stored run."""
     one = df.drop_duplicates("series_id")
-    return [SeriesMeta(r.series_id, domain=DOMAIN, variable=r.param, unit=r.units if isinstance(r.units, str) and r.units else None,
-                       lat=float(r.lat), lon=float(r.lon), time_source="feed",
-                       extra={"kind": "forecast", "model": r.model})
-            for r in one.itertuples(index=False)]
+    return [
+        SeriesMeta(
+            r.series_id,
+            domain=DOMAIN,
+            variable=r.param,
+            unit=r.units if isinstance(r.units, str) and r.units else None,
+            lat=float(r.lat),
+            lon=float(r.lon),
+            time_source="feed",
+            extra={"kind": "forecast", "model": r.model},
+        )
+        for r in one.itertuples(index=False)
+    ]
 
 
 def plan(product: str, opts: Options) -> list[Chunk]:
@@ -292,7 +335,7 @@ def run(product: str, opts: Options) -> list[str]:
         return process_run(*c.item, opts, params, steps, lim)
 
     def after(c: Chunk, df) -> None:
-        remove_replaced(NAME, c.name, c.name + "_partial")      # the file of an earlier try with failed steps
+        remove_replaced(NAME, c.name, c.name + "_partial")  # the file of an earlier try with failed steps
         write_series_meta(NAME, series_meta(df))
 
     return run_chunks(NAME, plan(product, opts), fetch_one, opts, after=after, workers=opts.workers)

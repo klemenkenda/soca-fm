@@ -398,7 +398,7 @@ atena,power_nominal_w,Street lamp nominal power at the dim level (Miren),power,l
 atena,dim_level_ch*_pct,Street lamp dimming level ({variable}; Miren),dimming level,dimming_level,%,street lighting,yes,measured,0,100,
 atena,current_*_ma,Street lamp current ({variable}; Miren),electric current,electric_current,mA,street lighting,yes,measured,0,10000,
 pc_fvg,water_level_cm,Water level above gauge zero,water level,water_level,cm,surface water,yes,measured,-1000,3000,rivers in Friuli Venezia Giulia; each gauge has its own zero; not validated
-pc_fvg,discharge_m3s,River discharge,discharge,discharge,m3/s,surface water,yes,measured,0,6000,Soča at Savogna d'Isonzo below the border; not validated
+pc_fvg,discharge_m3s,River discharge,discharge,discharge,m3/s,surface water,yes,measured,0,6000,Soča at Gorizia and Vipava at Savogna d'Isonzo below the border; not validated
 pc_fvg,water_temp_c,Water temperature,water temperature,water_temperature,°C,surface water,yes,measured,-1,35,not validated
 pc_fvg,sea_temp_c,Sea temperature,water temperature,sea_temperature,°C,sea,yes,measured,-2,40,not validated
 pc_fvg,sea_level_igm_cm,Sea level above the Italian height datum (IGM),sea level,sea_level_igm,cm,sea,yes,measured,-250,300,not comparable with the level above gauge zero at Koper; not validated

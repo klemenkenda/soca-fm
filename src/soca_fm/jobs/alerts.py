@@ -7,6 +7,7 @@ only listed in mails sent for another reason.
 
 Settings (configs/secrets.env): SOCA_FM_ALERT_TO (empty = no mail), SOCA_FM_SMTP (default mail.ijs.si).
 """
+
 from __future__ import annotations
 
 import json
@@ -35,7 +36,11 @@ def send(subject: str, body: str, to: str | None = None, pdf: tuple[str, bytes] 
     host = host if "." in host and "local" not in host else f"{socket.gethostname()}.ijs.si"
     m = EmailMessage()
     m["Subject"], m["From"], m["To"] = subject, f"SOCA-FM {host.split('.')[0]} <soca-fm@{host}>", to
-    m["Date"], m["Message-ID"], m["Auto-Submitted"] = formatdate(localtime=True), make_msgid(domain=host), "auto-generated"
+    m["Date"], m["Message-ID"], m["Auto-Submitted"] = (
+        formatdate(localtime=True),
+        make_msgid(domain=host),
+        "auto-generated",
+    )
     m.set_content(body)
     if pdf:
         m.add_attachment(pdf[1], maintype="application", subtype="pdf", filename=pdf[0])
@@ -66,8 +71,13 @@ class Alerts:
         self.mail_error: str | None = saved.get("mail_error")
 
     def dump(self) -> dict:
-        return {"open": self.open, "closed": self.closed, "notes": self.notes, "last_mail": self.last_mail,
-                "mail_error": self.mail_error}
+        return {
+            "open": self.open,
+            "closed": self.closed,
+            "notes": self.notes,
+            "last_mail": self.last_mail,
+            "mail_error": self.mail_error,
+        }
 
     @staticmethod
     def _log(what: str, key: str, p: dict) -> None:
@@ -102,16 +112,26 @@ class Alerts:
         due = [p for p in crit if p["mailed"] and now - p["mailed"] > REMIND_S]
         if not (new or due or self.closed or self.notes) or now - self.last_mail < GAP_S:
             return
-        self.last_mail = now                     # also after a failure: try again in GAP_S
-        subject = (_more("", new) if new else _more("still open: ", due) if due else
-                   _more("solved: ", self.closed) if self.closed else f"[SOCA-FM] {self.notes[0]}"[:150])
+        self.last_mail = now  # also after a failure: try again in GAP_S
+        subject = (
+            _more("", new)
+            if new
+            else _more("still open: ", due)
+            if due
+            else _more("solved: ", self.closed)
+            if self.closed
+            else f"[SOCA-FM] {self.notes[0]}"[:150]
+        )
         parts = list(self.notes)
         for head, ps in (("Needs attention", crit), ("Warnings", warn)):
             if ps:
-                parts.append(head + "\n" + "\n".join(f"- {p['title']} (since {_hm(p['since'])})\n  {p['text']}" for p in ps))
+                parts.append(
+                    head + "\n" + "\n".join(f"- {p['title']} (since {_hm(p['since'])})\n  {p['text']}" for p in ps)
+                )
         if self.closed:
-            parts.append("Solved\n" + "\n".join(f"- {p['title']} ({_hm(p['since'])} to {_hm(p['until'])})"
-                                                for p in self.closed))
+            parts.append(
+                "Solved\n" + "\n".join(f"- {p['title']} ({_hm(p['since'])} to {_hm(p['until'])})" for p in self.closed)
+            )
         try:
             sent = send(subject, "\n\n".join([*parts, url]) + "\n")
             self.mail_error = None if sent else "no address set"

@@ -75,6 +75,7 @@ def test_the_table_reads_and_names_what_exists():
         "flatline",
         "stale",
         "spike",
+        "jump",
         "gap",
         "neighbour",
         "scheduler",
@@ -399,6 +400,45 @@ def test_a_spike_is_one_value_out_of_line_with_both_sides():
     assert not any(evaluate.spike(rise, rule, NOW).fire)
 
 
+def load(n, end, seed=3):
+    """n quarter hours of a load that follows the hour of the day, the last at end."""
+    import numpy as np
+
+    rng = np.random.default_rng(seed)
+    t = pd.date_range(end=pd.Timestamp(end), periods=n, freq="15min")
+    hour = t.hour + t.minute / 60
+    return pd.DataFrame({"ts": t, "value": 1600 + 400 * np.sin((hour - 8) / 24 * 2 * np.pi) + rng.normal(0, 15, n)})
+
+
+def test_a_jump_is_a_level_that_changes_at_once_and_stays():
+    rule = BY_CODE["jump_load"]
+    week = 9 * 96
+    assert not any(evaluate.jump(load(week, NOW), rule, NOW).fire)
+    df = load(week, NOW)
+    df.loc[df.index[-1], "value"] = 347  # judged at once, not when the next value comes
+    got = evaluate.jump(df, rule, NOW)
+    assert got.fire[-1] and sum(got.fire) == 1 and got.notes[df["ts"].iloc[-1]]["to"] == 347
+    df = load(week, NOW)
+    df.loc[df.index[-10:-4], "value"] = 347  # and back: the way back is the end, not a second jump
+    got = evaluate.jump(df, rule, NOW)
+    assert sum(got.fire) == 6 and len(got.notes) == 1 and got.below[-4:] == [True] * 4
+    df = load(week, NOW)
+    df.loc[df.index[-120:], "value"] -= 1100  # a day later it is the new level
+    got = evaluate.jump(df, rule, NOW)
+    assert sum(got.fire) == 96 and got.clear_reason == "new level" and not got.fire[-1]
+    small = load(week, NOW)
+    small.loc[small.index[-1], "value"] += 95  # below the least that counts
+    assert not any(evaluate.jump(small, rule, NOW).fire)
+    hole = load(week, NOW).drop(index=range(week - 30, week - 4))
+    hole.loc[hole.index[-4:], "value"] = 347  # over missing values nobody knows how fast it went
+    assert not any(evaluate.jump(hole, rule, NOW).fire)
+    assert not any(evaluate.jump(df.tail(60), rule, NOW).fire)  # too few earlier steps
+    pump = load(week, NOW)
+    pump["value"] = 0.0
+    pump.loc[pump.index[-3:], "value"] = 180  # a pump that is switched on
+    assert not any(evaluate.jump(pump, rule, NOW).fire)
+
+
 def test_a_gap_is_counted_against_what_the_series_usually_delivers():
     rule = BY_CODE["gap"]  # more than half missing
     assert not evaluate.gap(30, 48, NOW, rule).fire[0]
@@ -450,10 +490,11 @@ class Store:
         self.conn = schema.connect(autocommit=True)
         self.ids: dict[str, int] = {}
         c = self.conn
-        for name in ("arso_live", "radioaktivnost", "sensor_community", "goriva"):
+        for name in ("arso_live", "radioaktivnost", "sensor_community", "goriva", "eles_slovenija"):
             c.execute("INSERT INTO source (name, title, domain) VALUES (%s, %s, 'x')", [name, name])
         for q in quantities.read():
-            if q["code"] in ("pm2_5", "dose_rate", "discharge", "water_level", "air_temperature", "fuel_price"):
+            if q["code"] in ("pm2_5", "dose_rate", "discharge", "water_level", "air_temperature", "fuel_price",
+                             "electric_load", "electric_power"):  # fmt: skip
                 c.execute(
                     "INSERT INTO quantity (code, name_en, unit, valid_min, valid_max) VALUES (%s, %s, %s, %s, %s)",
                     [q["code"], q["name_en"], q["unit"], float(q["valid_min"]), float(q["valid_max"])],
@@ -545,7 +586,7 @@ def store(db_schema, tmp_path):
 def test_sync_switches_off_and_never_deletes(store, tmp_path):
     c = store.conn
     assert c.execute("SELECT count(*) FROM rule WHERE enabled").fetchone()[0] == len(RULES)
-    assert table.sync(c)["written"] == 2  # the fixture's plain rules: the two dose rates differ from the file
+    assert table.sync(c)["written"] == 3  # the fixture's plain rules: two dose rates and the common jump differ
     assert table.sync(c) == {"rules": len(RULES), "written": 0, "disabled": 0}
     loaded = {r.code: r for r in table.load(c)}
     for r in RULES:  # what the table holds is what the file says
@@ -1070,6 +1111,45 @@ def test_a_jump_of_nine_degrees_is_a_spike_and_suppresses_nothing_else(store):
     store.put("t:jumpy", [(10 * i, 2.0 + 0.05 * i) for i in range(1, 8)])  # an hour and more of calm
     store.run(70)
     assert [a["state"] for a in store.alerts("r.code = 'spike_temperature'")] == ["closed"]
+
+
+def test_a_source_whose_series_all_jump_is_one_alarm(db_schema):
+    """22 December 2026, 12:45 UTC: ELES's report put nearly every series at zero and left it there."""
+    store = Store(db_schema)  # the rules as they are in the file, with ``together``
+    try:
+        keys = [f"e:{i}" for i in range(6)]
+        for i, k in enumerate(keys):
+            store.series(k, "eles_slovenija", "electric_load" if i < 5 else "electric_power", period="15 min",
+                         statistic="mean", label="period_start")  # fmt: skip
+            df = load(9 * 96, T0, seed=i)
+            store.put(k, [((t - T0) / MIN, v) for t, v in zip(df["ts"], df["value"], strict=True)])
+        store.run(0)
+        assert store.alerts("r.kind = 'jump'") == []
+        store.put("e:0", [(15, 0)])  # one alone: its own warning, and somebody is told
+        store.run(16)
+        (a,) = store.alerts("r.kind = 'jump'")
+        assert (a["rule"], a["level"], a["class"]) == ("jump_load", "warning", "data") and a["evidence"]["to"] == 0
+        assert a["title"] == "Station e:0: Electric load: a sudden change of level"
+        assert [w for w, _ in store.told()] == ["alert_opened"]
+        for k in keys[1:5]:
+            store.put(k, [(15, 0)])
+        store.run(17)
+        (s,) = store.alerts("r.code = 'jump_power_source'")
+        assert s["subject"] == "source:eles_slovenija" and s["level"] == "alarm" and s["evidence"]["together"] == 5
+        assert s["opened_at"] == T0 + 15 * MIN
+        assert len(store.alerts("r.code = 'jump_load'")) == 5  # each page shows it ...
+        assert len(store.told()) == 2  # ... and nobody is told five times
+        store.put(keys[5], [(15, 0)])  # the second file of the source
+        store.run(18)
+        (s,) = store.alerts("r.code = 'jump_power_source'")
+        assert s["evidence"]["together"] == 6 and s["title"] == "eles_slovenija: 6 of 6 series jumped at once"
+        for k in keys:
+            store.put(k, [(15, 1800), (30, 1800)])  # the provider corrects it
+        store.run(31)
+        assert {a["state"] for a in store.alerts("r.kind = 'jump'")} == {"closed"}
+        assert [w for w, _ in store.told()] == ["alert_opened", "alert_opened", "alert_closed"]
+    finally:
+        store.conn.close()
 
 
 def test_a_citizen_sensor_far_above_the_others_near_it(store):

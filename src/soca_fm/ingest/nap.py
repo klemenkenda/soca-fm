@@ -41,6 +41,7 @@ re-parsed later. The counters feed keeps running in ``traffic --what nap``.
 Credentials: NAP_USERNAME / NAP_PASSWORD plus the dataset permissions in the NAP
 profile (granted 2026-12-18 until 2029-12-18). See DATA-CATALOGUE.md §7b.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -72,7 +73,7 @@ DESCRIPTION = "NAP live road data poller: road weather, wind, travel times, FCD,
 AUTH = "NAP_USERNAME/NAP_PASSWORD + per-dataset permission"
 PROVENANCE = dict(
     publisher="NAP, Nacionalna točka dostopa (Slovenian National Access Point for road traffic data); data from "
-              "DARS, DRSI and others",
+    "DARS, DRSI and others",
     landing="https://www.nap.si/en",
     endpoints=["https://b2b.nap.si/data/", "https://b2b.nap.si/uc/user/token"],
     licence="terms accepted at NAP B2B registration; no public licence page found",
@@ -80,7 +81,7 @@ PROVENANCE = dict(
     licence_url="https://www.nap.si/en",
     attribution="NAP, Nacionalna točka dostopa, https://www.nap.si (data owners: DARS, DRSI and others)",
     notes="Access granted per dataset on 2026-12-18 until 2029-12-18. Keep a copy of the accepted terms with the "
-          "project records. Dataset codes: DATA-CATALOGUE.md section 7b.",
+    "project records. Dataset codes: DATA-CATALOGUE.md section 7b.",
     watch=["NAP B2B registration terms; no public licence"],
     checked="2026-12-19",
 )
@@ -117,14 +118,26 @@ NAMES: dict[str, tuple[str, str]] = {
     "truckparking": ("b2b.truckparking.datexii3.table", "table"),
     "ev": ("b2b.prometej.energyInfrastructureTablePublication", "table"),
 }
-NAMES_EVERY, NAMES_RETRY = 86_400.0, 3_600.0      # seconds; after a failure sooner
-SECTIONS = "b2b.fcd.datexii33.locations"      # the lines and roads of the FCD segments
+NAMES_EVERY, NAMES_RETRY = 86_400.0, 3_600.0  # seconds; after a failure sooner
+SECTIONS = "b2b.fcd.datexii33.locations"  # the lines and roads of the FCD segments
 # FCD segments: keep only the travel time (free-flow time is static, delay is derivable)
 KEEP_PARAMS = {"fcd": {"travelTime"}}
-UNITS = {"duration": "s", "speed": "km/h", "windSpeed": "km/h", "percentage": "%", "temperature": "°C",
-         "millimetresPerHourIntensity": "mm/h", "precipitationIntensity": "mm/h", "metres": "m",
-         "distance": "m", "directionBearing": "deg", "depth": "m", "numberOfVacantSpaces": "count",
-         "numberOfVehicles": "count", "occupancy": "%"}
+UNITS = {
+    "duration": "s",
+    "speed": "km/h",
+    "windSpeed": "km/h",
+    "percentage": "%",
+    "temperature": "°C",
+    "millimetresPerHourIntensity": "mm/h",
+    "precipitationIntensity": "mm/h",
+    "metres": "m",
+    "distance": "m",
+    "directionBearing": "deg",
+    "depth": "m",
+    "numberOfVacantSpaces": "count",
+    "numberOfVehicles": "count",
+    "occupancy": "%",
+}
 _GENERIC_LEAVES = set(UNITS) | {"value", "dewPointTemperature"}
 
 
@@ -133,7 +146,7 @@ def _tag(e) -> str:
 
 
 def _xml(payload: bytes) -> ET.Element:
-    if payload[:2] == b"\x1f\x8b":          # some feeds are served gzip-compressed
+    if payload[:2] == b"\x1f\x8b":  # some feeds are served gzip-compressed
         payload = limits.gunzip(payload)
     # sipark declares utf-16 but sends utf-8: drop the declaration
     payload = re.sub(rb"^\s*<\?xml[^>]*\?>", b"", payload, count=1)
@@ -146,8 +159,8 @@ def _ts(s: str | None, fallback: pd.Timestamp) -> pd.Timestamp:
     t = pd.Timestamp(s)
     if pd.isna(t):
         return fallback
-    if t.tzinfo is None:                     # FCD and some feeds send local time without offset;
-        return timeutil.local_to_utc_near(t, fallback)       # the repeated autumn hour: the pass we are in
+    if t.tzinfo is None:  # FCD and some feeds send local time without offset;
+        return timeutil.local_to_utc_near(t, fallback)  # the repeated autumn hour: the pass we are in
     return t.tz_convert("UTC")
 
 
@@ -174,8 +187,7 @@ def parse_quantity(root, key, fetched, meta):
             continue
         src = _child(pq, "sourceIdentification")
         ref = _child(pq, "predefinedLocationReference")
-        station = (src.text.strip() if src is not None and src.text else
-                   ref.get("id") if ref is not None else None)
+        station = src.text.strip() if src is not None and src.text else ref.get("id") if ref is not None else None
         if station is None:
             loc = _child(pq, "specificLocation")
             station = f"alertc{loc.text.strip()}" if loc is not None and loc.text else None
@@ -199,7 +211,7 @@ def parse_quantity(root, key, fetched, meta):
                     return
                 parts = here[1:]  # drop 'basicData'
                 param = parts[-2] if len(parts) >= 2 and name in _GENERIC_LEAVES else parts[-1]
-                if len(parts) >= 3 and "_" in parts[-3]:   # indexed container, e.g. sensor depth
+                if len(parts) >= 3 and "_" in parts[-3]:  # indexed container, e.g. sensor depth
                     param = f"{parts[-3]}.{param}"
                 if keep and param not in keep:
                     return
@@ -208,12 +220,20 @@ def parse_quantity(root, key, fetched, meta):
                 if sid not in meta:
                     lat, lon = _child(pq, "latitude"), _child(pq, "longitude")
                     nm = _child(pq, "value") if _child(pq, "sourceName") is not None else None
-                    meta[sid] = {"series_id": sid, "domain": DOMAIN, "dataset": key, "station": station,
-                                 "param": param, "datex_type": dtype, "unit": UNITS.get(name, name),
-                                 "lat": _num(lat.text) if lat is not None else None,
-                                 "lon": _num(lon.text) if lon is not None else None,
-                                 "name": nm.text.strip() if nm is not None and nm.text else None,
-                                 "region": "SI", "covariate_type": "past"}
+                    meta[sid] = {
+                        "series_id": sid,
+                        "domain": DOMAIN,
+                        "dataset": key,
+                        "station": station,
+                        "param": param,
+                        "datex_type": dtype,
+                        "unit": UNITS.get(name, name),
+                        "lat": _num(lat.text) if lat is not None else None,
+                        "lon": _num(lon.text) if lon is not None else None,
+                        "name": nm.text.strip() if nm is not None and nm.text else None,
+                        "region": "SI",
+                        "covariate_type": "past",
+                    }
                 return
             for c in kids:
                 walk(c, here)
@@ -235,7 +255,7 @@ def parse_parking(root, key, fetched, meta):
         lu = _child(psi, "lastUpdated")
         ts = _ts(lu.text.strip(), pub_ts) if lu is not None and lu.text else pub_ts
         occ = _child(psi, "occupancy")
-        for leaf in (occ.iter() if occ is not None else []):
+        for leaf in occ.iter() if occ is not None else []:
             if list(leaf):
                 continue
             v = _num(leaf.text)
@@ -244,9 +264,19 @@ def parse_parking(root, key, fetched, meta):
             param = _tag(leaf)
             sid = f"nap:{key}:{ref.get('id')}:{param}"
             rows.append((sid, ts, v))
-            meta.setdefault(sid, {"series_id": sid, "domain": DOMAIN, "dataset": key, "station": ref.get("id"),
-                                  "param": param, "unit": UNITS.get(param, ""), "region": "SI",
-                                  "covariate_type": "past"})
+            meta.setdefault(
+                sid,
+                {
+                    "series_id": sid,
+                    "domain": DOMAIN,
+                    "dataset": key,
+                    "station": ref.get("id"),
+                    "param": param,
+                    "unit": UNITS.get(param, ""),
+                    "region": "SI",
+                    "covariate_type": "past",
+                },
+            )
     return rows
 
 
@@ -272,9 +302,16 @@ def parse_ev(root, key, fetched, meta):
     for sid, _, _ in rows:
         if sid not in meta:
             _, _, site, status = sid.split(":", 3)
-            meta[sid] = {"series_id": sid, "domain": DOMAIN, "dataset": key, "station": site,
-                         "param": f"charging_points_{status}", "unit": "count", "region": "SI",
-                         "covariate_type": "past"}
+            meta[sid] = {
+                "series_id": sid,
+                "domain": DOMAIN,
+                "dataset": key,
+                "station": site,
+                "param": f"charging_points_{status}",
+                "unit": "count",
+                "region": "SI",
+                "covariate_type": "past",
+            }
     return rows
 
 
@@ -287,9 +324,19 @@ def parse_situations(root, key, fetched, meta):
     c["total"] = sum(c.values())
     rows = [(f"nap:{key}:SI:{t}", fetched, float(n)) for t, n in c.items()]
     for sid, _, _ in rows:
-        meta.setdefault(sid, {"series_id": sid, "domain": DOMAIN, "dataset": key, "station": "SI",
-                              "param": "active_" + sid.rsplit(":", 1)[-1], "unit": "count",
-                              "region": "SI", "covariate_type": "past"})
+        meta.setdefault(
+            sid,
+            {
+                "series_id": sid,
+                "domain": DOMAIN,
+                "dataset": key,
+                "station": "SI",
+                "param": "active_" + sid.rsplit(":", 1)[-1],
+                "unit": "count",
+                "region": "SI",
+                "covariate_type": "past",
+            },
+        )
     return rows
 
 
@@ -303,8 +350,18 @@ def parse_geojson(payload, key, fetched, meta):
             if isinstance(v, (int, float)) and not isinstance(v, bool) and k.lower() not in ("id",):
                 sid = f"nap:{key}:{fid}:{k}"
                 rows.append((sid, fetched, float(v)))
-                meta.setdefault(sid, {"series_id": sid, "domain": DOMAIN, "dataset": key, "station": str(fid),
-                                      "param": k, "region": "SI", "covariate_type": "past"})
+                meta.setdefault(
+                    sid,
+                    {
+                        "series_id": sid,
+                        "domain": DOMAIN,
+                        "dataset": key,
+                        "station": str(fid),
+                        "param": k,
+                        "region": "SI",
+                        "covariate_type": "past",
+                    },
+                )
     rows.append((f"nap:{key}:SI:n_features", fetched, float(len(js.get("features", [])))))
     return rows
 
@@ -335,20 +392,20 @@ def parse_names(reader: str, root) -> dict[str, str]:
         tag, key, name = _tag(e), None, None
         if reader == "source" and tag == "source":
             ident = _child(e, "sourceIdentification")
-            key = ident.text.split(";")[-1].strip() if ident is not None and ident.text else None      # DRSI2;216
+            key = ident.text.split(";")[-1].strip() if ident is not None and ident.text else None  # DRSI2;216
             name = clean_name(_text(_child(e, "sourceName")))
         elif reader == "position" and tag == "measuredValue" and e.get("index"):
             lat, lon, what = _child(e, "latitude"), _child(e, "longitude"), _child(e, "measurementEquipmentTypeUsed")
-            if lat is not None and lon is not None and what is not None:      # the kind of instrument, then the place
+            if lat is not None and lon is not None and what is not None:  # the kind of instrument, then the place
                 key = _spot(lat.text, lon.text)
                 said = [v.text for v in what.iter() if _tag(v) == "value"]
                 name = clean_name(said[-1]) if len(said) > 1 else None
         elif reader == "table" and tag in ("energyInfrastructureSite", "hierarchyElementGeneral"):
             key = e.get("id")
             name = clean_name(_text(next((c for c in e if _tag(c) == "name"), None)))
-            where = next((c for c in e if _tag(c) == "locationReference"), None)      # not the operator's address
+            where = next((c for c in e if _tag(c) == "locationReference"), None)  # not the operator's address
             city = clean_name(_text(_child(where, "city"))) if where is not None else None
-            if name and city and city.lower() not in name.lower():      # nine sites are called "MOL bencinski servis"
+            if name and city and city.lower() not in name.lower():  # nine sites are called "MOL bencinski servis"
                 name = f"{name}, {city}"
         if key and name:
             out.setdefault(key, name)
@@ -368,7 +425,7 @@ def unpacked(payload: bytes) -> io.BufferedIOBase:
     f: io.BufferedIOBase = io.BytesIO(payload)
     while f.read(2) == b"\x1f\x8b":
         f.seek(0)
-        f = io.BufferedReader(gzip.GzipFile(fileobj=f, mode="rb"), 1 << 20)      # type: ignore[arg-type]
+        f = io.BufferedReader(gzip.GzipFile(fileobj=f, mode="rb"), 1 << 20)  # type: ignore[arg-type]
     f.seek(0)
     return f
 
@@ -404,16 +461,18 @@ def fetch_sections() -> list[str]:
     return [name]
 
 
-PARSERS = {"quantity": parse_quantity, "parking": parse_parking, "ev": parse_ev,
-           "situations": parse_situations}
+PARSERS = {"quantity": parse_quantity, "parking": parse_parking, "ev": parse_ev, "situations": parse_situations}
 
 
 def parse(key: str, payload: bytes, fetched: pd.Timestamp, meta: dict) -> pd.DataFrame:
     kind = DATASETS[key][1]
     if kind == "raw":
         return pd.DataFrame()
-    rows = (parse_geojson(payload, key, fetched, meta) if kind == "geojson"
-            else PARSERS[kind](_xml(payload), key, fetched, meta))
+    rows = (
+        parse_geojson(payload, key, fetched, meta)
+        if kind == "geojson"
+        else PARSERS[kind](_xml(payload), key, fetched, meta)
+    )
     df = pd.DataFrame(rows, columns=["series_id", "timestamp", "value"])
     df["fetched"] = fetched
     return df
@@ -423,12 +482,27 @@ def parse(key: str, payload: bytes, fetched: pd.Timestamp, meta: dict) -> pd.Dat
 EVERY = dt.timedelta(minutes=15)
 # datasets whose values carry the time of our request (counts at poll time), not a time of their own
 AT_POLL = {"ev", "situations", "geojson"}
-_LIMITS = {k: dt.timedelta(minutes=130 if k == "vms" else 50) for k in DATASETS}      # vms: raw kept hourly
+_LIMITS = {k: dt.timedelta(minutes=130 if k == "vms" else 50) for k in DATASETS}  # vms: raw kept hourly
 SPEC = Connector(
-    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
-    products=[Product("feeds", mode="poll", every=EVERY, critical=True, job="nap", args="--loop-minutes 15", hosts=("sentinel", "atena"),
-                      title="NAP road feeds: weather, wind, travel times, parking, charging, events", feeds=_LIMITS),
-              Product("sections", mode="import", chunked=False, title="NAP: lines and roads of the FCD sections")],
+    name=NAME,
+    domain=DOMAIN,
+    title=DESCRIPTION,
+    auth=AUTH,
+    provenance=PROVENANCE,
+    products=[
+        Product(
+            "feeds",
+            mode="poll",
+            every=EVERY,
+            critical=True,
+            job="nap",
+            args="--loop-minutes 15",
+            hosts=("sentinel", "atena"),
+            title="NAP road feeds: weather, wind, travel times, parking, charging, events",
+            feeds=_LIMITS,
+        ),
+        Product("sections", mode="import", chunked=False, title="NAP: lines and roads of the FCD sections"),
+    ],
     aliases=[Alias("--datasets", to="only"), Alias("--loop-minutes", to="every")],
 )
 
@@ -438,12 +512,15 @@ class Nap(Poller):
 
     def __init__(self, session=None, every: dt.timedelta = EVERY):
         # the latest poll that saw a measurement wins (the default of the base; PLAN.md O-7)
-        self.feeds = {key: FeedSpec(every=every, time="fetch" if kind in AT_POLL else "feed",
-                                    raw_every=raw_every, parsed=kind != "raw")
-                      for key, (_code, kind, raw_every) in DATASETS.items()}
+        self.feeds = {
+            key: FeedSpec(
+                every=every, time="fetch" if kind in AT_POLL else "feed", raw_every=raw_every, parsed=kind != "raw"
+            )
+            for key, (_code, kind, raw_every) in DATASETS.items()
+        }
         self.session, self.auth = session, None
-        self.written: dict[str, str | None] = {}      # series described by this process: the name they got
-        self.names: dict[str, dict[str, str]] = {}    # feed: {number or position: name}
+        self.written: dict[str, str | None] = {}  # series described by this process: the name they got
+        self.names: dict[str, dict[str, str]] = {}  # feed: {number or position: name}
         self.names_due: dict[str, float] = {}
 
     def fetch(self, feed: str) -> bytes:
@@ -497,7 +574,7 @@ class Nap(Poller):
             new.append(series_meta(m, spec.time))
             called[sid] = name
         if new:
-            write_series_meta(NAME, new)      # a file that would not change is not written again
+            write_series_meta(NAME, new)  # a file that would not change is not written again
             self.written.update(called)
 
 
@@ -507,13 +584,18 @@ def series_meta(m: dict, time_source: str) -> SeriesMeta:
     m = dict(m)
     station, lat, lon = m.pop("station", None), m.pop("lat", None), m.pop("lon", None)
     fixed = dict(
-        series_id=m.pop("series_id"), domain=m.pop("domain", DOMAIN),
-        station_id=None if station is None else str(station), variable=m.pop("param", None),
-        unit=m.pop("unit", None) or None, time_source=time_source,
-        aliases={"station": "station_id", "param": "variable"}, extra=m)
+        series_id=m.pop("series_id"),
+        domain=m.pop("domain", DOMAIN),
+        station_id=None if station is None else str(station),
+        variable=m.pop("param", None),
+        unit=m.pop("unit", None) or None,
+        time_source=time_source,
+        aliases={"station": "station_id", "param": "variable"},
+        extra=m,
+    )
     try:
         return SeriesMeta(lat=lat, lon=lon, **fixed)
-    except (TypeError, ValueError) as e:      # a position the provider got wrong must not fail the poll
+    except (TypeError, ValueError) as e:  # a position the provider got wrong must not fail the poll
         log.warning("[%s] %s: position left out (%s)", NAME, fixed["series_id"], e)
         return SeriesMeta(**fixed)
 
@@ -529,7 +611,7 @@ def run(product: str, opts: Options) -> list[str] | None:
         return []
     poller = Nap(every=opts.every or EVERY)
     if not opts.once:
-        poller.run(keys)                   # for ever
+        poller.run(keys)  # for ever
     stats = poller.run(keys, once=True)
     if stats and all(n < 0 for n in stats.values()):
         raise RuntimeError("no NAP dataset could be read")

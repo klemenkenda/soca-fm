@@ -19,6 +19,7 @@ Historical hourly counts must be requested from DRSI (gp.drsi@gov.si) / DARS;
 put received files under data/raw/traffic/manual/.
 Monthly motorway counts per counting place are in SiStat (2284803S/2284804S).
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -31,8 +32,7 @@ import time
 import pandas as pd
 
 from . import timeutil
-from .common import (get_secret, get_session, save_frame, save_raw,
-                     source_dir, write_series_meta)
+from .common import get_secret, get_session, save_frame, save_raw, source_dir, write_series_meta
 from .chunks import Chunk, run_chunks
 from .contract import Alias, Connector, Download, Options, Product
 from .meta import SeriesMeta
@@ -45,14 +45,17 @@ DESCRIPTION = "DRSI/DARS traffic: annual PLDP per site, daily bicycle counts, re
 AUTH = "NAP_USERNAME/NAP_PASSWORD (only for --what nap)"
 PROVENANCE = dict(
     publisher="Direkcija RS za infrastrukturo (DRSI); live counters via NAP, the Slovenian National Access Point "
-              "for road traffic data",
+    "for road traffic data",
     landing="https://podatki.gov.si/dataset/pldp-karte-prometnih-obremenitev",
-    endpoints=["https://podatki.gov.si/api/3/action/package_show", "https://b2b.nap.si/uc/user/token",
-               "https://b2b.nap.si/data/b2b.counters.geojson.sl_SI"],
+    endpoints=[
+        "https://podatki.gov.si/api/3/action/package_show",
+        "https://b2b.nap.si/uc/user/token",
+        "https://b2b.nap.si/data/b2b.counters.geojson.sl_SI",
+    ],
     licence="CC BY 4.0 (PLDP and bicycle counts, OPSI); NAP live counters: terms accepted at NAP B2B registration",
     licence_url="https://podatki.gov.si/dataset/pldp-karte-prometnih-obremenitev",
     attribution="Vir: DRSI, Prometne obremenitve / Štetje kolesarjev (OPSI, CC BY 4.0); live counters: NAP, "
-                "https://www.nap.si",
+    "https://www.nap.si",
     notes="Bicycle counts: https://podatki.gov.si/dataset/pldp-stevna-mesta-kolesarji. See nap.PROVENANCE for NAP.",
     watch=["NAP live counters under NAP B2B registration terms"],
     checked="2026-12-19",
@@ -114,27 +117,37 @@ def run_pldp(sess, force: bool):
         site_col, name_col = df.columns[6], df.columns[7]
         df = df[df[site_col].notna()].copy()
         df[site_col] = df[site_col].str.strip()
-        val_cols = [c for c in df.columns[9:] if df[c].notna().any()
-                    and _num(df[c]).notna().mean() > 0.5]
+        val_cols = [c for c in df.columns[9:] if df[c].notna().any() and _num(df[c]).notna().mean() > 0.5]
         for c in val_cols:
             v = _num(df[c])
             sid = "drsi:pldp:" + df[site_col] + ":" + _slug(c)
-            rows.append(pd.DataFrame({"series_id": sid, "timestamp": pd.Timestamp(year, 1, 1),
-                                      "value": v}))
+            rows.append(pd.DataFrame({"series_id": sid, "timestamp": pd.Timestamp(year, 1, 1), "value": v}))
         for _, rr in df.iterrows():
-            meta[rr[site_col]] = {"site_name": rr[name_col], "road": rr.iloc[1],
-                                  "section": rr.iloc[3]}
+            meta[rr[site_col]] = {"site_name": rr[name_col], "road": rr.iloc[1], "section": rr.iloc[3]}
     if rows:
         out = pd.concat(rows).dropna(subset=["value"]).drop_duplicates(["series_id", "timestamp"])
         save_frame(out, NAME, "pldp_annual")
-        write_series_meta(NAME, [
-            SeriesMeta(sid, domain=DOMAIN, station_id=sid.split(":")[2],
-                       station_name=_text(meta.get(sid.split(":")[2], {}).get("site_name")),
-                       variable=sid.split(":")[3], unit="vehicles/day", period="1 year", time_source="feed",
-                       aliases={"site": "station_id", "site_name": "station_name"},
-                       extra={"freq": "1Y", **{k: v for k, v in meta.get(sid.split(":")[2], {}).items()
-                                               if k != "site_name"}})
-            for sid in out["series_id"].unique()])
+        write_series_meta(
+            NAME,
+            [
+                SeriesMeta(
+                    sid,
+                    domain=DOMAIN,
+                    station_id=sid.split(":")[2],
+                    station_name=_text(meta.get(sid.split(":")[2], {}).get("site_name")),
+                    variable=sid.split(":")[3],
+                    unit="vehicles/day",
+                    period="1 year",
+                    time_source="feed",
+                    aliases={"site": "station_id", "site_name": "station_name"},
+                    extra={
+                        "freq": "1Y",
+                        **{k: v for k, v in meta.get(sid.split(":")[2], {}).items() if k != "site_name"},
+                    },
+                )
+                for sid in out["series_id"].unique()
+            ],
+        )
 
 
 def _text(x) -> str | None:
@@ -143,8 +156,11 @@ def _text(x) -> str | None:
 
 def run_bikes(sess, opts: Options) -> list[str]:
     """One table per CSV file of the catalogue; a file whose table is on disk is not fetched again."""
-    files = [res["url"] for res in _ckan_resources(sess, "dnevni-promet-kolesarjev-na-stevnih-mestih")
-             if res["format"].lower() == "csv"]
+    files = [
+        res["url"]
+        for res in _ckan_resources(sess, "dnevni-promet-kolesarjev-na-stevnih-mestih")
+        if res["format"].lower() == "csv"
+    ]
     todo = [Chunk("bikes_" + url.rsplit("/", 1)[-1].rsplit(".", 1)[0], item=url) for url in files]
     sites: dict[str, pd.DataFrame] = {}
 
@@ -162,12 +178,24 @@ def run_bikes(sess, opts: Options) -> list[str]:
         return long.rename(columns={"Datum": "timestamp"})[["series_id", "timestamp", "value"]]
 
     def after(c: Chunk, df) -> None:
-        write_series_meta(NAME, [
-            SeriesMeta(r_["series_id"], domain=DOMAIN, station_id=r_["site_id"],
-                       station_name=_text(" ".join(r_["site"].split()[1:])), variable="daily",
-                       unit="bicycles/day", period="1 day", time_source="feed",
-                       aliases={"site": "station_id", "site_name": "station_name"}, extra={"freq": "1D"})
-            for _, r_ in sites.pop(c.name).iterrows()])
+        write_series_meta(
+            NAME,
+            [
+                SeriesMeta(
+                    r_["series_id"],
+                    domain=DOMAIN,
+                    station_id=r_["site_id"],
+                    station_name=_text(" ".join(r_["site"].split()[1:])),
+                    variable="daily",
+                    unit="bicycles/day",
+                    period="1 day",
+                    time_source="feed",
+                    aliases={"site": "station_id", "site_name": "station_name"},
+                    extra={"freq": "1D"},
+                )
+                for _, r_ in sites.pop(c.name).iterrows()
+            ],
+        )
 
     return run_chunks(NAME, todo, fetch_one, opts, after=after)
 
@@ -181,9 +209,9 @@ def _parse_nap(gj: dict, fetched: pd.Timestamp) -> pd.DataFrame:
         ts = None
         if p.get("stevci_datum") and p.get("stevci_ura"):
             ts = pd.to_datetime(f"{p['stevci_datum']} {p['stevci_ura']}", dayfirst=True, errors="coerce")
-            if ts is not pd.NaT and ts is not None:      # the repeated autumn hour: the pass we are in
+            if ts is not pd.NaT and ts is not None:  # the repeated autumn hour: the pass we are in
                 ts = timeutil.local_to_utc_near(ts, fetched)
-        if ts is None or pd.isna(ts):    # a counter without a time of its own
+        if ts is None or pd.isna(ts):  # a counter without a time of its own
             ts = fetched
         for key, var in COUNTER_KEYS.items():
             if key in p:
@@ -192,7 +220,12 @@ def _parse_nap(gj: dict, fetched: pd.Timestamp) -> pd.DataFrame:
 
 
 COUNTER_VARS = {"veh_per_h": "vehicles/h", "speed_kmh": "km/h", "gap_s": "s", "occupancy_x10": "0.1 %"}
-COUNTER_KEYS = {"stevci_stev": "veh_per_h", "stevci_hit": "speed_kmh", "stevci_gap": "gap_s", "stevci_occ": "occupancy_x10"}
+COUNTER_KEYS = {
+    "stevci_stev": "veh_per_h",
+    "stevci_hit": "speed_kmh",
+    "stevci_gap": "gap_s",
+    "stevci_occ": "occupancy_x10",
+}
 
 
 def counters_meta(gj: dict) -> list[SeriesMeta]:
@@ -200,32 +233,51 @@ def counters_meta(gj: dict) -> list[SeriesMeta]:
     Positions come in the old national grid (D48/GK, EPSG:3912) and are converted."""
     from .geo import grid_to_wgs84
 
-    feats = [(str(f.get("id") or f.get("properties", {}).get("id")), f.get("properties", {})) for f in gj.get("features", [])]
+    feats = [
+        (str(f.get("id") or f.get("properties", {}).get("id")), f.get("properties", {})) for f in gj.get("features", [])
+    ]
     if not feats:
         return []
     east = [to_number(p.get("stevci_geoX")) for _, p in feats]
     north = [to_number(p.get("stevci_geoY")) for _, p in feats]
     ok = [e is not None and n is not None and e > 0 and n > 0 for e, n in zip(east, north)]
-    lat, lon = grid_to_wgs84([n if k else 0.0 for n, k in zip(north, ok)], [e if k else 0.0 for e, k in zip(east, ok)], old=True)
+    lat, lon = grid_to_wgs84(
+        [n if k else 0.0 for n, k in zip(north, ok)], [e if k else 0.0 for e, k in zip(east, ok)], old=True
+    )
     out = []
     for i, (fid, p) in enumerate(feats):
-        pos = ok[i] and 44.0 < float(lat[i]) < 48.0 and 12.0 < float(lon[i]) < 18.0      # in or near Slovenia
+        pos = ok[i] and 44.0 < float(lat[i]) < 48.0 and 12.0 < float(lon[i]) < 18.0  # in or near Slovenia
         site = _text(p.get("stevci_lokacija")) or fid.split("-")[0]
-        extra = {"dataset": "nap_counters", "lane_id": fid, "freq": "5min",
-                 "road": _text(p.get("stevci_cestaOpis")), "road_section": _text(p.get("stevci_odsek")),
-                 "chainage": _text(p.get("stevci_stacionaza")), "direction": _text(p.get("stevci_smerOpis")),
-                 "lane": _text(p.get("stevci_pasOpis")), "region": _text(p.get("stevci_regija")),
-                 "vmax_kmh": to_number(p.get("stevci_vmax")),
-                 "quality_flag_note": "feed status code stevci_stat (0-6, not documented)"}
+        extra = {
+            "dataset": "nap_counters",
+            "lane_id": fid,
+            "freq": "5min",
+            "road": _text(p.get("stevci_cestaOpis")),
+            "road_section": _text(p.get("stevci_odsek")),
+            "chainage": _text(p.get("stevci_stacionaza")),
+            "direction": _text(p.get("stevci_smerOpis")),
+            "lane": _text(p.get("stevci_pasOpis")),
+            "region": _text(p.get("stevci_regija")),
+            "vmax_kmh": to_number(p.get("stevci_vmax")),
+            "quality_flag_note": "feed status code stevci_stat (0-6, not documented)",
+        }
         for key, var in COUNTER_KEYS.items():
             if key in p:
-                out.append(SeriesMeta(
-                    f"nap:counter:{fid}:{var}", domain=DOMAIN, station_id=f"counter-{site}",
-                    station_name=_text(p.get("stevci_lokacijaOpis")) or site, variable=var, unit=COUNTER_VARS[var],
-                    period="5 minutes", lat=round(float(lat[i]), 6) if pos else None,
-                    lon=round(float(lon[i]), 6) if pos else None,
-                    coord_source="feed, converted from EPSG:3912" if pos else None,
-                    extra={k: v for k, v in extra.items() if v is not None}))
+                out.append(
+                    SeriesMeta(
+                        f"nap:counter:{fid}:{var}",
+                        domain=DOMAIN,
+                        station_id=f"counter-{site}",
+                        station_name=_text(p.get("stevci_lokacijaOpis")) or site,
+                        variable=var,
+                        unit=COUNTER_VARS[var],
+                        period="5 minutes",
+                        lat=round(float(lat[i]), 6) if pos else None,
+                        lon=round(float(lon[i]), 6) if pos else None,
+                        coord_source="feed, converted from EPSG:3912" if pos else None,
+                        extra={k: v for k, v in extra.items() if v is not None},
+                    )
+                )
     return out
 
 
@@ -243,8 +295,9 @@ class NapAuth:
     def _grant(self, data: dict) -> None:
         r = self.sess.post(NAP_TOKEN_URL, data=data, timeout=60)
         if r.status_code in (400, 401):
-            raise RuntimeError(f"NAP token request refused ({r.status_code}) — check NAP_USERNAME "
-                               "(registered e-mail) / NAP_PASSWORD")
+            raise RuntimeError(
+                f"NAP token request refused ({r.status_code}) — check NAP_USERNAME (registered e-mail) / NAP_PASSWORD"
+            )
         r.raise_for_status()
         js = r.json()
         self.tok, self.refresh = js["access_token"], js.get("refresh_token")
@@ -252,8 +305,13 @@ class NapAuth:
 
     def header(self, force: bool = False) -> dict:
         if force or self.tok is None:
-            self._grant({"grant_type": "password", "username": get_secret("NAP_USERNAME"),
-                         "password": get_secret("NAP_PASSWORD")})
+            self._grant(
+                {
+                    "grant_type": "password",
+                    "username": get_secret("NAP_USERNAME"),
+                    "password": get_secret("NAP_PASSWORD"),
+                }
+            )
         elif time.time() > self.expires:
             try:
                 self._grant({"grant_type": "refresh_token", "refresh_token": self.refresh})
@@ -264,11 +322,26 @@ class NapAuth:
 
 EVERY = dt.timedelta(minutes=15)
 SPEC = Connector(
-    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
-    products=[Product("pldp", mode="backfill", chunked=False),       # one table, rebuilt from the yearly files
-              Product("bikes", mode="backfill", chunked=False),      # one table per file of the catalogue
-              Product("nap", mode="poll", every=EVERY, critical=True, job="traffic_nap", args="--what nap --loop-minutes 15", title="NAP traffic counters",
-                      hosts=("sentinel", "atena"), feeds={"nap": dt.timedelta(minutes=50)})],
+    name=NAME,
+    domain=DOMAIN,
+    title=DESCRIPTION,
+    auth=AUTH,
+    provenance=PROVENANCE,
+    products=[
+        Product("pldp", mode="backfill", chunked=False),  # one table, rebuilt from the yearly files
+        Product("bikes", mode="backfill", chunked=False),  # one table per file of the catalogue
+        Product(
+            "nap",
+            mode="poll",
+            every=EVERY,
+            critical=True,
+            job="traffic_nap",
+            args="--what nap --loop-minutes 15",
+            title="NAP traffic counters",
+            hosts=("sentinel", "atena"),
+            feeds={"nap": dt.timedelta(minutes=50)},
+        ),
+    ],
     default=("pldp", "bikes"),
     aliases=[Alias("--what", to="product"), Alias("--loop-minutes", to="every")],
     # the commands of the scheduler's download queue
@@ -280,10 +353,11 @@ SPEC = Connector(
 
 class Counters(Poller):
     """The NAP counters: only the present is published, so every poll and its raw answer are kept."""
+
     source = NAME
 
     def __init__(self, session=None, every: dt.timedelta = EVERY):
-        self.feeds = {"nap": FeedSpec(every=every, raw_every=1)}      # the counters carry their own time
+        self.feeds = {"nap": FeedSpec(every=every, raw_every=1)}  # the counters carry their own time
         self.session = session
         self.auth = None
 
@@ -294,8 +368,10 @@ class Counters(Poller):
         if r.status_code == 401:  # token revoked/expired early → log in again once
             r = self.session.get(NAP_URL, headers=self.auth.header(force=True), timeout=60)
         if r.status_code in (401, 403):
-            raise RuntimeError(f"NAP: {r.status_code} on the counters dataset — is the permission for "
-                               "'Traffic counters (slovene GeoJSON)' approved in your NAP profile?")
+            raise RuntimeError(
+                f"NAP: {r.status_code} on the counters dataset — is the permission for "
+                "'Traffic counters (slovene GeoJSON)' approved in your NAP profile?"
+            )
         r.raise_for_status()
         return r.content
 
@@ -303,12 +379,12 @@ class Counters(Poller):
         gj = json.loads(payload)
         try:
             metas = counters_meta(gj)
-        except Exception as e:      # the description must never cost a poll: the values are stored without it
+        except Exception as e:  # the description must never cost a poll: the values are stored without it
             log.warning("[%s] the counters could not be described: %s: %s", NAME, type(e).__name__, e)
             metas = None
         return _parse_nap(gj, fetched_at), metas
 
-    def raw_name(self, feed: str, fetched_at: pd.Timestamp) -> str:      # where the raw answers always went
+    def raw_name(self, feed: str, fetched_at: pd.Timestamp) -> str:  # where the raw answers always went
         return f"nap/{fetched_at:%Y%m%d}/counters_{fetched_at:%Y%m%dT%H%M}.geojson.gz"
 
 
@@ -319,7 +395,7 @@ def run(product: str, opts: Options) -> list[str] | None:
     if product == "nap":
         poller = Counters(every=opts.every or EVERY)
         if not opts.once:
-            poller.run()                       # for ever
+            poller.run()  # for ever
         stats = poller.run(once=True)
         if stats.get("nap", 0) < 0:
             raise RuntimeError("the NAP counters could not be read")

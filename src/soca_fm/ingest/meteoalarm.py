@@ -12,6 +12,7 @@ works with that), and polls may be missed for days without losing what was in fo
 Each run stores the payload as it came, files/<yyyymmdd>/warnings_<stamp>.json.gz, but only when a
 message came or went since the last stored one. No series: the warnings are events.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -36,7 +37,7 @@ PROVENANCE = dict(
     licence_url="https://creativecommons.org/licenses/by/4.0/",
     attribution="Vir: ARSO, prek EUMETNET MeteoAlarm (https://meteoalarm.org)",
     notes="A warning is always shown with who issued it and when. What is in force is said by ARSO "
-          "(https://meteo.arso.gov.si/met/sl/warning/); a copy may be minutes late.",
+    "(https://meteo.arso.gov.si/met/sl/warning/); a copy may be minutes late.",
     watch=[],
     checked="2026-12-21",
 )
@@ -45,10 +46,24 @@ URL = "https://feeds.meteoalarm.org/api/v1/warnings/feeds-slovenia"
 log = logging.getLogger(__name__)
 
 SPEC = Connector(
-    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
-    products=[Product("warnings", mode="periodic", every=dt.timedelta(minutes=10), job="meteoalarm",
-                      title="Official warnings of ARSO", timeout=dt.timedelta(minutes=5), late=dt.timedelta(minutes=60),
-                      hosts=("sentinel", "atena"), chunked=False)],   # a replaced message cannot be had later
+    name=NAME,
+    domain=DOMAIN,
+    title=DESCRIPTION,
+    auth=AUTH,
+    provenance=PROVENANCE,
+    products=[
+        Product(
+            "warnings",
+            mode="periodic",
+            every=dt.timedelta(minutes=10),
+            job="meteoalarm",
+            title="Official warnings of ARSO",
+            timeout=dt.timedelta(minutes=5),
+            late=dt.timedelta(minutes=60),
+            hosts=("sentinel", "atena"),
+            chunked=False,
+        )
+    ],  # a replaced message cannot be had later
 )
 
 

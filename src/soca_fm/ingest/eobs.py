@@ -9,6 +9,7 @@ The NetCDFs are downloaded to raw/eobs/files/ and extracted at the standard
 point sets (nearest cell) into tidy parquet. Licence: E-OBS (free for research
 & non-commercial; see ECA&D terms) — recorded per series.
 """
+
 from __future__ import annotations
 
 import logging
@@ -33,13 +34,15 @@ PROVENANCE = dict(
     licence_short="ECA&D policy, non-commercial",
     licence_url="https://www.ecad.eu/download/ensembles/download.php",
     attribution="We acknowledge the E-OBS dataset from the EU-FP6 project UERRA (https://www.uerra.eu) and the "
-                "Copernicus Climate Change Service, and the data providers in the ECA&D project "
-                "(https://www.ecad.eu)",
-    citations=["Cornes, R. C., van der Schrier, G., van den Besselaar, E. J. M., Jones, P. D. (2018). An Ensemble "
-               "Version of the E-OBS Temperature and Precipitation Data Sets. J. Geophys. Res. Atmos. "
-               "https://doi.org/10.1029/2017JD028200"],
+    "Copernicus Climate Change Service, and the data providers in the ECA&D project "
+    "(https://www.ecad.eu)",
+    citations=[
+        "Cornes, R. C., van der Schrier, G., van den Besselaar, E. J. M., Jones, P. D. (2018). An Ensemble "
+        "Version of the E-OBS Temperature and Precipitation Data Sets. J. Geophys. Res. Atmos. "
+        "https://doi.org/10.1029/2017JD028200"
+    ],
     notes="Version v34.0e. Non-commercial only: a model trained on E-OBS cannot be used commercially without "
-          "dropping it.",
+    "dropping it.",
     watch=["non-commercial only (ECA&D data policy)"],
     checked="2026-12-19",
 )
@@ -50,10 +53,16 @@ VARS = {"tg": "°C", "tn": "°C", "tx": "°C", "rr": "mm", "pp": "hPa", "hu": "%
 log = logging.getLogger(__name__)
 
 SPEC = Connector(
-    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    name=NAME,
+    domain=DOMAIN,
+    title=DESCRIPTION,
+    auth=AUTH,
+    provenance=PROVENANCE,
     products=[Product("grids", mode="backfill")],
-    options=[Opt("--points", default="towns,regions,grid:0.25", help="towns | regions | grid:0.25 | all (comma-combinable)")],
-    aliases=[Alias("--vars", to="only")],       # tg,tn,tx,rr,pp,hu,fg,qq: the items of the run,
+    options=[
+        Opt("--points", default="towns,regions,grid:0.25", help="towns | regions | grid:0.25 | all (comma-combinable)")
+    ],
+    aliases=[Alias("--vars", to="only")],  # tg,tn,tx,rr,pp,hu,fg,qq: the items of the run,
     # the commands of the scheduler's download queue
     downloads=[
         Download("", queue="noauth:published"),
@@ -86,10 +95,21 @@ def extract(path, var: str, points) -> pd.DataFrame:
 
     ds = xr.open_dataset(path, chunks={"time": 3650})
     da = ds[var].sel(latitude=slice(45.0, 47.3), longitude=slice(13.0, 17.0)).load()  # SI box only
-    sel = da.sel(latitude=xr.DataArray([p.lat for p in points], dims="pt"),
-                 longitude=xr.DataArray([p.lon for p in points], dims="pt"), method="nearest")
-    frames = [pd.DataFrame({"series_id": f"eobs:{p.id}:{var}", "timestamp": pd.to_datetime(sel["time"].values),
-                            "value": sel.isel(pt=i).values}) for i, p in enumerate(points)]
+    sel = da.sel(
+        latitude=xr.DataArray([p.lat for p in points], dims="pt"),
+        longitude=xr.DataArray([p.lon for p in points], dims="pt"),
+        method="nearest",
+    )
+    frames = [
+        pd.DataFrame(
+            {
+                "series_id": f"eobs:{p.id}:{var}",
+                "timestamp": pd.to_datetime(sel["time"].values),
+                "value": sel.isel(pt=i).values,
+            }
+        )
+        for i, p in enumerate(points)
+    ]
     return pd.concat(frames)
 
 
@@ -112,11 +132,25 @@ def run(product: str, opts: Options) -> list[str]:
 
     def after(c: Chunk, df):
         var = c.item
-        write_series_meta(NAME, [
-            SeriesMeta(f"eobs:{p.id}:{var}", domain=DOMAIN, station_id=p.id, station_name=p.name, lat=p.lat, lon=p.lon,
-                       variable=var, unit=VARS[var], period="1 day", time_source="feed",
-                       aliases={"point_id": "station_id", "point_name": "station_name"},
-                       extra={"freq": "1D", "version": VERSION, "licence": "E-OBS (ECA&D) — research/non-commercial"})
-            for p in pts])
+        write_series_meta(
+            NAME,
+            [
+                SeriesMeta(
+                    f"eobs:{p.id}:{var}",
+                    domain=DOMAIN,
+                    station_id=p.id,
+                    station_name=p.name,
+                    lat=p.lat,
+                    lon=p.lon,
+                    variable=var,
+                    unit=VARS[var],
+                    period="1 day",
+                    time_source="feed",
+                    aliases={"point_id": "station_id", "point_name": "station_name"},
+                    extra={"freq": "1D", "version": VERSION, "licence": "E-OBS (ECA&D) — research/non-commercial"},
+                )
+                for p in pts
+            ],
+        )
 
     return run_chunks(NAME, plan(product, opts), fetch_one, opts, after=after)

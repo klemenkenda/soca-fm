@@ -10,6 +10,7 @@ Tables with a "DAN V MESECU" (day of month) dimension are expanded to daily seri
 Default table set targets the environmental DT (covariates: traffic, tourism,
 energy, mortality) plus a few macro indicators for pretraining diversity.
 """
+
 from __future__ import annotations
 
 import logging
@@ -32,7 +33,7 @@ PROVENANCE = dict(
     licence="CC BY 4.0 (SURS tables on OPSI: 'Priznanje avtorstva', no restrictions, cite the source)",
     licence_url="https://podatki.gov.si/dataset/surs1817601s",
     attribution="Vir: SURS, SiStat table <code> (each table is also listed at "
-                "https://podatki.gov.si/dataset/surs<code>)",
+    "https://podatki.gov.si/dataset/surs<code>)",
     checked="2026-12-19",
 )
 
@@ -63,11 +64,18 @@ log = logging.getLogger(__name__)
 
 
 SPEC = Connector(
-    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    name=NAME,
+    domain=DOMAIN,
+    title=DESCRIPTION,
+    auth=AUTH,
+    provenance=PROVENANCE,
     products=[Product("tables", mode="backfill")],
-    options=[Opt("--list", action="store_true", help="print all table ids and titles (optionally filtered by --grep)"),
-             Opt("--grep"), Opt("--lang", default="en", choices=("en", "sl"))],
-    aliases=[Alias("--tables", to="only")],      # comma-separated SiStat table ids (e.g. 1701111S),
+    options=[
+        Opt("--list", action="store_true", help="print all table ids and titles (optionally filtered by --grep)"),
+        Opt("--grep"),
+        Opt("--lang", default="en", choices=("en", "sl")),
+    ],
+    aliases=[Alias("--tables", to="only")],  # comma-separated SiStat table ids (e.g. 1701111S),
     # the commands of the scheduler's download queue
     downloads=[
         Download("", queue="noauth:stats_energy"),
@@ -96,8 +104,7 @@ def run(product: str, opts: Options) -> list[str] | None:
 
     def fetch_one(c: Chunk):
         with lim:
-            r = sess.post(f"{api}/{c.item}.px",
-                          json={"query": [], "response": {"format": "json-stat2"}}, timeout=300)
+            r = sess.post(f"{api}/{c.item}.px", json={"query": [], "response": {"format": "json-stat2"}}, timeout=300)
         if r.status_code != 200:
             raise RuntimeError(f"HTTP {r.status_code} {r.text[:200]}")
         js = r.json()
@@ -108,11 +115,19 @@ def run(product: str, opts: Options) -> list[str] | None:
     def after(c: Chunk, df):
         js, dims = found.pop(c.name)
         daily = DAY_DIM in js["id"]
-        write_series_meta(NAME, [
-            SeriesMeta(sid, domain=DOMAIN, period="1 day" if daily else None,
-                       time_label="local_day" if daily else "period_start", time_source="feed",
-                       extra={"table": c.item, "table_title": js.get("label"), "freq": "1D" if daily else None,
-                              "dims": d})
-            for sid, d in dims.items()])
+        write_series_meta(
+            NAME,
+            [
+                SeriesMeta(
+                    sid,
+                    domain=DOMAIN,
+                    period="1 day" if daily else None,
+                    time_label="local_day" if daily else "period_start",
+                    time_source="feed",
+                    extra={"table": c.item, "table_title": js.get("label"), "freq": "1D" if daily else None, "dims": d},
+                )
+                for sid, d in dims.items()
+            ],
+        )
 
     return run_chunks(NAME, plan(product, opts), fetch_one, opts, after=after)

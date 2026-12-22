@@ -6,13 +6,15 @@
 
 *Draft of 2026-12-20, written at the owner's request (D-049); the choices marked "to decide" are not confirmed.*
 
+**State, 2026-12-22:** begun with the owner's first case, the ELES report that fell to zero at 12:45 UTC on 22 December (D-130). Written: the rule kind `jump` (`evaluate.jump`, `jumps_together`), with a warning per consumption series and one alarm for the source. It needs no band and is measured on four years of history. Next: part A, the band `week` for national load, which finds what `jump` cannot (small and slow changes); then attribution against an independent source, and masking of values under an open alert. The first set, the budgets and the level of *unusual* are still the owner's to decide.
+
 ## Goal
 
 For chosen quantities the twin knows what is **usual** for each series at this hour and season, and says so when a value is not. It then tells apart two things a threshold cannot: **the sensor looks wrong** and **the world is unusual**. Both become alerts through the one engine of plan 11, with the same life cycle, replay and delivery.
 
 The relation to plan 11 is the one plan 13 has: plan 13 delivers probabilities and plan 11 evaluates `forecast_exceedance`; this plan delivers expected bands and plan 11 evaluates `unexpected`. No second engine, no second alert table, no page that computes its own verdict (PLAN.md principle 2).
 
-What plan 11 already covers and stays there: `stale`, `range`, `flatline`, `spike`, `gap`, `neighbour`. Those need no model of what is usual. This plan starts where they end: a value that is valid, fresh and smooth, and still not what this place shows on a Tuesday at 08:00 in December.
+What plan 11 already covers and stays there: `stale`, `range`, `flatline`, `spike`, `gap`, `neighbour` (and `jump`, added by this plan, D-130). Those need no model of what is usual. This plan starts where they end: a value that is valid, fresh and smooth, and still not what this place shows on a Tuesday at 08:00 in December.
 
 ## Read first
 

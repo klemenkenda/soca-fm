@@ -2008,7 +2008,7 @@ ARSO's gauges end at the border, and the Soča goes on. The civil protection of 
 - **No history.** The terms say that bulk downloads are not allowed and that automatic clients must not ask very often. So there is no backfill: a poll every 15 minutes asks for the time since the last good poll and one hour before it (about 30 kB), and after an outage for two days at most. Older series are given by the publisher on request; whether to ask is for the owner.
 - **Sea level is a quantity of its own**, `sea_level_igm`. Koper's gauge counts from its own zero (values from 50 to 500 cm), these from the Italian height datum (around 0). Under one code they would be compared.
 - **Not official** in the sense of the registry: the readings are not validated and the Slovenian flood thresholds do not hold for them, so no hazard alert comes from them.
-- The river of a gauge is not stated by the API, so the gauges are not placed on the river network yet.
+- The river of a gauge is not stated by the API. For ten gauges it is taken from OpenStreetMap and kept as `river` (corrected 2026-12-22: Savogna d'Isonzo is on the Vipava, not on the Soča; the Soča's discharge is at Gorizia). The gauges are not placed on the river network yet.
 
 ## D-129: The board shows a standing risk only where something makes it matter, and counts people by the strength of it (2026-12-22)
 
@@ -2023,3 +2023,20 @@ ARSO's gauges end at the border, and the Soča goes on. The civil protection of 
 - `/situation` lists the places with the most people at any time, at the 100-year flood and the high grades, as before.
 
 **Tried and not done.** The flood zones themselves in place of whole municipalities: at the size of the country they are slivers, and all but Ljubljansko barje disappeared under their icons. Landslides and fires have no zones in the database, only a grade for each building.
+
+## D-130: A level that changes at once and stays is an alert, and many of one source at once are one alarm (2026-12-22)
+
+**Context.** The owner found the first case of plan 21: the estimated consumption of Slovenia fell from 1,849 MW at 12:30 UTC to 347 MW at 12:45 on 22 December 2026 and stayed there. In the same quarter of an hour the offtake of all five distribution networks became exactly 0, Krško went from 700 MW to 0, coal from 431 to 2, and the sun stood still at 204: a fault of the report, not of the grid. No rule said anything: 347 MW is inside the valid range, `spike` wants the value to come back, `flatline` and `stale` do not regard it.
+
+**Decision.**
+
+- **Rule kind `jump`** (class `data`), judged at the value itself: a step of at least `least`, larger than k times the usual large step (the 99 % quantile of the steps of 7 days). It needs no expected band, so it comes before part A of the plan. It ends with a step back of at least half the size, near the old level, or after a day ("new level"). "Past the middle between the levels" was tried as the end and dropped: the hours of a day cross it.
+- **Not judged:** a step over missing values, and a series that rests more than half of the week (a pump, or the sun in winter).
+- **`jump_load`, warning**, for the consumption series. Production is left out: plants are switched on and off (gas 38 and coal 18 such steps in four years).
+- **`jump_power_source`, alarm**, one alert about the source when four or more of its series, production included, jump within an hour. The series keep their own alerts, so that their pages show them, but nobody is told of each.
+- **The word is what happened, not why.** The alert does not claim a fault: a blackout would look alike. Telling them apart needs an independent source (part C, attribution).
+- **It never holds back a hazard alert** (plan 21, step 12).
+
+**Measured before it was switched on.** ELES's quarter hours since January 2023, 23 series: one or two alerts a consumption series, none for large customers, five for the pumps of Avče; the largest number of series jumping within an hour was two, and 12 on 22 December 2026. A replay by the engine of 9 September to 22 December, 12:00 UTC: no alert. Level shifts put into the national consumption at 40 random moments each: 98 % found at the first value at -30 %, 65 % at -20 %, 18 % at -15 %, none at -10 %.
+
+**Known limits.** `least` is 100 MW for all, too much for a small network: of shifts of -50 % at Elektro Celje 48 % are found, of -30 % none. Smaller and slow changes are for the expected bands. The values themselves are not masked: charts and forecasts still read them.
