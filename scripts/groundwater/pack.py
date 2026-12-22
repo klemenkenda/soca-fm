@@ -16,7 +16,7 @@ q=np.stack([n.bands(p[i],[.1,.9]) for i in np.where(m)[0]]); g=np.isfinite(t[m])
 print('80 % band made of 2024 holds in 2025, by day ahead:',[round(float(ins[...,h][g[...,h]].mean()),3) for h in range(H)])
 C=dict(np.load(O+'const.npz',allow_pickle=True)); W=dict(np.load(O+'weights_2025.npz')); sel=[str(s) for s in C['sel']]
 # the height of the ground: the pages' readings of summer 2020 (cm from the surface) against the archive's daily means (m a.s.l.)
-r=db.fetch_df("""select split_part(s.key,':',4) c, o.ts, o.mean v, o.n from series s join obs_1d o using(series_id) where s.key like 'atena:arso_amp:ground:%%:gw_level_rel_surface_cm' and o.n>=20"""); r['ts']=pd.to_datetime(r.ts).dt.tz_localize(None).dt.normalize()
+r=db.fetch_df("""select split_part(s.key,':',4) c, date_trunc('day',o.ts,'UTC') ts, avg(o.value) v, count(*) n from series s join obs o using(series_id) where s.key like 'atena:%%ground:%%:gw_level_rel_surface_cm' group by 1,2 having count(*)>=20"""); r['ts']=pd.to_datetime(r.ts).dt.tz_localize(None).dt.normalize()
 Z=np.load(O+'data2.npz',allow_pickle=True); days=pd.DatetimeIndex(Z['days']); Y=pd.DataFrame(Z['y'],index=days,columns=sel)
 ground=np.full(len(sel),np.nan); sp=[]
 for c,x in r.groupby('c'):

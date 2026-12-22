@@ -1889,3 +1889,36 @@ that asks the live API for Slovenia every 5 minutes. One request of about 2 kB b
 - The same flags as the archive's (D-119): PM in humid air and at the top of the sensor's range is `invalid`.
 - Not on atena and not critical: a gap is filled by the archive the day after.
 
+## D-121: Groundwater is forecast for seven days by three models of our own (2026-12-22)
+
+The owner asked for the best groundwater models we can build, starting from two published ones (Kenda, Peternelj et
+al. 2020; Klančič and Kenda 2024), and then for the best of them live.
+
+**What was compared.** 34 models on 75 wells, tested on 2024 and 2025 with ECMWF's forecasts as they were issued. Median
+over the wells of the R2 of the change since today, at 1, 3, 5 and 7 days:
+
+| | 1 | 3 | 5 | 7 |
+|---|---|---|---|---|
+| linear regression on the features of the 2024 paper (our rebuild) | 0.52 | 0.53 | 0.54 | 0.42 |
+| the same features, trees for each well | 0.65 | 0.67 | 0.65 | 0.53 |
+| + rain from many more stations | 0.71 | 0.69 | 0.66 | 0.55 |
+| + recharge from a snow and soil balance, neighbouring wells | 0.72 | 0.70 | 0.68 | 0.57 |
+| mean of an LSTM, a small network and those trees | 0.74 | 0.73 | 0.70 | 0.61 |
+| **the version that runs** (levels at most 30 days back) | **0.75** | **0.74** | **0.71** | **0.61** |
+
+The last row was fitted to the end of 2023, the others to 2021 or 2022, so the rows are not strictly alike. Its mean error
+is 2.2, 5.8, 9.1 and 13.1 cm, against 5.1, 13.4, 19.6 and 24.5 cm for "no change". The models that run were then
+fitted again to the end of 2025. Chronos-2 as it comes was far behind (0.54 at three days with rain and recharge).
+
+**Decision.** `groundwater_mix`, group `groundwater`: daily means of the next seven days, once a day at 08:20 UTC, at the
+wells with an hourly page that were in the archive the models learned from (at most 111).
+- **Levels at most 30 days back**: the hourly record begins on 17 November 2026, the daily archive ends in 2025.
+- **Rain from the fifth day on is the mean of the season**, as it was tested. ECMWF's own days 5 to 7 are not used yet.
+- **Evaluated with numpy** (`forecast/wells.py`); LightGBM is needed only for the fit. The weights are too large for the
+  repository: `data/forecast/groundwater_mix.npz`.
+- **The pages of the wells are asked between 06:40 and 08:10 UTC.** Half of the wells report once a day, at 06 UTC; asked
+  at night, their last whole day was two days old.
+- **The height of the ground** (the pages give the depth, the models learned heights above the sea) is known to the centimetre for 65 wells, from the readings of summer 2020 (D-026). At the other 42 wells with a page the level counts as average for the well.
+- The time stamp of a value is the end of its day, as for every group.
+
+**Not done**: fine-tuned Chronos-2, TFT, N-HiTS, TimesFM, river levels beside the wells, ECMWF's rain after day 4.

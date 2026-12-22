@@ -13,6 +13,12 @@ sentinel at the merge of #217 (with #173): web built, `scenarios` restarted. Cel
 - After a web build an open page could show "Unexpected Application Error!": it asked for a part whose name belonged to the old build. It now loads itself again, at most once in half a minute (`web/src/reload.ts`). Pages opened before this is deployed still need a reload by hand.
 - To deploy: pull, `npm run build` in `web`. No migration, no restart.
 
+## 2026-12-22: Plan 13, groundwater forecast for seven days (code)
+
+- A new forecast group `groundwater`: daily means of the level at the wells with an hourly page, seven days ahead, once a day at 08:20 UTC, by the mean of three models of our own (`groundwater_mix`, D-121).
+- ARSO's pages of the wells are asked between 06:40 and 08:10 UTC, after the wells that report once a day.
+- To deploy: put `groundwater_mix.npz` into `data/forecast`, pull, `jobs restart forecast`, build the web. No migration, no new library.
+
 ## 2026-12-22: Plan 11, citizen sensors live (code)
 
 - Asked by the owner: the citizen sensors were a day behind. `sensor_community live`, a new loop `sensor_community_live` on sentinel, asks Sensor.Community's live API for Slovenia every 5 minutes (about 2 kB, only the last 5 minutes). Same series as the archive, 15-minute means; the archive's day replaces them the day after (D-120).
