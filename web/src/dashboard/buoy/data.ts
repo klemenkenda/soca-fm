@@ -1,6 +1,6 @@
 // What the pictures of the buoy Vida are made of: its series by name, their newest values, and the sums.
 // The buoy has 56 series at NIB; 42 of them are one thing, the current east and north at 21 depths.
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import { api, unwrap, type Schemas } from '../../api/client';
 import { useLatestOf } from '../../api/queries';
@@ -53,6 +53,7 @@ export function useBuoy() {
       return new Map(page.items.map((s) => [nameOf(s.key), s]));
     },
     staleTime: 300_000,
+    refetchInterval: 600_000, // a page left open learns of the new values
   });
 }
 export type Buoy = NonNullable<ReturnType<typeof useBuoy>['data']>;
@@ -105,6 +106,8 @@ export function useValues(buoy: Buoy, names: string[], range: { start: string; e
     },
     enabled: ids.length > 0,
     staleTime: 600_000,
+    refetchInterval: 3_600_000,
+    placeholderData: keepPreviousData, // when the range moves on with a new value, the picture stays
   });
 }
 

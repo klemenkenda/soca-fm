@@ -449,13 +449,14 @@ function Part({ title, of, children }: { title: string; of: Reading | undefined;
 /** `at`: when it was measured, where that is not the time over the part. */
 function Fact({ value, name, at, children }: { value: string; name: string; at?: string; children?: ReactNode }) {
   const { i18n } = useTranslation();
+  const old = ageSeconds(at ?? 0, useNow()) > 86_400;
   return (
     <dl>
       <dt>{name}</dt>
       <dd className={css.value}>{value}</dd>
       {(children || at) && (
         <dd className={css.meaning}>
-          {children} {at && <time dateTime={at}>({formatDay(at, i18n.language)})</time>}
+          {children} {at && <time dateTime={at} data-old={old || undefined}>({(old ? formatDay : formatTime)(at, i18n.language)})</time>}
         </dd>
       )}
     </dl>

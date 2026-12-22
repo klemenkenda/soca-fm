@@ -8,7 +8,7 @@ Times are local (CET) unless marked UTC.
 
 - More than 12 series of one quantity stand behind one line with their number and the time of the newest value: the 42 current series of the buoy Vida no longer push the rest away. Where a place measures in more than one setting (air, sea, rivers), each has a heading.
 - The chart that is open at first is of a series that still reports, where there is one.
-- The page of Vida leads to its dashboard. There, the sentence about the storms counts those that are listed, and a part whose newest value is marked as invalid says so (the air sensor).
+- The page of Vida leads to its dashboard. There, the sentence about the storms counts those that are listed, and a part whose newest value is marked as invalid says so (the air sensor). A page left open fetches new daily values, and the dashboard is no longer marked as a draft, as saved in the editor.
 - To deploy: pull, web build.
 
 ## 2026-12-22: A citizen sensor that has failed opens no alert, D-138 (code)
