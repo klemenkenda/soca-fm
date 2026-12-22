@@ -3,6 +3,7 @@
   "title_sl": "Stanje dneva",
   "access_class": "public",
   "spec": {
+    "category": "situation",
     "about_en": "What the daily report prints: official warnings, rivers, weather and air. For everybody.",
     "about_sl": "Kar natisne dnevno poročilo: uradna opozorila, reke, vreme in zrak. Za vse.",
     "draft": true,

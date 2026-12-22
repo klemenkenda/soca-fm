@@ -19,7 +19,7 @@ Row = dict[str, Any]
 
 KEPT = 20  # versions of a dashboard
 
-_COLUMNS = "d.slug, d.title_en, d.title_sl, d.access_class, d.version, d.updated_at"
+_COLUMNS = "d.slug, d.title_en, d.title_sl, d.access_class, d.version, d.updated_at, d.spec->>'category' AS category"
 
 
 class Changed(Exception):

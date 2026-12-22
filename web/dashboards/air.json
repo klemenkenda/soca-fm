@@ -3,6 +3,7 @@
   "title_sl": "Kakovost zraka",
   "access_class": "internal",
   "spec": {
+    "category": "environment",
     "about_en": "Where the air is bad now, how it changed in the last days and what our forecast expects.",
     "about_sl": "Kje je zrak zdaj slab, kako se je spreminjal v zadnjih dneh in kaj pričakuje naša napoved.",
     "draft": true,

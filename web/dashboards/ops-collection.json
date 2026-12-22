@@ -3,6 +3,7 @@
   "title_sl": "Zbiranje podatkov",
   "access_class": "internal",
   "spec": {
+    "category": "system",
     "about_en": "Is everything being collected and loaded? For the team.",
     "about_sl": "Ali se vse zbira in nalaga? Za ekipo.",
     "draft": true,

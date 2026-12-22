@@ -1286,6 +1286,25 @@
             "title": "Access Class",
             "type": "string"
           },
+          "category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "situation",
+                  "environment",
+                  "safety",
+                  "infrastructure",
+                  "system"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As in its document; without one it stands under other.",
+            "title": "Category"
+          },
           "may_edit": {
             "description": "Whether the caller may save a new version.",
             "title": "May Edit",
@@ -1456,6 +1475,25 @@
             "title": "Access Class",
             "type": "string"
           },
+          "category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "situation",
+                  "environment",
+                  "safety",
+                  "infrastructure",
+                  "system"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As in its document; without one it stands under other.",
+            "title": "Category"
+          },
           "may_edit": {
             "description": "Whether the caller may save a new version.",
             "title": "May Edit",
@@ -1565,6 +1603,25 @@
               }
             ],
             "title": "About Sl"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "situation",
+                  "environment",
+                  "safety",
+                  "infrastructure",
+                  "system"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The group it stands in on the page of dashboards.",
+            "title": "Category"
           },
           "draft": {
             "anyOf": [

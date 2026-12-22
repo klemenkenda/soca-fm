@@ -3,6 +3,7 @@
   "title_sl": "Dogodki in intervencije",
   "access_class": "internal",
   "spec": {
+    "category": "safety",
     "about_en": "What happened in the country in the last days: 112 interventions, road events, lightning and more.",
     "about_sl": "Kaj se je v zadnjih dneh dogajalo po državi: intervencije 112, dogodki na cestah, strele in drugo.",
     "draft": true,
