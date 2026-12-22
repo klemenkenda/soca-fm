@@ -21,6 +21,11 @@ Times are local (CET) unless marked UTC.
 - First forecast stored at 03:39: issue time 21 December 08:20 UTC, 95 wells, seven days. `persistence` and `seasonal_naive` have only the first days of most wells: their band needs 30 differences, and the hourly record is five weeks old. They fill by about 28 December.
 - Today's pages of the wells were asked at night, before the change, so in the forecast of 22 December half of the wells start from 20 December.
 
+## 2026-12-22: Plan 13, the accuracy of the models as plots (code)
+
+- Asked by the owner, in place of the tables: RMSE by hours ahead, a line for every quantity and a plot for every unit, on the Forecasts page and the page of a model; there also R² of all models of the group. The page of a series shows the RMSE on history beside that of the issued forecasts. The skill, the percentages and the share inside the band are no longer shown; the API still gives them.
+- To deploy: pull, `npm run build` in `web`. No restart.
+
 ## 2026-12-22: Plan 13, the Forecasts page broke on an answer kept by the browser (code)
 
 - After the update of 04:11 the page showed "Unexpected Application Error!" where the browser still held the answer of the version before (it may for 5 minutes): `errors` had no `rmse` in it. Rows without the number are now left out.
