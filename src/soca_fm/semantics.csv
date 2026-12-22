@@ -76,6 +76,8 @@ nap,roadSurfaceTemperature,Road surface temperature,surface temperature,road_sur
 nap,waterFilmThickness,Water film thickness on the road,water film thickness,water_film_thickness,m,road surface,yes,measured,0,0.05,
 nap,windSpeed,Wind speed (road weather station),wind speed,wind_speed,km/h,air,yes,measured,0,270,
 nap,maximumWindSpeed,Wind gust (road weather station),wind speed,wind_speed,km/h,air,yes,measured,0,270,
+nap,wind:windSpeed,Wind speed (road weather station),wind speed,wind_speed,m/s,air,yes,measured,0,75,the feed b2b.wind gives m/s where DATEX II says km/h: ARSO's station 143 m away reads 3.7 times as much (D-153)
+nap,wind:maximumWindSpeed,Wind gust (road weather station),wind speed,wind_speed,m/s,air,yes,measured,0,90,as wind:windSpeed
 nap,windDirectionBearing,Wind direction,wind direction,wind_direction,°,air,yes,measured,0,360,
 nap,windMeasurementHeight,Wind sensor height above sea level,sensor height,wind_sensor_height,m,air,yes,metadata,0,3000,metres above sea level (the station's altitude) not above the ground: 105 to 1352 m on the road network
 nap,integerMetreDistance,Visibility,visibility,visibility,m,air,yes,measured,0,100000,DATEX II VisibilityInformation

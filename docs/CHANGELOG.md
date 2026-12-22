@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Eight wind stations of NAP are in m/s, not km/h, D-153 (code)
+
+- The 16 series `nap:wind:1` to `nap:wind:8` (wind and gust, Vipava valley) were labelled km/h since the first value of 18 December, so they read 3.6 times too low. The values were always right as m/s: only the label changes, no stored value. No alert, forecast or dashboard used them.
+- To deploy: pull, `python -m soca_fm.registry sync --source nap`, `jobs restart api`. No migration. To undo: revert and the same two commands.
+
 ## 2026-12-22: Lake Cerknica: play of the coming days (code)
 
 - A button of its own plays the forecast from today to its last day, one day a second; without a forecast it is not there. Play from the past slows to the same pace when it reaches today. Two violet lines show the lowest and the highest shore expected, and the picture itself says "Forecast" and, after the seventh day, that rain is hardly foreseen.

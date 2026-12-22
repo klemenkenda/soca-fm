@@ -2262,3 +2262,11 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 - **Three kinds of days look different.** The past; today, with the newest reading; and the days ahead, violet and dashed, the water striped where only a higher level would reach. Without a forecast the slider ends today and says so.
 - **What is not known stays empty.** Days without a level are hatched on the slider and grey in the drawing, and play runs through them. Above the highest level seen from space there is no area. Below 250 cm there is no outline: specks show how much water there is, not where.
 - **Scenery is named as scenery**: hills, trees, reeds, birds and the colours of the floor.
+
+## D-153: The wind feed of NAP is stored as it comes, in m/s (2026-12-22)
+
+**Context.** DATEX II defines `windSpeed` in km/h, and the road weather stations of NAP follow it. The separate feed `b2b.wind`, eight stations in the Vipava valley, does not. ARSO's station at Podnanos, 143 m from that of the feed, reads 3.74 times as much over 82 common hours (correlation 0.97). All 6,864 values are whole tenths of km/h divided by 3.6.
+
+**Decision.** The label is corrected to m/s and the values stay as they came. Turning them into km/h would have meant rewriting stored values, their hourly and daily means and the files, for the same information. `semantics.csv` can now name one dataset of a source (`wind:windSpeed`), which wins over the plain variable.
+
+**If the feed is ever corrected**, its values become 3.6 times larger from one day to the next, and the label has to change from that day on. The valid range of m/s (75 and 90) catches only the strongest of them.
