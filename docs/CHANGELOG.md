@@ -9,6 +9,11 @@ Times are local (CET) unless marked UTC.
 - Road sections of which only a number is known are called "Lokalna cesta, Celje" or "Regionalna cesta R1-201, Belca" on the Slovenian pages, in the titles of alerts and in their messages; until now "Local road near Celje" everywhere. Names that somebody gave stay. The database, the API and the downloads keep the names as they were.
 - To deploy: pull, web build, `jobs restart api` (the titles of alerts) and `jobs restart notify` (the messages).
 
+## 2026-12-22: Shared bikes, live (code)
+
+- New source `bike_share`: bikes and free docks at 358 stations of BicikeLJ, MBajk and the systems of Nomago Bikes, every 10 minutes; new type of object, bike-sharing station (D-139). The stations of the crawl of 2014 are objects too.
+- To deploy: pull, `jobs restart loader`, wait for the first load of `bike_share`, then `jobs restart registry` once and `jobs restart api`; a web build for the symbol and the names. The supervisor starts the loop `bike_share` (do not start it by hand).
+
 ## 2026-12-22: The area of a lake on its page (code)
 
 - The page of a lake or a reservoir says what kind of water it is (lake or pond, oxbow, flooded pit, dry reservoir) and its area by the state water cadastre, in km², ha or m². The panel of the map of objects gives areas in the same units; until now they were all in m².
