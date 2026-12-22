@@ -2289,3 +2289,18 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 - **2014 is a step of its own.** The crawl of 16 car parks was never loaded (`atena`, `bundle2014`). Its car parks have other numbers; which is which today is to be checked before the two are joined.
 
 **Consequences.** No history between 2014 and the first run. A change of the page's layout stops the source with an error instead of giving wrong counts.
+
+## D-151: The daily values of 13 main weather stations are asked for every day (2026-12-22)
+
+**Context.** The archive of ARSO's weather stations is a download: an open year is read once and completed after its end (D-135). So the daily values of the main stations ended on 16 or 17 December, the day before they were read. The live feed has no snow depth for Kredarica, and its dashboard needs one. How often open parts are refreshed was left to the owner, who approved this for these stations only.
+
+**Decision.**
+
+- **A job of its own, `arso_meteo_main`, for a fixed list of 13 stations.** It is a list and not "every station with a daily file", since the archive will bring files of more than a thousand others.
+- **One request per station and day.** The day is noted before the station is asked, so neither a failure nor a restart asks twice. The next day brings what was lost.
+- **From the first day that is not whole, not from the newest value.** ARSO has precipitation and snow of a day before its temperature: on 18 December 7 of the 13 stations had 17 December only in part. A variable silent for a week has ended and holds nothing back.
+- **Between 10:00 and 20:00 UTC**, away from the wells and their forecast (06:30 to 08:20). It waits only for its turn between two units of the archive, not for the end of the archive, and keeps the 1,500 requests a day.
+- **The archive's own completion in February stays.** It catches corrections of the last week of the year; earlier corrections are not looked for.
+- **A silent ARSO shows.** After two days without a new value from any station the job reports failure, and Operations warns two days later.
+
+**Not known yet:** at what hour ARSO adds a day. The newest value is expected to be one or two days old.

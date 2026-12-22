@@ -350,3 +350,89 @@ def test_meteo_year_that_went_on_after_it_was_fetched_gets_only_the_missing_days
     assert len(df) == 365 and not df["timestamp"].duplicated().any()
     assert set(df.loc[df["timestamp"] < "2026-12-10", "value"]) == {1.0}                   # what we had is kept
     assert run(dt.date(2027, 2, 16)) == []
+
+
+def test_the_main_stations_are_asked_once_a_day_for_the_days_not_yet_whole(tmp_path, monkeypatch):
+    """D-151: the job arso_meteo_main."""
+    import contextlib
+    import datetime as dt
+    import pandas as pd
+    from soca_fm.ingest import arso_meteo as am
+    from soca_fm.ingest import cli
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path / "raw")
+    monkeypatch.setattr(common, "CACHE_DIR", tmp_path / "_cache")
+    monkeypatch.setattr(common, "PROVENANCE_DIR", tmp_path / "provenance")
+    monkeypatch.setattr(net, "YIELD_S", 0)
+
+    def never(*a, **k):
+        raise AssertionError("the daily job neither waits for the archive nor asks for the station list")
+    monkeypatch.setattr(am, "backfill", never)
+    monkeypatch.setattr(am, "stations", never)
+    monkeypatch.setattr(am, "MAIN", ("1", "2", "3", "4", "5"))
+    clock = ["11:00"]
+    monkeypatch.setattr(am, "_within", lambda span, now=None: span is None or span[:5] <= clock[0] < span[6:])
+
+    def frame(sid, first, last, snow_to=None):
+        out = [pd.DataFrame({"series_id": f"arso:meteo:daily:{sid}:{v}", "value": 1.0,
+                             "timestamp": pd.date_range(first, b, freq="D", tz="UTC")})
+               for v, b in (("t2m_klima", last), ("sneg_skupni", snow_to or last))]
+        return pd.concat(out, ignore_index=True)
+
+    for sid in "1234":                                                     # 5 has no file yet
+        common.save_frame(frame(sid, "2026-12-01", "2026-12-16", "2026-12-17"), "arso_meteo", f"daily_{sid}_2026")
+    old = frame("2", "2026-12-01", "2026-12-16")
+    old.loc[(old.series_id.str.endswith("sneg_skupni")) & (old.timestamp > "2026-12-03"), "value"] = None
+    common.save_frame(old, "arso_meteo", "daily_2_2026")                   # a variable that ended holds nothing back
+    asked, broken = [], {"3"}
+
+    def fake(sess, lim, dataset, vars_, sid, a, b):
+        asked.append((sid, a, b))
+        assert dataset == "daily"
+        if sid in broken:
+            raise TimeoutError("502")
+        if sid == "4":
+            return {}, pd.DataFrame()
+        df = frame(sid, a, b - dt.timedelta(days=1), b)                    # the temperature of the last day is not there yet
+        df["value"] = "7.5"                                                # as text, like WebMet
+        return {"params": {}}, df
+    monkeypatch.setattr(am, "fetch", fake)
+
+    def run(day):
+        asked.clear()
+        _, opts = cli.parse_command(am, ["--dataset", "main", "--between", "10:00-20:00", "--pause", "0"])
+        opts.today = dt.date.fromisoformat(day)
+        am.run("main", opts)
+        return list(asked)
+
+    d = dt.date
+    clock[0] = "07:00"
+    assert run("2026-12-23") == []                                         # the wells are read then
+    clock[0] = "11:00"
+    assert run("2026-12-23") == [(s, d(2026, 12, 17), d(2026, 12, 22)) for s in "1234"]
+    assert run("2026-12-23") == []                                         # also the one that failed: tomorrow
+    got = pd.read_parquet(common.out_path("arso_meteo", "daily_1_2026"))
+    assert not got.duplicated(["series_id", "timestamp"]).any() and len(got) == 21 + 22
+    assert got.groupby("value").size().to_dict() == {1.0: 32, 7.5: 11}     # what we had stays, the half day is made whole
+    broken.clear()
+    assert [(s, a) for s, a, _ in run("2026-12-24")] == \
+        [("1", d(2026, 12, 22)), ("2", d(2026, 12, 22)), ("3", d(2026, 12, 17)), ("4", d(2026, 12, 17))]
+
+    assert run("2027-01-02")[0] == ("1", d(2026, 12, 23), d(2027, 1, 1))   # over the turn of the year: two files
+    a, b = (pd.read_parquet(common.out_path("arso_meteo", f"daily_1_{y}")) for y in (2026, 2027))
+    assert a["timestamp"].max() == pd.Timestamp("2026-12-31", tz="UTC") and set(b["timestamp"].dt.year) == {2027}
+    broken.update("1234")
+    with pytest.raises(RuntimeError, match="nothing was written"):
+        run("2027-01-03")
+    assert [s for s, *_ in asked] == ["1", "2", "3"]                       # three in a row: the rest is not asked
+    assert run("2027-01-03") == []                                         # nor again on the same day
+    for day in ("2027-01-04", "2027-01-05"):
+        with contextlib.suppress(RuntimeError):
+            run(day)
+    with pytest.raises(RuntimeError, match="since 2027-01-02"):            # a silent ARSO does not pass for a good run
+        run("2027-01-05")
+    (tmp_path / "raw/arso_meteo/_asked/main.json").unlink()                # nor one that was silent from the first round on
+    for day in ("2027-01-10", "2027-01-11", "2027-01-12", "2027-01-13"):
+        with contextlib.suppress(RuntimeError):
+            run(day)
+    with pytest.raises(RuntimeError, match="since 2027-01-10"):
+        run("2027-01-13")

@@ -7,6 +7,8 @@ Datasets (station types: 4 automatic, 3 main, 2 climatological, 1 precipitation)
   halfhourly  automatic stations — 30-min until 2020, 10-min from 2021 (type 4)
   daily       1948→ (types 1,2,3)
   monthly     1948→ (types 1,2,3)
+  main        the daily values of the main stations that still report (MAIN), kept up to date by the job
+              arso_meteo_main: one request per station and day, only for the days not yet whole (D-151)
 
 Payload is a JS object literal inside XML CDATA (``AcademaPUJS.set({...})``).
 Time keys = minutes since 1800-01-01 00:00 in FIXED CET (UTC+1, no DST).
@@ -35,6 +37,7 @@ import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import pandas as pd
 
@@ -247,7 +250,21 @@ SPEC = Connector(
     auth=AUTH,
     provenance=PROVENANCE,
     lane="arso",
-    products=[Product(d, mode="backfill") for d in DATASETS],
+    products=[
+        *[Product(d, mode="backfill") for d in DATASETS],
+        # the archives above read an open year once; the main stations are kept up to date (D-151)
+        Product(
+            "main",
+            mode="periodic",
+            every=dt.timedelta(minutes=30),  # looks whether a station was not yet asked today
+            job="arso_meteo_main",
+            args="--dataset main --between 10:00-20:00",
+            title="ARSO main weather stations: daily values",
+            timeout=dt.timedelta(hours=10),  # each request waits for a unit of the archive that is running
+            late=dt.timedelta(days=2),  # after MAIN_QUIET
+            chunked=False,
+        ),
+    ],
     default=("halfhourly",),
     options=[
         Opt("--stations", default="all", help="'all' or comma-separated WebMet ids"),
@@ -262,6 +279,7 @@ SPEC = Connector(
         ),
         Opt("--pause", type=float, default=15.0, help="seconds to wait after each response"),
         Opt("--list-stations", action="store_true"),
+        Opt("--between", help="main: ask only between these times of the day (UTC), 10:00-20:00"),
     ],
     aliases=[Alias("--dataset", to="product")],
     # the commands of the scheduler's download queue
@@ -318,6 +336,8 @@ def _blocks(product: str, ids: list[str], start: dt.date, end: dt.date, today: d
 
 def plan(product: str, opts: Options) -> list[Chunk]:
     """The files of a run, from the station list of the last run (or the stations in the archive)."""
+    if product == "main":  # adds to the files of "daily"; what is due is told by ``_run_main``
+        return []
     start, end, types = _span(product, opts)
     ids = station_ids_cached(start, end, types, product)
     if opts.get("stations", "all") != "all":
@@ -341,7 +361,149 @@ def _begun(todo: list[Chunk], opts: Options) -> pd.DataFrame:
     return df
 
 
+# The main stations that had values in December 2026 (Kredarica is 1890). A list, not a rule: the daily
+# files of the other stations are filled by the archive and must not be asked for every day.
+MAIN = ("1890", "1893", "1894", "1895", "1896", "1897", "1899", "1900", "1902", "1923", "2253", "2482", "3049")
+MAIN_FAILS = 3  # failures in a row after which the rest is left for the next day
+MAIN_QUIET = dt.timedelta(days=2)  # without a new value from any station: from then on the job reports failure
+
+
+def _within(span: str | None, now: dt.datetime | None = None) -> bool:
+    """Whether it is between two times of the day in UTC, "10:00-20:00"."""
+    if not span:
+        return True
+    a, b = span.split("-")
+    return a <= f"{now or dt.datetime.now(dt.timezone.utc):%H:%M}" < b
+
+
+def _daily_file(sid: str, year: int) -> pd.DataFrame:
+    p = out_path(NAME, f"daily_{sid}_{year}")
+    if not p.exists():
+        return pd.DataFrame()
+    df = pd.read_parquet(p) if p.suffix == ".parquet" else pd.read_csv(p)
+    df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True)
+    return df
+
+
+def first_missing(df: pd.DataFrame) -> dt.date:
+    """The first day that is not whole. ARSO has rain and snow of a day before its temperature, so the
+    newest day is often half there. A variable silent for a week has ended and holds nothing back."""
+    last = df.dropna(subset=["value"]).groupby("series_id")["timestamp"].max()
+    return (last[last >= last.max() - OVERLAP].min() + pd.Timedelta(days=1)).date()
+
+
+def _save_asked(path: Path, asked: dict[str, str]) -> None:
+    path.parent.mkdir(exist_ok=True)
+    tmp = path.with_name(path.name + ".part")
+    tmp.write_text(json.dumps(asked), "utf-8")
+    tmp.replace(path)
+
+
+def _run_main(opts: Options) -> list[str]:
+    """One request per station of ``MAIN`` and day. A station is noted before it is asked, so that one
+    that fails, or a job that is ended and started again, does not ask twice: its turn is the next day,
+    which brings the days that were lost too. The runs between, with nothing to ask, must not look like
+    good ones while ARSO is silent: ``new`` keeps the last day that brought something (at first the day of the first round)."""
+    today, end, span = opts.today.isoformat(), opts.end_or_yesterday(), opts.get("between")
+    notes = source_dir(NAME) / "_asked" / "main.json"
+    try:
+        asked = json.loads(notes.read_text("utf-8"))
+    except (OSError, ValueError):
+        asked = {}
+    wanted = MAIN if opts.get("stations", "all") == "all" else tuple(opts.stations.split(","))
+    todo = [s for s in MAIN if s in wanted and asked.get(s) != today]
+    if opts.dry_run:
+        return []
+
+    def note(**days: str) -> None:
+        asked.update(days)
+        _save_asked(notes, asked)
+
+    if not todo or not _within(span):
+        if "new" in asked and opts.today - dt.date.fromisoformat(asked["new"]) > MAIN_QUIET:
+            raise RuntimeError(f"[{NAME}] main: no station has had a new value since {asked['new']}")
+        return []
+    if "new" not in asked:  # the first round: counted from today, or a job that never brings anything stays unnoticed
+        note(new=today)
+    pause = opts.get("pause", 15.0)
+    sess, lim = arso_session(wait=True, pause=pause), Pacer(0)  # the session paces; it keeps the daily limit
+    written: list[str] = []
+    failed, in_a_row = 0, 0
+    for sid in todo:
+        if not _within(span):
+            log.info("main: the time of the day is over, %s and later stations wait for tomorrow", sid)
+            break
+        with turn(NAME, yield_after=True):  # waits for one unit of work of the archive, not for its end
+            note(**{sid: today})
+            have = {y: _daily_file(sid, y) for y in (end.year - 1, end.year)}
+            files = [d for d in have.values() if not d.empty]
+            if not files:
+                log.warning("main: station %s has no daily file yet, the archive comes first", sid)
+                continue
+            held = pd.concat(files)
+            first = first_missing(held)
+            if first > end:
+                continue
+            try:
+                obj, df = fetch(sess, lim, "daily", DATASETS["daily"][1], sid, first, end)
+            except Exception as e:
+                failed, in_a_row = failed + 1, in_a_row + 1
+                log.error("main: station %s %s..%s: %s", sid, first, end, e)
+                if in_a_row >= MAIN_FAILS:
+                    log.error("main: %d stations failed in a row, the others wait for tomorrow", in_a_row)
+                    note(**dict.fromkeys(todo, today))
+                    break
+                continue
+            in_a_row = 0
+            if not df.empty:
+                df["value"] = pd.to_numeric(df["value"], errors="coerce")
+                df = df.dropna(subset=["value"])
+            if df.empty:
+                log.info("main: station %s has nothing new since %s", sid, first)
+                continue
+            reqs = pending_requests()
+            for year, part in df.groupby(df["timestamp"].dt.year):
+                old = have.get(year, pd.DataFrame())
+                whole = part if old.empty else pd.concat([old, part])
+                restore_requests(reqs)
+                name = f"daily_{sid}_{year}"
+                save_frame(whole.drop_duplicates(["series_id", "timestamp"], keep="last"), NAME, name)
+                chunks.note_fetched(NAME, Chunk(name, end=dt.date(year, 12, 31)), opts.today)
+                written.append(name)
+            restore_requests([])
+            _main_meta(sid, set(df["series_id"]) - set(held["series_id"]), obj.get("params", {}))
+            if df["timestamp"].max() > held["timestamp"].max():
+                note(new=today)
+    if failed and not written:
+        raise RuntimeError(f"[{NAME}] main: {failed} station(s) failed and nothing was written")
+    return written
+
+
+def _main_meta(sid: str, new: set[str], params: dict) -> None:
+    """A variable the station did not have before; the others were described by the archive."""
+    if new:
+        by = {f"arso:meteo:daily:{sid}:{p['name']}": p for p in params.values()}
+        write_series_meta(
+            NAME,
+            [
+                SeriesMeta(
+                    k,
+                    domain=DOMAIN,
+                    station_id=sid,
+                    unit=by.get(k, {}).get("unit"),
+                    period=PERIOD["daily"],
+                    time_label=TIME_LABEL["daily"],
+                    time_source="feed",
+                    extra={"dataset": "daily", "station_type": "main", "freq": FREQ["daily"]},
+                )
+                for k in sorted(new)
+            ],
+        )
+
+
 def run(product: str, opts: Options) -> list[str] | None:
+    if product == "main":  # a live service: it does not queue behind the archives, only for its turn
+        return _run_main(opts)
     if opts.dry_run:
         return [c.name for c in _todo(plan(product, opts), opts)]
     with backfill(NAME):

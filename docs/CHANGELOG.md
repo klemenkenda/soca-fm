@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Daily values of ARSO's main weather stations stay up to date, D-151 (code)
+
+- New job `arso_meteo_main`: temperature, precipitation, snow, sunshine and cloud of the 13 main stations that still report, Kredarica among them. They had stood still since the archive was read on 18 December. One request per station and day through the shared gate, between 10:00 and 20:00 UTC, only for the days that are not yet whole.
+- The first run also brings the days since 16 December.
+- To deploy: pull. The scheduler reloads itself and starts the job, which waits for its time of day. No migration.
+
 ## 2026-12-22: Snow on Kredarica, a dashboard with every day since 1955, D-149 (code)
 
 - `/dashboards/kredarica`, public: the snow at the hut against a pole with metres, with a slider and Play; one winter against all others; the deepest snow of every winter; the chosen date in every year; all days at a glance. It uses the daily values we hold and says the date of the last one.
