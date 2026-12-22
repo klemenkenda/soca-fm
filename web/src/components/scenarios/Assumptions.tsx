@@ -5,12 +5,13 @@ import { Link } from 'react-router';
 import { useEntity, useMapBase } from '../../api/queries';
 import type { ScenarioSpec } from '../../api/scenarios';
 import { formatNumber, plainCode } from '../../format';
+import { placeName } from '../../placeName';
 import page from '../../pages/page.module.css';
 
 function Centre({ id }: { id: number }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const entity = useEntity(id, i18n.language);
-  return <Link to={`/entities/${id}`}>{entity.data?.name ?? id}</Link>;
+  return <Link to={`/entities/${id}`}>{entity.data ? placeName(entity.data.name, t) : id}</Link>;
 }
 
 export function Assumptions({ spec }: { spec: ScenarioSpec }) {

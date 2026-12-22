@@ -424,6 +424,15 @@
       "dam": "Earth dam",
       "damOf": "Dam of {{name}}"
     },
+    "roads": {
+      "local": "Local road",
+      "slip": "Slip road",
+      "motorway": "Motorway",
+      "main": "Main road {{code}}",
+      "regional": "Regional road {{code}}",
+      "slipOf": "Slip road of {{code}}",
+      "near": "{{road}} near {{place}}"
+    },
     "country": "Country",
     "relations": "Tied to",
     "series": "Measured here",
