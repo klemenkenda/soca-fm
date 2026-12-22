@@ -24,6 +24,7 @@ pages call JSON web services without a login:
              (hourly early on, 15-min later). Source values are energy per interval (MWh);
              stored as mean power in MW (x4 for 15-min intervals).
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -40,7 +41,9 @@ from .meta import SeriesMeta
 
 NAME = "borzen"
 DOMAIN = "energy"
-DESCRIPTION = "Borzen market operator: imbalance prices (2020->), balancing platform index, D+1 production/consumption forecast"
+DESCRIPTION = (
+    "Borzen market operator: imbalance prices (2020->), balancing platform index, D+1 production/consumption forecast"
+)
 AUTH = None
 PROVENANCE = dict(
     publisher="Borzen, d.o.o. (Slovenian electricity market operator)",
@@ -50,15 +53,15 @@ PROVENANCE = dict(
     licence_url="https://ot.borzen.si/Domov/Podatki-trga",
     attribution="Vir: Borzen, d.o.o., https://www.borzen.si",
     notes="No licence or re-use terms found on borzen.si. Treated as research use with attribution; ask Borzen "
-          "before redistributing the data.",
+    "before redistributing the data.",
     watch=["no licence stated: research use with attribution; ask Borzen before redistributing"],
     checked="2026-12-19",
 )
 
 WS = "https://ot.borzen.si/DesktopModules/Borzen/WebService/MarketData/MarketDataService.asmx/"
 START = {"imbalance": dt.date(2020, 9, 1), "bmi": dt.date(2020, 7, 31), "forecast": dt.date(2020, 1, 1)}
-REFRESH_CHUNKS = {"imbalance": 2, "bmi": 1, "forecast": 1}   # trailing yearly chunks re-downloaded
-REFRESH_OPEN = dt.timedelta(hours=11)      # the service runs every 12 hours: the open years are asked again each time
+REFRESH_CHUNKS = {"imbalance": 2, "bmi": 1, "forecast": 1}  # trailing yearly chunks re-downloaded
+REFRESH_OPEN = dt.timedelta(hours=11)  # the service runs every 12 hours: the open years are asked again each time
 STATION = "Borzen market data (Slovenia)"
 IMBALANCE = {  # field -> (series suffix, label)
     "Cpoz_": ("imbalance_price_pos", "Positive imbalance price (final)"),
@@ -70,18 +73,35 @@ IMBALANCE = {  # field -> (series suffix, label)
 log = logging.getLogger(__name__)
 
 SPEC = Connector(
-    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
-    products=[Product("market", mode="periodic", every=dt.timedelta(minutes=720), job="borzen",
-                      title="Borzen imbalances and prices", timeout=dt.timedelta(minutes=360))],
-    aliases=[Alias("--what", to="only"),                # imbalance, bmi, forecast
-             Alias("--loop-minutes", to="every")],
+    name=NAME,
+    domain=DOMAIN,
+    title=DESCRIPTION,
+    auth=AUTH,
+    provenance=PROVENANCE,
+    products=[
+        Product(
+            "market",
+            mode="periodic",
+            every=dt.timedelta(minutes=720),
+            job="borzen",
+            title="Borzen imbalances and prices",
+            timeout=dt.timedelta(minutes=360),
+        )
+    ],
+    aliases=[
+        Alias("--what", to="only"),  # imbalance, bmi, forecast
+        Alias("--loop-minutes", to="every"),
+    ],
 )
 
 
 def call(sess, method: str, data: dict) -> list[dict]:
-    r = sess.post(WS + method, data=json.dumps({"data": data}),
-                  headers={"Content-Type": "application/json; charset=utf-8", "Accept-Language": "sl-SI"},
-                  timeout=300)
+    r = sess.post(
+        WS + method,
+        data=json.dumps({"data": data}),
+        headers={"Content-Type": "application/json; charset=utf-8", "Accept-Language": "sl-SI"},
+        timeout=300,
+    )
     r.raise_for_status()
     d = r.json()["d"]
     return json.loads(d) if isinstance(d, str) else (d or [])
@@ -97,10 +117,18 @@ def parse_imbalance(rows: list[dict]) -> pd.DataFrame:
         return pd.DataFrame(columns=["series_id", "timestamp", "value", "quality_flag"])
     df = pd.DataFrame(rows)
     ts = timeutil.as_utc(pd.to_datetime(df["UtcDate"]))
-    out = [pd.DataFrame({"series_id": f"borzen:si:{sfx}", "timestamp": ts,
-                         "value": pd.to_numeric(df[f], errors="coerce"),
-                         "quality_flag": None if f == "Sipx" else df["StatusBO"]})
-           for f, (sfx, _) in IMBALANCE.items() if f in df.columns]
+    out = [
+        pd.DataFrame(
+            {
+                "series_id": f"borzen:si:{sfx}",
+                "timestamp": ts,
+                "value": pd.to_numeric(df[f], errors="coerce"),
+                "quality_flag": None if f == "Sipx" else df["StatusBO"],
+            }
+        )
+        for f, (sfx, _) in IMBALANCE.items()
+        if f in df.columns
+    ]
     return pd.concat(out, ignore_index=True).dropna(subset=["value"])
 
 
@@ -111,9 +139,16 @@ def parse_bmi(rows: list[dict]) -> pd.DataFrame:
     local = pd.DatetimeIndex(pd.to_datetime(df["Date"]))
     # the repeated hour of the autumn change cannot be told apart and is dropped, as is the skipped one
     ts = timeutil.local_to_utc(local, ambiguous="NaT", nonexistent="NaT")
-    out = [pd.DataFrame({"series_id": f"borzen:si:{sfx}", "timestamp": ts,
-                         "value": pd.to_numeric(df[f], errors="coerce").to_numpy()})
-           for f, sfx in [("IndexPrice", "balancing_index_price"), ("IndexQuantity", "balancing_index_quantity")]]
+    out = [
+        pd.DataFrame(
+            {
+                "series_id": f"borzen:si:{sfx}",
+                "timestamp": ts,
+                "value": pd.to_numeric(df[f], errors="coerce").to_numpy(),
+            }
+        )
+        for f, sfx in [("IndexPrice", "balancing_index_price"), ("IndexQuantity", "balancing_index_quantity")]
+    ]
     return pd.concat(out, ignore_index=True).dropna(subset=["timestamp", "value"])
 
 
@@ -124,44 +159,100 @@ def parse_forecast(rows: list[dict]) -> pd.DataFrame:
     df["day"] = pd.to_datetime(df["Date"]).dt.normalize()
     n_day = df.groupby("day")["Hour"].transform("max")
     step_min = n_day.gt(25).map({True: 15, False: 60})
-    midnight = timeutil.local_to_utc(pd.DatetimeIndex(df["day"]))      # 00:00 is never repeated or skipped
+    midnight = timeutil.local_to_utc(pd.DatetimeIndex(df["day"]))  # 00:00 is never repeated or skipped
     ts = midnight + pd.to_timedelta((df["Hour"] - 1) * step_min, unit="min")
     to_mw = 60 / step_min
-    out = [pd.DataFrame({"series_id": f"borzen:si:{sfx}", "timestamp": ts,
-                         "value": (pd.to_numeric(df[f], errors="coerce") * to_mw).to_numpy()})
-           for f, sfx in [("Production", "forecast_production"), ("Consumption", "forecast_consumption")]]
+    out = [
+        pd.DataFrame(
+            {
+                "series_id": f"borzen:si:{sfx}",
+                "timestamp": ts,
+                "value": (pd.to_numeric(df[f], errors="coerce") * to_mw).to_numpy(),
+            }
+        )
+        for f, sfx in [("Production", "forecast_production"), ("Consumption", "forecast_consumption")]
+    ]
     return pd.concat(out, ignore_index=True).dropna(subset=["value"])
 
 
 DATASETS = {  # what -> (method, extra request fields, parser, request window in days)
-    "imbalance": ("GetPriceDeviation", {"Aggregation": "Interval", "Series": ["Cpoz_", "Cneg_", "Sipx"],
-                                        "StatusBO": 1}, parse_imbalance, 366),
-    "bmi": ("GetBalancingMarketIndex", {"Aggregation": "Hour", "Series": ["IndexPrice", "IndexQuantity"]},
-            parse_bmi, 31),
+    "imbalance": (
+        "GetPriceDeviation",
+        {"Aggregation": "Interval", "Series": ["Cpoz_", "Cneg_", "Sipx"], "StatusBO": 1},
+        parse_imbalance,
+        366,
+    ),
+    "bmi": (
+        "GetBalancingMarketIndex",
+        {"Aggregation": "Hour", "Series": ["IndexPrice", "IndexQuantity"]},
+        parse_bmi,
+        31,
+    ),
     "forecast": ("GetProductionForecast", {"Aggregation": "Interval", "Series": []}, parse_forecast, 366),
 }
 META = {  # dataset -> (series suffix, unit, covariate type, label, statistic, time label)
     "imbalance": [(sfx, "EUR/MWh", "past", label, None, None) for sfx, label in IMBALANCE.values()],
-    "bmi": [("balancing_index_price", "EUR/MWh", "past",
-             "Balancing platform price index: mean price of trades concluded in the interval", "mean", "period_start"),
-            ("balancing_index_quantity", "MWh", "past",
-             "Balancing platform: summed quantity of trades concluded in the interval", "sum", "period_start")],
-    "forecast": [("forecast_production", "MW", "known_future",
-                  "D+1 production forecast of the balance scheme (closed contracts + operational forecasts)",
-                  "mean", "period_start"),
-                 ("forecast_consumption", "MW", "known_future",
-                  "D+1 consumption forecast of the balance scheme (closed contracts + operational forecasts)",
-                  "mean", "period_start")],
+    "bmi": [
+        (
+            "balancing_index_price",
+            "EUR/MWh",
+            "past",
+            "Balancing platform price index: mean price of trades concluded in the interval",
+            "mean",
+            "period_start",
+        ),
+        (
+            "balancing_index_quantity",
+            "MWh",
+            "past",
+            "Balancing platform: summed quantity of trades concluded in the interval",
+            "sum",
+            "period_start",
+        ),
+    ],
+    "forecast": [
+        (
+            "forecast_production",
+            "MW",
+            "known_future",
+            "D+1 production forecast of the balance scheme (closed contracts + operational forecasts)",
+            "mean",
+            "period_start",
+        ),
+        (
+            "forecast_consumption",
+            "MW",
+            "known_future",
+            "D+1 consumption forecast of the balance scheme (closed contracts + operational forecasts)",
+            "mean",
+            "period_start",
+        ),
+    ],
 }
 
 
 def meta(what: str) -> list[SeriesMeta]:
-    return [SeriesMeta(
-        f"borzen:si:{sfx}", domain=DOMAIN, station_name=STATION, variable=sfx, unit=unit, statistic=stat,
-        time_label=label_t, time_source="feed", aliases={"site_name": "station_name"},
-        extra={"label": label, "region": "SI", "dataset": what, "covariate_type": cov,
-               "provenance": "Borzen d.o.o., https://ot.borzen.si/Domov/Podatki-trga"})
-        for sfx, unit, cov, label, stat, label_t in META[what]]
+    return [
+        SeriesMeta(
+            f"borzen:si:{sfx}",
+            domain=DOMAIN,
+            station_name=STATION,
+            variable=sfx,
+            unit=unit,
+            statistic=stat,
+            time_label=label_t,
+            time_source="feed",
+            aliases={"site_name": "station_name"},
+            extra={
+                "label": label,
+                "region": "SI",
+                "dataset": what,
+                "covariate_type": cov,
+                "provenance": "Borzen d.o.o., https://ot.borzen.si/Domov/Podatki-trga",
+            },
+        )
+        for sfx, unit, cov, label, stat, label_t in META[what]
+    ]
 
 
 def _datasets(opts: Options) -> list[str]:
@@ -179,8 +270,14 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     out = []
     for what in _datasets(opts):
         end = opts.end or opts.today + dt.timedelta(days=1 if what == "forecast" else 0)
-        out += plan_years(opts.start or START[what], end, name=lambda a, b, is_open, w=what: f"{w}_{a.year}",
-                          open_last=REFRESH_CHUNKS[what], today=opts.today, item=what)
+        out += plan_years(
+            opts.start or START[what],
+            end,
+            name=lambda a, b, is_open, w=what: f"{w}_{a.year}",
+            open_last=REFRESH_CHUNKS[what],
+            today=opts.today,
+            item=what,
+        )
     return out
 
 

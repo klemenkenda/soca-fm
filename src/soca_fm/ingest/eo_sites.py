@@ -35,6 +35,7 @@ Partly cloudy samples are kept, never dropped: filter on valid_frac as needed.
 Credentials: as for ``gee`` (Earth Engine login + EE_PROJECT). Noncommercial projects have a
 monthly compute quota (EECU-hours), therefore one request at a time.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -55,39 +56,43 @@ from .meta import SeriesMeta
 
 NAME = "eo_sites"
 DOMAIN = "earth_observation"
-DESCRIPTION = "Satellite series for fixed single-land-cover sites across Slovenia: Sentinel-2, Sentinel-1, Landsat (Earth Engine)"
+DESCRIPTION = (
+    "Satellite series for fixed single-land-cover sites across Slovenia: Sentinel-2, Sentinel-1, Landsat (Earth Engine)"
+)
 AUTH = "Earth Engine login + EE_PROJECT"
 PROVENANCE = dict(
     publisher="Google Earth Engine (processing platform); data: ESA/Copernicus (Sentinel-1, Sentinel-2), "
-              "USGS (Landsat), Google (Cloud Score+); site outlines from MKGP RABA",
+    "USGS (Landsat), Google (Cloud Score+); site outlines from MKGP RABA",
     landing="https://developers.google.com/earth-engine/datasets/catalog",
     endpoints=["https://earthengine-highvolume.googleapis.com"],
     licence="Sentinel: Copernicus Sentinel data terms. Landsat: USGS, public domain. Cloud Score+: CC BY 4.0. "
-            "Platform: Earth Engine terms of service",
+    "Platform: Earth Engine terms of service",
     licence_short="Copernicus Sentinel terms; USGS public domain; CC BY 4.0",
     licence_url="https://earthengine.google.com/terms/",
     attribution="Contains modified Copernicus Sentinel data [year]; Landsat courtesy of the U.S. Geological Survey; "
-                "processed in Google Earth Engine",
+    "processed in Google Earth Engine",
     products={
         "COPERNICUS/S2_SR_HARMONIZED": "Copernicus Sentinel-2 L2A; terms: https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
         "GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED": "Pasquarella, V. J., Brown, C. F., Czerwinski, W., Rucklidge, "
-            "W. J. (2023). Comprehensive Quality Assessment of Optical Satellite Imagery Using Weakly Supervised "
-            "Video Learning. CC BY 4.0, "
-            "https://developers.google.com/earth-engine/datasets/catalog/GOOGLE_CLOUD_SCORE_PLUS_V1_S2_HARMONIZED",
+        "W. J. (2023). Comprehensive Quality Assessment of Optical Satellite Imagery Using Weakly Supervised "
+        "Video Learning. CC BY 4.0, "
+        "https://developers.google.com/earth-engine/datasets/catalog/GOOGLE_CLOUD_SCORE_PLUS_V1_S2_HARMONIZED",
         "COPERNICUS/S1_GRD": "Copernicus Sentinel-1 GRD; terms: https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
         "LANDSAT/LC08, LC09/C02/T1_L2": "Earth Resources Observation and Science (EROS) Center (2013). Landsat 8-9 "
-            "OLI/TIRS Level-2, Collection 2. USGS. https://doi.org/10.5066/P9OGBGM6",
+        "OLI/TIRS Level-2, Collection 2. USGS. https://doi.org/10.5066/P9OGBGM6",
         "LANDSAT/LT05, LE07/C02/T1_L2": "Landsat 5 TM and 7 ETM+ Level-2, Collection 2, USGS (public domain); "
-            "credit per https://www.usgs.gov/information-policies-and-instructions/acknowledging-or-crediting-usgs",
+        "credit per https://www.usgs.gov/information-policies-and-instructions/acknowledging-or-crediting-usgs",
     },
-    citations=["RABA, dejanska raba kmetijskih in gozdnih zemljišč, MKGP, https://rkg.gov.si/arhiv/RABA/ "
-               "(map of 2026-11-30; licence not checked)",
-               "Perko, D., Ciglič, R. (2024). Landscape typology of Slovenia. PANGAEA. "
-               "https://doi.org/10.1594/PANGAEA.969025 (CC BY-SA 4.0)",
-               "Gostinčar, P., Stepišnik, U. (2024). Extent and spatial distribution of karst in Slovenia. PANGAEA. "
-               "https://doi.org/10.1594/PANGAEA.965529 (CC BY 4.0)",
-               "Gorelick, N. et al. (2017). Google Earth Engine. Remote Sens. Environ. "
-               "https://doi.org/10.1016/j.rse.2017.06.031"],
+    citations=[
+        "RABA, dejanska raba kmetijskih in gozdnih zemljišč, MKGP, https://rkg.gov.si/arhiv/RABA/ "
+        "(map of 2026-11-30; licence not checked)",
+        "Perko, D., Ciglič, R. (2024). Landscape typology of Slovenia. PANGAEA. "
+        "https://doi.org/10.1594/PANGAEA.969025 (CC BY-SA 4.0)",
+        "Gostinčar, P., Stepišnik, U. (2024). Extent and spatial distribution of karst in Slovenia. PANGAEA. "
+        "https://doi.org/10.1594/PANGAEA.965529 (CC BY 4.0)",
+        "Gorelick, N. et al. (2017). Google Earth Engine. Remote Sens. Environ. "
+        "https://doi.org/10.1016/j.rse.2017.06.031",
+    ],
     notes="Site building (scripts/build_eo_sites.py) also uses CORINE Land Cover and JRC Global Surface Water.",
     watch=["fetched under a noncommercial Earth Engine project (platform terms; the data is open)"],
     checked="2026-12-19",
@@ -117,9 +122,9 @@ def load_sites() -> list[dict]:
 
 
 def _fc(ee):
-    return ee.FeatureCollection([
-        ee.Feature(ee.Geometry(s["geometry"], None, False), {"site": s["site_id"]})
-        for s in load_sites()])
+    return ee.FeatureCollection(
+        [ee.Feature(ee.Geometry(s["geometry"], None, False), {"site": s["site_id"]}) for s in load_sites()]
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -132,28 +137,40 @@ def _s2(ee, a, b, box):
         # reflectance can be slightly negative over water and shade: clamp, or normalizedDifference masks it
         r = img.select(["B2", "B3", "B4", "B8", "B8A", "B11"]).multiply(1e-4).max(1e-4)
         nd = lambda x, y, n: r.normalizedDifference([x, y]).rename(n)
-        evi = r.expression("2.5*(n-r)/(n+6*r-7.5*b+1)",
-                           {"n": r.select("B8"), "r": r.select("B4"), "b": r.select("B2")}).rename("EVI")
-        evi = evi.updateMask(evi.abs().lte(2))   # the formula diverges over snow
-        out = ee.Image.cat([nd("B8", "B4", "NDVI"), evi, nd("B8A", "B11", "NDMI"),
-                            nd("B3", "B8", "NDWI"), nd("B3", "B11", "NDSI")]).toFloat()
-        return (out.updateMask(img.select("cs_cdf").gte(0.60))
-                .set({"t": img.date().millis(), "tag": ee.String("S2")}))
+        evi = r.expression(
+            "2.5*(n-r)/(n+6*r-7.5*b+1)", {"n": r.select("B8"), "r": r.select("B4"), "b": r.select("B2")}
+        ).rename("EVI")
+        evi = evi.updateMask(evi.abs().lte(2))  # the formula diverges over snow
+        out = ee.Image.cat(
+            [nd("B8", "B4", "NDVI"), evi, nd("B8A", "B11", "NDMI"), nd("B3", "B8", "NDWI"), nd("B3", "B11", "NDSI")]
+        ).toFloat()
+        return out.updateMask(img.select("cs_cdf").gte(0.60)).set({"t": img.date().millis(), "tag": ee.String("S2")})
 
-    return (ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED").filterBounds(box).filterDate(a, b)
-            .linkCollection(cs, ["cs_cdf"]).map(f))
+    return (
+        ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED")
+        .filterBounds(box)
+        .filterDate(a, b)
+        .linkCollection(cs, ["cs_cdf"])
+        .map(f)
+    )
 
 
 def _s1(ee, a, b, box):
     def f(img):
         lin = ee.Image(10).pow(img.select(["VV", "VH"]).divide(10)).rename(["VV", "VH"]).toFloat()
-        return lin.set({"t": img.date().millis(),
-                        "tag": ee.Number(img.get("relativeOrbitNumber_start")).format("r%03d")})
+        return lin.set(
+            {"t": img.date().millis(), "tag": ee.Number(img.get("relativeOrbitNumber_start")).format("r%03d")}
+        )
 
-    return (ee.ImageCollection("COPERNICUS/S1_GRD").filterBounds(box).filterDate(a, b)
-            .filter(ee.Filter.eq("instrumentMode", "IW"))
-            .filter(ee.Filter.listContains("transmitterReceiverPolarisation", "VV"))
-            .filter(ee.Filter.listContains("transmitterReceiverPolarisation", "VH")).map(f))
+    return (
+        ee.ImageCollection("COPERNICUS/S1_GRD")
+        .filterBounds(box)
+        .filterDate(a, b)
+        .filter(ee.Filter.eq("instrumentMode", "IW"))
+        .filter(ee.Filter.listContains("transmitterReceiverPolarisation", "VV"))
+        .filter(ee.Filter.listContains("transmitterReceiverPolarisation", "VH"))
+        .map(f)
+    )
 
 
 def _landsat(ee, a, b, box):
@@ -161,15 +178,28 @@ def _landsat(ee, a, b, box):
         def f(img):
             sr = img.select([red, nir], ["red", "nir"]).multiply(2.75e-5).add(-0.2).max(1e-4)
             lst = img.select(st).multiply(0.00341802).add(149.0 - 273.15).rename("LST")
-            ok = img.select("QA_PIXEL").bitwiseAnd(0b11111).eq(0)   # fill, dilated cloud, cirrus, cloud, shadow
-            return (ee.Image.cat([sr.normalizedDifference(["nir", "red"]).rename("NDVI"), lst]).toFloat()
-                    .updateMask(ok).set({"t": img.date().millis(), "tag": tag}))
-        return (ee.ImageCollection(f"LANDSAT/{coll}/C02/T1_L2").filterBounds(box).filterDate(a, b)
-                .filter(ee.Filter.eq("PROCESSING_LEVEL", "L2SP")).map(f))
+            ok = img.select("QA_PIXEL").bitwiseAnd(0b11111).eq(0)  # fill, dilated cloud, cirrus, cloud, shadow
+            return (
+                ee.Image.cat([sr.normalizedDifference(["nir", "red"]).rename("NDVI"), lst])
+                .toFloat()
+                .updateMask(ok)
+                .set({"t": img.date().millis(), "tag": tag})
+            )
 
-    return (sensor("LT05", "L5", "SR_B3", "SR_B4", "ST_B6").merge(sensor("LE07", "L7", "SR_B3", "SR_B4", "ST_B6"))
-            .merge(sensor("LC08", "L8", "SR_B4", "SR_B5", "ST_B10"))
-            .merge(sensor("LC09", "L9", "SR_B4", "SR_B5", "ST_B10")))
+        return (
+            ee.ImageCollection(f"LANDSAT/{coll}/C02/T1_L2")
+            .filterBounds(box)
+            .filterDate(a, b)
+            .filter(ee.Filter.eq("PROCESSING_LEVEL", "L2SP"))
+            .map(f)
+        )
+
+    return (
+        sensor("LT05", "L5", "SR_B3", "SR_B4", "ST_B6")
+        .merge(sensor("LE07", "L7", "SR_B3", "SR_B4", "ST_B6"))
+        .merge(sensor("LC08", "L8", "SR_B4", "SR_B5", "ST_B10"))
+        .merge(sensor("LC09", "L9", "SR_B4", "SR_B5", "ST_B10"))
+    )
 
 
 BUILD = {"s2": _s2, "s1": _s1, "landsat": _landsat}
@@ -184,10 +214,13 @@ def chunk_frame(ee, key: str, a: dt.date, b: dt.date, fc) -> pd.DataFrame:
     reducer = ee.Reducer.mean().combine(ee.Reducer.count(), sharedInputs=True)
 
     def per_image(img):
-        return (img.reduceRegions(collection=fc.filterBounds(img.geometry()), reducer=reducer, scale=scale,
-                                  crs="EPSG:32633", tileScale=4)
-                .filter(ee.Filter.gt(f"{names[0]}_count", 0))
-                .map(lambda f: f.set({"t": img.get("t"), "tag": img.get("tag")}).setGeometry(None)))
+        return (
+            img.reduceRegions(
+                collection=fc.filterBounds(img.geometry()), reducer=reducer, scale=scale, crs="EPSG:32633", tileScale=4
+            )
+            .filter(ee.Filter.gt(f"{names[0]}_count", 0))
+            .map(lambda f: f.set({"t": img.get("t"), "tag": img.get("tag")}).setGeometry(None))
+        )
 
     df = ee.data.computeFeatures({"expression": coll.map(per_image).flatten(), "fileFormat": "PANDAS_DATAFRAME"})
     return tidy(df, key)
@@ -198,7 +231,7 @@ def tidy(df: pd.DataFrame, key: str) -> pd.DataFrame:
     if df is None or df.empty:
         return pd.DataFrame()
     _, scale, _, variables, _ = PRODUCTS[key]
-    size = {s["site_id"]: s["area_ha"] * 1e4 / scale ** 2 for s in load_sites()}
+    size = {s["site_id"]: s["area_ha"] * 1e4 / scale**2 for s in load_sites()}
     parts = []
     for v in variables:
         m, c = f"{v}_mean", f"{v}_count"
@@ -207,8 +240,12 @@ def tidy(df: pd.DataFrame, key: str) -> pd.DataFrame:
         sub = df[["site", "t", "tag", m, c]].rename(columns={m: "value", c: "n_pixels"}).dropna(subset=["value"])
         sub = sub[sub["n_pixels"] > 0]
         orbit = ":" + sub["tag"] if key == "s1" else ""
-        parts.append(sub.assign(series_id=f"eo:{key}:{v}" + orbit + ":" + sub["site"],
-                                timestamp=pd.to_datetime(sub["t"], unit="ms", utc=True)))
+        parts.append(
+            sub.assign(
+                series_id=f"eo:{key}:{v}" + orbit + ":" + sub["site"],
+                timestamp=pd.to_datetime(sub["t"], unit="ms", utc=True),
+            )
+        )
     if not parts:
         return pd.DataFrame()
     d = pd.concat(parts, ignore_index=True)
@@ -217,11 +254,12 @@ def tidy(df: pd.DataFrame, key: str) -> pd.DataFrame:
     d["day"] = d["timestamp"].dt.floor("D")
     d["w"] = d["value"] * d["n_pixels"]
     g = d.groupby(["series_id", "site", "tag", "day"], as_index=False).agg(
-        w=("w", "sum"), n=("n_pixels", "sum"), n_pixels=("n_pixels", "max"), timestamp=("timestamp", "min"))
+        w=("w", "sum"), n=("n_pixels", "sum"), n_pixels=("n_pixels", "max"), timestamp=("timestamp", "min")
+    )
     g["value"] = g["w"] / g["n"]
     if key == "s1":
         g = g[g["value"] > 0]
-        g["value"] = 10 * np.log10(g["value"])   # linear power -> dB
+        g["value"] = 10 * np.log10(g["value"])  # linear power -> dB
     g["valid_frac"] = (g["n_pixels"] / g["site"].map(size)).clip(upper=1).round(3)
     return g.rename(columns={"tag": "sensor"})[["series_id", "timestamp", "value", "n_pixels", "valid_frac", "sensor"]]
 
@@ -233,16 +271,39 @@ def series_meta(key: str, series_ids) -> list[SeriesMeta]:
     for sid in series_ids:
         p = sid.split(":")
         s = sites[p[-1]]
-        extra = {"product": key, "elevation": s["elevation"], "slope_deg": s["slope"], "land_cover": s["cover"],
-                 "landscape": s["landscape"], "area": s["area"], "karst": s["karst"], "terrain": s["terrain"],
-                 "area_ha": s["area_ha"], "aspect_deg": s["aspect"], "raba_code": s["raba_code"],
-                 "scale_m": scale, "region": "SI", "covariate_type": "past",
-                 "provenance": "Google Earth Engine mean over the land-use patch"}
+        extra = {
+            "product": key,
+            "elevation": s["elevation"],
+            "slope_deg": s["slope"],
+            "land_cover": s["cover"],
+            "landscape": s["landscape"],
+            "area": s["area"],
+            "karst": s["karst"],
+            "terrain": s["terrain"],
+            "area_ha": s["area_ha"],
+            "aspect_deg": s["aspect"],
+            "raba_code": s["raba_code"],
+            "scale_m": scale,
+            "region": "SI",
+            "covariate_type": "past",
+            "provenance": "Google Earth Engine mean over the land-use patch",
+        }
         if key == "s1":
             extra["relative_orbit"] = p[3]
-        out.append(SeriesMeta(sid, domain=DOMAIN, station_id=s["site_id"], station_name=s["name"], variable=p[2],
-                              unit=variables[p[2]], lat=s["lat"], lon=s["lon"], time_source="feed",
-                              extra=extra))
+        out.append(
+            SeriesMeta(
+                sid,
+                domain=DOMAIN,
+                station_id=s["site_id"],
+                station_name=s["name"],
+                variable=p[2],
+                unit=variables[p[2]],
+                lat=s["lat"],
+                lon=s["lon"],
+                time_source="feed",
+                extra=extra,
+            )
+        )
     return out
 
 
@@ -251,9 +312,13 @@ def meta_for(key: str, series_ids) -> list[dict]:
 
 
 SPEC = Connector(
-    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    name=NAME,
+    domain=DOMAIN,
+    title=DESCRIPTION,
+    auth=AUTH,
+    provenance=PROVENANCE,
     products=[Product("sites", mode="backfill")],
-    aliases=[Alias("--products", to="only")],      # s2, s1, landsat,
+    aliases=[Alias("--products", to="only")],  # s2, s1, landsat,
     # the commands of the scheduler's download queue
     downloads=[
         Download("", queue="credentials:eo_sites"),
@@ -275,12 +340,20 @@ def plan(product: str, opts: Options) -> list[Chunk]:
         for a, b in chunk_dates(max(opts.start or p_start, p_start), end, days):
             is_open = a + dt.timedelta(days=days - 1) > end - dt.timedelta(days=lag)
             name = f"{key}_{a:%Y%m%d}"
-            out.append(Chunk(name + "_open" if is_open else name, a, b, is_open, key,
-                             supersedes=() if is_open else (name + "_open",)))
+            out.append(
+                Chunk(
+                    name + "_open" if is_open else name,
+                    a,
+                    b,
+                    is_open,
+                    key,
+                    supersedes=() if is_open else (name + "_open",),
+                )
+            )
     return out
 
 
-REFRESH_OPEN = dt.timedelta(hours=20)      # an open chunk is asked again once a day at most
+REFRESH_OPEN = dt.timedelta(hours=20)  # an open chunk is asked again once a day at most
 
 
 def run(product: str, opts: Options) -> list[str]:
@@ -292,9 +365,16 @@ def run(product: str, opts: Options) -> list[str]:
         ee = init_ee_lazily(state)
         if "fc" not in state:
             state["fc"] = _fc(ee)
-        note_request({"api": "earthengine", "url": "https://earthengine-highvolume.googleapis.com",
-                      "collections": COLLECTIONS[c.item], "start": str(c.start), "end": str(c.end),
-                      "zones": "eo_sites patches"})
+        note_request(
+            {
+                "api": "earthengine",
+                "url": "https://earthengine-highvolume.googleapis.com",
+                "collections": COLLECTIONS[c.item],
+                "start": str(c.start),
+                "end": str(c.end),
+                "zones": "eo_sites patches",
+            }
+        )
         try:
             return with_retries(c.name, lambda: chunk_frame(ee, c.item, c.start, c.end, state["fc"]))
         except GaveUp as e:

@@ -8,6 +8,7 @@ VIIRS NDVI (VNP13A1), SMAP soil moisture (SPL3SMP_E). Raw integer values are sto
 the per-band scale factor is recorded in series metadata.
 Daily MOD11A1 / MOD10A1 (snow) are not in this service → AppEEARS (Earthdata login).
 """
+
 from __future__ import annotations
 
 import logging
@@ -34,8 +35,10 @@ PROVENANCE = dict(
     licence_short="NASA open data",
     licence_url="https://www.earthdata.nasa.gov/engage/open-data-services-software-policies/data-use-guidance",
     attribution="ORNL DAAC TESViS Global Subsets Tool; cite the MODIS product DOIs (see gee.PROVENANCE)",
-    citations=["ORNL DAAC (2018). Terrestrial Ecology Subsetting & Visualization Services (TESViS) Global Subsets "
-               "Tool. ORNL DAAC, Oak Ridge, Tennessee, USA. https://doi.org/10.3334/ORNLDAAC/1379"],
+    citations=[
+        "ORNL DAAC (2018). Terrestrial Ecology Subsetting & Visualization Services (TESViS) Global Subsets "
+        "Tool. ORNL DAAC, Oak Ridge, Tennessee, USA. https://doi.org/10.3334/ORNLDAAC/1379"
+    ],
     notes="ORNL refused bulk requests on 2026-12-18; replaced by gee (D-019). One partial file is kept.",
     checked="2026-12-19",
 )
@@ -52,15 +55,21 @@ FROM_YEAR = 2000
 log = logging.getLogger(__name__)
 
 SPEC = Connector(
-    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    name=NAME,
+    domain=DOMAIN,
+    title=DESCRIPTION,
+    auth=AUTH,
+    provenance=PROVENANCE,
     products=[Product("points", mode="backfill")],
-    options=[Opt("--points", default="towns,regions", help="towns | regions | grid:0.25 | all (comma-combinable)"),
-             Opt("--workers", type=int, default=3, help="ORNL allows max 10 concurrent requests per host")],
-    aliases=[Alias("--products", to="only"),                      # MOD13Q1,MOD11A2,...: the items of the run
-             Alias("--from-year", to="start", year=True)],        # the first year of the dates asked for
+    options=[
+        Opt("--points", default="towns,regions", help="towns | regions | grid:0.25 | all (comma-combinable)"),
+        Opt("--workers", type=int, default=3, help="ORNL allows max 10 concurrent requests per host"),
+    ],
+    aliases=[
+        Alias("--products", to="only"),  # MOD13Q1,MOD11A2,...: the items of the run
+        Alias("--from-year", to="start", year=True),
+    ],  # the first year of the dates asked for
 )
-
-
 
 
 class _Tries:
@@ -83,9 +92,18 @@ def _get(sess, url, params, lim=None):
     """ORNL returns 503 (and sometimes a spurious 400) when overloaded: back off generously.
     Six tries, 30 s x try number between them; a 400 is believed from the third try on."""
     tries = _Tries(lim)
-    r = fetch(sess, url, params=params, headers={"Accept": "application/json"}, timeout=180, attempts=6,
-              backoff=lambda n: 30 * (n + 1), retry_on=(429, 500, 502, 503, 504),
-              retry_if=lambda resp: resp.status_code == 400 and tries.n <= 2, limiter=tries)
+    r = fetch(
+        sess,
+        url,
+        params=params,
+        headers={"Accept": "application/json"},
+        timeout=180,
+        attempts=6,
+        backoff=lambda n: 30 * (n + 1),
+        retry_on=(429, 500, 502, 503, 504),
+        retry_if=lambda resp: resp.status_code == 400 and tries.n <= 2,
+        limiter=tries,
+    )
     r.raise_for_status()
     return r
 
@@ -96,9 +114,20 @@ def dates(sess, product: str, lat: float, lon: float, lim=None) -> list[str]:
 
 
 def subset(sess, product, band, lat, lon, d0, d1, lim=None) -> dict:
-    r = _get(sess, f"{API}/{product}/subset", {
-        "latitude": lat, "longitude": lon, "band": band, "startDate": d0, "endDate": d1,
-        "kmAboveBelow": 0, "kmLeftRight": 0}, lim)
+    r = _get(
+        sess,
+        f"{API}/{product}/subset",
+        {
+            "latitude": lat,
+            "longitude": lon,
+            "band": band,
+            "startDate": d0,
+            "endDate": d1,
+            "kmAboveBelow": 0,
+            "kmLeftRight": 0,
+        },
+        lim,
+    )
     return r.json()
 
 
@@ -108,8 +137,11 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     unknown = [p for p in products if p not in DEFAULT]
     if unknown:
         raise SystemExit(f"modis_ornl: unknown product {unknown[0]!r} (known: {', '.join(DEFAULT)})")
-    return [Chunk(f"{prod}_{pt.id}", item=(pt, prod))
-            for pt in resolve_points(opts.get("points", "towns,regions")) for prod in products]
+    return [
+        Chunk(f"{prod}_{pt.id}", item=(pt, prod))
+        for pt in resolve_points(opts.get("points", "towns,regions"))
+        for prod in products
+    ]
 
 
 def run(product: str, opts: Options) -> list[str]:
@@ -123,13 +155,26 @@ def run(product: str, opts: Options) -> list[str]:
 
     def after(c: Chunk, df) -> None:
         pt, product_ = c.item
-        chunklib.remove_replaced(NAME, c.name, c.name + "_partial")      # the file of an earlier, failed try
-        write_series_meta(NAME, [
-            SeriesMeta(sid, domain=DOMAIN, station_id=pt.id, station_name=pt.name, lat=pt.lat, lon=pt.lon,
-                       variable=sid.split(":")[-1], unit=m["unit"], time_source="feed",
-                       aliases={"point_id": "station_id", "point_name": "station_name", "band": "variable"},
-                       extra={"product": product_, "raw_integer": True, "scale": m["scale"]})
-            for sid, m in found.pop(c.name).items()])
+        chunklib.remove_replaced(NAME, c.name, c.name + "_partial")  # the file of an earlier, failed try
+        write_series_meta(
+            NAME,
+            [
+                SeriesMeta(
+                    sid,
+                    domain=DOMAIN,
+                    station_id=pt.id,
+                    station_name=pt.name,
+                    lat=pt.lat,
+                    lon=pt.lon,
+                    variable=sid.split(":")[-1],
+                    unit=m["unit"],
+                    time_source="feed",
+                    aliases={"point_id": "station_id", "point_name": "station_name", "band": "variable"},
+                    extra={"product": product_, "raw_integer": True, "scale": m["scale"]},
+                )
+                for sid, m in found.pop(c.name).items()
+            ],
+        )
 
     # ORNL is slow (~5 s/request), not strict: a few points at a time
     return chunklib.run_chunks(NAME, plan(product, opts), fetch_one, opts, after=after, workers=opts.get("workers", 3))
@@ -148,7 +193,7 @@ def _one(c: Chunk, from_year: int, lim) -> tuple[pd.DataFrame, dict]:
     rows, meta, failed = [], {}, 0
     for band in DEFAULT.get(product, []):
         for i in range(0, len(all_dates), 10):
-            part = all_dates[i:i + 10]
+            part = all_dates[i : i + 10]
             try:
                 js = subset(sess, product, band, pt.lat, pt.lon, part[0], part[-1], lim)
             except Exception as e:

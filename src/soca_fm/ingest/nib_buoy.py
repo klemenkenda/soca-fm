@@ -33,6 +33,7 @@ certifi bundle in data/_cache (verification stays on).
 License: data © NIB MBP, published openly on nib.si; cite "NIB – Morska biološka
 postaja Piran, oceanografska boja Vida". No explicit licence text: research use.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -55,21 +56,27 @@ AUTH = None
 PROVENANCE = dict(
     publisher="Nacionalni inštitut za biologijo (NIB), Morska biološka postaja Piran (Marine Biology Station Piran)",
     landing="https://www.nib.si/mbp/en/oceanographic-data-and-measurements/buoy-2",
-    endpoints=["https://www.nib.si/mbp/static/buoy.web/gui/scalar2excel",
-               "https://www.nib.si/mbp/static/buoy.web/gui/vector2excel"],
+    endpoints=[
+        "https://www.nib.si/mbp/static/buoy.web/gui/scalar2excel",
+        "https://www.nib.si/mbp/static/buoy.web/gui/vector2excel",
+    ],
     docs="https://www.nib.si/mbp/en/oceanographic-data-and-measurements/buoy-2/documentation-2",
     licence="not stated by the publisher (buoy pages and documentation checked)",
     licence_url="https://www.nib.si/mbp/en/oceanographic-data-and-measurements/buoy-2",
     attribution="Oceanographic buoy Vida, Marine Biology Station Piran, National Institute of Biology (NIB)",
     notes="Published openly without a licence (D-020): research use with attribution; ask NIB before "
-          "redistributing. The server omits its intermediate TLS certificate (handled in code).",
+    "redistributing. The server omits its intermediate TLS certificate (handled in code).",
     watch=["no licence stated: research use with attribution; ask NIB before redistributing"],
     checked="2026-12-19",
 )
 
 BASE = "https://www.nib.si/mbp/static/buoy.web/gui"
-STATION = {"station_id": "vida", "station_name": "Oceanografska boja Vida (NIB MBP), Piran",
-           "lat": 45.55084, "lon": 13.54542}   # position as given by ARSO for station 9400
+STATION = {
+    "station_id": "vida",
+    "station_name": "Oceanografska boja Vida (NIB MBP), Piran",
+    "lat": 45.55084,
+    "lon": 13.54542,
+}  # position as given by ARSO for station 9400
 FIRST_YEAR = 2008
 DEPTHS = list(range(2, 23))
 INTERMEDIATE_URL = "http://crt.sectigo.com/SectigoPublicServerAuthenticationCADVR36.crt"
@@ -100,39 +107,49 @@ COLUMNS = {
     "Mean Wind Direction": ("wind_dir_deg", "deg (from)", (0, 360)),
     "Waves mean direction": ("wave_dir_mean_deg", "deg", (0, 360)),
 }
-VECTOR_SKIP = {"Mean Wind Speed", "Waves mean height"}   # already in the scalar groups
-CURRENT_RANGE = (-300, 300)   # cm/s
+VECTOR_SKIP = {"Mean Wind Speed", "Waves mean height"}  # already in the scalar groups
+CURRENT_RANGE = (-300, 300)  # cm/s
 log = logging.getLogger(__name__)
 
 SPEC = Connector(
-    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
-    products=[Product("archive", mode="backfill")],      # one file per group and year; the current year is asked again
+    name=NAME,
+    domain=DOMAIN,
+    title=DESCRIPTION,
+    auth=AUTH,
+    provenance=PROVENANCE,
+    products=[Product("archive", mode="backfill")],  # one file per group and year; the current year is asked again
     options=[Opt("--depths", default="all", help="current depths in m for the vector group, e.g. 2,5,10")],
-    aliases=[Alias("--groups", to="only"),               # comma list of groups, default: all
-             Alias("--start-year", to="start", year=True), Alias("--end-year", to="end", year=True)],
+    aliases=[
+        Alias("--groups", to="only"),  # comma list of groups, default: all
+        Alias("--start-year", to="start", year=True),
+        Alias("--end-year", to="end", year=True),
+    ],
     # the commands of the scheduler's download queue
     downloads=[
         Download("", queue="noauth:nib_buoy"),
     ],
 )
-REFRESH_OPEN = dt.timedelta(hours=1)      # the current year is asked again at every run (a run is at most daily)
+REFRESH_OPEN = dt.timedelta(hours=1)  # the current year is asked again at every run (a run is at most daily)
 
 
 # --------------------------------------------------------------------------- #
 def _ca_bundle(sess) -> str:
     """certifi + the intermediate certificate www.nib.si fails to send."""
     import certifi
+
     path = CACHE_DIR / "nib_ca_bundle.pem"
     if path.exists():
         return str(path)
-    try:   # read the issuer URL from the server certificate (AIA extension)
+    try:  # read the issuer URL from the server certificate (AIA extension)
         from cryptography import x509
+
         pem = ssl.get_server_certificate(("www.nib.si", 443))
         cert = x509.load_pem_x509_certificate(pem.encode())
         aia = cert.extensions.get_extension_for_class(x509.AuthorityInformationAccess).value
-        url = next(d.access_location.value for d in aia
-                   if d.access_method == x509.oid.AuthorityInformationAccessOID.CA_ISSUERS)
-    except Exception as e:   # cryptography missing or AIA unreadable: issuer as of 2026-12
+        url = next(
+            d.access_location.value for d in aia if d.access_method == x509.oid.AuthorityInformationAccessOID.CA_ISSUERS
+        )
+    except Exception as e:  # cryptography missing or AIA unreadable: issuer as of 2026-12
         log.info("NIB: AIA lookup failed (%s); using the known Sectigo intermediate", e)
         url = INTERMEDIATE_URL
     der = sess.get(url, timeout=60).content
@@ -145,11 +162,12 @@ def _ca_bundle(sess) -> str:
 
 def _session():
     import requests
+
     sess = get_session()
     if (CACHE_DIR / "nib_ca_bundle.pem").exists():
         sess.verify = str(CACHE_DIR / "nib_ca_bundle.pem")
         return sess
-    try:   # plain request: the session's retries would repeat the TLS failure for ~45 s
+    try:  # plain request: the session's retries would repeat the TLS failure for ~45 s
         requests.head(f"{BASE}/scalar", timeout=30)
     except requests.exceptions.SSLError:
         sess.verify = _ca_bundle(sess)
@@ -158,7 +176,7 @@ def _session():
 
 def _span(year: int, now: dt.datetime) -> tuple[str, str] | None:
     a = dt.datetime(year, 1, 1)
-    b = min(dt.datetime(year, 12, 31, 23, 59, 59), now)   # the end is inclusive
+    b = min(dt.datetime(year, 12, 31, 23, 59, 59), now)  # the end is inclusive
     if b <= a:
         return None
     return a.strftime("%Y-%m-%dT%H:%M:%S"), b.strftime("%Y-%m-%dT%H:%M:%S")
@@ -172,7 +190,7 @@ def fetch(sess, group: str, start: str, end: str, depths=DEPTHS) -> bytes:
     params.update(startDateTime=start, endDateTime=end)
     r = sess.get(url, params=params, timeout=300)
     r.raise_for_status()
-    if not r.content.startswith(b"PK"):   # xlsx is a zip
+    if not r.content.startswith(b"PK"):  # xlsx is a zip
         raise ValueError(f"not an Excel file ({r.headers.get('content-type')}): {r.content[:120]!r}")
     return r.content
 
@@ -212,10 +230,24 @@ def parse(content: bytes, group: str) -> tuple[pd.DataFrame, list[SeriesMeta]]:
         s["quality_flag"] = None
         s.loc[(s["value"] < lo) | (s["value"] > hi), "quality_flag"] = "suspect"
         frames.append(s)
-        meta.append(SeriesMeta(sid, domain=DOMAIN, variable=var, unit=unit, period=period("30min"),
-                               time_source="feed", coord_source="ARSO hydro station 9400", **STATION,
-                               extra={"nib_column": str(col), "freq": "30min", "group": group,
-                                      "operator": "NIB – Marine Biology Station Piran"}))
+        meta.append(
+            SeriesMeta(
+                sid,
+                domain=DOMAIN,
+                variable=var,
+                unit=unit,
+                period=period("30min"),
+                time_source="feed",
+                coord_source="ARSO hydro station 9400",
+                **STATION,
+                extra={
+                    "nib_column": str(col),
+                    "freq": "30min",
+                    "group": group,
+                    "operator": "NIB – Marine Biology Station Piran",
+                },
+            )
+        )
     if not frames:
         return pd.DataFrame(columns=["series_id", "timestamp", "value", "quality_flag"]), []
     out = pd.concat(frames, ignore_index=True)[["series_id", "timestamp", "value", "quality_flag"]]
@@ -236,8 +268,11 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     unknown = set(groups) - set(GROUPS)
     if unknown:
         raise SystemExit(f"unknown groups {sorted(unknown)}; choose from {list(GROUPS)}")
-    return [c for g in groups
-            for c in plan_years(start, end, today=opts.today, item=g, name=lambda a, b, is_open, g=g: f"{g}_{a.year}")]
+    return [
+        c
+        for g in groups
+        for c in plan_years(start, end, today=opts.today, item=g, name=lambda a, b, is_open, g=g: f"{g}_{a.year}")
+    ]
 
 
 def run(product: str, opts: Options) -> list[str]:
@@ -266,7 +301,13 @@ def run(product: str, opts: Options) -> list[str]:
     def after(c: Chunk, df):
         write_series_meta(NAME, found.pop(c.name))
         n_bad = int(df["quality_flag"].notna().sum())
-        log.info("NIB %s %d: %s values, %d series%s", c.item, c.start.year, f"{len(df):,}", df["series_id"].nunique(),
-                 f", {n_bad} flagged suspect" if n_bad else "")
+        log.info(
+            "NIB %s %d: %s values, %d series%s",
+            c.item,
+            c.start.year,
+            f"{len(df):,}",
+            df["series_id"].nunique(),
+            f", {n_bad} flagged suspect" if n_bad else "",
+        )
 
     return run_chunks(NAME, chunks, fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)

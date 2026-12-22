@@ -11,7 +11,7 @@ import { formatDuration, formatNumber, formatTime, formatUnit } from '../../form
 
 export type Shape = 'hazard' | 'sensor' | 'source' | 'report';
 export const HAZARDS = ['water', 'air', 'radiation', 'temperature', 'other'] as const;
-export const FAULTS = ['silent', 'gap', 'flatline', 'range', 'spike', 'neighbour'] as const;
+export const FAULTS = ['silent', 'gap', 'flatline', 'range', 'spike', 'jump', 'neighbour'] as const;
 export type Glyph = (typeof HAZARDS)[number] | (typeof FAULTS)[number] | 'system' | 'jam';
 
 const OF_QUANTITY: Record<string, Glyph> = {
@@ -38,6 +38,7 @@ const OF_RULE: [string, Glyph][] = [
   ['flatline', 'flatline'],
   ['range', 'range'],
   ['spike', 'spike'],
+  ['jump', 'jump'],
   ['neighbour', 'neighbour'],
 ];
 
@@ -107,6 +108,10 @@ export function detailOf(a: Alert, t: TFunction, lang: string, now: number): str
     return value;
   }
   if (glyph === 'spike' && isNumber(ev.jump)) return t('alertDetail.spike', { value: measured(Math.abs(ev.jump)) });
+  if (glyph === 'jump' && isNumber(ev.together))
+    return t('alertDetail.jumpTogether', { n: formatNumber(ev.together, lang, 0) });
+  if (glyph === 'jump' && isNumber(ev.from) && isNumber(ev.to))
+    return t('alertDetail.jump', { from: measured(ev.from), to: measured(ev.to) });
   if (glyph === 'neighbour' && isNumber(ev.value) && isNumber(ev.median))
     return t('alertDetail.neighbour', { value: measured(ev.value), median: measured(ev.median) });
   return kind;

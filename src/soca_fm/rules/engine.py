@@ -3,7 +3,7 @@
 A pass (``run_pass``) does, in this order:
 
 1. data rules: ``range`` and ``stale`` from ``series_latest`` alone (one statement each, whatever
-   the number of series), ``flatline`` and ``spike`` from the newest values of the series that
+   the number of series), ``flatline``, ``spike`` and ``jump`` from the newest values of the series that
    changed; ``gap`` and ``neighbour`` from a day's counts and hourly means, every ``SLOW_EVERY``;
 2. hazard rules, family by family: the values of the series that changed are read in one statement
    per family, judged (``evaluate``), and the alerts brought up to date (``alerts``).
@@ -94,7 +94,7 @@ SELECT s.series_id, s.key, so.name AS source, q.code AS quantity, q.name_en AS q
        s.meta->>'statistic_detail' AS detail,
        coalesce((s.meta->>'valid_min')::float8, q.valid_min) AS valid_min,
        coalesce((s.meta->>'valid_max')::float8, q.valid_max) AS valid_max,
-       s.entity_id, e.name AS place,
+       s.entity_id, e.name AS place, s.meta->>'name' AS label,
        CASE WHEN q.code = ANY(%(meta)s) THEN s.meta->'raw' END AS meta,
        CASE WHEN q.code = ANY(%(attrs)s) THEN e.attrs END AS attrs
   FROM series s JOIN quantity q USING (quantity_id) JOIN source so USING (source_id)
@@ -107,7 +107,7 @@ SELECT s.series_id, s.key, so.name AS source, q.code AS quantity, q.name_en AS q
 def catalogue(conn: Conn, rules: list[Rule], ids: list[int] | None = None) -> dict[int, Series]:
     """The series of the quantities that threshold and flatline rules name. ``ids``: only these
     (their stations' other series are read too, for what a station says once for all of them)."""
-    named = [r for r in rules if r.kind in ("threshold", "flatline", "spike") and r.alerts]
+    named = [r for r in rules if r.kind in ("threshold", "flatline", "spike", "jump") and r.alerts]
     quantities = sorted({q for r in named for q in r.quantities if q != "*"})
     want = {kind: sorted({q for r in named if r.value_from.startswith(kind) for q in r.quantities})
             for kind in ("series_meta", "entity_attr")}  # fmt: skip
@@ -249,6 +249,7 @@ def run_pass(
         elif rule.kind in ("gap", "neighbour") and _due(rule, now, history.slow if history else slow):
             (_gap if rule.kind == "gap" else _neighbour)(conn, rule, now, stats, notify)
 
+    _jumps(conn, [r for r in rules if r.kind == "jump"], cat, changed, open_, now, ahead, stats, notify)
     suspect = {r[0]: r[1:] for r in conn.execute(_SUSPECT, [list(SUSPECT_KINDS)])}
     families: dict[str, list[Rule]] = {}
     for rule in rules:
@@ -621,6 +622,69 @@ def _spike(
                 text = f"From {last['from']:g} by {last['jump']:+g} {series.unit or ''} at once.".replace("  ", " ")
             who = _subject(series, f"{series.name}: {series.quantity_name}: {rule.label_en}", text)
             stats.add(rule, alerts.apply(conn, rule, who, s, now, None, notify))
+
+
+def _jumps(
+    conn: Conn,
+    rules: list[Rule],
+    cat: dict[int, Series],
+    changed: set[int] | None,
+    open_: dict[tuple[int, str], dict[str, Any]],
+    now: pd.Timestamp,
+    ahead: pd.Timedelta,
+    stats: Stats,
+    notify: bool,
+) -> None:
+    """Levels that change at once and stay. Rules with ``together`` come first: when many series of a source
+    jump at once, that is one alert about the source. The series that took part still get their own, so that
+    their pages show it, but nobody is told of each. No such alert holds back a hazard alert (plan 21, step 12)."""
+    told: set[int] = set()  # series whose jump the alert about their source speaks of
+    for rule in sorted(rules, key=lambda r: -r.together):
+        named = {i for i, s in cat.items() if evaluate.applies(rule, s) and evaluate.may_alert(rule, s)}
+        if rule.together == 1:
+            todo = _todo({rule.rule_id or 0}, open_, named, changed)
+        else:  # the series of a source are judged together: all of them when one changed or its alert is open
+            waiting = {subject.split(":", 1)[1] for (rid, subject) in open_ if rid == rule.rule_id}
+            due = {cat[i].source for i in (named if changed is None else named & changed)} | waiting
+            todo = {i for i in named if cat[i].source in due}
+        if not todo:
+            continue
+        frames = values(conn, sorted(todo), evaluate.window(rule), now, ahead)
+        judged = {i: evaluate.jump(frames.get(i, _empty()), rule, now, ahead) for i in sorted(todo) if i in cat}
+        if rule.together == 1:
+            for sid, s in judged.items():
+                if not alerts.worth_a_look(open_.get((rule.rule_id or 0, f"series:{sid}")), s, now):
+                    continue
+                series, text = cat[sid], ""
+                if s.notes:
+                    last = s.notes[max(s.notes)]
+                    text = (
+                        f"From {last['from']:g} to {last['to']:g} {series.unit or ''} at once; "
+                        f"99 of 100 steps are below {last['usual']:g}."
+                    ).replace(" ;", ";")
+                name = series.label or f"{series.name}: {series.quantity_name}"
+                who = _subject(series, f"{name}: {rule.label_en}", text)
+                stats.add(rule, alerts.apply(conn, rule, who, s, now, None, notify and sid not in told))
+            continue
+        for source in sorted({cat[i].source for i in judged}):
+            each = {i: s for i, s in judged.items() if cat[i].source == source}
+            s, members = evaluate.jumps_together(each, rule)
+            told |= members
+            subject = f"source:{source}"
+            who, crowd = Subject(subject, f"{source}: {rule.label_en}"), s.notes[max(s.notes)] if s.notes else None
+            if crowd is not None:
+                who = Subject(
+                    subject,
+                    f"{source}: {crowd['together']} of {crowd['of']} series jumped at once",
+                    "So many at once: the source or its collection, or an event as large as the source.",
+                )
+            row = open_.get((rule.rule_id or 0, subject))
+            if row is not None:  # values corrected since show no jump any more: the alert knows who took part
+                told |= set((row["evidence"] or {}).get("series_ids", []))
+            if alerts.worth_a_look(row, s, now):
+                stats.add(rule, alerts.apply(conn, rule, who, s, now, None, notify))
+            if row is not None and crowd is not None and s.fire[-1]:
+                alerts.renew(conn, row["alert_id"], who, crowd)  # the files of a source come one after another
 
 
 _SCOPE = """

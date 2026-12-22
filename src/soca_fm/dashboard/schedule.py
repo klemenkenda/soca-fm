@@ -8,6 +8,7 @@
 Log lines have no date: they are dated backwards from the file's modification time, using the
 logged pause to see gaps longer than a day. All times are Unix seconds.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -24,7 +25,7 @@ _HMS = re.compile(r"^(\d\d:\d\d:\d\d) +(\w+) ")
 _NEXT = re.compile(r"(\w+): next run in (\d+) min")
 _PERIOD = re.compile(r"--(?:repeat|loop)-minutes[ =](\d+(?:\.\d+)?)")
 _FEED = re.compile(r"\[arso_live\] (\w+)(?:: \d+ values| failed)")
-LATE = 180   # s; a round this much overdue without a log line is taken as running
+LATE = 180  # s; a round this much overdue without a log line is taken as running
 
 
 def period(command: str) -> float | None:
@@ -40,7 +41,7 @@ def dated(lines: list[str], mtime: float) -> list[tuple[float, str, str]]:
         if not m:
             continue
         n = _NEXT.search(line)
-        if n and out:                    # the pause it announces lies before the line after it
+        if n and out:  # the pause it announces lies before the line after it
             bound = min(bound, out[-1][0] - float(n.group(2)) * 60 + 60)
         b = dt.datetime.fromtimestamp(bound)
         t = dt.datetime.combine(b.date(), dt.time.fromisoformat(m.group(1)))
@@ -51,8 +52,9 @@ def dated(lines: list[str], mtime: float) -> list[tuple[float, str, str]]:
     return out[::-1]
 
 
-def from_log(lines: list[str], mtime: float, source: str, every: float, started: float | None = None,
-             now: float | None = None) -> dict | None:
+def from_log(
+    lines: list[str], mtime: float, source: str, every: float, started: float | None = None, now: float | None = None
+) -> dict | None:
     """Schedule of a loop with a fixed period (minutes)."""
     now = now or time.time()
     ev = dated(lines, mtime)
@@ -65,7 +67,7 @@ def from_log(lines: list[str], mtime: float, source: str, every: float, started:
         out["errors"] = any(level == "ERROR" for _, level, _ in ev[begin:k])
         due = ev[k][0] + every * 60
         if started and started > ev[k][0] + 60:
-            out["running_since"] = started       # restarted since: in its first round
+            out["running_since"] = started  # restarted since: in its first round
         elif k < len(ev) - 1 or now > due + LATE:
             out["running_since"] = due
         else:
@@ -74,12 +76,12 @@ def from_log(lines: list[str], mtime: float, source: str, every: float, started:
     if any("next run in" in line for line in lines):
         return None
     mine = [e for e in ev if source in e[2]]
-    if every <= 60 and mine:                     # poller that logs once per round
+    if every <= 60 and mine:  # poller that logs once per round
         out.update(last=mine[-1][0], next=mine[-1][0] + every * 60, errors=mine[-1][1] == "ERROR")
         if now > out["next"] + LATE:
             out.update(next=None, running_since=mine[-1][0] + every * 60)
         return out
-    out["running_since"] = started               # first round not finished yet
+    out["running_since"] = started  # first round not finished yet
     return out
 
 
@@ -89,18 +91,28 @@ def from_feeds(lines: list[str], mtime: float, every: dict[str, float]) -> dict 
     for t, level, line in dated(lines, mtime):
         m = _FEED.search(line)
         if m and m.group(1) in every:
-            feeds[m.group(1)] = {"last": t, "next": t + every[m.group(1)] * 60, "errors": level == "ERROR",
-                                 "every_min": every[m.group(1)]}
+            feeds[m.group(1)] = {
+                "last": t,
+                "next": t + every[m.group(1)] * 60,
+                "errors": level == "ERROR",
+                "every_min": every[m.group(1)],
+            }
     if not feeds:
         return None
-    return {"every_min": None, "last": max(f["last"] for f in feeds.values()), "running_since": None,
-            "next": min(f["next"] for f in feeds.values()), "errors": any(f["errors"] for f in feeds.values()),
-            "feeds": feeds}
+    return {
+        "every_min": None,
+        "last": max(f["last"] for f in feeds.values()),
+        "running_since": None,
+        "next": min(f["next"] for f in feeds.values()),
+        "errors": any(f["errors"] for f in feeds.values()),
+        "feeds": feeds,
+    }
 
 
 def of_command(command: str, source: str, logs: list[Path], known_log: str | None, started: str | None) -> dict | None:
     """Schedule of a running live command; ``logs`` newest first."""
     from .collect import _tail
+
     every = period(command)
     begun = None
     try:
@@ -111,6 +123,7 @@ def of_command(command: str, source: str, logs: list[Path], known_log: str | Non
         if source != "arso_live":
             return None
         from ..ingest.arso_live import EVERY_MIN
+
         f = next((f for f in logs if f.name == known_log), None)
         return from_feeds(_tail(f), f.stat().st_mtime, EVERY_MIN) if f else None
     mark = f"{source}: next run in {every:.0f} min"
@@ -136,16 +149,20 @@ def windows_tasks(max_age: float = 240) -> list[dict]:
         return []
     if time.time() - _tasks["at"] < max_age:
         return _tasks["items"]
-    ps = ("$e={param($d) if($d -and $d.Year -gt 2000){[DateTimeOffset]::new($d).ToUnixTimeSeconds()}};"
-          "@(Get-ScheduledTask -TaskName 'SOCA-FM *' -ErrorAction SilentlyContinue | ForEach-Object {"
-          "$i=$_ | Get-ScheduledTaskInfo; [pscustomobject]@{name=$_.TaskName; state=[string]$_.State;"
-          "args=($_.Actions | ForEach-Object {$_.Arguments}) -join ' '; days=($_.Triggers | ForEach-Object {$_.DaysInterval} | Select-Object -First 1);"
-          "last=(& $e $i.LastRunTime); next=(& $e $i.NextRunTime); result=$i.LastTaskResult}}) | ConvertTo-Json -Compress")
+    ps = (
+        "$e={param($d) if($d -and $d.Year -gt 2000){[DateTimeOffset]::new($d).ToUnixTimeSeconds()}};"
+        "@(Get-ScheduledTask -TaskName 'SOCA-FM *' -ErrorAction SilentlyContinue | ForEach-Object {"
+        "$i=$_ | Get-ScheduledTaskInfo; [pscustomobject]@{name=$_.TaskName; state=[string]$_.State;"
+        "args=($_.Actions | ForEach-Object {$_.Arguments}) -join ' '; days=($_.Triggers | ForEach-Object {$_.DaysInterval} | Select-Object -First 1);"
+        "last=(& $e $i.LastRunTime); next=(& $e $i.NextRunTime); result=$i.LastTaskResult}}) | ConvertTo-Json -Compress"
+    )
     try:
-        raw = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, timeout=60).stdout
+        raw = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, timeout=60
+        ).stdout
         js = json.loads(raw or "[]")
         _tasks["items"] = [t for t in map(_task, js if isinstance(js, list) else [js]) if t]
-    except Exception as e:   # keep the previous answer
+    except Exception as e:  # keep the previous answer
         log.warning("scheduled tasks not read: %s", e)
     _tasks["at"] = time.time()
     return _tasks["items"]
@@ -156,8 +173,16 @@ def _task(t: dict) -> dict | None:
     if not m:
         return None
     running = t.get("state") == "Running"
-    return {"command": " ".join(m.group(1).split()), "task": t["name"], "enabled": t.get("state") != "Disabled",
-            "schedule": {"every_min": t["days"] * 1440 if t.get("days") else None, "last": t.get("last"),
-                         "next": t.get("next"), "running_since": t.get("last") if running else None,
-                         # 0x41301 running, 0x41303 not yet run
-                         "errors": not running and t.get("result") not in (0, 267009, 267011, None)}}
+    return {
+        "command": " ".join(m.group(1).split()),
+        "task": t["name"],
+        "enabled": t.get("state") != "Disabled",
+        "schedule": {
+            "every_min": t["days"] * 1440 if t.get("days") else None,
+            "last": t.get("last"),
+            "next": t.get("next"),
+            "running_since": t.get("last") if running else None,
+            # 0x41301 running, 0x41303 not yet run
+            "errors": not running and t.get("result") not in (0, 267009, 267011, None),
+        },
+    }

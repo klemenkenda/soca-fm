@@ -209,7 +209,7 @@ flowchart LR
   p11["⚪ <b>11</b> Rules and alerts<br/><i>phase 2</i>"]:::todo
   p13["🟢 <b>13</b> Forecasting<br/><i>phase 3</i>"]:::done
   p19["⚪ <b>19</b> Foundation-model track<br/><i>phase 3, beside 13</i>"]:::todo
-  p21["⚪ <b>21</b> Anomaly detection<br/><i>phase 3, after 11</i>"]:::todo
+  p21["🟠 <b>21</b> Anomaly detection<br/><i>phase 3, after 11</i>"]:::doing
   p14["🟠 <b>14</b> Scenarios<br/><i>phase 4</i>"]:::doing
   p15["🟠 <b>15</b> Web application<br/><i>phase 5</i>"]:::doing
   p16["🟢 <b>16</b> Dashboards<br/><i>phase 5</i>"]:::done
@@ -276,7 +276,7 @@ The reasoning is in [plan/00 §6](plan/00-conventions-and-hints.md): Fable for d
 | 17 Security and governance | 🟢 | Opus; Sonnet for registers and plumbing | **Fable: threat model and access-control review; an external human review before the phase 5 gate** | |
 | 18 Deployment target | ⚪ | Opus; Sonnet for compose and runbook text | owner present for the cut-over | Live migration |
 | 19 Foundation-model track | ⚪ | Opus (code); Sonnet (cards, exports, plots) | **Fable: experiment design and reading results** | Research judgement |
-| 21 Anomaly detection | ⚪ | Opus (rule kind, attribution); Sonnet (baseline job, endpoints, chart band) | **Fable: evaluation design before any rule is enabled** | No labels exist; a detector tuned on its own alerts looks good while it is not ([plan/21](plan/21-anomaly-detection.md)) |
+| 21 Anomaly detection | 🟠 | Opus (rule kind, attribution); Sonnet (baseline job, endpoints, chart band) | **Fable: evaluation design before any rule is enabled** | No labels exist; a detector tuned on its own alerts looks good while it is not ([plan/21](plan/21-anomaly-detection.md)) |
 | 20 Hardening | ⚪ | Sonnet (measurements); Opus (anything that stops a service) | owner present for every deliberate outage | The long tests and deliberate faults, collected so that they do not hold up development ([plan/20](plan/20-hardening.md)) |
 
 ## 7a. Backlog: left to do, not in a plan's checks

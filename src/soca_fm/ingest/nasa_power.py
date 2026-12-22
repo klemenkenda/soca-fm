@@ -5,6 +5,7 @@
 Coarse (~0.5°) but long (1981→) and gap-free; ≤20 parameters per call. Fill value -999.
 Time is local solar time (daily). License: free, attribution (NASA LaRC POWER).
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -30,9 +31,9 @@ PROVENANCE = dict(
     licence_short="NASA open data",
     licence_url="https://power.larc.nasa.gov/docs/referencing/",
     attribution="The data was obtained from the National Aeronautics and Space Administration (NASA) Langley "
-                "Research Center's Prediction Of Worldwide Energy Resources (POWER) project funded through the "
-                "NASA Earth Science Division. Data reference: 'The data was obtained from the POWER Project's "
-                "Daily <version> version on <YYYY/MM/DD>' (access dates: provenance records).",
+    "Research Center's Prediction Of Worldwide Energy Resources (POWER) project funded through the "
+    "NASA Earth Science Division. Data reference: 'The data was obtained from the POWER Project's "
+    "Daily <version> version on <YYYY/MM/DD>' (access dates: provenance records).",
     checked="2026-12-19",
 )
 
@@ -41,13 +42,19 @@ PARAMS = "T2M,T2M_MAX,T2M_MIN,PRECTOTCORR,RH2M,WS2M,PS,ALLSKY_SFC_SW_DWN,CLRSKY_
 
 
 START = dt.date(1981, 1, 1)
-REFRESH_OPEN = dt.timedelta(days=30)     # the whole-history file is downloaded again about every 30 days
+REFRESH_OPEN = dt.timedelta(days=30)  # the whole-history file is downloaded again about every 30 days
 
 SPEC = Connector(
-    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    name=NAME,
+    domain=DOMAIN,
+    title=DESCRIPTION,
+    auth=AUTH,
+    provenance=PROVENANCE,
     products=[Product("daily", mode="backfill")],
-    options=[Opt("--points", default="towns,regions", help="towns | regions | grid:0.25 | all (comma-combinable)"),
-             Opt("--params", default=PARAMS, help="comma list of POWER parameters (at most 20)")],
+    options=[
+        Opt("--points", default="towns,regions", help="towns | regions | grid:0.25 | all (comma-combinable)"),
+        Opt("--params", default=PARAMS, help="comma list of POWER parameters (at most 20)"),
+    ],
     # the commands of the scheduler's download queue
     downloads=[
         Download("--points towns,regions", queue="noauth:nasa"),
@@ -63,8 +70,16 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     out = []
     for pt in resolve_points(opts.get("points", "towns,regions")):
         if opts.end is None:
-            out.append(Chunk(f"daily_{pt.id}_{start:%Y%m%d}", start, opts.end_or_yesterday(), True, pt,
-                             supersedes=(f"daily_{pt.id}_{start:%Y%m%d}_????????",)))
+            out.append(
+                Chunk(
+                    f"daily_{pt.id}_{start:%Y%m%d}",
+                    start,
+                    opts.end_or_yesterday(),
+                    True,
+                    pt,
+                    supersedes=(f"daily_{pt.id}_{start:%Y%m%d}_????????",),
+                )
+            )
         else:
             out.append(Chunk(f"daily_{pt.id}_{start:%Y%m%d}_{opts.end:%Y%m%d}", start, opts.end, False, pt))
     return out
@@ -78,10 +93,19 @@ def run(product: str, opts: Options) -> list[str]:
     def fetch_one(c: Chunk):
         pt = c.item
         with lim:
-            r = sess.get(API, params={"parameters": params, "community": "AG",
-                                      "longitude": pt.lon, "latitude": pt.lat,
-                                      "start": f"{c.start:%Y%m%d}", "end": f"{c.end:%Y%m%d}",
-                                      "format": "JSON"}, timeout=300)
+            r = sess.get(
+                API,
+                params={
+                    "parameters": params,
+                    "community": "AG",
+                    "longitude": pt.lon,
+                    "latitude": pt.lat,
+                    "start": f"{c.start:%Y%m%d}",
+                    "end": f"{c.end:%Y%m%d}",
+                    "format": "JSON",
+                },
+                timeout=300,
+            )
         r.raise_for_status()
         js = r.json()
         rows = []
@@ -93,11 +117,25 @@ def run(product: str, opts: Options) -> list[str]:
 
     def after(c: Chunk, df):
         pt, unit = c.item, units.pop(c.name, {})
-        write_series_meta(NAME, [
-            SeriesMeta(sid, domain=DOMAIN, station_id=pt.id, station_name=pt.name, lat=pt.lat, lon=pt.lon,
-                       variable=sid.split(":")[-1], unit=unit.get(sid.split(":")[-1]), period="1 day",
-                       time_source="feed", aliases={"point_id": "station_id", "point_name": "station_name"},
-                       extra={"freq": "1D"})
-            for sid in df["series_id"].unique()])
+        write_series_meta(
+            NAME,
+            [
+                SeriesMeta(
+                    sid,
+                    domain=DOMAIN,
+                    station_id=pt.id,
+                    station_name=pt.name,
+                    lat=pt.lat,
+                    lon=pt.lon,
+                    variable=sid.split(":")[-1],
+                    unit=unit.get(sid.split(":")[-1]),
+                    period="1 day",
+                    time_source="feed",
+                    aliases={"point_id": "station_id", "point_name": "station_name"},
+                    extra={"freq": "1D"},
+                )
+                for sid in df["series_id"].unique()
+            ],
+        )
 
     return run_chunks(NAME, plan(product, opts), fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)

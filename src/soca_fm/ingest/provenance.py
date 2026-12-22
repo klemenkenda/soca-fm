@@ -26,6 +26,7 @@ This command adds what the downloaders cannot record themselves:
 
 Typical: ``python -m soca_fm.ingest provenance --backfill --published --check-links --report``
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -81,6 +82,7 @@ def run(args):
 def sources() -> dict:
     """{source name: module} for every data source (meta commands excluded)."""
     from .cli import discover
+
     return {n: m for n, m in discover().items() if m.DOMAIN != "meta"}
 
 
@@ -169,13 +171,24 @@ def backfill(only: set[str] | None = None, hash_files: bool = True) -> None:
             if not f.is_file() or f.name.endswith(".part") or SKIP_DIRS & set(rel.parts):
                 continue
             st = f.stat()
-            kind = ("empty" if rel.parts[0] == "_empty" else
-                    "metadata" if f.name.endswith(".jsonl") and len(rel.parts) == 1 else "backfill")
-            rec = {"source": sdir.name, "chunk": rel.as_posix(), "kind": kind,
-                   "file": f.relative_to(DATA_DIR).as_posix(), "bytes": st.st_size,
-                   "first_written": _utc(_born(st)), "last_written": _utc(st.st_mtime),
-                   "basis": f"reconstructed from file times on {host} ({utcnow_iso()[:10]}); "
-                            "a file without a retrieval record was written by code that predates D-021"}
+            kind = (
+                "empty"
+                if rel.parts[0] == "_empty"
+                else "metadata"
+                if f.name.endswith(".jsonl") and len(rel.parts) == 1
+                else "backfill"
+            )
+            rec = {
+                "source": sdir.name,
+                "chunk": rel.as_posix(),
+                "kind": kind,
+                "file": f.relative_to(DATA_DIR).as_posix(),
+                "bytes": st.st_size,
+                "first_written": _utc(_born(st)),
+                "last_written": _utc(st.st_mtime),
+                "basis": f"reconstructed from file times on {host} ({utcnow_iso()[:10]}); "
+                "a file without a retrieval record was written by code that predates D-021",
+            }
             if hash_files and kind == "backfill":
                 rec["sha256"], rec["md5"] = _hashes(f)
             recs.append(rec)
@@ -203,6 +216,7 @@ def _backfill_md5(key: str) -> dict[str, dict]:
 
 def published_records() -> None:
     from . import published as pub
+
     sess = get_session()
     root = RAW_DIR / pub.NAME / "files"
     for key, ds in pub.DATASETS.items():
@@ -215,7 +229,7 @@ def published_records() -> None:
             log.error("[provenance] %s: repository record failed: %s", key, e)
             continue
         files = pub.select(files, ds)
-        if meta.get("latest_url"):          # Zenodo: does a newer version of the record exist?
+        if meta.get("latest_url"):  # Zenodo: does a newer version of the record exist?
             try:
                 r = sess.head(meta["latest_url"], allow_redirects=True, timeout=60)
                 newest = r.url.rstrip("/").rsplit("/", 1)[-1]
@@ -232,14 +246,24 @@ def published_records() -> None:
             st = target.stat()
             b = known.get(target.name)
             md5 = b["md5"] if b and b.get("md5") and b.get("bytes") == st.st_size else _hashes(target)[1]
-            local[f["name"]] = {"present": True, "bytes_local": st.st_size, "md5_local": md5,
-                                "md5_verified": (md5 == f["md5"]) if f.get("md5") else None,
-                                "retrieved_at": _utc(_born(st)), "retrieved_at_basis": "file creation time",
-                                "verified_at": utcnow_iso()}
+            local[f["name"]] = {
+                "present": True,
+                "bytes_local": st.st_size,
+                "md5_local": md5,
+                "md5_verified": (md5 == f["md5"]) if f.get("md5") else None,
+                "retrieved_at": _utc(_born(st)),
+                "retrieved_at_basis": "file creation time",
+                "verified_at": utcnow_iso(),
+            }
         pub.write_dataset_record(key, ds, meta, files, local)
         bad = [n for n, v in local.items() if v.get("md5_verified") is False]
-        log.info("[provenance] %s: %d files, %d md5 mismatches%s", key, len(files), len(bad),
-                 f", newer version {meta['newer_version_record']}" if meta.get("newer_version_record") else "")
+        log.info(
+            "[provenance] %s: %d files, %d md5 mismatches%s",
+            key,
+            len(files),
+            len(bad),
+            f", newer version {meta['newer_version_record']}" if meta.get("newer_version_record") else "",
+        )
 
 
 # --------------------------------------------------------------------------- #
@@ -264,6 +288,7 @@ def check_links() -> dict[str, dict]:
                 if "www.nib.si" in url:
                     if nib is None:
                         from .nib_buoy import _session as nib_session
+
                         nib = nib_session()
                     s = nib
                 r = s.get(url, timeout=40, stream=True)
@@ -274,8 +299,12 @@ def check_links() -> dict[str, dict]:
         out[url]["sources"] = sorted(srcs)
     path = PROVENANCE_DIR / "_links" / f"check-{dt.date.today():%Y%m%d}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"checked_at": utcnow_iso(), "host": socket.gethostname(), "links": out},
-                               ensure_ascii=False, indent=1), encoding="utf-8")
+    path.write_text(
+        json.dumps(
+            {"checked_at": utcnow_iso(), "host": socket.gethostname(), "links": out}, ensure_ascii=False, indent=1
+        ),
+        encoding="utf-8",
+    )
     bad = {u: v for u, v in out.items() if not v.get("status") or v["status"] >= 400}
     log.info("[provenance] links: %d checked, %d failing", len(out), len(bad))
     return out
@@ -322,10 +351,23 @@ def retrieval_summary(source: str) -> dict:
         c = (r.get("code") or {}).get("commit")
         if c:
             commits.add(c[:7] + ("+dirty" if (r.get("code") or {}).get("dirty") else ""))
-    basis = ("recorded" if recorded and not kinds.get("backfill") else
-             "reconstructed + recorded" if recorded else "reconstructed" if kinds else "none")
-    return {"first": first, "last": last, "files": len(files), "commits": sorted(commits), "kinds": kinds,
-            "basis": basis}
+    basis = (
+        "recorded"
+        if recorded and not kinds.get("backfill")
+        else "reconstructed + recorded"
+        if recorded
+        else "reconstructed"
+        if kinds
+        else "none"
+    )
+    return {
+        "first": first,
+        "last": last,
+        "files": len(files),
+        "commits": sorted(commits),
+        "kinds": kinds,
+        "basis": basis,
+    }
 
 
 def _fmt_t(t: str | None) -> str:
@@ -349,41 +391,59 @@ def _published_rows() -> list[dict]:
 def report() -> str:
     srcs = sources()
     host = socket.gethostname()
-    L = ["# SOČA-FM data provenance", "",
-         f"*Generated {utcnow_iso()[:16].replace('T', ' ')} UTC by `python -m soca_fm.ingest provenance --report` "
-         f"from `{DATA_DIR}` on {host}. Do not edit by hand: change the `PROVENANCE` dict in the source module "
-         "(see D-021) and regenerate.*", "",
-         "**How to read the retrieval columns.** Times are UTC. *recorded*: from retrieval records written while "
-         "downloading (request times, code commit, SHA-256). *reconstructed*: the files were written by code that "
-         "predates retrieval records (D-021); first/last are the earliest creation and latest modification time "
-         "of the source's files on the download host, and each file has a SHA-256 and MD5 in "
-         "`data/provenance/<source>/backfill-<host>.jsonl`. Exact requests for those files follow from the module "
-         "code at the time and the logs in `data/logs`.", ""]
+    L = [
+        "# SOČA-FM data provenance",
+        "",
+        f"*Generated {utcnow_iso()[:16].replace('T', ' ')} UTC by `python -m soca_fm.ingest provenance --report` "
+        f"from `{DATA_DIR}` on {host}. Do not edit by hand: change the `PROVENANCE` dict in the source module "
+        "(see D-021) and regenerate.*",
+        "",
+        "**How to read the retrieval columns.** Times are UTC. *recorded*: from retrieval records written while "
+        "downloading (request times, code commit, SHA-256). *reconstructed*: the files were written by code that "
+        "predates retrieval records (D-021); first/last are the earliest creation and latest modification time "
+        "of the source's files on the download host, and each file has a SHA-256 and MD5 in "
+        "`data/provenance/<source>/backfill-<host>.jsonl`. Exact requests for those files follow from the module "
+        "code at the time and the logs in `data/logs`.",
+        "",
+    ]
 
     problems = registry_problems()
     if problems:
         L += ["> **Registry incomplete:** " + "; ".join(problems), ""]
 
-    L += ["## Summary", "",
-          "| Source | Publisher | Licence | First retrieved | Last retrieved | Files | Basis | Watch |",
-          "|---|---|---|---|---|---:|---|---|"]
+    L += [
+        "## Summary",
+        "",
+        "| Source | Publisher | Licence | First retrieved | Last retrieved | Files | Basis | Watch |",
+        "|---|---|---|---|---|---:|---|---|",
+    ]
     summ = {n: retrieval_summary(n) for n in srcs}
     for n, m in srcs.items():
         reg, s = getattr(m, "PROVENANCE", {}) or {}, summ[n]
         pub = reg.get("publisher", "").split(";")[0].split(" (")[0]
         lic = reg.get("licence_short") or reg.get("licence", "").split(";")[0].split(" (")[0]
-        L.append(f"| [{n}](#{n}) | {pub} | {_link(lic, reg.get('licence_url'))} | {_fmt_t(s['first'])} | "
-                 f"{_fmt_t(s['last'])} | {s['files']:,} | {s['basis']} | "
-                 f"{'⚠ [see below](#licence-conditions-to-watch)' if _flags(reg) else ''} |")
+        L.append(
+            f"| [{n}](#{n}) | {pub} | {_link(lic, reg.get('licence_url'))} | {_fmt_t(s['first'])} | "
+            f"{_fmt_t(s['last'])} | {s['files']:,} | {s['basis']} | "
+            f"{'⚠ [see below](#licence-conditions-to-watch)' if _flags(reg) else ''} |"
+        )
 
     unreg = sorted(p.name for p in RAW_DIR.iterdir() if p.is_dir() and p.name not in srcs) if RAW_DIR.is_dir() else []
     if unreg:
-        L += ["", "> **Data folders without a registered source** (no module with `PROVENANCE` in this code version; "
-                  "register them): " + ", ".join(f"`raw/{u}/`" for u in unreg)]
+        L += [
+            "",
+            "> **Data folders without a registered source** (no module with `PROVENANCE` in this code version; "
+            "register them): " + ", ".join(f"`raw/{u}/`" for u in unreg),
+        ]
 
-    L += ["", "## Licence conditions to watch", "",
-          "Before publishing the corpus, a model trained on it, or a commercial use, settle these "
-          "(from `PROVENANCE['watch']`):", ""]
+    L += [
+        "",
+        "## Licence conditions to watch",
+        "",
+        "Before publishing the corpus, a model trained on it, or a commercial use, settle these "
+        "(from `PROVENANCE['watch']`):",
+        "",
+    ]
     for n, m in srcs.items():
         for fl in _flags(getattr(m, "PROVENANCE", {}) or {}):
             L.append(f"- **{n}**: {fl}")
@@ -391,9 +451,14 @@ def report() -> str:
     L += ["", "## Sources", ""]
     for n, m in srcs.items():
         reg, s = getattr(m, "PROVENANCE", {}) or {}, summ[n]
-        L += [f"### {n}", "", f"{m.DESCRIPTION}", "",
-              f"- **Publisher:** {reg.get('publisher', '–')}",
-              f"- **Landing page:** {reg.get('landing', '–')}"]
+        L += [
+            f"### {n}",
+            "",
+            f"{m.DESCRIPTION}",
+            "",
+            f"- **Publisher:** {reg.get('publisher', '–')}",
+            f"- **Landing page:** {reg.get('landing', '–')}",
+        ]
         if reg.get("docs"):
             L.append(f"- **Documentation:** {reg['docs']}")
         L.append("- **Endpoints used by the downloader:** " + ", ".join(f"`{e}`" for e in reg.get("endpoints", [])))
@@ -407,43 +472,60 @@ def report() -> str:
         if reg.get("notes"):
             L.append(f"- **Notes:** {reg['notes']}")
         kinds = ", ".join(f"{k} {v:,}" for k, v in sorted(s["kinds"].items(), key=lambda kv: str(kv[0])))
-        L.append(f"- **Retrieved:** {_fmt_t(s['first'])} → {_fmt_t(s['last'])} UTC, {s['files']:,} files "
-                 f"({s['basis']}; records: {kinds or 'none'})"
-                 + (f"; code {', '.join(s['commits'])}" if s["commits"] else ""))
+        L.append(
+            f"- **Retrieved:** {_fmt_t(s['first'])} → {_fmt_t(s['last'])} UTC, {s['files']:,} files "
+            f"({s['basis']}; records: {kinds or 'none'})"
+            + (f"; code {', '.join(s['commits'])}" if s["commits"] else "")
+        )
         L.append(f"- **Links and licence checked:** {reg.get('checked', '–')}")
         L.append("")
 
     rows = _published_rows()
     if rows:
-        L += ["## Published datasets", "",
-              "Repository metadata as listed at `listed_at`; the local copy is compared with the repository's MD5 "
-              "per file. Records: `data/provenance/published/records/<key>.json`.", "",
-              "| Key | Citation | Version / published | Licence | Files (local/listed) | MD5 vs repository | "
-              "Retrieved | Newer version |",
-              "|---|---|---|---|---:|---|---|---|"]
+        L += [
+            "## Published datasets",
+            "",
+            "Repository metadata as listed at `listed_at`; the local copy is compared with the repository's MD5 "
+            "per file. Records: `data/provenance/published/records/<key>.json`.",
+            "",
+            "| Key | Citation | Version / published | Licence | Files (local/listed) | MD5 vs repository | "
+            "Retrieved | Newer version |",
+            "|---|---|---|---|---:|---|---|---|",
+        ]
         for r in rows:
             fl = r.get("files", [])
             present = [f for f in fl if f.get("present")]
             ok = sum(1 for f in present if f.get("md5_verified") is True)
             bad = sum(1 for f in present if f.get("md5_verified") is False)
-            md5 = ("no repository checksum" if not any(f.get("md5") for f in fl) else
-                   f"{ok}/{len(present)} match" + (f", **{bad} differ**" if bad else ""))
+            md5 = (
+                "no repository checksum"
+                if not any(f.get("md5") for f in fl)
+                else f"{ok}/{len(present)} match" + (f", **{bad} differ**" if bad else "")
+            )
             got = sorted(f["retrieved_at"] for f in present if f.get("retrieved_at"))
             ver = " / ".join(x for x in (r.get("version"), r.get("publication_date")) if x) or "–"
-            newer = (f"[{r['newer_version_record']}](https://zenodo.org/records/{r['newer_version_record']})"
-                     if r.get("newer_version_record") else "no")
-            L.append(f"| {r['dataset']} | {r.get('citation_text', '').replace('|', '/')} | {ver} | "
-                     f"{r.get('repository_licence') or r.get('licence_registry')} | {len(present)}/{len(fl)} | {md5} | "
-                     f"{_fmt_t(got[0]) if got else '–'} | {newer} |")
+            newer = (
+                f"[{r['newer_version_record']}](https://zenodo.org/records/{r['newer_version_record']})"
+                if r.get("newer_version_record")
+                else "no"
+            )
+            L.append(
+                f"| {r['dataset']} | {r.get('citation_text', '').replace('|', '/')} | {ver} | "
+                f"{r.get('repository_licence') or r.get('licence_registry')} | {len(present)}/{len(fl)} | {md5} | "
+                f"{_fmt_t(got[0]) if got else '–'} | {newer} |"
+            )
         L.append("")
 
     chk = sorted((PROVENANCE_DIR / "_links").glob("check-*.json"))
     if chk:
         c = json.loads(chk[-1].read_text(encoding="utf-8"))
         bad = {u: v for u, v in c["links"].items() if not v.get("status") or v["status"] >= 400}
-        L += ["## Link check", "",
-              f"{len(c['links'])} links in the registries requested {c['checked_at'][:16].replace('T', ' ')} UTC "
-              f"from {c['host']}: {len(c['links']) - len(bad)} answered, {len(bad)} failed."]
+        L += [
+            "## Link check",
+            "",
+            f"{len(c['links'])} links in the registries requested {c['checked_at'][:16].replace('T', ' ')} UTC "
+            f"from {c['host']}: {len(c['links']) - len(bad)} answered, {len(bad)} failed.",
+        ]
         if bad:
             L += ["", "| Link | Result | Used by |", "|---|---|---|"]
             for u, v in bad.items():

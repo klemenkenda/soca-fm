@@ -1,4 +1,5 @@
 """Which one-off downloads still have work left -> data/jobs/plan.json (run by the supervisor every 30 min)."""
+
 from __future__ import annotations
 
 import time
@@ -9,6 +10,7 @@ from .services import lanes
 
 def main() -> None:
     from ..dashboard.progress import plan
+
     out = {}
     for cmds in lanes().values():
         for c in cmds:

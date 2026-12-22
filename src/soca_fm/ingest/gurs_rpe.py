@@ -17,6 +17,7 @@ the older eight-digit identifier (MID) that the 112 reports still carry.
 A layer on disk is not fetched again without ``--force``: outlines change a few times a year
 (``DATUM_SYS`` of a feature says when).
 """
+
 from __future__ import annotations
 
 import gzip
@@ -36,7 +37,7 @@ PROVENANCE = dict(
     endpoints=["https://ipi.eprostor.gov.si/wfs-si-gurs-rpe/wfs"],
     docs="https://ipi.eprostor.gov.si/jgp/",
     licence="CC BY 4.0. GURS general terms: the data are public information, free to use, share and adapt, "
-            "commercially or not, when the source is named with the type of data and the date of the database",
+    "commercially or not, when the source is named with the type of data and the date of the database",
     licence_short="CC BY 4.0",
     licence_url="https://www.e-prostor.gov.si/en/access-to-geodetic-data/",
     attribution="Surveying and Mapping Authority of the Republic of Slovenia, Register of Spatial Units, <date of download>",
@@ -56,7 +57,11 @@ PAGE = 500
 log = logging.getLogger(__name__)
 
 SPEC = Connector(
-    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    name=NAME,
+    domain=DOMAIN,
+    title=DESCRIPTION,
+    auth=AUTH,
+    provenance=PROVENANCE,
     # whole layers, not tidy tables: no chunks, a layer on disk is not fetched again
     products=[Product("units", mode="backfill", chunked=False)],
     # not in the scheduler's download queue: the register is fetched by hand, when it is wanted anew
@@ -70,8 +75,15 @@ def file_name(layer: str) -> str:
 
 def fetch(sess, layer: str, page: int = PAGE) -> dict:
     """All features of one layer as one FeatureCollection, in the service's grid."""
-    params = {"service": "WFS", "version": "2.0.0", "request": "GetFeature", "outputFormat": "application/json",
-              "typeNames": f"SI.GURS.RPE:{LAYERS[layer]}", "sortBy": "FEATUREID", "count": page}
+    params = {
+        "service": "WFS",
+        "version": "2.0.0",
+        "request": "GetFeature",
+        "outputFormat": "application/json",
+        "typeNames": f"SI.GURS.RPE:{LAYERS[layer]}",
+        "sortBy": "FEATUREID",
+        "count": page,
+    }
     features: list[dict] = []
     crs, total = None, None
     while True:
@@ -86,8 +98,10 @@ def fetch(sess, layer: str, page: int = PAGE) -> dict:
             break
     ids = {f["properties"]["FEATUREID"] for f in features}
     if len(ids) != len(features) or (isinstance(total, int) and len(features) != total):
-        raise RuntimeError(f"[{NAME}] {layer}: {len(features)} features read, {len(ids)} different, "
-                           f"{total} announced: the pages do not add up")
+        raise RuntimeError(
+            f"[{NAME}] {layer}: {len(features)} features read, {len(ids)} different, "
+            f"{total} announced: the pages do not add up"
+        )
     if not features:
         raise RuntimeError(f"[{NAME}] {layer}: the service returned no features")
     return {"type": "FeatureCollection", "crs": crs, "numberMatched": total, "features": features}

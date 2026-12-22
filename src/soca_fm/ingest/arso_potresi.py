@@ -26,6 +26,7 @@ days the archive does not cover; arso:potresi:max_magnitude exists only on days
 with events. For the years before the archive started use ``seismic`` (EMSC),
 which misses most events below ~M1.5 outside western Slovenia and includes blasts.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -52,32 +53,72 @@ PROVENANCE = dict(
     endpoints=["https://potresi.arso.gov.si/sc/potresi/public"],
     docs="https://potresi.arso.gov.si/",
     licence="not stated for the event feed. ARSO lists its seismic station network on OPSI as CC BY 4.0 "
-            "('Priznanje avtorstva'), as it does its other monitoring data, but that listing covers station "
-            "locations only",
+    "('Priznanje avtorstva'), as it does its other monitoring data, but that listing covers station "
+    "locations only",
     licence_short="not stated (feed); ARSO data on OPSI: CC BY 4.0",
     licence_url="https://podatki.gov.si/dataset/drzavna-mreza-potresnih-opazovalnic",
     attribution="Vir: ARSO, Urad za seizmologijo (https://potresi.arso.gov.si)",
     notes="Rolling ~30-day feed without history: the archive exists only through our daily runs, and the raw "
-          "JSON of every run is kept in files/feed/. Earlier years: `seismic` (EMSC).",
-    watch=["no licence stated for the earthquake feed: research use with 'Vir: ARSO'; confirm with ARSO before "
-           "redistributing"],
+    "JSON of every run is kept in files/feed/. Earlier years: `seismic` (EMSC).",
+    watch=[
+        "no licence stated for the earthquake feed: research use with 'Vir: ARSO'; confirm with ARSO before "
+        "redistributing"
+    ],
     checked="2026-12-19",
 )
 
 URL = "https://potresi.arso.gov.si/sc/potresi/public"
-WINDOW_DAYS = 28        # the feed spans ~30 days; count only days well inside it as covered
-EVENT_COLS = ["event_id", "time", "lat", "lon", "depth_km", "magnitude", "n_stations", "location",
-              "felt", "felt_reports", "intensity", "ems", "revision", "updated", "orid",
-              "url_seismogram", "url_intensity", "first_seen", "last_seen", "withdrawn_at"]
+WINDOW_DAYS = 28  # the feed spans ~30 days; count only days well inside it as covered
+EVENT_COLS = [
+    "event_id",
+    "time",
+    "lat",
+    "lon",
+    "depth_km",
+    "magnitude",
+    "n_stations",
+    "location",
+    "felt",
+    "felt_reports",
+    "intensity",
+    "ems",
+    "revision",
+    "updated",
+    "orid",
+    "url_seismogram",
+    "url_intensity",
+    "first_seen",
+    "last_seen",
+    "withdrawn_at",
+]
 TIME_COLS = ["time", "updated", "first_seen", "last_seen", "withdrawn_at"]
 log = logging.getLogger(__name__)
 
 SPEC = Connector(
-    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
-    products=[Product("feed", mode="periodic", every=dt.timedelta(days=1), job="arso_potresi",
-                      title="ARSO earthquakes (last 30 days)", timeout=dt.timedelta(minutes=60), chunked=False)],
-    options=[Opt("--window-days", type=int, default=WINDOW_DAYS,
-                 help="days before each fetch counted as fully covered by the feed")],
+    name=NAME,
+    domain=DOMAIN,
+    title=DESCRIPTION,
+    auth=AUTH,
+    provenance=PROVENANCE,
+    products=[
+        Product(
+            "feed",
+            mode="periodic",
+            every=dt.timedelta(days=1),
+            job="arso_potresi",
+            title="ARSO earthquakes (last 30 days)",
+            timeout=dt.timedelta(minutes=60),
+            chunked=False,
+        )
+    ],
+    options=[
+        Opt(
+            "--window-days",
+            type=int,
+            default=WINDOW_DAYS,
+            help="days before each fetch counted as fully covered by the feed",
+        )
+    ],
 )
 
 
@@ -111,16 +152,27 @@ def parse_feed(js: list[dict], fetched: pd.Timestamp) -> pd.DataFrame:
     num = lambda *names: pd.to_numeric(col(*names), errors="coerce")
     count = lambda *names: num(*names).round().astype("Int64")
     url = lambda s: urljoin(URL, s) if isinstance(s, str) and s else None
-    out = pd.DataFrame({
-        "event_id": count("OBJECTID"),
-        "time": parse_time(df["TIME"], "UTC"),
-        "lat": num("LAT"), "lon": num("LON"), "depth_km": num("DEPTH"), "magnitude": num("MAG1"),
-        "n_stations": count("NSTA"), "location": col("GEOLOC"),
-        "felt": count("FELT"), "felt_reports": count("ZAZNALI", "ODZIVI"),  # ODZIVI until 2024
-        "intensity": col("INTENZITETA"), "ems": num("EMS_NUM"), "revision": count("REVISION"),
-        "updated": parse_time(col("VPIS"), timeutil.LOCAL), "orid": count("ORID"),
-        "url_seismogram": col("URL_SEIZMOGRAM").map(url), "url_intensity": col("URL_INTENZITETA").map(url),
-    })
+    out = pd.DataFrame(
+        {
+            "event_id": count("OBJECTID"),
+            "time": parse_time(df["TIME"], "UTC"),
+            "lat": num("LAT"),
+            "lon": num("LON"),
+            "depth_km": num("DEPTH"),
+            "magnitude": num("MAG1"),
+            "n_stations": count("NSTA"),
+            "location": col("GEOLOC"),
+            "felt": count("FELT"),
+            "felt_reports": count("ZAZNALI", "ODZIVI"),  # ODZIVI until 2024
+            "intensity": col("INTENZITETA"),
+            "ems": num("EMS_NUM"),
+            "revision": count("REVISION"),
+            "updated": parse_time(col("VPIS"), timeutil.LOCAL),
+            "orid": count("ORID"),
+            "url_seismogram": col("URL_SEIZMOGRAM").map(url),
+            "url_intensity": col("URL_INTENZITETA").map(url),
+        }
+    )
     out["first_seen"] = out["last_seen"] = fetched
     out["withdrawn_at"] = pd.Series(pd.NaT, index=out.index, dtype="datetime64[ns, UTC]")
     return out[EVENT_COLS]
@@ -138,8 +190,12 @@ def merge_events(old: pd.DataFrame, new: pd.DataFrame, fetched: pd.Timestamp) ->
     if not new.empty:  # gone from the feed although newer than its oldest event
         gone = (kept["time"] >= new["time"].min()) & kept["withdrawn_at"].isna()
         if gone.any():
-            log.warning("[%s] %d event(s) withdrawn from the feed: %s", NAME, int(gone.sum()),
-                        kept.loc[gone, "event_id"].tolist())
+            log.warning(
+                "[%s] %d event(s) withdrawn from the feed: %s",
+                NAME,
+                int(gone.sum()),
+                kept.loc[gone, "event_id"].tolist(),
+            )
         kept.loc[gone, "withdrawn_at"] = fetched
     merged = pd.concat([kept, new], ignore_index=True)
     return merged.sort_values("time", ascending=False).reset_index(drop=True)[EVENT_COLS]
@@ -173,8 +229,14 @@ def daily_series(ev: pd.DataFrame, coverage: list[list[str]]) -> pd.DataFrame:
     maxmag = ev.groupby(day)["magnitude"].max()
     maxmag = maxmag[maxmag.index.isin(days)]
     mk = lambda sid, s: pd.DataFrame({"series_id": sid, "timestamp": s.index, "value": s.values})
-    return pd.concat([mk("arso:potresi:event_count", count), mk("arso:potresi:felt_count", felt),
-                      mk("arso:potresi:max_magnitude", maxmag)], ignore_index=True)
+    return pd.concat(
+        [
+            mk("arso:potresi:event_count", count),
+            mk("arso:potresi:felt_count", felt),
+            mk("arso:potresi:max_magnitude", maxmag),
+        ],
+        ignore_index=True,
+    )
 
 
 def read_events() -> pd.DataFrame:
@@ -196,14 +258,29 @@ def read_coverage() -> list[list[str]]:
 
 def _meta() -> list[SeriesMeta]:
     def one(var, unit, statistic, text):
-        return SeriesMeta(f"arso:potresi:{var}", domain=DOMAIN, variable=var, unit=unit, period=period("1D"),
-                          statistic=statistic, time_label="period_start", time_source="feed",
-                          extra={"freq": "1D", "description": text, "covariate_type": "past"})
+        return SeriesMeta(
+            f"arso:potresi:{var}",
+            domain=DOMAIN,
+            variable=var,
+            unit=unit,
+            period=period("1D"),
+            statistic=statistic,
+            time_label="period_start",
+            time_source="feed",
+            extra={"freq": "1D", "description": text, "covariate_type": "past"},
+        )
+
     return [
-        one("event_count", "events", "sum", "earthquakes located by ARSO per UTC day; 0 = covered day without "
-            "events, missing = day not covered by the archive"),
+        one(
+            "event_count",
+            "events",
+            "sum",
+            "earthquakes located by ARSO per UTC day; 0 = covered day without "
+            "events, missing = day not covered by the archive",
+        ),
         one("felt_count", "events", "sum", "ARSO earthquakes marked as felt per UTC day"),
-        one("max_magnitude", "ML", "max", "largest ARSO local magnitude per UTC day (days with events only)")]
+        one("max_magnitude", "ML", "max", "largest ARSO local magnitude per UTC day (days with events only)"),
+    ]
 
 
 def run(product: str, opts: Options) -> list[str]:
@@ -237,8 +314,16 @@ def run(product: str, opts: Options) -> list[str]:
     save_raw(json.dumps(coverage), NAME, "coverage.json")
 
     n_new = len(set(new["event_id"]) - set(old["event_id"]))
-    log.info("[%s] feed: %d events (%s → %s), %d new; archive: %d events, coverage %s",
-             NAME, len(new), new["time"].min(), new["time"].max(), n_new, len(ev), coverage)
+    log.info(
+        "[%s] feed: %d events (%s → %s), %d new; archive: %d events, coverage %s",
+        NAME,
+        len(new),
+        new["time"].min(),
+        new["time"].max(),
+        n_new,
+        len(ev),
+        coverage,
+    )
     save_frame(daily_series(ev, coverage), NAME, "daily")
     write_series_meta(NAME, _meta())
     return ["daily"]

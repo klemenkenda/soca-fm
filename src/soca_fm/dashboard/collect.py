@@ -4,6 +4,7 @@ processes, the ends of logs, disk space, which credentials are configured (names
 The inventory scan of the old pages (filecache.pkl, inventory.json, history.jsonl) was removed on
 2026-12-20 (D-050): the registry in the database says what data there is.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -30,8 +31,11 @@ OUT = DATA_DIR / "dashboard"
 log = logging.getLogger(__name__)
 
 # Sources that are live pollers: the archive grows only while they run.
-POLLERS = {"nap": "NAP live road feeds", "arso_live": "ARSO live feeds (AQ, meteo, hydro)",
-           "traffic": "NAP traffic counters"}
+POLLERS = {
+    "nap": "NAP live road feeds",
+    "arso_live": "ARSO live feeds (AQ, meteo, hydro)",
+    "traffic": "NAP traffic counters",
+}
 _SECRET_RE = re.compile(r"(?i)(token|key|secret|password|apikey|securityToken)=([^&\s\"']+)")
 
 
@@ -45,10 +49,14 @@ def processes() -> list[dict]:
     out = []
     try:
         if os.name == "nt":
-            cmd = ["powershell", "-NoProfile", "-Command",
-                   "Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | "
-                   "Select-Object ProcessId,ParentProcessId,CommandLine,"
-                   "@{n='Start';e={$_.CreationDate.ToString('s')}} | ConvertTo-Json -Compress"]
+            cmd = [
+                "powershell",
+                "-NoProfile",
+                "-Command",
+                "Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | "
+                "Select-Object ProcessId,ParentProcessId,CommandLine,"
+                "@{n='Start';e={$_.CreationDate.ToString('s')}} | ConvertTo-Json -Compress",
+            ]
             js = json.loads(subprocess.run(cmd, capture_output=True, text=True, timeout=30).stdout or "[]")
             js = [js] if isinstance(js, dict) else js
             rows = [(p["ProcessId"], p["ParentProcessId"], p.get("CommandLine") or "", p.get("Start")) for p in js]
@@ -69,12 +77,19 @@ def processes() -> list[dict]:
         if not m or _cmd_tail(by_pid.get(ppid, "")) == _cmd_tail(cl):
             continue
         args = _sanitize(m.group(1).split(" >")[0].strip())
-        out.append({"pid": pid, "started": start, "command": args, "source": args.split()[0] if args else "",
-                    "kind": "download"})
+        out.append(
+            {
+                "pid": pid,
+                "started": start,
+                "command": args,
+                "source": args.split()[0] if args else "",
+                "kind": "download",
+            }
+        )
     waits = _waiting()
     for p in out:
         w = waits.get(p["pid"])
-        if w and w["since"] >= _epoch(p["started"]):   # else: left by a dead process with the same pid
+        if w and w["since"] >= _epoch(p["started"]):  # else: left by a dead process with the same pid
             p["wait"] = {k: w.get(k) for k in ("state", "why", "since", "until")}
     return sorted(out, key=lambda p: p["started"] or "")
 
@@ -93,7 +108,7 @@ def _waiting() -> dict[int, dict]:
         try:
             w = json.loads(f.read_text(encoding="utf-8"))
             out.update({pid: w for pid in w["pids"]})
-        except (OSError, ValueError, KeyError):   # being written or removed
+        except (OSError, ValueError, KeyError):  # being written or removed
             continue
     return out
 
@@ -122,10 +137,16 @@ def recent_logs(hours: float = 48) -> list[dict]:
         if age > hours * 60:
             continue
         lines = [l for l in _tail(f) if l.strip()]
-        out.append({"log": f.name, "minutes_idle": round(age, 1), "size_bytes": st.st_size,
-                    "errors_recent": sum(" ERROR " in l for l in lines),
-                    "saved_recent": sum("] saved " in l for l in lines),
-                    "last": _sanitize(lines[-1][:240]) if lines else ""})
+        out.append(
+            {
+                "log": f.name,
+                "minutes_idle": round(age, 1),
+                "size_bytes": st.st_size,
+                "errors_recent": sum(" ERROR " in l for l in lines),
+                "saved_recent": sum("] saved " in l for l in lines),
+                "last": _sanitize(lines[-1][:240]) if lines else "",
+            }
+        )
     return sorted(out, key=lambda r: r["minutes_idle"])
 
 
@@ -136,9 +157,20 @@ def credentials() -> list[dict]:
             m = re.match(r"^\s*([A-Z][A-Z0-9_]+)\s*=\s*(.*)$", line)
             if m:
                 names[m.group(1)] = bool(m.group(2).strip())
-    wanted = ["CDSAPI_KEY", "CDSE_CLIENT_ID", "CDSE_CLIENT_SECRET", "NAP_USERNAME", "NAP_PASSWORD",
-              "ENTSOE_TOKEN", "EE_PROJECT", "EARTHDATA_USERNAME", "EARTHDATA_TOKEN",
-              "COPERNICUSMARINE_SERVICE_USERNAME", "COPERNICUSMARINE_SERVICE_PASSWORD", "OPEN_METEO_API_KEY"]
+    wanted = [
+        "CDSAPI_KEY",
+        "CDSE_CLIENT_ID",
+        "CDSE_CLIENT_SECRET",
+        "NAP_USERNAME",
+        "NAP_PASSWORD",
+        "ENTSOE_TOKEN",
+        "EE_PROJECT",
+        "EARTHDATA_USERNAME",
+        "EARTHDATA_TOKEN",
+        "COPERNICUSMARINE_SERVICE_USERNAME",
+        "COPERNICUSMARINE_SERVICE_PASSWORD",
+        "OPEN_METEO_API_KEY",
+    ]
     return [{"name": k, "configured": names.get(k, False)} for k in wanted]
 
 
@@ -149,7 +181,11 @@ def disk() -> dict:
 
 def git_version() -> str:
     try:
-        return subprocess.run(["git", "-C", str(PROJECT_ROOT), "log", "-1", "--format=%h %cd", "--date=short"],
-                              capture_output=True, text=True, timeout=10).stdout.strip()
+        return subprocess.run(
+            ["git", "-C", str(PROJECT_ROOT), "log", "-1", "--format=%h %cd", "--date=short"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        ).stdout.strip()
     except Exception:
         return ""
