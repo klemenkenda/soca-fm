@@ -9,6 +9,11 @@ Times are local (CET) unless marked UTC.
 - Wherever values of `pc_fvg` are shown, the credit says that they are not validated; the pages of the source and of its series say what cannot be compared. A new dashboard, Rivers and sea across the border, has the Soča at Gorizia, the Vipava at Savogna d'Isonzo, the Natisone, the Slizza, the sea level at Trieste and the waves off Grado. The days above a source's variables no longer cover each other when it is a day old.
 - To deploy: pull, web build, then `python -m soca_fm.api.dashboards sync`.
 
+## 2026-12-22: Slovenia now: names in Events by hour are whole (code)
+
+- The names of the kinds take the room that the longest needs; "Emergency interventions (112)" ran under the graph.
+- To deploy: pull and web build.
+
 ## 2026-12-22: The board shows risks only where they matter, D-129 (code)
 
 - Municipalities at risk of floods, landslides and fires are on the situation board only where ARSO warns of rain, floods or fire, or a river is or is expected to be high. The number of people follows the strength of the warning: a 10-, 100- or 500-year flood, and so for the grades of landslides and fires. The page behind the board lists all three. On a quiet day there are none on the board.
