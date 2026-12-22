@@ -48,6 +48,8 @@ def test_the_connectors_declare_what_ran_before_plan_09():
     arso = expected["arso_live"]["feeds"]
     arso["aq_latest"] = 180.0
     del arso["aq"]
+    # (D-125): ELES every quarter of an hour, for the last two days
+    expected["eles_slovenija"].update(every=15.0, late=360.0)
     # (D-118): groundwater
     arso["wells"] = 150.0
     expected["arso_live"]["title"] = "ARSO air quality, weather, rivers and groundwater"
