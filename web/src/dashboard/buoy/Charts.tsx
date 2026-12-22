@@ -495,7 +495,9 @@ function StormsDrawn({ waves, winds }: { waves: Row; winds: Row | undefined }) {
   const top = Math.max(...list.map((s) => s.wave));
   return (
     <div ref={ref}>
-      <p className={css.read}>{t('buoy.stormsWhole', { from: formatDay(waves.ts[0]!, lang), to: formatDay(waves.ts.at(-1)!, lang) })}</p>
+      {list.length > 0 && (
+        <p className={css.read}>{t('buoy.stormsWhole', { count: list.length, from: formatDay(waves.ts[0]!, lang), to: formatDay(waves.ts.at(-1)!, lang) })}</p>
+      )}
       {width > 0 && list.length === 0 && <p className={css.note}>{t('buoy.noStorms')}</p>}
       <ol className={css.storms}>
         {list.map((s) => (
