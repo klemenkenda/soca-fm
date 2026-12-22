@@ -758,6 +758,19 @@ def test_an_implausible_or_masked_value_is_a_data_alert_at_most(store):
     assert [a["state"] for a in store.alerts()] == ["closed"]
 
 
+def test_a_value_marked_invalid_ends_the_alert_on_it_at_once(store):
+    """A failed citizen sensor: its values are flagged from now on, and nobody is to be reminded of it."""
+    store.series("rad:1", "radioaktivnost", "dose_rate")
+    store.put("rad:1", [(0, 99999)])
+    store.run(1)
+    assert [(a["rule"], a["state"]) for a in store.alerts()] == [("range", "open")]
+    store.put("rad:1", [(30, 99999)], flag=4)
+    store.run(31)
+    store.put("rad:1", [(60, 99999)], flag=4)
+    store.run(61)
+    assert [(a["rule"], a["state"]) for a in store.alerts()] == [("range", "closed")]
+
+
 def test_only_official_series_raise_hazard_alerts(store):
     store.series(
         "citizen:1",

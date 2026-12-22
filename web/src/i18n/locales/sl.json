@@ -1254,6 +1254,8 @@
     "which": "Kateri",
     "short": "zunaj možnega območja",
     "noPrice": "ni cene",
+    "invalid": "ni uporabna",
+    "invalidHere": "Zadnja vrednost je označena kot neuporabna: senzor je v okvari ali v teh razmerah ne more meriti. Ni prikazana ne tu ne na grafu; datoteke jo ohranijo, kot je prišla od vira.",
     "here": "Zadnja vrednost je zunaj območja, ki je za to količino mogoče. Ni prikazana ne tu ne na grafu; datoteke jo ohranijo, kot je prišla od vira."
   },
   "scenario": {
