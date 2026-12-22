@@ -7,7 +7,7 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-22: Lake Cerknica and its area now, D-143 (code)
 
 - The lake is an object like the others; its page says the area now as a range, calculated from the level at Dolenje Jezero. New job `cerknica`, every 30 minutes; new quantity `water_area`; new in the API: `GET /entities/{id}/water`. Without an area the page says why.
-- To deploy: pull, `registry sync`, `infra cerknica` once (the lake and its history since 1954, about 77,000 values), `python -m soca_fm.store.maintenance aggregates --from-year 2026` (else the averages of the weeks before are missing from the charts of the new live series), `jobs restart api`, web build. The supervisor starts the new job by itself.
+- To deploy: pull, `registry sync`, `infra cerknica` once (the lake and its history since 1954, about 77,000 values), `python -m soca_fm.store.maintenance aggregates --from-day 2026-11-17` (five weeks, of all series, since the views know no single series; else the averages of the weeks before are missing from the charts of the new live series), `jobs restart api`, web build. The supervisor starts the new job by itself.
 
 ## 2026-12-22: Lakes are easier to find (code)
 
