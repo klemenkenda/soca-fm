@@ -1,6 +1,6 @@
 // The widgets of a dashboard: each takes its settings and the reader's filters and fetches what it
 // shows by itself, with its own loading, empty and failed states.
-import type { CSSProperties, ReactNode } from 'react';
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -20,7 +20,7 @@ import { AlertList } from '../components/alerts/AlertList';
 import { OfficialList } from '../components/alerts/OfficialWarnings';
 import { Attribution } from '../components/Attribution';
 import { useEventNames } from '../components/overview/eventNames';
-import { diverging, sequential } from '../components/overview/geo';
+import { diverging, sequential, WIND } from '../components/overview/geo';
 import overview from '../components/overview/overview.module.css';
 import { QuantityMap, useNewest } from '../components/overview/QuantityMap';
 import { Curve, hasNoValue } from '../components/SeriesChart';
@@ -29,6 +29,7 @@ import { Answer, Failed, Forbidden, Loading, NoData } from '../components/states
 import { Value } from '../components/Value';
 import { formatAge, formatDay, formatNumber, formatTime, formatUnit, plainCode, seriesLabel } from '../format';
 import { useNow } from '../hooks';
+import { eventColour, quantityColour } from '../colours';
 import { Titled } from './Titled';
 import { indicatorOf, ofSeries } from './about';
 import css from './dashboard.module.css';
@@ -36,7 +37,6 @@ import { ExposureBuildings, ExposureMap, ExposureRanking, ExposureSummary } from
 import { IndicatorBody } from './IndicatorWidget';
 import { Markdown } from './Markdown';
 import { isComplete, PERIODS, type Filters, type Of } from './spec';
-import { slot } from './tones';
 
 /** `numbers`: the series of all the numbers on the dashboard, which are asked for together. */
 export function Widget({ widget: w, filters, numbers }: {
@@ -112,6 +112,7 @@ function Frame({
   to,
   note,
   about,
+  quantity,
   children,
 }: {
   widget: DashboardWidget;
@@ -121,10 +122,17 @@ function Frame({
   note?: string;
   /** The indicator behind its "i", when the widget alone does not say which. */
   about?: string;
+  /** What it shows, once that is known: the card takes the colour of its field. */
+  quantity?: string | null;
   children: ReactNode;
 }) {
   const { i18n } = useTranslation();
   const own = i18n.language === 'sl' ? w.title_sl || w.title_en : w.title_en || w.title_sl;
+  const body = useRef<HTMLDivElement>(null);
+  // before the effects of a chart inside, which reads the colour when it is made
+  useLayoutEffect(() => {
+    if (quantity) body.current?.closest('section')?.style.setProperty('--tone', quantityColour(quantity));
+  }, [quantity]);
   return (
     <>
       {(own || title) && (
@@ -132,7 +140,9 @@ function Frame({
           <h2 className={css.title}>{to ? <Link to={to}>{own || title}</Link> : own || title}</h2>
         </Titled>
       )}
-      <div className={css.body}>{children}</div>
+      <div ref={body} className={css.body}>
+        {children}
+      </div>
       {note && <p className={css.note}>{note}</p>}
     </>
   );
@@ -154,7 +164,7 @@ function useSeriesTitle(series: Series | undefined) {
 function MapWidget({ widget, quantity }: { widget: Of<'map'>; quantity: string }) {
   const nameOf = useQuantityName();
   return (
-    <Frame widget={widget} title={nameOf(quantity)}>
+    <Frame widget={widget} title={nameOf(quantity)} quantity={quantity}>
       <QuantityMap quantity={quantity} />
     </Frame>
   );
@@ -172,7 +182,7 @@ function Ranking({ widget: w, quantity }: { widget: Of<'ranking'>; quantity: str
     .sort((a, b) => (order === 'highest' ? b.value - a.value : a.value - b.value))
     .slice(0, w.top ?? 10);
   return (
-    <Frame widget={w} title={t(`dashboard.rankingTitle.${order}`, { quantity: name })}>
+    <Frame widget={w} title={t(`dashboard.rankingTitle.${order}`, { quantity: name })} quantity={quantity}>
       {latest.isPending ? (
         <Loading />
       ) : latest.isError ? (
@@ -204,7 +214,13 @@ function Timeseries({ widget: w, filters }: { widget: Of<'timeseries'>; filters:
   const chart = useSeriesChart(w.series, PERIODS[w.period ?? filters.period], i18n.language);
   const title = useSeriesTitle(chart.data?.series);
   return (
-    <Frame widget={w} title={title} to={`/series/${w.series}`} about={ofSeries(chart.data?.series.key)}>
+    <Frame
+      widget={w}
+      title={title}
+      to={`/series/${w.series}`}
+      about={ofSeries(chart.data?.series.key)}
+      quantity={chart.data?.series.quantity}
+    >
       <Answer query={chart} isEmpty={(c) => hasNoValue(c.data)}>
         {({ series, data, rules, forecast, weather_km }) => (
           <div className={curve.chart}>
@@ -232,7 +248,7 @@ function Newest({ widget, id, numbers }: { widget: Of<'stat'>; id: number; numbe
   const data = latest.data?.items.find((s) => s.series_id === id);
   const title = useSeriesTitle(data);
   return (
-    <Frame widget={widget} title={title} about={ofSeries(data?.key)}>
+    <Frame widget={widget} title={title} about={ofSeries(data?.key)} quantity={data?.quantity}>
       <Answer query={latest}>
         {(page) => !data ? (
           latest.isPlaceholderData ? <Loading /> : <Forbidden />
@@ -360,7 +376,6 @@ function Bars({ widget: w }: { widget: Of<'bar'> }) {
           }
           const rows = [...by.entries()].sort((a, b) => (byDay ? a[0].localeCompare(b[0]) : b[1] - a[1]));
           const most = Math.max(...rows.map(([, n]) => n));
-          const kinds = [...by.keys()].sort(); // a kind keeps its colour when its place changes
           return (
             <>
               <ul className={`${overview.kinds} ${css.bars}`}>
@@ -371,7 +386,7 @@ function Bars({ widget: w }: { widget: Of<'bar'> }) {
                       <span
                         style={{
                           width: `${(100 * n) / most}%`,
-                          background: byDay ? 'var(--tone)' : slot(kinds.indexOf(key)),
+                          background: byDay ? 'var(--tone)' : eventColour(key),
                         }}
                       />
                     </span>
@@ -402,7 +417,7 @@ function Calendar({ widget: w }: { widget: Of<'heat_calendar'> }) {
   const unit = formatUnit(about?.unit);
   const say = (v: number) => `${formatNumber(v, lang, 1)}${unit ? ` ${unit}` : ''}`;
   return (
-    <Frame widget={w} title={t('dashboard.calendarTitle', { name: title })}>
+    <Frame widget={w} title={t('dashboard.calendarTitle', { name: title })} quantity={about?.quantity}>
       <Answer query={chart} isEmpty={(c) => hasNoValue(c.data)}>
         {({ series, data: d }) => {
           const cells = d.ts.flatMap((ts, i) => {
@@ -410,7 +425,9 @@ function Calendar({ widget: w }: { widget: Of<'heat_calendar'> }) {
             return v == null || Date.parse(ts) < start ? [] : [{ day: dayNumber(Date.parse(ts)), at: ts, v }];
           });
           const values = cells.map((c) => c.v);
-          const classes = series.quantity === 'air_temperature' ? diverging(values) : sequential(values);
+          const classes = /^(air|water)_temperature$/.test(series.quantity ?? '')
+            ? diverging(values)
+            : sequential(values, series.quantity?.startsWith('wind_') ? WIND : undefined);
           const firstWeek = Math.floor(dayNumber(start) / 7);
           const text = t('dashboard.calendarText', {
             min: say(Math.min(...values)),

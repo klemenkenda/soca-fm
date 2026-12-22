@@ -1,4 +1,4 @@
-import { eventColour, quakeClass, quakeColour, shade, temperatureColour } from './colours';
+import { eventColour, quantityColour, quakeClass, quakeColour, shade, temperatureColour } from './colours';
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
 
@@ -25,4 +25,14 @@ test('kinds of events have colours of their own, an unknown one is grey', () => 
   expect(eventColour('something_new')).toBe('var(--field-other)');
   expect(shade('red', 5)).toBe('red');
   expect(shade('red', 0)).toContain('28%');
+});
+
+test('a quantity has the colour of its field', () => {
+  expect(quantityColour('discharge')).toBe(quantityColour('groundwater_level'));
+  expect(quantityColour('water_temperature')).toBe('var(--field-water)');
+  expect(quantityColour('air_temperature')).toBe('var(--field-weather)');
+  expect(quantityColour('pm10')).toBe('var(--field-air)');
+  expect(quantityColour('electric_load')).toBe('var(--field-energy)');
+  expect(quantityColour('precipitation')).not.toBe(quantityColour('wind_speed'));
+  expect(quantityColour(undefined)).toBe('var(--accent)');
 });
