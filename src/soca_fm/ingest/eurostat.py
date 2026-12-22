@@ -32,7 +32,8 @@ PROVENANCE = dict(
     endpoints=["https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data"],
     licence="CC BY 4.0",
     licence_url="https://ec.europa.eu/eurostat/help/copyright-notice",
-    attribution="Source: Eurostat, dataset <code> (codes in series.jsonl)",
+    attribution="Source: Eurostat[, datasets <tables>]",
+    credit="Source: Eurostat",
     checked="2026-12-19",
 )
 

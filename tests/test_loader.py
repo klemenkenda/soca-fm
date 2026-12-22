@@ -334,6 +334,28 @@ def test_a_poll_younger_than_its_day_table_still_counts(store, data):
     assert loader.verify(only=["plants_live"])["differences"] == []
 
 
+def test_a_notice_of_a_source_newer_than_the_loader_waits_for_its_next_start(store, data, monkeypatch):
+    from soca_fm.events import files as event_files
+    from soca_fm.store import loader
+
+    path = data / "raw" / "newfeed" / "files" / "20261222" / "a.json"
+    path.parent.mkdir(parents=True)
+    path.write_text("[]", encoding="utf-8")
+    note = json.dumps({"path": "raw/newfeed/files/20261222/a.json", "source": "newfeed"})
+    outbox = data / "outbox"
+    outbox.mkdir(exist_ok=True)
+    (outbox / "20261222T210000_a.json").write_text(note, encoding="utf-8")
+    waiting = lambda: sorted(p.parent.name for p in outbox.rglob("*_a.json"))  # noqa: E731
+    assert loader.run(once=True) == 0 and waiting() == ["unknown"]
+    assert loader.run(once=True) == 0 and waiting() == ["unknown"]          # tried again, still not known
+    real = event_files.kind_of
+    monkeypatch.setattr(event_files, "kind_of", lambda p: "new" if "newfeed" in p else real(p))
+    read = []
+    monkeypatch.setattr(event_files, "load_file",
+                        lambda p, source, **kw: read.append(p) or loader.LoadResult(p, source, "loaded"))
+    assert loader.run(once=True) == 0 and len(read) == 1 and waiting() == ["20261222"]
+
+
 def test_without_the_database_the_notices_wait(store, data, monkeypatch, caplog):
     from soca_fm import config
     from soca_fm.store import db as store_db

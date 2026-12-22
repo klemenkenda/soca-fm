@@ -4,7 +4,8 @@ Columns:  source, variable, long_name, quantity, quantity_code, unit, setting, o
           valid_min, valid_max, note
   * a row matches series of ``source`` whose variable equals ``variable``; ``*`` in either
     is a wildcard pattern (exact rows win, then patterns in file order; ``*,*`` catches all);
-  * a pattern with ``:`` is matched against dataset:variable (``outage_line:*``);
+  * a pattern with ``:`` is matched against dataset:variable (``outage_line:*``); an exact ``dataset:variable``
+    wins over the plain variable, for a dataset with a unit of its own (``wind:windSpeed``);
   * series of one place that still share a name get what tells them apart appended, see distinguish();
   * ``long_name`` and ``setting`` may use {placeholders} filled from the series metadata
     ({variable}, {description}, {kind}, {table_title}, {dataset_title}, {dims}, …);
@@ -108,9 +109,9 @@ def lookup(source: str, meta: dict, table=None) -> dict:
     if _matched.get(None) is not patterns:
         _matched.clear()
         _matched[None] = patterns
-    r = exact.get((source, var))
+    full = f"{meta.get('dataset')}:{var}"  # a pattern with ":" is dataset:variable (outage_line:*)
+    r = exact.get((source, full)) or exact.get((source, var))
     if r is None:
-        full = f"{meta.get('dataset')}:{var}"  # a pattern with ":" is dataset:variable (outage_line:*)
         key = (source, var, full)
         if key not in _matched:
             _matched[key] = next(

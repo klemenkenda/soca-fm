@@ -10,6 +10,106 @@ Times are local (CET) unless marked UTC.
 - Search on the map of objects: a lake or a town comes before the stations, counters, catchments, model points and patches of the same name.
 - Tests of the web wait up to 8 s for what they look for, not 1 s: on a busy machine a sound test failed. Deploy: restart the API, build the web.
 
+## 2026-12-22: The 16-bit numbers are on the list for the hardening (plan)
+
+- Plan 20 has a new item, by the owner's decision: the numbers of sources, quantities and forecast models go from 16 to 32 bits, with the columns concerned, their sizes and how to do it. Until then numbers are only spent on what is new (#282) and a check warns in time (#297).
+- Rule for new tables in plan 00: a generated id is at least `integer`.
+
+## 2026-12-22: Products of large sources with their DOIs on Data and licences (code)
+
+- Google Earth Engine, Copernicus Marine, the Copernicus Climate Data Store and the published datasets said "product DOIs below" where nothing was listed. The page now lists each product we hold files of, with its authors and DOI; the sentences point there. Where our records name no DOI (Sentinel-1 and Sentinel-5P), it says so.
+- All 34 DOIs were asked at doi.org on 22 December and carry the titles we have. Not listed, as we hold no files of them: the sea level forecast of Copernicus Marine and the CAMS reanalyses.
+- Deploy: restart the API, build the web, in any order; the registry job writes the lists at its next run.
+
+## 2026-12-22: Credits with real dates in place of placeholders (code)
+
+- The credits of 13 sources said `<date of the file>`, `[year]`, `<code>` and the like. The registry now fills in dates, years and table names from the files we hold at every sync (`registry/credits.py`), so they follow new downloads; what is not known is left out.
+- Beside data only the credit that belongs to them is shown: the landslide map of DRSV only with landslides, the tables of Eurostat and SURS only on the page Data and licences, which has every credit in full.
+- Tests: no placeholder in any credit, with files and without, nor in the texts of the site. Deploy: restart the API and the registry job runs by itself within 30 minutes (until then the old texts stay); no migration.
+
+## 2026-12-22: A warning before the numbers of a table run out (code)
+
+- The scheduler asks once an hour how far every counter of ids is, against the largest number of its column: a warning from 70 %, critical from 90 %, in Operations and on the system page. When the counters may not be read, it says so.
+- Migration 0025: the application role may read the counters (read only). Deploy: migrate, then restart the scheduler and the API; the web needs a build for the texts.
+
+## 2026-12-22: Eight wind stations of NAP are in m/s, not km/h, D-153 (code)
+
+- The 16 series `nap:wind:1` to `nap:wind:8` (wind and gust, Vipava valley) were labelled km/h since the first value of 18 December, so they read 3.6 times too low. The values were always right as m/s: only the label changes, no stored value. No alert, forecast or dashboard used them.
+- To deploy: pull, `python -m soca_fm.registry sync --source nap`, `jobs restart api`. No migration. To undo: revert and the same two commands.
+
+## 2026-12-22: Daily values of ARSO's main weather stations stay up to date, D-151 (code)
+
+- New job `arso_meteo_main`: temperature, precipitation, snow, sunshine and cloud of the 13 main stations that still report, Kredarica among them. They had stood still since the archive was read on 18 December. One request per station and day through the shared gate, between 10:00 and 20:00 UTC, only for the days that are not yet whole.
+- The first run also brings the days since 16 December.
+- To deploy: pull. The scheduler reloads itself and starts the job, which waits for its time of day. No migration.
+
+## 2026-12-22: Snow on Kredarica, a dashboard with every day since 1955, D-149 (code)
+
+- `/dashboards/kredarica`, public: the snow at the hut against a pole with metres, with a slider and Play; one winter against all others; the deepest snow of every winter; the chosen date in every year; all days at a glance. It uses the daily values we hold and says the date of the last one.
+- `GET /api/v1/series/days?key=…` gives up to four whole series by the day in one answer.
+- The slider, Play and the picture of all days, made for Lake Cerknica, are parts of their own now (`web/src/dashboard/through/`); nothing changes on that page.
+- To deploy: pull, `jobs restart api`, web build.
+
+## 2026-12-22: Car parks of Ljubljana, live, D-152 (code)
+
+- New source `lpt_parking`: free spaces at 24 car parks of LPT, every 10 minutes, with a login only, since LPT states no licence. Three of them have no position yet.
+- To deploy: pull, `jobs restart loader`, wait for the first load of `lpt_parking`, then `jobs restart registry` once and `jobs restart api`; web build for the names. The supervisor starts the loop `lpt_parking` (do not start it by hand). No migration.
+
+## 2026-12-22: Lake Cerknica: play of the coming days (code)
+
+- A button of its own plays the forecast from today to its last day, one day a second; without a forecast it is not there. Play from the past slows to the same pace when it reaches today. Two violet lines show the lowest and the highest shore expected, and the picture itself says "Forecast" and, after the seventh day, that rain is hardly foreseen.
+- The lines of the earlier years begin with their own level and are no longer joined to today's.
+- To deploy: pull, web build.
+
+## 2026-12-22: Lake Cerknica, the courses of earlier years begin at the level of now (code)
+
+- They were matched to the mean of the day before and drawn from the newest reading, so on a day when the lake rose by 30 cm they lay too low, and a day late. Now they are matched to the newest reading. The forecast itself was not affected.
+- To deploy: pull, `jobs restart api`.
+
+## 2026-12-22: Small power plants and airfields on the map of objects, D-144 (code)
+
+- `python -m soca_fm.infra plants`: 9 more large plants, positions for TE Šoštanj, TE-TOL, PE Brestanica and ČHE Avče, the airports Portorož and Cerklje ob Krki; and as new types that are not critical some 830 small plants and 36 airfields. Connector `osm` has a new product `power` (by hand, a download of 0.3 GB of which 0.5 MB stays), which needs the new extra `osm`.
+- Maribor, Novo mesto and Ljubljana airports were called after the villages they lie in.
+- From the deployment of the power cuts: the loader puts a notice it does not know into `outbox\unknown` and tries it again when it next starts; before, it ticked off the first files of a new source of events as done. `registry sync --source X` works for a source that has only events.
+- To deploy: pull, `uv pip install -e ".[osm]"`, `ingest osm power`, `infra utilities --layers power,airports --again`, `infra plants`, then `infra landslides`, `infra wildfire`, `infra exposure` and `infra dependencies` (15 new critical places); `jobs restart loader`, `jobs restart api`, web build. No migration.
+
+## 2026-12-22: Lake Cerknica: the coming days on its dashboard (code)
+
+- The slider goes on into the days of the forecast (D-146), each with its range; from the eighth day on the page says that rain is hardly foreseen. A new picture, the coming weeks: the forecast, and what the lake did in earlier years from a similar level, named as past years and not as a forecast.
+- Without a forecast of the last 36 hours the slider ends today, as before.
+- To deploy, after D-146: pull, `jobs restart api`, web build, `python -m soca_fm.api.dashboards sync`.
+
+## 2026-12-22: Forecast of the level and area of Lake Cerknica, D-146 (code)
+
+- New forecast group `lake_cerknica` with the model `lake_level`: ten days, once a day at 08:20 UTC. New series `soca:cerknica:level:daily`, written by the job `cerknica`. `GET /api/v1/lakes/cerknica/history` gives the coming days with their ranges and the courses of earlier years in `forecast`, so the dashboard shows them without a change of its own.
+- To deploy: pull, `infra cerknica --again` (about 26,000 new values, the daily level since 1954; the area is written again as it is), then `jobs restart forecast` and `api`, web build. The order matters: the restarted service makes up for the newest 08:20 UTC by itself within minutes, but asks only once, so the series must be there.
+
+## 2026-12-22: Lake Cerknica, corrections after a look at the live pages (code)
+
+- The panel of the map names the Copernicus Sentinel data, as their licence asks. The largest extent is dashed also when the lake is chosen, as the text says. The whole lake is in view beside the panel. The lake's page has paragraphs, details behind "More", and the names of its series in both languages.
+
+## 2026-12-22: Lake Cerknica: the water follows the day in play (code)
+
+- In play, and while the slider was dragged quickly, the water stood still while the day, level and area went on. It was seen on the live page and not in the tests, which ran with less motion. Now every day of play is drawn as it is, and a browser test compares the drawn water with the level named, with and without motion.
+- To deploy: pull, web build.
+
+## 2026-12-22: Lake Cerknica: its history in a quarter of a second (code)
+
+- Whenever the answer had fallen out of the cache, `GET /api/v1/lakes/cerknica/history` took 6 s for a visitor without a login. The numbers of the series are now looked up before the readings are asked for: 0.24 s on sentinel, with the same answer.
+- To deploy: pull, `jobs restart api`.
+
+## 2026-12-22: Power cuts of three distributors, D-145 (code)
+
+- New source `power_cuts`: planned and unplanned cuts of Elektro Maribor, Gorenjska and Primorska, every 15 minutes, as events (`power_cut_planned`, `power_cut_unplanned`). For users with access to restricted data only. House numbers are dropped before anything is stored.
+- On the map the layer "Power cuts" shows the cuts that last and those announced, and says that the areas of Elektro Ljubljana and Elektro Celje are missing. Without access it says so, and shows no number.
+- To deploy: pull; `python -m soca_fm.registry sync --source power_cuts`; restart the scheduler, the loader and the API; web build. No migration.
+
+## 2026-12-22: Lake Cerknica through time, D-148 (code)
+
+- New dashboard Lake Cerknica (`lake-cerknica`, public): the floor of the lake between its hills, filling and emptying with one slider from 1954 over today into the days ahead, with a play button and jumps to the highest water and the longest dry time; the same date in other years; the usual year; every day since 1954 at a glance. A new kind of widget, `lake`.
+- New route `GET /api/v1/lakes/cerknica/history`: the level of every day, the curve that makes an area of it, and the forecast once there is one.
+- To deploy, after the area and the outline of the lake: pull, `jobs restart api`, web build, `python -m soca_fm.api.dashboards sync`.
+
 ## 2026-12-22: The water of Lake Cerknica on the map of objects (code)
 
 - The lake chosen on the map of objects: the water at today's level is filled, the largest extent is a dashed edge. Below 250 cm no outline, and the page says why. Tiles of entities have a new property `changes`.

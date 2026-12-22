@@ -1,0 +1,31 @@
+{
+ "corners": [
+  [
+   14.313989,
+   45.789961
+  ],
+  [
+   14.424887,
+   45.790573
+  ],
+  [
+   14.425765,
+   45.705071
+  ],
+  [
+   14.315036,
+   45.70446
+  ]
+ ],
+ "order": "top left, top right, bottom right, bottom left",
+ "width": 862,
+ "height": 950,
+ "crs": "EPSG:32633",
+ "origin": [
+  446680.0,
+  5070940.0
+ ],
+ "pixel_m": 10,
+ "cm_per_step": 5,
+ "outside": 255
+}

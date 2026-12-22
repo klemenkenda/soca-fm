@@ -52,6 +52,7 @@ COMPONENTS: dict[str, tuple[str, tuple[str, ...]]] = {
 # Problems the scheduler finds that belong to no single job: component and the name of the part.
 SURROUNDINGS = {
     "database": ("database", "answers"),
+    "counters": ("database", "counters"),
     "loader_lag": ("loader", "lag"),
     "web": ("site", "web"),
     "peer": ("peer", "peer"),

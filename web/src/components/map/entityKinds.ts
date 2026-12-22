@@ -24,7 +24,7 @@ export const GROUPS: { id: string; colour: string; types: string[] }[] = [
   {
     id: 'energy',
     colour: 'var(--cat-4)',
-    types: ['power_plant', 'substation', 'gas_point', 'fuel_depot', 'power_line', 'gas_pipeline', 'supply_area'],
+    types: ['power_plant', 'substation', 'gas_point', 'fuel_depot', 'power_line', 'gas_pipeline', 'supply_area', 'small_power_plant'],
   },
   {
     id: 'water',
@@ -59,6 +59,7 @@ export const GROUPS: { id: string; colour: string; types: string[] }[] = [
       'road_segment',
       'railway_segment',
       'bike_station',
+      'airfield',
     ],
   },
   { id: 'public', colour: 'var(--cat-3)', types: ['school', 'kindergarten', 'public_building', 'telecom_site'] },
@@ -90,7 +91,19 @@ const FLAT = new Set(['water_body']);
 export const SECTIONS_FROM = 12;
 
 /** What a visitor sees first: the places that matter in an emergency, and the lakes, by which one finds one's way. */
-export const FIRST = ['fire_station', 'police_station', 'hospital', 'health_centre', 'power_plant', 'substation', 'dam', 'airport', 'water_body'];
+export const FIRST = [
+  'fire_station',
+  'police_station',
+  'hospital',
+  'health_centre',
+  'power_plant',
+  'small_power_plant',
+  'substation',
+  'dam',
+  'airport',
+  'airfield',
+  'water_body',
+];
 
 const looks = new Map<string, Look>(
   GROUPS.flatMap((g) =>

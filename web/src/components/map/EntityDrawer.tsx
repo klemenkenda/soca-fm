@@ -33,11 +33,13 @@ function Facts({ data }: { data: Detail }) {
   if (register.dry === true) add('kind', t('entityMap.kind.dry'));
   add('address', register.address);
   add('operator', register.operators ?? attrs.operator ?? attrs.franchise);
+  add('power', register.power_mw, ' MW', 3);
   add('voltage', register.voltage_kv, ' kV', 0);
   add('length', register.length_km ?? attrs.length_km, ' km');
   add('area', register.area_km2, ' km²');
   if (typeof register.area_m2 === 'number' && register.area_m2 > 0) add('area', formatArea(register.area_m2, lang));
   add('section', register.section);
+  add('publisher', register.publisher);
   if (data.lat != null && data.geom_quality !== 'exact') add('position', t(`geomQuality.${data.geom_quality}`));
   return (
     <dl className={own.facts}>

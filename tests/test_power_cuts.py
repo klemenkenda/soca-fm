@@ -1,0 +1,156 @@
+"""Power cuts of the distributors (D-145): what is read and what is not kept, the events, who may see them.
+
+The addresses are invented. The first tests need nothing; those with ``store`` need a database (see conftest).
+"""
+
+import gzip
+import json
+
+import pytest
+import requests
+
+from soca_fm.events import files as event_files
+from soca_fm.events import power_cuts as reader
+from soca_fm.ingest import common
+from soca_fm.ingest import power_cuts as P
+from soca_fm.ingest.contract import Options
+from soca_fm.registry.sources import ACCESS
+from test_events import data, events, put, q, store  # noqa: F401  (fixtures)
+
+
+def planned(code=11, start="2026-12-23T08:00:00", end="2026-12-23T11:00:00", cancelled=False, feeder="I-03 OM. LIPA 101"):
+    return {"id": f"mm-{code}-0", "region": "mm", "area": "Maribor mesto", "substation": "T-100 LIPA", "substationCode": str(code),
+            "feeder": feeder, "reason": "Zamenjava drogov", "affectedArea": "LIPOVA ULICA 6 - 20", "startsAt": start,
+            "endsAt": end, "cancelled": cancelled}  # fmt: skip
+
+
+def point(code=11, out=False, start="2026-12-22T20:10:00"):
+    return {"id": f"p-{code}", "code": code, "name": "T-100 LIPA", "lat": 46.5, "lng": 15.6, "status": "x", "feeder": "LIPA 101",
+            "startedAt": start, "onOutageMap": out, "onPlannedMap": not out}  # fmt: skip
+
+
+NOTICE = """<div class="izklopiSeznam"><div class="item visible kranj" data-time="2026-12-23" data-search="kranj lipova ulica 31 ">
+<div class="value date"><img src="/i/stanje_omrezja_datum.svg"> 23.12.2026</div>
+<div class="value time"><img src="/i/stanje_omrezja_cas.svg">08:00 - 11:00</div>
+<div class="value location"><img src="/i/stanje_omrezja_kraj.svg">KN Kranj</div>
+<div class="value station"><img src="/i/stanje_omrezja_trans.svg">Transformatorska postaja LIPA</div>
+<div class="value type"><img src="/i/stanje_omrezja_type.svg">Vzdrževalna dela</div>
+<div class="description"><p><strong><u>Vzrok:</u></strong> Revizija</p><p>Obveščamo odjemalce na območju postaje LIPA, da bo ...</p>
+<p>KRANJ LIPOVA ULICA 31, 33 A, 35</p><p><small>* Seznam je informativen</small></p></div></div></div>"""
+
+
+def row(kind="0", street="LIPOVA ULICA", start="23.12.2026 9:00", end="23.12.2026 11:00", town="Tolmin - 5220"):
+    return (f"<tr data-kraj='{town}' data-ulica-naziv='{street}' data-ulica-stevilke='31, 33 A' data-start-datetime='{start}' "
+            f"data-end-datetime='{end}' data-tip-value='{kind}' data-tip-naziv='x'><td>+</td></tr>")  # fmt: skip
+
+
+def test_no_house_number_is_kept():
+    cuts = P.maribor({"items": [planned()]}, {"points": [point()]}) + P.gorenjska(NOTICE) + P.primorska(row())
+    kept = P.packed(cuts).decode()
+    for number in ("31", "33 A", "35", "101", "6 - 20"):
+        assert number not in kept
+    assert "KRANJ LIPOVA ULICA" in kept and "LIPOVA ULICA 6" not in kept
+    assert P.without_numbers("ZGORNJE JEZERSKO 28, 28 A") == "ZGORNJE JEZERSKO"
+
+
+def test_what_each_distributor_says():
+    m = P.maribor({"items": [planned(), planned(12, cancelled=True)]}, {"points": [point(), point(13, out=True)]}, {"12": [46.1, 15.1]})
+    assert [(c["kind"], c["state"], c["lat"]) for c in m] == [
+        ("planned", "announced", 46.5), ("planned", "cancelled", 46.1), ("unplanned", "announced", 46.5)]  # fmt: skip
+    (g,) = P.gorenjska(NOTICE)
+    assert (g["station"], g["area"], g["start"], g["reason"]) == ("LIPA", "Kranj", "2026-12-23T08:00:00", "Revizija")
+    p = P.primorska(row() + row("2") + row("9") + row("1"))
+    assert [(c["kind"], c["state"]) for c in p] == [("planned", "announced"), ("unplanned", "announced"), ("planned", "cancelled")]
+    assert p[0]["town"] == "Tolmin" and p[0]["start"] == "2026-12-23T09:00:00"
+
+
+def test_a_page_of_apology_is_not_an_empty_list():
+    with pytest.raises(ValueError):
+        P.gorenjska("<html>Napaka</html>")
+    with pytest.raises(KeyError):
+        P.maribor({"error": 1}, {"points": []})
+
+
+def test_only_a_changed_list_is_stored_and_one_silent_site_stops_no_other(monkeypatch, tmp_path):
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    lists = {"maribor": [{"a": 1}], "gorenjska": [{"b": 1}]}
+
+    def silent(_s):
+        raise requests.ConnectionError("no answer")
+
+    monkeypatch.setattr(P, "DISTRIBUTORS", {"primorska": silent, **{k: (lambda _s, k=k: lists[k]) for k in lists}})
+    files = lambda: sorted(p.name.split("_")[0] for p in tmp_path.rglob("*.json.gz"))  # noqa: E731
+    with pytest.raises(RuntimeError, match="primorska"):
+        P.run("cuts", Options())
+    assert files() == ["gorenjska", "maribor"]
+    monkeypatch.setattr(P, "DISTRIBUTORS", {k: (lambda _s, k=k: lists[k]) for k in lists})
+    assert P.run("cuts", Options()) == [] and files() == ["gorenjska", "maribor"]
+
+
+def test_branches_of_one_station_are_one_event_in_utc():
+    cuts = P.maribor({"items": [planned(), planned(end="2026-12-23T12:30:00", feeder="I-04")]}, {"points": []})
+    (e,) = reader.rows("maribor", cuts)
+    assert e["type"] == "power_cut_planned" and e["ext_id"] == "maribor:planned:11:20261223T0700"
+    assert (e["t_start"].isoformat(), e["t_end"].isoformat()) == ("2026-12-23T07:00:00+00:00", "2026-12-23T11:30:00+00:00")
+    assert e["geom_quality"] == "unknown" and reader.rows("maribor", P.maribor({"items": [planned(cancelled=True)]}, {"points": []})) == []
+
+
+def test_only_with_a_login():
+    assert ACCESS["power_cuts"][0] == "restricted"
+
+
+# ------------------------------------------------------------------ with a database
+def stored(data, who, stamp, cuts):  # noqa: F811
+    return put(data, f"raw/power_cuts/files/20261222/{who}_20261222T{stamp}.json.gz", gzip.compress(P.packed(cuts)))
+
+
+def load(path):
+    res = event_files.load_file(path, "power_cuts")
+    assert res.status == "loaded", res
+
+
+def test_a_cut_that_leaves_the_list(store, data):  # noqa: F811
+    first = P.maribor({"items": [planned(1), planned(2, "2026-12-22T19:00:00", "2026-12-22T23:00:00")]}, {"points": [point(3, out=True)]})
+    load(stored(data, "maribor", "190000", first))
+    load(stored(data, "primorska", "190100", P.primorska(row())))
+    assert q(store, "SELECT count(*) FROM event WHERE type LIKE 'power_cut%'")[0][0] == 4
+    load(stored(data, "maribor", "200000", []))  # all three gone; the other distributor's stays
+    left = q(store, "SELECT ext_id, to_char(t_end AT TIME ZONE 'UTC', 'HH24:MI'), attrs->>'ended_early', access_class FROM event ORDER BY ext_id")
+    assert [tuple(r) for r in left] == [
+        ("maribor:planned:2:20261222T1800", "20:00", "true", "restricted"),
+        ("maribor:unplanned:3:20261222T1910", "20:00", "true", "restricted"),
+        ("primorska:planned:Tolmin/LIPOVA ULICA:20261223T0800", "10:00", "false", "restricted"),
+    ]
+
+
+def test_a_place_by_name(store, data):  # noqa: F811
+    box = lambda x, y: f"ST_Multi(ST_MakeEnvelope({x}, {y}, {x + 0.02}, {y + 0.02}, 4326))"  # noqa: E731
+    for name, x, y in (("Tolmin", 13.7, 46.18), ("Volče", 13.72, 46.17), ("Volče", 15.0, 45.6), ("Kranj", 14.35, 46.23)):
+        with store.connect() as conn:
+            conn.execute(f"INSERT INTO entity (type, name, geom, geom_quality) VALUES ('settlement', '{name}', {box(x, y)}, 'exact')")
+    load(stored(data, "primorska", "190000", P.primorska(row(street="VOLČE") + row(street="LIPOVA ULICA"))))
+    load(stored(data, "gorenjska", "190000", P.gorenjska(NOTICE)))
+    got = q(store, "SELECT attrs->'places'->>0, round(ST_X(geom)::numeric, 2), geom_quality FROM event ORDER BY 1")
+    assert [(a, float(b), c) for a, b, c in got] == [
+        ("KRANJ LIPOVA ULICA", 14.36, "settlement"), ("LIPOVA ULICA", 13.71, "settlement"), ("VOLČE", 13.73, "settlement")]  # fmt: skip
+
+
+def test_nobody_without_a_grant_sees_a_cut(store, data):  # noqa: F811
+    """No login, or a login without a grant: nothing, neither in the list, nor in the counts and the density."""
+    import datetime as dt
+
+    from soca_fm.auth import Access
+    from soca_fm.store.queries import events as queries
+
+    load(stored(data, "maribor", "190000", P.maribor({"items": [planned()]}, {"points": [point()]})))
+    a, b = dt.datetime(2026, 12, 23, tzinfo=dt.UTC), dt.datetime(2026, 12, 24, tzinfo=dt.UTC)
+    with store.connect() as conn:
+        (source_id,) = conn.execute("SELECT source_id FROM source WHERE name = 'power_cuts'").fetchone()
+        (event_id,) = conn.execute("SELECT event_id FROM event").fetchone()
+        kinds = queries.with_children(conn, ["power_cut"])
+        everybody, granted = Access(), Access(user_id=1, via="session", restricted_sources=frozenset({source_id}))
+        for access, n in ((everybody, 0), (granted, 1)):
+            assert len(queries.events(conn, access, types=kinds)) == n
+            assert (queries.event(conn, access, event_id) is not None) == bool(n)
+            assert ("power_cut" in str(queries.summary(conn, access, start=a, end=b))) == bool(n)
+        assert not queries.density(conn, everybody, types=kinds, start=a, end=b)["cells"]

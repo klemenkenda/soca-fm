@@ -91,7 +91,7 @@ def test_the_lake_its_gauge_and_its_area(db, gauge):
     assert values(db, "daily") == [(DAY, pytest.approx(cerknica.area([300])[0][0]))]
     low, now, high = (values(db, "live", v)[0][1] for v in ("area_low", "area", "area_high"))
     assert low < now < high
-    kinds = "SELECT DISTINCT kind, unit, access_class FROM series WHERE key LIKE 'soca:cerknica:%%'"
+    kinds = "SELECT DISTINCT kind, unit, access_class FROM series WHERE key LIKE 'soca:cerknica:area%%'"
     assert db.execute(kinds).fetchall() == [("derived", "km2", "public")]
 
 

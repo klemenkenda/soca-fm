@@ -389,6 +389,8 @@ def _published_rows() -> list[dict]:
 
 
 def report() -> str:
+    from soca_fm.registry import credits  # the registry reads this module
+
     srcs = sources()
     host = socket.gethostname()
     L = [
@@ -463,7 +465,7 @@ def report() -> str:
             L.append(f"- **Documentation:** {reg['docs']}")
         L.append("- **Endpoints used by the downloader:** " + ", ".join(f"`{e}`" for e in reg.get("endpoints", [])))
         L.append(f"- **Licence:** {reg.get('licence', '–')} ({reg.get('licence_url', '–')})")
-        L.append(f"- **Attribution:** {reg.get('attribution', '–')}")
+        L.append(f"- **Attribution:** {credits.filled(reg, None).get('attribution', '–')}")
         for c in reg.get("citations", []):
             L.append(f"- **Cite:** {c}")
         for k, v in (reg.get("products") or {}).items():

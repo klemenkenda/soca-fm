@@ -220,14 +220,24 @@ def box(text: str | None) -> tuple[float, float, float, float] | None:
 
 
 # ------------------------------------------------------------------ attribution
-def credits(request: Request, db: Db, source_ids: Any) -> list[dict[str, Any]]:
-    """Who to credit for an answer made from these sources (their licences ask for it)."""
+def credits(request: Request, db: Db, source_ids: Any, whole: bool = False) -> list[dict[str, Any]]:
+    """Who to credit for an answer made from these sources (their licences ask for it). ``whole``: also those behind
+    parts of a source that few answers show, such as the landslide map."""
     state = request.app.state
     if state.credits is None or state.credits[0] < dt.datetime.now(dt.UTC).timestamp() - CREDITS_TTL_S:
         state.credits = (dt.datetime.now(dt.UTC).timestamp(), system.source_credits(db.conn))
     table = state.credits[1]
     found = [table[i] for i in sorted({int(i) for i in source_ids if i is not None}) if i in table]
     return sorted(
-        ({"source": c["name"], **{k: c[k] for k in ("title", "attribution", "licence", "licence_url")}} for c in found),
+        (
+            {
+                "source": c["name"],
+                "title": c["title"],
+                "attribution": c["attribution"] if whole else c["credit"] or c["attribution"],
+                "licence": c["licence"],
+                "licence_url": c["licence_url"],
+            }
+            for c in found
+        ),
         key=lambda c: c["source"],
     )

@@ -64,7 +64,18 @@ PROVENANCE = dict(
     licence="CC BY 4.0 (ERA5 and CAMS datasets); CEMS-FLOODS datasets licence (EFAS, GloFAS)",
     licence_short="CC BY 4.0; CEMS-FLOODS licence",
     licence_url="https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land-timeseries",
-    attribution="Cite each dataset by its DOI (products below); licence per dataset from the CDS/ADS/EWDS catalogue",
+    attribution="Copernicus Climate Change Service, Atmosphere Monitoring Service and Emergency Management Service (ECMWF); "
+    "each dataset with its DOI on the page Data and licences",
+    held={
+        "reanalysis-era5-land-timeseries": ["files/era5land_ts/*"],
+        "reanalysis-era5-single-levels-timeseries": ["files/era5_ts/*"],
+        "cams-solar-radiation-timeseries": ["files/cams_solar_ts/*"],
+        "cams-europe-air-quality-forecasts": ["files/cams_eu_forecast/*"],
+        "cams-europe-air-quality-reanalyses": ["files/cams_eu_reanalysis/*"],
+        "efas-historical": ["files/efas_historical/*"],
+        "efas-forecast": ["files/efas_forecast/*"],
+        "cems-glofas-historical": ["files/glofas_historical/*"],
+    },
     products={
         "reanalysis-era5-land-timeseries": dict(
             licence="CC BY 4.0",

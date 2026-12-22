@@ -69,7 +69,7 @@ PROVENANCE = dict(
     "Platform: Earth Engine terms of service",
     licence_short="Copernicus Sentinel terms; USGS public domain; CC BY 4.0",
     licence_url="https://earthengine.google.com/terms/",
-    attribution="Contains modified Copernicus Sentinel data [year]; Landsat courtesy of the U.S. Geological Survey; "
+    attribution="Contains modified Copernicus Sentinel data[ <years:s1,s2>]; Landsat courtesy of the U.S. Geological Survey; "
     "processed in Google Earth Engine",
     products={
         "COPERNICUS/S2_SR_HARMONIZED": "Copernicus Sentinel-2 L2A; terms: https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",

@@ -52,8 +52,9 @@ PROVENANCE = dict(
     "publicly accessible, free to use and reuse when the source is named",
     licence_short="CC BY 4.0",
     licence_url="https://creativecommons.org/licenses/by/4.0/",
-    attribution="Direkcija Republike Slovenije za vode, Hidrografija, <date of the file>; landslide map: Geološki "
-    "zavod Slovenije and Direkcija Republike Slovenije za vode",
+    attribution="Direkcija Republike Slovenije za vode, Hidrografija[, <date:areas,area_objects,lines,catchments>]; "
+    "landslide map: Geološki zavod Slovenije and Direkcija Republike Slovenije za vode[, <date:landslide>]",
+    credit="Direkcija Republike Slovenije za vode, Hidrografija[, <date:areas,area_objects,lines,catchments>]",
     notes="Grid D96/TM (EPSG:3794), kept as published. The flood layers are the dataset 'Integralna karta "
     "poplavne nevarnosti (IKPN)' on OPSI, same publisher and licence. The landslide map (made by Geološki zavod "
     "Slovenije) and the hydrographic areas fall under DRSV's general terms, CC BY 4.0 "

@@ -119,15 +119,18 @@ def sync(
     raw = Path(raw)
     names = folders(raw)
     wanted = sorted(set(only)) if only else names
-    unknown = sorted(set(wanted) - set(names))
+    unknown = sorted(set(wanted) - set(names) - sources.ACCESS.keys())
     if unknown:
         raise ValueError(f"no series.jsonl under {raw} for: {', '.join(unknown)}")
+    wanted = [name for name in wanted if name in names]  # a source of events alone has no series
     version = rules_version()
     now = {name: signature(raw, name, version) for name in names}
     with db.use(conn) as c:
         before = _signed(c)
     changed = [name for name in wanted if before.get(name) != now[name]]
     if not (changed or only or force or dry_run):
+        with _transaction(conn, False) as c:  # a file without series may be new: its date is in the credit
+            sources.sync(c, modules, raw)
         return {
             "dry_run": False,
             "unchanged": True,
@@ -140,7 +143,7 @@ def sync(
     groups = entities.clusters(places, entities.overrides())
     out: dict[str, Any] = {"dry_run": dry_run, "series": {}}
     with _transaction(conn, dry_run) as c:
-        out["sources"] = sources.sync(c, modules)
+        out["sources"] = sources.sync(c, modules, raw)
         out["quantities"] = quantities.sync(c)
         out["entity_types"] = entities.sync_types(c)
         out["entities"] = entities.apply(c, groups)
