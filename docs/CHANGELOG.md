@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22 04:47: Deployed, the switch-off of forecast warnings (D-124)
+
+- sentinel at `3d64b72` (#230, #231): `rules` and `api` restarted, web built. No group is switched off; the first can be judged about 28 December.
+- Two sessions pulled at the same second, so one pull failed with "local changes would be overwritten". Nothing was changed by hand: the other pull had finished it, and the checkout is clean.
+
 ## 2026-12-22: Plan 13 closed; a forecast that does worse than naive warns of nothing (code)
 
 - Asked by the owner (D-124). Over 30 days of live scores, from the seventh day of scores on: the group's open forecast warnings end, none opens, and the page Operations marks the group. No group is below zero now.
