@@ -228,6 +228,16 @@ export function useEntity(id: number, lang: string, enabled = true) {
   });
 }
 
+/** The area now of a lake that comes and goes (`water_today` among its attributes). */
+export function useWaterNow(id: number, enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: ['water', id],
+    queryFn: () => unwrap(api.GET('/api/v1/entities/{entity_id}/water', { params: { path: { entity_id: id } } })),
+    refetchInterval: 60_000,
+  });
+}
+
 export function useSeries(id: number, enabled = true) {
   return useQuery({
     enabled,
@@ -791,6 +801,25 @@ export function useOfficialWarnings(at: string) {
         }),
       ) as unknown as Promise<OfficialPage>,
     refetchInterval: 60_000,
+    placeholderData: (before) => before,
+  });
+}
+
+/** Power cuts that last or are announced. The provider's list looks ahead, so what begins later counts as well;
+ * an unplanned cut may have no end yet. Empty for who may not see them. */
+export function usePowerCuts(on: boolean) {
+  return useQuery({
+    queryKey: ['power-cuts'],
+    queryFn: async () => {
+      const now = Date.now();
+      const start = new Date(now - 14 * 86_400_000).toISOString();
+      const page = (await unwrap(
+        api.GET('/api/v1/events', { params: { query: { type: ['power_cut'], start, limit: 1000 } } }),
+      )) as Schemas['EventPage'];
+      return page.items.filter((e) => e.t_end == null || Date.parse(e.t_end) > now);
+    },
+    enabled: on,
+    refetchInterval: 300_000,
     placeholderData: (before) => before,
   });
 }

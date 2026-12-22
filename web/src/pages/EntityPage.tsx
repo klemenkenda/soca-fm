@@ -13,6 +13,7 @@ import { impossible, insteadOf } from '../components/possible';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
 import { WaterFacts } from '../components/WaterFacts';
+import { WaterToday } from '../components/WaterToday';
 import {
   ageSeconds,
   formatAge,
@@ -122,6 +123,9 @@ export function EntityPage() {
             const code = series.quantity ?? series.variable ?? '';
             groups.set(code, [...(groups.get(code) ?? []), series]);
           }
+          // what we calculate for the lake has names in both languages
+          const ours = (variable?: string | null) =>
+            data.attrs.water_today === true ? t(`waterToday.series.${variable}`, { defaultValue: '' }) : '';
           const name = (code: string) => quantities.data?.get(code)?.name ?? plainCode(code);
           // by where it is measured, the air first, then by name
           const setting = (code: string) => quantities.data?.get(code)?.setting ?? '';
@@ -136,7 +140,7 @@ export function EntityPage() {
           const newest = Math.max(...ordered.map(([, list]) => last(list)));
           const first = ordered.find(([, list]) => newest - last(list) < STOPPED_MS) ?? ordered[0];
           const open = chosen ?? first?.[1][0]?.series_id ?? null;
-          const board = data.series.map((series) => DASHBOARDS[series.source]).find(Boolean);
+          const board = data.attrs.water_today === true ? 'lake-cerknica' : data.series.map((series) => DASHBOARDS[series.source]).find(Boolean);
           return (
             <>
               <h1>{placeName(data.name, t)}</h1>
@@ -169,6 +173,7 @@ export function EntityPage() {
                   </>
                 )}
                 <WaterFacts type={data.type} attrs={data.attrs} />
+                <WaterToday data={data} />
                 {typeof data.attrs.country === 'string' && data.attrs.country !== 'SI' && (
                   <>
                     <dt>{t('entity.country')}</dt>
@@ -227,7 +232,7 @@ export function EntityPage() {
                               return (
                                 <tr key={series.series_id}>
                                   <td>
-                                    <Link to={`/series/${series.series_id}`}>{seriesLabel(series, how)}</Link>
+                                    <Link to={`/series/${series.series_id}`}>{ours(series.variable) || seriesLabel(series, how)}</Link>
                                     <span className={css.sub}>{series.name?.trim() ? `${how} · ${from}` : from}</span>
                                   </td>
                                   <td className={css.num}>

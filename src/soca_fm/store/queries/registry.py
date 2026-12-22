@@ -602,3 +602,58 @@ __all__ = [
     "variables",
     "visible_series",
 ]
+
+
+def newest(conn: Conn, access: Access, key: str) -> Row | None:
+    """The newest value of a series that no flag hides, or None: series_id, source_id, ts, value."""
+    found = _rows(
+        conn,
+        f"""
+        SELECT s.series_id, s.source_id, l.ts, l.value FROM series s JOIN series_latest l USING (series_id)
+          LEFT JOIN flag f ON f.flag_id = l.flag
+         WHERE s.key = %s AND l.value IS NOT NULL AND NOT coalesce(f.masks, false)
+           AND {access.clause("s.access_class", "s.source_id")}""",
+        [key],
+    )
+    return found[0] if found else None
+
+
+def by_code(conn: Conn, access: Access, scheme: str, code: str) -> int | None:
+    """The entity that a scheme knows by this code."""
+    found = _rows(
+        conn,
+        f"""SELECT x.entity_id FROM entity_xref x JOIN entity e USING (entity_id)
+             WHERE x.scheme = %s AND x.code = %s AND {access.clause("e.access_class")}""",
+        [scheme, code],
+    )
+    return int(found[0]["entity_id"]) if found else None
+
+
+def level_by_day(
+    conn: Conn, access: Access, daily: list[str], readings: list[str]
+) -> tuple[dict[Any, float], set[int]]:
+    """({day: value}, sources): the daily series as they are, and where they end the mean of the readings of a local day.
+    The numbers of the series are looked up first: ``obs`` has thousands of chunks, and joined to ``series`` by the key it
+    took 6 s instead of 0.1 s."""
+    mine = _rows(
+        conn,
+        f"""SELECT series_id, source_id, key FROM series s
+             WHERE key = ANY(%s) AND {access.clause("s.access_class", "s.source_id")}""",
+        [[*daily, *readings]],
+    )
+    source = {r["series_id"]: r["source_id"] for r in mine}
+    rows = _rows(
+        conn,
+        """
+        SELECT CASE WHEN m.daily THEN (o.ts AT TIME ZONE 'UTC')::date ELSE (o.ts AT TIME ZONE 'Europe/Ljubljana')::date END AS day,
+               m.daily, avg(o.value) AS value, array_agg(DISTINCT o.series_id) AS series
+          FROM (SELECT series_id, ts, value, flag FROM obs
+                 WHERE series_id = ANY(%(all)s::int[]) AND ts >= '1900-01-01' AND value IS NOT NULL) o
+          CROSS JOIN LATERAL (SELECT o.series_id = ANY(%(daily)s::int[]) AS daily) m
+          LEFT JOIN flag f ON f.flag_id = o.flag
+         WHERE NOT coalesce(f.masks, false)
+         GROUP BY 1, 2 ORDER BY m.daily""",
+        {"all": list(source), "daily": [r["series_id"] for r in mine if r["key"] in daily]},
+    )
+    # the checked value of a day comes last and wins over the mean of its readings
+    return {r["day"]: float(r["value"]) for r in rows}, {int(source[i]) for r in rows for i in r["series"]}

@@ -2168,6 +2168,48 @@ The end of a download is given as a span between its speed over the last day and
 
 **Consequences.** Days above a limit are counted from the right hours (2026: 98 station-days above 50 µg/m3 or 100, depending on the label; no station above 35 days). The air forecasts filled gaps of ARSO's feed with values one hour off; their back-tests have to be run again.
 
+## D-146: The level and area of Lake Cerknica for the coming days (2026-12-22)
+
+**Context.** The owner wants to see on the lake's dashboard what may happen with it. The rain that ECMWF forecast is stored with every run since January 2023, so a forecast can be tested with what was really known.
+
+**Decision.** `lake_level`, group `lake_cerknica`: the daily mean of the level at Dolenje Jezero for ten days, once a day at 08:20 UTC. One set of boosted trees reads the level of the last week, the rain of the last 90 days, ECMWF's rain ahead and the season. It was fitted on ARSO's days of 1990 to 2024 with rain from ERA5-Land (CC BY; not E-OBS, whose licence is non-commercial). `scripts/fit_cerknica_level.py` fits and tests; `forecast/lake_level.npz` holds the trees (45 kB).
+
+Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of those mornings. Mean error in cm by day ahead:
+
+| | 1 | 3 | 5 | 7 | 10 |
+|---|---|---|---|---|---|
+| As on the last day | 6.6 | 18.8 | 29.6 | 38.9 | 50.5 |
+| Rain ahead unknown | 3.9 | 11.1 | 19.8 | 28.3 | 39.6 |
+| With ECMWF's rain | 3.1 | 8.4 | 13.4 | 18.6 | 26.8 |
+
+- It is better than "as on the last day" on all ten days, in both years and both halves of the year (the script prints each).
+- **The band** (5 to 95 %) comes from these errors, apart for much and little rain ahead. Taken from one year it held too few values of 2023, so it is 1.25 times as wide: now at least 90 % on every day in either year.
+- **After the seventh day rain is hardly foreseen** (correlation with what fell 0.5 on the seventh day, 0.3 on the eighth). The answer says so in `rain_days`, for the page to show.
+- **The area** of each day comes from the curve of D-143. Its range holds the error of the level and that of the curve, taken as independent. Above 480 cm there is no area.
+- **A series of its own**, `soca:cerknica:level:daily`: ARSO's archive since 1954, then the mean of each whole local day of the live gauge. On the gauge's own series the scores of this forecast and of the river forecasts would overwrite each other.
+- **When the rain is late**, the newest earlier run is read: yesterday's reaches one day less far, so the last day is missing. Without any run there is no forecast, only the two reference models. A forecast older than 36 hours is not shown as one.
+- **Beyond the forecast: courses, not a forecast.** What the lake did in earlier years in the 60 days after a similar level (15 cm) at this time of the year (15 days).
+
+**Consequences.** `weather.py` gives the rain of a step as the growth of the sum over the whole step. Before, a step longer than the run's own got only its last interval; no group used that. The forecasts are scored each day like the others, against "as on the last day".
+
+## D-143: The area of Lake Cerknica is calculated from its gauge and shown as a range (2026-12-22)
+
+**Context.** The lake comes and goes, so no register has it. A study (`docs/studies/cerknica.md`) found that the level at Dolenje Jezero (ARSO 5680) gives its area: fitted on 54 clear Sentinel-2 scenes of October to April, with a mean error of 76 ha on years not used for the fit. In December 2026 the satellites saw 29 to 227 ha more than the curve, for a reason not known. The owner chose to show what there is now, and to have a better model designed meanwhile.
+
+**Decision.**
+
+- **The lake is an entity** of the type `water_body`. Its shape is the largest extent seen from space (17.2 km²).
+- **Its area is three derived series**: the area and both ends of the range that holds 9 of 10 errors on years not used for the fit. Never one number alone, always with its time and "calculated by us, not measured".
+- **By the day since 1954, and at the times of the gauge since 17 November 2026.** Between them nothing: ARSO has not published the levels of 2025 to 16 November 2026. The zero of the gauge has very probably not moved since 1954 (the study); that the lake bed is the same is assumed.
+- **The page says that the images of December 2026 were used for the range**, so the range is not tested on newer ones. Where there is no area it says why: an old level, one too high, or none.
+- **The page says that the area is probably too low.** An independent map by ZRC SAZU (January 2026) has 1.5 to 2.4 km² more at 140 to 420 cm, above what our own errors allow at most of those levels (the study has the table). **The upper end of the range therefore reaches to that map**, until there is a better model; the middle stays ours.
+- **No area above 480 cm**: no scene was seen there. That leaves out 568 of 25,754 days, the highest floods (61 days in 2014).
+- **May to September** the page says that it is less certain: satellites cannot check it, since plants hide the water.
+- **The curve is a file in the repository**, made by `scripts/build_cerknica.py`. The server fetches no scenes.
+- The series belong to the source `arso_hydro`: silence is noticed at the gauge, not twice.
+
+**Consequences.** After a new curve, or when ARSO publishes another year: `soca_fm.infra cerknica --again`. The averages by hour and day of years before the last month are not filled by themselves: the pages read the daily series as they are, but who asks the API for averages before 2008 gets none until `store.maintenance aggregates` has run over those years. **The outline** is that of the nearest 10 cm of level, from the level at which each pixel turned to water on the images; from 250 cm on, since below it the lake is scattered water (overlap with the images 0.49, above it 0.85).
+
 ## D-141: Hourly river pages only where the live feed has none (2026-12-22)
 
 **Context.** ARSO's pages with the last 30 days by the hour were a download of the queue, with one part per station and day. The plan so named 1,229 new parts each midnight and could never end; only 321 of the stations have such a page. At one request in 20 seconds or more it would have taken most of the 1,500 requests a day from the weather archive. What is really missing is small: 18 of 194 gauges are not in `arso_live`, and all lack some hours of 18 December.
@@ -2181,3 +2223,27 @@ The end of a download is given as a span between its speed over the last day and
 - **A download taken out of the code ends**, its process too.
 
 **Not covered:** gaps in `arso_live` shorter than a day, and gauges that get an hourly page later; `--mode recent --kinds surface` by hand finds those.
+
+## D-145: Power cuts from the distributors' own pages, with a login only (2026-12-22)
+
+**Context.** Nobody publishes Slovenia's power cuts as open data. The five distributors show them on their pages. Gorenjska and Primorska allow non-commercial use; Maribor allows use within the law, with the source named; Ljubljana and Celje forbid copying and passing on without their written permission.
+
+**Decision.**
+
+- **Maribor, Gorenjska and Primorska are read; Ljubljana and Celje are not**, until they permit it. The map says so, since an empty area would read as "no cuts".
+- **The source is `restricted`**: the same rule holds in the API, on the map, in counts and downloads.
+- **No house numbers.** They are dropped in the connector, before the first file is written, and so is the name of a station's branch, which can be a house. The street or settlement stays.
+- **Planned and unplanned are types of their own**, apart from `grid_outage`, which is ENTSO-E's power stations and lines.
+- **A cut that leaves the list** ends then, or is deleted when it had not begun. Each distributor has files of its own, so that a silent site ends nothing.
+
+**Consequences.** No history before the first run. The number of customers cut off is not known: nobody states it.
+
+## D-148: Lake Cerknica has a dashboard with one slider from 1954 into the days ahead (2026-12-22)
+
+**Context.** The area of the lake is known by the day since 1954 (D-143), and the owner asked for a dashboard with a slider through time, the future included.
+
+- **One grid instead of 25,000 outlines.** A picture of 34 kB holds for every 10 m the level that floods it; the browser draws any day from it. The levels of all days and the curve come in one answer of the API.
+- **The areas are made in the browser from the curve that the API sends**, by the same straight lines as in `cerknica.area()`. A new curve needs no change of the page.
+- **Three kinds of days look different.** The past; today, with the newest reading; and the days ahead, violet and dashed, the water striped where only a higher level would reach. Without a forecast the slider ends today and says so.
+- **What is not known stays empty.** Days without a level are hatched on the slider and grey in the drawing, and play runs through them. Above the highest level seen from space there is no area. Below 250 cm there is no outline: specks show how much water there is, not where.
+- **Scenery is named as scenery**: hills, trees, reeds, birds and the colours of the floor.

@@ -313,7 +313,71 @@ test('the dashboards are cards, each with a picture of itself that nobody can cl
   await expect(page.getByText('Far below')).toBeVisible();
 });
 
-for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida'])
+for (const motion of ['no-preference', 'reduce'] as const)
+  test(`the water of the lake is drawn at the level of the day that is named, motion: ${motion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await serveApi(page, fromFile(board(answers(ANALYST)), 'lake-cerknica'));
+    await page.goto('/dashboards/lake-cerknica');
+    const lake = page.locator('section[data-type="lake"]').first();
+    await lake.locator('canvas').waitFor();
+    // in one frame: the level in words, and the share of the floor that is painted as water
+    const watch = (ms: number) =>
+      lake.evaluate(
+        (el, time) =>
+          new Promise<[number, number][]>((done) => {
+            const seen: [number, number][] = [];
+            const start = performance.now();
+            const look = () => {
+              const c = el.querySelector('canvas')!;
+              const px = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+              let [floor, water] = [0, 0];
+              for (let i = 0; i < px.length; i += 16) if (px[i + 3]! > 200) {
+                floor++;
+                if (px[i + 2]! > px[i]! + 25) water++;
+              }
+              const level = /level (\d+) cm/.exec(el.querySelector('[role="slider"]')!.getAttribute('aria-valuetext')!);
+              if (level && floor) seen.push([Number(level[1]), water / floor]);
+              if (performance.now() - start < time) requestAnimationFrame(look);
+              else done(seen);
+            };
+            requestAnimationFrame(look);
+          }),
+        ms,
+      );
+    const agree = (seen: [number, number][], what: string) => {
+      expect(seen.length, what).toBeGreaterThan(0);
+      for (const [level, water] of seen) {
+        const said = `${what}: ${level} cm, ${Math.round(water * 100)} % water`;
+        if (level > 400) expect(water, said).toBeGreaterThan(0.85);
+        if (level < 200) expect(water, said).toBeLessThan(0.25);
+      }
+    };
+    await expect.poll(async () => (await watch(0))[0]?.[1] ?? 0).toBeGreaterThan(0.3); // the floor has loaded
+    for (const speed of ['week/s', 'month/s', '4 months/s']) {
+      await lake.getByText(speed, { exact: true }).click();
+      await lake.getByRole('button', { name: 'Play' }).click();
+      const seen = await watch(speed === '4 months/s' ? 3000 : 1200);
+      agree(seen, `play, ${speed}`);
+      if (speed === '4 months/s') expect(Math.max(...seen.map((s) => s[0])) - Math.min(...seen.map((s) => s[0]))).toBeGreaterThan(200);
+      if (speed === 'month/s') {
+        await lake.getByRole('button', { name: /Highest water/ }).click(); // a jump in the middle of play
+        await page.waitForTimeout(900);
+        agree(await watch(0), 'a jump during play');
+      } else await lake.getByRole('button', { name: 'Pause' }).click();
+    }
+    const slider = (await lake.getByRole('slider').boundingBox())!;
+    await page.mouse.move(slider.x + slider.width * 0.2, slider.y + slider.height / 2);
+    await page.mouse.down();
+    for (let k = 0; k < 40; k++) await page.mouse.move(slider.x + slider.width * (0.2 + (k % 20) * 0.02), slider.y + slider.height / 2);
+    for (const at of [0.3, 0.32, 0.34, 0.35, 0.37]) {
+      await page.mouse.move(slider.x + slider.width * at, slider.y + slider.height / 2);
+      await page.waitForTimeout(700); // still held: it has to come to rest at every day
+      agree(await watch(0), 'dragged');
+    }
+    await page.mouse.up();
+  });
+
+for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica'])
   test(`the dashboard ${slug}, read to the end, makes no more than 15 API calls`, async ({ page }) => {
     const api = await serveApi(page, fromFile(board(answers(ANALYST)), slug));
     await page.goto(`/dashboards/${slug}`);
@@ -329,6 +393,11 @@ for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'ener
       await expect(year.getByRole('img')).toBeVisible();
     for (const sea of await page.locator('section[data-type="buoy"]').all())
       await expect(sea.locator('svg').first()).toBeVisible();
+    // the lake is painted: water where today's level reaches, on every picture of its floor
+    for (const water of await page.locator('section[data-type="lake"] canvas').all())
+      await expect
+        .poll(() => water.evaluate((c: HTMLCanvasElement) => c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 0)))
+        .toBe(true);
     await page.waitForLoadState('networkidle');
     // no widget scrolls by itself; whose the data are is said once, at the bottom; no files here
     for (const widget of await widgets.all()) {
@@ -999,4 +1068,41 @@ test('an impossible value leaves a gap in the chart, a note says so, and the axi
   await expect(page.getByText(/9[.,]?999/)).toHaveCount(0); // not in the summary either
   await expect(page.locator('.uplot canvas')).toBeVisible();
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/gap.png', fullPage: true });
+});
+
+test('the map draws the water of a lake that comes and goes, and none where it is uncertain', async ({ page }) => {
+  const table = answers();
+  const ring = [[14.33, 45.77], [14.4, 45.77], [14.41, 45.73], [14.36, 45.72], [14.33, 45.77]];
+  const water = {
+    level_cm: 342, ts: new Date().toISOString(), area_m2: 13_940_000, low_m2: 11_100_000, high_m2: 15_340_000, why_not: null,
+    outline: { type: 'MultiPolygon', coordinates: [[ring]] }, outline_from_cm: 250, top_cm: 480, largest_m2: 17_170_000,
+    images: { n: 54, first: '2018-04-21', last: '2026-12-12' }, attribution: [],
+  };
+  table['GET /api/v1/entities/types'] = {
+    body: {
+      items: [{ code: 'water_body', name: 'Lake or pond', geom_kind: 'polygon', critical: false, n: 1, n_placed: 1, sources: [] }],
+      networks: [], attribution: [],
+    },
+  };
+  table['GET /api/v1/entities/5'] = {
+    body: {
+      entity_id: 5, type: 'water_body', name: 'Cerkniško jezero', lon: 14.37, lat: 45.75, geom_quality: 'exact', access_class: 'public',
+      attrs: { water_today: true, register: { kind: 'intermittent' } }, xrefs: [], series: [], relations: [], attribution: [],
+    },
+  };
+  table['GET /api/v1/entities/5/water'] = { body: water };
+  await serveApi(page, table);
+  await page.goto('/objects?entity=5');
+  const drawer = page.getByRole('complementary', { name: 'The chosen object' });
+  await expect(drawer).toContainText('About 13.9 km² (between 11.1 km² and 15.3 km²)');
+  await expect(drawer).toContainText('not measured');
+  await expect(drawer).toContainText('contains modified Copernicus Sentinel data'); // the licence asks for it
+  const drawn = page.locator('.leaflet-water-today-pane path');
+  await expect(drawn).toHaveCount(1);
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/lake.png' });
+
+  table['GET /api/v1/entities/5/water'] = { body: { ...water, level_cm: 220, outline: null } };
+  await page.reload();
+  await expect(drawer).toContainText('Below 250 cm');
+  await expect(drawn).toHaveCount(0);
 });

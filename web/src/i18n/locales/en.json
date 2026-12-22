@@ -87,6 +87,101 @@
     "asOf": "{{time}} ({{age}})",
     "of": "of {{total}}"
   },
+  "lake": {
+    "about": "How it is calculated and what is drawn",
+    "forecast": "forecast, 9 of 10 cases",
+    "cm": "{{v}} cm",
+    "view": {
+      "scene": "The lake through time",
+      "weeks": "The coming weeks",
+      "sameday": "The same day in other years",
+      "year": "A year of the lake",
+      "years": "Every day since 1954"
+    },
+    "kind": {
+      "past": "A day in the past",
+      "today": "The newest reading",
+      "future": "Forecast, not certain",
+      "none": "Nothing is known of this day"
+    },
+    "noLevel": "No level was published for this day.",
+    "noLevelShort": "no level",
+    "level": "Level at Dolenje Jezero:",
+    "levelIs": "level {{level}} cm",
+    "readAt": "Read on {{time}}",
+    "areaTitle": "Area, calculated by us",
+    "areaRange": "about {{area}} (between {{low}} and {{high}})",
+    "range": "between {{low}} and {{high}}",
+    "tooHigh": "The area is not known: the level is above {{top}} cm, higher than on any satellite image we used. The lake is about as large as drawn, or larger.",
+    "tooHighShort": "over {{top}} cm",
+    "bohinjTimes": "{{n}} times Lake Bohinj",
+    "bohinjSame": "About as large as Lake Bohinj",
+    "bohinjPart": "{{n}} % of Lake Bohinj",
+    "play": "Play",
+    "pause": "Pause",
+    "speed": "Speed",
+    "speeds": {
+      "7": "week/s",
+      "30": "month/s",
+      "120": "4 months/s"
+    },
+    "step": "Step by step",
+    "yearBack": "− 1 year",
+    "dayBack": "− 1 day",
+    "dayOn": "+ 1 day",
+    "yearOn": "+ 1 year",
+    "slider": "Day, from 1954 to the days ahead. Arrow keys move by a day, Page Up and Page Down by a year.",
+    "gap": "No levels published, {{from}} to {{to}}",
+    "none": "no forecast yet",
+    "noneShort": "none yet",
+    "daysOn": "+{{n}} days",
+    "preset": {
+      "today": "Today",
+      "flood": "Highest water, {{day}}",
+      "dry": "Longest dry time, {{year}} ({{n}} days below 100 cm)",
+      "ahead": "In {{n}} days"
+    },
+    "calculated": "The area is calculated by us from the level at Dolenje Jezero, not measured.",
+    "tooSmall": "The water drawn here is probably too small, like the area.",
+    "rainNote": "More than {{n}} days ahead rain is hardly foreseen, so the last days are much less certain.",
+    "tooHighAhead": "The area is not given: the level may rise above {{top}} cm, higher than on any satellite image we used.",
+    "weeks": {
+      "nothing": "There is no forecast of the lake now, and no earlier year with a similar level at this time.",
+      "label": "Level of the lake in the coming days, and what it did in earlier years",
+      "expected": "expected {{middle}} cm, probably between {{low}} and {{high}}.",
+      "then_one": "In one earlier year it was {{low}} cm.",
+      "then_other": "In {{count}} earlier years it was between {{low}} and {{high}} cm.",
+      "courses": "earlier years, not a forecast",
+      "how_one": "The thin line is what the lake did in the one earlier year that had a similar level at this time (within 15 cm and 15 days). It happened; it does not say what will happen now.",
+      "how_other": "The thin lines are what the lake did in {{count}} earlier years that had a similar level at this time (within 15 cm and 15 days). They happened; they do not say what will happen now.",
+      "day": "Day",
+      "levelAhead": "Level, forecast",
+      "areaAhead": "Area, forecast",
+      "levelThen": "Level in earlier years"
+    },
+    "aheadNote": "Water where the level is likely to reach; striped where only a higher level would. The true level lies outside this range about once in ten times.",
+    "loose": "Below {{from}} cm the lake is scattered water. How much there is we calculate, where it lies we do not know: the specks show the amount, not the places.",
+    "noForecast": "There is no forecast of the lake yet. When there is one, the slider goes on into the days ahead.",
+    "sceneNote": "Seen from the south-west. The colours of the floor, the hills, the trees, the reeds and the birds are scenery; the darker the water, the higher the level stands above the one that floods the place.",
+    "more": "All about the lake",
+    "sameDay": "The lake on {{date}} in the last years with a level, seen from above, north is up. Choose one to see it large.",
+    "yearLabel": "Level of the lake through the year {{year}}, beside what is usual",
+    "usualSays": "In a usual year the lake is fullest around {{full}} (about {{fullArea}}) and emptiest around {{empty}} (about {{emptyArea}}).",
+    "usually": "Usual on this date: {{middle}} cm, in 8 of 10 years between {{low}} and {{high}}.",
+    "median": "middle of all years",
+    "eightOfTen": "8 of 10 years",
+    "yearNote": "Level at Dolenje Jezero in cm. Higher than 520 cm is drawn at the top edge.",
+    "month": "Date",
+    "usualLevel": "Usual level",
+    "usualArea": "Area at it",
+    "yearsSays": "Each row is a year, each point a day: the darker, the larger the lake. Choose a day to see it above.",
+    "yearsLabel": "The area of the lake on every day from {{from}} to {{to}}; the table below has the numbers by year",
+    "under": "< {{v}} km²",
+    "yearHead": "Year",
+    "dryDays": "Days under 1 km²",
+    "fullDays": "Days over 15 km²",
+    "daysKnown": "Days with a level"
+  },
   "buoy": {
     "unusable": "The newest value, of {{day}}, is marked as not usable.",
     "view": {
@@ -394,6 +489,7 @@
       "chronos2_nwp": "Chronos-2 with the weather forecast",
       "chronos2_runoff": "Chronos-2 with rain, snow and the gauges upstream",
       "river_mix": "Chronos-2 and a network trained for floods",
+      "lake_level": "decision trees of our own, with rain",
       "groundwater_mix": "three models of our own, averaged"
     },
     "aboutModel": "About the model: {{model}}",
@@ -403,6 +499,7 @@
       "chronos2_nwp": "A neural network that learned from many time series; here it also reads the weather forecast.",
       "chronos2_runoff": "A neural network that learned from many time series; here it also reads the flow expected from rain and snow, and the gauges upstream. It is not a flood forecast: high floods come out far too low.",
       "river_mix": "Two forecasts mixed: that of Chronos-2 with rain, snow and the gauges upstream, and that of a small network we trained on thirty years of Slovenian rivers, floods first. High floods still come out too low when the rain forecast is too low.",
+      "lake_level": "Decision trees we trained on the lake's level since 1990. They read the level of the last week, the rain of the last 90 days and ECMWF's rain forecast.",
       "groundwater_mix": "The mean of three models we trained on twenty years of Slovenian wells: two neural networks and decision trees for each well. They read the level, the rain of the stations and ECMWF's forecast. From the fifth day on they expect the usual rain of the season.",
       "persistence": "The newest measured value stays as it is.",
       "seasonal_naive": "The value of the same time one cycle earlier."
@@ -436,7 +533,8 @@
     "folded_other": "{{count}} series.",
     "foldedLast": "The newest value is of {{time}}.",
     "dashboard": {
-      "buoy-vida": "See it as a picture: the sea off Piran"
+      "buoy-vida": "See it as a picture: the sea off Piran",
+      "lake-cerknica": "See it as a picture: the lake through time"
     },
     "name": "Name",
     "type": "Type",
@@ -468,6 +566,33 @@
     "noSeries": "No series you may see are tied to this place.",
     "chart": "Chart",
     "nearby": "Latest events nearby"
+  },
+  "waterToday": {
+    "now": "Area now",
+    "range": "About {{area}} (between {{low}} and {{high}})",
+    "how": "Calculated by us from the level at Dolenje Jezero, not measured.",
+    "fitted": "The calculation and its range come from {{n}} satellite images from {{first}} to {{last}}. In December 2026 there was more water than calculated at first, for a reason we do not know; those images were then used for the range too, so it has not been tested on newer ones.",
+    "other": "Probably too low: a map by ZRC SAZU (2026), drawn also from ground height and 13 level gauges, shows 1.5 to 2.4 km² more at levels from 140 to 420 cm, and up to 4.3 km² more above that. The upper end of the range therefore reaches to that map. It may count water under plants, which satellites do not see.",
+    "summer": "From May to September less certain: only images from October to April were used, since plants hide the water in summer.",
+    "why": {
+      "old": "Not known now: the newest level at Dolenje Jezero is from {{age}}, and we show no area from a level older than 6 hours.",
+      "too_high": "Not known: the level at Dolenje Jezero is {{level}} cm, higher than on any satellite image we used ({{top}} cm at most). The lake is about as large as its largest extent, or larger.",
+      "no_level": "Not known: there is no level from Dolenje Jezero."
+    },
+    "onMap": "Show it on the map",
+    "drawn": "Filled: the water at this level, calculated too, so its edge may be off by tens of metres or more. Like the area, it is probably too small. Dashed: the largest extent seen from space.",
+    "notDrawn": "Dashed: the largest extent seen from space. Below {{from}} cm the lake is scattered water, and where it lies is too uncertain to draw.",
+    "onlyLargest": "Dashed: the largest extent seen from space, not the water that is there now.",
+    "more": "More about the calculation",
+    "credit": "Outline: contains modified Copernicus Sentinel data 2018–2026.",
+    "series": {
+      "area": "Area of the lake, calculated from the level",
+      "area_low": "Area of the lake, lower end of the range",
+      "area_high": "Area of the lake, upper end of the range"
+    },
+    "gap": "There is no area from January 2025 to 16 November 2026, because ARSO has not published those levels, nor for days above {{top}} cm.",
+    "largest": "Largest extent",
+    "largestBy": "{{area}} seen from space (contains modified Copernicus Sentinel data 2018–2026)"
   },
   "entityMap": {
     "supplyHint": "Assumed: the nearest substation of the distribution company, not data of the operator.",
@@ -1175,6 +1300,7 @@
       "traffic": "Traffic counts (DRSI, DARS)",
       "copernicus_cds": "Reanalysis and floods (Copernicus)",
       "ecmwf_opendata": "Weather forecast (ECMWF)",
+      "power_cuts": "Power cuts (distributors)",
       "sos112": "Emergency interventions (112)",
       "cdse_stats": "Satellites by region (Copernicus)",
       "modis_ornl": "Vegetation and heat (MODIS)",
@@ -1226,6 +1352,10 @@
       "2015_2024": "2015–2024"
     },
     "seriousOnly": "only with dead or badly injured",
+    "cutNoEnd": "end not known",
+    "cutsMore": "and {{n}} more",
+    "cutsHidden": "Power cuts are shown only to signed-in people with access to them. That nothing is drawn does not mean that there are no cuts.",
+    "cutsMissing": "Cuts that last or are announced, from Elektro Maribor, Gorenjska and Primorska. The areas of Elektro Ljubljana and Elektro Celje are missing: an empty map there does not mean that there are no cuts.",
     "policeUntil": "Police accidents from {{from}} to {{to}}: the police publish them months later.",
     "eventsUnplaced": "{{n}} of them have no place and are not on the map.",
     "fields": "Over the whole country",
@@ -1618,6 +1748,7 @@
       "exposure_summary": "Exposure: numbers",
       "exposure_ranking": "Most exposed municipalities",
       "exposure_buildings": "Single buildings",
+      "lake": "Lake Cerknica",
       "buoy": "Buoy Vida"
     },
     "counts": {
@@ -1770,6 +1901,7 @@
       "database": "Database",
       "registry": "Register of series and stations",
       "events": "Counting events",
+      "cerknica": "Lake Cerknica",
       "scenarios": "What-if scenarios",
       "rules": "Rules",
       "forecast": "Computing forecasts",
@@ -1792,6 +1924,7 @@
       "database": "Holds all measurements, events and forecasts.",
       "registry": "Keeps the list of series, stations and sources in line with what is collected.",
       "events": "Counts events per day and municipality, as series.",
+      "cerknica": "Calculates the area of the lake from the level of its gauge, every half hour.",
       "scenarios": "Computes the scenarios somebody asked for: what lies inside a flood zone or a drawn area.",
       "rules": "Compare every new value with thresholds and with what is usual, and open or close alerts.",
       "forecast": "Computes the forecasts and compares older ones with what was then measured.",
@@ -1819,6 +1952,7 @@
       "compression": "Compression of old values",
       "registry": "Update of the register",
       "event_counts": "Daily counts",
+      "cerknica": "Lake Cerknica",
       "scenarios": "Computing scenarios",
       "rules": "Checking the thresholds",
       "notify": "Sending messages",
@@ -1903,6 +2037,7 @@
     "series": "Places",
     "group": {
       "rivers": "Rivers",
+      "lake_cerknica": "Lake Cerknica",
       "groundwater": "Groundwater",
       "air": "Air quality",
       "sea": "Sea",
@@ -1957,6 +2092,7 @@
       "chronos2_nwp": "The same network as Chronos-2, also given ECMWF's forecast of the weather, so that it can see a change of the weather coming.",
       "chronos2_runoff": "Three forecasts of Chronos-2, averaged: from the gauge alone, with the flow that a snow-and-runoff model of the catchment expects, and with the gauges upstream as well. It sees rain and melting snow coming, but in an extreme flood it stays far too low: on 3 August 2023 it gave about an eighth of the peak. For floods follow the warnings of ARSO.",
       "river_mix": "The hours come from Chronos-2 with rain, snow and the gauges upstream. Their daily mean is moved towards that of a small network which we trained on thirty years of days at 151 gauges, with floods counting most: a quarter of the way on the first day, half on the second and third. The network can go beyond the highest flow ever measured. It cannot see rain that the weather forecast does not have: before the flood of 4 August 2023 ECMWF gave about a quarter of the rain that fell, and most gauges had no warning. For floods follow the warnings of ARSO.",
+      "lake_level": "Many small decision trees say together how far the daily mean of the level will move. In 2023 and 2024, with the rain forecasts of those days, the error was about half of \"the level stays as it is\" on each of the ten days. After the seventh day rain is hardly foreseen, so the last days are much less certain.",
       "groundwater_mix": "Three models say how far the daily mean of the level will move in the next seven days, and their mean is shown: a network that reads the last 150 days one by one, a small network over numbers made of the past, and decision trees fitted for each well. They read the level of the last 30 days, the rain of ARSO's stations, and how much of the rain and melted snow has got through the soil. Rain ahead is ECMWF's for four days; from the fifth day the usual rain of the season is taken, so heavy rain expected late in the week is not in the forecast yet.",
       "persistence": "The newest measured value is taken to stay as it is. Hard to beat for the next hours of a calm river, poor for anything with a daily rhythm.",
       "seasonal_naive": "The value at the same time one cycle earlier: yesterday, or a week ago for electricity. Every other model is measured against this one: a model that is not better is of no use."
@@ -1966,6 +2102,7 @@
       "chronos2_nwp": "Many time series collected by its makers. It was not trained on Slovenian data by us.",
       "chronos2_runoff": "Chronos-2 was not trained by us. The snow-and-runoff model was fitted to ARSO's daily discharge of 1995 to 2018 at 151 gauges.",
       "river_mix": "The network: ARSO's daily discharge of 1995 to 2024 at 151 gauges, with rain, temperature and snow from ERA5-Land. Chronos-2 was not trained by us.",
+      "lake_level": "ARSO's daily level at Dolenje Jezero of 1990 to 2024, with rain from ERA5-Land",
       "groundwater_mix": "ARSO's daily groundwater levels of 2005 to 2025 at 127 wells, with rain and temperature from ARSO's stations and ERA5-Land",
       "persistence": "Nothing",
       "seasonal_naive": "Nothing"
@@ -1975,6 +2112,7 @@
       "chronos2_nwp": "The past values of the series, and the ECMWF weather forecast at the nearest grid point",
       "chronos2_runoff": "The past values of the gauge and of those next upstream; rain and temperature over the catchment, two years back and in ECMWF's forecast ahead",
       "river_mix": "The past flow of the gauge and of all gauges upstream; rain, temperature and snow over the catchment, behind and in ECMWF's forecast ahead",
+      "lake_level": "The level of the last week, the rain of the last 90 days, and ECMWF's rain forecast at the nearest grid point",
       "groundwater_mix": "The level of the well and of the other wells of its aquifer; rain and temperature behind, and in ECMWF's forecast ahead",
       "persistence": "The newest value; the band comes from how much the series moved before",
       "seasonal_naive": "The value one cycle earlier; the band comes from how much such values differed before"
@@ -1984,6 +2122,7 @@
       "chronos2_nwp": "Amazon, published with open weights,",
       "chronos2_runoff": "The runoff model by us; Chronos-2 by Amazon, published with open weights,",
       "river_mix": "The network and the runoff model by us; Chronos-2 by Amazon, published with open weights,",
+      "lake_level": "Our own model",
       "groundwater_mix": "Our own models, built on the published work of Kenda, Peternelj and others (2020) and Klančič and Kenda (2024)",
       "persistence": "A textbook method, our own code",
       "seasonal_naive": "A textbook method, our own code"

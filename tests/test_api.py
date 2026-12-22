@@ -1,5 +1,6 @@
 """The HTTP interface (plan 08): every endpoint against a small twin in a throw-away schema."""
 
+import datetime as dt
 import gzip
 import json
 import logging
@@ -887,6 +888,21 @@ def test_the_listener_hears_the_loader(twin):
         while c.get("arso") is not None and time.monotonic() < deadline:
             time.sleep(0.05)
         assert c.get("arso") is None and c.get("eea") is not None
+        # a source registered since the listener began: it reads the names again and goes on listening
+        with twin.connect() as conn:
+            (new,) = conn.execute(
+                "INSERT INTO source (name, title, domain) VALUES ('registered_since', 'x', 'air') RETURNING source_id"
+            ).fetchone()
+        c.put("new", cache.entry(b"{}", 60, live=True, sources=[new]))
+        for name, key in (("registered_since", "new"), ("arso_live", "arso")):
+            if key == "arso":
+                c.put("arso", cache.entry(b"{}", 60, live=True, sources=[1]))
+            with twin.connect() as conn:
+                conn.execute("SELECT pg_notify('obs_loaded', %s)", [name])
+            deadline = time.monotonic() + 10
+            while c.get(key) is not None and time.monotonic() < deadline:
+                time.sleep(0.05)
+            assert c.get(key) is None, name
     finally:
         listener.stop()
         listener.join(30)  # it looks up from its wait once a second; a busy machine may take longer
@@ -1057,3 +1073,97 @@ def test_what_the_loader_did(operator, twin):
     ]
     one = ok(operator.get(f"{V1}/ops/ingest", params={"source": "eea_aq", "limit": 1}))
     assert [f["path"] for f in one["files"]] == ["raw/eea_aq/tables/a.parquet"]
+
+
+def test_the_area_of_a_lake_that_comes_and_goes(client):
+    """Only the lake has it; the level is the newest one that no flag hides (D-143)."""
+    from soca_fm.store import db as store_db
+
+    with store_db.use(None) as conn:
+        source = conn.execute(
+            "SELECT source_id FROM source WHERE access_class = 'public' ORDER BY 1 LIMIT 1"
+        ).fetchone()[0]
+        lake = conn.execute(
+            "INSERT INTO entity (type, name, attrs) VALUES ((SELECT code FROM entity_type LIMIT 1), 'Lake', "
+            "'{\"water_today\": true}') RETURNING entity_id"
+        ).fetchone()[0]
+        conn.commit()
+        assert ok(client.get(f"{V1}/entities/{lake}/water"), models.WaterNow)["why_not"] == "no_level"
+        series = conn.execute(
+            """INSERT INTO series (key, source_id, entity_id, variable, unit, statistic, kind, access_class)
+               VALUES ('arso:hydro:surface:5680:water_level_cm:live', %s, %s, 'water_level_cm', 'cm', 'instant', 'measured', 'public')
+               RETURNING series_id""",
+            [source, lake],
+        ).fetchone()[0]
+        conn.execute(
+            "INSERT INTO series_latest (series_id, ts, value) VALUES (%s, now() - interval '1 hour', 342)", [series]
+        )
+        conn.commit()
+    # another application: its cache holds nothing of the first
+    got = ok(TestClient(create_app(listen=False)).get(f"{V1}/entities/{lake}/water"), models.WaterNow)
+    assert got["level_cm"] == 342 and got["low_m2"] < got["area_m2"] < got["high_m2"] < got["largest_m2"]
+    assert got["attribution"]
+    assert client.get(f"{V1}/entities/1/water").status_code == 404
+
+
+def test_the_history_of_the_lake_leaves_its_gap_and_ends_with_the_readings(client):
+    from soca_fm.store import db as store_db
+
+    assert client.get(f"{V1}/lakes/cerknica/history").status_code == 404
+    with store_db.use(None) as conn:
+        source = conn.execute(
+            "INSERT INTO source (name, title, domain, access_class) VALUES ('h', 'h', 'hydro', 'public') RETURNING source_id"
+        ).fetchone()[0]
+        for step, rows in {
+            "daily": [("2024-12-30T00:00Z", 257), ("2024-12-31T00:00Z", 255)],
+            # 23:30 UTC is already the next day here; an invalid reading counts for nothing
+            "hourly": [("2025-01-02T23:30Z", 300), ("2025-01-03T12:00Z", 310), ("2024-12-31T12:00Z", 999)],
+        }.items():
+            series = conn.execute(
+                """INSERT INTO series (key, source_id, variable, unit, statistic, kind, access_class)
+                   VALUES (%s, %s, 'water_level_cm', 'cm', 'instant', 'measured', 'public')
+                   ON CONFLICT (key) DO UPDATE SET source_id = EXCLUDED.source_id RETURNING series_id""",
+                [f"arso:hydro:surface:5680:water_level_cm:{step}", source],
+            ).fetchone()[0]
+            for ts, value in rows:
+                conn.execute("INSERT INTO obs (series_id, ts, value, flag) VALUES (%s, %s, %s, 0)", [series, ts, value])
+        conn.commit()
+    got = ok(TestClient(create_app(listen=False)).get(f"{V1}/lakes/cerknica/history"), models.WaterHistory)
+    assert got["first"] == "2024-12-30" and got["levels"] == [257, 255, None, None, 305]
+    assert got["forecast"]["days"] == [] and got["attribution"]
+
+
+def test_the_history_of_the_lake_carries_the_forecast_and_credits_its_rain(client, monkeypatch):
+    from soca_fm.infra import cerknica
+    from soca_fm.store import db as store_db
+
+    with store_db.use(None) as conn:
+        conn.execute(
+            """INSERT INTO source (name, title, domain, access_class) VALUES ('ecmwf_opendata', 'ECMWF rain', 'nwp', 'public')
+               ON CONFLICT (name) DO UPDATE SET title = EXCLUDED.title, access_class = EXCLUDED.access_class"""
+        )
+        source = conn.execute(
+            "SELECT source_id FROM source WHERE name <> 'ecmwf_opendata' AND access_class = 'public' LIMIT 1"
+        ).fetchone()[0]
+        series = conn.execute(
+            """INSERT INTO series (key, source_id, variable, unit, statistic, kind, access_class)
+               VALUES (%s, %s, 'water_level_cm', 'cm', 'instant', 'measured', 'public')
+               ON CONFLICT (key) DO UPDATE SET variable = EXCLUDED.variable RETURNING series_id""",
+            [cerknica.LEVEL + "daily", source],
+        ).fetchone()[0]
+        conn.execute(
+            "INSERT INTO obs (series_id, ts, value, flag) VALUES (%s, '2024-12-29T00:00Z', 250, 0) ON CONFLICT DO NOTHING",
+            [series],
+        )
+        conn.commit()
+    days = [
+        {"day": dt.date(2026, 12, 23), "level_cm": [320, 340, 360], "area_m2": cerknica._m2(320, 340, 360)},
+        {"day": dt.date(2026, 12, 24), "level_cm": [470, 485, 500], "area_m2": cerknica._m2(470, 485, 500)},
+    ]
+    ahead = {"issued_at": dt.datetime(2026, 12, 22, 8, 20, tzinfo=dt.UTC), "rain_from": "2026-12-22T00:00:00+00:00",
+             "rain_days": 7, "days": days, "past": [{"year": 2010, "level_cm": [319, None, 317]}]}  # fmt: skip
+    monkeypatch.setattr(cerknica, "outlook", lambda conn, at: ahead)
+    got = ok(TestClient(create_app(listen=False)).get(f"{V1}/lakes/cerknica/history"), models.WaterHistory)
+    assert got["forecast"]["days"][0]["level_cm"] == [320, 340, 360] and got["forecast"]["rain_days"] == 7
+    assert got["forecast"]["past"][0]["year"] == 2010
+    assert "ECMWF rain" in str(got["attribution"])

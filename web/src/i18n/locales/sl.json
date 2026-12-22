@@ -87,6 +87,105 @@
     "asOf": "{{time}} ({{age}})",
     "of": "od {{total}}"
   },
+  "lake": {
+    "about": "Kako je izračunano in kaj je narisano",
+    "forecast": "napoved, 9 od 10 primerov",
+    "cm": "{{v}} cm",
+    "view": {
+      "scene": "Jezero skozi čas",
+      "weeks": "Prihodnji tedni",
+      "sameday": "Isti dan v drugih letih",
+      "year": "Leto jezera",
+      "years": "Vsak dan od leta 1954"
+    },
+    "kind": {
+      "past": "Dan v preteklosti",
+      "today": "Najnovejša meritev",
+      "future": "Napoved, ni gotova",
+      "none": "O tem dnevu ni podatkov"
+    },
+    "noLevel": "Za ta dan vodostaj ni objavljen.",
+    "noLevelShort": "ni vodostaja",
+    "level": "Vodostaj v Dolenjem Jezeru:",
+    "levelIs": "vodostaj {{level}} cm",
+    "readAt": "Izmerjeno {{time}}",
+    "areaTitle": "Površina, naš izračun",
+    "areaRange": "približno {{area}} (med {{low}} in {{high}})",
+    "range": "med {{low}} in {{high}}",
+    "tooHigh": "Površina ni znana: vodostaj je nad {{top}} cm, višji kot na katerem koli uporabljenem satelitskem posnetku. Jezero je približno tako veliko, kot je narisano, ali večje.",
+    "tooHighShort": "nad {{top}} cm",
+    "bohinjTimes": "{{n}}-krat Bohinjsko jezero",
+    "bohinjSame": "Približno tako veliko kot Bohinjsko jezero",
+    "bohinjPart": "{{n}} % Bohinjskega jezera",
+    "play": "Predvajaj",
+    "pause": "Ustavi",
+    "speed": "Hitrost",
+    "speeds": {
+      "7": "teden/s",
+      "30": "mesec/s",
+      "120": "4 meseci/s"
+    },
+    "step": "Po korakih",
+    "yearBack": "− 1 leto",
+    "dayBack": "− 1 dan",
+    "dayOn": "+ 1 dan",
+    "yearOn": "+ 1 leto",
+    "slider": "Dan, od leta 1954 do prihodnjih dni. Puščice premaknejo za dan, Page Up in Page Down za leto.",
+    "gap": "Vodostaji niso objavljeni, od {{from}} do {{to}}",
+    "none": "napovedi še ni",
+    "noneShort": "še ni",
+    "daysOn": "+{{n}} dni",
+    "preset": {
+      "today": "Danes",
+      "flood": "Najvišja voda, {{day}}",
+      "dry": "Najdaljša suša, {{year}} ({{n}} dni pod 100 cm)",
+      "ahead": "Čez {{n}} dni"
+    },
+    "calculated": "Površino izračunamo iz vodostaja v Dolenjem Jezeru, ni izmerjena.",
+    "tooSmall": "Narisane vode je verjetno premalo, tako kot površine.",
+    "rainNote": "Za več kot {{n}} dni naprej dežja skoraj ni mogoče napovedati, zato so zadnji dnevi veliko manj zanesljivi.",
+    "tooHighAhead": "Površine ne navajamo: vodostaj se lahko dvigne nad {{top}} cm, višje kot na katerem koli uporabljenem satelitskem posnetku.",
+    "weeks": {
+      "nothing": "Napovedi za jezero zdaj ni, prav tako ne prejšnjega leta s podobnim vodostajem v tem času.",
+      "label": "Vodostaj jezera v prihodnjih dneh in kako je bilo v prejšnjih letih",
+      "expected": "pričakovano {{middle}} cm, verjetno med {{low}} in {{high}}.",
+      "then_one": "V {{count}} prejšnjem letu je bil med {{low}} in {{high}} cm.",
+      "then_two": "V {{count}} prejšnjih letih je bil med {{low}} in {{high}} cm.",
+      "then_few": "V {{count}} prejšnjih letih je bil med {{low}} in {{high}} cm.",
+      "then_other": "V {{count}} prejšnjih letih je bil med {{low}} in {{high}} cm.",
+      "courses": "prejšnja leta, ni napoved",
+      "how_one": "Tanke črte kažejo, kako je bilo z jezerom v {{count}} prejšnjem letu, ko je bil vodostaj v tem času podoben (do 15 cm in 15 dni razlike). To se je zgodilo; ne pove, kaj bo zdaj.",
+      "how_two": "Tanke črte kažejo, kako je bilo z jezerom v {{count}} prejšnjih letih, ko je bil vodostaj v tem času podoben (do 15 cm in 15 dni razlike). To se je zgodilo; ne pove, kaj bo zdaj.",
+      "how_few": "Tanke črte kažejo, kako je bilo z jezerom v {{count}} prejšnjih letih, ko je bil vodostaj v tem času podoben (do 15 cm in 15 dni razlike). To se je zgodilo; ne pove, kaj bo zdaj.",
+      "how_other": "Tanke črte kažejo, kako je bilo z jezerom v {{count}} prejšnjih letih, ko je bil vodostaj v tem času podoben (do 15 cm in 15 dni razlike). To se je zgodilo; ne pove, kaj bo zdaj.",
+      "day": "Dan",
+      "levelAhead": "Vodostaj, napoved",
+      "areaAhead": "Površina, napoved",
+      "levelThen": "Vodostaj v prejšnjih letih"
+    },
+    "aheadNote": "Voda je tam, do koder vodostaj verjetno seže; črtasto je, kar bi poplavil le višji vodostaj. Pravi vodostaj je približno enkrat na desetkrat zunaj tega razpona.",
+    "loose": "Pod {{from}} cm je jezero razpršena voda. Koliko je je, izračunamo; kje leži, ne vemo: pike kažejo količino, ne krajev.",
+    "noForecast": "Napovedi za jezero še ni. Ko bo, se bo drsnik nadaljeval v prihodnje dni.",
+    "sceneNote": "Pogled z jugozahoda. Barve dna, hribi, drevesa, trstje in ptice so kulisa; temnejša ko je voda, višje je gladina nad tisto, ki kraj poplavi.",
+    "more": "Vse o jezeru",
+    "sameDay": "Jezero na dan {{date}} v zadnjih letih z vodostajem, pogled od zgoraj, sever je zgoraj. Izberite leto za velik prikaz.",
+    "yearLabel": "Vodostaj jezera v letu {{year}} ob tem, kar je običajno",
+    "usualSays": "V običajnem letu je jezero najbolj polno ({{full}}, približno {{fullArea}}) in najbolj prazno ({{empty}}, približno {{emptyArea}}) okoli teh dveh datumov.",
+    "usually": "Običajno na ta datum: {{middle}} cm, v 8 od 10 let med {{low}} in {{high}}.",
+    "median": "sredina vseh let",
+    "eightOfTen": "8 od 10 let",
+    "yearNote": "Vodostaj v Dolenjem Jezeru v cm. Kar je nad 520 cm, je narisano ob zgornjem robu.",
+    "month": "Datum",
+    "usualLevel": "Običajni vodostaj",
+    "usualArea": "Površina ob njem",
+    "yearsSays": "Vsaka vrstica je leto, vsaka točka dan: temnejša ko je, večje je jezero. Izberite dan za prikaz zgoraj.",
+    "yearsLabel": "Površina jezera za vsak dan od {{from}} do {{to}}; številke po letih so v tabeli spodaj",
+    "under": "< {{v}} km²",
+    "yearHead": "Leto",
+    "dryDays": "Dni pod 1 km²",
+    "fullDays": "Dni nad 15 km²",
+    "daysKnown": "Dni z vodostajem"
+  },
   "buoy": {
     "unusable": "Zadnja vrednost ({{day}}) je označena kot neuporabna.",
     "view": {
@@ -412,6 +511,7 @@
       "chronos2_nwp": "Chronos-2 z vremensko napovedjo",
       "chronos2_runoff": "Chronos-2 z dežjem, snegom in postajami gorvodno",
       "river_mix": "Chronos-2 in mreža, naučena za poplave",
+      "lake_level": "naša odločitvena drevesa z dežjem",
       "groundwater_mix": "povprečje treh naših modelov"
     },
     "aboutModel": "O modelu: {{model}}",
@@ -421,6 +521,7 @@
       "chronos2_nwp": "Nevronska mreža, ki se je učila na množici časovnih vrst; tu bere tudi vremensko napoved.",
       "chronos2_runoff": "Nevronska mreža, ki se je učila na množici časovnih vrst; tu bere tudi pretok, pričakovan iz dežja in snega, in postaje gorvodno. To ni napoved poplav: visoke vode močno podceni.",
       "river_mix": "Mešanica dveh napovedi: modela Chronos-2 z dežjem, snegom in postajami gorvodno ter majhne mreže, ki smo jo naučili na tridesetih letih slovenskih rek, s poudarkom na poplavah. Visoke vode so še vedno podcenjene, kadar je podcenjen napovedani dež.",
+      "lake_level": "Odločitvena drevesa, ki smo jih naučili na vodostaju jezera od leta 1990. Berejo vodostaj zadnjega tedna, dež zadnjih 90 dni in napoved dežja ECMWF.",
       "groundwater_mix": "Povprečje treh modelov, ki smo jih naučili na dvajsetih letih slovenskih vrtin: dveh nevronskih mrež in odločitvenih dreves za vsako vrtino. Berejo gladino, dež na postajah in napoved ECMWF. Od petega dne naprej računajo z običajnim dežjem za ta letni čas.",
       "persistence": "Zadnja izmerjena vrednost ostane, kakršna je.",
       "seasonal_naive": "Vrednost ob istem času en cikel prej."
@@ -456,7 +557,8 @@
     "folded_other": "{{count}} časovnih vrst.",
     "foldedLast": "Najnovejša vrednost: {{time}}.",
     "dashboard": {
-      "buoy-vida": "Poglejte v sliki: morje pred Piranom"
+      "buoy-vida": "Poglejte v sliki: morje pred Piranom",
+      "lake-cerknica": "Poglejte v sliki: jezero skozi čas"
     },
     "name": "Ime",
     "type": "Vrsta",
@@ -488,6 +590,33 @@
     "noSeries": "S tem mestom ni povezana nobena časovna vrsta, ki jo smete videti.",
     "chart": "Graf",
     "nearby": "Zadnji dogodki v bližini"
+  },
+  "waterToday": {
+    "now": "Površina zdaj",
+    "range": "Približno {{area}} (med {{low}} in {{high}})",
+    "how": "Izračunali smo jo iz vodostaja v Dolenjem Jezeru, ni izmerjena.",
+    "fitted": "Izračun in njegov razpon temeljita na satelitskih posnetkih od {{first}} do {{last}} (število: {{n}}). Decembra 2026 je bilo vode več, kot je sprva kazal izračun, vzroka pa ne poznamo; tudi ti posnetki so zato zajeti v razpon, ki na novejših še ni preizkušen.",
+    "other": "Verjetno je prenizka: karta ZRC SAZU (2026), narisana tudi po višini tal in 13 vodomernih mestih, kaže pri vodostajih od 140 do 420 cm za 1,5 do 2,4 km² več, nad tem pa do 4,3 km² več. Zgornja meja razpona zato sega do te karte. Morda upošteva tudi vodo pod rastlinami, ki je sateliti ne vidijo.",
+    "summer": "Od maja do septembra je manj zanesljiva: uporabljeni so le posnetki od oktobra do aprila, ker poleti rastline zakrivajo vodo.",
+    "why": {
+      "old": "Zdaj ni znana: zadnji vodostaj v Dolenjem Jezeru je izmerjen {{age}}, iz vodostaja, starejšega od 6 ur, pa površine ne računamo.",
+      "too_high": "Ni znana: vodostaj v Dolenjem Jezeru je {{level}} cm, več kot na katerem koli uporabljenem satelitskem posnetku (največ {{top}} cm). Jezero je približno tako veliko kot ob največjem obsegu ali večje.",
+      "no_level": "Ni znana: vodostaja iz Dolenjega Jezera ni."
+    },
+    "onMap": "Prikaži na zemljevidu",
+    "drawn": "Zapolnjeno: voda pri tem vodostaju, prav tako izračunana, zato je rob lahko premaknjen za nekaj deset metrov ali več. Tako kot površina je verjetno premajhna. Črtkano: največji obseg, viden iz vesolja.",
+    "notDrawn": "Črtkano: največji obseg, viden iz vesolja. Pod {{from}} cm so v jezeru le posamezne vode, njihova lega pa je preveč negotova za prikaz.",
+    "onlyLargest": "Črtkano: največji obseg, viden iz vesolja, ne voda, ki je tam zdaj.",
+    "more": "Več o izračunu",
+    "credit": "Obris: vsebuje spremenjene podatke Copernicus Sentinel 2018–2026.",
+    "series": {
+      "area": "Površina jezera, izračunana iz vodostaja",
+      "area_low": "Površina jezera, spodnja meja razpona",
+      "area_high": "Površina jezera, zgornja meja razpona"
+    },
+    "gap": "Površine ni od januarja 2025 do 16. novembra 2026, ker ARSO teh vodostajev ni objavil, in ne za dni z vodostajem nad {{top}} cm.",
+    "largest": "Največji obseg",
+    "largestBy": "{{area}}, viden iz vesolja (vsebuje spremenjene podatke Copernicus Sentinel 2018–2026)"
   },
   "entityMap": {
     "supplyHint": "Predpostavka: najbližja RTP distribucijskega podjetja, ne podatek upravljavca.",
@@ -1223,6 +1352,7 @@
       "traffic": "Štetje prometa (DRSI, DARS)",
       "copernicus_cds": "Reanaliza in poplave (Copernicus)",
       "ecmwf_opendata": "Vremenska napoved (ECMWF)",
+      "power_cuts": "Izklopi elektrike (distributerji)",
       "sos112": "Intervencije (112)",
       "cdse_stats": "Sateliti po regijah (Copernicus)",
       "modis_ornl": "Rastje in toplota (MODIS)",
@@ -1278,6 +1408,10 @@
       "2015_2024": "2015–2024"
     },
     "seriousOnly": "samo z mrtvimi ali hudo poškodovanimi",
+    "cutNoEnd": "konec ni znan",
+    "cutsMore": "in še {{n}}",
+    "cutsHidden": "Izklope vidijo samo prijavljeni z dostopom do njih. Če ni nič narisano, to ne pomeni, da izklopov ni.",
+    "cutsMissing": "Izklopi, ki trajajo ali so napovedani, pri podjetjih Elektro Maribor, Gorenjska in Primorska. Območji Elektra Ljubljana in Elektra Celje manjkata: prazen zemljevid tam ne pomeni, da izklopov ni.",
     "policeUntil": "Policijski podatki o nesrečah od {{from}} do {{to}}: policija jih objavi z nekajmesečnim zamikom.",
     "eventsUnplaced": "Brez kraja jih je {{n}}; teh na zemljevidu ni.",
     "fields": "Po vsej državi",
@@ -1690,6 +1824,7 @@
       "exposure_summary": "Ogroženost: številke",
       "exposure_ranking": "Najbolj ogrožene občine",
       "exposure_buildings": "Posamezne stavbe",
+      "lake": "Cerkniško jezero",
       "buoy": "Boja Vida"
     },
     "counts": {
@@ -1844,6 +1979,7 @@
       "database": "Baza podatkov",
       "registry": "Register vrst in postaj",
       "events": "Štetje dogodkov",
+      "cerknica": "Cerkniško jezero",
       "scenarios": "Scenariji »kaj če«",
       "rules": "Pravila",
       "forecast": "Računanje napovedi",
@@ -1866,6 +2002,7 @@
       "database": "Hrani vse meritve, dogodke in napovedi.",
       "registry": "Skrbi, da se seznam vrst, postaj in virov ujema z zbranimi podatki.",
       "events": "Šteje dogodke po dnevih in občinah ter jih shrani kot vrste.",
+      "cerknica": "Vsake pol ure izračuna površino jezera iz vodostaja merilne postaje.",
       "scenarios": "Računa scenarije, ki jih kdo naroči: kaj leži na poplavnem ali narisanem območju.",
       "rules": "Vsako novo vrednost primerjajo s pragovi in z običajnim ter odprejo ali zaprejo opozorila.",
       "forecast": "Računa napovedi in starejše primerja s tem, kar je bilo potem izmerjeno.",
@@ -1893,6 +2030,7 @@
       "compression": "Stiskanje starih vrednosti",
       "registry": "Osveževanje registra",
       "event_counts": "Dnevno štetje",
+      "cerknica": "Cerkniško jezero",
       "scenarios": "Računanje scenarijev",
       "rules": "Preverjanje pragov",
       "notify": "Pošiljanje sporočil",
@@ -1985,6 +2123,7 @@
     "series": "Kraji",
     "group": {
       "rivers": "Reke",
+      "lake_cerknica": "Cerkniško jezero",
       "groundwater": "Podzemna voda",
       "air": "Kakovost zraka",
       "sea": "Morje",
@@ -2041,6 +2180,7 @@
       "chronos2_nwp": "Ista mreža kot Chronos-2, ki dobi še vremensko napoved ECMWF, zato lahko vidi prihajajočo spremembo vremena.",
       "chronos2_runoff": "Povprečje treh napovedi modela Chronos-2: samo iz postaje, s pretokom, ki ga pričakuje model snega in odtoka v porečju, in še s postajami gorvodno. Vidi prihajajoči dež in taljenje snega, izjemno poplavo pa močno podceni: 3. avgusta 2023 je dal približno osmino konice. Za poplave spremljajte opozorila ARSO.",
       "river_mix": "Urni potek da Chronos-2 z dežjem, snegom in postajami gorvodno. Njegovo dnevno povprečje premaknemo proti napovedi majhne mreže, ki smo jo naučili na tridesetih letih dni na 151 postajah in pri kateri štejejo poplave največ: prvi dan za četrtino poti, drugi in tretji za polovico. Mreža lahko preseže najvišji kdaj izmerjeni pretok. Dežja, ki ga v vremenski napovedi ni, ne more videti: pred poplavo 4. avgusta 2023 je ECMWF napovedal približno četrtino dežja, ki je padel, in večina postaj ni dobila opozorila. Za poplave spremljajte opozorila ARSO.",
+      "lake_level": "Veliko majhnih odločitvenih dreves skupaj pove, za koliko se bo premaknilo dnevno povprečje vodostaja. V letih 2023 in 2024 je bila napaka z napovedmi dežja iz tistih dni na vsakega od desetih dni približno pol manjša, kot če bi vodostaj ostal enak. Po sedmem dnevu je dež komaj mogoče predvideti, zato so zadnji dnevi precej manj zanesljivi.",
       "groundwater_mix": "Trije modeli povedo, za koliko se bo v naslednjih sedmih dneh premaknilo dnevno povprečje gladine; prikazano je njihovo povprečje. To so mreža, ki bere zadnjih 150 dni po vrsti, majhna mreža nad številkami, izračunanimi iz preteklosti, in odločitvena drevesa za vsako vrtino. Berejo gladino zadnjih 30 dni, dež na postajah ARSO in to, koliko dežja in staljenega snega je prešlo skozi tla. Dež za naprej je za štiri dni iz napovedi ECMWF, od petega dne pa običajen za ta letni čas, zato močnega dežja, napovedanega za konec tedna, v napovedi še ni.",
       "persistence": "Predpostavi, da zadnja izmerjena vrednost ostane, kakršna je. Za naslednje ure mirne reke jo je težko preseči, slaba pa je za vse, kar ima dnevni ritem.",
       "seasonal_naive": "Vrednost ob istem času en cikel prej: včeraj ali, pri elektriki, pred enim tednom. Vsi drugi modeli se merijo z njim: model, ki ni boljši, ni uporaben."
@@ -2050,6 +2190,7 @@
       "chronos2_nwp": "Množica časovnih vrst, ki so jih zbrali avtorji. Na slovenskih podatkih ga nismo učili.",
       "chronos2_runoff": "Mreže Chronos-2 nismo učili. Model snega in odtoka je prilagojen dnevnim pretokom ARSO iz let 1995 do 2018 na 151 postajah.",
       "river_mix": "Mreža: dnevni pretoki ARSO iz let 1995 do 2024 na 151 postajah, z dežjem, temperaturo in snegom iz ERA5-Land. Mreže Chronos-2 nismo učili.",
+      "lake_level": "Dnevni vodostaj ARSO v Dolenjem Jezeru od 1990 do 2024, z dežjem iz ERA5-Land",
       "groundwater_mix": "Dnevne gladine podzemne vode ARSO iz let 2005 do 2025 na 127 vrtinah, z dežjem in temperaturo s postaj ARSO in iz ERA5-Land",
       "persistence": "Ničemer",
       "seasonal_naive": "Ničemer"
@@ -2059,6 +2200,7 @@
       "chronos2_nwp": "Pretekle vrednosti niza in vremensko napoved ECMWF v najbližji točki mreže",
       "chronos2_runoff": "Pretekle vrednosti postaje in najbližjih gorvodno; dež in temperatura nad porečjem, dve leti nazaj in v napovedi ECMWF naprej",
       "river_mix": "Pretekli pretok postaje in vseh postaj gorvodno; dež, temperaturo in sneg nad porečjem, za nazaj in v napovedi ECMWF naprej",
+      "lake_level": "Vodostaj zadnjega tedna, dež zadnjih 90 dni in napoved dežja ECMWF v najbližji točki mreže",
       "groundwater_mix": "Gladino vrtine in drugih vrtin istega vodonosnika; dež in temperaturo za nazaj in v napovedi ECMWF naprej",
       "persistence": "Zadnjo vrednost; pas izhaja iz tega, koliko se je niz spreminjal prej",
       "seasonal_naive": "Vrednost en cikel prej; pas izhaja iz tega, koliko so se take vrednosti razlikovale prej"
@@ -2068,6 +2210,7 @@
       "chronos2_nwp": "Amazon, objavljen z odprtimi utežmi,",
       "chronos2_runoff": "Model odtoka je naš; Chronos-2 je izdelal Amazon, objavljen je z odprtimi utežmi,",
       "river_mix": "Mreža in model odtoka sta naša; Chronos-2 je izdelal Amazon, objavljen je z odprtimi utežmi,",
+      "lake_level": "Naš model",
       "groundwater_mix": "Naši modeli, zasnovani na objavljenem delu Kende, Peternelj in drugih (2020) ter Klančiča in Kende (2024)",
       "persistence": "Učbeniška metoda, naša koda",
       "seasonal_naive": "Učbeniška metoda, naša koda"

@@ -8,8 +8,61 @@ Times are local (CET) unless marked UTC.
 
 - More than 12 series of one quantity stand behind one line with their number and the time of the newest value: the 42 current series of the buoy Vida no longer push the rest away. Where a place measures in more than one setting (air, sea, rivers), each has a heading.
 - The chart that is open at first is of a series that still reports, where there is one.
-- The page of Vida leads to its dashboard. There, the sentence about the storms counts those that are listed, and a part whose newest value is marked as invalid says so (the air sensor). A page left open fetches new daily values, and the dashboard is no longer marked as a draft, as saved in the editor.
+- The pages of Vida and of Lake Cerknica lead to their dashboards. On that of Vida, the sentence about the storms counts those that are listed, and a part whose newest value is marked as invalid says so (the air sensor). A page left open fetches new daily values, and the dashboard is no longer marked as a draft, as saved in the editor.
 - To deploy: pull, web build.
+
+## 2026-12-22: Lake Cerknica: the coming days on its dashboard (code)
+
+- The slider goes on into the days of the forecast (D-146), each with its range; from the eighth day on the page says that rain is hardly foreseen. A new picture, the coming weeks: the forecast, and what the lake did in earlier years from a similar level, named as past years and not as a forecast.
+- Without a forecast of the last 36 hours the slider ends today, as before.
+- To deploy, after D-146: pull, `jobs restart api`, web build, `python -m soca_fm.api.dashboards sync`.
+
+## 2026-12-22: Forecast of the level and area of Lake Cerknica, D-146 (code)
+
+- New forecast group `lake_cerknica` with the model `lake_level`: ten days, once a day at 08:20 UTC. New series `soca:cerknica:level:daily`, written by the job `cerknica`. `GET /api/v1/lakes/cerknica/history` gives the coming days with their ranges and the courses of earlier years in `forecast`, so the dashboard shows them without a change of its own.
+- To deploy: pull, `infra cerknica --again` (about 26,000 new values, the daily level since 1954; the area is written again as it is), then `jobs restart forecast` and `api`, web build. The order matters: the restarted service makes up for the newest 08:20 UTC by itself within minutes, but asks only once, so the series must be there.
+
+## 2026-12-22: Lake Cerknica, corrections after a look at the live pages (code)
+
+- The panel of the map names the Copernicus Sentinel data, as their licence asks. The largest extent is dashed also when the lake is chosen, as the text says. The whole lake is in view beside the panel. The lake's page has paragraphs, details behind "More", and the names of its series in both languages.
+
+## 2026-12-22: Lake Cerknica: the water follows the day in play (code)
+
+- In play, and while the slider was dragged quickly, the water stood still while the day, level and area went on. It was seen on the live page and not in the tests, which ran with less motion. Now every day of play is drawn as it is, and a browser test compares the drawn water with the level named, with and without motion.
+- To deploy: pull, web build.
+
+## 2026-12-22: Lake Cerknica: its history in a quarter of a second (code)
+
+- Whenever the answer had fallen out of the cache, `GET /api/v1/lakes/cerknica/history` took 6 s for a visitor without a login. The numbers of the series are now looked up before the readings are asked for: 0.24 s on sentinel, with the same answer.
+- To deploy: pull, `jobs restart api`.
+
+## 2026-12-22: Power cuts of three distributors, D-145 (code)
+
+- New source `power_cuts`: planned and unplanned cuts of Elektro Maribor, Gorenjska and Primorska, every 15 minutes, as events (`power_cut_planned`, `power_cut_unplanned`). For users with access to restricted data only. House numbers are dropped before anything is stored.
+- On the map the layer "Power cuts" shows the cuts that last and those announced, and says that the areas of Elektro Ljubljana and Elektro Celje are missing. Without access it says so, and shows no number.
+- To deploy: pull; `python -m soca_fm.registry sync --source power_cuts`; restart the scheduler, the loader and the API; web build. No migration.
+
+## 2026-12-22: Lake Cerknica through time, D-148 (code)
+
+- New dashboard Lake Cerknica (`lake-cerknica`, public): the floor of the lake between its hills, filling and emptying with one slider from 1954 over today into the days ahead, with a play button and jumps to the highest water and the longest dry time; the same date in other years; the usual year; every day since 1954 at a glance. A new kind of widget, `lake`.
+- New route `GET /api/v1/lakes/cerknica/history`: the level of every day, the curve that makes an area of it, and the forecast once there is one.
+- To deploy, after the area and the outline of the lake: pull, `jobs restart api`, web build, `python -m soca_fm.api.dashboards sync`.
+
+## 2026-12-22: The water of Lake Cerknica on the map of objects (code)
+
+- The lake chosen on the map of objects: the water at today's level is filled, the largest extent is a dashed edge. Below 250 cm no outline, and the page says why. Tiles of entities have a new property `changes`.
+- The upper end of the area's range now reaches to the independent map of ZRC SAZU (2026), which has more water than our curve; before, the range very probably missed the truth at most levels.
+- To deploy: pull, `infra cerknica --again` (writes the area and its range anew, about 77,000 values), `jobs restart api`, web build.
+
+## 2026-12-22: Lake Cerknica and its area now, D-143 (code)
+
+- The lake is an object like the others; its page says the area now as a range, calculated from the level at Dolenje Jezero. New job `cerknica`, every 30 minutes; new quantity `water_area`; new in the API: `GET /entities/{id}/water`. Without an area the page says why.
+- To deploy: pull, `registry sync`, `infra cerknica` once (the lake and its history since 1954, about 77,000 values), `python -m soca_fm.store.maintenance aggregates --from-day 2026-11-17` (five weeks, of all series, since the views know no single series; else the averages of the weeks before are missing from the charts of the new live series), `jobs restart api`, web build. The supervisor starts the new job by itself.
+
+## 2026-12-22: The API goes on hearing the loader when a source is new (code)
+
+- When the loader named a source registered after the API had started, the API's listener waited for itself for ever. From then on new values showed only when the kept answers ran out: after 15 seconds for the latest values, 10 for alerts, 30 for an open range of a series. A restart of the API helped until the next new source.
+- To deploy: pull, `jobs restart api`.
 
 ## 2026-12-22: The registry no longer runs out of numbers
 
