@@ -12,6 +12,7 @@ import { Attribution } from '../components/Attribution';
 import { impossible, insteadOf } from '../components/possible';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
+import { WaterFacts } from '../components/WaterFacts';
 import {
   ageSeconds,
   formatAge,
@@ -126,6 +127,7 @@ export function EntityPage() {
                     <dd>{data.attrs.water_body}</dd>
                   </>
                 )}
+                <WaterFacts type={data.type} attrs={data.attrs} />
                 {typeof data.attrs.country === 'string' && data.attrs.country !== 'SI' && (
                   <>
                     <dt>{t('entity.country')}</dt>

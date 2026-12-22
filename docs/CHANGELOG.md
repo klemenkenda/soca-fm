@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: The area of a lake on its page (code)
+
+- The page of a lake or a reservoir says what kind of water it is (lake or pond, oxbow, flooded pit, dry reservoir) and its area by the state water cadastre, in km², ha or m². The panel of the map of objects gives areas in the same units; until now they were all in m².
+- To deploy: pull and web build. The lakes come with `python -m soca_fm.infra lakes`; reservoirs show it at once.
+
 ## 2026-12-22: A citizen sensor that has failed opens no alert, D-138 (code)
 
 - Two weather chips of Sensor.Community (Deskle; Ljubljana, Štepanjsko naselje) send about -148 °C and 640 hPa. What a chip says in such a quarter hour is now flagged `invalid`, its humidity too, which no longer hides the PM measured beside it. The page of the place and of the series say that the value is not usable.

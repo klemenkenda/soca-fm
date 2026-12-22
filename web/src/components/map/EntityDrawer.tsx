@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 
 import type { Schemas } from '../../api/client';
 import { useEntity } from '../../api/queries';
-import { formatNumber, plainCode } from '../../format';
+import { formatArea, formatNumber, plainCode } from '../../format';
 import { Attribution } from '../Attribution';
 import { Answer } from '../states';
 import own from './entityMap.module.css';
@@ -28,12 +28,13 @@ function Facts({ data }: { data: Detail }) {
   };
   if (typeof register.kind === 'string')
     add('kind', t(`entityMap.kind.${register.kind}`, { defaultValue: plainCode(register.kind) }));
+  if (register.dry === true) add('kind', t('entityMap.kind.dry'));
   add('address', register.address);
   add('operator', register.operators ?? attrs.operator ?? attrs.franchise);
   add('voltage', register.voltage_kv, ' kV', 0);
   add('length', register.length_km ?? attrs.length_km, ' km');
   add('area', register.area_km2, ' km²');
-  add('area', register.area_m2, ' m²', 0);
+  if (typeof register.area_m2 === 'number' && register.area_m2 > 0) add('area', formatArea(register.area_m2, lang));
   add('section', register.section);
   if (data.lat != null && data.geom_quality !== 'exact') add('position', t(`geomQuality.${data.geom_quality}`));
   return (

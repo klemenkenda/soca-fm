@@ -201,6 +201,13 @@ export function formatCount(value: number, lang: string): string {
   return Math.abs(value) >= 1e6 ? formatCompact(value, lang) : formatNumber(value, lang, 0);
 }
 
+/** An area given in m², in the unit one can picture: km² for a large lake, ha for a pond, m² for a yard. */
+export function formatArea(m2: number, lang: string): string {
+  if (m2 >= 1e6) return `${formatNumber(m2 / 1e6, lang, 2)} km²`;
+  if (m2 >= 1e3) return `${formatNumber(m2 / 1e4, lang, 1)} ha`;
+  return `${formatNumber(m2, lang, 0)} m²`;
+}
+
 /**
  * How the time axis of a chart is labelled, from the length of the range it shows (seconds):
  * under two days the time of day says enough; up to twelve days the day comes with it; longer

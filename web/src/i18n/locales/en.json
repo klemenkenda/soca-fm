@@ -413,6 +413,8 @@
     "position": "Position",
     "codes": "Codes at the sources",
     "water": "River or water",
+    "waterKind": "Kind of water",
+    "areaBy": "{{area}}, by the state water cadastre",
     "country": "Country",
     "relations": "Tied to",
     "series": "Measured here",
@@ -488,7 +490,12 @@
       "transmission": "transmission",
       "municipal": "municipal",
       "border": "at the border",
-      "metering-regulation": "metering and regulation"
+      "metering-regulation": "metering and regulation",
+      "lake": "lake or pond",
+      "oxbow": "oxbow",
+      "intermittent": "intermittent lake",
+      "pit": "flooded pit",
+      "dry": "dry reservoir: it holds water only in a flood"
     }
   },
   "relation": {
