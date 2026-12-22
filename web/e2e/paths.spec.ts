@@ -313,7 +313,7 @@ test('the dashboards are cards, each with a picture of itself that nobody can cl
   await expect(page.getByText('Far below')).toBeVisible();
 });
 
-for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation'])
+for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida'])
   test(`the dashboard ${slug}, read to the end, makes no more than 15 API calls`, async ({ page }) => {
     const api = await serveApi(page, fromFile(board(answers(ANALYST)), slug));
     await page.goto(`/dashboards/${slug}`);
@@ -327,6 +327,8 @@ for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'ener
       await expect(chart.locator('canvas')).toBeVisible();
     for (const year of await page.locator('section[data-type="heat_calendar"]').all())
       await expect(year.getByRole('img')).toBeVisible();
+    for (const sea of await page.locator('section[data-type="buoy"]').all())
+      await expect(sea.locator('svg').first()).toBeVisible();
     await page.waitForLoadState('networkidle');
     // no widget scrolls by itself; whose the data are is said once, at the bottom; no files here
     for (const widget of await widgets.all()) {

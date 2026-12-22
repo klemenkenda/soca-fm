@@ -33,7 +33,10 @@ export const NEW: { [K in Kind]: { widget: Of<K>; w: number; h: number } } = {
   exposure_summary: { widget: { type: 'exposure_summary' }, w: 4, h: 8 },
   exposure_ranking: { widget: { type: 'exposure_ranking', top: 15 }, w: 5, h: 7 },
   exposure_buildings: { widget: { type: 'exposure_buildings', top: 50 }, w: 7, h: 7 },
+  buoy: { widget: { type: 'buoy', view: 'scene' }, w: 12, h: 9 },
 };
+/** What the buoy's widget can show. */
+export const BUOY_VIEWS = ['scene', 'currents', 'year', 'layers', 'rose', 'storms'] as const;
 export const KINDS = Object.keys(NEW) as Kind[];
 
 export const EMPTY: DashboardSpec = { layout: [], filters: { period: '7d' }, widgets: {} };

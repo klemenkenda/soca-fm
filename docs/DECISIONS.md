@@ -2101,3 +2101,16 @@ The end of a download is given as a span between its speed over the last day and
 - A file of a Copernicus grid is replaced only when the new one has arrived.
 
 **Left for later** (the owner's to decide): how often open parts are refreshed during the year.
+
+## D-137: The buoy Vida has a dashboard drawn for it, and three things in its data are left out (2026-12-22)
+
+**Context.** The place Vida has 65 series: 56 of NIB, 2 of ARSO and 7 old copies of ARSO's in `atena`. 42 of NIB's are one thing, the current east and north at 21 depths. A list of them tells nobody what the sea is like, and the owner asked for a dashboard with drawings.
+
+- **One kind of widget, `buoy`, with six views**, in a chunk that only this dashboard loads. The drawing is the way in: each value stands where it is measured, with its own date, since the parts of the buoy report separately.
+- **Two moments, never mixed.** NIB has sent no waves, currents and bottom temperature since 27 September 2026. The drawing begins with the last moment that all parts have, dated; *Newest* shows what is measured now, with the ended parts empty. When all parts report again, only the newest is left. The page says that NIB has sent nothing, not that an instrument is broken: that is not known.
+- **Speed and direction, never east and north.** Means are made of the components, not of the directions.
+- **NIB's value is shown, for the sea at 3 m ARSO's when it is fresher**; the page says which.
+- **Currents at 20 to 22 m are left out.** Their median speed is 45 to 62 cm/s at 21 and 22 m in every year since 2008, against 7 to 15 at 13 m, probably an echo of the sea bed.
+- **A high wave needs wind.** The six highest readings (up to 8.6 m) came at 2 to 4 m/s. A day counts as a storm when its strongest wind is at least 3 m/s for each metre of the wave; in the eight highest true storms it was over 4. The days left out are counted on the page.
+- **Values that a sensor cannot measure** (air at 62 °C) are said to be faults.
+- **Access** is that of the source: the dashboard is restricted, a test keeps the widget off public ones, and it offers no download.
