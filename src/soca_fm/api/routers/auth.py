@@ -248,7 +248,7 @@ def finish_login(
         )
     except auth.LoginRefused:
         return _refused()
-    # somebody whose role needs a second factor is asked for it on the way in
+    # somebody who has a second factor is asked for it on the way in
     wants_code = done.access.pending_role is not None
     target = f"{CODE_PAGE}?{urlencode({'next': done.next_path})}" if wants_code else done.next_path
     return _with_session(RedirectResponse(target, 303, headers=NO_STORE), done)
@@ -333,9 +333,9 @@ def _own_session(access: auth.Access) -> auth.Access:
 
 @router.get("/second-factor", response_model=models.SecondFactor, summary="Whether the session waits for a code")
 def second_factor_state(db: Database, access: Caller) -> Response:
-    """The roles `operator` and `admin` give a code from an authenticator app at every login; until
-    then the session acts as an `analyst` (`pending_role` of `/auth/me`). At the first login the
-    answer holds the key to add to the app, and the same key until it is confirmed with a code."""
+    """An `operator` or `admin` can set up an authenticator app and then gives its code at every login;
+    until then the session acts as an `analyst` (`pending_role` of `/auth/me`). While none is set up the
+    answer holds the key to add to the app, the same one until it is confirmed with a code."""
     access = _own_session(access)
     state = totp.state(db.conn, access)
     key = uri = None
@@ -348,13 +348,24 @@ def second_factor_state(db: Database, access: Caller) -> Response:
 
 @router.post("/second-factor", response_model=models.Done, summary="Give the second factor")
 def give_second_factor(request: Request, db: Database, access: Changing, body: models.SecondFactorCode) -> Response:
-    """403 for a code that is wrong or was used, and after five tries in a minute."""
+    """403 for a code that is wrong or was used, and after five tries in a minute. The first right code
+    of a new key turns the second factor on."""
     access = _own_session(access)
-    if access.pending_role is not None:
+    if totp.state(db.conn, access) in ("enrol", "due"):
         accepted = totp.give(db.conn, access, body.code, _ip(request))
         db.conn.commit()
         if not accepted:
             raise Problem(403, "The code was not accepted.")
+    return _json({"status": "ok"})
+
+
+@router.delete("/second-factor", response_model=models.Done, summary="Turn one's own second factor off")
+def turn_second_factor_off(db: Database, access: Changing) -> Response:
+    """From a session in which its code was given; 403 before that."""
+    access = _own_session(access)
+    with _answers():
+        totp.off(db.conn, access)
+    db.conn.commit()
     return _json({"status": "ok"})
 
 
@@ -365,7 +376,7 @@ def give_second_factor(request: Request, db: Database, access: Changing, body: m
     responses=NOT_FOUND,
 )
 def reset_second_factor(db: Database, access: Admin, user_id: int) -> Response:
-    """For a lost phone. The person's sessions end, and the next login shows a new key."""
+    """For a lost phone. The person's sessions end; they can set up a new one."""
     with _answers():
         totp.reset(db.conn, access, user_id)
     db.conn.commit()

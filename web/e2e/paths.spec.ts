@@ -653,6 +653,7 @@ test('logging in with a password, and people and groups from the menu of the per
   await page.getByRole('main').getByRole('button', { name: 'Log in' }).click();
   await expect(page).toHaveURL(/\/login\/code/);
   await expect(page.getByText('AAAA BBBB CCCC')).toBeVisible();
+  await expect(page.getByRole('img', { name: /QR code/ })).toBeVisible();
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/login-code.png' });
   table['POST /api/v1/auth/second-factor'] = { body: { status: 'ok' } };
   table['GET /api/v1/auth/me'] = { body: { ...OPERATOR, role: 'admin' } };

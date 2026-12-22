@@ -1,14 +1,16 @@
 """The second factor (plan 17 step 9): a six-digit code from an authenticator app, RFC 6238.
 
-Required for the roles ``operator`` and ``admin`` whichever provider the person came through: we
-cannot see whether their Google or GitHub account has a second factor of its own. Until the code
-is given, a session of such a person acts as an ``analyst`` (``Access.pending_role`` says what it
-waits for): it sees what the person's grants allow and can change nothing an operator or admin can.
+For the roles ``operator`` and ``admin``, and optional (D-115): a person sets it up on the page of the
+own account. Who has done so gives a code at every login, whichever way they came; until then the
+session acts as an ``analyst`` (``Access.pending_role`` says what it waits for): it sees what the
+person's grants allow and can change nothing an operator or admin can. With the setting
+``SOCA_FM_REQUIRE_SECOND_FACTOR=1`` nobody of these roles gets in without one.
 
-- The key is made at the first login and shown once more only until it is confirmed with a code.
+- The key is made when the page is opened and shown again only until it is confirmed with a code.
+- A person who gave the code can turn it off again (``off``).
 - A code works once: the time step of the last accepted code is kept.
-- A lost phone: an admin, or the command line, resets the key (``users.reset_second_factor``); the
-  person enrols again at the next login.
+- A lost phone: an admin, or the command line, resets the key (``reset``); the person
+  can set it up again.
 
 The key is stored as it is, in ``app_user``, which the read-only role cannot read. Somebody who
 reads that table holds the database, and with it everything the second factor guards.
@@ -78,15 +80,15 @@ def _own_session(access: Access) -> int:
 
 
 def state(conn: Conn, access: Access) -> str:
-    """``none``: this person needs no code. ``enrol``: no confirmed key yet. ``due``: the session
-    waits for a code. ``ok``: given."""
+    """``none``: not for this role. ``enrol``: no confirmed key yet. ``due``: the session waits for a
+    code. ``ok``: given."""
     user_id = _own_session(access)
     row = conn.execute("SELECT role, totp_confirmed FROM app_user WHERE user_id = %s", [user_id]).fetchone()
     if row is None or row[0] not in SECOND_FACTOR_ROLES:
         return "none"
-    if access.pending_role is None:
-        return "ok"
-    return "due" if row[1] is not None else "enrol"
+    if row[1] is None:
+        return "enrol"
+    return "ok" if access.pending_role is None else "due"
 
 
 def enrol(conn: Conn, access: Access) -> str:
@@ -129,14 +131,26 @@ def give(conn: Conn, access: Access, given: str, ip: str | None = None, now: flo
     return True
 
 
+def off(conn: Conn, access: Access) -> None:
+    """The person turns the own second factor off, from a session in which its code was given."""
+    user_id = _own_session(access)
+    if access.pending_role is not None:
+        raise Forbidden("Give the second factor first.")
+    _forget(conn, user_id)
+    audit.write(conn, user_id, "second_factor.off", f"user:{user_id}")
+
+
+def _forget(conn: Conn, user_id: int) -> int:
+    return conn.execute(
+        "UPDATE app_user SET totp_secret = NULL, totp_confirmed = NULL, totp_step = NULL WHERE user_id = %s", [user_id]
+    ).rowcount
+
+
 def reset(conn: Conn, by: Access, user_id: int) -> None:
-    """Forget the key of an account (a lost phone). Its sessions end; the person enrols at the next login."""
+    """Forget the key of an account (a lost phone). Its sessions end; the person can set it up again."""
     if not by.has_role("admin"):
         raise Forbidden("Only an admin resets a second factor.")
-    done = conn.execute(
-        "UPDATE app_user SET totp_secret = NULL, totp_confirmed = NULL, totp_step = NULL WHERE user_id = %s", [user_id]
-    )
-    if done.rowcount == 0:
+    if _forget(conn, user_id) == 0:
         raise LookupError(f"no account {user_id}")
     conn.execute("DELETE FROM user_session WHERE user_id = %s", [user_id])
     audit.write(conn, by.user_id, "second_factor.reset", f"user:{user_id}")
