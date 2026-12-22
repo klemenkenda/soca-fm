@@ -515,6 +515,46 @@ test('the map shows measured places first, filters them, and opens a place besid
   expect(screen.getByRole('complementary', { name: 'Layers' })).toBeInTheDocument();
 });
 
+test('radioactivity is a group of its own on the map, with its stations counted by level', async () => {
+  localStorage.removeItem('soca-map-off');
+  const now = new Date().toISOString();
+  const site = (id: number, name: string) => ({
+    entity_id: id, name, type: 'monitoring_station', lon: 14.5 + id / 10, lat: 46, n_series: 1, last_ts: now,
+    groups: [{ kind: 'measured', source: 'radioaktivnost', n: 1 }],
+  });
+  const reading = (id: number, value: number, age_s = 600) => ({
+    entity_id: id, name: `S${id}`, type: 'monitoring_station', lon: 14.5, lat: 46, series_id: id, official: true,
+    ts: now, age_s, value, unit: 'nSv/h', alert_level: null,
+  });
+  stubApi({
+    ...BASE,
+    'GET /api/v1/sources': {
+      body: { items: [{ ...SOURCE, name: 'radioaktivnost', title: 'URSJV early-warning network: gamma dose rate', domain: 'environment' }] },
+    },
+    'GET /api/v1/map/base': { body: { country: null, municipalities: [], rivers: [], bands: [] } },
+    'GET /api/v1/map/sites': { body: { sites: [site(1, 'Iskrba'), site(2, 'Brinje'), site(3, 'Celje')], unplaced: [] } },
+    'GET /api/v1/latest': {
+      body: { quantity: 'dose_rate', items: [reading(1, 135.6), reading(2, 260), reading(3, 120, 90_000)], truncated: false, attribution: [] },
+    },
+    'GET /api/v1/events/types': { body: { items: [] } },
+    'GET /api/v1/events/summary': {
+      body: { start: now, end: now, cell_deg: 0.05, by_hour: [], cells: [] },
+    },
+    'GET /api/v1/alerts': { body: { items: [], next: null, attribution: [] } },
+  });
+  await renderApp('/map');
+  expect(await screen.findByRole('checkbox', { name: 'Radioactivity' })).toBeInTheDocument();
+  expect(screen.queryByRole('checkbox', { name: 'Air' })).not.toBeInTheDocument();
+  expect(screen.getByRole('checkbox', { name: /^Gamma radiation \(URSJV\)/ })).toBeChecked();
+  const levels = await screen.findByRole('list', { name: 'Radiation by level' });
+  expect(within(levels).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+    'below 250 nSv/h1',
+    'warning, from 250 nSv/h1',
+    'alarm, from 500 nSv/h0',
+    'no reading in the last 6 hours1',
+  ]);
+});
+
 const ALERT = {
   alert_id: 7, class: 'hazard', level: 'alarm', state: 'open', rule: 'high_water_3', series_id: 2, entity_id: 1,
   subject: 'series:2', title: 'Litija: Discharge above the third high-water level', opened_at: '2026-12-21T06:00:00Z',
