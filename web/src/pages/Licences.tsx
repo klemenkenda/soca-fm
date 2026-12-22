@@ -40,7 +40,7 @@ export function Licences() {
                       {insider ? <Link to={`/catalogue/sources/${s.name}`}>{s.title}</Link> : s.title}
                       {s.publisher && <span className={css.sub}>{s.publisher}</span>}
                     </td>
-                    <td>
+                    <td className={css.credit}>
                       {creditOf(s)}
                       {s.citations.length > 0 && (
                         <details>
