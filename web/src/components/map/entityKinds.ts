@@ -1,5 +1,5 @@
-// How each type of entity looks on the map of objects: the colour is its group's, the shape its own
-// within the group. A type the registry adds later falls into the last group until it is named here.
+// How each type of entity looks on the map of objects: the colour is its group's (the police alone have their
+// own, or they would drown among nine hundred fire stations), the shape its own within the group. A type the registry adds later falls into the last group until it is named here.
 export type Shape = 'circle' | 'square' | 'triangle' | 'diamond' | 'down' | 'cross' | 'hexagon' | 'ring';
 
 export interface Look {
@@ -81,6 +81,7 @@ const DASHES: Record<string, number[]> = {
   admin_unit: [3, 3],
   statistical_region: [12, 4],
 };
+const OWN_COLOUR: Record<string, string> = { police_station: 'var(--obj-police)' };
 /** Zoom of the map from which every road section is drawn; from further only the greater roads. */
 export const SECTIONS_FROM = 12;
 
@@ -91,7 +92,7 @@ const looks = new Map<string, Look>(
   GROUPS.flatMap((g) =>
     g.types.map((type, i): [string, Look] => [
       type,
-      { group: g.id, colour: g.colour, shape: SHAPES[i % SHAPES.length]!, dash: DASHES[type] },
+      { group: g.id, colour: OWN_COLOUR[type] ?? g.colour, shape: SHAPES[i % SHAPES.length]!, dash: DASHES[type] },
     ]),
   ),
 );

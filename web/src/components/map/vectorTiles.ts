@@ -104,6 +104,9 @@ export function thingAt(things: Thing[], p: Pt, reach: number): Thing | null {
   return best;
 }
 
+/** The least radius of a badge whose pictogram can be read, in pixels. */
+const READABLE = 7;
+
 function draw(ctx: CanvasRenderingContext2D, things: Thing[], zoom: number, o: TileOptions) {
   const trace = (parts: Pt[][], close: boolean) => {
     ctx.beginPath();
@@ -125,8 +128,10 @@ function draw(ctx: CanvasRenderingContext2D, things: Thing[], zoom: number, o: T
       const r = radiusAt(zoom) * (chosen ? 1.7 : 1);
       if (s.glyph) {
         const edge = chosen ? (o.strong ?? s.colour) : o.halo;
+        // too small for a pictogram: white strokes would only wash the colour out
+        const plain = !chosen && r * BADGE < READABLE;
         for (const p of t.parts.flat())
-          drawGlyph(ctx, s.glyph, p.x, p.y, r * BADGE, { colour: s.colour, ink: '#ffffff', edge, edgeWidth: chosen ? 2.5 : 1.2 });
+          drawGlyph(ctx, plain ? [] : s.glyph, p.x, p.y, plain ? r * 1.15 : r * BADGE, { colour: s.colour, ink: '#ffffff', edge, edgeWidth: chosen ? 2.5 : 1.2 });
         continue;
       }
       for (const p of t.parts.flat()) {

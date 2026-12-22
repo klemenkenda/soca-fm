@@ -19,7 +19,7 @@ import css from '../components/map/map.module.css';
 import { useEntityLayer } from '../components/map/useEntityLayer';
 import { VectorTiles } from '../components/map/vectorTiles';
 import { Answer } from '../components/states';
-import { formatNumber, plainCode } from '../format';
+import { formatCount, plainCode } from '../format';
 import { useTheme } from '../hooks';
 import { Icon } from '../shell/icons';
 
@@ -310,7 +310,7 @@ export function EntityMapPage() {
                   {t('map.none')}
                 </button>
               </div>
-              <p className={css.shown}>{t('entityMap.shown', { count: total, n: formatNumber(total, lang) })}</p>
+              <p className={css.shown}>{t('entityMap.shown', { count: total, n: formatCount(total, lang) })}</p>
               {groups.map((g) => {
                 const codes = g.types.filter((x) => x.n_placed > 0).map((x) => x.code);
                 const n = codes.filter((c) => on.has(c)).length;
@@ -354,7 +354,7 @@ export function EntityMapPage() {
                               />
                               <Sign look={lookOf(x.code)} kind={x.geom_kind} glyph={glyphOf(x.code)} />
                               <span className={css.srcName}>{x.name}</span>
-                              <span className={css.n}>{formatNumber(x.n_placed || x.n, lang)}</span>
+                              <span className={css.n}>{formatCount(x.n_placed || x.n, lang)}</span>
                             </label>
                             {x.code === 'road_segment' && x.n_placed > 0 && on.has(x.code) && Math.round(zoom) < SECTIONS_FROM && (
                               <p className={own.lack}>{t('entityMap.zoomInRoads')}</p>
@@ -363,7 +363,7 @@ export function EntityMapPage() {
                               <p className={own.lack}>
                                 {x.n_placed === 0
                                   ? t('entityMap.allUnplaced')
-                                  : t('entityMap.unplaced', { n: formatNumber(x.n - x.n_placed, lang) })}
+                                  : t('entityMap.unplaced', { n: formatCount(x.n - x.n_placed, lang) })}
                               </p>
                             )}
                           </li>
