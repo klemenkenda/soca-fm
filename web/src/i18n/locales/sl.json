@@ -470,9 +470,16 @@
       "no_level": "Ni znana: vodostaja iz Dolenjega Jezera ni."
     },
     "onMap": "Prikaži na zemljevidu",
-    "drawn": "Zapolnjeno: voda pri tem vodostaju, prav tako izračunana, zato je rob lahko premaknjen za nekaj deset metrov ali več. Črtkano: največji obseg, viden iz vesolja.",
+    "drawn": "Zapolnjeno: voda pri tem vodostaju, prav tako izračunana, zato je rob lahko premaknjen za nekaj deset metrov ali več. Tako kot površina je verjetno premajhna. Črtkano: največji obseg, viden iz vesolja.",
     "notDrawn": "Črtkano: največji obseg, viden iz vesolja. Pod {{from}} cm so v jezeru le posamezne vode, njihova lega pa je preveč negotova za prikaz.",
     "onlyLargest": "Črtkano: največji obseg, viden iz vesolja, ne voda, ki je tam zdaj.",
+    "more": "Več o izračunu",
+    "credit": "Obris: vsebuje spremenjene podatke Copernicus Sentinel 2018–2026.",
+    "series": {
+      "area": "Površina jezera, izračunana iz vodostaja",
+      "area_low": "Površina jezera, spodnja meja razpona",
+      "area_high": "Površina jezera, zgornja meja razpona"
+    },
     "gap": "Površine ni od januarja 2025 do 16. novembra 2026, ker ARSO teh vodostajev ni objavil, in ne za dni z vodostajem nad {{top}} cm.",
     "largest": "Največji obseg",
     "largestBy": "{{area}}, viden iz vesolja (vsebuje spremenjene podatke Copernicus Sentinel 2018–2026)"

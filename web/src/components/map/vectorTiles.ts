@@ -130,7 +130,7 @@ function draw(ctx: CanvasRenderingContext2D, things: Thing[], zoom: number, o: T
   for (const t of order) {
     const s = o.style(t.props, zoom);
     const chosen = isChosen(t);
-    ctx.setLineDash(chosen ? [] : (s.dash ?? []));
+    ctx.setLineDash(chosen && !s.hollow ? [] : (s.dash ?? []));
     if (t.kind === 1) {
       ctx.setLineDash([]);
       const r = radiusAt(zoom) * (chosen ? 1.7 : 1);
