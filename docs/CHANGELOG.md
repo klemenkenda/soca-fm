@@ -27,6 +27,11 @@ Times are local (CET) unless marked UTC.
 - `neighbour_pm` looks back two days, for the archive's day that comes the day after (D-119).
 - To deploy: pull, `jobs restart rules`. No migration.
 
+## 2026-12-22 02:30: Deployed, the page of dashboards in groups; the daily report stays on request
+
+- sentinel at `e03ef87` (#213): API restarted, ten dashboards synced, web built. Looked at as an administrator: five groups, room for five cards to a row.
+- Owner's decision: the daily report is sent on request only. Nothing was scheduled; the item left the backlog.
+
 ## 2026-12-22: Plan 16, smaller cards in groups on the page of dashboards (code)
 
 - Asked by the owner: four or five cards to a row on a desktop, in groups (Current situation, Environment, Safety and hazards, Energy and transport, System), and "New dashboard" is a button.
