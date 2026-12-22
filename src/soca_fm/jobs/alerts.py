@@ -25,8 +25,9 @@ REMIND_S = 86400
 log = logging.getLogger("soca_fm.jobs.alerts")
 
 
-def send(subject: str, body: str, to: str | None = None) -> bool:
-    """One mail, to ``to`` or else to SOCA_FM_ALERT_TO. False: no address, nothing sent."""
+def send(subject: str, body: str, to: str | None = None, pdf: tuple[str, bytes] | None = None) -> bool:
+    """One mail, to ``to`` or else to SOCA_FM_ALERT_TO; ``pdf``: the name and content of a file with it. False: no
+    address, nothing sent."""
     to = to or C.setting("SOCA_FM_ALERT_TO")
     if not to:
         return False
@@ -36,6 +37,8 @@ def send(subject: str, body: str, to: str | None = None) -> bool:
     m["Subject"], m["From"], m["To"] = subject, f"SOCA-FM {host.split('.')[0]} <soca-fm@{host}>", to
     m["Date"], m["Message-ID"], m["Auto-Submitted"] = formatdate(localtime=True), make_msgid(domain=host), "auto-generated"
     m.set_content(body)
+    if pdf:
+        m.add_attachment(pdf[1], maintype="application", subtype="pdf", filename=pdf[0])
     with smtplib.SMTP(C.setting("SOCA_FM_SMTP", "mail.ijs.si"), 25, timeout=30, local_hostname=host) as s:
         s.starttls(context=ssl.create_default_context())
         s.send_message(m)
