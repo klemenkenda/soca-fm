@@ -2,7 +2,7 @@
 // of this project started by hand, and what holds the most memory.
 import { useTranslation } from 'react-i18next';
 
-import { useOpsMachines } from '../../api/queries';
+import { EVERY, useOpsMachines } from '../../api/queries';
 import { OpsTabs } from '../../components/ops/parts';
 import { Answer } from '../../components/states';
 import { formatAge, formatBytes, formatNumber } from '../../format';
@@ -17,7 +17,7 @@ export function OpsProcesses() {
   return (
     <>
       <h1>{t('ops.title')}</h1>
-      <OpsTabs />
+      <OpsTabs refresh={{ at: machines.dataUpdatedAt, every: EVERY.machines, fetching: machines.isFetching }} />
       <p className={page.lead}>{t('ops.proc.lead')}</p>
       <Answer query={machines}>
         {(data) => (

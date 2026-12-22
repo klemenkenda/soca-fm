@@ -387,7 +387,7 @@ test('the live services side by side on both machines; a row opens its log', asy
   });
   await renderApp('/ops/live');
   expect(await screen.findByText('1 of 2 live services are healthy. A row opens the end of its log.')).toBeInTheDocument();
-  const rows = screen.getAllByRole('button', { pressed: false }).filter((b) => b.className.includes('boardRow'));
+  const rows = screen.getAllByRole('button', { expanded: false }).filter((b) => b.className.includes('boardRow'));
   expect(rows[0]).toHaveTextContent('NAP traffic'); // the unhealthy first
   expect(rows[0]).toHaveTextContent('a gap is lost for good');
   expect(rows[0]).toHaveTextContent('standby'); // on atena
@@ -397,6 +397,11 @@ test('the live services side by side on both machines; a row opens its log', asy
   expect(within(rows[1]!).getByRole('img', { name: 'The last 2 runs; 1 with errors' })).toBeInTheDocument();
   await userEvent.click(rows[0]!);
   expect(await screen.findByText(/12:00:01 INFO polled/)).toBeInTheDocument();
+  // the log opens under its row, and closes with it
+  expect(rows[0]).toHaveAttribute('aria-expanded', 'true');
+  expect(rows[0]!.nextElementSibling).toHaveTextContent('12:00:01 INFO polled');
+  await userEvent.click(rows[0]!);
+  expect(screen.queryByText(/12:00:01 INFO polled/)).not.toBeInTheDocument();
 });
 
 test('the processes of each machine, also those started by hand', async () => {

@@ -74,13 +74,16 @@ export type Status = Schemas['Status'];
 export type StatusPart = Schemas['StatusPart'];
 export type State = StatusPart['state'];
 
+/** How often the pages of operations ask again (milliseconds); the pages say it beside their tabs. */
+export const EVERY = { status: 30_000, jobs: 30_000, machines: 30_000, ingest: 30_000, flow: 300_000 } as const;
+
 /** Every part of the system, every live feed and every source, each with its state. */
 export function useStatus(enabled = true) {
   return useQuery({
     queryKey: ['status'],
     queryFn: () => unwrap(api.GET('/api/v1/status')),
     enabled,
-    refetchInterval: 30_000,
+    refetchInterval: EVERY.status,
   });
 }
 
@@ -280,7 +283,7 @@ export function useOpsJobs() {
   return useQuery({
     queryKey: ['ops-jobs'],
     queryFn: () => unwrap(api.GET('/api/v1/ops/jobs')),
-    refetchInterval: 30_000,
+    refetchInterval: EVERY.jobs,
   });
 }
 
@@ -291,7 +294,7 @@ export function useOpsMachines() {
   return useQuery({
     queryKey: ['ops-machines'],
     queryFn: () => unwrap(api.GET('/api/v1/ops/machines')),
-    refetchInterval: 30_000,
+    refetchInterval: EVERY.machines,
   });
 }
 
@@ -299,7 +302,7 @@ export function useOpsIngest() {
   return useQuery({
     queryKey: ['ops-ingest'],
     queryFn: () => unwrap(api.GET('/api/v1/ops/ingest', { params: { query: { limit: 30 } } })),
-    refetchInterval: 30_000,
+    refetchInterval: EVERY.ingest,
   });
 }
 
@@ -307,7 +310,7 @@ export function useOpsFlow() {
   return useQuery({
     queryKey: ['ops-flow'],
     queryFn: () => unwrap(api.GET('/api/v1/ops/flow')),
-    refetchInterval: 300_000,
+    refetchInterval: EVERY.flow,
   });
 }
 

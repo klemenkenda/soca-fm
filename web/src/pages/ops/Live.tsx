@@ -1,9 +1,9 @@
 // For operators: every live service on every machine at a glance: is it healthy, how old is its
 // newest data against how often it should come, how did its last runs end, which feeds are late.
-import { useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useOpsLog, useOpsMachines, type OpsMachine } from '../../api/queries';
+import { EVERY, type OpsMachine, useOpsLog, useOpsMachines } from '../../api/queries';
 import { OpsTabs, RunStrip, type Level, type Run } from '../../components/ops/parts';
 import css from '../../components/ops/ops.module.css';
 import { Answer } from '../../components/states';
@@ -36,7 +36,10 @@ function freshness(job: Job, service: Service, now: number): { age: number | nul
     const ratio = worstRatio.age! / worstRatio.limit;
     return { age: worstRatio.age, share: Math.min(1, ratio / 2), level: ratio > 2 ? 'critical' : ratio > 1 ? 'warning' : 'ok' };
   }
-  const last = job.last_write ?? job.last_ok ?? null;
+  // a job that runs now and then is current when its last run went well, also when nothing new came (the
+  // official warnings, a forecast run, a day's market): its last write says when something changed, not
+  // whether it works. A loop has no runs: its last write is what there is.
+  const last = (service.kind === 'every' ? job.last_ok : null) ?? job.last_write ?? job.last_ok ?? null;
   if (last == null) return { age: null, share: 0, level: 'ok' };
   const age = Math.max(0, now - last);
   const period = Math.max(60, (service.every ?? 60) * 60);
@@ -54,7 +57,7 @@ export function OpsLive() {
   return (
     <>
       <h1>{t('ops.title')}</h1>
-      <OpsTabs />
+      <OpsTabs refresh={{ at: machines.dataUpdatedAt, every: EVERY.machines, fetching: machines.isFetching }} />
       <Answer query={machines}>
         {(data) => {
           const live = new Map<string, Service>();
@@ -67,9 +70,18 @@ export function OpsLive() {
           const rows = [...live.entries()].map(([name, service]) => ({
             name,
             service,
-            level: worst(data.machines.map((m) => (jobOf(m, name)?.standby ? 'ok' : jobOf(m, name)?.health))),
+            // as the cells show it: the supervisor's word, how fresh, and which feeds are late
+            level: worst(
+              data.machines.map((m) => {
+                const job = jobOf(m, name);
+                const own = ((m.services ?? {}) as Record<string, Service>)[name] ?? service;
+                return job ? cellLevel(job, own, data.now) : 'ok';
+              }),
+            ),
           }));
-          rows.sort((a, b) => ORDER[a.level]! - ORDER[b.level]! || Number(!!b.service.critical) - Number(!!a.service.critical) || a.name.localeCompare(b.name));
+          // the ones in trouble on top, the worst first; then by the name on the row
+          const label = (row: { name: string; service: Service }) => row.service.title || row.name;
+          rows.sort((a, b) => ORDER[a.level]! - ORDER[b.level]! || label(a).localeCompare(label(b), lang));
           const healthy = rows.filter((row) => row.level === 'ok').length;
           const here = data.machines.find((m) => m.here);
 
@@ -82,12 +94,13 @@ export function OpsLive() {
                   {data.machines.map((m) => <span key={m.name ?? String(m.here)}>{m.name}</span>)}
                 </div>
                 {rows.map(({ name, service, level }) => (
+                  <Fragment key={name}>
                   <button
-                    key={name}
                     type="button"
                     className={css.boardRow}
                     data-level={level}
-                    aria-pressed={chosen === name}
+                    aria-expanded={chosen === name}
+                    aria-controls={chosen === name ? `log-${name}` : undefined}
                     onClick={() => setChosen(chosen === name ? undefined : name)}
                   >
                     <span className={css.service}>
@@ -104,23 +117,34 @@ export function OpsLive() {
                       return <Cell key={machine.name ?? String(machine.here)} job={job} service={own} runs={(machine.runs[name] ?? []) as Run[]} now={data.now} lang={lang} />;
                     })}
                   </button>
+                  {/* the log opens under its row, at its newest lines */}
+                  {chosen === name && here && (
+                    <section className={css.boardLog} id={`log-${name}`} aria-label={t('ops.logOf', { job: name })}>
+                      <p className={page.hint}>{t('ops.live.logHere', { machine: here.name })}</p>
+                      <Answer query={log} isEmpty={(d) => d.lines.length === 0}>
+                        {(d) => <LogTail text={d.lines.join('\n')} />}
+                      </Answer>
+                    </section>
+                  )}
+                  </Fragment>
                 ))}
               </div>
-              {chosen && here && (
-                <section className={page.section}>
-                  <h2>{t('ops.logOf', { job: chosen })}</h2>
-                  <p className={page.hint}>{t('ops.live.logHere', { machine: here.name })}</p>
-                  <Answer query={log} isEmpty={(d) => d.lines.length === 0}>
-                    {(d) => <pre className={page.log}>{d.lines.join('\n')}</pre>}
-                  </Answer>
-                </section>
-              )}
             </>
           );
         }}
       </Answer>
     </>
   );
+}
+
+/** How a machine's cell looks: standing by is well; else the worst of the supervisor's word, the freshness and late feeds. */
+function cellLevel(job: Job, service: Service, now: number): Level {
+  if (job.standby || job.state === 'standby') return 'ok';
+  const limits = service.limits ?? {};
+  const late = Object.entries(job.feeds ?? {}).some(
+    ([feed, last]) => limits[feed] != null && (!job.covers?.length || job.covers.includes(feed)) && now - last > limits[feed]! * 60,
+  );
+  return worst([job.health, freshness(job, service, now).level, late ? 'warning' : 'ok']);
 }
 
 function Cell({ job, service, runs, now, lang }: { job: Job; service: Service; runs: Run[]; now: number; lang: string }) {
@@ -150,7 +174,9 @@ function Cell({ job, service, runs, now, lang }: { job: Job; service: Service; r
           </span>
         )}
         <span>
-          {fresh.age == null ? t('ops.live.noData') : t('ops.live.dataAge', { age: formatAge(fresh.age, lang) })}
+          {fresh.age == null
+            ? t('ops.live.noData')
+            : t(service.kind === 'every' && job.last_ok ? 'ops.live.runAge' : 'ops.live.dataAge', { age: formatAge(fresh.age, lang) })}
           {service.every != null && `, ${t('ops.live.every', { period: formatPeriod(Math.round(service.every * 60)) })}`}
         </span>
       </span>
@@ -181,5 +207,28 @@ function Cell({ job, service, runs, now, lang }: { job: Job; service: Service; r
         </span>
       )}
     </span>
+  );
+}
+
+/** The end of a log, kept scrolled to its newest line as it grows (unless the reader has scrolled up). */
+function LogTail({ text }: { text: string }) {
+  const box = useRef<HTMLPreElement>(null);
+  const pinned = useRef(true);
+  useEffect(() => {
+    const el = box.current;
+    if (el && pinned.current) el.scrollTop = el.scrollHeight;
+  }, [text]);
+  return (
+    <pre
+      ref={box}
+      className={`${page.log} ${css.logTail}`}
+      tabIndex={0}
+      onScroll={(e) => {
+        const el = e.currentTarget;
+        pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+      }}
+    >
+      {text}
+    </pre>
   );
 }

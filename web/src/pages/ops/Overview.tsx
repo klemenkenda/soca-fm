@@ -3,7 +3,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { useOpsMachines, type OpsMachine, type OpsMachines } from '../../api/queries';
+import { EVERY, type OpsMachine, type OpsMachines, useOpsMachines } from '../../api/queries';
 import { Curve, levelOf, Meter, OpsTabs, type Level } from '../../components/ops/parts';
 import css from '../../components/ops/ops.module.css';
 import { Answer } from '../../components/states';
@@ -31,7 +31,7 @@ export function OpsOverview() {
   return (
     <>
       <h1>{t('ops.title')}</h1>
-      <OpsTabs />
+      <OpsTabs refresh={{ at: machines.dataUpdatedAt, every: EVERY.machines, fetching: machines.isFetching }} />
       <Answer query={machines}>
         {(data) => (
           <>

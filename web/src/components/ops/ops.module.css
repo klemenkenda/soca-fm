@@ -3,6 +3,7 @@
 .tabs a { margin-bottom: -1px; padding: 10px 2px 12px; font-size: 14px; font-weight: 500; color: var(--muted); border-bottom: 2px solid transparent; }
 .tabs a:hover { color: var(--fg); text-decoration: none; }
 .tabs a[aria-current='page'] { color: var(--fg); border-bottom-color: var(--accent); }
+.refreshed { margin-left: auto; align-self: center; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 .machines { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 20px; }
 .machine { display: grid; gap: 22px; align-content: start; padding: 24px 26px; background: var(--panel);
@@ -56,6 +57,10 @@
 .boardRow[data-level='ok'] { border-left-color: var(--emerald); }
 .boardRow[data-level='warning'] { border-left-color: var(--amber); }
 .boardRow[data-level='critical'] { border-left-color: var(--rose); }
+.boardLog { margin: -4px 0 4px; padding: 10px 12px 12px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--cyan);
+  border-radius: 0 0 var(--radius-s) var(--radius-s); }
+.boardLog p { margin: 0 0 8px; }
+.logTail { max-height: 360px; overflow: auto; margin: 0; }
 .service { display: grid; gap: 2px; min-width: 0; }
 .service strong { font-weight: 600; font-size: 14px; }
 .service span { color: var(--dim); font-size: 12px; }

@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useOpsJobs, useOpsLog } from '../../api/queries';
+import { EVERY, useOpsJobs, useOpsLog } from '../../api/queries';
 import { OpsTabs } from '../../components/ops/parts';
 import { Answer, Stale } from '../../components/states';
 import { Value } from '../../components/Value';
@@ -27,7 +27,7 @@ export function OpsJobs() {
   return (
     <>
       <h1>{t('ops.title')}</h1>
-      <OpsTabs />
+      <OpsTabs refresh={{ at: jobs.dataUpdatedAt, every: EVERY.jobs, fetching: jobs.isFetching }} />
       <Answer query={jobs}>
         {(data) => {
           const services = (data.services ?? {}) as Record<string, Service>;

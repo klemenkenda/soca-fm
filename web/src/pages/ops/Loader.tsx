@@ -1,7 +1,7 @@
 // For operators: what the loader took into the database lately, by source and file by file.
 import { useTranslation } from 'react-i18next';
 
-import { useOpsIngest } from '../../api/queries';
+import { EVERY, useOpsIngest } from '../../api/queries';
 import { OpsTabs } from '../../components/ops/parts';
 import { Answer } from '../../components/states';
 import { Value } from '../../components/Value';
@@ -16,7 +16,7 @@ export function OpsLoader() {
   return (
     <>
       <h1>{t('ops.title')}</h1>
-      <OpsTabs />
+      <OpsTabs refresh={{ at: ingest.dataUpdatedAt, every: EVERY.ingest, fetching: ingest.isFetching }} />
       <section className={css.section}>
         <h2>{t('ops.loader')}</h2>
         <Answer query={ingest}>

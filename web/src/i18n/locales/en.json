@@ -539,6 +539,16 @@
       "skipped": "skipped",
       "superseded": "replaced by a newer file"
     },
+    "refresh": {
+      "at": "updated {{time}}, again {{next}}",
+      "now": "updating…",
+      "seconds_one": "in {{count}} s",
+      "seconds_other": "in {{count}} s",
+      "minutes_one": "in {{count}} min",
+      "minutes_other": "in {{count}} min",
+      "every_one": "Asks again every {{count}} seconds",
+      "every_other": "Asks again every {{count}} seconds"
+    },
     "tabs": {
       "status": "Overview",
       "machines": "Machines",
@@ -616,6 +626,7 @@
       "logHere": "The log of {{machine}}.",
       "standby": "takes over when sentinel is silent",
       "noData": "no data yet",
+      "runAge": "last run {{age}}",
       "dataAge": "data {{age}}",
       "every": "every {{period}}",
       "freshness": "Age of the newest data against its period",
@@ -1878,8 +1889,8 @@
     }
   },
   "faults": {
-    "count_one": "{{count}} alert on sensors or sources (operators)",
-    "count_other": "{{count}} alerts on sensors and sources (operators)"
+    "count_one": "{{count}} alert on sensors or sources",
+    "count_other": "{{count}} alerts on sensors and sources"
   },
   "official": {
     "title": "Official warnings of ARSO",

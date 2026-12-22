@@ -555,6 +555,22 @@
       "skipped": "preskočeno",
       "superseded": "nadomeščeno z novejšo datoteko"
     },
+    "refresh": {
+      "at": "osveženo ob {{time}}, znova {{next}}",
+      "now": "osvežujem …",
+      "seconds_one": "čez {{count}} s",
+      "seconds_two": "čez {{count}} s",
+      "seconds_few": "čez {{count}} s",
+      "seconds_other": "čez {{count}} s",
+      "minutes_one": "čez {{count}} min",
+      "minutes_two": "čez {{count}} min",
+      "minutes_few": "čez {{count}} min",
+      "minutes_other": "čez {{count}} min",
+      "every_one": "Znova vpraša vsako {{count}} sekundo",
+      "every_two": "Znova vpraša vsaki {{count}} sekundi",
+      "every_few": "Znova vpraša vsake {{count}} sekunde",
+      "every_other": "Znova vpraša vsakih {{count}} sekund"
+    },
     "tabs": {
       "status": "Pregled",
       "machines": "Strežniki",
@@ -636,6 +652,7 @@
       "logHere": "Dnevnik strežnika {{machine}}.",
       "standby": "prevzame, ko sentinel utihne",
       "noData": "še ni podatkov",
+      "runAge": "zadnji tek {{age}}",
       "dataAge": "podatki {{age}}",
       "every": "vsakih {{period}}",
       "freshness": "Starost najnovejših podatkov glede na njihov interval",
@@ -1948,10 +1965,10 @@
     }
   },
   "faults": {
-    "count_one": "{{count}} opozorilo na senzorjih ali virih (operaterji)",
-    "count_two": "{{count}} opozorili na senzorjih in virih (operaterji)",
-    "count_few": "{{count}} opozorila na senzorjih in virih (operaterji)",
-    "count_other": "{{count}} opozoril na senzorjih in virih (operaterji)"
+    "count_one": "{{count}} opozorilo na senzorjih ali virih",
+    "count_two": "{{count}} opozorili na senzorjih in virih",
+    "count_few": "{{count}} opozorila na senzorjih in virih",
+    "count_other": "{{count}} opozoril na senzorjih in virih"
   },
   "official": {
     "title": "Uradna opozorila ARSO",
