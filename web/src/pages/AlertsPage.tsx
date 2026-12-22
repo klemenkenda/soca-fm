@@ -10,7 +10,7 @@ import { hasRole } from '../auth';
 import { AlertIcon } from '../components/alerts/AlertIcon';
 import { AlertKey } from '../components/alerts/AlertKey';
 import { Expected } from '../components/alerts/Expected';
-import { OfficialWarnings } from '../components/alerts/OfficialWarnings';
+import { OfficialList } from '../components/alerts/OfficialWarnings';
 import { Incidents } from '../components/alerts/Incidents';
 import { detailOf, glyphOf, lastMeasurement, shapeOf } from '../components/alerts/kinds';
 import { Attribution } from '../components/Attribution';
@@ -175,8 +175,22 @@ export function AlertsPage() {
         )}
       </div>
 
-      {state !== 'closed' && beside && <OfficialWarnings />}
+      {state !== 'closed' && beside && (
+        <div className={css.pair}>
+          <section className={css.card} aria-labelledby="official-title">
+            <h2 id="official-title">{t('official.title')}</h2>
+            <OfficialList />
+          </section>
+          {state === 'open' && (
+            <section className={css.card} data-expected="">
+              <Expected most={30} />
+            </section>
+          )}
+        </div>
+      )}
 
+      <section className={css.card} aria-labelledby="rules-title">
+      <h2 id="rules-title">{t('alertsPage.ours')}</h2>
       {list.isPending ? (
         <Loading />
       ) : list.isError ? (
@@ -237,8 +251,12 @@ export function AlertsPage() {
           <Attribution credits={[...credits.values()]} />
         </>
       )}
-      {state === 'open' && beside && <Expected most={30} />}
-      {state !== 'closed' && beside && <Incidents />}
+      </section>
+      {state !== 'closed' && beside && (
+        <div className={css.card}>
+          <Incidents />
+        </div>
+      )}
     </>
   );
 }

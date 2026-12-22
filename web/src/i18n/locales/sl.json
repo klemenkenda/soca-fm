@@ -1227,7 +1227,8 @@
     "places_few": "{{count}} kraji",
     "places_other": "{{count}} krajev",
     "sameIncident": "Opozorila istega niza",
-    "lastMeasurement": "Zadnja meritev"
+    "lastMeasurement": "Zadnja meritev",
+    "ours": "Iz naših meritev"
   },
   "wall": {
     "offline": "Ni povezave z dvojčkom: prikazano je lahko staro. Poskušam znova …",
@@ -1256,7 +1257,8 @@
     "below": "{{value}}, manj kot {{limit}} ni mogoče",
     "spike": "skok za {{value}} in vrnitev",
     "neighbour": "{{value}}, bližnje postaje {{median}}",
-    "expected": "nad {{threshold}} od {{from}}, verjetnost {{probability}} %, srednja napoved največ {{peak}}"
+    "expected": "nad {{threshold}} od {{from}}, verjetnost {{probability}} %, srednja napoved največ {{peak}}",
+    "peak": "višek {{value}}, prag {{threshold}}"
   },
   "alertKey": {
     "title": "Kaj pomenijo ikone",

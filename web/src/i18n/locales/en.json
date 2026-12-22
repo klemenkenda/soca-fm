@@ -1169,7 +1169,8 @@
     "places_one": "{{count}} place",
     "places_other": "{{count}} places",
     "sameIncident": "Alerts of the same series",
-    "lastMeasurement": "Last measurement"
+    "lastMeasurement": "Last measurement",
+    "ours": "From our measurements"
   },
   "wall": {
     "offline": "No connection to the twin: what you see may be old. Trying again …",
@@ -1198,7 +1199,8 @@
     "below": "{{value}}, less than {{limit}} is not possible",
     "spike": "a jump of {{value}} and back",
     "neighbour": "{{value}}, the stations near it {{median}}",
-    "expected": "above {{threshold}} from {{from}}, probability {{probability}}%, middle forecast at most {{peak}}"
+    "expected": "above {{threshold}} from {{from}}, probability {{probability}}%, middle forecast at most {{peak}}",
+    "peak": "peak {{value}}, threshold {{threshold}}"
   },
   "alertKey": {
     "title": "What the icons mean",

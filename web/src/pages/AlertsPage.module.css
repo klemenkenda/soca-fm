@@ -8,12 +8,17 @@
 .segment button:focus-visible, .head:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .select { display: inline-flex; gap: 8px; align-items: center; font-size: 13.5px; color: var(--muted); }
 .select select { height: 34px; padding: 0 8px; font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-s); }
+.card { min-width: 0; margin: 0 0 18px; padding: 20px 24px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.card h2, .card[data-expected] h3 { margin: 0 0 12px; font-size: 16px; font-weight: 650; }
+.card[data-expected] > section { margin-top: 0; }
+.card > p:last-child { margin-bottom: 0; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 0 18px; }
 .count { margin: 0 0 10px; font-size: 13.5px; color: var(--muted); }
-.list { margin: 0; padding: 0; list-style: none; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.list { margin: 0 -24px; padding: 0; list-style: none; border-top: 1px solid var(--line); }
 .item + .item { border-top: 1px solid var(--line); }
 .head {
   display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 12px; align-items: start; width: 100%;
-  padding: 14px 18px; font: inherit; text-align: left; color: var(--fg); background: none; border: 0; cursor: pointer;
+  padding: 14px 24px; font: inherit; text-align: left; color: var(--fg); background: none; border: 0; cursor: pointer;
 }
 .head:hover { background: var(--panel-2); }
 .what { display: grid; gap: 3px; font-size: 14px; }
