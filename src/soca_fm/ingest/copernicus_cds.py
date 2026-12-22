@@ -176,6 +176,10 @@ RELEASED_AFTER = {
     "efas_forecast": dt.timedelta(days=32),
 }  # 30 days by the catalogue
 
+# The other gridded products are asked for as they grow, so their last file is asked once more (chunks.py):
+# ``LAG`` days after its end, GloFAS later (on 19 December 2026 its year went to about September).
+SETTLE = {"glofas_historical": dt.timedelta(days=120)}
+
 # the NUTS3 statistical regions of Slovenia: the names of the point files need only these, not the
 # boundaries that geo.region_centroids() reads (and may have to download)
 REGION_IDS = (
@@ -458,9 +462,11 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     if product in RELEASED_AFTER:
         newest = opts.today - RELEASED_AFTER[product]
         jobs = [j for j in jobs if _month_bounds(j[2].year, j[2].month)[1] <= newest]
+    released = RELEASED_AFTER.get(product)  # planned from the day its last day is released: whole at once
+    settle = SETTLE.get(product, LAG if released is None else released - dt.timedelta(days=1))
     ext = _ext(product)  # the file as delivered is the record: its place tells the plan it is done
     return [
-        Chunk(f"{product}_{tag}", a, b, False, kw, path=f"files/{product}/{product}_{tag}.{ext}")
+        Chunk(f"{product}_{tag}", a, b, False, kw, path=f"files/{product}/{product}_{tag}.{ext}", settle=settle)
         for tag, a, b, kw in jobs
     ]
 
@@ -481,10 +487,7 @@ def run(product: str, opts: Options) -> list[str]:
     ext = _ext(product)
     chunks = plan(product, opts)
     if not opts.force:
-        if mode == "point":
-            chunks = [c for c in chunks if not (c.open and _adopted(c))]
-        else:  # the files are the record: one on disk is not asked for again
-            chunks = [c for c in chunks if not (source_dir(NAME) / c.path).exists()]
+        chunks = [c for c in chunks if not (c.open and _adopted(c))]  # of the files, ``run_chunks`` knows (Chunk.path)
     holder: dict = {}
 
     def cds():
@@ -510,7 +513,9 @@ def run(product: str, opts: Options) -> list[str]:
         log.info("%s %s -> %s", dataset, c.name, target.name)
         req = request_for(product, **c.item)
         note_request({"api": "cdsapi", "service": store, "url": URLS[store], "dataset": dataset, "request": req})
-        cds().retrieve(dataset, req, str(target))
+        part = target.with_name(target.name + ".part")  # a year asked once more: the old file stays until then
+        cds().retrieve(dataset, req, str(part))
+        part.replace(target)
         record_retrieval(NAME, target, chunk=f"files/{product}/{target.name}", dataset=dataset)
         return SAVED
 

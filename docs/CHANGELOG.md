@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: The end of a year no longer freezes half a file, D-135 (code)
+
+- A part of an archive that was fetched before its last day is asked for once more after it. Without this the last two weeks of 2026 would have been missing for good in six sources. No old file is asked for again (dry run on sentinel, reading only).
+- To deploy: a pull; the supervisor reloads itself. The queue then asks once more for 36 parts (28 MB) by 15 January, 137 of ARSO in February (142 MB of files,
+  of which only the last weeks are fetched) and 6 (9 MB) by May. Sources with a daily job complete their parts themselves.
+
 ## 2026-12-22: Map of objects: symbols with shapes of their own
 
 - The white line drawings in a coloured circle could not be read at the size of the map. Each type is now a solid shape in its group's colour with a pale edge: a flame, a shield, a cross, a lightning bolt, a dam, a fuel pump, a train. The list beside the map has the same ones.

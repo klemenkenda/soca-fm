@@ -130,6 +130,7 @@ NUTS3_IDS = ("SI031", "SI032", "SI033", "SI034", "SI035", "SI036", "SI037", "SI0
 # The chunk of the running year is fetched once and not asked again (as before this was a contract:
 # the free tier is about 10k processing units a month); a year of days is long enough to mean "never".
 REFRESH_OPEN = dt.timedelta(days=3650)
+SETTLE = dt.timedelta(days=10)  # the last interval of a year is over, and its scenes are processed
 
 SPEC = Connector(
     name=NAME,
@@ -166,6 +167,7 @@ def plan(product: str, opts: Options) -> list[Chunk]:
                 end,
                 today=opts.today,
                 item=(prod, reg),
+                settle=SETTLE,
                 name=lambda a, b, is_open, p=prod, r=reg: f"{p}_{r}_{a.year}",
             )
     return out

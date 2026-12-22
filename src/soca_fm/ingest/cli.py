@@ -193,7 +193,7 @@ def progress_of(command: str) -> tuple[int, int, int] | None:
             continue  # a plan that asks the provider is not made for a progress bar
         plan = module.plan(name, opts)
         planned = True
-        d, t, o = chunks.progress(module.NAME, plan)
+        d, t, o = chunks.progress(module.NAME, plan, today=opts.today)
         done, total, still_open = done + d, total + t, still_open + o
     return (done, total, still_open) if planned else None
 

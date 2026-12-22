@@ -44,6 +44,7 @@ log = logging.getLogger(__name__)
 
 
 FIRST_YEAR = 2009
+SETTLE = dt.timedelta(days=120)  # the police publish a year months later (in December 2026: up to June)
 REFRESH_OPEN = dt.timedelta(hours=1)  # the current year: at every run (a run within the hour is the same run)
 
 SPEC = Connector(
@@ -113,7 +114,7 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     first = (opts.start or dt.date(FIRST_YEAR, 1, 1)).year
     last = (opts.end or dt.date(opts.today.year, 12, 31)).year
     return [
-        Chunk(f"accidents_{y}", dt.date(y, 1, 1), dt.date(y, 12, 31), open=y >= opts.today.year, item=y)
+        Chunk(f"accidents_{y}", dt.date(y, 1, 1), dt.date(y, 12, 31), open=y >= opts.today.year, item=y, settle=SETTLE)
         for y in range(first, last + 1)
     ]
 
