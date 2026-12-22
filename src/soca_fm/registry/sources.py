@@ -10,11 +10,12 @@ source, for the owner to review. A source that is not listed is ``restricted``.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 
 import psycopg
 
-from . import rows
+from . import credits, rows
 
 # public: an open licence and nothing left to settle (PROVENANCE["watch"] is empty)
 # restricted: licence not stated, conditions to settle, or non-commercial use only: needs a login
@@ -87,10 +88,10 @@ def access_class(name: str) -> str:
     return ACCESS.get(name, ("restricted", ""))[0]
 
 
-def describe(name: str, module: Any) -> dict[str, Any]:
-    """The row of one ingest module."""
+def describe(name: str, module: Any, raw: Path | None = None) -> dict[str, Any]:
+    """The row of one ingest module. ``raw``: where the files are, for the dates in its credit."""
     prov = getattr(module, "PROVENANCE", None)
-    prov = prov if isinstance(prov, dict) else {}
+    prov = credits.filled(prov if isinstance(prov, dict) else {}, Path(raw) / name if raw else None)
     text = " ".join(str(getattr(module, "DESCRIPTION", "") or name).split())
     watch = prov.get("watch") or []
     watch = [watch] if isinstance(watch, str) else list(watch)
@@ -126,14 +127,14 @@ def modules() -> dict[str, Any]:
     return provenance.sources()
 
 
-def sync(conn: psycopg.Connection[Any], mods: dict[str, Any] | None = None) -> int:
+def sync(conn: psycopg.Connection[Any], mods: dict[str, Any] | None = None, raw: Path | None = None) -> int:
     """Every ingest module -> ``source``. Returns the number of rows written or changed.
 
     What the registry itself keeps in ``meta`` (key ``registry``) and what the loader keeps there
     (key ``loader``: when the history of the source was loaded) and the known ``gaps`` (``soca_fm.events.counts``) are left as they are."""
     n = 0
     for name, module in sorted((mods if mods is not None else modules()).items()):
-        row = describe(name, module)
+        row = describe(name, module, raw)
         row["meta"] = json.loads(row["meta"])
         n += rows.write(conn, "source", "name", row, kept=("registry", "loader", "gaps"))
     return n

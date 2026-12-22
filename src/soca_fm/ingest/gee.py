@@ -61,7 +61,7 @@ PROVENANCE = dict(
     "open). Platform: Earth Engine terms of service (noncommercial project)",
     licence_short="NASA open data; Copernicus Sentinel terms",
     licence_url="https://earthengine.google.com/terms/",
-    attribution="Contains modified Copernicus Sentinel data [year] processed in Google Earth Engine. MODIS: cite "
+    attribution="Contains modified Copernicus Sentinel data[ <years:s1,s2,s5p>] processed in Google Earth Engine. MODIS: cite "
     "the product DOIs below.",
     products={
         "MODIS/061/MOD13Q1": "Didan, K. (2021). MODIS/Terra Vegetation Indices 16-Day L3 Global 250m SIN Grid V061. "

@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Credits with real dates in place of placeholders (code)
+
+- The credits of 13 sources said `<date of the file>`, `[year]`, `<code>` and the like. The registry now fills in dates, years and table names from the files we hold at every sync (`registry/credits.py`), so they follow new downloads; what is not known is left out.
+- Beside data only the credit that belongs to them is shown: the landslide map of DRSV only with landslides, the tables of Eurostat and SURS only on the page Data and licences, which has every credit in full.
+- Tests: no placeholder in any credit, with files and without, nor in the texts of the site. Deploy: restart the API and the registry job runs by itself within 30 minutes (until then the old texts stay); no migration.
+
 ## 2026-12-22: The registry no longer runs out of numbers
 
 - The numbers of quantities, sources and forecast models (`smallint`, at most 32,767) were used up without need: each sync wrote every row with `INSERT … ON CONFLICT`, which takes a new number also when nothing changes. The highest number of a quantity was 14,090 for 133 quantities, rising by 133 at each of some 48 syncs a day: at that pace the registry would have stopped around 25 December, the sources a week later.

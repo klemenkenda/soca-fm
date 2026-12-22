@@ -32,8 +32,8 @@ PROVENANCE = dict(
     endpoints=["https://pxweb.stat.si/SiStatData/api/v1/en/Data"],
     licence="CC BY 4.0 (SURS tables on OPSI: 'Priznanje avtorstva', no restrictions, cite the source)",
     licence_url="https://podatki.gov.si/dataset/surs1817601s",
-    attribution="Vir: SURS, SiStat table <code> (each table is also listed at "
-    "https://podatki.gov.si/dataset/surs<code>)",
+    attribution="Vir: SURS[, SiStat <tables>]",
+    credit="Vir: SURS",
     checked="2026-12-19",
 )
 
