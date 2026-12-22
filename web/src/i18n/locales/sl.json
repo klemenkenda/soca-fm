@@ -1966,6 +1966,12 @@
       }
     }
   },
+  "faults": {
+    "count_one": "{{count}} opozorilo na senzorjih ali virih (operaterji)",
+    "count_two": "{{count}} opozorili na senzorjih in virih (operaterji)",
+    "count_few": "{{count}} opozorila na senzorjih in virih (operaterji)",
+    "count_other": "{{count}} opozoril na senzorjih in virih (operaterji)"
+  },
   "official": {
     "title": "Uradna opozorila ARSO",
     "failed": "Uradnih opozoril ni bilo mogoče naložiti.",

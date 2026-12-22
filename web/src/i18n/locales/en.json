@@ -1892,6 +1892,10 @@
       }
     }
   },
+  "faults": {
+    "count_one": "{{count}} alert on sensors or sources (operators)",
+    "count_other": "{{count}} alerts on sensors and sources (operators)"
+  },
   "official": {
     "title": "Official warnings of ARSO",
     "failed": "The official warnings could not be loaded.",

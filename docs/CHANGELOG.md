@@ -51,6 +51,7 @@ sentinel at the merge of #217 (with #173): web built, `scenarios` restarted. Cel
   - The pull of missed polls took the same polls of 21 Dec every half hour and merged the day again.
   - The Live page showed atena's arso_live as late for feeds sentinel has.
 - The operations alerts now show the tunnel down (critical), ARSO not answering sentinel directly and ARSO paused (warnings). The tunnel is tried three times. The pull remembers what it took. atena standing in is judged by the feeds it covers (D-123).
+- The menu's number beside Alerts counted hazards only, while the status page shows operators the rules' alerts on sensors and sources too (71 and 3 against 1). Operators now see those in the menu as a badge of their own.
 - The cause of the tunnel failures: sentinel's key has a passphrase, so ssh depends on the agent. `SOCA_FM_ATENA_KEY` lets a key of its own, without passphrase, be used for ssh to atena.
 - To deploy: pull, `npm run build` in `web`, `jobs restart api`, `jobs restart arso_live` between two polls. Then the key (D-123).
 
