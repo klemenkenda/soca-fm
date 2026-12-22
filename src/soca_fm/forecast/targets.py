@@ -17,7 +17,7 @@ from soca_fm.models.base import SeriesInfo
 log = logging.getLogger(__name__)
 
 FILE = Path(__file__).with_name("targets.yaml")
-_SELECTOR_KEYS = {"source", "keys", "quantity", "statistic", "period", "kind"}
+_SELECTOR_KEYS = {"source", "keys", "quantity", "statistic", "period", "kind", "variable"}
 
 
 LEAD_BUCKETS = (1, 7, 25, 49, 73, 169, 721)  # the first hour of each bucket of lead times (score.py)
@@ -220,6 +220,7 @@ _SELECT = (
    AND (%(keys)s::text[] IS NULL OR r.key = ANY(%(keys)s))
    AND (%(quantity)s::text[] IS NULL OR q.code = ANY(%(quantity)s))
    AND (%(statistic)s::text[] IS NULL OR r.statistic = ANY(%(statistic)s))
+   AND (%(variable)s::text[] IS NULL OR r.variable = ANY(%(variable)s))
    AND (%(period)s::interval IS NULL OR r.period = %(period)s::interval)
  ORDER BY r.series_id
 """
@@ -264,6 +265,7 @@ def resolve(group: Group, conn: psycopg.Connection[Any]) -> list[SeriesInfo]:
                 "keys": _list(sel.get("keys")) or None,
                 "quantity": _list(sel.get("quantity")) or None,
                 "statistic": _list(sel.get("statistic")) or None,
+                "variable": _list(sel.get("variable")) or None,
                 "period": pd.Timedelta(sel["period"]).to_pytimedelta() if sel.get("period") else None,
                 "kind": _list(sel.get("kind")) or ["measured"],
             }

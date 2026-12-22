@@ -172,6 +172,7 @@ def test_the_model_answers_in_cm_from_the_last_level(net):
 def test_the_group_as_written():
     g = targets.load().group("groundwater")
     assert g.enabled and g.wells and g.means and g.horizon == wells.AHEAD and g.shown == "groundwater_mix"
+    assert g.select[0]["variable"] == "gw_level_rel_surface_cm"  # the older name of the same readings is history only
     assert g.context > wells.HELD + max(wells.LAGS)
     assert g.slot(pd.Timestamp("2026-12-22 09:00", tz="UTC")) == pd.Timestamp("2026-12-22 08:20", tz="UTC")
 

@@ -5,7 +5,7 @@
 # `min_context`, `max_stale`, `season`) count steps.
 #
 #   enabled      false: never run on a schedule; a back-test may still be made
-#   select       list of selectors, joined: source (one), and any of keys, quantity, statistic, period, kind
+#   select       list of selectors, joined: source (one), and any of keys, quantity, statistic, period, kind, variable
 #   history      older sources of the same quantity at the same entity: they fill the context where
 #                the target itself has no value (the live feeds are young)
 #   min_context  a series with fewer known steps in its context is not forecast
@@ -250,6 +250,7 @@ groups:
     select:
       - source: arso_hydro
         quantity: [groundwater_level_rel_surface]
+        variable: gw_level_rel_surface_cm
         period: 1h
     history: [arso_hydro]  # the same readings under the name the pages' table had until 21 December 2026
 
