@@ -209,3 +209,49 @@ def test_citizen_pm_in_humid_air_and_at_the_top_of_the_range_is_invalid(raw, mon
     sensor_community.run("archive", default_options(sensor_community.SPEC, today=TODAY, end=dt.date(2026, 12, 19),
                                                     start=dt.date(2026, 12, 1)))
     assert list(written["7_2026-12"]["quality_flag"]) == ["invalid", ""]       # wet at 00:00, dry at 00:30
+
+
+def _rec(sid, loc, t, kind, values, lat="46.038", lon="14.612"):
+    return {"location": {"id": loc, "latitude": lat, "longitude": lon, "indoor": 0, "altitude": "282.0",
+                         "country": "SI"}, "timestamp": t, "sensor": {"id": sid, "sensor_type": {"name": kind}},
+            "sensordatavalues": [{"value_type": k, "value": str(v)} for k, v in values.items()]}
+
+
+def test_live_readings_become_quarter_hour_means_of_every_poll_in_them(raw):
+    live = sensor_community.Live()
+    t0 = pd.Timestamp("2026-12-22T01:05Z")
+    poll1 = [_rec(21901, 11115, "2026-12-22 01:02:00", "SDS011", {"P1": 10, "P2": 5}),
+             _rec(21902, 11115, "2026-12-22 01:02:30", "BME280", {"humidity": 80, "pressure": 96700, "temperature": 7}),
+             _rec(99, 5, "2026-12-22 01:03:00", "SDS011", {"P1": 1}, lat="48.2")]          # outside Slovenia
+    df, metas = live.parse("live", json.dumps(poll1).encode(), t0)
+    got = dict(zip(df["series_id"], df["value"]))
+    assert got == {"sensor_community:21901:pm10": 10.0, "sensor_community:21901:pm25": 5.0,
+                   "sensor_community:21902:humidity": 80.0, "sensor_community:21902:pressure": 967.0,
+                   "sensor_community:21902:temperature": 7.0}
+    assert set(df["timestamp"]) == {pd.Timestamp("2026-12-22T01:00Z")}
+    assert {m.series_id for m in metas} == set(got)
+    assert next(m for m in metas if m.series_id.endswith("pm10")).station_name.startswith("Ljubljana – Sostro")
+    # five minutes later, in the same quarter hour: the mean of both polls; the humidity at 100 % hides the PM
+    poll2 = [_rec(21901, 11115, "2026-12-22 01:07:00", "SDS011", {"P1": 20, "P2": 7}),
+             _rec(21902, 11115, "2026-12-22 01:07:30", "BME280", {"humidity": 100})]
+    df, _ = live.parse("live", json.dumps(poll2).encode(), t0 + pd.Timedelta(minutes=5))
+    row = df.set_index("series_id")
+    assert row.loc["sensor_community:21901:pm10", "value"] == 15.0
+    assert row.loc["sensor_community:21902:humidity", "value"] == 90.0
+    assert row.loc["sensor_community:21901:pm10", "quality_flag"] == ""                  # 90 % on the mean
+    poll3 = [_rec(21901, 11115, "2026-12-22 01:16:00", "SDS011", {"P1": 1200, "P2": 7}),
+             _rec(21902, 11115, "2026-12-22 01:16:30", "BME280", {"humidity": 99})]
+    df, _ = live.parse("live", json.dumps(poll3).encode(), t0 + pd.Timedelta(minutes=12))
+    flags = dict(zip(df["series_id"], df["quality_flag"]))
+    assert set(df["timestamp"]) == {pd.Timestamp("2026-12-22T01:15Z")}                  # a new quarter hour alone
+    assert flags["sensor_community:21901:pm10"] == flags["sensor_community:21901:pm25"] == "invalid"
+
+
+def test_live_is_a_loop_of_its_own_and_the_archive_stays_the_default():
+    from soca_fm.jobs import services
+
+    spec = sensor_community.SPEC
+    assert spec.default_products == ("archive",)
+    svc = {s.name: s for s in services.SERVICES}
+    assert svc["sensor_community_live"].kind == "loop" and svc["sensor_community_live"].args.endswith("sensor_community live")
+    assert svc["sensor_community"].args.endswith("soca_fm.ingest sensor_community")
