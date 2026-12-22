@@ -1,0 +1,89 @@
+/* The buoy Vida. The drawing keeps its own colours in both themes: it is a picture of the sea, not a chart. */
+.scene { position: relative; display: grid; border-radius: 10px; }
+.drawing { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 10px; }
+.scene:not([data-narrow]) { min-height: 700px; }
+.cards { position: relative; display: grid; gap: 14px; align-content: space-between; grid-template-columns: 286px 286px; justify-content: space-between; padding: 16px; grid-auto-flow: column; grid-template-rows: auto auto; }
+.part { align-self: start; padding: 12px 14px; color: var(--fg); background: color-mix(in srgb, var(--panel) 93%, transparent); border-radius: 10px; box-shadow: 0 4px 18px rgb(6 24 40 / 0.22); }
+.part:last-child { align-self: end; }
+.part h3 { margin: 0; font-size: 14px; font-weight: 700; }
+.when { margin: 1px 0 6px; font-size: 12px; color: var(--muted); }
+.when[data-old] { color: var(--amber); font-weight: 600; }
+.facts { display: grid; gap: 8px; }
+.part h3 + .facts { margin-top: 6px; }
+.part dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 0 10px; align-items: baseline; }
+.part dt { font-size: 13px; color: var(--muted); }
+.part dd { margin: 0; }
+.value { font-size: 18px; font-weight: 680; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.meaning { grid-column: 1 / -1; font-size: 12.5px; line-height: 1.4; }
+.meaning time { color: var(--amber); font-weight: 600; white-space: nowrap; }
+.none { margin: 0; font-size: 13px; color: var(--muted); }
+.scene[data-narrow] .drawing { position: static; height: auto; }
+.scene[data-narrow] .cards { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); grid-template-rows: none; grid-auto-flow: row; padding: 12px 0; gap: 12px; }
+.scene[data-narrow] .part { align-self: stretch; box-shadow: none; border: 1px solid var(--line); }
+
+.drawing text { font: 600 15px var(--sans); fill: #fff; }
+.depths { stroke: #fff; stroke-opacity: 0.6; stroke-width: 1.5; fill: none; }
+.depths text { stroke: none; font-weight: 500; font-size: 14px; }
+.drawing .onWater { font-size: 17px; font-weight: 700; paint-order: stroke; stroke: rgb(6 36 62 / 0.55); stroke-width: 4px; stroke-linejoin: round; }
+.flows { stroke: #fff; stroke-width: 2; fill: #fff; }
+.flows path { fill: none; }
+.north { stroke: #fff; stroke-width: 2; fill: none; }
+.north text { stroke: none; fill: #fff; font-size: 13px; }
+.compass { stroke: #0e2230; stroke-width: 1.5; }
+.compass circle { fill: rgb(255 255 255 / 0.82); stroke-opacity: 0.35; }
+.compass text { stroke: none; fill: #0e2230; font-size: 13px; }
+.compass .windText { font-size: 16px; font-weight: 700; paint-order: stroke; stroke: rgb(255 255 255 / 0.75); stroke-width: 4px; }
+.compass .windArrow { stroke: #5d44c9; stroke-width: 4; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .waves { animation: drift 14s linear infinite; }
+  .buoy { transform-box: fill-box; transform-origin: 50% 80%; animation: bob 5s ease-in-out infinite; }
+  .fish { animation: swim 24s ease-in-out infinite; }
+}
+@keyframes drift { to { transform: translateX(var(--length)); } }
+@keyframes bob { 0%, 100% { transform: rotate(-1.2deg); } 50% { transform: rotate(1.2deg) translateY(1.5px); } }
+@keyframes swim { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-30px); } }
+
+.read { min-height: 40px; margin: 0 0 6px; font-size: 13.5px; line-height: 1.45; }
+.plot { display: block; max-width: 100%; touch-action: pan-y; cursor: crosshair; }
+.plot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.plot text { font: 12px var(--sans); fill: var(--muted); }
+.plot .panelTitle { font-weight: 600; fill: var(--fg); }
+.rule { stroke: var(--line); stroke-width: 1; fill: none; }
+.rule[data-zero] { stroke: var(--line-strong); }
+.cursor { stroke: var(--fg); stroke-width: 1.2; fill: none; }
+.arrow { fill: none; stroke: var(--dim); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.arrow[data-strong] { stroke: var(--fg); stroke-width: 2.4; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--muted); }
+.key li { display: flex; gap: 6px; align-items: center; }
+.key span { width: 14px; height: 12px; border-radius: 3px; }
+.key span[data-kind='line'] { width: 20px; height: 3px; border-radius: 0; }
+.note { margin: 8px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.table { margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+.table summary { cursor: pointer; }
+.table > div { overflow-x: auto; }
+.table table { margin-top: 6px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.table th, .table td { padding: 3px 14px 3px 0; text-align: left; font-weight: 400; color: var(--fg); border-top: 1px solid var(--line); white-space: nowrap; }
+.table thead th { color: var(--muted); border-top: 0; }
+
+.roses { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 18px; }
+.rose { margin: 0; min-width: 0; }
+.rose figcaption { font-size: 13.5px; font-weight: 600; }
+.rose svg { display: block; width: 100%; max-width: 380px; margin: 0 auto; }
+.rose svg text { font: 12px var(--sans); fill: var(--muted); }
+.ring { fill: none; stroke: var(--line-strong); stroke-width: 0.8; }
+.rose svg .ringText { font-size: 10.5px; fill: var(--fg); paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
+.rose svg .wind4 { font-weight: 600; fill: var(--fg); }
+.named { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; }
+.rose svg .name { font-weight: 600; font-style: italic; fill: var(--accent-strong); }
+
+.storms { margin: 0; padding: 0; list-style: none; font-size: 13.5px; }
+.storms li { display: grid; grid-template-columns: 104px minmax(60px, 1fr) 52px; gap: 0 12px; align-items: end; padding: 5px 0; border-top: 1px solid var(--line); }
+.storms svg { width: 100%; height: 40px; grid-row: span 2; }
+.storms path { fill: var(--field-water); }
+.storms strong { text-align: right; font-size: 16px; font-variant-numeric: tabular-nums; grid-row: span 2; align-self: center; }
+.storms small { color: var(--muted); align-self: start; }
+.storms span { align-self: end; }
+
+.moment { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.moment p { margin: 0; font-size: 13.5px; line-height: 1.45; }

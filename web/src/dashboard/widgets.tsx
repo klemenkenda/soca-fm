@@ -1,6 +1,6 @@
 // The widgets of a dashboard: each takes its settings and the reader's filters and fetches what it
 // shows by itself, with its own loading, empty and failed states.
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { lazy, Suspense, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -37,6 +37,9 @@ import { ExposureBuildings, ExposureMap, ExposureRanking, ExposureSummary } from
 import { IndicatorBody } from './IndicatorWidget';
 import { Markdown } from './Markdown';
 import { isComplete, PERIODS, type Filters, type Of } from './spec';
+
+/** Drawings that only one dashboard has: loaded by who opens it. */
+const Buoy = lazy(() => import('./buoy/Buoy'));
 
 /** `numbers`: the series of all the numbers on the dashboard, which are asked for together. */
 export function Widget({ widget: w, filters, numbers }: {
@@ -83,6 +86,16 @@ export function Widget({ widget: w, filters, numbers }: {
       return <Calendar widget={w} />;
     case 'text':
       return <Text widget={w} />;
+    case 'buoy': {
+      const view = w.view ?? 'scene';
+      return (
+        <Frame widget={w} title={t(`buoy.view.${view}`)}>
+          <Suspense fallback={<Loading />}>
+            <Buoy view={view} />
+          </Suspense>
+        </Frame>
+      );
+    }
     case 'exposure_map':
     case 'exposure_summary':
     case 'exposure_ranking':

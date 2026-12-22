@@ -180,22 +180,38 @@ def progress_of(command: str) -> tuple[int, int, int] | None:
     alone; None when the source has no plan for it. For the dashboard and the scheduler."""
     from . import chunks
 
+    plans = _plans(command)
+    if not plans:
+        return None
+    source = load(shlex.split(command)[0]).NAME
+    each = [chunks.progress(source, p) for p in plans]
+    return sum(e[0] for e in each), sum(e[1] for e in each), sum(e[2] for e in each)
+
+
+def detail_of(command: str) -> dict | None:
+    """What is here and what is missing of an ingest command, by year (``chunks.detail``); None as above."""
+    from . import chunks
+
+    plans = _plans(command)
+    if not plans:
+        return None
+    return chunks.detail(load(shlex.split(command)[0]).NAME, [c for p in plans for c in p])
+
+
+def _plans(command: str) -> list[list]:
+    """The chunks of each product of a command that can be planned without asking the provider."""
     parts = shlex.split(command)
     module = load(parts[0])
     if not hasattr(module, "SPEC"):
-        return None
+        return []
     products, opts = parse_command(module, parts[1:])
-    done = total = still_open = 0
-    planned = False
+    out = []
     for name in products:
         prod = module.SPEC.product(name)
         if prod.mode == "poll" or not prod.chunked or prod.plan_needs_network or not hasattr(module, "plan"):
             continue  # a plan that asks the provider is not made for a progress bar
-        plan = module.plan(name, opts)
-        planned = True
-        d, t, o = chunks.progress(module.NAME, plan, today=opts.today)
-        done, total, still_open = done + d, total + t, still_open + o
-    return (done, total, still_open) if planned else None
+        out.append(list(module.plan(name, opts)))
+    return out
 
 
 def run_spec(module, products: list[str], opts: Options) -> int:

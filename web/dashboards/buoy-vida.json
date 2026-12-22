@@ -1,0 +1,96 @@
+{
+  "title_en": "The sea off Piran: the buoy Vida",
+  "title_sl": "Morje pred Piranom: boja Vida",
+  "access_class": "restricted",
+  "spec": {
+    "category": "environment",
+    "draft": true,
+    "about_en": "What the sea is like at the buoy Vida, from the wind above it to the sea bed 22 metres down, and what is usual there.",
+    "about_sl": "Kakšno je morje ob boji Vida, od vetra nad njo do dna na 22 metrih, in kaj je tam običajno.",
+    "layout": [
+      {
+        "id": "scene",
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      {
+        "id": "currents",
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 6
+      },
+      {
+        "id": "year",
+        "x": 0,
+        "y": 15,
+        "w": 7,
+        "h": 6
+      },
+      {
+        "id": "storms",
+        "x": 7,
+        "y": 15,
+        "w": 5,
+        "h": 6
+      },
+      {
+        "id": "layers",
+        "x": 0,
+        "y": 21,
+        "w": 5,
+        "h": 6
+      },
+      {
+        "id": "rose",
+        "x": 5,
+        "y": 21,
+        "w": 7,
+        "h": 6
+      },
+      {
+        "id": "note",
+        "x": 0,
+        "y": 27,
+        "w": 12,
+        "h": 2
+      }
+    ],
+    "filters": {
+      "period": "7d"
+    },
+    "widgets": {
+      "scene": {
+        "type": "buoy",
+        "view": "scene"
+      },
+      "currents": {
+        "type": "buoy",
+        "view": "currents"
+      },
+      "year": {
+        "type": "buoy",
+        "view": "year"
+      },
+      "storms": {
+        "type": "buoy",
+        "view": "storms"
+      },
+      "layers": {
+        "type": "buoy",
+        "view": "layers"
+      },
+      "rose": {
+        "type": "buoy",
+        "view": "rose"
+      },
+      "note": {
+        "type": "text",
+        "md_en": "**What Vida is.** An oceanographic buoy in the Gulf of Trieste, about two nautical miles off Piran, where the sea is 22 metres deep. The Marine Biology Station Piran of the National Institute of Biology (NIB) has measured there since 2008, every half hour. The values are for research, with NIB named as the source; ask NIB before passing them on.\n\n**How old they are.** The parts of the buoy report separately, and some have been silent for weeks: every picture says from when its values are. The newest sea temperature is the one ARSO publishes from the same buoy, when it is fresher.",
+        "md_sl": "**Kaj je Vida.** Oceanografska boja v Tržaškem zalivu, približno dve navtični milji pred Piranom, kjer je morje globoko 22 metrov. Morska biološka postaja Piran Nacionalnega inštituta za biologijo (NIB) tam meri od leta 2008, vsake pol ure. Vrednosti so za raziskave, z navedbo NIB kot vira; preden jih posredujete naprej, vprašajte NIB.\n\n**Kako stare so.** Deli boje poročajo ločeno in nekateri molčijo že tedne: vsaka slika pove, od kdaj so njene vrednosti. Najnovejša temperatura morja je tista, ki jo z iste boje objavlja ARSO, kadar je bolj sveža."
+      }
+    }
+  }
+}
