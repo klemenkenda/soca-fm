@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Daily values of ARSO's main weather stations stay up to date, D-151 (code)
+
+- New job `arso_meteo_main`: temperature, precipitation, snow, sunshine and cloud of the 13 main stations that still report, Kredarica among them. They had stood still since the archive was read on 18 December. One request per station and day through the shared gate, between 10:00 and 20:00 UTC, only for the days that are not yet whole.
+- The first run also brings the days since 16 December.
+- To deploy: pull. The scheduler reloads itself and starts the job, which waits for its time of day. No migration.
+
 ## 2026-12-22: Small power plants and airfields on the map of objects, D-144 (code)
 
 - `python -m soca_fm.infra plants`: 9 more large plants, positions for TE Šoštanj, TE-TOL, PE Brestanica and ČHE Avče, the airports Portorož and Cerklje ob Krki; and as new types that are not critical some 830 small plants and 36 airfields. Connector `osm` has a new product `power` (by hand, a download of 0.3 GB of which 0.5 MB stays), which needs the new extra `osm`.
