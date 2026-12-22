@@ -76,8 +76,6 @@
 .mark[data-urgent] .icon::before { box-shadow: 0 0 calc(var(--u) * 14) calc(var(--u) * 8) var(--glow), 0 0 calc(var(--u) * 48) calc(var(--u) * 24) var(--glow); animation-duration: 0.9s; }
 .mark[data-urgent] .icon::after { border-width: calc(var(--u) * 4); animation-duration: 1.1s; }
 .mark[data-urgent] .name { font-size: calc(var(--u) * 17); }
-.mark[data-rank='event'][data-new] .disc { background: #b84300; }
-.mark[data-rank='event'][data-new] .disc path { stroke: #fff; }
 @keyframes breathe { from { opacity: 0.45; } to { opacity: 1; } }
 @keyframes ring { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(2.8); } }
 @media (prefers-reduced-motion: reduce) {
@@ -85,12 +83,12 @@
 }
 .disc { box-sizing: border-box; padding: 17%; border-radius: 50%; }
 .disc path { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-/* live: a filled disc; a standing risk: only an outline, in the colour of its area */
-.mark[data-rank='event'] .disc { background: var(--fg); box-shadow: 0 0 0 calc(var(--u) * 1.5) var(--map-land); }
+/* live: a filled disc in the colour of its kind, what is new glows; a standing risk: only an outline, in the colour of its area */
+.mark[data-rank='event'] .disc { background: var(--kind, var(--fg)); box-shadow: 0 0 0 calc(var(--u) * 1.5) var(--map-land); }
 .mark[data-rank='event'] .disc path { stroke: var(--panel-solid); }
 .mark[data-rank='risk'] .disc { background: var(--panel-solid); border: calc(var(--u) * 1.6) solid var(--tone); }
 .mark[data-rank='risk'] .disc path { stroke: var(--tone); }
-.disc { color: var(--panel-solid); background: var(--fg); }
+.disc { color: var(--panel-solid); background: var(--kind, var(--fg)); }
 .disc path { stroke: currentColor; }
 .disc[data-of='flood'], .disc[data-of='landslide'], .disc[data-of='wildfire'] { color: var(--tone); background: var(--panel-solid); border: 1.5px solid var(--tone); }
 .disc[data-of='flood'] { --tone: var(--risk-flood, var(--field-water)); }

@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Situation board: events in the colour of their kind (code)
+
+- A fire is red, an accident violet, a natural disaster blue, a closed road grey, an earthquake by its magnitude; new events glow as before. Until now events were dark, and orange while new, whatever they were.
+- To deploy: pull and web build.
+
 ## 2026-12-22: Dashboards: a card has the colour of its field (code)
 
 - Discharge is blue, air green and electricity yellow on every dashboard; the colour went by the position of the card. A curve of temperature has at every height the colour of that temperature, as on the maps, also on the pages of series. Names of thresholds stand over their lines, not through them.
