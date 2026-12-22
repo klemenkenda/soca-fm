@@ -439,6 +439,15 @@
       "dam": "Zemeljska pregrada",
       "damOf": "Pregrada: {{name}}"
     },
+    "roads": {
+      "local": "Lokalna cesta",
+      "slip": "Priključek",
+      "motorway": "Avtocesta",
+      "main": "Glavna cesta {{code}}",
+      "regional": "Regionalna cesta {{code}}",
+      "slipOf": "Priključek na {{code}}",
+      "near": "{{road}}, {{place}}"
+    },
     "country": "Država",
     "relations": "Povezano z",
     "series": "Meritve na tem mestu",

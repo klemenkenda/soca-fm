@@ -24,6 +24,7 @@ import { formatClock, formatNumber, formatSoon, formatTime, formatUnit } from '.
 import { useNow } from '../hooks';
 import { Mark as Logo } from '../shell/Shell';
 import { useWatch } from '../shell/Wall';
+import { placeName } from '../placeName';
 
 const units = (n: number) => `calc(var(--u) * ${n})`;
 
@@ -114,12 +115,12 @@ export function BoardPicture({ problem = null }: { problem?: string | null }) {
       });
     const forecast = coming.map(({ alert: a }): Mark => {
       const [x, y] = project(a.lon!, a.lat!);
-      return { id: `a${a.alert_id}`, x, y, r: 15, rank: 'alert', lines: [a.place ?? a.title, expectedLine(a)] };
+      return { id: `a${a.alert_id}`, x, y, r: 15, rank: 'alert', lines: [a.place ? placeName(a.place, t) : a.title, expectedLine(a)] };
     });
     const ours = placed.map(({ alert: a, urgent }): Mark => {
       const [x, y] = project(a.lon!, a.lat!);
       const next = joined.get(a.alert_id);
-      const lines = [a.place ?? a.title, valueOf(a), next ? expectedLine(next) : ''].filter(Boolean);
+      const lines = [a.place ? placeName(a.place, t) : a.title, valueOf(a), next ? expectedLine(next) : ''].filter(Boolean);
       return { id: `a${a.alert_id}`, x, y, r: urgent ? 28 : 17, rank: 'alert', lines, type: urgent ? 1.5 : 1 };
     });
     const taken: { x: number; y: number; r: number }[] = [...ours, ...forecast, ...live.map((e) => ({ x: e.x, y: e.y, r: 11 }))];
@@ -212,7 +213,7 @@ export function BoardPicture({ problem = null }: { problem?: string | null }) {
                   <b>{t(first.level === 'alarm' ? 'board.radiationAlarm' : 'board.radiationWarning')}</b>
                   {urgent
                     .slice(0, 4)
-                    .map((a) => [a.place ?? a.title, valueOf(a)].filter(Boolean).join(' '))
+                    .map((a) => [a.place ? placeName(a.place, t) : a.title, valueOf(a)].filter(Boolean).join(' '))
                     .join(', ')}
                   {urgent.length > 4 && ` ${t('board.more', { n: formatNumber(urgent.length - 4, lang) })}`}
                 </span>
