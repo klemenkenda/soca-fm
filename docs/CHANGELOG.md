@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Plan 16, load times measured and the first daily report mailed (deployed)
+
+- `reports/browser.py` (#208) on sentinel since 01:45, with `websockets` 17.4 in its `.venv`. A report made there is whole: six pages, all nine widgets. One was mailed on request at 01:56 and accepted by the mail server.
+- All ten dashboards, logged in as an administrator, second load in Chrome: 10 to 13 API calls, the last answer after 0.4 to 0.6 s, none failed. The check of plan 16 is ticked.
+
 ## 2026-12-22: Plan 17, radioactivity has a group of its own on the map (code)
 
 - Asked by the owner: URSJV's stations are no longer under Air but under Radioactivity, with their own colour, on the map, in the catalogue and on the pages of the state. Stations are coloured by their newest reading: from 250 nSv/h warning, from 500 nSv/h alarm (the levels of the alert rules), grey without a reading for 6 hours. Who sees them does not change: the source stays restricted.
