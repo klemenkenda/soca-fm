@@ -1,5 +1,5 @@
 // Which municipalities stand on the lists of risk. A risk is always there; the board shows it only where something
-// going on makes it matter (D-128): ARSO's warning of what causes it, or a river that is or is expected to be high.
+// going on makes it matter (D-129): ARSO's warning of what causes it, or a river that is or is expected to be high.
 // How strong that is says how far the danger is taken to reach, and so how many people are counted.
 import type { Alert, ExposureItem } from '../../api/queries';
 import { START, type Degree } from '../exposure/choice';

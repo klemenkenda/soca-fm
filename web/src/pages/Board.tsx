@@ -1,5 +1,5 @@
 // The board of a situation room (D-090): Slovenia over the whole screen, live warnings and events as icons, and the
-// municipalities with the most people at risk, where a warning or high water makes that risk matter (D-128). It is read from afar, so what has to be known is written beside each
+// municipalities with the most people at risk, where a warning or high water makes that risk matter (D-129). It is read from afar, so what has to be known is written beside each
 // icon: no menu and no key; only the mark, the title, the time and the way to the licences. Whoever has a mouse clicks
 // an icon and gets the dashboard with the data behind it (`/situation`). Drawn without background tiles, so it needs
 // no other site and owes no credit on the page itself. Radiation comes before everything: a line over the map and the

@@ -96,6 +96,7 @@ sea_current_direction,Sea current direction,Smer morskega toka,deg,sea,0,360,
 sea_current_speed,Sea current speed,Hitrost morskega toka,cm/s,sea,0,300,
 sea_current_velocity,Sea current velocity,Komponenta hitrosti morskega toka,cm/s,sea,-300,300,
 sea_level,Sea level,Višina morja,cm,sea,50,500,
+sea_level_igm,Sea level above the Italian height datum (IGM),Višina morja nad italijanskim višinskim izhodiščem (IGM),cm,sea,-250,300,not comparable with sea_level: another zero
 sea_temperature,Sea temperature,Temperatura morja,Cel,sea,-2,40,
 sediment_concentration,Sediment concentration,Koncentracija suspendiranih snovi,g/m3,surface water,0,50000,
 sediment_transport,Sediment transport,Transport suspendiranih snovi,kg/s,surface water,0,100000,

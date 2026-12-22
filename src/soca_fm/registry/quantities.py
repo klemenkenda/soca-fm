@@ -46,6 +46,7 @@ _NAMES = {
     "o3_column": "Ozone column",
     "so2_column": "Sulphur dioxide column",
     "hcho_column": "Tropospheric formaldehyde column",
+    "sea_level_igm": "Sea level above the Italian height datum (IGM)",
     "groundwater_level": "Groundwater level above sea level",
     "groundwater_level_rel_surface": "Groundwater level relative to the ground surface",
 }

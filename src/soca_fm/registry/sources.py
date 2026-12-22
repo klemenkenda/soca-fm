@@ -39,6 +39,7 @@ ACCESS: dict[str, tuple[str, str]] = {
     "modis_ornl": ("public", "NASA open data"),
     "nasa_power": ("public", "NASA open data"),
     "osm": ("public", "ODbL 1.0: attribution, share-alike; kept separable by origin osm:<id>"),
+    "pc_fvg": ("public", "CC BY 4.0, stated in the site's terms and in the API's description"),
     "police_accidents": ("public", "CC BY 4.0 on OPSI; daily counts, no personal data"),
     "published": ("public", "CC BY 4.0 for every core dataset, stated per repository record"),
     "seismic": ("public", "CC BY 4.0 (EMSC)"),

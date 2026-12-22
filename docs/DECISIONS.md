@@ -2000,7 +2000,17 @@ The owner: temperatures under 10 °C must not be shown in warm colours, kinds of
 
 The first page also shows what the last 24 hours brought and how that compares with the day before (`GET /api/v1/growth`: numbers only, open to everybody, as the totals of D-126).
 
-## D-128: The board shows a standing risk only where something makes it matter, and counts people by the strength of it (2026-12-22)
+## D-128: The rivers across the Italian border are read live, and only live (2026-12-22)
+
+ARSO's gauges end at the border, and the Soča goes on. The civil protection of Friuli Venezia Giulia publishes its network through an open API (CC BY 4.0): new source `pc_fvg`.
+
+- **What.** Water level, discharge, water temperature, sea level and waves inside 13.2-14.0° E, 45.5-46.6° N: about 60 stations. The same API has rain, wind, temperature and snow; those are not taken yet.
+- **No history.** The terms say that bulk downloads are not allowed and that automatic clients must not ask very often. So there is no backfill: a poll every 15 minutes asks for the time since the last good poll and one hour before it (about 30 kB), and after an outage for two days at most. Older series are given by the publisher on request; whether to ask is for the owner.
+- **Sea level is a quantity of its own**, `sea_level_igm`. Koper's gauge counts from its own zero (values from 50 to 500 cm), these from the Italian height datum (around 0). Under one code they would be compared.
+- **Not official** in the sense of the registry: the readings are not validated and the Slovenian flood thresholds do not hold for them, so no hazard alert comes from them.
+- The river of a gauge is not stated by the API, so the gauges are not placed on the river network yet.
+
+## D-129: The board shows a standing risk only where something makes it matter, and counts people by the strength of it (2026-12-22)
 
 **Context.** The board (D-090) always shaded the municipalities with the most people in the zones of floods, landslides and forest fires. The owner asked why Ljubljana was on it on a day when nothing happened: on a board of the situation, a shaded municipality reads as a warning. The people were always those of a 100-year flood, whatever was going on.
 
