@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Older radiation readings are labelled one hour late by the source, a note, D-158 (code)
+
+- The source page of `radioaktivnost` and its series that began before 3 September 2018 say so, in both languages. No stored value changes.
+- To deploy: pull, web build. No migration, no restart.
+
 ## 2026-12-22: Eight wind stations of NAP are in m/s, not km/h, D-153 (code)
 
 - The 16 series `nap:wind:1` to `nap:wind:8` (wind and gust, Vipava valley) were labelled km/h since the first value of 18 December, so they read 3.6 times too low. The values were always right as m/s: only the label changes, no stored value. No alert, forecast or dashboard used them.

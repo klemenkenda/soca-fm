@@ -200,6 +200,20 @@ test('readings that nobody validates are said to be so, on the curve and with wh
   expect(screen.getByRole('note')).toHaveTextContent('levels of two gauges cannot be compared');
 });
 
+test('a note about old values stands only on a series that has them', async () => {
+  const radiation = (id: number, first_ts: string) => ({
+    [`GET /api/v1/series/${id}`]: { body: { ...SERIES, source: 'radioaktivnost', first_ts, latest: LATEST, attribution: [CREDIT], meta: {} } },
+    [`GET /api/v1/series/${id}/data`]: { body: DATA },
+  });
+  stubApi({ ...BASE, ...radiation(2, '2006-03-13T00:00:00Z'), ...radiation(3, '2018-09-03T00:00:00Z') });
+  const { unmount } = await renderApp('/series/2');
+  expect(await screen.findByRole('note')).toHaveTextContent('one hour late');
+  unmount();
+  await renderApp('/series/3');
+  await screen.findByTestId('chart');
+  expect(screen.queryByRole('note')).not.toBeInTheDocument();
+});
+
 test('a source without a note shows none', async () => {
   stubApi({
     ...BASE,

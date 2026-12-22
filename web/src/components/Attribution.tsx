@@ -26,9 +26,14 @@ export function shortLicence(licence: string): string {
 /** Sources whose publisher does not check the readings: said beside the name wherever the data is shown. */
 const UNVALIDATED = new Set(['pc_fvg', 'ehyd']);
 
-/** What a reader has to know before comparing the values of a source; nothing for most sources. */
-export function SourceNote({ source }: { source: string }) {
+/** Notes that are only about values before a day: a series that began later does not carry them. */
+const NOTE_BEFORE: Record<string, string> = { radioaktivnost: '2018-09-03T00:00:00Z' };
+
+/** What a reader has to know before comparing the values of a source; nothing for most sources. ``first``: the first value of the one series shown. */
+export function SourceNote({ source, first }: { source: string; first?: string | null }) {
   const { t } = useTranslation();
+  const before = NOTE_BEFORE[source];
+  if (before && first && Date.parse(first) >= Date.parse(before)) return null;
   const note = t(`sourceNote.${source}`, { defaultValue: '' });
   return note ? (
     <p className={css.note} role="note">

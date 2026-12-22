@@ -366,6 +366,7 @@
     "ended": "NIB has sent no values since {{day}}."
   },
   "sourceNote": {
+    "radioaktivnost": "Until 2 September 2018 the source stamped its readings one hour late: shown for precipitation from 2006 on, very likely for the dose rate too. The values are kept as published. The older instruments also gave a new dose rate only every 60 to 90 minutes, until 2022 to 2024 depending on the station, so its rises after rain show up to about an hour late.",
     "eea_aq": "Hourly values of 2001 to 2004 are probably stamped one hour late, and ozone of 2000 has no usable course of the day; the reason is not known. The daily means and all later years are not affected.",
     "bike_share": "Bikes and free docks every 10 minutes, as the systems publish them. Bikes and docks that are out of order are not counted, so the two need not add up to the number of docks, and at some stations more bikes stand than there are docks. A station may be closed, for example for the winter, and still show bikes. For Ljubljana there are also values from January to October 2014, with nothing in between.",
     "lpt_parking": "Free spaces for visitors every 10 minutes, from the page of the city's company LPT. Only car parks that give a number are here: not the P+R sites, nor those for tenants only.",
