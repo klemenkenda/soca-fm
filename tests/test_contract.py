@@ -188,6 +188,7 @@ ALLOWED_WRITES = {
     ("eles_slovenija", "_find", "write_text"),   # the address of the report, remembered for a day
     ("eobs", "download", "open:wb"),
     ("nib_buoy", "_ca_bundle", "write_text"),
+    ("osm", "run_power", "open:wb"),   # 0.3 GB in a temporary folder: osmium reads it from a path; then it is gone
     ("provenance", "backfill", "write_text"), ("provenance", "check_links", "write_text"),
     ("provenance", "run", "write_text"),
     ("published", "download", "open:wb"), ("published", "write_dataset_record", "write_text"),

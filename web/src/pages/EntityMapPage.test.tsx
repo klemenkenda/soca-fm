@@ -93,6 +93,24 @@ test('the lakes are on at first, and once for those who had chosen before; not w
   }
 });
 
+test('small plants and airfields came later too, and the panel says how few of the solar plants are here', async () => {
+  const types = API['GET /api/v1/entities/types'].body;
+  const items = [
+    ...types.items,
+    type('small_power_plant', 'Small power plant', 827, 827, ['osm', 'seng']),
+    type('airfield', 'Airfield', 36, 36, ['osm']),
+  ];
+  stubApi({ ...API, 'GET /api/v1/entities/types': { body: { ...types, items } } });
+  localStorage.clear();
+  localStorage.setItem('soca-objects-on', '["fire_station"]');
+  localStorage.setItem('soca-objects-lakes', '1');
+  await renderApp('/objects');
+  expect(await screen.findByRole('checkbox', { name: /Small power plant/ })).toBeChecked();
+  expect(screen.getByRole('checkbox', { name: /Airfield/ })).toBeChecked();
+  expect(screen.getByText(/about 1 in 90.*69,641/)).toBeInTheDocument();
+  expect(JSON.parse(localStorage.getItem('soca-objects-on')!)).not.toContain('water_body');
+});
+
 test('road sections say that only the main roads are drawn from afar', async () => {
   localStorage.setItem('soca-objects-on', '[]');
   const types = API['GET /api/v1/entities/types'].body;

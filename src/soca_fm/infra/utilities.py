@@ -79,7 +79,7 @@ class Rule:
 
 RULES = {
     "substation": Rule(150, "RTP", re.compile(r"\bRTP\b|\bHE\b|\d+\s*kV", re.I)),
-    "power_plant": Rule(400, "HE", re.compile(r"\bM?HE\b", re.I), adopt=1500),
+    "power_plant": Rule(400, "MHE", re.compile(r"\bM?HE\b", re.I), adopt=1500),
     "gas_point": Rule(60, "Plinska postaja", re.compile(r"\b(R?MRP|MMRP|MP|RP|KP)\b"), adopt=3000),
     "wastewater_plant": Rule(150, "Čistilna naprava", re.compile(r"\w*ČN\b|istilna naprava", re.I)),
     "airport": Rule(1500, "Letališče", re.compile(r"letali", re.I)),
@@ -100,6 +100,9 @@ HYDRO_AREA = "območje hidroelektrarne"
 # names whose č was lost on the way into the cadastre, as they occur in it
 LOST = {"Berieevo": "Beričevo", "Kleee": "Kleče", "Divaea": "Divača", "Ajdovšeina": "Ajdovščina",
         "Kidrieevo": "Kidričevo", "Maveiee": "Mavčiče", "Raee": "Rače", "Tržie": "Tržič", "Zlatolie": "Zlatolič"}  # fmt: skip
+# the cadastre has no name for an airport, which is then called after its settlement; these have a better known one
+AIRPORTS = {"Letališče Orehova vas": "Letališče Edvarda Rusjana Maribor", "Letališče Podgora": "Letališče Novo mesto",
+            "Letališče Zgornji Brnik": "Letališče Jožeta Pučnika Ljubljana"}  # fmt: skip
 # the line to Croatia ends in the substation Tumbri: ELES names that, the cadastre the city
 ALIAS = {"tumbri": "zagreb"}
 _C1 = str.maketrans("\x8a\x9a\x8e\x9e", "ŠšŽž")  # Windows-1250 read as Latin-1
@@ -447,6 +450,8 @@ def load(conn: Conn, path: Path, layer: str, again: bool = False) -> dict[str, A
             kinds = ["border"] if etype == "gas_point" else ["hydro"]
             conn.execute(_ADOPT, {"type": etype, "adopt": RULES[etype].adopt, "kinds": kinds})
     conn.execute(_PLACE)
+    for wrong, right in AIRPORTS.items():
+        conn.execute("UPDATE _new SET name = %s WHERE type = 'airport' AND name = %s", [right, wrong])
     out["adopted"] = _one(
         conn, "SELECT count(*) FROM _new n JOIN entity e USING (entity_id) WHERE NOT e.attrs ? 'register'"
     )

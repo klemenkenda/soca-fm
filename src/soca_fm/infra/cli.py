@@ -8,6 +8,7 @@
     python -m soca_fm.infra route LON LAT LON LAT                the shortest way on the public roads, in km
     python -m soca_fm.infra health [--again]                     RIZDDZ -> hospitals, health centres, pharmacies, care homes
     python -m soca_fm.infra stations [--again]                   OpenStreetMap -> fire and police stations
+    python -m soca_fm.infra plants [--again]                     owners' lists, OpenStreetMap -> plants, airfields
     python -m soca_fm.infra floods [--layers L,..] [--again]     DRSV flood hazard map -> hazard_zone
     python -m soca_fm.infra exposed MUNICIPALITY [--scenario Q100]  critical entities in the flood zones
     python -m soca_fm.infra population [--again]                 Census 2021 grid of 1 km -> pop_grid
@@ -52,6 +53,7 @@ from . import (
     lakes,
     landslides,
     maptiles,
+    plants,
     population,
     reservoirs,
     rivers,
@@ -107,6 +109,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("wildfire", help="the fire risk of the forest near every building and critical entity")
     sub.add_parser("eic", help="the plants and lines behind the EIC codes of ENTSO-E's outages")
     sub.add_parser("exposure", help="count again what lies in the hazard zones, per municipality")
+    p = sub.add_parser("plants", help="power plants and airfields of their owners and of OpenStreetMap")
+    p.add_argument("--again", action="store_true", help="import the file even if the database holds it already")
     p = sub.add_parser("utilities", help="power, gas, wastewater and airports of the GURS cadastre")
     p.add_argument("--layers", help=f"comma-separated, of {', '.join(utilities.LAYERS)} (default all on disk)")
     p.add_argument("--again", action="store_true", help="import the files even if the database holds them already")
@@ -160,6 +164,11 @@ def main(argv: list[str] | None = None) -> int:
             entities.sync_types(conn)
             done = stations.run(conn, get_settings().data_dir, a.again)
             log.info("[stations] %s", done)
+            print(json.dumps(done, ensure_ascii=False))
+        elif a.cmd == "plants":
+            entities.sync_types(conn)
+            done = plants.run(conn, get_settings().data_dir, a.again)
+            log.info("[plants] %s", done)
             print(json.dumps(done, ensure_ascii=False))
         elif a.cmd == "floods":
             layers = [x.strip() for x in a.layers.split(",")] if a.layers else None

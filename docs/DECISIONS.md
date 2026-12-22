@@ -2168,6 +2168,21 @@ The end of a download is given as a span between its speed over the last day and
 
 **Consequences.** Days above a limit are counted from the right hours (2026: 98 station-days above 50 µg/m3 or 100, depending on the label; no station above 35 days). The air forecasts filled gaps of ARSO's feed with values one hour off; their back-tests have to be run again.
 
+## D-144: Every power plant and airfield whose place is given, small ones as a type of their own (2026-12-22)
+
+**Context.** The twin had 23 power plants, four of them without a position, and 6 airports under the names of villages. No register of plants with positions is open: the declarations at the Energy Agency carry none, and the cadastre has only areas of hydropower plants. The user allowed OpenStreetMap for this and wants all plants shown, whatever their size.
+
+**Decision.**
+
+- **Owners first, then the cadastre, then OpenStreetMap.** `infra/places.csv` holds the plants of Soške elektrarne (29) and the four large ones of Savske elektrarne, positions of three thermal plants, and the airports Portorož and Cerklje ob Krki. Neither owner states a licence, so only facts are taken and the owner is named. What OpenStreetMap has within 400 m of a hydropower plant (100 m solar, 1 km others), or under the same name within 3 km, is that plant.
+- **Two new types that are not critical**, `small_power_plant` (under 10 MW, or of unknown power) and `airfield`. As critical ones they would have put hundreds of roofs among the critical places in flood zones, burnt areas and landslides, and airstrips among what depends on a substation. New in those counts are only the 9 large plants, the 4 that get a position, and 2 airports.
+- **Objects close together are one plant**: 1,850 solar objects become 712 places.
+- **No owners.** The connector drops the tag `operator`. A small hydropower plant keeps its name only when it begins with a settlement or watercourse within 5 km, since many are called after a family; a name with a sole trader's in it is dropped. A plant without a name is called after its settlement, with a number where there are several, which it keeps.
+- **Not taken:** emergency generators, plants that give only heat, what is disused, what has no kind.
+- **The whole extract is read once and thrown away** (0.3 GB, by hand, at most once a month and only when there is a newer one); half a megabyte stays. ODbL: everything of it has the origin `osm:<id>`.
+
+**Consequences.** The map says that it shows about 1 in 90 solar plants (69,641 with 1,571 MW at the end of 2025, by the ministry). The three airports the cadastre has no name for get the names people know, and a nameless hydropower plant is called MHE, not HE: "HE Cerkno" was a small one, 2 km from the plant of that name.
+
 ## D-146: The level and area of Lake Cerknica for the coming days (2026-12-22)
 
 **Context.** The owner wants to see on the lake's dashboard what may happen with it. The rain that ECMWF forecast is stored with every run since January 2023, so a forecast can be tested with what was really known.

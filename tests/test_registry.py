@@ -618,6 +618,14 @@ def test_sync_twice_changes_no_row(db, synced):
     assert snapshot(db) == before
 
 
+def test_a_source_that_has_only_events_can_be_synced_by_name(db, synced):
+    done = registry.sync(RAW, only=["power_cuts"], conn=db)
+    assert done["series"] == {} and done["read"] == {}
+    assert db.execute("SELECT access_class FROM source WHERE name = 'power_cuts'").fetchone() == ("restricted",)
+    with pytest.raises(ValueError, match=r"no series\.jsonl"):
+        registry.sync(RAW, only=["no_such_source"], conn=db)
+
+
 def test_regions_and_the_country_exist_with_outlines(db, synced):
     got = rows(
         db,
