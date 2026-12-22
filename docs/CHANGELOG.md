@@ -16,6 +16,10 @@ Times are local (CET) unless marked UTC.
 
 - In play, and while the slider was dragged quickly, the water stood still while the day, level and area went on. It was seen on the live page and not in the tests, which ran with less motion. Now every day of play is drawn as it is, and a browser test compares the drawn water with the level named, with and without motion.
 - To deploy: pull, web build.
+## 2026-12-22: Lake Cerknica: its history in a quarter of a second (code)
+
+- Whenever the answer had fallen out of the cache, `GET /api/v1/lakes/cerknica/history` took 6 s for a visitor without a login. The numbers of the series are now looked up before the readings are asked for: 0.24 s on sentinel, with the same answer.
+- To deploy: pull, `jobs restart api`.
 
 ## 2026-12-22: Lake Cerknica through time, D-148 (code)
 
