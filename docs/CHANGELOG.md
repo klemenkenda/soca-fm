@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Plan 11, fuel prices of 0.001 no longer alerted (code)
+
+- A price of 0.001 from goriva.si is a fuel the station does not sell, not a faulty value: the rule `range` no longer opens alerts on it (D-110). About 30 open alerts (SHELL's 95 and premium diesel) end at the next passes. Typos such as 1020 are still alerted.
+- To deploy: pull, `jobs restart rules`. No migration, no rules sync.
+
 ## 2026-12-22: Plan 16, a dashboard for everybody (code)
 
 - `public`, "Slovenia today": ARSO's official warnings, a map with a choice of quantity, the Sava at Litija, temperature in Ljubljana, PM10 in Celje, the highest rivers, and what the site is. Marked as a draft. Our own warnings are not on it (O-5).

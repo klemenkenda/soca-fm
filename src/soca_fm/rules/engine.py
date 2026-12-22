@@ -55,6 +55,16 @@ SETTLE_S = 2.0  # after a notice: files come in bursts
 # looks this far behind the previous one, so that nothing falls between two passes.
 OVERLAP = dt.timedelta(minutes=5)
 SUSPECT_KINDS = ("range", "flatline", "spike")
+# values a source sends in place of a value it does not have, by source: they are no value, so not out of
+# range either (D-110). The fuel stations of goriva.si send a price of 0.001 for a fuel they do not sell
+PLACEHOLDERS: dict[str, tuple[float, ...]] = {"goriva": (0.001,)}
+_NOT_PLACEHOLDER = (
+    " AND ".join(
+        f"NOT (so.name = '{name}' AND l.value = ANY(ARRAY[{', '.join(map(repr, values))}]::float8[]))"
+        for name, values in PLACEHOLDERS.items()
+    )
+    or "true"
+)
 SOURCE_SHARE = 0.2  # of a source's live series silent together: the source is silent, not they
 SOURCE_LEAST = 10
 SLOW_EVERY = pd.Timedelta(minutes=15)  # gap and neighbour read a day of values: not at every pass
@@ -522,7 +532,7 @@ SELECT l.series_id, l.ts, l.value, s.key, s.entity_id, e.name AS place, q.name_e
 """
     + _SELECT
     + f"""
-   AND NOT (l.flag = ANY(%(masking)s)) AND l.ts <= %(now)s + interval '1 hour'
+   AND NOT (l.flag = ANY(%(masking)s)) AND l.ts <= %(now)s + interval '1 hour' AND {_NOT_PLACEHOLDER}
    AND (a.alert_id IS NOT NULL OR (l.ts > %(now)s - %(max_age)s AND (l.value < {_LO} OR l.value > {_HI})))
 """
 )
