@@ -1,4 +1,5 @@
 // One source: whose it is, under what licence, and its series.
+import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 
@@ -9,7 +10,8 @@ import flow from '../components/catalogue/catalogue.module.css';
 import { Download } from '../components/Download';
 import { SeriesTable } from '../components/SeriesTable';
 import { Answer } from '../components/states';
-import { formatCompact, formatDay, formatNumber, plainCode } from '../format';
+import { creditOf } from '../components/Attribution';
+import { formatCount, formatDay, formatNumber, plainCode } from '../format';
 import css from './page.module.css';
 
 const web = (url: string | null | undefined) => (url && /^https?:\/\//i.test(url) ? url : undefined);
@@ -38,6 +40,11 @@ export function Source() {
               <dd>{data.publisher ?? t('state.noData')}</dd>
               <dt>{t('source.domain')}</dt>
               <dd>
+                <span
+                  className={flow.dot}
+                  style={{ '--c': colourOf(familyOf(data.domain)) } as CSSProperties}
+                  aria-hidden="true"
+                />
                 {t(`domain.${data.domain}`, {
                   defaultValue: plainCode(data.domain),
                 })}
@@ -57,7 +64,7 @@ export function Source() {
               {data.attribution && (
                 <>
                   <dt>{t('source.attribution')}</dt>
-                  <dd>{data.attribution}</dd>
+                  <dd>{creditOf(data)}</dd>
                 </>
               )}
               <dt>{t('source.access')}</dt>
@@ -116,7 +123,7 @@ export function Source() {
                   <small>
                     {t('catalogue.downloadSize', {
                       series: formatNumber(data.n_series, lang),
-                      values: formatCompact(data.n_obs, lang),
+                      values: formatCount(data.n_obs, lang),
                     })}
                   </small>
                 </Download>

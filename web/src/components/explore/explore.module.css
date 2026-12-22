@@ -27,10 +27,10 @@
 .axis { stroke: var(--line-strong); }
 .rule { stroke: var(--line); }
 .tick { font-size: 11px; fill: var(--dim); font-variant-numeric: tabular-nums; }
-.bar { fill: var(--accent); }
-.bar:hover { fill: var(--accent-strong); }
-.band { fill: var(--band); }
-.mean { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.bar { fill: var(--tone, var(--accent)); }
+.bar:hover { fill: color-mix(in srgb, var(--tone, var(--accent)) 78%, var(--fg)); }
+.band { fill: color-mix(in srgb, var(--tone, var(--accent)) 18%, transparent); }
+.mean { fill: none; stroke: var(--tone, var(--accent)); stroke-width: 2; stroke-linejoin: round; }
 .hit { fill: transparent; }
 .hit:hover { fill: var(--accent-wash); fill-opacity: 0.6; }
 .table { margin-top: 6px; font-size: 12.5px; color: var(--muted); }

@@ -3,6 +3,8 @@
 // Fields of data (water, weather, air ...) have theirs in `components/catalogue/fields.ts`; levels of warnings
 // (amber, red) are in tokens.css and are used for nothing else.
 
+import type { CSSProperties } from 'react';
+
 /** The kinds of events by the group they are counted under, and the kinds of the board. */
 const EVENTS: Record<string, string> = {
   lightning: 'var(--ev-lightning)',
@@ -40,6 +42,10 @@ const QUANTITIES: [RegExp, string][] = [
 ];
 export const quantityColour = (code: string | null | undefined): string =>
   QUANTITIES.find(([like]) => like.test(code ?? ''))?.[1] ?? 'var(--accent)';
+
+/** For what surrounds a chart: the chart and its bars read the colour from here. */
+export const toneOf = (quantity: string | null | undefined): CSSProperties =>
+  ({ '--tone': quantityColour(quantity) }) as CSSProperties;
 
 /** Earthquakes by magnitude: each whole step is about thirty times more energy. Below 2 hardly anybody feels one,
  * from 4 on there may be damage. */

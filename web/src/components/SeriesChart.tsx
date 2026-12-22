@@ -18,6 +18,7 @@ import { formatInstant, formatNumber, formatUnit } from '../format';
 import { Attribution } from './Attribution';
 import { Download } from './Download';
 import { withoutImpossible } from './possible';
+import { toneOf } from '../colours';
 import css from './SeriesChart.module.css';
 import { Answer, Loading } from './states';
 import type { Forecast } from './TimeChart';
@@ -214,19 +215,21 @@ export function Curve({ series, label, stored, start, end, rules, run, weatherKm
   return (
     <>
       <Suspense fallback={<Loading />}>
-        <TimeChart
-          ts={answer.ts}
-          value={answer.value}
-          min={answer.min}
-          max={answer.max}
-          unit={unit}
-          localDay={series.time_label === 'local_day'}
-          periodS={series.period_s}
-          lang={lang}
-          label={label}
-          lines={lines}
-          forecast={forecast}
-        />
+        <div style={toneOf(series.quantity)}>
+          <TimeChart
+            ts={answer.ts}
+            value={answer.value}
+            min={answer.min}
+            max={answer.max}
+            unit={unit}
+            localDay={series.time_label === 'local_day'}
+            periodS={series.period_s}
+            lang={lang}
+            label={label}
+            lines={lines}
+            forecast={forecast}
+          />
+        </div>
       </Suspense>
       {leftOut}
       {peak && weatherKm == null && (
@@ -238,7 +241,7 @@ export function Curve({ series, label, stored, start, end, rules, run, weatherKm
         </p>
       )}
       {forecast && (
-        <p className={css.forecastKey}>
+        <p className={css.forecastKey} style={toneOf(series.quantity)}>
           <span aria-hidden="true" />
           {t(weatherKm == null ? 'chart.forecast' : 'chart.weather', {
             issued: formatInstant(forecast.issued, lang),

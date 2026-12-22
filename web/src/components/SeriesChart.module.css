@@ -17,7 +17,7 @@
 .evaluation h3 { margin: 0; font-size: 14.5px; font-weight: 650; }
 .forecastKey { display: flex; align-items: center; gap: 9px; margin: 0; color: var(--muted); font-size: 12.5px; max-width: 90ch; }
 .peak { margin: 0; font-size: 13.5px; font-weight: 600; }
-.forecastKey span { flex: none; width: 26px; height: 12px; background: repeating-linear-gradient(90deg, var(--cyan) 0 5px, transparent 5px 9px) center / 100% 2px no-repeat, var(--band); }
+.forecastKey span { flex: none; width: 26px; height: 12px; background: repeating-linear-gradient(90deg, var(--tone, var(--cyan)) 0 5px, transparent 5px 9px) center / 100% 2px no-repeat, color-mix(in srgb, var(--tone, var(--cyan)) 18%, transparent); }
 
 .leftOut {
   margin: 8px 0 0;

@@ -52,7 +52,12 @@
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .tile { padding: 18px 24px; }
 .tile + .tile { border-left: 1px solid var(--line); }
-.tile dt { font-size: 13px; color: var(--muted); font-weight: 500; }
+.tile { --c: var(--field-water); }
+.tile:nth-child(2) { --c: var(--field-air); }
+.tile:nth-child(3) { --c: var(--field-weather); }
+.tile:nth-child(4) { --c: var(--field-earth); }
+.tile svg { color: var(--c); }
+.tile dt { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); font-weight: 500; }
 .tile dd { margin: 6px 0 0; font-size: 28px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin: 44px 0 16px; }
 .actions h2 { margin: 0; font-size: 17px; font-weight: 650; }

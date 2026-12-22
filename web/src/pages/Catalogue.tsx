@@ -21,9 +21,12 @@ import { Download } from '../components/Download';
 import { Explore } from '../components/explore/Explore';
 import { SeriesTable } from '../components/SeriesTable';
 import { Answer } from '../components/states';
-import { formatCompact, formatDay, formatNumber, plainCode } from '../format';
+import { shortLicence } from '../components/Attribution';
+import { formatCount, formatDay, formatNumber, plainCode } from '../format';
+import { Icon } from '../shell/icons';
 import css from './page.module.css';
 
+const upper = (word: string) => word.charAt(0).toLocaleUpperCase() + word.slice(1);
 const DIMS: Dim[] = ['domain', 'quantity', 'source', 'variable'];
 
 export function Catalogue() {
@@ -85,7 +88,7 @@ export function Catalogue() {
 
   const label = useCallback(
     (dim: Dim, key: string): string => {
-      if (dim === 'domain') return t(`domain.${key}`, { defaultValue: plainCode(key) });
+      if (dim === 'domain') return upper(t(`domain.${key}`, { defaultValue: plainCode(key) }));
       if (dim === 'quantity')
         return key === '-' ? t('catalogue.noQuantity') : (quantities.data?.get(key)?.name ?? plainCode(key));
       if (dim === 'source') return sources.data?.items.find((s) => s.name === key)?.title ?? key;
@@ -157,19 +160,27 @@ export function Catalogue() {
 
       <dl className={flow.tiles}>
         <div className={flow.tile}>
-          <dt>{t('catalogue.tile.series')}</dt>
-          <dd>{formatNumber(nSeries, lang)}</dd>
+          <dt>
+            <Icon name="forecast" size={16} /> {t('catalogue.tile.series')}
+          </dt>
+          <dd title={formatNumber(nSeries, lang)}>{formatCount(nSeries, lang)}</dd>
         </div>
         <div className={flow.tile}>
-          <dt>{t('catalogue.tile.values')}</dt>
-          <dd title={formatNumber(nObs, lang)}>{formatCompact(nObs, lang)}</dd>
+          <dt>
+            <Icon name="status" size={16} /> {t('catalogue.tile.values')}
+          </dt>
+          <dd title={formatNumber(nObs, lang)}>{formatCount(nObs, lang)}</dd>
         </div>
         <div className={flow.tile}>
-          <dt>{t('catalogue.tile.quantities')}</dt>
+          <dt>
+            <Icon name="objects" size={16} /> {t('catalogue.tile.quantities')}
+          </dt>
           <dd>{formatNumber(nQuantities, lang)}</dd>
         </div>
         <div className={flow.tile}>
-          <dt>{t('catalogue.tile.sources')}</dt>
+          <dt>
+            <Icon name="catalogue" size={16} /> {t('catalogue.tile.sources')}
+          </dt>
           <dd>{formatNumber(nSources, lang)}</dd>
         </div>
       </dl>
@@ -204,7 +215,7 @@ export function Catalogue() {
                 <small>
                   {t('catalogue.downloadSize', {
                     series: formatNumber(nSeries, lang),
-                    values: formatCompact(nObs, lang),
+                    values: formatCount(nObs, lang),
                   })}
                 </small>
               </Download>
@@ -286,18 +297,18 @@ export function Catalogue() {
                               aria-hidden="true"
                             />
 
-                            {t(`domain.${source.domain}`, {
-                              defaultValue: plainCode(source.domain),
-                            })}
+                            {upper(t(`domain.${source.domain}`, { defaultValue: plainCode(source.domain) }))}
                           </td>
-                          <td>{source.licence ?? t('source.noLicence')}</td>
+                          <td title={source.licence ?? undefined}>
+                            {source.licence ? shortLicence(source.licence) : t('source.noLicence')}
+                          </td>
                           <td>
                             {source.first_ts && source.last_ts
                               ? `${formatDay(source.first_ts, lang)} – ${formatDay(source.last_ts, lang)}`
                               : t('state.noData')}
                           </td>
                           <td className={css.num}>{formatNumber(source.n_series, lang)}</td>
-                          <td className={css.num}>{formatCompact(source.n_obs, lang)}</td>
+                          <td className={css.num}>{formatCount(source.n_obs, lang)}</td>
                         </tr>
                       ))}
                   </tbody>
