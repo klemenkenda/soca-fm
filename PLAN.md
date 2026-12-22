@@ -289,6 +289,7 @@ Things put off on purpose. An item leaves the list when it is done or dropped by
 | **The earthquake hazard** on the map and in the exposure | ARSO's map server, which answers 503 | Plan 12 |
 | **An official list of fire and police stations** in place of OpenStreetMap's | A list from the services themselves | Plan 12; D-101 |
 | **Retries of `arso_meteo` through the shared helper** | The end of its archive download | Plan 09 |
+| **How long the pollers keep the raw answers** (gzipped copy of every poll, `raw_every`): none, the last 30 days, or all. All are kept for now; about 0.3 GB on 2026-12-22, growing by 1 to 2 GB a year, mostly NAP. Downloaded archives (E-OBS, published datasets, CDS, registers) are the data itself and not part of this | The owner's choice; then `raw_every` or a pruning step in `poller.py`. Existing copies are deleted only on the owner's word (`data/raw/`) | Owner 2026-12-22 |
 
 ## 8. Decisions that are yours
 
