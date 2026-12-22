@@ -1,9 +1,0 @@
-.scroll { overflow-x: auto; margin: 0 0 8px; }
-.errors { border-collapse: collapse; font-size: 14px; }
-.errors caption { padding: 0 0 6px; text-align: left; font-weight: 600; color: var(--fg); }
-.errors th, .errors td { padding: 6px 0 6px 28px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
-.errors th:first-child { padding-left: 0; text-align: left; }
-.errors th { font-weight: 500; color: var(--muted); }
-.errors tbody th { color: var(--fg); }
-.errors tbody th span { color: var(--muted); }
-.errors td { color: var(--fg); }

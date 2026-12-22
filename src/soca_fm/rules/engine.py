@@ -293,7 +293,8 @@ def _forecast(
     """Warnings from forecasts: per series one alert, about the highest threshold that the newest run of
     the model shown for it passes with at least the rule's probability. A threshold whose measured alert is
     open, and those below it, are no news. The alert's times are those of the runs; when it is expected
-    stands in ``evidence.expected``."""
+    stands in ``evidence.expected``. A group whose live forecasts did worse than the reference is switched off:
+    its open warnings end and none opens (``serve.worse_than_reference``)."""
     try:
         from soca_fm.forecast import serve, targets
     except ImportError:  # the extra "forecast" is not installed on this machine
@@ -314,7 +315,17 @@ def _forecast(
         if sid is not None and (sid not in passed or ranks[rule_id] > passed[sid]):
             passed[sid], taken[sid] = ranks[rule_id], there["alert_id"]
     seen = set()
+    worse = serve.worse_than_reference(conn, t, now.to_pydatetime())
     for name, ids in of_group.items():
+        if name in worse:  # it did worse than the naive forecast lately: it warns of nothing until that is over
+            stats.n["forecast_switched_off"] += 1
+            for sid in ids:
+                row = open_.get((rule.rule_id or 0, f"series:{sid}"))
+                seen.add(f"series:{sid}")
+                if row is not None and alerts.close(conn, row["alert_id"], now, "forecast worse than naive", False):
+                    alerts.note(conn, row["alert_id"], {"live_skill": round(worse[name], 3)})
+                    stats.n["closed"] += 1
+            continue
         g = t.groups[name]
         model = serve.shown_model(g, t)
         run = conn.execute(_RUN, [model, name, (now - rule.max_age).to_pydatetime(), now.to_pydatetime()]).fetchone()

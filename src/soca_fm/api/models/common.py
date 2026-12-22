@@ -90,7 +90,7 @@ class StatusPart(Model):
 
     id: str = Field(examples=["loader"])
     state: State
-    reason: str | None = Field(None, description="What kind of problem.", examples=["late", "stale", "crash"])
+    reason: str | None = Field(None, description="What kind of problem.", examples=["late", "stale", "crash", "worse"])
     since: dt.datetime | None = Field(None, description="Since when there is a problem.")
     last: dt.datetime | None = Field(None, description="When it last did its work.")
     every_s: float | None = Field(None, description="How often it is meant to.")

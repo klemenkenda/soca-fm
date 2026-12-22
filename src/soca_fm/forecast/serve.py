@@ -55,9 +55,22 @@ def shown_model(group: Group, targets: Targets) -> str:
     return group.shown or targets.reference
 
 
+JUDGED = dt.timedelta(days=30)  # the window over which the live forecasts are held against the reference
+LEAST_DAYS = 7  # with scores of fewer days nothing is said: one odd day must not silence a group
+
+
+def worse_than_reference(conn: psycopg.Connection[Any], targets: Targets, now: dt.datetime) -> dict[str, float]:
+    """{group: its skill, below zero} of the groups whose shown model did worse on the live forecasts of the last
+    30 days than the reference (plan 13 step 14). Such a group is flagged and opens no warnings (rules/engine.py)."""
+    shown = {g.name: shown_model(g, targets) for g in targets.groups.values() if g.enabled}
+    found = queries.live_skill(conn, shown, (now - JUDGED).date(), LEAST_DAYS)
+    return {name: skill for name, skill in found.items() if skill < 0}
+
+
 def groups(conn: psycopg.Connection[Any], access: Access, now: dt.datetime) -> list[dict[str, Any]]:
     """The groups that are forecast on a schedule, as far as the caller sees their series, each with its
-    state: a run is late when it is an hour behind its schedule, broken after two more were missed."""
+    state: a run is late when it is an hour behind its schedule, broken after two more were missed; a group
+    that runs on time and does worse than the reference needs attention."""
     t = load()
     members: dict[str, list[int]] = {}
     for series_id, name in membership(conn).items():
@@ -65,6 +78,7 @@ def groups(conn: psycopg.Connection[Any], access: Access, now: dt.datetime) -> l
     seen = {
         r["name"]: r for r in queries.groups(conn, access, members, {g: shown_model(t.groups[g], t) for g in members})
     }
+    worse = worse_than_reference(conn, t, now)
     out = []
     for g in t.groups.values():
         if g.name not in seen:
@@ -76,11 +90,14 @@ def groups(conn: psycopg.Connection[Any], access: Access, now: dt.datetime) -> l
             state = "critical"
         elif newest < due and now - due > dt.timedelta(hours=1):
             state = "warning"
+        reason = None if state == "ok" else "late"
+        if state == "ok" and g.name in worse:
+            state, reason = "warning", "worse"
         out.append(
             {
                 "id": g.name,
                 "state": state,
-                "reason": None if state == "ok" else "late",
+                "reason": reason,
                 "last": newest,
                 "every_s": g.every.total_seconds(),
                 "title": g.title,

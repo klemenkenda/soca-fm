@@ -1270,6 +1270,67 @@ def test_a_warning_from_a_forecast_from_its_beginning_to_the_measured_alert(stor
     assert a["state"] == "closed" and a["evidence"]["closed_reason"] == "measured" and a["evidence"]["measured_alert"]
 
 
+def test_a_group_that_does_worse_than_naive_warns_of_nothing_until_it_does_better(store, monkeypatch):
+    pytest.importorskip("yaml")
+    from soca_fm.forecast import serve, targets
+
+    c = store.conn
+    sid = store.series("gauge", "arso_live", "discharge", raw={"high_water": [100.0, 200.0, 300.0]})
+    group = {"enabled": True, "step": "1h", "horizon": 72, "context": 48, "min_context": 24, "max_stale": 6, "season": 24,
+             "every": "6h", "models": ["naive", "clever"], "shown": "clever",
+             "select": [{"source": "arso_live", "keys": ["gauge"]}]}  # fmt: skip
+    t = targets.parse({"quantiles": [0.1, 0.5, 0.9], "reference": "naive", "groups": {"rivers": group}})
+    monkeypatch.setattr(targets, "load", lambda: t)
+    monkeypatch.setattr(serve, "membership", lambda conn: {sid: "rivers"})
+    model = c.execute("INSERT INTO model (name, version, kind) VALUES ('clever', '1', 'ml') RETURNING model_id").fetchone()[0]  # fmt: skip
+
+    def issue(minutes):
+        at = T0 + minutes * MIN
+        run = c.execute(
+            "INSERT INTO forecast_run (model_id, issue_time, inputs, status) VALUES (%s, %s, %s, 'done') RETURNING run_id",
+            [model, at.to_pydatetime(), json.dumps({"groups": {"rivers": {}}})],
+        ).fetchone()[0]
+        for h in range(1, 4):
+            for q, v in ((100, 110), (500, 120), (900, 130)):
+                c.execute("INSERT INTO forecast_value (run_id, series_id, valid_ts, q, value) VALUES (%s, %s, %s, %s, %s)",
+                          [run, sid, (at + h * H).to_pydatetime(), q, v])  # fmt: skip
+
+    def scored(days_ago, mae, origin="live"):
+        c.execute(
+            "INSERT INTO forecast_score (model_id, series_id, issue_date, lead_bucket, origin, target_group, n, n_all, mae, mae_ref) "
+            "VALUES (%s, %s, %s, 1, %s, 'rivers', 6, 6, %s, 1.0)",
+            [model, sid, (T0 - days_ago * 24 * H).date(), origin, mae],
+        )
+
+    def coming():
+        return [
+            (a["state"], a["evidence"].get("closed_reason")) for a in store.alerts("r.kind = 'forecast_exceedance'")
+        ]
+
+    for d in range(1, 7):  # six bad days are too few to judge by
+        scored(d, 2.0)
+    scored(40, 9.0)  # too long ago, and a back-test: neither counts
+    scored(8, 0.1, "backtest")
+    store.put("gauge", [(0, 50)])
+    issue(0)
+    store.run(1)
+    assert coming() == [("open", None)]
+
+    scored(7, 2.0)  # the seventh
+    assert serve.worse_than_reference(c, t, T0.to_pydatetime()) == {"rivers": pytest.approx(-1.0)}
+    store.run(20)
+    ended = ("closed", "forecast worse than naive")
+    assert coming() == [ended]
+    issue(360)
+    store.put("gauge", [(360, 50)])
+    store.run(361)
+    assert coming() == [ended]  # the next run opens nothing either
+
+    c.execute("UPDATE forecast_score SET mae = 0.5 WHERE origin = 'live'")
+    store.run(380)
+    assert coming() == [ended, ("open", None)]
+
+
 def test_a_warning_from_a_forecast_ends_when_the_next_forecast_is_calm(store, monkeypatch):
     pytest.importorskip("yaml")
     from soca_fm.rules import engine

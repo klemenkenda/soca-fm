@@ -4462,7 +4462,8 @@
             "examples": [
               "late",
               "stale",
-              "crash"
+              "crash",
+              "worse"
             ],
             "title": "Reason"
           },
@@ -11890,7 +11891,8 @@
             "examples": [
               "late",
               "stale",
-              "crash"
+              "crash",
+              "worse"
             ],
             "title": "Reason"
           },
@@ -11998,7 +12000,8 @@
             "examples": [
               "late",
               "stale",
-              "crash"
+              "crash",
+              "worse"
             ],
             "title": "Reason"
           },

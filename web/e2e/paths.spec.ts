@@ -40,8 +40,8 @@ test('the situation: a station opens its chart, with the thresholds', async ({ p
   await expect(page.locator('canvas').first()).toBeVisible(); // the curve itself
   // the forecast of the series, and how good its model was on history
   const forecast = page.getByRole('region', { name: 'Forecast' });
-  await expect(forecast.getByRole('heading', { name: 'How good it was on history' })).toBeVisible();
-  await expect(forecast.getByRole('table')).toContainText('+60 %');
+  await expect(forecast.getByRole('heading', { name: 'How good it is' })).toBeVisible();
+  await expect(forecast.getByRole('img', { name: /^RMSE by prediction horizon\. tried on history: 1–6 h/ })).toBeVisible();
   expect(api.unexpected).toEqual([]);
 });
 
@@ -271,6 +271,8 @@ test('operations, the overview: what works and what does not, and the details be
   const api = await serveApi(page, answers(OPERATOR));
   await page.goto('/ops');
   await expect(page.getByRole('heading', { level: 1, name: '1 part needs attention' })).toBeVisible();
+  // the menu says the same number
+  await expect(page.getByRole('link', { name: /^Operations 1 part needs attention/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Works Averaging/ })).toBeVisible();
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/status.png' });
   await page.getByRole('button', { name: /Does not work Backup/ }).click();
@@ -374,7 +376,7 @@ test('forecasts: from the overview to the curve of one place', async ({ page }) 
   await page.goto('/ops');
   await page.getByRole('button', { name: /Rivers 1 warning expected/ }).click();
   const panel = page.getByRole('complementary', { name: 'Rivers' });
-  await expect(panel.getByRole('table', { name: 'RMSE by prediction horizon' }).getByRole('row').nth(1)).toHaveText(/\(m³\/s\)2\.15\.4$/);
+  await expect(panel.getByRole('img', { name: /^R² for the models and prediction horizons/ })).toBeVisible();
   // what the forecast expects, when and how probably
   await expect(panel.getByRole('region', { name: 'Expected warnings' })).toContainText(
     'above 173 m³/s from 22 Dec 2026, 04:00, probability 62%',
@@ -440,7 +442,6 @@ test('forecasts: an answer of the version before, kept by the browser, does not 
   await serveApi(page, table);
   await page.goto('/forecasts');
   await expect(page.getByRole('row', { name: /Bača pri Modreju/ })).toBeVisible();
-  await expect(page.getByRole('table', { name: 'RMSE by prediction horizon' })).toHaveCount(0);
 });
 
 test('the map: accidents of three years, and one quantity at a time over the whole country', async ({ page }) => {
@@ -721,7 +722,7 @@ test('logging in with a password, and people and groups from the menu of the per
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/login-code.png' });
   table['POST /api/v1/auth/second-factor'] = { body: { status: 'ok' } };
   table['GET /api/v1/auth/me'] = { body: { ...OPERATOR, role: 'admin' } };
-  table['GET /api/v1/status'] = { body: { components: [], feeds: [], sources: [] } };
+  table['GET /api/v1/status'] = { body: { components: [], forecasts: [], feeds: [], sources: [] } };
   await page.getByLabel('Code').fill('123456');
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page).toHaveURL(/:\d+\/$/);
@@ -840,8 +841,9 @@ test('a forecast says how good its model was, and the model has a page of its ow
   await expect(page).toHaveURL(/\/forecasts\/models\/chronos2$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Chronos-2' })).toBeVisible();
   const rivers = page.getByRole('region', { name: 'Rivers' });
-  await expect(rivers.getByRole('row', { name: /^Discharge/ })).toContainText('R² 0.96');
-  await expect(rivers.getByRole('row', { name: /^last value carried forward/ })).toContainText('+60 %');
+  const models = rivers.getByRole('img', { name: /^R²/ });
+  await expect(models).toHaveAccessibleName(/last value carried forward: 1–6 h 0\.91/);
+  await expect(models.locator('rect')).toHaveCount(12); // three models, four ranges of time ahead
   await rivers.getByText('Newest runs').click();
   await expect(rivers.getByText('graphics card')).toBeVisible();
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/model.png', fullPage: true });
