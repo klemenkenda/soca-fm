@@ -1948,10 +1948,10 @@
     }
   },
   "faults": {
-    "count_one": "{{count}} opozorilo na senzorjih ali virih (operaterji)",
-    "count_two": "{{count}} opozorili na senzorjih in virih (operaterji)",
-    "count_few": "{{count}} opozorila na senzorjih in virih (operaterji)",
-    "count_other": "{{count}} opozoril na senzorjih in virih (operaterji)"
+    "count_one": "{{count}} opozorilo na senzorjih ali virih",
+    "count_two": "{{count}} opozorili na senzorjih in virih",
+    "count_few": "{{count}} opozorila na senzorjih in virih",
+    "count_other": "{{count}} opozoril na senzorjih in virih"
   },
   "official": {
     "title": "Uradna opozorila ARSO",

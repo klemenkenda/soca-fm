@@ -71,6 +71,11 @@ sentinel at the merge of #217 (with #173): web built, `scenarios` restarted. Cel
 - ARSO's pages of the wells are asked between 06:40 and 08:10 UTC, after the wells that report once a day.
 - To deploy: put `groundwater_mix.npz` into `data/forecast`, pull, `jobs restart forecast`, build the web. No migration, no new library.
 
+## 2026-12-22: Operations, the alerts on sensors and sources beside Operations; the key to atena (deployed)
+
+- Asked by the owner: the 75 alerts on sensors and sources are about the data, not the alerts of the situation. They are now a badge of their own beside Operations, next to the number of parts of the system in trouble (plan 15, #227). Beside Alerts: official warnings, hazard alerts, expected thresholds and incidents, as before.
+- sentinel has a key of its own for atena, without passphrase (`id_atena_tunnel` in the user's `.ssh`), set as `SOCA_FM_ATENA_KEY` in `configs\secrets.env`. On atena it is in `authorized_keys`, limited to sentinel's address, with no pty and no forwarding of agents or X11. The old `authorized_keys` is kept as `authorized_keys.bak-20261222`. `arso_live` was restarted to use it (D-123).
+
 ## 2026-12-22: Operations, ARSO's way through atena watched (code)
 
 - Asked by the owner after a look at the operations pages: ARSO was the trouble.

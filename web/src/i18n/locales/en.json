@@ -1878,8 +1878,8 @@
     }
   },
   "faults": {
-    "count_one": "{{count}} alert on sensors or sources (operators)",
-    "count_other": "{{count}} alerts on sensors and sources (operators)"
+    "count_one": "{{count}} alert on sensors or sources",
+    "count_other": "{{count}} alerts on sensors and sources"
   },
   "official": {
     "title": "Official warnings of ARSO",
