@@ -30,6 +30,10 @@
 .note { margin: 0 0 18px; padding: 11px 14px; font-size: 13.5px; border-radius: var(--radius-s); background: var(--chip); }
 .note[data-level='bad'] { color: var(--rose); background: var(--bad-wash); }
 .note[data-level='good'] { color: var(--emerald); background: color-mix(in srgb, var(--emerald) 10%, transparent); }
+.qr { display: grid; justify-content: center; margin: 0 0 14px; }
+.qr svg { border-radius: var(--radius-s); }
+.byHand { margin: 0 0 8px; font-size: 13.5px; color: var(--muted); }
+.later { margin: 16px 0 0; text-align: center; }
 .key {
   display: block; margin: 0 0 12px; padding: 12px 14px; font-family: var(--mono); font-size: 14.5px; line-height: 1.7;
   overflow-wrap: anywhere; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-s);

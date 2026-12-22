@@ -47,7 +47,7 @@ class OpenInvitation(Model):
 
 class SecondFactor(Model):
     state: Literal["none", "enrol", "due", "ok"] = Field(
-        description="`none`: the role needs no code; `enrol`: add the key to an app, then give its code; "
+        description="`none`: not for this role; `enrol`: none is set up: add the key to an app, then give its code; "
         "`due`: give the code; `ok`: given."
     )
     key: str | None = Field(None, description="Only with `enrol`.")

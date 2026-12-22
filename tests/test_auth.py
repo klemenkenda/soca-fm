@@ -123,6 +123,7 @@ class Fake:
 @pytest.fixture
 def site(monkeypatch):
     monkeypatch.setenv("SOCA_FM_SITE_URL", "https://twin.example")
+    monkeypatch.setenv("SOCA_FM_REQUIRE_SECOND_FACTOR", "1")
     for name in ("GOOGLE", "GITHUB"):
         monkeypatch.setenv(f"SOCA_FM_{name}_CLIENT_ID", f"{name.lower()}-client")
         monkeypatch.setenv(f"SOCA_FM_{name}_CLIENT_SECRET", f"{name.lower()}-secret")

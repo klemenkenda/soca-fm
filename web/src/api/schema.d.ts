@@ -473,18 +473,23 @@ export interface paths {
         };
         /**
          * Whether the session waits for a code
-         * @description The roles `operator` and `admin` give a code from an authenticator app at every login; until
-         *     then the session acts as an `analyst` (`pending_role` of `/auth/me`). At the first login the
-         *     answer holds the key to add to the app, and the same key until it is confirmed with a code.
+         * @description An `operator` or `admin` can set up an authenticator app and then gives its code at every login;
+         *     until then the session acts as an `analyst` (`pending_role` of `/auth/me`). While none is set up the
+         *     answer holds the key to add to the app, the same one until it is confirmed with a code.
          */
         get: operations["second_factor_state_api_v1_auth_second_factor_get"];
         put?: never;
         /**
          * Give the second factor
-         * @description 403 for a code that is wrong or was used, and after five tries in a minute.
+         * @description 403 for a code that is wrong or was used, and after five tries in a minute. The first right code
+         *     of a new key turns the second factor on.
          */
         post: operations["give_second_factor_api_v1_auth_second_factor_post"];
-        delete?: never;
+        /**
+         * Turn one's own second factor off
+         * @description From a session in which its code was given; 403 before that.
+         */
+        delete: operations["turn_second_factor_off_api_v1_auth_second_factor_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -614,7 +619,7 @@ export interface paths {
         post?: never;
         /**
          * Forget a person's second factor
-         * @description For a lost phone. The person's sessions end, and the next login shows a new key.
+         * @description For a lost phone. The person's sessions end; they can set up a new one.
          */
         delete: operations["reset_second_factor_api_v1_auth_users__user_id__second_factor_delete"];
         options?: never;
@@ -5696,7 +5701,7 @@ export interface components {
             key?: string | null;
             /**
              * State
-             * @description `none`: the role needs no code; `enrol`: add the key to an app, then give its code; `due`: give the code; `ok`: given.
+             * @description `none`: not for this role; `enrol`: none is set up: add the key to an app, then give its code; `due`: give the code; `ok`: given.
              * @enum {string}
              */
             state: "none" | "enrol" | "due" | "ok";
@@ -8349,6 +8354,53 @@ export interface operations {
                 "application/json": components["schemas"]["SecondFactorCode"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    turn_second_factor_off_api_v1_auth_second_factor_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

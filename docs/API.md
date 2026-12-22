@@ -39,7 +39,7 @@ People log in with GitHub, Google or a password, by invitation only; nobody regi
 | `POST /auth/password`, `GET /auth/account` | change one's own password; one's own account |
 | `GET /auth/login`, `GET /auth/login/{provider}` | leads to the login page; the start of a login at the provider |
 | `GET /auth/callback/{provider}` | where the provider sends the browser back; sets the session cookie |
-| `GET`, `POST /auth/second-factor` | whether an `operator` or `admin` still owes the code of their authenticator app (at the first login with the key); give the code |
+| `GET`, `POST`, `DELETE /auth/second-factor` | whether an `operator` or `admin` owes the code of an authenticator app (with the key while none is set up); give the code; turn one's own off |
 | `POST /auth/logout`, `GET /auth/me` | end the session; who the caller is (also for nobody: `anonymous`) |
 | `POST /auth/link/{provider}` | a logged-in person adds the other provider |
 | `GET`, `POST /auth/tokens`, `DELETE /auth/tokens/{id}` | the caller's API tokens; the token itself is shown once, when made |
@@ -53,7 +53,7 @@ People log in with GitHub, Google or a password, by invitation only; nobody regi
 - A request that changes something and rides on the cookie must carry the header `X-Requested-With: soca`, or it is refused with 403. Requests with a token do not need it.
 - A token has scopes (`read`, `read:restricted`, `write:scenarios`, `ops`) and never gives more than its owner may do. Without `read:restricted` it sees public data only. A token cannot make tokens or change accounts.
 - A refused login always looks the same, whatever the cause.
-- An `operator` or `admin` is an `analyst` until the second factor is given in the session: `/auth/me` then has `pending_role`, and the login sends the browser to `/login/code` first.
+- An `operator` or `admin` who has a second factor (or must have one, `SOCA_FM_REQUIRE_SECOND_FACTOR`) is an `analyst` until it is given in the session: `/auth/me` then has `pending_role`, and the login sends the browser to `/login/code` first.
 
 ## Endpoints
 
