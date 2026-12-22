@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: The 16-bit numbers are on the list for the hardening (plan)
+
+- Plan 20 has a new item, by the owner's decision: the numbers of sources, quantities and forecast models go from 16 to 32 bits, with the columns concerned, their sizes and how to do it. Until then numbers are only spent on what is new (#282) and a check warns in time (#297).
+- Rule for new tables in plan 00: a generated id is at least `integer`.
+
 ## 2026-12-22: Products of large sources with their DOIs on Data and licences (code)
 
 - Google Earth Engine, Copernicus Marine, the Copernicus Climate Data Store and the published datasets said "product DOIs below" where nothing was listed. The page now lists each product we hold files of, with its authors and DOI; the sentences point there. Where our records name no DOI (Sentinel-1 and Sentinel-5P), it says so.
