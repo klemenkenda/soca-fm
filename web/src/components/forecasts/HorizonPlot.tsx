@@ -23,7 +23,7 @@ const middle = (lead: number) => (RANGE[lead]![0] + RANGE[lead]![1]) / 2;
 const H = 210;
 const TOP = 16;
 const BOTTOM = 40;
-const LEFT = 38;
+const LEFT = 48;
 
 /** Round steps from `lo` to at least `hi`: three to five of them. */
 export function ticks(lo: number, hi: number): number[] {
@@ -107,7 +107,7 @@ export function HorizonPlot({ title, measure, lines, format, floor }: {
         {marks.map((v) => (
           <g key={v}>
             <line className={v === 0 ? css.base : css.grid} x1={LEFT} x2={width - right} y1={y(v)} y2={y(v)} />
-            <text x={LEFT - 8} y={y(v) + 4} textAnchor="end">
+            <text x={LEFT - 18} y={y(v) + 4} textAnchor="end">
               {format(v)}
             </text>
           </g>
@@ -139,13 +139,13 @@ export function HorizonPlot({ title, measure, lines, format, floor }: {
               ))}
               {!many &&
                 points.map((p, i) => (
-                  // the first beside the numbers of the axis, the later ones off the rising line
+                  // the later ones off the rising line
                   <text
                     key={p.lead}
                     className={css.value}
-                    x={x(middle(p.lead)) + (i === 0 ? -5 : i === 1 ? 0 : 6)}
+                    x={x(middle(p.lead)) + (i < 2 ? 0 : 6)}
                     y={y(p.value) - 10}
-                    textAnchor={i === 0 ? 'start' : i === 1 ? 'middle' : 'end'}
+                    textAnchor={i < 2 ? 'middle' : 'end'}
                   >
                     {format(p.value)}
                   </text>
