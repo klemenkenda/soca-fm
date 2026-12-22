@@ -52,6 +52,7 @@ export function Activity({ summary, groupOf, nameOf, width }: Props) {
 
   const plotW = Math.max(200, width - LABEL_W - 64);
   const cw = plotW / hours;
+  const every = Math.max(1, Math.ceil(56 / (24 * cw))); // on a narrow screen not every day has room for its name
   const height = rows.length * (ROW_H + GAP) + AXIS;
   const dayFormat = new Intl.DateTimeFormat(locale(lang), {
     weekday: 'short',
@@ -87,7 +88,7 @@ export function Activity({ summary, groupOf, nameOf, width }: Props) {
         aria-label={t('overview.activity')}
         onMouseLeave={() => setHot(null)}
       >
-        {days.map((col) => (
+        {days.map((col, i) => (
           <g key={col}>
             <line
               className={css.dayLine}
@@ -96,9 +97,11 @@ export function Activity({ summary, groupOf, nameOf, width }: Props) {
               y1={0}
               y2={height - AXIS + 6}
             />
-            <text className={css.axis} x={LABEL_W + col * cw + 4} y={height - 8}>
-              {dayFormat.format(start + col * 3_600_000)}
-            </text>
+            {i % every === 0 && (
+              <text className={css.axis} x={LABEL_W + col * cw + 4} y={height - 8}>
+                {dayFormat.format(start + col * 3_600_000)}
+              </text>
+            )}
           </g>
         ))}
         {rows.map((row, r) => (

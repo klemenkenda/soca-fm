@@ -84,7 +84,10 @@ def growth(conn: Conn, days: int) -> dict[str, list[int]]:
     is still to come, are not counted; the values of the lake are not either (archives, nothing of now)."""
     span = "floor(extract(epoch FROM now() - {t}) / 86400)::int"
     found: dict[str, list[int]] = {}
-    for name, count, table, t in (("observations", "sum(n)", "obs_1h", "ts"), ("events", "count(*)", "event", "t_start")):
+    for name, count, table, t in (
+        ("observations", "sum(n)", "obs_1h", "ts"),
+        ("events", "count(*)", "event", "t_start"),
+    ):
         rows = _rows(
             conn,
             f"SELECT {span.format(t=t)} AS ago, {count}::bigint AS n FROM {table} "

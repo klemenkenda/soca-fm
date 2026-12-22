@@ -108,7 +108,7 @@ test('the catalogue goes from a field to a source; a search finds places and ser
   for (const link of screen.getAllByRole('link', { name: 'Bača pri Modreju' })) expect(link).toHaveAttribute('href', '/entities/1049');
   expect(screen.getByText('monitoring station')).toBeInTheDocument();
   expect(screen.getByText('m³/s')).toBeInTheDocument();
-  expect(screen.getByText(/^ARSO/)).toBeInTheDocument();
+  expect(document.querySelector('[data-credits]')).toHaveTextContent(/: ARSO/);
 });
 
 test('a person of an institution that may download is offered Parquet of the choice', async () => {

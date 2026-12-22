@@ -51,7 +51,9 @@ class Totals(Model):
 class Growth(Model):
     """What came lately, for everybody: counts of all classes, nothing that names a source."""
 
-    observations: list[int] = Field(description="Values measured in each of the last spans of 24 hours, the oldest first.")
+    observations: list[int] = Field(
+        description="Values measured in each of the last spans of 24 hours, the oldest first."
+    )
     events: list[int] = Field(description="Events that began in each of them.")
 
 

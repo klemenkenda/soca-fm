@@ -1985,3 +1985,17 @@ The owner saw the number of time series grow with every download: 170,431 on 20 
 - **Decision.** They get the kind `reading` in the registry (`normalise.ROAD_READINGS`). They are not counted as series, not in the catalogue, not in the list of series and not on the map of measurements. Beside the number of series the first page counts what is no series: events, buildings, places and facilities, road sections (the owner). The data flow page has them as records already. A section still shows its readings on its own page.
 - **Nothing is moved or deleted.** They stay rows of `series` and `obs`, and new ones are still added. A table of their own waits for the slow-traffic layer, which will say what it must answer (`PLAN.md` §7a).
 - **Counter lanes, motorway travel times, parking and charging sites stay series**: they are measured at a fixed place all the time.
+
+## D-127: A colour means one thing on every page, and large counts are written 1.94M (2026-12-22)
+
+The owner: temperatures under 10 °C must not be shown in warm colours, kinds of events need colours of their own, earthquakes should be coloured by magnitude and not by their number, and the same field should have the same colour everywhere.
+
+**Decision.** `web/src/colours.ts` holds what a colour means; pages take colours from there and from `tokens.css`, not from lists of their own.
+
+- **Temperatures** (air and water) have fixed colours by degree: violet and blue for frost, blue to green up to 12 °C, yellow for mild, orange from 20, red from 30. The steps of a legend still follow the values of the day, so that a winter day can be told apart; 5 °C has the same colour in January and in July.
+- **Events** have a hue for their kind, and its strength says how many there were. **Earthquakes** are coloured by magnitude in five steps (under 1, 1, 2, 3, from 4), on the map also by size.
+- **Wind** is violet, since blue is water; snow is light blue, rain blue.
+- **Counts** from a million on are written 1.94M (1,94 mio.) with two decimals always; the exact number is in the tooltip.
+- **Credits** name the provider without its own "Vir:", since "Data sources:" is before it, and the licence by its name. The page Data and licences has the full texts.
+
+The first page also shows what the last 24 hours brought and how that compares with the day before (`GET /api/v1/growth`: numbers only, open to everybody, as the totals of D-126).
