@@ -1,0 +1,16 @@
+/* The drawing keeps its own colours in both themes: it is a picture of a place, not a chart. */
+.metre { font: 600 14px var(--sans); fill: #0b2a45; paint-order: stroke; stroke: rgb(255 255 255 / 0.85); stroke-width: 4px; }
+.usual path { fill: none; stroke: #0b2a45; stroke-width: 2.4; }
+.usual text { font: 600 15px var(--sans); fill: #0b2a45; paint-order: stroke; stroke: rgb(255 255 255 / 0.85); stroke-width: 4px; }
+.moves[data-moves] { transition: transform 0.45s ease-out; }
+@media (prefers-reduced-motion: no-preference) {
+  .flake { animation: fall 9s linear infinite; }
+}
+@keyframes fall { 0% { transform: translate(0, -80px); opacity: 0; } 12% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translate(-46px, 150px); opacity: 0; } }
+
+.other { fill: none; stroke: var(--field-water); stroke-width: 1; stroke-opacity: 0.22; }
+.most { fill: none; stroke: var(--field-mobility); stroke-width: 1.8; }
+.bar { fill: color-mix(in srgb, var(--field-water) 55%, var(--panel)); cursor: pointer; }
+.bar[data-part] { fill: color-mix(in srgb, var(--field-water) 24%, var(--panel)); }
+.bar[data-here] { fill: var(--field-weather); }
+.sort { display: flex; justify-content: flex-end; margin: 0 0 6px; }

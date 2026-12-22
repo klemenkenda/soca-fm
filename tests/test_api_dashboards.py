@@ -16,6 +16,7 @@ from soca_fm.api.access import Access  # noqa: E402
 from soca_fm.store.queries import dashboards as queries  # noqa: E402
 
 CSRF = {"x-requested-with": "soca"}
+SNOW = "arso:meteo:daily:1890:"  # Kredarica
 
 
 def spec(**more):
@@ -187,6 +188,7 @@ def _asks(widget, quantity):
         "official_warnings": ["/events?format=geojson&type=warning_flood&type=warning_wind"],
         "indicator": [f"/indicators/{widget.get('code')}"],
         "lake": ["/lakes/cerknica/history"],
+        "snow": [f"/series/days?key={SNOW}sneg_skupni&key={SNOW}sneg_novi&key={SNOW}t2m_klima"],
         "text": [],
     }[widget["type"]]
 
@@ -221,6 +223,12 @@ def test_a_public_dashboard_holds_nothing_from_a_source_that_is_not_public(app, 
                 "WITH s AS (INSERT INTO series (key, source_id, entity_id, access_class) VALUES (%s, %s, %s, %s) RETURNING series_id) "
                 "INSERT INTO obs (series_id, ts, value) SELECT series_id, now() - interval '1 day', %s FROM s",
                 [cerknica.LEVEL + cerknica.FROM[key][0][0], opened, place, access, value],
+            )
+        for part, access, value in (("sneg_skupni", "public", 55), ("sneg_novi", "restricted", 987654)):  # Kredarica
+            conn.execute(
+                "WITH s AS (INSERT INTO series (key, source_id, entity_id, access_class) VALUES (%s, %s, %s, %s) RETURNING series_id) "
+                "INSERT INTO obs (series_id, ts, value) SELECT series_id, now() - interval '1 day', %s FROM s",
+                [SNOW + part, opened, place, access, value],
             )
         for document in public.values():
             spec = document["spec"]
