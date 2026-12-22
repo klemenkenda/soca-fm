@@ -2063,3 +2063,12 @@ ARSO's gauges end at the border, and the Soča goes on. The civil protection of 
 - **Shown first.** The page Alerts opens for operators with hazards and unusual values; missing data and the system are a click away. The menu counts unusual values beside Alerts, and no longer among the troubles beside Operations.
 - **Subscriptions** name the class `values` for themselves. There were none when this was changed.
 - *Suspect* of plan 21 (a value outside its band, neighbours inside) will be of this class.
+
+## D-133: The Drava and the Mura above the border come from eHYD's open service (2026-12-22)
+
+**Context.** ARSO's gauges begin at the border, and most of the water of the Drava and the Mura comes from Austria. The Austrian ministry publishes the newest reading of about 300 gauges as an open data set (data.gv.at, CC BY 4.0): new connector `ehyd`.
+
+- **What.** The gauges of the two basins, chosen by the first three digits of the gauge's number and by a box. The Raab and its tributaries, which flow to Hungary, are left out. Rivers give discharge, lakes their level above the gauge's own zero.
+- **The published service, not the web site.** `robots.txt` of the server shuts out all crawlers, but data.gv.at names this address as the service of the data set. It is asked for one box every 15 minutes, about 5 kB (0.5 MB a day).
+- **No history in this source.** eHYD's site has daily means from 1951 on (first year by gauge), but names no licence for those files, only that reprinting them is allowed for non-commercial use when the source is named. They need a source of their own that is not public.
+- **Not official** in the sense of the registry: no Slovenian threshold holds for these gauges, so no hazard alert comes from them.
