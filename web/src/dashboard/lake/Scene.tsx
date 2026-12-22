@@ -231,8 +231,11 @@ export function Scene({ lake }: { lake: Lake }) {
                 <h3 className={css.day}>{day(m.date)}</h3>
                 {m.level !== null && (
                   <p>
-                    {t('lake.level')} <strong>{t('lake.cm', { v: num(m.level, 0) })}</strong>
-                    {m.between && <span className={css.whole}> {`(${num(m.between[0], 0)}–${num(m.between[1], 0)})`}</span>}
+                    {t('lake.level')}{' '}
+                    <span className={css.whole}>
+                      <strong>{t('lake.cm', { v: num(m.level, 0) })}</strong>
+                      {m.between && ` (${num(m.between[0], 0)}–${num(m.between[1], 0)})`}
+                    </span>
                   </p>
                 )}
                 {m.kind === 'today' && lake.raw.ts && (

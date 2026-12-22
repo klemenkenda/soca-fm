@@ -119,7 +119,7 @@ export function Timeline({ lake, index, onChoose, say }: { lake: Lake; index: nu
           <text x={past} y={BASE + 18} textAnchor="middle" className={css.nowText}>
             {t('lake.preset.today')}
           </text>
-          {fan.length > 0 && (
+          {fan.length > 0 && width >= 600 && (
             <text x={width - 2} y={BASE + 18} textAnchor="end">
               {t('lake.daysOn', { n: ahead })}
             </text>
