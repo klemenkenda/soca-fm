@@ -9,6 +9,12 @@ Times are local (CET) unless marked UTC.
 - When the loader named a source registered after the API had started, the API's listener waited for itself for ever. From then on new values showed only when the kept answers ran out: after 15 seconds for the latest values, 10 for alerts, 30 for an open range of a series. A restart of the API helped until the next new source.
 - To deploy: pull, `jobs restart api`.
 
+## 2026-12-22: The registry no longer runs out of numbers
+
+- The numbers of quantities, sources and forecast models (`smallint`, at most 32,767) were used up without need: each sync wrote every row with `INSERT … ON CONFLICT`, which takes a new number also when nothing changes. The highest number of a quantity was 14,090 for 133 quantities, rising by 133 at each of some 48 syncs a day: at that pace the registry would have stopped around 25 December, the sources a week later.
+- Rows that are there are now updated and only missing ones inserted (`registry/rows.py`; the same for models in `forecast/run.py` and `store/loader.py`). Numbers already given stay. Tests: a second sync leaves the counters where they were, and two at once make one row.
+- Still open: `series` has the same pattern with `integer` numbers (highest 27.2 million for 270,530 series on 22 December; at most some 9 million a day when all road counters are written at each sync, so 2.1 billion lasts for more than half a year). A check that warns in time for every counter follows.
+
 ## 2026-12-22: ARSO rivers: only the hourly pages that are needed, D-141 (code)
 
 - `arso_hydro --mode recent` is no longer in the download queue: it asked 1,229 stations anew each day, 900 of them without such a page. New daily job `arso_rivers`: first the 194 gauges that have a page, once, then once a week those of which `arso_live` lacks a day (18 today).
