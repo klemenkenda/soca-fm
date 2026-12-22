@@ -1,6 +1,6 @@
 // Everything that is forecast: a group at a time (rivers, air ...), how fresh and how good its model
 // is, and for every series what is measured now, what is expected and how good such forecasts were.
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 
@@ -23,7 +23,7 @@ import { Answer, NoData } from '../components/states';
 import { rough } from '../components/forecasts/HorizonBars';
 import { GroupModels } from '../components/forecasts/ModelBars';
 import { DepthPairs, inOrder, isDepth, Wells, type Order } from '../components/forecasts/Wells';
-import { SmallCurve } from '../components/status/SmallCurve';
+import { SmallCurve, endOf } from '../components/status/SmallCurve';
 import { StateIcon } from '../components/status/StateIcon';
 import css from '../components/status/status.module.css';
 import { formatDuration, formatNumber, formatTime, formatUnit, plainCode, seriesLabel } from '../format';
@@ -61,7 +61,9 @@ export function ForecastsPage() {
                 ))}
               </div>
               {HAZARDS_OF[group.id] && <OfficialWarnings hazards={HAZARDS_OF[group.id]} />}
-              <Expected group={group.id} most={30} />
+              <div className={css.expected}>
+                <Expected group={group.id} most={30} />
+              </div>
               <GroupFacts group={group} />
               <GroupSeries key={group.id} group={group.id} daily={group.step_s >= 86400} />
             </>
@@ -113,7 +115,22 @@ function Accuracy({ accuracy, unit }: { accuracy: ForecastSeriesItem['accuracy']
   );
 }
 
-const SHOWN = 100;
+/** Rows before one asks for all: a screen or two, the search finds the rest. */
+const SHOWN = 30;
+/** The curves of a group in the colour of its field, as everywhere. */
+const TONE: Record<string, string> = { air: 'var(--field-air)' };
+
+/** Where it goes from the value now: up, down, or neither when it moves by less than a fiftieth. */
+function Way({ from, to }: { from: number; to: number }) {
+  const { t } = useTranslation();
+  const by = to - from;
+  const way = Math.abs(by) <= 0.02 * Math.abs(from) ? 'steady' : by > 0 ? 'rising' : 'falling';
+  return (
+    <span className={css.way} role="img" aria-label={t(`forecasts.way.${way}`)} title={t(`forecasts.way.${way}`)}>
+      {{ steady: '–', rising: '▲', falling: '▼' }[way]}
+    </span>
+  );
+}
 
 function GroupSeries({ group, daily }: { group: string; daily: boolean }) {
   const { t, i18n } = useTranslation();
@@ -143,7 +160,11 @@ function GroupSeries({ group, daily }: { group: string; daily: boolean }) {
         return (
           <>
           {wells.length > 0 && <Wells wells={wells} />}
-          <section className={page.section} aria-label={t('forecasts.series')}>
+          <section
+            className={page.section}
+            aria-label={t('forecasts.series')}
+            style={{ '--tone': TONE[group] ?? 'var(--field-water)' } as CSSProperties}
+          >
             <div className={css.filters}>
               <input
                 type="search"
@@ -190,14 +211,26 @@ function GroupSeries({ group, daily }: { group: string; daily: boolean }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((s) => {
+                    {rows.map((s, i) => {
+                      // the quantities of one place stand together under its name
+                      const again = !!s.place && !isDepth(s) && rows[i - 1]?.place === s.place;
+                      const end = endOf(curveOf.get(s.series_id));
+                      const falls = s.measured != null && s.highest != null && end != null && s.highest <= s.measured;
                       const say = (v: number | null | undefined) =>
                         v == null ? '–' : `${formatNumber(v, lang, Math.abs(v) < 10 ? 2 : 1)} ${formatUnit(s.unit)}`;
                       return (
-                        <tr key={s.series_id}>
+                        <tr key={s.series_id} className={again ? css.again : undefined}>
                           <td>
-                            <Link to={`/series/${s.series_id}`}>{s.place ?? seriesLabel(s, nameOf(s.quantity))}</Link>
-                            {s.place && !isDepth(s) && <span className={page.sub}>{seriesLabel(s, nameOf(s.quantity))}</span>}
+                            {again ? (
+                              <Link to={`/series/${s.series_id}`} className={css.quantity} aria-label={`${s.place}: ${seriesLabel(s, nameOf(s.quantity))}`}>
+                                {seriesLabel(s, nameOf(s.quantity))}
+                              </Link>
+                            ) : (
+                              <>
+                                <Link to={`/series/${s.series_id}`}>{s.place ?? seriesLabel(s, nameOf(s.quantity))}</Link>
+                                {s.place && !isDepth(s) && <span className={page.sub}>{seriesLabel(s, nameOf(s.quantity))}</span>}
+                              </>
+                            )}
                           </td>
                           <td className={css.curveCell}>
                             {curveOf.has(s.series_id) && (
@@ -219,10 +252,12 @@ function GroupSeries({ group, daily }: { group: string; daily: boolean }) {
                               <dd title={s.measured_at ? formatTime(s.measured_at, lang) : undefined}>
                                 {say(s.measured)}
                               </dd>
-                              <dt>{t('forecasts.highest')}</dt>
+                              {/* nothing higher ahead than now: say where it goes, not that the highest is in an hour */}
+                              <dt>{t(falls ? 'forecasts.atEnd' : 'forecasts.highest')}</dt>
                               <dd>
-                                {say(s.highest)}
-                                {s.highest_at && <small>{formatTime(s.highest_at, lang)}</small>}
+                                {say(falls ? end : s.highest)}
+                                {s.measured != null && s.highest != null && <Way from={s.measured} to={falls ? end : s.highest} />}
+                                {!falls && s.highest_at && <small>{formatTime(s.highest_at, lang)}</small>}
                               </dd>
                             </dl>
                             )}

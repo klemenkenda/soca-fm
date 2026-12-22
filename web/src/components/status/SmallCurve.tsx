@@ -39,9 +39,19 @@ export function after(curve: ForecastCurve): Pick<ForecastCurve, 'p10' | 'p50' |
   return { last, p10: cut(curve.p10), p50: cut(curve.p50), p90: cut(curve.p90) };
 }
 
+/** The last value a forecast says: where the series goes by the end of its horizon. */
+export const endOf = (curve: ForecastCurve | undefined): number | null => curve?.p50.findLast((v) => v != null) ?? null;
+
+/** Without a first value that stands alone, before a gap: it would be a speck at the edge. */
+function withoutSpeck(values: Values): Values {
+  const first = values.findIndex((v) => v != null);
+  return first >= 0 && values[first + 1] === null ? values.map((v, i) => (i === first ? null : v)) : values;
+}
+
 export function SmallCurve({ curve, label }: { curve: ForecastCurve; label: string }) {
   const { last, p10, p50, p90 } = after(curve);
-  const all = [...curve.past, ...p10, ...p50, ...p90].filter((v): v is number => v != null);
+  const past = withoutSpeck(curve.past);
+  const all = [...past, ...p10, ...p50, ...p90].filter((v): v is number => v != null);
   if (all.length === 0) return null;
   const lo = Math.min(...all);
   const hi = Math.max(...all);
@@ -58,7 +68,7 @@ export function SmallCurve({ curve, label }: { curve: ForecastCurve; label: stri
         <polygon points={band.map(([i, v]) => `${x(i!).toFixed(1)},${y(v!).toFixed(1)}`).join(' ')} />
       )}
       {last >= 0 && <line x1={x(last)} x2={x(last)} y1={0} y2={H} />}
-      <path d={path(curve.past, x, y)} />
+      <path d={path(past, x, y)} />
       <path d={path(p50, x, y, true)} data-forecast="" />
     </svg>
   );
