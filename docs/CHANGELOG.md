@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Plan 15, a page open during an update loads itself again (code)
+
+- After a web build an open page could show "Unexpected Application Error!": it asked for a part whose name belonged to the old build. It now loads itself again, at most once in half a minute (`web/src/reload.ts`). Pages opened before this is deployed still need a reload by hand.
+- To deploy: pull, `npm run build` in `web`. No migration, no restart.
+
 ## 2026-12-22: Plan 11, citizen sensors live (code)
 
 - Asked by the owner: the citizen sensors were a day behind. `sensor_community live`, a new loop `sensor_community_live` on sentinel, asks Sensor.Community's live API for Slovenia every 5 minutes (about 2 kB, only the last 5 minutes). Same series as the archive, 15-minute means; the archive's day replaces them the day after (D-120).
