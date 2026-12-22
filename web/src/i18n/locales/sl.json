@@ -555,6 +555,22 @@
       "skipped": "preskočeno",
       "superseded": "nadomeščeno z novejšo datoteko"
     },
+    "refresh": {
+      "at": "osveženo ob {{time}}, znova {{next}}",
+      "now": "osvežujem …",
+      "seconds_one": "čez {{count}} s",
+      "seconds_two": "čez {{count}} s",
+      "seconds_few": "čez {{count}} s",
+      "seconds_other": "čez {{count}} s",
+      "minutes_one": "čez {{count}} min",
+      "minutes_two": "čez {{count}} min",
+      "minutes_few": "čez {{count}} min",
+      "minutes_other": "čez {{count}} min",
+      "every_one": "Znova vpraša vsako {{count}} sekundo",
+      "every_two": "Znova vpraša vsaki {{count}} sekundi",
+      "every_few": "Znova vpraša vsake {{count}} sekunde",
+      "every_other": "Znova vpraša vsakih {{count}} sekund"
+    },
     "tabs": {
       "status": "Pregled",
       "machines": "Strežniki",

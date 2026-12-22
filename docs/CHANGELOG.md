@@ -74,6 +74,8 @@ sentinel at the merge of #217 (with #173): web built, `scenarios` restarted. Cel
 ## 2026-12-22: Operations, the alerts on sensors and sources beside Operations; the key to atena (deployed)
 
 - Asked by the owner: the 75 alerts on sensors and sources are about the data, not the alerts of the situation. They are now a badge of their own beside Operations, next to the number of parts of the system in trouble (plan 15, #227). Beside Alerts: official warnings, hazard alerts, expected thresholds and incidents, as before.
+- The operations page no longer has "Slovenia now" (official warnings and hazards): that is the situation, on its own pages; operations is about the system.
+- The operations pages ask again by themselves; beside their tabs they now say when the last answer came and when they ask again ("updated 05:12:30, again in 25 s"). The periods are in one place, `EVERY` in `api/queries.ts`.
 - sentinel has a key of its own for atena, without passphrase (`id_atena_tunnel` in the user's `.ssh`), set as `SOCA_FM_ATENA_KEY` in `configs\secrets.env`. On atena it is in `authorized_keys`, limited to sentinel's address, with no pty and no forwarding of agents or X11. The old `authorized_keys` is kept as `authorized_keys.bak-20261222`. `arso_live` was restarted to use it (D-123).
 
 ## 2026-12-22: Operations, ARSO's way through atena watched (code)

@@ -3,7 +3,7 @@
 import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useOpsLog, useOpsMachines, type OpsMachine } from '../../api/queries';
+import { EVERY, type OpsMachine, useOpsLog, useOpsMachines } from '../../api/queries';
 import { OpsTabs, RunStrip, type Level, type Run } from '../../components/ops/parts';
 import css from '../../components/ops/ops.module.css';
 import { Answer } from '../../components/states';
@@ -54,7 +54,7 @@ export function OpsLive() {
   return (
     <>
       <h1>{t('ops.title')}</h1>
-      <OpsTabs />
+      <OpsTabs refresh={{ at: machines.dataUpdatedAt, every: EVERY.machines, fetching: machines.isFetching }} />
       <Answer query={machines}>
         {(data) => {
           const live = new Map<string, Service>();

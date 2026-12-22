@@ -1,7 +1,7 @@
 // For operators: where the records are, from the sources to what a user may see, as a flow diagram.
 import { useTranslation } from 'react-i18next';
 
-import { useOpsFlow } from '../../api/queries';
+import { EVERY, useOpsFlow } from '../../api/queries';
 import { colourOf, FAMILIES, familyOf, type Family } from '../../components/catalogue/fields';
 import { OpsTabs } from '../../components/ops/parts';
 import ops from '../../components/ops/ops.module.css';
@@ -24,7 +24,7 @@ export function OpsFlow() {
   return (
     <>
       <h1>{t('ops.title')}</h1>
-      <OpsTabs />
+      <OpsTabs refresh={{ at: flow.dataUpdatedAt, every: EVERY.flow, fetching: flow.isFetching }} />
       <section className={css.section}>
         <h2>{t('ops.flow.title')}</h2>
         <p className={css.hint} style={{ marginBottom: 18 }}>

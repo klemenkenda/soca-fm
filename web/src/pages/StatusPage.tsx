@@ -4,16 +4,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 
-import {
-  useAlerts,
-  useExpected,
-  useForecastGroups,
-  useMe,
-  useStatus,
-  type State,
-  type Status,
-  type StatusPart,
-} from '../api/queries';
+import { EVERY, type State, type Status, type StatusPart, useAlerts, useExpected, useForecastGroups, useMe, useStatus } from '../api/queries';
 import { hasRole } from '../auth';
 import { OpsTabs } from '../components/ops/parts';
 import { AlertList } from '../components/alerts/AlertList';
@@ -84,7 +75,7 @@ export function StatusPage() {
   if (status.isError)
     return (
       <>
-        <OpsTabs />
+        <OpsTabs refresh={{ at: status.dataUpdatedAt, every: EVERY.status, fetching: status.isFetching }} />
         <header className={css.head}>
           <StateIcon state="critical" size={40} />
           <h1>{t('status.silent')}</h1>
@@ -223,7 +214,7 @@ export function StatusPage() {
 
   return (
     <>
-      <OpsTabs />
+      <OpsTabs refresh={{ at: status.dataUpdatedAt, every: EVERY.status, fetching: status.isFetching }} />
       <header className={css.head}>
         <StateIcon state={trouble.state} size={40} />
         <div>

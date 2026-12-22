@@ -3,7 +3,8 @@ import { useRef, useState, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router';
 
-import { formatTime } from '../../format';
+import { formatTime, locale } from '../../format';
+import { useNow } from '../../hooks';
 import css from './ops.module.css';
 
 export type Level = 'ok' | 'warning' | 'critical';
@@ -18,7 +19,16 @@ const TABS = [
   { to: '/ops/data', key: 'ops.tabs.flow' },
 ];
 
-export function OpsTabs() {
+/** A page that asks again by itself: when it last got an answer and how often it asks. */
+export interface Refresh {
+  /** ms since the epoch; 0 before the first answer */
+  at: number;
+  /** ms between two questions */
+  every: number;
+  fetching?: boolean;
+}
+
+export function OpsTabs({ refresh }: { refresh?: Refresh }) {
   const { t } = useTranslation();
   return (
     <nav className={css.tabs} aria-label={t('ops.title')}>
@@ -27,7 +37,23 @@ export function OpsTabs() {
           {t(tab.key)}
         </NavLink>
       ))}
+      {refresh && <Refreshed {...refresh} />}
     </nav>
+  );
+}
+
+/** "Updated 05:12:30, again in 25 s": the time of the last answer and the countdown to the next question. */
+export function Refreshed({ at, every, fetching }: Refresh) {
+  const { t, i18n } = useTranslation();
+  const now = useNow(1000);
+  if (!at) return null;
+  const time = new Intl.DateTimeFormat(locale(i18n.language), { timeStyle: 'medium', timeZone: 'Europe/Ljubljana' }).format(at);
+  const left = Math.max(0, Math.round((at + every - now) / 1000));
+  const next = left >= 120 ? t('ops.refresh.minutes', { count: Math.round(left / 60) }) : t('ops.refresh.seconds', { count: left });
+  return (
+    <span className={css.refreshed} title={t('ops.refresh.every', { count: Math.round(every / 1000) })} aria-live="off">
+      {fetching ? t('ops.refresh.now') : t('ops.refresh.at', { time, next })}
+    </span>
   );
 }
 
