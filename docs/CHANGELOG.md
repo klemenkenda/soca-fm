@@ -10,6 +10,11 @@ Times are local (CET) unless marked UTC.
 - First forecast stored at 03:39: issue time 21 December 08:20 UTC, 95 wells, seven days. `persistence` and `seasonal_naive` have only the first days of most wells: their band needs 30 differences, and the hourly record is five weeks old. They fill by about 28 December.
 - Today's pages of the wells were asked at night, before the change, so in the forecast of 22 December half of the wells start from 20 December.
 
+## 2026-12-22 03:54: Deployed, groundwater on the Forecasts page and fewer false data warnings
+
+- PR #220: pulled 43ec3a6, `registry sync` (5,200 series rewritten in 46 s, 138 of them live series of wells), `jobs restart api`, `jobs restart rules`, `npm run build`. `forecast` was not touched.
+- Checked live: 95 wells, the map, the chart of one well, the graphs of the rivers. The three warnings of the charging totals closed at once; the 46 of the wells close with the next reading of each well (about 07:00) and should not come back at 13:00.
+
 ## 2026-12-22 02:53: Deployed, fast scenarios and pages that reload after an update
 
 sentinel at the merge of #217 (with #173): web built, `scenarios` restarted. Celje at 100 years, run again: 2.3 s instead of 461 s, every row of the result the same.
