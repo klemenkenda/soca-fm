@@ -6,7 +6,9 @@ interval start:
   pm10, pm25 (ug/m3; SDS011 and similar), temperature (degC), humidity (%), pressure (hPa, station level)
 
 Low-cost sensors without calibration: PM is too high in humid air and fog, temperature is affected by sun and
-housing. Positions are rounded by the project. Only sensors that were online in some run are known, so sensors
+housing. So PM is flagged ``invalid`` (hidden from readers and alerts, kept in the raw files) where the humidity
+sensor of the same place reads ``HUMID`` % or more in that quarter hour, and at the top of the sensor's range
+(``PM_TOP``, the SDS011's 999.9 ug/m3), where it no longer measures. Positions are rounded by the project. Only sensors that were online in some run are known, so sensors
 that stopped before December 2026 are missing.
 """
 from __future__ import annotations
@@ -52,6 +54,9 @@ VARS = {"P1": ("pm10", "µg/m3", 1, "PM10"), "P2": ("pm25", "µg/m3", 1, "PM2.5"
 PLACES = {3627: "Ravne na Koroškem – Tolsti Vrh", 4950: "Ljubljana – Vič", 11115: "Ljubljana – Sostro",
           30315: "Ljubljana – Koseze", 36499: "Gozd Martuljek", 44525: "Deskle", 51963: "Ljubljana – Štepanjsko naselje",
           63169: "Ljubljana – Vevče", 73114: "Seča", 89929: "Maribor", 94619: "Nova Gorica – Rožna Dolina"}
+PM = ("pm10", "pm25")
+HUMID = 95.0       # % relative humidity: water droplets are counted as particles
+PM_TOP = 999.9     # ug/m3: the top of the SDS011's range (also the PMS sensors'), not a measurement
 log = logging.getLogger(__name__)
 
 
@@ -72,7 +77,23 @@ def parse_day(text: str, sensor: int) -> pd.DataFrame:
             m = pd.to_numeric(df[c], errors="coerce").groupby(ts).mean().dropna() * scale
             out.append(pd.DataFrame({"series_id": f"{NAME}:{sensor}:{var}", "timestamp": m.index,
                                      "value": m.round(3).to_numpy()}))
-    return pd.concat(out, ignore_index=True) if out else pd.DataFrame(columns=["series_id", "timestamp", "value"])
+    if not out:
+        return pd.DataFrame(columns=["series_id", "timestamp", "value", "quality_flag"])
+    df = pd.concat(out, ignore_index=True)
+    top = df["series_id"].str.rsplit(":", n=1).str[-1].isin(PM) & (df["value"] >= PM_TOP)
+    df["quality_flag"] = top.map({True: "invalid", False: ""})
+    return df
+
+
+def mask_humid(pm: pd.DataFrame, humidity: pd.Series | None) -> pd.DataFrame:
+    """PM of the quarter hours in which the same place's humidity was ``HUMID`` % or more: ``invalid``."""
+    if humidity is None or pm.empty:
+        return pm
+    wet = set(humidity.index[humidity >= HUMID])
+    hit = pm["series_id"].str.rsplit(":", n=1).str[-1].isin(PM) & pm["timestamp"].isin(wet)
+    pm = pm.copy()
+    pm.loc[hit, "quality_flag"] = "invalid"
+    return pm
 
 
 SPEC = Connector(
@@ -153,12 +174,16 @@ def plan(product: str, opts: Options, sensors: dict[int, dict] | None = None) ->
     start = max(opts.start or FIRST, FIRST)
     months = list(pd.period_range(start, end, freq="M"))[::-1]
     out = []
-    for sid, s in sensors.items():
+    # the sensors with humidity before those with PM: a place's humidity is at hand when its PM is judged
+    for sid, s in sorted(sensors.items(), key=lambda kv: kv[1]["type"] in PM_TYPES):
         for m in months:
             last = m.end_time.date()
             out.append(Chunk(f"{sid}_{m}", m.start_time.date(), min(last, end), last >= end - dt.timedelta(days=3),
                              item=(sid, s["type"])))
     return out
+
+
+PM_TYPES = ("SDS011", "SDS021", "PMS1003", "PMS3003", "PMS5003", "PMS6003", "PMS7003", "HPM", "SPS30", "NextPM")
 
 
 def meta_of(sid: int, s: dict, series: set[str]) -> list[SeriesMeta]:
@@ -181,6 +206,7 @@ def run(product: str, opts: Options) -> list[str]:
     log.info("%s: %d sensors", NAME, len(sensors))
     gap: dict[int, int] = {}                # per sensor: empty months in a row (newest first)
     seen: dict[int, set[str]] = {}          # per sensor: series stored in this run, for its metadata
+    humid: dict[tuple[int, str], pd.Series] = {}   # (place, month): humidity by quarter hour, for the PM there
 
     def flush(only_others_than: int | None = None):
         for sid in [k for k in seen if k != only_others_than]:
@@ -196,6 +222,11 @@ def run(product: str, opts: Options) -> list[str]:
             gap[sid] = gap.get(sid, 0) + 1
             return None
         gap[sid] = 0
+        place, month = sensors[sid]["location"], c.name.rsplit("_", 1)[-1]
+        rh = df[df["series_id"].str.endswith(":humidity")]
+        if not rh.empty:
+            humid[(place, month)] = rh.set_index("timestamp")["value"]
+        df = mask_humid(df, humid.get((place, month)))
         seen.setdefault(sid, set()).update(df["series_id"])
         return df
 
