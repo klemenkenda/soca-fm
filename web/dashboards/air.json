@@ -52,16 +52,23 @@
       {
         "id": "year",
         "x": 0,
-        "y": 16,
+        "y": 22,
         "w": 12,
         "h": 3
       },
       {
         "id": "note",
         "x": 0,
-        "y": 19,
+        "y": 25,
         "w": 12,
         "h": 2
+      },
+      {
+        "id": "days",
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 6
       }
     ],
     "filters": {
@@ -104,6 +111,12 @@
         "type": "text",
         "md_en": "**How to read this.** Hourly values are not checked yet and may be corrected. The legal limits for particles hold for the mean of a day, not for an hour, so a high hour alone is no exceedance. The calendar shows the means of days in Ljubljana, as reported to the European Environment Agency; the newest days come later.",
         "md_sl": "**Kako brati.** Urne vrednosti še niso preverjene in se lahko popravijo. Zakonske meje za delce veljajo za dnevno povprečje, ne za uro, zato ena visoka ura še ni preseganje. Koledar kaže dnevna povprečja v Ljubljani, kot so sporočena Evropski agenciji za okolje; zadnji dnevi pridejo pozneje."
+      },
+      "days": {
+        "type": "indicator",
+        "code": "aq_exceedance_days",
+        "view": "both",
+        "top": 12
       }
     }
   }

@@ -1,0 +1,68 @@
+{
+  "title_en": "Data quality",
+  "title_sl": "Kakovost podatkov",
+  "access_class": "internal",
+  "spec": {
+    "about_en": "Which sensors look wrong or have gone silent? For the team and the owners of the data.",
+    "about_sl": "Kateri senzorji so videti napačni ali so utihnili? Za ekipo in lastnike podatkov.",
+    "draft": true,
+    "layout": [
+      {
+        "id": "alerts",
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      {
+        "id": "health",
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      {
+        "id": "silent",
+        "x": 0,
+        "y": 6,
+        "w": 12,
+        "h": 7
+      },
+      {
+        "id": "note",
+        "x": 0,
+        "y": 13,
+        "w": 12,
+        "h": 2
+      }
+    ],
+    "filters": {
+      "period": "7d"
+    },
+    "widgets": {
+      "alerts": {
+        "type": "indicator",
+        "code": "data_alerts",
+        "view": "both",
+        "top": 15
+      },
+      "health": {
+        "type": "indicator",
+        "code": "feed_health",
+        "view": "both",
+        "top": 12
+      },
+      "silent": {
+        "type": "indicator",
+        "code": "silent_series",
+        "view": "rows",
+        "top": 20
+      },
+      "note": {
+        "type": "text",
+        "md_en": "**How to read this.** An alert on data says that a value looks wrong, not that it is: a sensor may be right about something rare. Single alerts are on the page [Alerts](/alerts). The numbers here need the role of an operator.",
+        "md_sl": "**Kako brati.** Alarm o podatkih pove, da je vrednost videti napačna, ne da je: senzor ima lahko prav o nečem redkem. Posamezni alarmi so na strani [Alarmi](/alerts). Za številke tukaj je potrebna vloga operaterja."
+      }
+    }
+  }
+}

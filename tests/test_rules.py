@@ -1089,7 +1089,7 @@ def test_a_series_in_another_unit_is_not_held_to_the_quantitys_range(store):
 def test_a_fuel_price_of_0_001_is_no_price_and_not_out_of_range(store):
     store.series("fuel:placeholder", "goriva", "fuel_price")
     store.series("fuel:typo", "goriva", "fuel_price")
-    store.put("fuel:placeholder", [(0, 0.001)])  # a fuel the station does not sell (D-110)
+    store.put("fuel:placeholder", [(0, 0.001)])  # a fuel the station does not sell (D-111)
     store.put("fuel:typo", [(0, 1020.0)])
     store.run(1)
     assert [a["subject"] for a in store.alerts("r.code = 'range'")] == [f"series:{store.ids['fuel:typo']}"]

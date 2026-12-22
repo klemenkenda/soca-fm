@@ -56,7 +56,7 @@ SETTLE_S = 2.0  # after a notice: files come in bursts
 OVERLAP = dt.timedelta(minutes=5)
 SUSPECT_KINDS = ("range", "flatline", "spike")
 # values a source sends in place of a value it does not have, by source: they are no value, so not out of
-# range either (D-110). The fuel stations of goriva.si send a price of 0.001 for a fuel they do not sell
+# range either (D-111). The fuel stations of goriva.si send a price of 0.001 for a fuel they do not sell
 PLACEHOLDERS: dict[str, tuple[float, ...]] = {"goriva": (0.001,)}
 _NOT_PLACEHOLDER = (
     " AND ".join(

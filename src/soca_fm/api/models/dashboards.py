@@ -73,6 +73,15 @@ class OfficialWarningsWidget(Widget):
     type: Literal["official_warnings"]
 
 
+class IndicatorWidget(Widget):
+    """An indicator with a written definition: its number, the places behind it as rows, or both; or on a map."""
+
+    type: Literal["indicator"]
+    code: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,63}$")]
+    view: Literal["number", "rows", "both", "map"] = "both"
+    top: int = Field(10, ge=1, le=50)
+
+
 class RankingWidget(Widget):
     """The places with the highest (or lowest) newest value of a quantity."""
 
@@ -145,6 +154,7 @@ AnyWidget = Annotated[
     | StatWidget
     | AlertListWidget
     | OfficialWarningsWidget
+    | IndicatorWidget
     | RankingWidget
     | TableWidget
     | BarWidget

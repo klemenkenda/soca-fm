@@ -1794,7 +1794,13 @@ On 21 December the ssh key of sentinel stopped working at 22:29. The weather of 
 
 **What it does not do.** The first 45 minutes of a failure stay a hole of up to an hour or so for weather and rivers: the feeds show only the present.
 
-## D-110: A fuel price of 0.001 is no price, and not out of range (2026-12-22)
+## D-110: Indicators are worked out when asked for, not written to `obs` (2026-12-22)
+
+Plan 16 had a job that computes indicators and writes them as series. Those that count events are such series already (`events/counts.py`). The others are queries behind `GET /indicators/{code}`: they say how things are now, they depend on what the caller may see (a stored number would show a visitor the count of alerts they may not know of), and the slowest takes 0.9 s on sentinel and is cached for 5 minutes. What is lost is their history. One whose past is needed becomes a series then.
+
+The days above the PM10 limit use the hours of ARSO's feed and of the EEA's archive together, unchecked values included, so the number is not the official one; the definition says so.
+
+## D-111: A fuel price of 0.001 is no price, and not out of range (2026-12-22)
 
 **Context.** The stations of goriva.si (SHELL most of all) send a price of 0.001 EUR/L for a fuel they do not sell. It lies below the range of `fuel_price` (0.3 to 5), so the rule `range` held about 30 series at once as faulty sensors, alert by alert, while the value says only that there is no price. The raw data and the charts already treat it as an error, hidden when read ("Semantic layer", plan 15).
 
