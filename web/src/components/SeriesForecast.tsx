@@ -5,8 +5,7 @@ import { Link } from 'react-router';
 
 import { useForecast, type Series } from '../api/queries';
 import { formatDay, formatInstant, formatUnit } from '../format';
-import { rough } from './forecasts/ErrorPlots';
-import { HorizonPlot, known } from './forecasts/HorizonPlot';
+import { HorizonBars, rough } from './forecasts/HorizonBars';
 import page from '../pages/page.module.css';
 import css from './SeriesChart.module.css';
 
@@ -34,7 +33,7 @@ export function SeriesForecast({ series }: { series: Series }) {
     .map((part) => ({
       ...part,
       points: part.leads
-        .filter((l) => l.rmse != null && known(l.lead_bucket))
+        .filter((l) => l.rmse != null)
         .map((l) => ({ lead: l.lead_bucket, value: l.rmse! })),
     }))
     .filter((part) => part.points.length > 0);
@@ -57,14 +56,14 @@ export function SeriesForecast({ series }: { series: Series }) {
       {tried.length > 0 && (
         <div className={css.evaluation}>
           <h3>{t('forecast.howGood')}</h3>
-          <HorizonPlot
-            measure={`RMSE, ${unit}`}
+          <HorizonBars
+            title={t('forecasts.rmseTitle')}
+            axis={`RMSE, ${unit}`}
             format={(v) => rough(v, lang)}
-            lines={tried.map((part) => ({
+            sets={tried.map((part) => ({
               key: part.origin,
               name: t(`forecast.origin.${part.origin}`),
-              strong: part.origin === 'backtest',
-              colour: part.origin === 'backtest' ? 'var(--accent)' : 'var(--cat-2)',
+              colour: part.origin === 'backtest' ? '#0072b2' : '#e69f00',
               points: part.points,
             }))}
           />

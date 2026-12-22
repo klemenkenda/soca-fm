@@ -2,7 +2,6 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { ahead, placed } from './components/SeriesChart';
-import { apart, ticks } from './components/forecasts/HorizonPlot';
 import { after } from './components/status/SmallCurve';
 import en from './i18n/locales/en.json';
 import sl from './i18n/locales/sl.json';
@@ -225,7 +224,7 @@ test('a forecast series shows the newest run of one model and how good the model
   expect(screen.getByText(/^Forecast issued 21 Dec 2026/)).toBeInTheDocument();
   expect(part.getByText(/last value carried forward, issued 21 Dec 2026/)).toBeInTheDocument();
   // history and the issued forecasts are two lines, never added together
-  const plot = part.getByRole('img', { name: /^RMSE, m³\/s/ });
+  const plot = part.getByRole('img', { name: /^RMSE by prediction horizon/ });
   expect(plot).toHaveAccessibleName(/tried on history: 1–6 h 0\.3, 7–24 h 0\.9; forecasts issued: 1–6 h 0\.15$/);
   expect(part.getByText(/^Tried on history: forecasts for 25 Jun 2020 to 11 Sept 2020/)).toBeInTheDocument();
   expect(part.queryByRole('table')).toBeNull();
@@ -250,14 +249,6 @@ test('the mean of a day lies in the middle of the day over hourly readings', () 
   expect(placed('2026-12-23T00:00:00Z', '1 days 00:00:00', 3600)).toBe('2026-12-22T12:00:00.000Z');
   expect(placed('2026-12-23T00:00:00Z', '1 days 00:00:00', 86400)).toBe('2026-12-23T00:00:00Z');
   expect(placed('2026-12-23T01:00:00Z', '0 days 01:00:00', 3600)).toBe('2026-12-23T01:00:00Z');
-});
-
-test('the plot of the errors has round marks, and labels that do not lie over each other', () => {
-  expect(ticks(0, 6.5)).toEqual([0, 2, 4, 6, 8]);
-  expect(ticks(0, 1.15)).toEqual([0, 0.5, 1, 1.5]);
-  expect(ticks(0, 0.0049).at(-1)).toBeGreaterThanOrEqual(0.0049);
-  expect(apart([50, 52, 100], 16, 200)).toEqual([50, 66, 100]);
-  expect(apart([195, 198], 16, 200)).toEqual([184, 200]);
 });
 
 test('a forecast is drawn only after the last measured value, and goes on from it', () => {

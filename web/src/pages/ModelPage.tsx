@@ -4,8 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 
 import { useForecastModel, type ForecastModel } from '../api/queries';
-import { ErrorPlots } from '../components/forecasts/ErrorPlots';
-import { HorizonPlot, known } from '../components/forecasts/HorizonPlot';
+import { ModelBars } from '../components/forecasts/ModelBars';
 import { Answer } from '../components/states';
 import css from '../components/status/status.module.css';
 import { StateIcon } from '../components/status/StateIcon';
@@ -13,17 +12,6 @@ import { formatDay, formatDuration, formatNumber, formatTime } from '../format';
 import page from './page.module.css';
 
 type Group = ForecastModel['groups'][number];
-
-/** The colour of a model beside the one of the page, the same on every page. */
-const COLOUR: Record<string, string> = {
-  persistence: 'var(--cat-4)',
-  seasonal_naive: 'var(--cat-2)',
-  chronos2: 'var(--cat-1)',
-  chronos2_nwp: 'var(--cat-7)',
-  chronos2_runoff: 'var(--cat-7)',
-  river_mix: 'var(--cat-5)',
-  groundwater_mix: 'var(--cat-5)',
-};
 
 export function ModelPage() {
   const { name = '' } = useParams();
@@ -86,7 +74,6 @@ function Meaning({ term, text }: { term: string; text: string }) {
 function OfGroup({ group, model }: { group: Group; model: ForecastModel }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const names = [...new Set(group.models.map((m) => m.model))];
   const own = group.models.filter((m) => m.model === model.name);
   const period = (rows: { first: string; last: string; n: number }[]) => ({
     from: formatDay(rows.map((m) => m.first).sort()[0]!, lang),
@@ -128,38 +115,14 @@ function OfGroup({ group, model }: { group: Group; model: ForecastModel }) {
           <Link to={`/forecasts?group=${encodeURIComponent(group.id)}`}>{t('model.places')}</Link>
         </p>
       </div>
-      {group.quantities.length === 0 ? (
+      {own.length === 0 ? (
         <p className={page.hint}>{t('model.notTried')}</p>
       ) : (
         <>
-          <div className={page.group}>
-            <h3>{t('model.byQuantity')}</h3>
-            <div className={css.facts}>
-              <ErrorPlots errors={group.quantities} />
-            </div>
-            <p className={css.reading}>{t('model.period', period(group.quantities))}</p>
-          </div>
           {own.length > 0 && (
             <div className={page.group}>
               <h3>{t('model.beside')}</h3>
-              <HorizonPlot
-                measure={t('model.r2Better')}
-                floor={-0.5}
-                format={(v) => formatNumber(v, lang, 2)}
-                lines={names.map((n) => {
-                  const name = t(`forecast.model.${n}`, { defaultValue: n });
-                  return {
-                    key: n,
-                    name,
-                    strong: n === model.name,
-                    colour: n === model.name ? 'var(--accent)' : (COLOUR[n] ?? 'var(--dim)'),
-                    href: n === model.name ? <b>{name}</b> : <Link to={`/forecasts/models/${encodeURIComponent(n)}`}>{name}</Link>,
-                    points: group.models
-                      .filter((m) => m.model === n && m.r2 != null && known(m.lead_bucket))
-                      .map((m) => ({ lead: m.lead_bucket, value: m.r2! })),
-                  };
-                }).filter((l) => l.points.length > 0)}
-              />
+              <ModelBars scores={group.models} own={model.name} />
               <p className={css.reading}>{t('model.same', period(own))}</p>
             </div>
           )}
