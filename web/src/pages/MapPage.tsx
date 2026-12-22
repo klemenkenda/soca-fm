@@ -50,6 +50,7 @@ import { FieldLegend } from '../components/map/FieldLegend';
 import { busy, fieldOf } from '../components/map/fields';
 import { DOSE_LEVELS, doseColour, doseLevel, RADIATION_SOURCE } from '../components/map/radiation';
 import css from '../components/map/map.module.css';
+import { TypeWord } from '../components/map/PlantSign';
 import { inDrawingOrder, lookOf, PACES, slowOnes } from '../components/map/traffic';
 import { impossible, insteadOf, LeftOut } from '../components/possible';
 import { SeriesChart } from '../components/SeriesChart';
@@ -142,7 +143,7 @@ function Drawer({ id, onClose }: { id: number; onClose: () => void }) {
             <>
               <h2 className={css.drawerTitle}>{placeName(data.name, t)}</h2>
               <p className={css.drawerSub}>
-                {t(`entityType.${data.type}`, { defaultValue: plainCode(data.type) })}
+                <TypeWord type={data.type} kind={data.plant_kind} />
                 {typeof data.attrs.water_body === 'string' && data.attrs.water_body && `, ${data.attrs.water_body}`}
                 {data.lat != null &&
                   data.lon != null &&

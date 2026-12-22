@@ -27,6 +27,7 @@ from typing import Any
 
 import psycopg
 
+from . import plants
 from .access import Access
 
 EXTENT = 4096
@@ -121,6 +122,8 @@ def query(
         props = "e.entity_id AS id, e.type, e.name, e.geom_quality AS quality"
         # a lake that comes and goes: its shape is only the largest extent
         props += ", CASE WHEN e.attrs @> '{\"water_today\": true}' THEN true END AS changes"
+        # what makes the electricity in a power plant, and how much of it at most
+        props += f", {plants.kind()} AS plant, {plants.power()} AS mw"
         where = f"e.geom && b.env4326 AND {access.clause('e.access_class')}"
         if types:  # asked for by name: also areas, also from afar
             where += " AND e.type = ANY(%(types)s)"

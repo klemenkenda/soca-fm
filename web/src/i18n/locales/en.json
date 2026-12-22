@@ -660,7 +660,33 @@
     "largest": "Largest extent",
     "largestBy": "{{area}} seen from space (contains modified Copernicus Sentinel data 2018–2026)"
   },
+  "plantKind": {
+    "solar": "Solar power plant",
+    "wind": "Wind power plant",
+    "hydro": "Hydropower plant",
+    "pumped": "Pumped storage plant",
+    "thermal": "Thermal power plant",
+    "nuclear": "Nuclear power plant",
+    "biomass": "Biomass power plant",
+    "biogas": "Biogas power plant",
+    "waste": "Waste-to-energy plant",
+    "other": "Power plant of another or unknown kind"
+  },
+  "plantKinds": {
+    "solar": "Solar",
+    "wind": "Wind",
+    "hydro": "Hydro",
+    "pumped": "Pumped storage",
+    "thermal": "Thermal",
+    "nuclear": "Nuclear",
+    "biomass": "Biomass",
+    "biogas": "Biogas",
+    "waste": "Waste",
+    "other": "Other or not known"
+  },
   "entityMap": {
+    "plants": "Power plants",
+    "megawatts": "{{n}} MW",
     "plantsHint": "Only some of them: of the solar plants about 1 in 90. Slovenia had 69,641 with 1,571 MW at the end of 2025 (Ministry of the Environment, Climate and Energy).",
     "supplyHint": "Assumed: the nearest substation of the distribution company, not data of the operator.",
     "title": "Map of objects",

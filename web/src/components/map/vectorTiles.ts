@@ -33,6 +33,10 @@ export interface Style {
   glyph?: Glyph;
   /** where the symbol would be too small: a flat oval in place of the dot */
   flat?: boolean;
+  /** a point larger than the others */
+  scale?: number;
+  /** the symbol also from afar, as small as it can be read */
+  always?: boolean;
 }
 export interface TileOptions {
   /** the address of a tile, or null where there is nothing to ask */
@@ -41,6 +45,8 @@ export interface TileOptions {
   /** what lies between the points' edge and the ground */
   halo: string;
   chosen?: number | null;
+  /** what is in the tile and not drawn, nor found under the pointer */
+  hidden?: (props: Thing['props']) => boolean;
   strong?: string;
 }
 
@@ -123,8 +129,9 @@ function draw(ctx: CanvasRenderingContext2D, things: Thing[], zoom: number, o: T
   // areas under lines under points; of the points the common types under the rare, so that one power plant
   // is not lost among fire stations; the chosen one last of its kind
   const many = new Map<unknown, number>();
-  for (const t of things) many.set(t.props.type, (many.get(t.props.type) ?? 0) + 1);
-  const rare = (t: Thing) => (t.kind === 1 ? -many.get(t.props.type)! : 0);
+  const sort = (t: Thing) => `${String(t.props.type)}/${String(t.props.plant ?? '')}`;
+  for (const t of things) many.set(sort(t), (many.get(sort(t)) ?? 0) + 1);
+  const rare = (t: Thing) => (t.kind === 1 ? -many.get(sort(t))! : 0);
   const order = [...things].sort((a, b) => b.kind - a.kind || Number(isChosen(a)) - Number(isChosen(b)) || rare(a) - rare(b));
   ctx.lineJoin = 'round';
   for (const t of order) {
@@ -133,8 +140,9 @@ function draw(ctx: CanvasRenderingContext2D, things: Thing[], zoom: number, o: T
     ctx.setLineDash(chosen && !s.hollow ? [] : (s.dash ?? []));
     if (t.kind === 1) {
       ctx.setLineDash([]);
-      const r = radiusAt(zoom) * (chosen ? 1.7 : 1);
-      if (s.glyph && (chosen || r * LARGER >= READABLE)) {
+      const plain = radiusAt(zoom) * (s.scale ?? 1) * (chosen ? 1.7 : 1);
+      const r = s.glyph && s.always ? Math.max(plain, READABLE / LARGER) : plain;
+      if (s.glyph && (chosen || s.always || r * LARGER >= READABLE)) {
         const edge = chosen ? (o.strong ?? s.colour) : o.halo;
         for (const p of t.parts.flat()) {
           // the chosen one: a dark edge around the pale one, so that the shape stays clear
@@ -189,7 +197,7 @@ async function ask(url: string, signal: AbortSignal): Promise<ArrayBuffer> {
   }
 }
 
-type Held = { canvas: HTMLCanvasElement; zoom: number; things: Thing[]; stop: AbortController };
+type Held = { canvas: HTMLCanvasElement; zoom: number; all: Thing[]; things: Thing[]; stop: AbortController };
 
 export class VectorTiles extends L.GridLayer {
   private held = new Map<string, Held>();
@@ -213,7 +221,7 @@ export class VectorTiles extends L.GridLayer {
     const canvas = document.createElement('canvas');
     const sharp = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = canvas.height = SIZE * sharp;
-    const held: Held = { canvas, zoom: coords.z, things: [], stop: new AbortController() };
+    const held: Held = { canvas, zoom: coords.z, all: [], things: [], stop: new AbortController() };
     this.held.set(this.keyOf(coords), held);
     const url = this.o.url(coords.z - 1, coords.x, coords.y);
     if (url == null) {
@@ -222,7 +230,8 @@ export class VectorTiles extends L.GridLayer {
     }
     ask(url, held.stop.signal)
       .then((bytes) => {
-        held.things = decode(bytes);
+        held.all = decode(bytes);
+        held.things = this.seen(held.all);
         this.paint(held);
         done(undefined, canvas);
       })
@@ -247,6 +256,20 @@ export class VectorTiles extends L.GridLayer {
     if (this.o.chosen === id) return;
     this.o.chosen = id;
     for (const h of this.held.values()) this.paint(h);
+  }
+
+  private seen(all: Thing[]) {
+    const { hidden } = this.o;
+    return hidden ? all.filter((t) => !hidden(t.props)) : all;
+  }
+
+  /** Draws some things no more, or again; nothing is asked again. */
+  hide(hidden: TileOptions['hidden']) {
+    this.o.hidden = hidden;
+    for (const h of this.held.values()) {
+      h.things = this.seen(h.all);
+      this.paint(h);
+    }
   }
 
   /** Asks for nothing more; what is drawn stays. */

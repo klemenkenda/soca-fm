@@ -682,7 +682,33 @@
     "largest": "Največji obseg",
     "largestBy": "{{area}}, viden iz vesolja (vsebuje spremenjene podatke Copernicus Sentinel 2018–2026)"
   },
+  "plantKind": {
+    "solar": "Sončna elektrarna",
+    "wind": "Vetrna elektrarna",
+    "hydro": "Hidroelektrarna",
+    "pumped": "Črpalna hidroelektrarna",
+    "thermal": "Termoelektrarna",
+    "nuclear": "Jedrska elektrarna",
+    "biomass": "Elektrarna na biomaso",
+    "biogas": "Elektrarna na bioplin",
+    "waste": "Elektrarna na odpadke",
+    "other": "Elektrarna druge ali neznane vrste"
+  },
+  "plantKinds": {
+    "solar": "Sončne",
+    "wind": "Vetrne",
+    "hydro": "Hidroelektrarne",
+    "pumped": "Črpalne",
+    "thermal": "Termoelektrarne",
+    "nuclear": "Jedrske",
+    "biomass": "Na biomaso",
+    "biogas": "Na bioplin",
+    "waste": "Na odpadke",
+    "other": "Druge ali neznane"
+  },
   "entityMap": {
+    "plants": "Elektrarne",
+    "megawatts": "{{n}} MW",
     "plantsHint": "Le del vseh: od sončnih elektrarn približno vsaka 90. Konec leta 2025 jih je bilo v Sloveniji 69.641 s 1.571 MW (Ministrstvo za okolje, podnebje in energijo).",
     "supplyHint": "Predpostavka: najbližja RTP distribucijskega podjetja, ne podatek upravljavca.",
     "title": "Zemljevid objektov",
