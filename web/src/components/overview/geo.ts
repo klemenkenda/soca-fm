@@ -93,12 +93,14 @@ const quantile = (sorted: number[], q: number) =>
  * gather around a typical one (`near`: temperatures), not far from the others (more than eight median
  * deviations from the median: a broken sensor, not weather). Amounts (snow, rain, discharge) are
  * mostly zero or small with a few large ones, and those large ones are the news: they are kept.
+ * `trust` widens the reach for a station of a weather service: a peak of 3000 m is colder than any garden, not broken.
  */
 export function plausible(
   values: number[],
   validMin?: number | null,
   validMax?: number | null,
   near = true,
+  trust = 1,
 ): (v: number) => boolean {
   const inRange = (v: number) => (validMin == null || v >= validMin) && (validMax == null || v <= validMax);
   if (!near) return inRange;
@@ -110,7 +112,7 @@ export function plausible(
     0.5,
   );
   const reach = 8 * Math.max(mad, (quantile(sorted, 0.9) - quantile(sorted, 0.1)) / 10, 1e-9);
-  return (v: number) => inRange(v) && Math.abs(v - median) <= reach;
+  return (v: number) => inRange(v) && Math.abs(v - median) <= reach * trust;
 }
 
 /**

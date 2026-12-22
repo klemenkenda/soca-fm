@@ -6,7 +6,7 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-22: The river of a gauge on its page (code)
 
-- The page of a place says which river or water it measures, for ARSO's gauges and for the Italian ones, and the country of a place abroad. The registry keeps the `river` of `pc_fvg` as `water_body`, as it does for ARSO.
+- The page of a place says which river or water it measures, for ARSO's gauges and for the Italian ones, and the country of a place abroad. A cold mountain station of a weather service is no longer counted among impossible values. The registry keeps the `river` of `pc_fvg` as `water_body`, as it does for ARSO.
 - To deploy: pull, `jobs restart registry`, web build.
 
 ## 2026-12-22: Stations abroad are told apart (code)

@@ -88,6 +88,7 @@
     "of": "od {{total}}"
   },
   "sourceNote": {
+    "geosphere": "Vremenske postaje v Avstriji, ne v Sloveniji: na zemljevidih so, na lestvicah pa ne, in slovenski pragovi za opozorila zanje ne veljajo. Najnovejših vrednosti izdajatelj še ni preveril; 14 dni po koncu meseca jih nadomesti preverjeni arhiv. Padavine so vsota 10 minut.",
     "pc_fvg": "Samodejne meritve, ki jih izdajatelj ne preverja. Vsak vodomer meri vodostaj od svoje ničle, zato vodostajev dveh postaj ni mogoče primerjati. Višina morja je nad italijanskim višinskim izhodiščem (IGM) in ni primerljiva s Koprom. Visokovodne vrednosti za te postaje niso znane, zato opozoril iz njih ni. Podatki o valovih lahko zamujajo več ur."
   },
   "attribution": {

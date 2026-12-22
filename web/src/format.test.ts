@@ -125,6 +125,16 @@ test('two thresholds at the same number are one line of the higher level, naming
   ]);
 });
 
+test('a peak of a weather service is cold, not broken; a garden with the same value is not believed', async () => {
+  const { plausible } = await import('./components/overview/geo');
+  // values from 5 to 7 degrees: eight of their deviations are about 4 degrees, twice that is 8
+  const values = Array.from({ length: 101 }, (_, i) => 5 + i / 50);
+  const garden = plausible(values, -90, 60);
+  const service = plausible(values, -90, 60, true, 2);
+  expect([garden(0), service(0)]).toEqual([false, true]);
+  expect([garden(-149), service(-149)]).toEqual([false, false]);
+});
+
 test('snow and rain keep their few large values: most stations have none, and those that have are the news', async () => {
   const { plausible } = await import('./components/overview/geo');
   // the snow of 21 Dec 2026: 59 stations without, eight with, up to 164 cm on Kanin

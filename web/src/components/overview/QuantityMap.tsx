@@ -66,13 +66,10 @@ export function useNewest(layer: string) {
   const [fresh, implausible] = useMemo(() => {
     // the range of the quantity holds in its own unit; what is far from all others is judged among the rest
     const outside = (s: Placed) => impossible(s.value, s.unit, quantity);
-    const near = plausible(
-      recentOnes.filter((s) => !outside(s)).map((s) => s.value),
-      null,
-      null,
-      NEAR.has(layer),
-    );
-    const ok = (s: Placed) => !outside(s) && near(s.value);
+    const values = recentOnes.filter((s) => !outside(s)).map((s) => s.value);
+    const near = plausible(values, null, null, NEAR.has(layer));
+    const nearEnough = plausible(values, null, null, NEAR.has(layer), 2); // for the stations of a weather service
+    const ok = (s: Placed) => !outside(s) && (s.official || abroad(s) ? nearEnough : near)(s.value);
     return [recentOnes.filter(ok), recentOnes.filter((s) => !ok(s))];
   }, [recentOnes, quantity, layer]);
   return { latest, fresh, implausible, name: quantity?.name ?? plainCode(layer) };
@@ -82,9 +79,10 @@ export function QuantityMap({ quantity: layer }: { quantity: string }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const base = useMapBase();
-  const { latest, fresh: everywhere, implausible, name } = useNewest(layer);
+  const { latest, fresh: everywhere, implausible: wrong, name } = useNewest(layer);
   // a station beyond the edge of the map is not drawn, so it neither counts nor stretches the scale
   const fresh = useMemo(() => everywhere.filter((s) => inBox(s.lon, s.lat)), [everywhere]);
+  const implausible = wrong.filter((s) => inBox(s.lon, s.lat));
   const classes = useMemo(() => {
     const values = fresh.map((s) => s.value);
     return DEGREES.has(layer) ? diverging(values) : sequential(values, layer.startsWith('wind') ? WIND : undefined);
