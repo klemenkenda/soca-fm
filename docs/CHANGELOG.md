@@ -6,8 +6,8 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-22: Forecast of the level and area of Lake Cerknica, D-146 (code)
 
-- New forecast group `lake_cerknica` with the model `lake_level`: ten days, once a day at 08:20 UTC. New series `soca:cerknica:level:daily`, written by the job `cerknica`. `infra.cerknica.outlook()` gives the coming days with their ranges and the courses of earlier years. For the dashboard: `web/src/dashboard/lake/floor.png`, the level from which each pixel is water.
-- To deploy: pull, `infra cerknica --again` (about 26,000 new values, the daily level since 1954; the area is written again as it is), `jobs restart forecast` and `api`, web build. The first forecast comes at the next 08:20 UTC.
+- New forecast group `lake_cerknica` with the model `lake_level`: ten days, once a day at 08:20 UTC. New series `soca:cerknica:level:daily`, written by the job `cerknica`. `GET /api/v1/lakes/cerknica/history` gives the coming days with their ranges and the courses of earlier years in `forecast`, so the dashboard shows them without a change of its own.
+- To deploy: pull, `infra cerknica --again` (about 26,000 new values, the daily level since 1954; the area is written again as it is), then `jobs restart forecast` and `api`, web build. The order matters: the restarted service makes up for the newest 08:20 UTC by itself within minutes, but asks only once, so the series must be there.
 
 ## 2026-12-22: Lake Cerknica, corrections after a look at the live pages (code)
 

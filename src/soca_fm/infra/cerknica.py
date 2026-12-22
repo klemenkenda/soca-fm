@@ -54,8 +54,10 @@ NAMES = {
 }
 DAILY = "soca:cerknica:level:daily"
 GROUP, MODEL = "lake_cerknica", "lake_level"  # of the forecast (forecast/targets.yaml)
+BEGIN = dt.datetime(1900, 1, 1, tzinfo=dt.UTC)
 HOURS = 18  # of a day must be there for its mean
 CURRENT = dt.timedelta(hours=36)  # an older forecast is not shown as one
+RAIN = "ecmwf_opendata"  # the source of the rain ahead
 RAIN_DAYS = 7  # days ahead for which the forecast of rain still says much (correlation 0.5; 0.3 on the eighth)
 SEASON, LIKE = 15, 15  # an earlier year is like this one within so many days of the date and cm of the level
 COURSE = 60  # days
@@ -108,12 +110,12 @@ ON CONFLICT (key) DO UPDATE SET (entity_id, access_class, meta) = (EXCLUDED.enti
 # days of the archive, and where it has none the mean of the hours of the live gauge
 _DAYS = """
 WITH seen AS (
-  SELECT s.key, o.ts, o.value FROM obs o JOIN series s USING (series_id)
-   WHERE s.key = ANY(%(keys)s) AND o.value IS NOT NULL AND o.ts >= %(since)s
+  SELECT o.series_id, o.ts, o.value FROM obs o
+   WHERE o.series_id = ANY(%(ids)s) AND o.value IS NOT NULL AND o.ts >= %(since)s
      AND NOT EXISTS (SELECT 1 FROM flag f WHERE f.flag_id = o.flag AND f.masks)),
-archive AS (SELECT (ts AT TIME ZONE 'UTC')::date AS day, value FROM seen WHERE key = %(archive)s),
+archive AS (SELECT (ts AT TIME ZONE 'UTC')::date AS day, value FROM seen WHERE series_id = %(archive)s),
 hours AS (SELECT date_trunc('hour', ts AT TIME ZONE 'Europe/Ljubljana') AS hour, avg(value) AS value
-            FROM seen WHERE key <> %(archive)s GROUP BY 1),
+            FROM seen WHERE series_id <> %(archive)s GROUP BY 1),
 live AS (SELECT hour::date AS day, avg(value) AS value FROM hours GROUP BY 1 HAVING count(*) >= %(hours)s)
 SELECT day, value FROM archive UNION ALL
 SELECT day, value FROM live WHERE day > %(since)s::date AND day < %(today)s AND NOT EXISTS (SELECT 1 FROM archive a WHERE a.day = live.day)
@@ -224,6 +226,13 @@ def _values(conn: Conn, lake: int, step: str, again: bool) -> dict[str, int]:
     return {"levels": len(rows), "too_high": int((~known).sum())}
 
 
+def _ids(conn: Conn, *keys: str) -> dict[str, int]:
+    """The numbers of these series. A table in many parts is read by a number known beforehand: with a join on the key
+    each part is searched (6 s in place of 0.1 s for the days since 1954)."""
+    rows = conn.execute("SELECT key, series_id FROM series WHERE key = ANY(%s)", [list(keys)])
+    return {str(k): int(i) for k, i in rows}
+
+
 def _level(conn: Conn, again: bool, at: dt.datetime) -> int:
     """The daily means of the level up to yesterday."""
     meta = {
@@ -233,29 +242,26 @@ def _level(conn: Conn, again: bool, at: dt.datetime) -> int:
     }
     conn.execute(_DAILY, {"key": DAILY, "source": SOURCE, "gauge": GAUGES[0], "access": sources.access_class(SOURCE),
                           "meta": json.dumps(meta)})  # fmt: skip
-    found = conn.execute(
-        "SELECT series_id, (SELECT max(ts) FROM obs o WHERE o.series_id = s.series_id) FROM series s WHERE key = %s",
-        [DAILY],
-    ).fetchone()
-    assert found is not None
-    since = dt.datetime(1900, 1, 1, tzinfo=dt.UTC) if again or not found[1] else found[1] - AGAIN
-    rows = conn.execute(_DAYS, {"keys": [LEVEL + s for s in ("daily", "hourly", "live")], "archive": LEVEL + "daily",
+    ids = _ids(conn, DAILY, *(LEVEL + s for s in ("daily", "hourly", "live")))
+    newest = conn.execute("SELECT max(ts) FROM obs WHERE series_id = %s", [ids[DAILY]]).fetchone()
+    since = newest[0] - AGAIN if newest and newest[0] and not again else BEGIN
+    rows = conn.execute(_DAYS, {"ids": [i for k, i in ids.items() if k != DAILY], "archive": ids.get(LEVEL + "daily", -1),
                                 "since": since, "hours": HOURS, "today": at.astimezone(LOCAL).date()}).fetchall()  # fmt: skip
     if rows:
         ts = np.array([d for d, _ in rows], "datetime64[us]")
         table = pa.table({
-            "series_id": np.full(len(rows), found[0], np.int32), "ts": pa.array(ts, pa.timestamp("us", tz="UTC")),
+            "series_id": np.full(len(rows), ids[DAILY], np.int32), "ts": pa.array(ts, pa.timestamp("us", tz="UTC")),
             "value": np.array([v for _, v in rows], float), "flag": np.zeros(len(rows), np.int16),
         })  # fmt: skip
         loader._store_obs(conn, table, overwrite=True)
     return len(rows)
 
 
-def _m2(low: float, middle: float, high: float) -> list[float] | None:
+def _m2(low: float, middle: float, high: float) -> list[float | None]:
     """The area of a forecast level: the error of the level and that of the curve together, as independent ones."""
     at = area([low, middle, high]) * 1e6
     if not np.isfinite(at[1]).all():
-        return None
+        return [None] * 3
     mid, least, most = at[1]
     # a level above the highest scene has no area: the end of the curve stands for it, its range is the widest
     down, up = (
@@ -295,9 +301,10 @@ def outlook(conn: Conn, at: dt.datetime) -> dict[str, Any]:
     the area with the error of the curve in it, None above ``top_cm``), and ``past``, the courses of earlier years from the
     same day on. ``issued_at`` is None and ``days`` empty when there is no forecast of the last 36 hours."""
     out: dict[str, Any] = {"issued_at": None, "rain_from": None, "rain_days": RAIN_DAYS, "days": [], "past": []}
-    rows = conn.execute(
-        "SELECT o.ts, o.value FROM obs o JOIN series s USING (series_id) WHERE s.key = %s ORDER BY o.ts", [DAILY]
-    )
+    series = _ids(conn, DAILY).get(DAILY)
+    if series is None:
+        return out
+    rows = conn.execute("SELECT ts, value FROM obs WHERE series_id = %s AND ts >= %s ORDER BY ts", [series, BEGIN])
     level = {ts.astimezone(dt.UTC).date(): float(v) for ts, v in rows if v is not None}
     today = at.astimezone(LOCAL).date()
     run = conn.execute(_FORECAST, {"group": GROUP, "model": MODEL, "since": at - CURRENT, "at": at}).fetchone()
@@ -305,8 +312,10 @@ def outlook(conn: Conn, at: dt.datetime) -> dict[str, Any]:
         today = run[1].astimezone(LOCAL).date()
         found: dict[dt.date, dict[int, float]] = {}
         for ts, q, v in conn.execute(
-            """SELECT v.valid_ts, v.q, v.value FROM forecast_value v JOIN series s USING (series_id)
-                WHERE v.run_id = %s AND s.key = %s AND v.q IN (50, 500, 950) ORDER BY v.valid_ts""", [run[0], DAILY]
+            """SELECT valid_ts, q, value FROM forecast_value
+                WHERE run_id = %s AND series_id = %s AND q IN (50, 500, 950)
+                  AND valid_ts BETWEEN %s AND %s ORDER BY valid_ts""",
+            [run[0], series, run[1] - dt.timedelta(days=2), run[1] + dt.timedelta(days=12)],
         ):  # fmt: skip
             found.setdefault(ts.astimezone(dt.UTC).date(), {})[q] = float(v)
         out["days"] = [
