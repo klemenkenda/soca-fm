@@ -95,9 +95,7 @@ def series_by_key(
     )
 
 
-@router.get(
-    "/series/days", response_model=models.SeriesDays, summary="Whole series by the day", responses=NOT_FOUND
-)
+@router.get("/series/days", response_model=models.SeriesDays, summary="Whole series by the day", responses=NOT_FOUND)
 def series_days(
     request: Request,
     db: Database,
