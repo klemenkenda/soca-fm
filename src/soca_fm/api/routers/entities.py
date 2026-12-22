@@ -17,7 +17,6 @@ from ..errors import Problem, not_found
 from ..models.common import ERRORS, NOT_FOUND, inlined
 
 router = APIRouter(tags=["entities"], responses=ERRORS)
-RAIN = "ecmwf_opendata"  # the forecast of the lake is made with its rain, so it is credited
 
 JSON_MAX = 1000  # entities in one page of JSON
 GEOJSON_MAX = 5000  # features in one answer; beyond that the tiles are the way
@@ -183,7 +182,8 @@ def water(entity_id: int, request: Request, db: Database, access: Caller) -> Res
 )
 def cerknica_history(request: Request, db: Database, access: Caller) -> Response:
     """The mean level of every day at Dolenje Jezero and the curve that turns a level into an area with its range.
-    The area is calculated by us, not measured. ARSO has not published the levels of 2025 to 16 November 2026."""
+    The area is calculated by us, not measured. `forecast` holds the coming days with their range, and what the lake did
+    in earlier years from a similar level. ARSO has not published the levels of 2025 to 16 November 2026."""
 
     def build() -> tuple[Any, set[int]]:
         keys = {step: [cerknica.LEVEL + part for part in parts] for step, (parts, _, _) in cerknica.FROM.items()}
@@ -196,7 +196,7 @@ def cerknica_history(request: Request, db: Database, access: Caller) -> Response
         out |= {"entity_id": lake, "ts": level.get("ts"), "level_cm": level.get("value")}
         out["forecast"] = cerknica.outlook(db.conn, dt.datetime.now(dt.UTC))
         if out["forecast"]["days"]:  # made with its rain
-            sources |= set(registry.source_ids(db.conn, access, [RAIN]).values())
+            sources |= set(registry.source_ids(db.conn, access, [cerknica.RAIN]).values())
         return {**out, "attribution": credits(request, db, sources)}, sources
 
     return cache.respond(request, access, ttl=cache.TTL_LIST, live=True, build=build)

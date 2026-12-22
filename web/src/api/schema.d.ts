@@ -1236,7 +1236,8 @@ export interface paths {
         /**
          * Lake Cerknica day by day since 1954
          * @description The mean level of every day at Dolenje Jezero and the curve that turns a level into an area with its range.
-         *     The area is calculated by us, not measured. ARSO has not published the levels of 2025 to 16 November 2026.
+         *     The area is calculated by us, not measured. `forecast` holds the coming days with their range, and what the lake did
+         *     in earlier years from a similar level. ARSO has not published the levels of 2025 to 16 November 2026.
          */
         get: operations["cerknica_history_api_v1_lakes_cerknica_history_get"];
         put?: never;
@@ -4770,7 +4771,7 @@ export interface components {
              * @default scene
              * @enum {string}
              */
-            view: "scene" | "weeks" | "sameday" | "year" | "years";
+            view: "scene" | "sameday" | "year" | "years";
         };
         /** Latest */
         Latest: {
@@ -7547,13 +7548,13 @@ export interface components {
         WaterAhead: {
             /**
              * Area M2
-             * @description With the error of the curve in it; None where a level is above `top_cm`.
+             * @description With the error of the curve in it; None above `top_cm`.
              */
-            area_m2?: [
-                number,
-                number,
-                number
-            ] | null;
+            area_m2: [
+                number | null,
+                number | null,
+                number | null
+            ];
             /**
              * Day
              * Format: date
@@ -7573,7 +7574,7 @@ export interface components {
         WaterCourse: {
             /**
              * Level Cm
-             * @description One per day, from the day after `issued_at` on, or after today without one.
+             * @description One per day, from the day after `issued_at` on.
              */
             level_cm: (number | null)[];
             /** Year */
@@ -7581,13 +7582,16 @@ export interface components {
         };
         /** WaterForecast */
         WaterForecast: {
-            /** Days */
+            /**
+             * Days
+             * @description From the day after `issued_at` on: nine, or fewer when the rain was late.
+             */
             days: components["schemas"]["WaterAhead"][];
             /**
              * Issued At
-             * @description None: there is no forecast of the last 36 hours.
+             * Format: date-time
              */
-            issued_at?: string | null;
+            issued_at: string;
             /**
              * Past
              * @default []
@@ -7595,7 +7599,8 @@ export interface components {
             past: components["schemas"]["WaterCourse"][];
             /**
              * Rain Days
-             * @description So many days ahead rain is foreseen well enough; the days after are much less certain.
+             * @description After so many days ahead rain is hardly foreseen: the later days are much less certain.
+             * @default 7
              */
             rain_days: number;
             /**

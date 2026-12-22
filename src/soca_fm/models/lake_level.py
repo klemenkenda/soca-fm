@@ -37,8 +37,9 @@ class LakeLevel:
         rows = [i for i, s in enumerate(ctx.series) if LAKE.match(s.key)]
         self.stats = {"trees": len(net.roots), "fit": net.version}
         if rows:
-            rain = ctx.past_covariates["rain"][rows][:, -lake.BACK :] * net.rain_factor
-            ahead = ctx.future_covariates["rain"][rows][:, :horizon] * net.rain_factor
+            mm = 1000 * net.rain_factor  # the store has ECMWF's rain in metres, the trees were fitted on millimetres
+            rain = ctx.past_covariates["rain"][rows][:, -lake.BACK :] * mm
+            ahead = ctx.future_covariates["rain"][rows][:, :horizon] * mm
             level = ctx.y[rows]
             first = (ctx.future_index[0] - ctx.step).day_of_year
             change = net.change(level, rain, ahead, np.full(len(rows), first))

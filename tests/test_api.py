@@ -1,5 +1,6 @@
 """The HTTP interface (plan 08): every endpoint against a small twin in a throw-away schema."""
 
+import datetime as dt
 import gzip
 import json
 import logging
@@ -1130,3 +1131,39 @@ def test_the_history_of_the_lake_leaves_its_gap_and_ends_with_the_readings(clien
     got = ok(TestClient(create_app(listen=False)).get(f"{V1}/lakes/cerknica/history"), models.WaterHistory)
     assert got["first"] == "2024-12-30" and got["levels"] == [257, 255, None, None, 305]
     assert got["forecast"]["days"] == [] and got["attribution"]
+
+
+def test_the_history_of_the_lake_carries_the_forecast_and_credits_its_rain(client, monkeypatch):
+    from soca_fm.infra import cerknica
+    from soca_fm.store import db as store_db
+
+    with store_db.use(None) as conn:
+        conn.execute(
+            """INSERT INTO source (name, title, domain, access_class) VALUES ('ecmwf_opendata', 'ECMWF rain', 'nwp', 'public')
+               ON CONFLICT (name) DO UPDATE SET title = EXCLUDED.title, access_class = EXCLUDED.access_class"""
+        )
+        source = conn.execute(
+            "SELECT source_id FROM source WHERE name <> 'ecmwf_opendata' AND access_class = 'public' LIMIT 1"
+        ).fetchone()[0]
+        series = conn.execute(
+            """INSERT INTO series (key, source_id, variable, unit, statistic, kind, access_class)
+               VALUES (%s, %s, 'water_level_cm', 'cm', 'instant', 'measured', 'public')
+               ON CONFLICT (key) DO UPDATE SET variable = EXCLUDED.variable RETURNING series_id""",
+            [cerknica.LEVEL + "daily", source],
+        ).fetchone()[0]
+        conn.execute(
+            "INSERT INTO obs (series_id, ts, value, flag) VALUES (%s, '2024-12-29T00:00Z', 250, 0) ON CONFLICT DO NOTHING",
+            [series],
+        )
+        conn.commit()
+    days = [
+        {"day": dt.date(2026, 12, 23), "level_cm": [320, 340, 360], "area_m2": cerknica._m2(320, 340, 360)},
+        {"day": dt.date(2026, 12, 24), "level_cm": [470, 485, 500], "area_m2": cerknica._m2(470, 485, 500)},
+    ]
+    ahead = {"issued_at": dt.datetime(2026, 12, 22, 8, 20, tzinfo=dt.UTC), "rain_from": "2026-12-22T00:00:00+00:00",
+             "rain_days": 7, "days": days, "past": [{"year": 2010, "level_cm": [319, None, 317]}]}  # fmt: skip
+    monkeypatch.setattr(cerknica, "outlook", lambda conn, at: ahead)
+    got = ok(TestClient(create_app(listen=False)).get(f"{V1}/lakes/cerknica/history"), models.WaterHistory)
+    assert got["forecast"]["days"][0]["level_cm"] == [320, 340, 360] and got["forecast"]["rain_days"] == 7
+    assert got["forecast"]["past"][0]["year"] == 2010
+    assert "ECMWF rain" in str(got["attribution"])

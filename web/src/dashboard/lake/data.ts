@@ -37,7 +37,8 @@ export interface Moment {
   area: Area | null;
 }
 
-const known = (m2: readonly [number, number, number] | null): Area | null => (m2 ? { low: m2[0] / 1e6, area: m2[1] / 1e6, high: m2[2] / 1e6 } : null);
+const known = ([low, area, high]: readonly (number | null)[]): Area | null =>
+  low != null && area != null && high != null ? { low: low / 1e6, area: area / 1e6, high: high / 1e6 } : null;
 
 export class Lake {
   readonly raw: History;
@@ -103,7 +104,7 @@ export class Lake {
       between: ahead ? [ahead.level_cm[0], ahead.level_cm[2]] : null,
       // the range of a day to come holds the error of the forecast and of the curve, so it is not made here
       area: ahead
-        ? known(ahead.area_m2 ?? null)
+        ? known(ahead.area_m2)
         : this.areaAt(level),
     };
   }

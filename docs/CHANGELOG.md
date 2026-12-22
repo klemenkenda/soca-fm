@@ -12,8 +12,8 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-22: Forecast of the level and area of Lake Cerknica, D-146 (code)
 
-- New forecast group `lake_cerknica` with the model `lake_level`: ten days, once a day at 08:20 UTC. New series `soca:cerknica:level:daily`, written by the job `cerknica`. `infra.cerknica.outlook()` gives the coming days with their ranges and the courses of earlier years. For the dashboard: `web/src/dashboard/lake/floor.png`, the level from which each pixel is water.
-- To deploy: pull, `infra cerknica --again` (about 26,000 new values, the daily level since 1954; the area is written again as it is), `jobs restart forecast` and `api`, web build. The first forecast comes at the next 08:20 UTC.
+- New forecast group `lake_cerknica` with the model `lake_level`: ten days, once a day at 08:20 UTC. New series `soca:cerknica:level:daily`, written by the job `cerknica`. `GET /api/v1/lakes/cerknica/history` gives the coming days with their ranges and the courses of earlier years in `forecast`, so the dashboard shows them without a change of its own.
+- To deploy: pull, `infra cerknica --again` (about 26,000 new values, the daily level since 1954; the area is written again as it is), then `jobs restart forecast` and `api`, web build. The order matters: the restarted service makes up for the newest 08:20 UTC by itself within minutes, but asks only once, so the series must be there.
 
 ## 2026-12-22: Lake Cerknica, corrections after a look at the live pages (code)
 
@@ -28,6 +28,12 @@ Times are local (CET) unless marked UTC.
 
 - Whenever the answer had fallen out of the cache, `GET /api/v1/lakes/cerknica/history` took 6 s for a visitor without a login. The numbers of the series are now looked up before the readings are asked for: 0.24 s on sentinel, with the same answer.
 - To deploy: pull, `jobs restart api`.
+
+## 2026-12-22: Power cuts of three distributors, D-145 (code)
+
+- New source `power_cuts`: planned and unplanned cuts of Elektro Maribor, Gorenjska and Primorska, every 15 minutes, as events (`power_cut_planned`, `power_cut_unplanned`). For users with access to restricted data only. House numbers are dropped before anything is stored.
+- On the map the layer "Power cuts" shows the cuts that last and those announced, and says that the areas of Elektro Ljubljana and Elektro Celje are missing. Without access it says so, and shows no number.
+- To deploy: pull; `python -m soca_fm.registry sync --source power_cuts`; restart the scheduler, the loader and the API; web build. No migration.
 
 ## 2026-12-22: Lake Cerknica through time, D-148 (code)
 

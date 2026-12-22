@@ -340,9 +340,11 @@ class WaterForecast(Model):
     issued_at: dt.datetime | None = Field(None, description="None: there is no forecast of the last 36 hours.")
     rain_from: dt.datetime | None = Field(None, description="The run of the weather model whose rain was used.")
     rain_days: int = Field(
-        description="So many days ahead rain is foreseen well enough; the days after are much less certain."
+        7, description="After so many days ahead rain is hardly foreseen: the later days are much less certain."
     )
-    days: list[WaterAhead]
+    days: list[WaterAhead] = Field(
+        description="From the day after `issued_at` on: nine, or fewer when the rain was late."
+    )
     past: list[WaterCourse] = []
 
 

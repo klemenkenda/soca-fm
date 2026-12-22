@@ -13759,6 +13759,7 @@
         "additionalProperties": false,
         "properties": {
           "days": {
+            "description": "From the day after `issued_at` on: nine, or fewer when the rain was late.",
             "items": {
               "$ref": "#/components/schemas/WaterAhead"
             },
@@ -13787,7 +13788,8 @@
             "type": "array"
           },
           "rain_days": {
-            "description": "So many days ahead rain is foreseen well enough; the days after are much less certain.",
+            "default": 7,
+            "description": "After so many days ahead rain is hardly foreseen: the later days are much less certain.",
             "title": "Rain Days",
             "type": "integer"
           },
@@ -13806,7 +13808,6 @@
           }
         },
         "required": [
-          "rain_days",
           "days"
         ],
         "title": "WaterForecast",
@@ -20327,7 +20328,7 @@
     },
     "/api/v1/lakes/cerknica/history": {
       "get": {
-        "description": "The mean level of every day at Dolenje Jezero and the curve that turns a level into an area with its range.\nThe area is calculated by us, not measured. ARSO has not published the levels of 2025 to 16 November 2026.",
+        "description": "The mean level of every day at Dolenje Jezero and the curve that turns a level into an area with its range.\nThe area is calculated by us, not measured. `forecast` holds the coming days with their range, and what the lake did\nin earlier years from a similar level. ARSO has not published the levels of 2025 to 16 November 2026.",
         "operationId": "cerknica_history_api_v1_lakes_cerknica_history_get",
         "responses": {
           "200": {

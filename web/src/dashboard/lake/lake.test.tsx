@@ -26,7 +26,7 @@ const FORECAST: History['forecast'] = {
   issued_at: '2023-12-22T19:30:00Z', rain_from: null, rain_days: 1,
   days: [
     { day: '2023-12-23', level_cm: [330, 350, 380], area_m2: [10e6, 14.7e6, 17e6] },
-    { day: '2023-12-24', level_cm: [300, 360, 500], area_m2: null },
+    { day: '2023-12-24', level_cm: [300, 360, 500], area_m2: [null, null, null] },
   ],
   past: [{ year: 2020, level_cm: [340, 335] }],
 };

@@ -22,9 +22,10 @@ QUANTILES = [0.05, 0.5, 0.95]
 
 
 def context(level, behind=0.0, ahead=0.0, key=cerknica.DAILY, covariates=True):
+    """``behind``, ``ahead``: mm a day; the store has metres."""
     index, future = pd.date_range(end=T0, periods=120, freq=DAY), pd.date_range(T0 + DAY, periods=10, freq=DAY)
-    past = {"rain": np.full((1, 120), float(behind))}
-    coming = {"rain": np.broadcast_to(np.asarray(ahead, float), (1, 10)).copy()}
+    past = {"rain": np.full((1, 120), behind / 1000)}
+    coming = {"rain": np.broadcast_to(np.asarray(ahead, float) / 1000, (1, 10)).copy()}
     return Context("lake_cerknica", T0 + pd.Timedelta("500min"), DAY, [SeriesInfo(1, key, "arso_hydro")], index,
                    np.asarray(level, float)[None], future, past if covariates else {}, coming if covariates else {})  # fmt: skip
 
@@ -83,7 +84,7 @@ def test_the_area_of_a_forecast_holds_the_error_of_the_curve_too():
     assert mid == pytest.approx(at[1][0], abs=1) and low < min(at[0][0], at[1][1]) and high > max(at[2][0], at[1][2])
     same = cerknica._m2(340, 340, 340)
     assert same == pytest.approx([at[1][1], at[1][0], at[1][2]], abs=1)
-    assert cerknica._m2(470, 485, 500) is None
+    assert cerknica._m2(470, 485, 500) == [None] * 3
     assert cerknica._m2(460, 475, 500)[2] >= cerknica.area([475])[0][2] * 1e6 - 1
 
 
@@ -156,7 +157,8 @@ def test_the_outlook_is_the_newest_forecast_from_tomorrow_on_or_says_that_there_
     assert cerknica.outlook(db, at + dt.timedelta(hours=40))["days"] == []  # too old to be a forecast
 
 
-def test_from_the_gauge_and_the_rain_to_the_stored_forecast(db, gauge):
+@pytest.mark.parametrize(("mm", "low", "high"), [(0, 250, 319), (30, 380, 600)])
+def test_from_the_gauge_and_the_rain_to_the_stored_forecast(db, gauge, mm, low, high):
     """The whole way, with the real group: the job's daily level, ECMWF's run, the forecast, the outlook."""
     issue = dt.datetime(2026, 12, 22, 8, 20, tzinfo=dt.UTC)
     for i in range(20 * 24):
@@ -182,7 +184,7 @@ def test_from_the_gauge_and_the_rain_to_the_stored_forecast(db, gauge):
                          [nwp, start]).fetchone()[0]  # fmt: skip
         for step in range(0, 241 if back == 0 else 25, 12):
             db.execute("INSERT INTO forecast_value (run_id, series_id, valid_ts, q, value) VALUES (%s, %s, %s, -1, %s)",
-                       [run, rain, start + dt.timedelta(hours=step), step / 24 * 0.004])  # fmt: skip
+                       [run, rain, start + dt.timedelta(hours=step), step / 24 * (mm if back == 0 else 1) / 1000])  # fmt: skip
     db.commit()
     t = targets.load()
     done = run_forecast.issue(t.group("lake_cerknica"), t, issue, now=issue, conn=db)
@@ -190,5 +192,5 @@ def test_from_the_gauge_and_the_rain_to_the_stored_forecast(db, gauge):
     got = cerknica.outlook(db, issue + dt.timedelta(minutes=5))
     assert got["issued_at"] == issue and got["rain_from"].startswith("2026-12-22T00:00")
     assert [d["day"] for d in got["days"]] == [dt.date(2026, 12, 23) + dt.timedelta(days=i) for i in range(9)]
-    assert all(low < mid < high for low, mid, high in (d["level_cm"] for d in got["days"]))
-    assert 300 < got["days"][0]["level_cm"][1] < 380
+    assert all(a < b < c for a, b, c in (d["level_cm"] for d in got["days"]))
+    assert low < got["days"][-1]["level_cm"][1] < high  # the lake stood at 340 cm: metres are not taken for mm
