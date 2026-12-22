@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: ARSO rivers: only the hourly pages that are needed, D-141 (code)
+
+- `arso_hydro --mode recent` is no longer in the download queue: it asked 1,229 stations anew each day, 900 of them without such a page. New daily job `arso_rivers`: first the 194 gauges that have a page, once, then once a week those of which `arso_live` lacks a day (18 today).
+- The supervisor ends the process of a download that was taken out of the code. Before, it went on, also one that only waited in a queue.
+- To deploy: a pull; the supervisor reloads itself, ends the process that has waited for ARSO's gate since 21 December and starts the job. The first run takes about a day, since a page waits for each station and year of the weather archive.
+
 ## 2026-12-22: Lakes are easier to find (code)
 
 - The type `water_body` is called "Lake or pond" / "Jezero ali ribnik"; it was "Water body" / "Vodno telo", which nobody took for lakes.

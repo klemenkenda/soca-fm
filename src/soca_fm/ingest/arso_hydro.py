@@ -21,8 +21,11 @@ archive  Validated DAILY archive (hidarhiv), CSV, whole history in one request:
          Station lists are scraped from the <select> menus (257 rivers, 28 aquifers).
          NB: validated data currently ends 2024-12-31.
 recent   HOURLY last ~30 days from the AMP pages (H<sifra>_t_30.html,
-         G<sifra>_t_30.html). Run regularly (e.g. weekly) to fill the gap between
-         the validated archive and today and to build a sub-daily archive.
+         G<sifra>_t_30.html), of every station of the archive's menus; most have no such
+         page. By hand only: the two products below ask those that have one.
+wells    the same pages of the wells, every day.
+rivers   the same pages of the rivers and the sea, for the hours that arso_live does not
+         have: a station is asked once a week while a whole day of it is missing there (D-141).
 stations Station table: coords and flood thresholds of active stations from
          https://www.arso.gov.si/xml/vode/hidro_podatki_zadnji.xml, other coords from
          ARSO's INSPIRE downloads (ETRS89 lat/lon GML): surface stations by šifra,
@@ -484,6 +487,17 @@ SPEC = Connector(
             timeout=dt.timedelta(hours=10),
             late=dt.timedelta(days=4),
         ),
+        # the hours of the rivers that arso_live does not have, before the page's 30 days are over (D-141)
+        Product(
+            "rivers",
+            mode="periodic",
+            every=dt.timedelta(days=1),  # looks every day; a station is due once a week at most
+            job="arso_rivers",
+            args="--mode rivers",
+            title="ARSO rivers: hourly record of the gauges without live values",
+            timeout=dt.timedelta(hours=30),  # each page waits for a unit of the weather archive
+            late=dt.timedelta(days=4),
+        ),
         Product("stations", mode="import", chunked=False),
     ],  # the station table and coordinates
     default=("archive",),
@@ -507,7 +521,6 @@ SPEC = Connector(
     # the commands of the scheduler's download queue
     downloads=[
         Download("--mode archive", queue="noauth:arso_hydro"),
-        Download("--mode recent", queue="noauth:arso_hydro"),
         Download("--mode stations --wait-wfs 12", queue="noauth:arso_hydro_stations"),
     ],
 )
@@ -617,12 +630,80 @@ def _wells() -> pd.DataFrame:
     return pd.concat([known, rest], ignore_index=True) if len(rest) else known
 
 
+RIVERS_EVERY = dt.timedelta(days=7)
+RIVERS_SINCE = dt.date(2026, 12, 19)  # every page is asked once from this day on: the hours of 18 December
+LIVE_DAYS = range(2, 9)  # days back that arso_live must have; yesterday's file may not be written yet
+
+
+WELLS_FIRST = (dt.time(6, 30), dt.time(8, 20))  # UTC: the wells are read for the forecast of 08:20 (D-121)
+
+
+def _after_wells(now: dt.datetime) -> float:
+    """Seconds a river page has to wait so that it does not compete with the wells; 0 outside their time."""
+    if not WELLS_FIRST[0] <= now.time() < WELLS_FIRST[1]:
+        return 0.0
+    return (dt.datetime.combine(now.date(), WELLS_FIRST[1], now.tzinfo) - now).total_seconds()
+
+
+def _live_days(today: dt.date) -> dict[str, set[dt.date]]:
+    """The days of ``LIVE_DAYS`` on which the feed ``hydro`` of arso_live has a value, by station."""
+    first = today - dt.timedelta(days=LIVE_DAYS[-1])
+    out: dict[str, set[dt.date]] = {}
+    for p in source_dir("arso_live").glob("hydro_*.parquet"):
+        if p.name.split("_")[1][:8] < f"{first:%Y%m%d}":
+            continue
+        df = pd.read_parquet(p, columns=["series_id", "timestamp"])
+        days = pd.to_datetime(df["timestamp"], utc=True).dt.date
+        for sifra, d in set(zip(df["series_id"].str.split(":").str[3], days, strict=True)):
+            out.setdefault(sifra, set()).add(d)
+    return out
+
+
+def _river_pages() -> tuple[set[str], dict[str, str]]:
+    """The gauges known to have an hourly page, and the last day (YYYYMMDD) each was asked."""
+    d = source_dir(NAME)
+    asked: dict[str, str] = {}
+    known = {k.split(":")[3] for k in load_seen() if k.startswith("arso:hydro:surface:")}
+    for p in [*d.glob("recent_surface_*_*.parquet"), *(d / "_empty").glob("recent_surface_*_*")]:
+        _, _, sifra, day = p.name.split(".")[0].split("_")
+        asked[sifra] = max(asked.get(sifra, ""), day)
+        if p.suffix == ".parquet":
+            known.add(sifra)
+    return known, asked
+
+
+def _rivers(today: dt.date) -> pd.DataFrame:
+    """The gauges to ask today: those known to have an hourly page, not asked for a week, of which
+    arso_live lacks a whole day. Read from the files, so a gauge that drops out of the feed is taken
+    up by itself. A page that failed was not asked and is due again the next day."""
+    known, asked = _river_pages()
+    live = _live_days(today)
+    wanted = {today - dt.timedelta(days=n) for n in LIVE_DAYS}
+    due = []
+    for sifra in sorted(known):
+        last = asked.get(sifra, "")
+        if last == f"{today:%Y%m%d}":  # stays in today's plan: run_chunks sees that it is done
+            due.append(sifra)
+        elif last < f"{RIVERS_SINCE:%Y%m%d}":
+            due.append(sifra)
+        elif last <= f"{today - RIVERS_EVERY:%Y%m%d}" and not wanted <= live.get(sifra, set()):
+            due.append(sifra)
+    st = _stations_offline(["surface"])
+    have = st[st["sifra"].astype(str).isin(due)]
+    rest = sorted(set(due) - set(have["sifra"].astype(str)))
+    if rest:
+        have = pd.concat([have, pd.DataFrame([{"sifra": s, "kind": "surface"} for s in rest])], ignore_index=True)
+    return have
+
+
 def plan(product: str, opts: Options) -> list[Chunk]:
     """archive: one file per station (``archive_<kind>_<sifra>``), asked once. recent: one file per
     station and run day (``recent_<kind>_<sifra>_<day>``) with the rows newer than those of the
     runs before it."""
     if product == "wells":  # the same files as of "recent": a page asked today is not asked again
         return _chunks("recent", _wells(), opts)
+    if product == "rivers":
+        return _chunks("recent", _rivers(opts.today), opts)
     return _chunks(product, _stations_offline(opts.get("kinds", "surface,ground").split(",")), opts)
 
 
@@ -639,6 +720,8 @@ def run(product: str, opts: Options) -> list[str] | None:
         if opts.get("between") and not _within(opts.get("between")):
             return []  # not the time of day; a page asked today is not asked again anyway
         return _run(product, opts, arso_session(pause=opts.get("pause", 15.0)), ["ground"])
+    if product == "rivers":
+        return _run(product, opts, arso_session(pause=opts.get("pause", 15.0)), ["surface"])
     sess = arso_session(wait=True, pause=opts.get("pause", 15.0))  # paces every request; failures: rerun to resume
     kinds = opts.get("kinds", "surface,ground").split(",")
     wait_wfs = opts.get("wait_wfs", 0)
@@ -657,9 +740,13 @@ def run(product: str, opts: Options) -> list[str] | None:
 
 
 def _run(product: str, opts: Options, sess, kinds) -> list[str] | None:
-    wells = product == "wells"
+    wells, rivers = product == "wells", product == "rivers"
     if wells:
         product, st = "recent", _wells()
+    elif rivers:
+        if not _river_pages()[0]:
+            raise RuntimeError("no gauge with an hourly page is known: run --mode recent --kinds surface once")
+        product, st = "recent", _rivers(opts.today)
     else:
         with turn(NAME, yield_after=True):
             st = _station_table(sess, kinds, refresh=(product == "stations"))
@@ -688,6 +775,8 @@ def _run(product: str, opts: Options, sess, kinds) -> list[str] | None:
 
     def fetch_one(c: Chunk):
         s = c.item
+        if rivers and (wait := _after_wells(dt.datetime.now(dt.timezone.utc))):
+            long_sleep(wait, "the wells come first until 08:20 UTC")
         try:
             with turn(NAME, yield_after=True):
                 df = (

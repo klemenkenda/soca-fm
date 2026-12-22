@@ -544,6 +544,77 @@ def test_arso_wells_asks_only_wells_with_a_page_and_does_not_queue_behind_archiv
     assert ah.run("wells", opts) == [f"recent_ground_90040_{opts.today:%Y%m%d}"] and asked == [("ground", "90040")]
 
 
+def test_arso_rivers_asks_for_what_the_live_feed_lacks(tmp_path, monkeypatch):
+    import contextlib
+    from soca_fm.ingest import arso_hydro as ah, cli, common
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path / "raw")
+    monkeypatch.setattr(common, "CACHE_DIR", tmp_path / "cache")
+    monkeypatch.setattr(common, "PROVENANCE_DIR", tmp_path / "_prov")
+    monkeypatch.setattr(ah, "arso_session", lambda **k: None)
+    monkeypatch.setattr(ah, "turn", lambda *a, **k: contextlib.nullcontext())
+
+    def never(*a, **k):
+        raise AssertionError("a live service waits for no archive")
+    monkeypatch.setattr(ah, "backfill", never)
+    hydro, live = tmp_path / "raw" / "arso_hydro", tmp_path / "raw" / "arso_live"
+    hydro.mkdir(parents=True)
+    live.mkdir()
+
+    def feed(day, *stations):
+        t = pd.Timestamp(day, tz="UTC") + pd.Timedelta("12h")
+        pd.DataFrame({"series_id": [f"arso:hydro:surface:{s}:water_level_cm:live" for s in stations],
+                      "timestamp": t, "value": 1.0}).to_parquet(live / f"hydro_{day.replace('-', '')}.parquet")
+
+    asked, broken = [], set()
+
+    def page(sess, kind, sifra):
+        asked.append(sifra)
+        if sifra in broken:
+            raise OSError("no answer")
+        t = pd.date_range(end=pd.Timestamp(today, tz="UTC"), periods=720, freq="h")
+        return pd.DataFrame({"series_id": f"arso:hydro:{kind}:{sifra}:water_level_cm:hourly", "timestamp": t, "value": 1.0})
+    monkeypatch.setattr(ah, "fetch_recent", page)
+
+    def run(day):
+        nonlocal today
+        today = day
+        asked.clear()
+        _, opts = cli.parse_command(ah, ["--mode", "rivers"])
+        opts.today = dt.date.fromisoformat(day)
+        with contextlib.suppress(RuntimeError):
+            ah.run("rivers", opts)
+        return sorted(asked)
+
+    utc = dt.timezone.utc
+    assert [ah._after_wells(dt.datetime(2026, 12, 23, h, m, tzinfo=utc)) for h, m in ((6, 29), (6, 30), (8, 19), (8, 20))] \
+        == [0, 6600, 60, 0]
+    waits, slept = iter([6600.0, 0.0]), []                            # the first page comes in the time of the wells
+    monkeypatch.setattr(ah, "_after_wells", lambda now: next(waits, 0.0))
+    monkeypatch.setattr(ah, "long_sleep", lambda s, why: slept.append((s, len(asked))))
+    today = ""
+    _, opts = cli.parse_command(ah, ["--mode", "rivers"])
+    with pytest.raises(RuntimeError, match="no gauge"):               # nothing known yet: said, not passed over
+        ah.run("rivers", opts)
+    for name in ("recent_surface_1000_20261218", "recent_surface_2000_20261218", "recent_ground_90040_20261218", "archive_surface_3000"):
+        (hydro / f"{name}.parquet").touch()
+    for d in pd.date_range("2026-12-18", "2027-01-08"):               # 2000 is not in the feed; 1000 leaves it on 9 January
+        feed(f"{d:%Y-%m-%d}", "1000")
+    for d in pd.date_range("2027-01-09", "2027-01-20"):
+        feed(f"{d:%Y-%m-%d}", "4000")
+    assert run("2026-12-23") == ["1000", "2000"]                      # once all that have a page
+    assert slept == [(6600.0, 0)]                                     # slept once, before the page was asked
+    assert run("2026-12-23") == [] == run("2026-12-29")
+    broken.add("2000")
+    assert run("2026-12-30") == ["2000"] == run("2026-12-31")         # a page that failed is asked again the next day
+    broken.clear()
+    assert run("2027-01-07") == ["2000"]                              # a week was lost; the page still holds it
+    got = pd.concat([pd.read_parquet(f) for f in hydro.glob("recent_surface_2000_*.parquet") if f.stat().st_size])
+    t = got["timestamp"].sort_values()
+    assert t.is_unique and t.diff().max() == pd.Timedelta("1h")
+    assert run("2027-01-10") == []                                    # the day that 1000 lacks may still be on its way
+    assert run("2027-01-11") == ["1000"]
+
+
 def test_arso_hydro_recent_stores_only_new_rows(tmp_path, monkeypatch):
     """The page holds 30 days; a run stores the rows newer than those of the runs before it."""
     import contextlib
