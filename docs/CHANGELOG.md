@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Plan 17, radioactivity has a group of its own on the map (code)
+
+- Asked by the owner: URSJV's stations are no longer under Air but under Radioactivity, with their own colour, on the map, in the catalogue and on the pages of the state. Stations are coloured by their newest reading: from 250 nSv/h warning, from 500 nSv/h alarm (the levels of the alert rules), grey without a reading for 6 hours. Who sees them does not change: the source stays restricted.
+- The sources in the layers of the map have short names; the full title is in the hover.
+- The end of a series was up to an hour behind its latest value (the loader writes `series.last_ts` once an hour), so a chart ended early and a list gave the newest value an older time. The API now takes the time of `series_latest`.
+- Looked at: from 10 to 18 December most of URSJV's stations have no values (16 of 72 on some days). Its site has none either; the daily job reads the year again, so values filled in later will come.
+- To deploy: pull, `npm run build` in `web`, `jobs restart api`. No migration.
+
 ## 2026-12-22: Plan 13, air quality by the hour without downloading what we have (code)
 
 - `arso_live` asks for ARSO's last hour of air quality (7.5 kB) every hour, and for the 7-day file (1.2 MB) only to fill an hour it missed (D-117). Unchanged answers of every ARSO feed are not downloaded again (ETag). About 0.2 MB a day instead of 4.8 MB.

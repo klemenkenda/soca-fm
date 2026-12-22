@@ -247,10 +247,12 @@ _SERIES = """
     SELECT s.series_id, s.key, s.source_id, so.name AS source, s.entity_id, qn.code AS quantity, s.variable,
            NULLIF(NULLIF(s.meta ->> 'name', s.variable), s.statistic) AS name,
            s.unit, s.statistic, EXTRACT(epoch FROM s.period)::float8 AS period_s, s.time_label, s.time_source,
-           s.kind, s.official, s.access_class, s.first_ts, s.last_ts, s.n_obs{place}{more}
+           s.kind, s.official, s.access_class, s.first_ts, {last} AS last_ts, s.n_obs{place}{more}
     FROM series s JOIN source so ON so.source_id = s.source_id
     LEFT JOIN quantity qn ON qn.quantity_id = s.quantity_id{joins}
 """
+# the loader lets series.last_ts fall up to an hour behind; series_latest is exact
+_LAST = "greatest(s.last_ts, l.ts)"
 # the name of the series' place, when the caller may see the place
 _PLACE = """,
            (SELECT e.name FROM entity e WHERE e.entity_id = s.entity_id AND {seen}) AS place"""
@@ -416,8 +418,9 @@ def map_sites(conn: Conn, access: Access) -> dict[str, list[Row]]:
     seen = f"{access.clause('e.access_class')} AND {access.clause('s.access_class', 's.source_id')}"
     grouped = f"""
         SELECT e.entity_id, s.kind, so.name AS source, count(*) AS n,
-               max(s.last_ts) FILTER (WHERE s.last_ts < now() + interval '3 hours') AS last_ts
+               max({_LAST}) FILTER (WHERE {_LAST} < now() + interval '3 hours') AS last_ts
         FROM entity e JOIN series s ON s.entity_id = e.entity_id JOIN source so ON so.source_id = s.source_id
+        LEFT JOIN series_latest l ON l.series_id = s.series_id
         WHERE {seen} AND %(placed)s = (e.geom IS NOT NULL)
           AND (NOT e.type = ANY(%(skip)s) OR GeometryType(e.geom) = 'POINT')
         GROUP BY 1, 2, 3
@@ -484,6 +487,7 @@ def series(
         params["q"] = like(q)
     query = _SERIES.format(
         place=_PLACE.format(seen=access.clause("e.access_class")),
+        last=_LAST if latest else "s.last_ts",
         more=_LATEST_COLUMNS if latest else "",
         joins=_LATEST_JOINS if latest else "",
     )
@@ -497,6 +501,7 @@ def series_one(conn: Conn, access: Access, *, series_id: int | None = None, key:
     by = "s.series_id = %(id)s" if series_id is not None else "s.key = %(key)s"
     query = _SERIES.format(
         place=_PLACE.format(seen=access.clause("e.access_class")),
+        last=_LAST,
         more=_LATEST_COLUMNS + ", s.meta",
         joins=_LATEST_JOINS,
     )
@@ -511,7 +516,10 @@ def series_one(conn: Conn, access: Access, *, series_id: int | None = None, key:
 def series_with_latest(conn: Conn, access: Access, series_ids: Sequence[int]) -> list[Row]:
     """Of these ids, the series the caller may see, each with its latest value."""
     query = _SERIES.format(
-        place=_PLACE.format(seen=access.clause("e.access_class")), more=_LATEST_COLUMNS, joins=_LATEST_JOINS
+        place=_PLACE.format(seen=access.clause("e.access_class")),
+        last=_LAST,
+        more=_LATEST_COLUMNS,
+        joins=_LATEST_JOINS,
     )
     return _rows(
         conn,
