@@ -50,8 +50,8 @@
 }
 .choice button[aria-pressed='true'] { font-weight: 600; border-color: var(--accent); background: var(--accent-wash); }
 .choice button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.facts { max-width: 76ch; font-size: 14px; }
-.facts p { margin: 0 0 12px; color: var(--muted); }
+.facts { font-size: 14px; }
+.facts p { max-width: 76ch; margin: 0 0 12px; color: var(--muted); }
 .filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; }
 .filters input, .filters select {
   height: 38px; padding: 0 12px; font: inherit; font-size: 14px; color: var(--fg); background: var(--panel-solid);

@@ -1,19 +1,13 @@
-.plots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 18px 28px; margin: 4px 0 10px; }
-.plot { position: relative; margin: 0; min-width: 0; }
-.plot figcaption { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--fg); }
-.plot figcaption span { font-weight: 400; color: var(--muted); }
-.plot svg { display: block; width: 100%; overflow: visible; }
-.plot text { font-size: 12px; fill: var(--muted); font-variant-numeric: tabular-nums; }
-.plot text.value { font-weight: 600; fill: var(--fg); }
+.figure { max-width: 940px; margin: 0 0 16px; padding: 16px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.figure figcaption { margin: 0 0 10px; font-size: 15px; font-weight: 600; color: var(--fg); }
+.body { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-start; }
+.chart { flex: 1 1 420px; min-width: 0; }
+.chart svg { display: block; width: 100%; }
+.chart text { font-size: 12px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.chart text.value { font-size: 11px; font-weight: 600; fill: var(--fg); }
+.chart text.axis { font-size: 13px; fill: var(--fg); }
 .grid { stroke: var(--line); stroke-width: 1; }
-.base { stroke: var(--line-strong); stroke-width: 1; }
-.guide { stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 2 3; }
-.line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.strong { stroke-width: 3; }
-.dot { stroke: var(--panel-solid); stroke-width: 2; }
-.tip { position: absolute; z-index: 2; top: 24px; display: grid; gap: 3px; padding: 8px 10px; font-size: 12.5px; white-space: nowrap; color: var(--fg); background: var(--panel-solid); border: 1px solid var(--line-strong); border-radius: var(--radius); box-shadow: 0 4px 14px rgb(0 0 0 / 0.12); pointer-events: none; }
-.tip span { display: flex; align-items: center; gap: 7px; }
-.tip span b { margin-left: auto; padding-left: 12px; font-variant-numeric: tabular-nums; }
-.legend { display: flex; flex-wrap: wrap; gap: 5px 18px; margin: 6px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
-.legend li { display: flex; align-items: center; gap: 7px; }
-.key { flex: none; width: 16px; height: 3px; border-radius: 2px; }
+.zero { stroke: var(--muted); stroke-width: 1; }
+.legend { flex: 0 1 220px; display: grid; gap: 8px; margin: 6px 0 0; padding: 0; list-style: none; font-size: 13.5px; color: var(--fg); }
+.legend li { display: flex; align-items: flex-start; gap: 9px; }
+.key { flex: none; width: 20px; height: 12px; margin-top: 4px; }

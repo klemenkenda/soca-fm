@@ -1602,7 +1602,6 @@
     "newest": "Najnovejša je od {{time}}.",
     "noRun": "Napovedi še ni.",
     "rmse": "RMSE {{value}}",
-    "rmseIs": "RMSE je značilna velikost napake napovedi, pri kateri velike napake štejejo več; manj je bolje. Izračunan je na preteklih podatkih in velja za srednji kraj: pri polovici je manjši, pri polovici večji.",
     "search": "Poišči kraj",
     "place": "Kraj",
     "quantity": "Količina",
@@ -1622,8 +1621,10 @@
     "accuracyNoteDaily": "RMSE velja za dneve od 4 do 7 napovedi, preizkušeno na preteklih podatkih. R² je 1 pri popolni napovedi in 0 pri taki, ki ni boljša od povprečja niza.",
     "notTried": "še ni preizkušeno na preteklih podatkih",
     "model": "Vrednosti napoveduje model",
-    "hoursAhead": "ur naprej",
-    "rangeAhead": "{{range}} naprej"
+    "horizon": "Horizont napovedi",
+    "r2Title": "R² za modele in horizonte napovedi",
+    "r2Is": "R² je 1 pri popolni napovedi in 0 pri taki, ki ni boljša od povprečja. Vsi modeli so primerjani na istih preteklih napovedih.",
+    "rmseTitle": "RMSE po horizontih napovedi"
   },
   "model": {
     "noAbout": "Ta model še nima opisa.",
@@ -1694,9 +1695,7 @@
     "widened": "Njegov pas je razširjen s faktorjem iz preizkusov na preteklih podatkih, ker je bil preozek.",
     "places": "Napovedi po krajih",
     "notTried": "Še ni preizkušen na preteklih podatkih.",
-    "byQuantity": "Natančnost po količini in času vnaprej, mediana nizov",
     "beside": "Ob drugih modelih",
-    "period": "Preizkušeno na napovedih, izdanih med {{from}} in {{to}}, ne za vsak dan vmes; z izmerjenimi smo primerjali {{n}} vrednosti. Vsak model je videl le tisto, kar je bilo tedaj znano.",
     "same": "Vsi modeli na istih napovedih, izdanih med {{from}} in {{to}}: samo na tistih, ki jih je naredil vsak od njih. Z izmerjenim je bilo primerjanih {{n}} vrednosti tega modela.",
     "runs": "Zadnji izračuni",
     "issued": "Napoved z dne",
@@ -1707,8 +1706,7 @@
     "devices": {
       "cuda": "grafični kartici",
       "cpu": "procesorju"
-    },
-    "r2Better": "R², 1 je popolno in 0 nič boljše od povprečja"
+    }
   },
   "expected": {
     "title": "Pričakovana opozorila",

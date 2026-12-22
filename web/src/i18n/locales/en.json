@@ -1540,7 +1540,6 @@
     "newest": "The newest is of {{time}}.",
     "noRun": "No forecast has been made yet.",
     "rmse": "RMSE {{value}}",
-    "rmseIs": "RMSE is the typical size of the forecast error, with large misses counting more; lower is better. It is from trials on history and holds for a middling place: half do better, half worse.",
     "search": "Find a place",
     "place": "Place",
     "quantity": "Quantity",
@@ -1558,8 +1557,10 @@
     "accuracyNoteDaily": "RMSE is that of the days 4 to 7 of a forecast, tried on history. R² is 1 for a perfect forecast and 0 for one no better than the mean of the series.",
     "notTried": "not tried on history yet",
     "model": "The values are predicted by the model",
-    "hoursAhead": "hours ahead",
-    "rangeAhead": "{{range}} ahead"
+    "horizon": "Prediction horizon",
+    "r2Title": "R² for the models and prediction horizons",
+    "r2Is": "R² is 1 for a perfect forecast and 0 for one no better than the mean. All models are compared on the same past forecasts.",
+    "rmseTitle": "RMSE by prediction horizon"
   },
   "model": {
     "noAbout": "This model has no description yet.",
@@ -1630,9 +1631,7 @@
     "widened": "Its band is widened by a factor from the tests on history, because it was too narrow.",
     "places": "Forecasts by place",
     "notTried": "Not tried on history yet.",
-    "byQuantity": "Accuracy by quantity and time ahead, median of the series",
     "beside": "Beside the other models",
-    "period": "Tried on forecasts issued between {{from}} and {{to}}, not on every day between; {{n}} values were compared with what was measured. Each model saw only what was known at the time.",
     "same": "All models on the same forecasts, issued between {{from}} and {{to}}: only those that every one of them made. {{n}} values of this model were compared with what was measured.",
     "runs": "Newest runs",
     "issued": "Forecast of",
@@ -1643,8 +1642,7 @@
     "devices": {
       "cuda": "graphics card",
       "cpu": "processor"
-    },
-    "r2Better": "R², 1 is perfect and 0 no better than the mean"
+    }
   },
   "expected": {
     "title": "Expected warnings",
