@@ -7,6 +7,7 @@ bike_station,Bike-sharing station,Postaja za izposojo koles,point,false
 charging_site,Charging site,Polnilno mesto,point,false
 border_crossing,Border crossing,Mejni prehod,point,true
 power_plant,Power plant,Elektrarna,point,true
+small_power_plant,Small power plant,Mala elektrarna,point,false
 substation,Substation,Transformatorska postaja,point,true
 power_line,Power line,Daljnovod,line,true
 gas_point,Gas network point,Točka plinovodnega omrežja,point,true
@@ -36,6 +37,7 @@ tunnel,Tunnel,Predor,line,true
 railway_segment,Railway segment,Odsek železniške proge,line,false
 railway_station,Railway station,Železniška postaja,point,false
 airport,Airport,Letališče,point,true
+airfield,Airfield,Vzletišče,point,false
 port,Port,Pristanišče,point,true
 hospital,Hospital,Bolnišnica,point,true
 health_centre,Health centre,Zdravstveni dom,point,true

@@ -2168,6 +2168,63 @@ The end of a download is given as a span between its speed over the last day and
 
 **Consequences.** Days above a limit are counted from the right hours (2026: 98 station-days above 50 µg/m3 or 100, depending on the label; no station above 35 days). The air forecasts filled gaps of ARSO's feed with values one hour off; their back-tests have to be run again.
 
+## D-144: Every power plant and airfield whose place is given, small ones as a type of their own (2026-12-22)
+
+**Context.** The twin had 23 power plants, four of them without a position, and 6 airports under the names of villages. No register of plants with positions is open: the declarations at the Energy Agency carry none, and the cadastre has only areas of hydropower plants. The user allowed OpenStreetMap for this and wants all plants shown, whatever their size.
+
+**Decision.**
+
+- **Owners first, then the cadastre, then OpenStreetMap.** `infra/places.csv` holds the plants of Soške elektrarne (29) and the four large ones of Savske elektrarne, positions of three thermal plants, and the airports Portorož and Cerklje ob Krki. Neither owner states a licence, so only facts are taken and the owner is named. What OpenStreetMap has within 400 m of a hydropower plant (100 m solar, 1 km others), or under the same name within 3 km, is that plant.
+- **Two new types that are not critical**, `small_power_plant` (under 10 MW, or of unknown power) and `airfield`. As critical ones they would have put hundreds of roofs among the critical places in flood zones, burnt areas and landslides, and airstrips among what depends on a substation. New in those counts are only the 9 large plants, the 4 that get a position, and 2 airports.
+- **Objects close together are one plant**: 1,850 solar objects become 712 places.
+- **No owners.** The connector drops the tag `operator`. A small hydropower plant keeps its name only when it begins with a settlement or watercourse within 5 km, since many are called after a family; a name with a sole trader's in it is dropped. A plant without a name is called after its settlement, with a number where there are several, which it keeps.
+- **Not taken:** emergency generators, plants that give only heat, what is disused, what has no kind.
+- **The whole extract is read once and thrown away** (0.3 GB, by hand, at most once a month and only when there is a newer one); half a megabyte stays. ODbL: everything of it has the origin `osm:<id>`.
+
+**Consequences.** The map says that it shows about 1 in 90 solar plants (69,641 with 1,571 MW at the end of 2025, by the ministry). The three airports the cadastre has no name for get the names people know, and a nameless hydropower plant is called MHE, not HE: "HE Cerkno" was a small one, 2 km from the plant of that name.
+
+## D-146: The level and area of Lake Cerknica for the coming days (2026-12-22)
+
+**Context.** The owner wants to see on the lake's dashboard what may happen with it. The rain that ECMWF forecast is stored with every run since January 2023, so a forecast can be tested with what was really known.
+
+**Decision.** `lake_level`, group `lake_cerknica`: the daily mean of the level at Dolenje Jezero for ten days, once a day at 08:20 UTC. One set of boosted trees reads the level of the last week, the rain of the last 90 days, ECMWF's rain ahead and the season. It was fitted on ARSO's days of 1990 to 2024 with rain from ERA5-Land (CC BY; not E-OBS, whose licence is non-commercial). `scripts/fit_cerknica_level.py` fits and tests; `forecast/lake_level.npz` holds the trees (45 kB).
+
+Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of those mornings. Mean error in cm by day ahead:
+
+| | 1 | 3 | 5 | 7 | 10 |
+|---|---|---|---|---|---|
+| As on the last day | 6.6 | 18.8 | 29.6 | 38.9 | 50.5 |
+| Rain ahead unknown | 3.9 | 11.1 | 19.8 | 28.3 | 39.6 |
+| With ECMWF's rain | 3.1 | 8.4 | 13.4 | 18.6 | 26.8 |
+
+- It is better than "as on the last day" on all ten days, in both years and both halves of the year (the script prints each).
+- **The band** (5 to 95 %) comes from these errors, apart for much and little rain ahead. Taken from one year it held too few values of 2023, so it is 1.25 times as wide: now at least 90 % on every day in either year.
+- **After the seventh day rain is hardly foreseen** (correlation with what fell 0.5 on the seventh day, 0.3 on the eighth). The answer says so in `rain_days`, for the page to show.
+- **The area** of each day comes from the curve of D-143. Its range holds the error of the level and that of the curve, taken as independent. Above 480 cm there is no area.
+- **A series of its own**, `soca:cerknica:level:daily`: ARSO's archive since 1954, then the mean of each whole local day of the live gauge. On the gauge's own series the scores of this forecast and of the river forecasts would overwrite each other.
+- **When the rain is late**, the newest earlier run is read: yesterday's reaches one day less far, so the last day is missing. Without any run there is no forecast, only the two reference models. A forecast older than 36 hours is not shown as one.
+- **Beyond the forecast: courses, not a forecast.** What the lake did in earlier years in the 60 days after a similar level (15 cm) at this time of the year (15 days). Similar to the newest reading, on its day: at first it was the mean of the day before, and on 22 December, with the lake rising by 30 cm in a day, all courses lay too low.
+
+**Consequences.** `weather.py` gives the rain of a step as the growth of the sum over the whole step. Before, a step longer than the run's own got only its last interval; no group used that. The forecasts are scored each day like the others, against "as on the last day".
+
+## D-143: The area of Lake Cerknica is calculated from its gauge and shown as a range (2026-12-22)
+
+**Context.** The lake comes and goes, so no register has it. A study (`docs/studies/cerknica.md`) found that the level at Dolenje Jezero (ARSO 5680) gives its area: fitted on 54 clear Sentinel-2 scenes of October to April, with a mean error of 76 ha on years not used for the fit. In December 2026 the satellites saw 29 to 227 ha more than the curve, for a reason not known. The owner chose to show what there is now, and to have a better model designed meanwhile.
+
+**Decision.**
+
+- **The lake is an entity** of the type `water_body`. Its shape is the largest extent seen from space (17.2 km²).
+- **Its area is three derived series**: the area and both ends of the range that holds 9 of 10 errors on years not used for the fit. Never one number alone, always with its time and "calculated by us, not measured".
+- **By the day since 1954, and at the times of the gauge since 17 November 2026.** Between them nothing: ARSO has not published the levels of 2025 to 16 November 2026. The zero of the gauge has very probably not moved since 1954 (the study); that the lake bed is the same is assumed.
+- **The page says that the images of December 2026 were used for the range**, so the range is not tested on newer ones. Where there is no area it says why: an old level, one too high, or none.
+- **The page says that the area is probably too low.** An independent map by ZRC SAZU (January 2026) has 1.5 to 2.4 km² more at 140 to 420 cm, above what our own errors allow at most of those levels (the study has the table). **The upper end of the range therefore reaches to that map**, until there is a better model; the middle stays ours.
+- **No area above 480 cm**: no scene was seen there. That leaves out 568 of 25,754 days, the highest floods (61 days in 2014).
+- **May to September** the page says that it is less certain: satellites cannot check it, since plants hide the water.
+- **The curve is a file in the repository**, made by `scripts/build_cerknica.py`. The server fetches no scenes.
+- The series belong to the source `arso_hydro`: silence is noticed at the gauge, not twice.
+
+**Consequences.** After a new curve, or when ARSO publishes another year: `soca_fm.infra cerknica --again`. The averages by hour and day of years before the last month are not filled by themselves: the pages read the daily series as they are, but who asks the API for averages before 2008 gets none until `store.maintenance aggregates` has run over those years. **The outline** is that of the nearest 10 cm of level, from the level at which each pixel turned to water on the images; from 250 cm on, since below it the lake is scattered water (overlap with the images 0.49, above it 0.85).
+
 ## D-141: Hourly river pages only where the live feed has none (2026-12-22)
 
 **Context.** ARSO's pages with the last 30 days by the hour were a download of the queue, with one part per station and day. The plan so named 1,229 new parts each midnight and could never end; only 321 of the stations have such a page. At one request in 20 seconds or more it would have taken most of the 1,500 requests a day from the weather archive. What is really missing is small: 18 of 194 gauges are not in `arso_live`, and all lack some hours of 18 December.
@@ -2181,3 +2238,77 @@ The end of a download is given as a span between its speed over the last day and
 - **A download taken out of the code ends**, its process too.
 
 **Not covered:** gaps in `arso_live` shorter than a day, and gauges that get an hourly page later; `--mode recent --kinds surface` by hand finds those.
+
+## D-145: Power cuts from the distributors' own pages, with a login only (2026-12-22)
+
+**Context.** Nobody publishes Slovenia's power cuts as open data. The five distributors show them on their pages. Gorenjska and Primorska allow non-commercial use; Maribor allows use within the law, with the source named; Ljubljana and Celje forbid copying and passing on without their written permission.
+
+**Decision.**
+
+- **Maribor, Gorenjska and Primorska are read; Ljubljana and Celje are not**, until they permit it. The map says so, since an empty area would read as "no cuts".
+- **The source is `restricted`**: the same rule holds in the API, on the map, in counts and downloads.
+- **No house numbers.** They are dropped in the connector, before the first file is written, and so is the name of a station's branch, which can be a house. The street or settlement stays.
+- **Planned and unplanned are types of their own**, apart from `grid_outage`, which is ENTSO-E's power stations and lines.
+- **A cut that leaves the list** ends then, or is deleted when it had not begun. Each distributor has files of its own, so that a silent site ends nothing.
+
+**Consequences.** No history before the first run. The number of customers cut off is not known: nobody states it.
+
+## D-148: Lake Cerknica has a dashboard with one slider from 1954 into the days ahead (2026-12-22)
+
+**Context.** The area of the lake is known by the day since 1954 (D-143), and the owner asked for a dashboard with a slider through time, the future included.
+
+- **One grid instead of 25,000 outlines.** A picture of 34 kB holds for every 10 m the level that floods it; the browser draws any day from it. The levels of all days and the curve come in one answer of the API.
+- **The areas are made in the browser from the curve that the API sends**, by the same straight lines as in `cerknica.area()`. A new curve needs no change of the page.
+- **Three kinds of days look different.** The past; today, with the newest reading; and the days ahead, violet and dashed, the water striped where only a higher level would reach. Without a forecast the slider ends today and says so.
+- **What is not known stays empty.** Days without a level are hatched on the slider and grey in the drawing, and play runs through them. Above the highest level seen from space there is no area. Below 250 cm there is no outline: specks show how much water there is, not where.
+- **Scenery is named as scenery**: hills, trees, reeds, birds and the colours of the floor.
+
+## D-149: The snow on Kredarica has a dashboard, counted by winters (2026-12-22)
+
+**Context.** ARSO's daily depth and new snow at Kredarica (2513 m) go back to 1955, with 50 days missing, all in autumn 1955. The owner asked for a dashboard like those of the buoy Vida and Lake Cerknica: the snow growing and melting, this winter against all others.
+
+- **A winter runs from August to July** and is named by both years. The deepest snow mostly comes in March to May, and some lies into July. A winter that is not over, or lacks more than 60 days, is drawn but not ranked.
+- **The drawing has one scale for what is measured**: the pole, the snow at the pole, a person of 175 cm and the usual range. The hut, the mountain and the falling flakes are scenery, and the page says so.
+- **Zero is called "no snow cover"**, not "0 cm": it means no continuous cover at the station.
+- **No trend is claimed.** The page gives the means of the winters beginning in 1961-1990 and 1991-2020, and says that single winters differ far more and that we do not know whether the place of measuring ever moved. Depths are rounded to 5 cm since about 1985.
+- **No forecast.** It would need the snowfall of a weather model for this height and a model of settling and melting, tested on this record.
+- **Whole series by the day are a route of their own** (`/series/days`), general and not made for this page, so that the next dashboard with a slider through time needs no new one.
+
+**Consequences.** The page is as fresh as the daily archive we hold, and says the date of the last value.
+
+## D-152: Free spaces at Ljubljana's car parks from the page of LPT, with a login only (2026-12-22)
+
+**Context.** The twin had no car park in Ljubljana. The city's company LPT shows the state of its car parks on a public page. It names no licence and no terms of use, its robots.txt allows everything, and there is no open feed.
+
+**Decision.**
+
+- **`restricted`** until LPT says otherwise, as for ELES and Borzen: the owner agreed on 2026-12-22. The car parks as objects are restricted too, with name and place only. An object has no source of its own, so an account that is cleared for restricted data sees that they exist without a grant for LPT, but no number.
+- **Only car parks that give a number** (24 of 51), and only the spaces for visitors. A word such as "free" or "open" is not made into a number.
+- **The page's clock is the time of a value.** It has no date, so a page that stands still stores nothing, and a clock over an hour old is an error.
+- **Places** come from LPT's pages, for four car parks from OpenStreetMap (marked in `coord_source`). PH Kolezija, PH Rog and Pokopališče Polje are given by neither and have no position.
+- **2014 is a step of its own.** The crawl of 16 car parks was never loaded (`atena`, `bundle2014`). Its car parks have other numbers; which is which today is to be checked before the two are joined.
+
+**Consequences.** No history between 2014 and the first run. A change of the page's layout stops the source with an error instead of giving wrong counts.
+
+## D-151: The daily values of 13 main weather stations are asked for every day (2026-12-22)
+
+**Context.** The archive of ARSO's weather stations is a download: an open year is read once and completed after its end (D-135). So the daily values of the main stations ended on 16 or 17 December, the day before they were read. The live feed has no snow depth for Kredarica, and its dashboard needs one. How often open parts are refreshed was left to the owner, who approved this for these stations only.
+
+**Decision.**
+
+- **A job of its own, `arso_meteo_main`, for a fixed list of 13 stations.** It is a list and not "every station with a daily file", since the archive will bring files of more than a thousand others.
+- **One request per station and day.** The day is noted before the station is asked, so neither a failure nor a restart asks twice. The next day brings what was lost.
+- **From the first day that is not whole, not from the newest value.** ARSO has precipitation and snow of a day before its temperature: on 18 December 7 of the 13 stations had 17 December only in part. A variable silent for a week has ended and holds nothing back.
+- **Between 10:00 and 20:00 UTC**, away from the wells and their forecast (06:30 to 08:20). It waits only for its turn between two units of the archive, not for the end of the archive, and keeps the 1,500 requests a day.
+- **The archive's own completion in February stays.** It catches corrections of the last week of the year; earlier corrections are not looked for.
+- **A silent ARSO shows.** After two days without a new value from any station the job reports failure, and Operations warns two days later.
+
+**Not known yet:** at what hour ARSO adds a day. The newest value is expected to be one or two days old.
+
+## D-153: The wind feed of NAP is stored as it comes, in m/s (2026-12-22)
+
+**Context.** DATEX II defines `windSpeed` in km/h, and the road weather stations of NAP follow it. The separate feed `b2b.wind`, eight stations in the Vipava valley, does not. ARSO's station at Podnanos, 143 m from that of the feed, reads 3.74 times as much over 82 common hours (correlation 0.97). All 6,864 values are whole tenths of km/h divided by 3.6.
+
+**Decision.** The label is corrected to m/s and the values stay as they came. Turning them into km/h would have meant rewriting stored values, their hourly and daily means and the files, for the same information. `semantics.csv` can now name one dataset of a source (`wind:windSpeed`), which wins over the plain variable.
+
+**If the feed is ever corrected**, its values become 3.6 times larger from one day to the next, and the label has to change from that day on. The valid range of m/s (75 and 90) catches only the strongest of them.

@@ -100,6 +100,16 @@ SYSTEM = [
         timeout=60,
         late=2880,
     ),
+    # the area of Lake Cerknica from the level of its gauge (D-143)
+    Service(
+        "cerknica",
+        "soca_fm.infra cerknica",
+        30,
+        title="Lake Cerknica: area from the level",
+        group="system",
+        timeout=10,
+        late=240,
+    ),
     # the rules (plan 11): alerts from the values the loader brought. --quiet until somebody reads the queue "notify"
     Service(
         "rules",

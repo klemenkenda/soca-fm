@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
 import type { Schemas } from '../api/client';
-import { useEntity, useEntitySearch, useEntityTypes, useMapBase } from '../api/queries';
+import { useEntity, useEntitySearch, useEntityTypes, useMapBase, useWaterNow } from '../api/queries';
 import { Attribution } from '../components/Attribution';
 import { EntityDrawer } from '../components/map/EntityDrawer';
 import { corners, FIRST, GROUPS, lookOf, SECTIONS_FROM, type Look } from '../components/map/entityKinds';
@@ -27,14 +27,19 @@ import { placeName } from '../placeName';
 type EntityType = Schemas['EntityType'];
 
 const ON_KEY = 'soca-objects-on';
-/** set once the lakes, which came later, were added to what somebody had chosen before */
-const LAKES_KEY = 'soca-objects-lakes';
+/** types that came later, each with the key that says it was added once to what somebody had chosen before */
+const LATER: [key: string, types: string[]][] = [
+  ['soca-objects-lakes', ['water_body']],
+  ['soca-objects-plants', ['small_power_plant', 'airfield']],
+];
 const BASE_KEY = 'soca-objects-base';
 const NETWORKS = ['roads', 'rivers'] as const;
 type Network = (typeof NETWORKS)[number];
 const FLOODS: Flood[] = ['Q10', 'Q100', 'Q500', 'valid'];
 const NETWORK_COLOUR: Record<Network, string> = { roads: 'var(--dim)', rivers: 'var(--seq-4)' };
 const NONE: never[] = [];
+const WATER_PANE = 'water-today';
+const LAKE_M = 11_000; // the width of the map that holds the whole of Lake Cerknica
 
 /** A river's line by its width class: from afar thin and alike, as there are many; nearer as wide as the river. */
 function riverWidth(widthClass: number, zoom: number): number {
@@ -49,7 +54,7 @@ function readOn(): Set<string> {
     if (saved) {
       const on = new Set(JSON.parse(saved) as string[]);
       // who switched everything off wants an empty map
-      if (on.size > 0 && !localStorage.getItem(LAKES_KEY)) on.add('water_body');
+      if (on.size > 0) for (const [key, types] of LATER) if (!localStorage.getItem(key)) types.forEach((x) => on.add(x));
       return on;
     }
   } catch {
@@ -133,7 +138,7 @@ export function EntityMapPage() {
   });
   useEffect(() => {
     localStorage.setItem(ON_KEY, JSON.stringify([...on]));
-    localStorage.setItem(LAKES_KEY, '1');
+    for (const [key] of LATER) localStorage.setItem(key, '1');
   }, [on]);
   useEffect(() => localStorage.setItem(BASE_KEY, basemap), [basemap]);
 
@@ -259,14 +264,43 @@ export function EntityMapPage() {
   // a chosen object is brought into view, and its type is shown while it is chosen
   const entity = useEntity(selected ?? 0, lang, selected != null);
   const { lat, lon, type } = entity.data ?? {};
+  const comesAndGoes = entity.data?.attrs.water_today === true;
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the type is known only once the answer is here
     if (selected != null && type) setOn((o) => (o.has(type) ? o : changed(o, [type], true)));
   }, [type, selected]);
   useEffect(() => {
     if (!map || lat == null || lon == null) return;
-    if (!map.getBounds().pad(-0.1).contains([lat, lon])) map.panTo([lat, lon]);
-  }, [map, lat, lon]);
+    // the water of such a lake is to be seen, not only where the lake is
+    if (comesAndGoes) {
+      map.invalidateSize(); // the panel beside the map has just opened
+      map.fitBounds(L.latLng(lat, lon).toBounds(LAKE_M), { maxZoom: 13 });
+    } else if (!map.getBounds().pad(-0.1).contains([lat, lon])) map.panTo([lat, lon]);
+  }, [map, lat, lon, comesAndGoes]);
+
+  // the water that is there now, over the largest extent of a lake that comes and goes
+  const water = useWaterNow(selected ?? 0, selected != null && comesAndGoes);
+  const outline = water.data?.outline;
+  useEffect(() => {
+    if (!map || !outline) return;
+    const colour = resolve('var(--obj-lake)', map.getContainer());
+    // above the tiles of the objects, under what is written on the map; clicks belong to the objects
+    const pane = map.getPane(WATER_PANE) ?? map.createPane(WATER_PANE);
+    pane.style.zIndex = '410';
+    pane.style.pointerEvents = 'none';
+    const renderer = L.svg({ pane: WATER_PANE });
+    const shape: L.GeoJSONOptions & L.PathOptions = {
+      pane: WATER_PANE,
+      renderer,
+      interactive: false,
+      style: { color: colour, weight: 1.5, fillColor: colour, fillOpacity: 0.55 },
+    };
+    const drawn = L.geoJSON(outline as unknown as GeoJSON.GeoJsonObject, shape).addTo(map);
+    return () => {
+      drawn.remove();
+      renderer.remove();
+    };
+  }, [map, outline, dark]);
 
   const word = search.trim();
   const found = useEntitySearch(word, lang);
@@ -364,6 +398,7 @@ export function EntityMapPage() {
                             {x.code === 'road_segment' && x.n_placed > 0 && on.has(x.code) && Math.round(zoom) < SECTIONS_FROM && (
                               <p className={own.lack}>{t('entityMap.zoomInRoads')}</p>
                             )}
+                            {x.code === 'small_power_plant' && x.n_placed > 0 && <p className={own.lack}>{t('entityMap.plantsHint')}</p>}
                             {x.n_placed < x.n && (
                               <p className={own.lack}>
                                 {x.n_placed === 0

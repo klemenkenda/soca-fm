@@ -138,6 +138,8 @@ UNITS = {
     "numberOfVehicles": "count",
     "occupancy": "%",
 }
+# DATEX II says km/h, but the feed b2b.wind gives m/s: every value is a tenth of km/h divided by 3.6 (D-153)
+UNITS_OF = {("wind", "windSpeed"): "m/s"}
 _GENERIC_LEAVES = set(UNITS) | {"value", "dewPointTemperature"}
 
 
@@ -227,7 +229,7 @@ def parse_quantity(root, key, fetched, meta):
                         "station": station,
                         "param": param,
                         "datex_type": dtype,
-                        "unit": UNITS.get(name, name),
+                        "unit": UNITS_OF.get((key, name)) or UNITS.get(name, name),
                         "lat": _num(lat.text) if lat is not None else None,
                         "lon": _num(lon.text) if lon is not None else None,
                         "name": nm.text.strip() if nm is not None and nm.text else None,

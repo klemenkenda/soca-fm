@@ -867,6 +867,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/entities/{entity_id}/water": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The area of a lake that comes and goes, as it is now
+         * @description Only for an entity with `water_today` among its attributes (Lake Cerknica); others answer 404. The area is
+         *     calculated by us from the level of a gauge, by a curve fitted on satellite images: show it with its range.
+         */
+        get: operations["water_api_v1_entities__entity_id__water_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events": {
         parameters: {
             query?: never;
@@ -1197,6 +1218,28 @@ export interface paths {
          *     `widget` have a definition only: 404 here.
          */
         get: operations["indicator_api_v1_indicators__code__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lakes/cerknica/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lake Cerknica day by day since 1954
+         * @description The mean level of every day at Dolenje Jezero and the curve that turns a level into an area with its range.
+         *     The area is calculated by us, not measured. `forecast` holds the coming days with their range, and what the lake did
+         *     in earlier years from a similar level. ARSO has not published the levels of 2025 to 16 November 2026.
+         */
+        get: operations["cerknica_history_api_v1_lakes_cerknica_history_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1709,6 +1752,27 @@ export interface paths {
          * @description The same as `/series/{series_id}`, for who knows the series by its key.
          */
         get: operations["series_by_key_api_v1_series_by_key_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/series/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whole series by the day
+         * @description Every day from the first value to the last, None where there is none: the value of a daily series, or the mean of the
+         *     readings of a day (UTC). Series that do not exist, or that the caller may not see, are left out; 404 if none is left.
+         */
+        get: operations["series_days_api_v1_series_days_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2610,7 +2674,7 @@ export interface components {
             layout: components["schemas"]["Place"][];
             /** Widgets */
             widgets: {
-                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["TextWidget"];
+                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["TextWidget"];
             };
         };
         /** DashboardVersion */
@@ -2698,6 +2762,25 @@ export interface components {
              * @description The values; with a resolution the mean of each bucket.
              */
             value: (number | null)[];
+        };
+        /** DaysSeries */
+        DaysSeries: {
+            /**
+             * Entity Id
+             * @description Where it is measured, at `/entities/{entity_id}`.
+             */
+            entity_id?: number | null;
+            /** Key */
+            key: string;
+            /** Series Id */
+            series_id: number;
+            /** Unit */
+            unit?: string | null;
+            /**
+             * Values
+             * @description One per day from `first` on; None where there is no value.
+             */
+            values: (number | null)[];
         };
         /** DensityCell */
         DensityCell: {
@@ -4706,6 +4789,30 @@ export interface components {
             /** Threads */
             threads: number;
         };
+        /**
+         * LakeWidget
+         * @description Lake Cerknica: its floor filling and emptying along the years, or one of the pictures that go with it.
+         */
+        LakeWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "lake";
+            /**
+             * View
+             * @default scene
+             * @enum {string}
+             */
+            view: "scene" | "weeks" | "sameday" | "year" | "years";
+        };
         /** Latest */
         Latest: {
             /** Prev Ts */
@@ -6528,6 +6635,25 @@ export interface components {
              */
             value: (number | null)[];
         };
+        /**
+         * SeriesDays
+         * @description Whole series by the day, short enough to be read at once: for pictures that go through all years.
+         */
+        SeriesDays: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * First
+             * Format: date
+             * @description The day of the first value of every series here.
+             */
+            first: string;
+            /** Series */
+            series: components["schemas"]["DaysSeries"][];
+        };
         /** SeriesDetail */
         SeriesDetail: {
             /**
@@ -6816,6 +6942,30 @@ export interface components {
              * @constant
              */
             type: "Polygon";
+        };
+        /**
+         * SnowWidget
+         * @description The snow at Kredarica: growing and melting at the hut since 1955, or one of the pictures that go with it.
+         */
+        SnowWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "snow";
+            /**
+             * View
+             * @default scene
+             * @enum {string}
+             */
+            view: "scene" | "winter" | "winters" | "sameday" | "years";
         };
         /** Source */
         Source: {
@@ -7473,6 +7623,218 @@ export interface components {
         UserList: {
             /** Items */
             items: components["schemas"]["User"][];
+        };
+        /**
+         * WaterAhead
+         * @description What is expected of the lake on a day to come: low, middle and high (5, 50 and 95 %).
+         */
+        WaterAhead: {
+            /**
+             * Area M2
+             * @description With the error of the curve in it; None above `top_cm`.
+             */
+            area_m2: [
+                number | null,
+                number | null,
+                number | null
+            ];
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Level Cm */
+            level_cm: [
+                number,
+                number,
+                number
+            ];
+        };
+        /**
+         * WaterCourse
+         * @description What the lake did in an earlier year from a similar level at this time of the year: not a forecast.
+         */
+        WaterCourse: {
+            /**
+             * Level Cm
+             * @description One per day, from the day after `issued_at` on, or after today without one.
+             */
+            level_cm: (number | null)[];
+            /** Year */
+            year: number;
+        };
+        /** WaterForecast */
+        WaterForecast: {
+            /**
+             * Days
+             * @description From the day after `issued_at` on: nine, or fewer when the rain was late.
+             */
+            days: components["schemas"]["WaterAhead"][];
+            /**
+             * Issued At
+             * @description None: there is no forecast of the last 36 hours.
+             */
+            issued_at?: string | null;
+            /**
+             * Past
+             * @default []
+             */
+            past: components["schemas"]["WaterCourse"][];
+            /**
+             * Rain Days
+             * @description After so many days ahead rain is hardly foreseen: the later days are much less certain.
+             * @default 7
+             */
+            rain_days: number;
+            /**
+             * Rain From
+             * @description The run of the weather model whose rain was used.
+             */
+            rain_from?: string | null;
+        };
+        /**
+         * WaterHistory
+         * @description The level of the lake's gauge day by day, and the curve that makes areas of it.
+         */
+        WaterHistory: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * Curve
+             * @description Rows of level in cm, area, lower and upper end of its range in ha; straight lines between them.
+             */
+            curve: [
+                number,
+                number,
+                number,
+                number
+            ][];
+            /**
+             * Entity Id
+             * @description The lake itself, at `/entities/{entity_id}`.
+             */
+            entity_id?: number | null;
+            /**
+             * First
+             * Format: date
+             * @description The day of the first item of `levels`; the others follow day by day.
+             */
+            first: string;
+            /** @description None while nobody makes one, or when it is old. */
+            forecast?: components["schemas"]["WaterForecast"] | null;
+            images: components["schemas"]["WaterImages"];
+            /** Largest M2 */
+            largest_m2: number;
+            /**
+             * Level Cm
+             * @description The newest reading.
+             */
+            level_cm?: number | null;
+            /**
+             * Levels
+             * @description Mean level of the day in cm; None where there is none.
+             */
+            levels: (number | null)[];
+            /**
+             * Outline From Cm
+             * @description Below this level the lake is scattered water.
+             */
+            outline_from_cm: number;
+            /**
+             * Top Cm
+             * @description The highest level at which the lake was seen from space; no area above it.
+             */
+            top_cm: number;
+            /**
+             * Ts
+             * @description The time of the newest reading.
+             */
+            ts?: string | null;
+        };
+        /** WaterImages */
+        WaterImages: {
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /**
+             * N
+             * @description How many satellite images the calculation was fitted on.
+             */
+            n: number;
+        };
+        /**
+         * WaterNow
+         * @description The area of a lake that comes and goes: calculated from the level of its gauge, not measured.
+         */
+        WaterNow: {
+            /**
+             * Area M2
+             * @description The area at that level.
+             */
+            area_m2?: number | null;
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * High M2
+             * @description Its upper end.
+             */
+            high_m2?: number | null;
+            images: components["schemas"]["WaterImages"];
+            /**
+             * Largest M2
+             * @description The largest extent seen.
+             */
+            largest_m2: number;
+            /**
+             * Level Cm
+             * @description The newest level of the gauge.
+             */
+            level_cm?: number | null;
+            /**
+             * Low M2
+             * @description The lower end of the range that held 9 of 10 errors.
+             */
+            low_m2?: number | null;
+            /**
+             * Outline
+             * @description GeoJSON of the water at that level, calculated too; none below `outline_from_cm`.
+             */
+            outline?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Outline From Cm
+             * @description Below this level the lake is scattered water and gets no outline.
+             */
+            outline_from_cm: number;
+            /**
+             * Top Cm
+             * @description The highest level at which the lake was seen from space.
+             */
+            top_cm: number;
+            /**
+             * Ts
+             * @description Its time.
+             */
+            ts?: string | null;
+            /**
+             * Why Not
+             * @description Why there is no area: no level, one older than 6 hours, or one above `top_cm`.
+             */
+            why_not?: ("no_level" | "old" | "too_high") | null;
         };
         /** Xref */
         Xref: {
@@ -10365,6 +10727,64 @@ export interface operations {
             };
         };
     };
+    water_api_v1_entities__entity_id__water_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaterNow"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     events_api_v1_events_get: {
         parameters: {
             query?: {
@@ -11273,6 +11693,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    cerknica_history_api_v1_lakes_cerknica_history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaterHistory"];
                 };
             };
             /** @description No such thing, or not one the caller may see. */
@@ -12878,6 +13354,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SeriesDetail"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    series_days_api_v1_series_days_get: {
+        parameters: {
+            query: {
+                /** @description The text identifiers of 1 to 4 series. */
+                key: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesDays"];
                 };
             };
             /** @description No such thing, or not one the caller may see. */

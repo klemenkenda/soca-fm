@@ -334,6 +334,28 @@ def test_a_poll_younger_than_its_day_table_still_counts(store, data):
     assert loader.verify(only=["plants_live"])["differences"] == []
 
 
+def test_a_notice_of_a_source_newer_than_the_loader_waits_for_its_next_start(store, data, monkeypatch):
+    from soca_fm.events import files as event_files
+    from soca_fm.store import loader
+
+    path = data / "raw" / "newfeed" / "files" / "20261222" / "a.json"
+    path.parent.mkdir(parents=True)
+    path.write_text("[]", encoding="utf-8")
+    note = json.dumps({"path": "raw/newfeed/files/20261222/a.json", "source": "newfeed"})
+    outbox = data / "outbox"
+    outbox.mkdir(exist_ok=True)
+    (outbox / "20261222T210000_a.json").write_text(note, encoding="utf-8")
+    waiting = lambda: sorted(p.parent.name for p in outbox.rglob("*_a.json"))  # noqa: E731
+    assert loader.run(once=True) == 0 and waiting() == ["unknown"]
+    assert loader.run(once=True) == 0 and waiting() == ["unknown"]          # tried again, still not known
+    real = event_files.kind_of
+    monkeypatch.setattr(event_files, "kind_of", lambda p: "new" if "newfeed" in p else real(p))
+    read = []
+    monkeypatch.setattr(event_files, "load_file",
+                        lambda p, source, **kw: read.append(p) or loader.LoadResult(p, source, "loaded"))
+    assert loader.run(once=True) == 0 and len(read) == 1 and waiting() == ["20261222"]
+
+
 def test_without_the_database_the_notices_wait(store, data, monkeypatch, caplog):
     from soca_fm import config
     from soca_fm.store import db as store_db
@@ -489,6 +511,7 @@ def test_compression_and_aggregates_after_the_backfill(store):
         assert conn.execute("SELECT ts, mean, min, max, n FROM obs_1h ORDER BY ts").fetchall() == [
             (old.to_pydatetime(), 2.0, 1.0, 3.0, 3), ((old + pd.Timedelta(hours=1)).to_pydatetime(), 4.5, 4.0, 5.0, 2)]
         assert conn.execute("SELECT mean, n FROM obs_1d").fetchall() == [(3.0, 5)]          # the invalid value is left out
+        assert maintenance.aggregates(pause_s=0, conn=conn, first_day=dt.date(2026, 1, 5)) == {"obs_1h": 1, "obs_1d": 1}
     # a late correction into a compressed chunk still works
     df.loc[0, "value"] = 1.5
     r = loader.load_file(write("goriva", "old", df), "goriva")
