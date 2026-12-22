@@ -69,7 +69,6 @@ export function Year({ lake }: { lake: Lake }) {
   const [full, empty] = [middles.reduce((a, b) => (b.v > a.v ? b : a), middles[0]!), middles.reduce((a, b) => (b.v < a.v ? b : a), middles[0]!)];
   // from today on it is a forecast, and drawn as one
   const ahead = Array.from({ length: lake.end - lake.today + 1 }, (_, k) => lake.at(lake.today + k)).filter((m) => m.level !== null && m.date.getUTCFullYear() === year);
-  const courses = lake.date(lake.today).getUTCFullYear() === year ? lake.courses : [];
   return (
     <>
       <Plot
@@ -117,16 +116,6 @@ export function Year({ lake }: { lake: Lake }) {
               ) : null))}
               <path d={`M${[...band, ...back].join('L')}Z`} className={css.usual} />
               <path d={line(usual.map((u, s) => (u ? [x(s), y(u.middle)] : null)))} className={css.median} />
-              {courses.map((c) => (
-                <path
-                  key={c.year}
-                  className={css.course}
-                  d={line(c.levels.flatMap((v, k) => {
-                    const d = lake.date(c.from + k);
-                    return d.getUTCFullYear() !== year ? [] : [v == null ? null : ([x(slotOf(d)), y(v)] as [number, number])];
-                  }))}
-                />
-              ))}
               <path d={line(Array.from({ length: 366 }, (_, s) => (s === 59 && !leap ? 'skip' : (dayOf(s) ?? 0) > lake.today ? null : levelAt(s))).flatMap((v, s) => (v === 'skip' ? [] : [v === null ? null : ([x(s), y(v)] as [number, number])])))} className={css.thisYear} />
               {ahead.length > 1 && (
                 <>
@@ -149,7 +138,6 @@ export function Year({ lake }: { lake: Lake }) {
           { name: t('lake.median'), colour: 'var(--muted)', kind: 'line' },
           { name: t('lake.eightOfTen'), colour: 'color-mix(in srgb, var(--field-water) 24%, var(--panel))' },
           ...(ahead.length > 1 ? [{ name: t('lake.forecast'), colour: 'color-mix(in srgb, var(--field-mobility) 50%, var(--panel))' }] : []),
-          ...(courses.length ? [{ name: t('lake.courses'), colour: 'var(--field-mobility)', kind: 'line' as const }] : []),
         ]}
       />
       <p className={css.small}>{t('lake.yearNote')}</p>
@@ -159,6 +147,100 @@ export function Year({ lake }: { lake: Lake }) {
           const u = usual[slotOf(new Date(Date.UTC(2024, m, 15)))];
           return [dateName(slotOf(new Date(Date.UTC(2024, m, 15))), lang), u ? `${num(u.middle, 0)} cm` : '', u ? size(lake.areaAt(u.middle)?.area ?? 0) : ''];
         })}
+      />
+    </>
+  );
+}
+
+/** The forecast, and beside it what the lake did in earlier years from a similar level: these are no forecast, and look so. */
+export function Weeks({ lake }: { lake: Lake }) {
+  const { t, day, num, size } = useWords(lake);
+  const { courses, today } = lake;
+  const ahead = Array.from({ length: lake.end - today + 1 }, (_, k) => lake.at(today + k));
+  const n = Math.max(ahead.length, ...courses.map((c) => c.from + c.levels.length - today));
+  const height = 300;
+  const top = 100 * Math.ceil(Math.max(300, ...ahead.map((m) => m.between?.[1] ?? m.level ?? 0), ...courses.flatMap((c) => c.levels.map((v) => v ?? 0))) / 100);
+  const y = (v: number) => UP + (1 - v / top) * (height - UP - DOWN);
+  /** The levels of the earlier years on a day, the lowest first. */
+  const then = (step: number) => courses.flatMap((c) => c.levels[today + step - c.from] ?? []).sort((a, b) => a - b);
+  if (n < 2) return <p className={css.read}>{t('lake.weeks.nothing')}</p>;
+  return (
+    <>
+      <Plot
+        height={height}
+        n={n}
+        left={LEFT}
+        right={RIGHT}
+        label={t('lake.weeks.label')}
+        read={(step) => {
+          const k = step ?? ahead.length - 1;
+          const m = ahead[k];
+          const levels = then(k);
+          return (
+            <p className={css.read}>
+              {`${day(lake.date(today + k))}: `}
+              {m?.kind === 'future' && t('lake.weeks.expected', { middle: num(m.level!, 0), low: num(m.between![0], 0), high: num(m.between![1], 0) })}
+              {m?.kind === 'today' && m.level !== null && t('lake.levelIs', { level: num(m.level, 0) })}
+              {levels.length > 0 && ` ${t('lake.weeks.then', { count: levels.length, low: num(levels[0]!, 0), high: num(levels.at(-1)!, 0) })}`}
+            </p>
+          );
+        }}
+      >
+        {(width, at) => {
+          const x = (step: number) => LEFT + ((step + 0.5) / n) * (width - LEFT - RIGHT);
+          const [upper, lower] = [1, 0].map((e) => ahead.map((m, k) => (m.level === null ? null : `${x(k).toFixed(1)} ${y(m.between?.[e] ?? m.level).toFixed(1)}`)).filter(Boolean));
+          return (
+            <>
+              {Array.from({ length: top / 100 + 1 }, (_, k) => k * 100).map((v) => (
+                <g key={v}>
+                  <path d={`M${LEFT} ${y(v)}H${width - RIGHT}`} className={css.rule} />
+                  <text x={LEFT - 6} y={y(v) + 4} textAnchor="end">
+                    {v}
+                  </text>
+                </g>
+              ))}
+              {Array.from({ length: Math.ceil(n / (width < 460 ? 20 : 10)) }, (_, k) => k * (width < 460 ? 20 : 10)).map((step) => (
+                <text key={step} x={x(step)} y={height - 8} textAnchor={step ? 'middle' : 'start'}>
+                  {step ? t('lake.daysOn', { n: step }) : t('lake.preset.today')}
+                </text>
+              ))}
+              {courses.map((c) => (
+                <path key={c.year} className={css.course} d={line([...(ahead[0]!.level === null ? [] : [[x(0), y(ahead[0]!.level)] as [number, number]]), ...c.levels.flatMap((v, k) => (c.from + k <= today ? [] : [v == null ? null : ([x(c.from + k - today), y(v)] as [number, number])]))])} />
+              ))}
+              {ahead.length > 1 && (
+                <>
+                  <path className={css.fan} d={`M${[...upper!, ...[...lower!].reverse()].join('L')}Z`} />
+                  <path className={css.middle} d={line(ahead.map((m, k) => (m.level === null ? null : [x(k), y(m.level)])))} />
+                </>
+              )}
+              {at !== null && <path d={`M${x(at)} ${UP}V${height - DOWN}`} className={css.cursor} />}
+            </>
+          );
+        }}
+      </Plot>
+      <Key
+        items={[
+          ...(ahead.length > 1 ? [{ name: t('lake.forecast'), colour: 'color-mix(in srgb, var(--field-mobility) 50%, var(--panel))' }] : []),
+          ...(courses.length ? [{ name: t('lake.weeks.courses'), colour: 'var(--field-water)', kind: 'line' as const }] : []),
+        ]}
+      />
+      <div className={css.notes}>
+        {ahead.length > 1 ? <p>{t('lake.rainNote', { n: lake.raw.forecast!.rain_days })}</p> : <p>{t('lake.noForecast')}</p>}
+        {courses.length > 0 && <p>{t('lake.weeks.how', { count: courses.length })}</p>}
+      </div>
+      <Table
+        head={[t('lake.weeks.day'), t('lake.weeks.levelAhead'), t('lake.weeks.areaAhead'), t('lake.weeks.levelThen')]}
+        rows={Array.from({ length: n - 1 }, (_, k) => k + 1)
+          .filter((k) => k < ahead.length || k % 5 === 0)
+          .map((k) => {
+            const [m, levels] = [ahead[k], then(k)];
+            return [
+              day(lake.date(today + k)),
+              m?.between ? `${num(m.level!, 0)} (${num(m.between[0], 0)}–${num(m.between[1], 0)}) cm` : '',
+              m?.area ? `${size(m.area.area)} (${num(m.area.low)}–${num(m.area.high)})` : '',
+              levels.length ? `${num(levels[0]!, 0)}–${num(levels.at(-1)!, 0)} cm` : '',
+            ];
+          })}
       />
     </>
   );

@@ -13,7 +13,7 @@ export function useWords(lake: Lake) {
   /** The one sentence that says it all: for the slider and for tables. */
   const say = (m: Moment) => {
     if (m.level === null) return `${day(m.date)}: ${t('lake.noLevel')}`;
-    const water = m.area ? t('lake.areaRange', { area: size(m.area.area), low: num(m.area.low), high: size(m.area.high) }) : t('lake.tooHigh', { top: lake.raw.top_cm });
+    const water = m.area ? t('lake.areaRange', { area: size(m.area.area), low: num(m.area.low), high: size(m.area.high) }) : t(m.kind === 'future' ? 'lake.tooHighAhead' : 'lake.tooHigh', { top: lake.raw.top_cm });
     return `${day(m.date)}: ${t('lake.levelIs', { level: num(m.level, 0) })}, ${water}`;
   };
   /** Beside something known. */

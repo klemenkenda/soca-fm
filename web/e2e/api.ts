@@ -875,7 +875,7 @@ function lake(table: Record<string, Answer>) {
       entity_id: 1, first: '1954-01-01', levels, ts: '2026-12-22T19:00:00Z', level_cm: 342, outline_from_cm: 250, top_cm: 480, largest_m2: 17_170_000,
       curve: [[0, 11, 0, 75], [250, 384, 266, 544], [350, 1472, 1260, 1612], [480, 1703, 1491, 1717]],
       images: { n: 54, first: '2018-04-21', last: '2026-12-12' }, attribution: [CREDIT],
-      forecast: null,
+      forecast: { issued_at: null, rain_from: null, rain_days: 7, days: [], past: [] },
     },
   };
 }

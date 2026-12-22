@@ -322,8 +322,8 @@ class WaterAhead(Model):
 
     day: dt.date
     level_cm: Range
-    area_m2: tuple[float | None, float | None, float | None] = Field(
-        description="With the error of the curve in it; None above `top_cm`."
+    area_m2: Range | None = Field(
+        None, description="With the error of the curve in it; None where a level is above `top_cm`."
     )
 
 
@@ -331,12 +331,17 @@ class WaterCourse(Model):
     """What the lake did in an earlier year from a similar level at this time of the year: not a forecast."""
 
     year: int
-    level_cm: list[float | None] = Field(description="One per day, from the day after `issued_at` on.")
+    level_cm: list[float | None] = Field(
+        description="One per day, from the day after `issued_at` on, or after today without one."
+    )
 
 
 class WaterForecast(Model):
-    issued_at: dt.datetime
+    issued_at: dt.datetime | None = Field(None, description="None: there is no forecast of the last 36 hours.")
     rain_from: dt.datetime | None = Field(None, description="The run of the weather model whose rain was used.")
+    rain_days: int = Field(
+        description="So many days ahead rain is foreseen well enough; the days after are much less certain."
+    )
     days: list[WaterAhead]
     past: list[WaterCourse] = []
 

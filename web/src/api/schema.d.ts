@@ -4770,7 +4770,7 @@ export interface components {
              * @default scene
              * @enum {string}
              */
-            view: "scene" | "sameday" | "year" | "years";
+            view: "scene" | "weeks" | "sameday" | "year" | "years";
         };
         /** Latest */
         Latest: {
@@ -7547,13 +7547,13 @@ export interface components {
         WaterAhead: {
             /**
              * Area M2
-             * @description With the error of the curve in it; None above `top_cm`.
+             * @description With the error of the curve in it; None where a level is above `top_cm`.
              */
-            area_m2: [
-                number | null,
-                number | null,
-                number | null
-            ];
+            area_m2?: [
+                number,
+                number,
+                number
+            ] | null;
             /**
              * Day
              * Format: date
@@ -7573,7 +7573,7 @@ export interface components {
         WaterCourse: {
             /**
              * Level Cm
-             * @description One per day, from the day after `issued_at` on.
+             * @description One per day, from the day after `issued_at` on, or after today without one.
              */
             level_cm: (number | null)[];
             /** Year */
@@ -7585,14 +7585,19 @@ export interface components {
             days: components["schemas"]["WaterAhead"][];
             /**
              * Issued At
-             * Format: date-time
+             * @description None: there is no forecast of the last 36 hours.
              */
-            issued_at: string;
+            issued_at?: string | null;
             /**
              * Past
              * @default []
              */
             past: components["schemas"]["WaterCourse"][];
+            /**
+             * Rain Days
+             * @description So many days ahead rain is foreseen well enough; the days after are much less certain.
+             */
+            rain_days: number;
             /**
              * Rain From
              * @description The run of the weather model whose rain was used.

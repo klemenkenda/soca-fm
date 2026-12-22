@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Lake Cerknica: the coming days on its dashboard (code)
+
+- The slider goes on into the days of the forecast (D-146), each with its range; from the eighth day on the page says that rain is hardly foreseen. A new picture, the coming weeks: the forecast, and what the lake did in earlier years from a similar level, named as past years and not as a forecast.
+- Without a forecast of the last 36 hours the slider ends today, as before.
+- To deploy, after D-146: pull, `jobs restart api`, web build, `python -m soca_fm.api.dashboards sync`.
+
 ## 2026-12-22: Forecast of the level and area of Lake Cerknica, D-146 (code)
 
 - New forecast group `lake_cerknica` with the model `lake_level`: ten days, once a day at 08:20 UTC. New series `soca:cerknica:level:daily`, written by the job `cerknica`. `infra.cerknica.outlook()` gives the coming days with their ranges and the courses of earlier years. For the dashboard: `web/src/dashboard/lake/floor.png`, the level from which each pixel is water.
@@ -12,10 +18,12 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-22: Lake Cerknica, corrections after a look at the live pages (code)
 
 - The panel of the map names the Copernicus Sentinel data, as their licence asks. The largest extent is dashed also when the lake is chosen, as the text says. The whole lake is in view beside the panel. The lake's page has paragraphs, details behind "More", and the names of its series in both languages.
+
 ## 2026-12-22: Lake Cerknica: the water follows the day in play (code)
 
 - In play, and while the slider was dragged quickly, the water stood still while the day, level and area went on. It was seen on the live page and not in the tests, which ran with less motion. Now every day of play is drawn as it is, and a browser test compares the drawn water with the level named, with and without motion.
 - To deploy: pull, web build.
+
 ## 2026-12-22: Lake Cerknica: its history in a quarter of a second (code)
 
 - Whenever the answer had fallen out of the cache, `GET /api/v1/lakes/cerknica/history` took 6 s for a visitor without a login. The numbers of the series are now looked up before the readings are asked for: 0.24 s on sentinel, with the same answer.

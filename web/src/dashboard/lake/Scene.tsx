@@ -229,7 +229,7 @@ export function Scene({ lake }: { lake: Lake }) {
                       <p>{compare(m.area.area)}</p>
                     </>
                   ) : (
-                    <p>{t('lake.tooHigh', { top: lake.raw.top_cm })}</p>
+                    <p>{t(m.kind === 'future' ? 'lake.tooHighAhead' : 'lake.tooHigh', { top: lake.raw.top_cm })}</p>
                   )}
                 </section>
               )}
@@ -286,13 +286,17 @@ export function Scene({ lake }: { lake: Lake }) {
                 </>
               )}
             </p>
-            {m.kind === 'future' && <p>{t('lake.aheadNote')}</p>}
+            {m.kind === 'future' && (
+              <p>
+                {t('lake.aheadNote')} {index > lake.rainEnds && <strong>{t('lake.rainNote', { n: lake.raw.forecast!.rain_days })}</strong>}
+              </p>
+            )}
             {loose && <p>{t('lake.loose', { from: lake.raw.outline_from_cm })}</p>}
             <details>
               <summary>{t('lake.about')}</summary>
               <p>{t('waterToday.other')}</p>
               {m.level !== null && month >= 5 && month <= 9 && <p>{t('waterToday.summer')}</p>}
-              {!lake.raw.forecast && <p>{t('lake.noForecast')}</p>}
+              {lake.end === lake.today && <p>{t('lake.noForecast')}</p>}
               <p>{t('lake.sceneNote')}</p>
             </details>
           </div>

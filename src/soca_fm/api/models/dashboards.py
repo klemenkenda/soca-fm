@@ -151,7 +151,7 @@ class LakeWidget(Widget):
     """Lake Cerknica: its floor filling and emptying along the years, or one of the pictures that go with it."""
 
     type: Literal["lake"]
-    view: Literal["scene", "sameday", "year", "years"] = "scene"
+    view: Literal["scene", "weeks", "sameday", "year", "years"] = "scene"
 
 
 class TextWidget(Widget):

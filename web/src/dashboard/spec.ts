@@ -39,7 +39,7 @@ export const NEW: { [K in Kind]: { widget: Of<K>; w: number; h: number } } = {
 /** What the buoy's widget can show. */
 export const BUOY_VIEWS = ['scene', 'currents', 'year', 'layers', 'rose', 'storms'] as const;
 /** What the widget of Lake Cerknica can show. */
-export const LAKE_VIEWS = ['scene', 'sameday', 'year', 'years'] as const;
+export const LAKE_VIEWS = ['scene', 'weeks', 'sameday', 'year', 'years'] as const;
 export const KINDS = Object.keys(NEW) as Kind[];
 
 export const EMPTY: DashboardSpec = { layout: [], filters: { period: '7d' }, widgets: {} };

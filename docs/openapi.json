@@ -6826,6 +6826,7 @@
             "default": "scene",
             "enum": [
               "scene",
+              "weeks",
               "sameday",
               "year",
               "years"
@@ -13669,43 +13670,29 @@
         "description": "What is expected of the lake on a day to come: low, middle and high (5, 50 and 95 %).",
         "properties": {
           "area_m2": {
-            "description": "With the error of the curve in it; None above `top_cm`.",
-            "maxItems": 3,
-            "minItems": 3,
-            "prefixItems": [
+            "anyOf": [
               {
-                "anyOf": [
+                "maxItems": 3,
+                "minItems": 3,
+                "prefixItems": [
                   {
                     "type": "number"
                   },
                   {
-                    "type": "null"
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
                   }
-                ]
+                ],
+                "type": "array"
               },
               {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "type": "null"
               }
             ],
-            "title": "Area M2",
-            "type": "array"
+            "description": "With the error of the curve in it; None where a level is above `top_cm`.",
+            "title": "Area M2"
           },
           "day": {
             "format": "date",
@@ -13732,8 +13719,7 @@
         },
         "required": [
           "day",
-          "level_cm",
-          "area_m2"
+          "level_cm"
         ],
         "title": "WaterAhead",
         "type": "object"
@@ -13743,7 +13729,7 @@
         "description": "What the lake did in an earlier year from a similar level at this time of the year: not a forecast.",
         "properties": {
           "level_cm": {
-            "description": "One per day, from the day after `issued_at` on.",
+            "description": "One per day, from the day after `issued_at` on, or after today without one.",
             "items": {
               "anyOf": [
                 {
@@ -13780,9 +13766,17 @@
             "type": "array"
           },
           "issued_at": {
-            "format": "date-time",
-            "title": "Issued At",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: there is no forecast of the last 36 hours.",
+            "title": "Issued At"
           },
           "past": {
             "default": [],
@@ -13791,6 +13785,11 @@
             },
             "title": "Past",
             "type": "array"
+          },
+          "rain_days": {
+            "description": "So many days ahead rain is foreseen well enough; the days after are much less certain.",
+            "title": "Rain Days",
+            "type": "integer"
           },
           "rain_from": {
             "anyOf": [
@@ -13807,7 +13806,7 @@
           }
         },
         "required": [
-          "issued_at",
+          "rain_days",
           "days"
         ],
         "title": "WaterForecast",
