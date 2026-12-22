@@ -7,9 +7,12 @@ import os
 import pandas as pd
 import pytest
 
+from soca_fm.forecast import dataset
+from soca_fm.forecast.targets import SeriesInfo
 from soca_fm.ingest import cli, common, eea_aq, nib_buoy, sensor_community
 from soca_fm.ingest.chunks import Chunk
 from soca_fm.ingest.contract import default_options
+from soca_fm.registry import normalise
 
 TODAY = dt.date(2026, 12, 20)
 
@@ -123,7 +126,45 @@ def test_eea_plan_and_run(raw, monkeypatch):
     assert (rec["station_code"], rec["station_id"], rec["pollutant"], rec["freq"], rec["period"], rec["unit"],
             rec["dataset"], rec["sampling_point"]) == ("SI0001A", "SI0001A", "NO2", "1h", "1 hour", "µg/m3", "E1a",
                                                         "SPO-SI0001A_00001_100")
+    assert rec["time_label"] == "period_end"
+    # a series written before the label was known gets it at the next run, though its file is not fetched again
+    path = raw / "eea_aq" / "series.jsonl"
+    day = {"series_id": "eea:aq:SPO-SI0001A_00005_100:PM10:day", "period": "1 day"}
+    path.write_text("".join(json.dumps(r) + "\n" for r in ({k: v for k, v in rec.items() if k != "time_label"}, day)),
+                    encoding="utf-8")
     assert eea_aq.run("e1a", opts) == []                           # on disk: not asked again
+    hour, day_now = [json.loads(x) for x in path.read_text("utf-8").splitlines()]
+    assert hour == rec and "time_label" not in day_now
+    before = path.stat().st_mtime_ns
+    eea_aq.label_series()
+    assert path.stat().st_mtime_ns == before                       # nothing to say: not written
+
+
+def test_an_hour_of_eea_is_the_same_hour_as_in_arsos_own_feed(tmp_path):
+    """PM10 of one station on 2026-12-22 as both publishers gave it: ARSO rounds and stamps the end of the
+    hour in UTC, EEA's Start is in UTC+1. The forecast fills gaps of the one with the other."""
+    f = tmp_path / "SPO-SI0001A_00005_101.parquet"
+    start = pd.date_range("2026-12-22 12:00", periods=6, freq="h")
+    pd.DataFrame({
+        "Samplingpoint": "SI/SPO-SI0001A_00005_101", "Pollutant": 5, "Start": start, "End": start + pd.Timedelta("1h"),
+        "Value": [12.52, 11.88, 12.54, 11.78, 13.45, 18.51], "AggType": "hour", "Validity": 1, "Verification": 3,
+    }).to_parquet(f)
+    arso_ts = pd.date_range("2026-12-22T12:00Z", periods=6, freq="h")
+    feeds = [
+        ("eea_aq", eea_aq.to_tidy(f), eea_aq.meta_of("eea:aq:SPO-SI0001A_00005_101:PM10:hour", "E2a").record()),
+        ("arso_live", pd.DataFrame({"timestamp": arso_ts, "value": [13, 12, 13, 12, 13, 19]}),
+         {"series_id": "arso:aq:E411:pm10:1h", "domain": "aq", "variable": "pm10", "period": "1 hour",
+          "time_label": "period_end"}),
+    ]
+    infos, rows = [], []
+    for i, (source, df, meta) in enumerate(feeds):
+        r = normalise.normalise(source, meta)
+        infos.append(SeriesInfo(i, r.key, source, statistic=r.statistic, period=pd.Timedelta(r.period).to_pytimedelta(),
+                                time_label=r.time_label))
+        rows.append(pd.DataFrame({"series_id": i, "ts": df["timestamp"], "value": df["value"].astype(float)}))
+    assert [s.time_label for s in infos] == ["period_end", "period_end"]
+    eea, arso = dataset.to_grid(pd.concat(rows), infos, pd.Timedelta("1h"), arso_ts)
+    assert eea.round().tolist() == [13, 12, 13, 12, 13, 19] == arso.tolist()
 
 
 # ------------------------------------------------------------------ nib_buoy
