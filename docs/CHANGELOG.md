@@ -4,6 +4,10 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22 02:53: Deployed, fast scenarios and pages that reload after an update
+
+sentinel at the merge of #217 (with #173): web built, `scenarios` restarted. Celje at 100 years, run again: 2.3 s instead of 461 s, every row of the result the same.
+
 ## 2026-12-22: Plan 15, a page open during an update loads itself again (code)
 
 - After a web build an open page could show "Unexpected Application Error!": it asked for a part whose name belonged to the old build. It now loads itself again, at most once in half a minute (`web/src/reload.ts`). Pages opened before this is deployed still need a reload by hand.
