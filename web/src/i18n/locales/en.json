@@ -1524,7 +1524,8 @@
       "data": "Sensors that went silent, stand still or measure something impossible.",
       "system": "Sources and jobs that do not bring what they should."
     },
-    "openForecasts": "See the forecasts"
+    "openForecasts": "See the forecasts",
+    "fine": "{{n}} of {{all}} work"
   },
   "wells": {
     "title": "Where the water will rise and fall",

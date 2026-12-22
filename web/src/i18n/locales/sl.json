@@ -1592,7 +1592,8 @@
       "data": "Senzorji, ki so utihnili, stojijo ali merijo nekaj nemogočega.",
       "system": "Viri in opravila, ki ne prinašajo, kar bi morali."
     },
-    "openForecasts": "Poglej napovedi"
+    "openForecasts": "Poglej napovedi",
+    "fine": "deluje {{n}} od {{all}}"
   },
   "wells": {
     "title": "Kje se bo voda dvignila in kje znižala",
