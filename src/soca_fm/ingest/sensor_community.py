@@ -10,7 +10,9 @@ averaged to 15 minutes, stored at the interval start:
 Low-cost sensors without calibration: PM is too high in humid air and fog, temperature is affected by sun and
 housing. So PM is flagged ``invalid`` (hidden from readers and alerts, kept in the raw files) where the humidity
 sensor of the same place reads ``HUMID`` % or more in that quarter hour, and at the top of the sensor's range
-(``PM_TOP``, the SDS011's 999.9 ug/m3), where it no longer measures. Positions are rounded by the project. Only sensors that were online in some run are known, so sensors
+(``PM_TOP``, the SDS011's 999.9 ug/m3), where it no longer measures. A weather chip that has failed (loose
+wire, moisture) sends numbers no air has, such as -149 degC with 650 hPa and 0 or 100 % humidity: everything it
+sent in that quarter hour is ``invalid`` (``mask_broken``), and its humidity judges no PM. Positions are rounded by the project. Only sensors that were online in some run are known, so sensors
 that stopped before December 2026 are missing.
 """
 
@@ -78,7 +80,36 @@ PLACES = {
 PM = ("pm10", "pm25")
 HUMID = 95.0  # % relative humidity: water droplets are counted as particles
 PM_TOP = 999.9  # ug/m3: the top of the SDS011's range (also the PMS sensors'), not a measurement
+# what the air here can be, as in semantics.csv; outside it the chip has failed, and all it says with it
+POSSIBLE = {"temperature": (-40.0, 60.0), "pressure": (800.0, 1100.0)}  # degC, hPa
 log = logging.getLogger(__name__)
+
+
+def impossible(var: pd.Series, value: pd.Series) -> pd.Series:
+    """Which readings no air here can have (``POSSIBLE``)."""
+    out = pd.Series(False, index=value.index)
+    for name, (lo, hi) in POSSIBLE.items():
+        out |= (var == name) & ~value.between(lo, hi) & value.notna()
+    return out
+
+
+def mask_broken(df: pd.DataFrame, broken: set[tuple[str, pd.Timestamp]]) -> pd.DataFrame:
+    """All a sensor said in the quarter hours in which it said something impossible: ``invalid``.
+    ``broken``: (sensor, quarter hour). One such reading is enough, for it is in the mean."""
+    if df.empty or not broken:
+        return df
+    sensor = df["series_id"].str.split(":").str[1]
+    df = df.copy()
+    df.loc[[k in broken for k in zip(sensor, df["timestamp"], strict=True)], "quality_flag"] = "invalid"
+    return df
+
+
+def humidity_of(df: pd.DataFrame) -> pd.Series:
+    """The humidity in ``df`` that can be believed, by quarter hour."""
+    ok = df["series_id"].str.endswith(":humidity")
+    if "quality_flag" in df.columns:
+        ok &= df["quality_flag"] != "invalid"
+    return df[ok].set_index("timestamp")["value"]
 
 
 def place_name(location: int, lat: float, lon: float) -> str:
@@ -92,10 +123,13 @@ def parse_day(text: str, sensor: int) -> pd.DataFrame:
     df = pd.read_csv(io.StringIO(text), sep=";", low_memory=False)
     df = df[df["lat"].between(*BOX[:2]) & df["lon"].between(*BOX[2:])]
     ts = pd.to_datetime(df["timestamp"], utc=True, errors="coerce", format="ISO8601").dt.floor("15min")
-    out = []
+    out: list[pd.DataFrame] = []
+    broken: set[tuple[str, pd.Timestamp]] = set()
     for c, (var, _, scale, _) in VARS.items():
         if c in df.columns:
-            m = pd.to_numeric(df[c], errors="coerce").groupby(ts).mean().dropna() * scale
+            v = pd.to_numeric(df[c], errors="coerce") * scale
+            broken |= {(str(sensor), t) for t in ts[impossible(pd.Series(var, index=v.index), v)].dropna()}
+            m = v.groupby(ts).mean().dropna()
             out.append(
                 pd.DataFrame(
                     {"series_id": f"{NAME}:{sensor}:{var}", "timestamp": m.index, "value": m.round(3).to_numpy()}
@@ -106,7 +140,7 @@ def parse_day(text: str, sensor: int) -> pd.DataFrame:
     df = pd.concat(out, ignore_index=True)
     top = df["series_id"].str.rsplit(":", n=1).str[-1].isin(PM) & (df["value"] >= PM_TOP)
     df["quality_flag"] = top.map({True: "invalid", False: ""})
-    return df
+    return mask_broken(df, broken)
 
 
 def mask_humid(pm: pd.DataFrame, humidity: pd.Series | None) -> pd.DataFrame:
@@ -344,11 +378,14 @@ class Live(Poller):
         m["series_id"] = NAME + ":" + m["sensor"].astype(str) + ":" + m["var"]
         m["value"] = m["value"].round(3)
         m["quality_flag"] = (m["var"].isin(PM) & (m["value"] >= PM_TOP)).map({True: "invalid", False: ""})
+        bad = r[impossible(r["var"], r["value"])]
+        broken = set(zip(bad["sensor"].astype(str), bad["q"], strict=True))
         out = []
         for _, g in m.groupby("location"):
             df = g.rename(columns={"q": "timestamp"})[["series_id", "timestamp", "value", "quality_flag"]]
-            rh = df[df["series_id"].str.endswith(":humidity")]
-            out.append(mask_humid(df, rh.set_index("timestamp")["value"] if not rh.empty else None))
+            df = mask_broken(df, broken)
+            rh = humidity_of(df)
+            out.append(mask_humid(df, rh if not rh.empty else None))
         df = pd.concat(out, ignore_index=True)
         metas = [x for sid, s in sensors.items() for x in meta_of(sid, s, set(df["series_id"]))]
         return df, metas
@@ -389,9 +426,9 @@ def run(product: str, opts: Options) -> list[str] | None:
             return None
         gap[sid] = 0
         place, month = sensors[sid]["location"], c.name.rsplit("_", 1)[-1]
-        rh = df[df["series_id"].str.endswith(":humidity")]
+        rh = humidity_of(df)
         if not rh.empty:
-            humid[(place, month)] = rh.set_index("timestamp")["value"]
+            humid[(place, month)] = rh
         df = mask_humid(df, humid.get((place, month)))
         seen.setdefault(sid, set()).update(df["series_id"])
         return df

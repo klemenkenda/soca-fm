@@ -67,8 +67,11 @@ export function useReadings(buoy: Buoy) {
     retry: false,
   });
   const readings = new Map<string, Reading>();
+  /** Parts whose newest value came flagged as invalid, by its time: the API gives no number for it. */
+  const unusable = new Map<string, string>();
   for (const s of newest.data?.items ?? []) {
     const name = nameOf(s.key);
+    if (s.latest && s.latest.value == null) unusable.set(name, s.latest.ts);
     if (s.latest?.value != null)
       readings.set(name, { value: s.latest.value, ts: s.latest.ts, by: 'NIB', broken: !possible(name, s.latest.value) });
   }
@@ -79,6 +82,7 @@ export function useReadings(buoy: Buoy) {
   return {
     query: newest,
     readings,
+    unusable,
     credits: [...(newest.data?.attribution ?? []), ...(arso.data?.attribution ?? [])],
   };
 }

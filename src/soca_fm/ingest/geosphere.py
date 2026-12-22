@@ -60,6 +60,7 @@ FIRST = dt.date(1992, 6, 1)  # the archive begins in May 1992; most stations lat
 START = dt.date(2021, 1, 1)  # taken without --start: the time for which ARSO's stations have 10-minute values too
 SETTLED = dt.timedelta(days=14)  # after the end of a month, before it is taken from the archive
 OVERLAP = pd.Timedelta(hours=1)  # how late a live reading may come
+QUICK = pd.Timedelta(days=1)  # a poll of at most so much waits 45 s for an answer, a longer one 180 s
 SLICE = pd.Timedelta(days=14)  # of the first poll: 51 stations x 8 parameters x 2016 steps, under the limit
 PER_REQUEST = 26  # stations in one request for a month: 26 x 8 x 4464 values, under the limit
 # (live name, archive name) -> (variable, unit, statistic, label)
@@ -224,7 +225,7 @@ def ask(session, limiter: RateLimiter, dataset: str, stations: Sequence[str], st
         attempts=2,
         backoff=10,
         limiter=limiter,
-        timeout=180,
+        timeout=45 if live and end - start <= QUICK else 180,
         quota_wait=lambda r: 900 if r.status_code == 429 and not live else None,
     )
     r.raise_for_status()
@@ -264,7 +265,9 @@ class Stations(Poller):
         return max(first, min(pd.Timestamp(got, unit="s", tz="UTC"), self.now()) - OVERLAP)
 
     def fetch(self, feed: str) -> bytes:
-        self.session = self.session or get_session()
+        # no quick retries of the session on top of the two tries in ``ask``: when the server hangs, a poll
+        # gives up after two minutes and the next one asks for what is missing
+        self.session = self.session or get_session(retries=0)
         start, now, answers = self.since(feed).ceil("10min"), self.now(), []
         while start <= now:
             end = min(start + SLICE - pd.Timedelta(minutes=10), now)

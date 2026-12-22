@@ -8,8 +8,26 @@ Times are local (CET) unless marked UTC.
 
 - More than 12 series of one quantity stand behind one line with their number and the time of the newest value: the 42 current series of the buoy Vida no longer push the rest away. Where a place measures in more than one setting (air, sea, rivers), each has a heading.
 - The chart that is open at first is of a series that still reports, where there is one.
-- The page of Vida leads to its dashboard. There, the sentence about the storms counts those that are listed.
+- The page of Vida leads to its dashboard. There, the sentence about the storms counts those that are listed, and a part whose newest value is marked as invalid says so (the air sensor).
 - To deploy: pull, web build.
+
+## 2026-12-22: A citizen sensor that has failed opens no alert, D-138 (code)
+
+- Two weather chips of Sensor.Community (Deskle; Ljubljana, Štepanjsko naselje) send about -148 °C and 640 hPa. What a chip says in such a quarter hour is now flagged `invalid`, its humidity too, which no longer hides the PM measured beside it. The page of the place and of the series say that the value is not usable.
+- An open `range` alert ends as soon as the newest value is flagged invalid, for every source; before, it stayed for four days.
+- To deploy: pull, web build, `jobs restart sensor_community_live` and `jobs restart rules`. The daily run of the archive then flags the current month again; earlier months stay as they are.
+
+## 2026-12-22: Weather stations in Austria: a poll no longer waits for a server that hangs (code)
+
+- GeoSphere's server was slow and partly down from 16:37 on; polls of `geosphere` took up to 18 minutes. A usual poll now waits 45 s, twice, and leaves the rest to the next one, which asks for what is missing. History as before.
+- To deploy: pull and restart the loop `geosphere`.
+
+## 2026-12-22: The buoy Vida is read every day (code)
+
+- New daily job `nib_buoy`: it asks NIB only for the days since the newest value (with a week of overlap), six small requests. Until now the year 2026 stood at 18 December.
+- The air sensor of the buoy broke on 12 November 2026. Temperature and humidity are `invalid`, and so hidden, wherever its humidity is above 105 %: 63 pairs of values, 14 of the temperatures without any flag before. Nothing is deleted.
+- NIB has no newer waves, currents or bottom temperature than 27 September, nor air values than 20 November.
+- To deploy: a pull; the first run of the job sets the flags in the file of 2026.
 
 ## 2026-12-22: A dashboard of the buoy Vida, D-137 (code)
 

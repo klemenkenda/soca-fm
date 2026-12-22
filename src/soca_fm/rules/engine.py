@@ -541,12 +541,12 @@ _HI = f"coalesce((s.meta->>'valid_max')::float8, CASE WHEN {_SAME_UNIT} THEN q.v
 _RANGE = (
     f"""
 SELECT l.series_id, l.ts, l.value, s.key, s.entity_id, e.name AS place, q.name_en AS quantity_name,
-       {_LO} AS lo, {_HI} AS hi, NOT ({_NOT_PLACEHOLDER}) AS placeholder
+       {_LO} AS lo, {_HI} AS hi, NOT ({_NOT_PLACEHOLDER}) OR l.flag = ANY(%(masking)s) AS no_value
 """
     + _SELECT
     + f"""
-   AND NOT (l.flag = ANY(%(masking)s)) AND l.ts <= %(now)s + interval '1 hour'
-   AND (a.alert_id IS NOT NULL OR (l.ts > %(now)s - %(max_age)s AND {_NOT_PLACEHOLDER} AND (l.value < {_LO} OR l.value > {_HI})))
+   AND l.ts <= %(now)s + interval '1 hour'
+   AND (a.alert_id IS NOT NULL OR (l.ts > %(now)s - %(max_age)s AND NOT (l.flag = ANY(%(masking)s)) AND {_NOT_PLACEHOLDER} AND (l.value < {_LO} OR l.value > {_HI})))
 """
 )
 _OWN_H = "(s.meta->>'silent_after_h')::float8"
@@ -820,9 +820,9 @@ def _range(conn: Conn, rule: Rule, now: pd.Timestamp, stats: Stats, notify: bool
         subject = f"series:{r['series_id']}"
         seen.add(subject)
         ts = pd.Timestamp(r["ts"]).tz_convert("UTC")
-        # a placeholder is no value (D-111): it opens nothing, and ends an open alert at once, as a value
-        # in range does, not only after days without values
-        lo, hi = (None, None) if r["placeholder"] else (r["lo"], r["hi"])
+        # a placeholder is no value (D-111), nor is one marked invalid, which readers do not see: it opens
+        # nothing, and ends an open alert at once, as a value in range does, not only after days without values
+        lo, hi = (None, None) if r["no_value"] else (r["lo"], r["hi"])
         s = evaluate.out_of_range(ts, r["value"], lo, hi, rule)
         row = open_.get((rule.rule_id or 0, subject))
         if alerts.worth_a_look(row, s, now):
@@ -830,7 +830,7 @@ def _range(conn: Conn, rule: Rule, now: pd.Timestamp, stats: Stats, notify: bool
             text = f"{r['value']:g} is outside {r['lo']:g} to {r['hi']:g}." if None not in (r["lo"], r["hi"]) else ""
             who = Subject(subject, title, text, r["series_id"], r["entity_id"])
             stats.add(rule, alerts.apply(conn, rule, who, s, now, None, notify))
-    for (_, subject), row in open_.items():  # the newest value is masked, or gone: it ends for want of values
+    for (_, subject), row in open_.items():  # the newest value is gone: it ends for want of values
         if subject not in seen:
             s = Samples(fresh_for=pd.Timedelta(rule.max_age or 0))
             if alerts.worth_a_look(row, s, now):

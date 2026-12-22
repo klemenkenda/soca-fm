@@ -1,11 +1,14 @@
 """Offline tests of the contract form of sensor_community, eea_aq and nib_buoy (plan 09 D)."""
+import contextlib
 import datetime as dt
 import json
+import os
 
 import pandas as pd
 import pytest
 
 from soca_fm.ingest import cli, common, eea_aq, nib_buoy, sensor_community
+from soca_fm.ingest.chunks import Chunk
 from soca_fm.ingest.contract import default_options
 
 TODAY = dt.date(2026, 12, 20)
@@ -255,3 +258,80 @@ def test_live_is_a_loop_of_its_own_and_the_archive_stays_the_default():
     svc = {s.name: s for s in services.SERVICES}
     assert svc["sensor_community_live"].kind == "loop" and svc["sensor_community_live"].args.endswith("sensor_community live")
     assert svc["sensor_community"].args.endswith("soca_fm.ingest sensor_community")
+
+
+def test_a_failed_weather_chip_is_invalid_as_a_whole_and_judges_no_pm(raw):
+    """Deskle and Stepanjsko naselje, December 2026: -149 degC, 650 hPa and 0 or 100 % humidity."""
+    csv = ("sensor_id;sensor_type;location;lat;lon;timestamp;pressure;altitude;pressure_sealevel;temperature;humidity\n"
+           "8;BME280;51963;46.052;14.544;2026-12-21T00:01:00;97099.22;;;7.37;100.00\n"      # it works, in fog
+           "8;BME280;51963;46.052;14.544;2026-12-21T00:16:00;97099.22;;;7.30;90.00\n"       # it fails in this quarter
+           "8;BME280;51963;46.052;14.544;2026-12-21T00:18:00;63232.84;;;-147.21;100.00\n"
+           "8;BME280;51963;46.052;14.544;2026-12-21T00:31:00;63232.84;;;-147.21;100.00\n"
+           "8;BME280;51963;46.052;14.544;2026-12-21T00:46:00;65060.53;;;19.37;0.00\n")      # the pressure alone tells
+    df = sensor_community.parse_day(csv, 8)
+    by = {(s.rsplit(":", 1)[1], f"{t:%H%M}"): q for s, t, q in zip(df["series_id"], df["timestamp"], df["quality_flag"])}
+    for var in ("temperature", "pressure", "humidity"):
+        assert [by[var, t] for t in ("0000", "0015", "0030", "0045")] == ["", "invalid", "invalid", "invalid"]
+    rh = sensor_community.humidity_of(df)
+    assert list(rh.index) == [pd.Timestamp("2026-12-21T00:00Z")]
+    pm = pd.DataFrame({"series_id": "sensor_community:7:pm10", "value": 13.0, "quality_flag": "",
+                       "timestamp": pd.to_datetime(["2026-12-21T00:00Z", "2026-12-21T00:30Z"])})
+    assert list(sensor_community.mask_humid(pm, rh)["quality_flag"]) == ["invalid", ""]     # the fog counts, the fault does not
+
+
+def test_live_a_failed_weather_chip_does_not_hide_the_pm_beside_it(raw):
+    live = sensor_community.Live()
+    poll = [_rec(56181, 51963, "2026-12-22 01:02:00", "SDS011", {"P1": 13, "P2": 8}),
+            _rec(56182, 51963, "2026-12-22 01:02:30", "BME280", {"humidity": 100, "pressure": 63232.84, "temperature": -147.21}),
+            _rec(9822, 4950, "2026-12-22 01:02:30", "BME280", {"humidity": 80, "pressure": 97000, "temperature": 3})]
+    df, _ = live.parse("live", json.dumps(poll).encode(), pd.Timestamp("2026-12-22T01:05Z"))
+    flags = {k.split(":", 1)[1]: q for k, q in zip(df["series_id"], df["quality_flag"])}
+    assert {k for k, q in flags.items() if q == "invalid"} == {"56182:humidity", "56182:pressure", "56182:temperature"}
+    assert len(flags) == 8 and flags["56181:pm10"] == flags["56181:pm25"] == ""
+
+
+def _nib(rows):
+    return pd.DataFrame([(f"nib:buoy:vida:{v}:30min", pd.Timestamp(t, tz="UTC"), x, None) for v, t, x in rows],
+                        columns=["series_id", "timestamp", "value", "quality_flag"])
+
+
+def test_nib_broken_air_sensor_hides_both_its_values_and_nothing_else():
+    df = nib_buoy.mask_broken_air(_nib([
+        ("air_temp_c", "2026-11-12 04:00", 13.6), ("rh_pct", "2026-11-12 04:00", 87.0),
+        ("air_temp_c", "2026-11-12 18:00", 8.8), ("rh_pct", "2026-11-12 18:00", 135.2),      # 8.8 alone looks right
+        ("air_temp_c", "2026-11-12 19:00", 9.0), ("rh_pct", "2026-11-12 19:00", 101.0),      # fog is no failure
+        ("wind_speed_ms", "2026-11-12 18:00", 3.0)]))
+    assert list(df["quality_flag"].fillna("")) == ["", "", "invalid", "invalid", "", "", ""]
+
+
+def test_nib_daily_run_asks_only_for_the_days_since_and_loses_nothing(raw, monkeypatch):
+    monkeypatch.setattr(common, "PROVENANCE_DIR", raw / "prov")
+    monkeypatch.setattr(nib_buoy, "_session", lambda: object())
+    monkeypatch.setattr(nib_buoy, "RateLimiter", lambda s: contextlib.nullcontext())
+    asked, answer = [], {}
+    monkeypatch.setattr(nib_buoy, "fetch", lambda sess, g, a, b, depths=None: asked.append(a) or b"PK")
+    monkeypatch.setattr(nib_buoy, "parse", lambda content, g: (answer["df"], []))
+    old = _nib([("air_temp_c", "2026-01-05 12:00", 5.0), ("air_temp_c", "2026-11-19 00:00", 42.7),
+                ("rh_pct", "2026-11-19 00:00", 407.1), ("air_temp_c", "2026-12-17 23:30", 1.0)])
+    common.save_frame(old, "nib_buoy", "air_2026")
+    path = common.out_path("nib_buoy", "air_2026")
+
+    def run(**kw):
+        os.utime(path, (1, 1))
+        opts = default_options(nib_buoy.SPEC, today=dt.date.today(), only=("air",), start=dt.date(2026, 1, 1), **kw)
+        monkeypatch.setattr(nib_buoy, "plan", lambda *a: [Chunk("air_2026", dt.date(2026, 1, 1), dt.date(2026, 12, 21),
+                                                              True, "air")])
+        nib_buoy.run("archive", opts)
+        return pd.read_parquet(path)
+    monkeypatch.setattr(nib_buoy, "_span", lambda y, now, since=None, real=nib_buoy._span:
+                        real(y, dt.datetime(2026, 12, 22, 9), since))
+    answer["df"] = _nib([("air_temp_c", "2026-12-17 23:30", 1.5), ("air_temp_c", "2026-12-22 07:00", 3.0)])
+    df = run()
+    assert asked == ["2026-12-11T00:00:00"]                          # 18 December 00:30 local, less seven days
+    v = df[df["series_id"].str.contains("air_temp")]
+    assert list(v["value"]) == [5.0, 42.7, 1.5, 3.0]                 # corrected and new; the old ones stay
+    assert list(v["quality_flag"].fillna("")) == ["", "invalid", "", ""]      # an old file gets the flag as well
+    answer["df"] = _nib([])
+    assert len(run()) == len(df)                                     # nothing new: the file stays
+    answer["df"] = _nib([("air_temp_c", "2026-01-05 12:00", 5.0)])
+    assert len(run(force=True)) == 1 and asked[-1] == "2026-01-01T00:00:00"

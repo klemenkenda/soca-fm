@@ -229,7 +229,7 @@ export function EntityPage() {
                                   </td>
                                   <td className={css.num}>
                                     {latest?.value == null
-                                      ? t('state.noData')
+                                      ? t(latest ? 'possible.invalid' : 'state.noData')
                                       : impossible(latest.value, series.unit, quantities.data?.get(series.quantity ?? ''))
                                         ? t(insteadOf(series.quantity))
                                         : `${formatNumber(latest.value, lang, 3)}${unit ? ` ${unit}` : ''}`}

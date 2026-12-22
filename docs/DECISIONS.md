@@ -2114,3 +2114,17 @@ The end of a download is given as a span between its speed over the last day and
 - **A high wave needs wind.** The six highest readings (up to 8.6 m) came at 2 to 4 m/s. A day counts as a storm when its strongest wind is at least 3 m/s for each metre of the wave; in the eight highest true storms it was over 4. The days left out are counted on the page.
 - **Values that a sensor cannot measure** (air at 62 °C) are said to be faults.
 - **Access** is that of the source: the dashboard is restricted, a test keeps the widget off public ones, and it offers no download.
+
+## D-138: A citizen sensor that has failed is information, not an alert (2026-12-22)
+
+**Context.** Two BME280 chips of Sensor.Community had four `range` alerts open: Deskle (-149.14 °C, 648 hPa, 0 %; so since June at the latest) and Ljubljana, Štepanjsko naselje (-147.21 °C, 632 hPa, 100 %; since 21 December). The provider's files hold the same numbers, so it is no matter of units. Frozen values like these fit a chip that answers with an empty reading. The sensors are not ours and only their owners can repair them (the owner: "this can only be informative, not a constant alert"). The humidity stuck at 100 % also hid the PM values of the same place.
+
+**Decision.**
+
+- **One impossible reading condemns the chip for that quarter hour.** Temperature outside -40 to 60 °C or pressure outside 800 to 1100 hPa: temperature, pressure and humidity of the sensor are all `invalid`. At Deskle a plausible temperature came now and then beside a frozen pressure. The raw files keep the numbers.
+- **Its humidity judges no PM.** PM without a believable humidity stays visible, as at places that have no humidity sensor.
+- **A flagged value opens no alert and ends an open one at once**, for every source: readers do not see the value, so there is nothing to warn them of.
+- **It is said where one looks at the sensor**: "not usable" on the page of the place, a sentence on that of the series.
+- When the sensor is repaired its values are shown again by themselves.
+
+**Not covered:** a humidity stuck at 100 % beside a plausible temperature and pressure (Ljubljana, Sostro, all of December) still hides the PM there.
