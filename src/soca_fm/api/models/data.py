@@ -56,6 +56,22 @@ class SeriesData(Columns):
     attribution: list[Credit] = []
 
 
+class DaysSeries(Model):
+    key: str
+    series_id: int
+    entity_id: int | None = Field(None, description="Where it is measured, at `/entities/{entity_id}`.")
+    unit: str | None = None
+    values: list[float | None] = Field(description="One per day from `first` on; None where there is no value.")
+
+
+class SeriesDays(Model):
+    """Whole series by the day, short enough to be read at once: for pictures that go through all years."""
+
+    first: dt.date = Field(description="The day of the first value of every series here.")
+    series: list[DaysSeries]
+    attribution: list[Credit] = []
+
+
 class DataSeries(Columns):
     series_id: int
     unit: str | None = None

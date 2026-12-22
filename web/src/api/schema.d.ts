@@ -1760,6 +1760,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/series/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whole series by the day
+         * @description Every day from the first value to the last, None where there is none: the value of a daily series, or the mean of the
+         *     readings of a day (UTC). Series that do not exist, or that the caller may not see, are left out; 404 if none is left.
+         */
+        get: operations["series_days_api_v1_series_days_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/series/latest": {
         parameters: {
             query?: never;
@@ -2653,7 +2674,7 @@ export interface components {
             layout: components["schemas"]["Place"][];
             /** Widgets */
             widgets: {
-                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["TextWidget"];
+                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["TextWidget"];
             };
         };
         /** DashboardVersion */
@@ -2741,6 +2762,25 @@ export interface components {
              * @description The values; with a resolution the mean of each bucket.
              */
             value: (number | null)[];
+        };
+        /** DaysSeries */
+        DaysSeries: {
+            /**
+             * Entity Id
+             * @description Where it is measured, at `/entities/{entity_id}`.
+             */
+            entity_id?: number | null;
+            /** Key */
+            key: string;
+            /** Series Id */
+            series_id: number;
+            /** Unit */
+            unit?: string | null;
+            /**
+             * Values
+             * @description One per day from `first` on; None where there is no value.
+             */
+            values: (number | null)[];
         };
         /** DensityCell */
         DensityCell: {
@@ -6595,6 +6635,25 @@ export interface components {
              */
             value: (number | null)[];
         };
+        /**
+         * SeriesDays
+         * @description Whole series by the day, short enough to be read at once: for pictures that go through all years.
+         */
+        SeriesDays: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * First
+             * Format: date
+             * @description The day of the first value of every series here.
+             */
+            first: string;
+            /** Series */
+            series: components["schemas"]["DaysSeries"][];
+        };
         /** SeriesDetail */
         SeriesDetail: {
             /**
@@ -6883,6 +6942,30 @@ export interface components {
              * @constant
              */
             type: "Polygon";
+        };
+        /**
+         * SnowWidget
+         * @description The snow at Kredarica: growing and melting at the hut since 1955, or one of the pictures that go with it.
+         */
+        SnowWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "snow";
+            /**
+             * View
+             * @default scene
+             * @enum {string}
+             */
+            view: "scene" | "winter" | "winters" | "sameday" | "years";
         };
         /** Source */
         Source: {
@@ -13271,6 +13354,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SeriesDetail"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    series_days_api_v1_series_days_get: {
+        parameters: {
+            query: {
+                /** @description The text identifiers of 1 to 4 series. */
+                key: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesDays"];
                 };
             };
             /** @description No such thing, or not one the caller may see. */

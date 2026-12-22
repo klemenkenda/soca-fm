@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 
 import calibration from '../../../../src/soca_fm/infra/assets/cerknica.json';
 import { person, renderApp, stubApi } from '../../test/app';
-import { choose, gaps, Lake, presets, sameDay, slotOf, usualYear, yearsOn, type History } from './data';
+import { gaps, sameDay, slotOf, yearsOn } from '../through/days';
+import { choose, Lake, presets, usualYear, type History } from './data';
 import { cast } from './floor';
 
 const DAY = 86_400_000;
