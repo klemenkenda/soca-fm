@@ -20,7 +20,7 @@ test('an earthquake is coloured by its magnitude, not by its kind', () => {
 });
 
 test('kinds of events have colours of their own, an unknown one is grey', () => {
-  const kinds = ['lightning', 'intervention', 'road_event', 'traffic_accident', 'earthquake', 'official_warning', 'roadworks', 'grid_outage', 'threshold_exceedance'];
+  const kinds = ['lightning', 'intervention', 'road_event', 'traffic_accident', 'earthquake', 'official_warning', 'roadworks', 'grid_outage', 'power_cut', 'threshold_exceedance'];
   expect(new Set(kinds.map(eventColour)).size).toBe(kinds.length);
   expect(eventColour('something_new')).toBe('var(--field-other)');
   expect(shade('red', 5)).toBe('red');

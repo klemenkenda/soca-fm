@@ -26,6 +26,9 @@ lightning,,Lightning flash,Strela,none: a flash has no scale; magnitude is its n
 grid_outage,,Grid outage,Izpad v omrežju,"generation units by the largest power unavailable: 0 below 10 MW, 1 from 10, 2 from 50, 3 from 150, 4 from 400; none for lines"
 grid_outage_planned,grid_outage,Planned outage,Načrtovan izklop,as grid_outage
 grid_outage_forced,grid_outage,Forced outage,Nenačrtovan izpad,as grid_outage
+power_cut,,Power cut,Izklop elektrike,none: nobody states how many customers are cut off
+power_cut_planned,power_cut,Planned power cut,Načrtovan izklop elektrike,as power_cut
+power_cut_unplanned,power_cut,Unplanned power cut,Nenačrtovan izpad elektrike,as power_cut
 official_warning,,Official warning,Uradno opozorilo,"colour of the warning: 0 green, 1 yellow, 2 orange, 3 red"
 warning_wind,official_warning,Wind warning,Opozorilo za veter,as official_warning
 warning_rain,official_warning,Rain warning,Opozorilo za dež,as official_warning

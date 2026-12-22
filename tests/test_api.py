@@ -1142,14 +1142,19 @@ def test_the_history_of_the_lake_carries_the_forecast_and_credits_its_rain(clien
             """INSERT INTO source (name, title, domain, access_class) VALUES ('ecmwf_opendata', 'ECMWF rain', 'nwp', 'public')
                ON CONFLICT (name) DO UPDATE SET title = EXCLUDED.title, access_class = EXCLUDED.access_class"""
         )
-        source = conn.execute("SELECT source_id FROM source WHERE name <> 'ecmwf_opendata' AND access_class = 'public' LIMIT 1").fetchone()[0]
+        source = conn.execute(
+            "SELECT source_id FROM source WHERE name <> 'ecmwf_opendata' AND access_class = 'public' LIMIT 1"
+        ).fetchone()[0]
         series = conn.execute(
             """INSERT INTO series (key, source_id, variable, unit, statistic, kind, access_class)
                VALUES (%s, %s, 'water_level_cm', 'cm', 'instant', 'measured', 'public')
                ON CONFLICT (key) DO UPDATE SET variable = EXCLUDED.variable RETURNING series_id""",
             [cerknica.LEVEL + "daily", source],
         ).fetchone()[0]
-        conn.execute("INSERT INTO obs (series_id, ts, value, flag) VALUES (%s, '2024-12-29T00:00Z', 250, 0) ON CONFLICT DO NOTHING", [series])
+        conn.execute(
+            "INSERT INTO obs (series_id, ts, value, flag) VALUES (%s, '2024-12-29T00:00Z', 250, 0) ON CONFLICT DO NOTHING",
+            [series],
+        )
         conn.commit()
     days = [
         {"day": dt.date(2026, 12, 23), "level_cm": [320, 340, 360], "area_m2": cerknica._m2(320, 340, 360)},

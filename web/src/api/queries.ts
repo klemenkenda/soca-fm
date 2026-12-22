@@ -805,6 +805,25 @@ export function useOfficialWarnings(at: string) {
   });
 }
 
+/** Power cuts that last or are announced. The provider's list looks ahead, so what begins later counts as well;
+ * an unplanned cut may have no end yet. Empty for who may not see them. */
+export function usePowerCuts(on: boolean) {
+  return useQuery({
+    queryKey: ['power-cuts'],
+    queryFn: async () => {
+      const now = Date.now();
+      const start = new Date(now - 14 * 86_400_000).toISOString();
+      const page = (await unwrap(
+        api.GET('/api/v1/events', { params: { query: { type: ['power_cut'], start, limit: 1000 } } }),
+      )) as Schemas['EventPage'];
+      return page.items.filter((e) => e.t_end == null || Date.parse(e.t_end) > now);
+    },
+    enabled: on,
+    refetchInterval: 300_000,
+    placeholderData: (before) => before,
+  });
+}
+
 /** The events of some types since a time, for the board. */
 export function useBoardEvents(types: string[], start: string) {
   return useQuery({
