@@ -64,7 +64,7 @@ from .dashboards import (
     DashboardVersions,
     Slug,
 )
-from .data import DataQuery, DataSeries, LatestItem, LatestPage, QueryData, SeriesData
+from .data import DataQuery, DataSeries, DaysSeries, LatestItem, LatestPage, QueryData, SeriesData, SeriesDays
 from .events import (
     DensityCell,
     Event,
@@ -173,6 +173,7 @@ __all__ = [
     "DashboardVersions",
     "DataQuery",
     "DataSeries",
+    "DaysSeries",
     "DensityCell",
     "Done",
     "Entity",
@@ -281,6 +282,7 @@ __all__ = [
     "Series",
     "SeriesChart",
     "SeriesData",
+    "SeriesDays",
     "SeriesDetail",
     "SeriesForecast",
     "SeriesLatest",

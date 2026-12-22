@@ -1,0 +1,85 @@
+{
+  "title_en": "Snow at Kredarica, winter after winter",
+  "title_sl": "Sneg na Kredarici, zimo za zimo",
+  "access_class": "public",
+  "spec": {
+    "category": "environment",
+    "about_en": "How deep the snow was on any day since 1955, and how this winter compares with all others.",
+    "about_sl": "Kako debel je bil sneg kateri koli dan od leta 1955 in kakšna je ta zima ob vseh drugih.",
+    "draft": true,
+    "layout": [
+      {
+        "id": "scene",
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 11
+      },
+      {
+        "id": "winter",
+        "x": 0,
+        "y": 11,
+        "w": 12,
+        "h": 7
+      },
+      {
+        "id": "winters",
+        "x": 0,
+        "y": 18,
+        "w": 12,
+        "h": 6
+      },
+      {
+        "id": "sameday",
+        "x": 0,
+        "y": 24,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "years",
+        "x": 6,
+        "y": 24,
+        "w": 6,
+        "h": 7
+      },
+      {
+        "id": "note",
+        "x": 0,
+        "y": 29,
+        "w": 6,
+        "h": 2
+      }
+    ],
+    "widgets": {
+      "scene": {
+        "type": "snow",
+        "view": "scene"
+      },
+      "winter": {
+        "type": "snow",
+        "view": "winter"
+      },
+      "winters": {
+        "type": "snow",
+        "view": "winters"
+      },
+      "sameday": {
+        "type": "snow",
+        "view": "sameday"
+      },
+      "years": {
+        "type": "snow",
+        "view": "years"
+      },
+      "note": {
+        "type": "text",
+        "md_en": "**Why the most snow lies in spring.** At 2513 m it is cold enough for the snow to stay from autumn on, so one snowfall is added to another. In most winters it is deepest in March or April, and the last of it melts in June or July.",
+        "md_sl": "**Zakaj je snega največ spomladi.** Na 2513 m je dovolj mrzlo, da sneg od jeseni ostane in se sneženja seštevajo. V večini zim ga je največ marca ali aprila, zadnji pa se stali junija ali julija."
+      }
+    },
+    "filters": {
+      "period": "7d"
+    }
+  }
+}

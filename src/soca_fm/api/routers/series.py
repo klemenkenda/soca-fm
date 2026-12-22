@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Request
@@ -92,6 +93,35 @@ def series_by_key(
     return cache.respond(
         request, access, ttl=cache.TTL_LATEST, live=True, build=lambda: one(request, db, access, key=key)
     )
+
+
+@router.get(
+    "/series/days", response_model=models.SeriesDays, summary="Whole series by the day", responses=NOT_FOUND
+)
+def series_days(
+    request: Request,
+    db: Database,
+    access: Caller,
+    key: Annotated[list[str], Query(min_length=1, max_length=4, description="The text identifiers of 1 to 4 series.")],
+) -> Response:
+    """Every day from the first value to the last, None where there is none: the value of a daily series, or the mean of the
+    readings of a day (UTC). Series that do not exist, or that the caller may not see, are left out; 404 if none is left."""
+
+    def build() -> tuple[Any, set[int]]:
+        found = [r for r in registry.by_day(db.conn, access, key) if r["days"]]
+        if not found:
+            raise not_found("series")
+        first, last = min(min(r["days"]) for r in found), max(max(r["days"]) for r in found)
+        every = [first + dt.timedelta(n) for n in range((last - first).days + 1)]
+        sources = {int(r["source_id"]) for r in found}
+        out = [
+            {k: r[k] for k in ("key", "series_id", "entity_id", "unit")}
+            | {"values": [None if (v := r["days"].get(d)) is None else round(v, 2) for d in every]}
+            for r in found
+        ]
+        return {"first": first, "series": out, "attribution": credits(request, db, sources)}, sources
+
+    return cache.respond(request, access, ttl=cache.TTL_LIST, live=True, build=build)
 
 
 @router.get("/series/latest", response_model=models.SeriesLatest, summary="Several series with their latest values")
