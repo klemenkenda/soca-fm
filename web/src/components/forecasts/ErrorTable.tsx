@@ -9,10 +9,12 @@ import { DEPTH } from './Wells';
 /** Two digits: an error is not known to more. */
 export const rough = (v: number, lang: string) => formatNumber(Number(v.toPrecision(2)), lang, 3);
 
-export function ErrorTable({ errors }: { errors: ForecastGroup['errors'] }) {
+export function ErrorTable({ errors: given }: { errors: ForecastGroup['errors'] | undefined }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const quantities = useQuantities(lang);
+  // after an update the browser may still hold an answer of the version before, without these numbers
+  const errors = (given ?? []).filter((e) => Number.isFinite(e.rmse));
   if (errors.length === 0) return null;
   const nameOf = (code: string | null | undefined) =>
     // of the wells there is one quantity, with a long name: the page already says that it is groundwater
