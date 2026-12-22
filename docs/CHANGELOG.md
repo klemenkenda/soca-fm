@@ -13,6 +13,11 @@ Times are local (CET) unless marked UTC.
 
 - Asked by the owner: the citizen sensors were a day behind. `sensor_community live`, a new loop `sensor_community_live` on sentinel, asks Sensor.Community's live API for Slovenia every 5 minutes (about 2 kB, only the last 5 minutes). Same series as the archive, 15-minute means; the archive's day replaces them the day after (D-120).
 - To deploy: pull, then the supervisor starts the new loop (do not start it by hand).
+## 2026-12-22: Plan 14, scenarios count facilities in seconds again (code)
+
+- With the fire and police stations (approximate positions) the count of facilities in a flood zone took minutes: the first run on sentinel, Celje at 100 years, took 7 min 41 s. The query starts from the facilities now, and with municipalities chosen only from those that touch them. Measured on sentinel, the same answers: 39 for Celje, 108 for Ljubljana. The whole country takes about 27 s.
+- To deploy: pull, `jobs restart scenarios`. No migration.
+- PR #169 (`L-OSM`) was deployed on 21 December at 19:46.
 
 ## 2026-12-22: Plan 11, citizen PM in fog is no measurement, late days are judged (code)
 
