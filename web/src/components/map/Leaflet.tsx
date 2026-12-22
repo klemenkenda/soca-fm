@@ -101,6 +101,9 @@ export function resolve(colour: string, el: Element): string {
   return m ? getComputedStyle(el).getPropertyValue(m[1]!).trim() || '#888' : colour;
 }
 
+/** The dots of the places: small over the whole country, where a thousand lie side by side, larger from near. */
+const dotRadius = (zoom = 8): number => Math.min(7, Math.max(3.6, 3.6 + (zoom - 8.5) * 1.1));
+
 /** 255 steps between colours (#rrggbb), each as red, green, blue and full opacity. */
 function rampOf(colours: string[]): number[][] {
   const rgb = colours.map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)));
@@ -398,18 +401,20 @@ export function LeafletMap({
     group.clearLayers();
     const ring = dark ? '#131e27' : '#ffffff';
     const sel = dots.find((d) => d.id === selected);
+    const small: L.CircleMarker[] = [];
     for (const d of dots) {
       if (d.id === selected) continue;
-      L.circleMarker([d.lat, d.lon], {
-        radius: 5,
+      const marker = L.circleMarker([d.lat, d.lon], {
+        radius: dotRadius(map.current?.getZoom()),
         color: ring,
-        weight: 1.5,
+        weight: 1.2,
         fillColor: resolve(d.colour, box.current),
         fillOpacity: 1,
       })
         .bindTooltip(tipOf(d.tip), { direction: 'top', offset: [0, -6], className: css.leafTip })
         .on('click', () => pick.current(d.id))
         .addTo(group);
+      small.push(marker);
     }
     if (sel)
       L.circleMarker([sel.lat, sel.lon], {
@@ -423,6 +428,11 @@ export function LeafletMap({
         .addTo(group);
     const m = map.current;
     if (sel && m && !m.getBounds().pad(-0.1).contains([sel.lat, sel.lon])) m.panTo([sel.lat, sel.lon]);
+    const resize = () => small.forEach((c) => c.setRadius(dotRadius(m?.getZoom())));
+    m?.on('zoomend', resize);
+    return () => {
+      m?.off('zoomend', resize);
+    };
   }, [dots, selected, dark]);
 
   // the counters on the roads; they take the place of their dots, so nothing lies over them

@@ -64,6 +64,7 @@ class EventCell(Model):
     lon: float = Field(description="West edge of the cell.")
     lat: float = Field(description="South edge of the cell.")
     n: int
+    magnitude: float | None = Field(None, description="The strongest of the cell's earthquakes; null for other types.")
 
 
 class EventSummary(Model):
@@ -79,6 +80,7 @@ class DensityCell(Model):
     lon: float = Field(description="West edge of the cell.")
     lat: float = Field(description="South edge of the cell.")
     n: int
+    magnitude: float | None = Field(None, description="The strongest of the cell's earthquakes; null for other types.")
 
 
 class EventDensity(Model):

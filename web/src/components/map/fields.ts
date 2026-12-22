@@ -1,23 +1,19 @@
 // A quantity over the whole country, from the API's packed grid to the map's picture and its legend.
 import type { MapField } from '../../api/queries';
+import { temperatureColour } from '../../colours';
+import { WIND } from '../overview/geo';
 import type { FieldPicture } from './Leaflet';
 
 const SEQ = [1, 2, 3, 4, 5, 6].map((i) => `var(--seq-${i})`);
 const HEAT = [1, 2, 3, 4, 5, 6].map((i) => `var(--heat-${i})`);
-const DIV = [1, 2, 3, 4, 5, 6, 7].map((i) => `var(--div-${i})`);
 
-/** Cold and warm around 0 °C: the part of the two-sided ramp that the scale covers. */
-function aroundZero(min: number, max: number): string[] {
-  if (min >= 0) return DIV.slice(3);
-  if (max <= 0) return DIV.slice(0, 4);
-  const widest = Math.max(-min, max);
-  const from = 3 - Math.max(1, Math.round((3 * -min) / widest));
-  const to = 3 + Math.max(1, Math.round((3 * max) / widest));
-  return DIV.slice(from, to + 1);
-}
+/** The fixed colours of the degrees between two temperatures, close enough together to be drawn as a ramp. */
+const degrees = (min: number, max: number): string[] =>
+  Array.from({ length: 17 }, (_, i) => temperatureColour(min + (i / 16) * (max - min)));
 
 export function coloursOf(field: Pick<MapField, 'id' | 'min' | 'max'>): string[] {
-  if (field.id === 'air_temperature' || field.id === 'temperature_climate') return aroundZero(field.min, field.max);
+  if (field.id === 'air_temperature' || field.id === 'temperature_climate') return degrees(field.min, field.max);
+  if (field.id.startsWith('wind')) return WIND;
   return field.id === 'pm10' ? HEAT : SEQ;
 }
 

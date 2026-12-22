@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { MapField } from '../../api/queries';
 import { formatNumber, formatTime, formatUnit } from '../../format';
-import { Attribution } from '../Attribution';
+import { Attribution, creditOf } from '../Attribution';
 import { coloursOf } from './fields';
 import css from './map.module.css';
 
@@ -43,7 +43,7 @@ export function FieldLegend({ field }: { field: MapField }) {
             change: `${field.change > 0 ? '+' : ''}${say(field.change)}`,
           })}
       </p>
-      <p>{t('map.fieldSources', { names: field.attribution.map((c) => c.title).join(', ') })}</p>
+      <p>{t('map.fieldSources', { names: [...new Set(field.attribution.map(creditOf))].join(', ') })}</p>
       <details>
         <summary>{t('map.fieldAbout')}</summary>
         <p>{t(`map.fieldNote.${field.id}`)}</p>

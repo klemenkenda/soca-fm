@@ -148,7 +148,7 @@ def summary(conn: Conn, access: Access, *, start: dt.datetime, end: dt.datetime)
         conn,
         f"""
         SELECT e.type, floor(ST_X(p.pt) / %(cell)s) * %(cell)s AS lon, floor(ST_Y(p.pt) / %(cell)s) * %(cell)s AS lat,
-               count(*) AS n
+               count(*) AS n, max(e.magnitude) FILTER (WHERE e.type = 'earthquake') AS magnitude
         FROM event e CROSS JOIN LATERAL (SELECT {_POINT} AS pt) p
         WHERE {clause} AND e.t_start >= %(start)s AND e.t_start < %(end)s AND e.geom IS NOT NULL
         GROUP BY 1, 2, 3
@@ -197,7 +197,8 @@ def density(
         conn,
         f"""
         SELECT floor(ST_X(p.pt) / %(cell)s)::int AS x, floor(ST_Y(p.pt) / %(cell)s)::int AS y, e.source_id,
-               count(*) AS n, min(e.t_start) AS first
+               count(*) AS n, min(e.t_start) AS first,
+               max(e.magnitude) FILTER (WHERE e.type = 'earthquake') AS magnitude
         FROM event e CROSS JOIN LATERAL (SELECT {_POINT} AS pt) p
         WHERE {" AND ".join(where)}
           AND (e.geom IS NULL OR e.geom && ST_MakeEnvelope(%(w)s, %(s)s, %(e)s, %(n)s, 4326))
@@ -206,16 +207,24 @@ def density(
         params,
     )
     cells: dict[tuple[int, int], int] = {}
+    strongest: dict[tuple[int, int], float] = {}
     for r in rows:
         if r["x"] is not None:
             cells[r["x"], r["y"]] = cells.get((r["x"], r["y"]), 0) + r["n"]
+            if r["magnitude"] is not None:
+                strongest[r["x"], r["y"]] = max(strongest.get((r["x"], r["y"]), -9.0), r["magnitude"])
     return {
         "n": sum(r["n"] for r in rows),
         "unplaced": sum(r["n"] for r in rows if r["x"] is None),
         "first": min((r["first"] for r in rows), default=None),
         "sources": {r["source_id"] for r in rows},
         "cells": [
-            {"lon": round(x * DENSITY_DEG, 3), "lat": round(y * DENSITY_DEG, 3), "n": c}
+            {
+                "lon": round(x * DENSITY_DEG, 3),
+                "lat": round(y * DENSITY_DEG, 3),
+                "n": c,
+                "magnitude": strongest.get((x, y)),
+            }
             for (x, y), c in sorted(cells.items())
         ],
     }

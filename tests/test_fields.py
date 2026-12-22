@@ -165,12 +165,25 @@ def test_density_counts_all_and_ends_with_the_newest_event_of_a_slow_source(with
     url = f"{V1}/events/density"
     year = ok(client.get(url, params={"type": "crash"}), models.EventDensity)
     assert year["end"].startswith("2025-06-30") and year["n"] == 3 and year["unplaced"] == 1
-    assert year["cells"] == [{"lon": 14.5, "lat": 46.05, "n": 2}]
+    assert year["cells"] == [{"lon": 14.5, "lat": 46.05, "n": 2, "magnitude": None}]
     every = ok(client.get(url, params={"type": "crash", "period": "all"}), models.EventDensity)
     assert every["n"] == 4 and every["start"].startswith("2020-01-01")
     serious = ok(client.get(url, params={"type": "crash", "period": "all", "min_severity": 3}), models.EventDensity)
     assert serious["n"] == 2
     assert client.get(url, params={"type": "no_such"}).status_code == 404
+    # earthquakes in one cell: the strongest gives it its colour
+    with with_climate.connect() as conn:
+        conn.execute(
+            "INSERT INTO event_type (code, name_en) VALUES ('earthquake', 'Earthquake') ON CONFLICT DO NOTHING"
+        )
+        for k, magnitude in enumerate([1.2, 2.6, 0.4]):
+            conn.execute(
+                "INSERT INTO event (type, source_id, ext_id, t_start, geom, magnitude, access_class, attrs) VALUES "
+                "('earthquake', 1, %s, now(), ST_SetSRID(ST_MakePoint(13.11, 45.51), 4326), %s, 'public', '{}')",
+                [f"q{k}", magnitude],
+            )
+    quakes = ok(client.get(url, params={"type": "earthquake"}), models.EventDensity)
+    assert [(c["n"], c["magnitude"]) for c in quakes["cells"] if c["lat"] == 45.5 and c["lon"] == 13.1] == [(3, 2.6)]
     assert client.get(url, params={"type": "crash", "period": "week"}).status_code == 422
 
 
