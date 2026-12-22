@@ -322,8 +322,8 @@ class WaterAhead(Model):
 
     day: dt.date
     level_cm: Range
-    area_m2: Range | None = Field(
-        None, description="With the error of the curve in it; None where a level is above `top_cm`."
+    area_m2: tuple[float | None, float | None, float | None] = Field(
+        description="With the error of the curve in it; None above `top_cm`."
     )
 
 

@@ -13670,29 +13670,43 @@
         "description": "What is expected of the lake on a day to come: low, middle and high (5, 50 and 95 %).",
         "properties": {
           "area_m2": {
-            "anyOf": [
+            "description": "With the error of the curve in it; None above `top_cm`.",
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
               {
-                "maxItems": 3,
-                "minItems": 3,
-                "prefixItems": [
+                "anyOf": [
                   {
                     "type": "number"
                   },
                   {
-                    "type": "number"
-                  },
-                  {
-                    "type": "number"
+                    "type": "null"
                   }
-                ],
-                "type": "array"
+                ]
               },
               {
-                "type": "null"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             ],
-            "description": "With the error of the curve in it; None where a level is above `top_cm`.",
-            "title": "Area M2"
+            "title": "Area M2",
+            "type": "array"
           },
           "day": {
             "format": "date",
@@ -13719,7 +13733,8 @@
         },
         "required": [
           "day",
-          "level_cm"
+          "level_cm",
+          "area_m2"
         ],
         "title": "WaterAhead",
         "type": "object"
