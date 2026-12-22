@@ -13,6 +13,7 @@ every run. GIE's status (C confirmed, E estimated) is kept as the quality_flag; 
 Values are kept as published. Known source errors: single days with LNG inventory or capacity far above
 the terminal's size (e.g. Krk and Italy x10 and more), and storage flows above capacity (AT, HU, IT).
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -44,19 +45,31 @@ PROVENANCE = dict(
     checked="2026-12-19",
 )
 
-PLATFORMS = {   # platform -> (zones, {variable: (unit, label)})
-    "agsi": (("AT", "HR", "HU", "IT", "EU"), {
-        "gasInStorage": ("TWh", "Gas in storage"), "full": ("%", "Storage filling level"),
-        "injection": ("GWh/d", "Gas injection into storage"), "withdrawal": ("GWh/d", "Gas withdrawal from storage"),
-        "workingGasVolume": ("TWh", "Storage working gas volume"),
-        "injectionCapacity": ("GWh/d", "Storage injection capacity"),
-        "withdrawalCapacity": ("GWh/d", "Storage withdrawal capacity")}),
-    "alsi": (("HR", "IT", "EU"), {
-        "inventory_gwh": ("GWh", "LNG inventory"), "sendOut": ("GWh/d", "LNG send-out into the grid"),
-        "dtmi_gwh": ("GWh", "LNG maximum inventory"), "dtrs": ("GWh/d", "LNG reference send-out capacity")}),
+PLATFORMS = {  # platform -> (zones, {variable: (unit, label)})
+    "agsi": (
+        ("AT", "HR", "HU", "IT", "EU"),
+        {
+            "gasInStorage": ("TWh", "Gas in storage"),
+            "full": ("%", "Storage filling level"),
+            "injection": ("GWh/d", "Gas injection into storage"),
+            "withdrawal": ("GWh/d", "Gas withdrawal from storage"),
+            "workingGasVolume": ("TWh", "Storage working gas volume"),
+            "injectionCapacity": ("GWh/d", "Storage injection capacity"),
+            "withdrawalCapacity": ("GWh/d", "Storage withdrawal capacity"),
+        },
+    ),
+    "alsi": (
+        ("HR", "IT", "EU"),
+        {
+            "inventory_gwh": ("GWh", "LNG inventory"),
+            "sendOut": ("GWh/d", "LNG send-out into the grid"),
+            "dtmi_gwh": ("GWh", "LNG maximum inventory"),
+            "dtrs": ("GWh/d", "LNG reference send-out capacity"),
+        },
+    ),
 }
 COUNTRY = {"AT": "Austria", "HR": "Croatia", "HU": "Hungary", "IT": "Italy", "EU": "European Union"}
-FIRST = {"agsi": dt.date(2011, 1, 1), "alsi": dt.date(2012, 1, 1)}   # earlier requests answer "invalid data"
+FIRST = {"agsi": dt.date(2011, 1, 1), "alsi": dt.date(2012, 1, 1)}  # earlier requests answer "invalid data"
 PAGE = 300
 log = logging.getLogger(__name__)
 
@@ -64,11 +77,16 @@ log = logging.getLogger(__name__)
 def fetch(sess, lim, key: str, platform: str, zone: str, a: dt.date, b: dt.date, sleep=time.sleep) -> list[dict]:
     rows, page = [], 1
     while True:
-        q = {"from": a.isoformat(), "to": b.isoformat(), "size": PAGE, "page": page,
-             **({"type": "eu"} if zone == "EU" else {"country": zone})}
+        q = {
+            "from": a.isoformat(),
+            "to": b.isoformat(),
+            "size": PAGE,
+            "page": page,
+            **({"type": "eu"} if zone == "EU" else {"country": zone}),
+        }
 
         def busy(r):
-            """"Try/Catch error" with HTTP 200 = busy server: try again (not when access is denied).
+            """ "Try/Catch error" with HTTP 200 = busy server: try again (not when access is denied).
             Never log j["message"]: GIE echoes the API key in it."""
             if not r.ok:
                 return False
@@ -76,8 +94,19 @@ def fetch(sess, lim, key: str, platform: str, zone: str, a: dt.date, b: dt.date,
             return False if not err or "denied" in err.lower() else err
 
         # six tries, 15 s longer each time; a HTTP error status is not retried
-        r = http.fetch(sess, f"https://{platform}.gie.eu/api", params=q, headers={"x-key": key}, timeout=60,
-                       attempts=6, backoff=lambda n: 15 * (n + 1), retry_on=(), retry_if=busy, limiter=lim, sleep=sleep)
+        r = http.fetch(
+            sess,
+            f"https://{platform}.gie.eu/api",
+            params=q,
+            headers={"x-key": key},
+            timeout=60,
+            attempts=6,
+            backoff=lambda n: 15 * (n + 1),
+            retry_on=(),
+            retry_if=busy,
+            limiter=lim,
+            sleep=sleep,
+        )
         r.raise_for_status()
         j = r.json()
         if j.get("error"):
@@ -103,7 +132,7 @@ def parse(rows: list[dict], platform: str, zone: str) -> pd.DataFrame:
             if v.endswith("_gwh"):
                 x = r.get(v[:-4])
                 x = x.get("gwh") if isinstance(x, dict) else None
-            x = pd.to_numeric(x, errors="coerce")   # "-" = not reported
+            x = pd.to_numeric(x, errors="coerce")  # "-" = not reported
             if pd.notna(x):
                 out.append((f"gie:{platform}:{zone}:{v}", ts, float(x), r.get("status")))
     df = pd.DataFrame(out, columns=["series_id", "timestamp", "value", "quality_flag"])
@@ -111,13 +140,24 @@ def parse(rows: list[dict], platform: str, zone: str) -> pd.DataFrame:
 
 
 SPEC = Connector(
-    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
-    products=[Product("daily", mode="periodic", every=dt.timedelta(minutes=720), job="gie",
-                      title="Gas storage and LNG in the region")],
-    aliases=[Alias("--platforms", to="only")],      # agsi, alsi
+    name=NAME,
+    domain=DOMAIN,
+    title=DESCRIPTION,
+    auth=AUTH,
+    provenance=PROVENANCE,
+    products=[
+        Product(
+            "daily",
+            mode="periodic",
+            every=dt.timedelta(minutes=720),
+            job="gie",
+            title="Gas storage and LNG in the region",
+        )
+    ],
+    aliases=[Alias("--platforms", to="only")],  # agsi, alsi
 )
 START = dt.date(2011, 1, 1)
-REFRESH_OPEN = dt.timedelta(hours=1)      # the open years are asked again on every run (the service runs twice a day)
+REFRESH_OPEN = dt.timedelta(hours=1)  # the open years are asked again on every run (the service runs twice a day)
 
 
 def plan(product: str, opts: Options) -> list[Chunk]:
@@ -129,8 +169,14 @@ def plan(product: str, opts: Options) -> list[Chunk]:
         if pf not in PLATFORMS:
             raise SystemExit(f"gie: unknown platform {pf!r} (known: {', '.join(PLATFORMS)})")
         for zone in PLATFORMS[pf][0]:
-            out += plan_years(max(start, FIRST[pf]), end, open_last=2, today=opts.today, item=(pf, zone),
-                              name=lambda a, b, is_open, pf=pf, zone=zone: f"{pf}_{zone}_{a.year}")
+            out += plan_years(
+                max(start, FIRST[pf]),
+                end,
+                open_last=2,
+                today=opts.today,
+                item=(pf, zone),
+                name=lambda a, b, is_open, pf=pf, zone=zone: f"{pf}_{zone}_{a.year}",
+            )
     return out
 
 
@@ -151,11 +197,25 @@ def run(product: str, opts: Options) -> list[str]:
             v = sid.split(":")[-1]
             unit, label = PLATFORMS[pf][1][v]
             meta[sid] = SeriesMeta(
-                sid, domain=DOMAIN, station_id=zone, station_name=COUNTRY[zone], variable=v, unit=unit,
-                period="1 day", time_label="period_start", time_source="feed",
-                extra={"freq": "1D", "label": f"{label}, {COUNTRY[zone]}", "dataset": pf, "region": zone,
-                       "covariate_type": "past", "timestamp_note": "UTC start of the gas day (06:00 local)",
-                       "provenance": f"GIE (Gas Infrastructure Europe), {pf.upper()}"})
+                sid,
+                domain=DOMAIN,
+                station_id=zone,
+                station_name=COUNTRY[zone],
+                variable=v,
+                unit=unit,
+                period="1 day",
+                time_label="period_start",
+                time_source="feed",
+                extra={
+                    "freq": "1D",
+                    "label": f"{label}, {COUNTRY[zone]}",
+                    "dataset": pf,
+                    "region": zone,
+                    "covariate_type": "past",
+                    "timestamp_note": "UTC start of the gas day (06:00 local)",
+                    "provenance": f"GIE (Gas Infrastructure Europe), {pf.upper()}",
+                },
+            )
 
     try:
         return run_chunks(NAME, plan(product, opts), fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)

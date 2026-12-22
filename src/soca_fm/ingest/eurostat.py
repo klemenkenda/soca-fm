@@ -10,6 +10,7 @@ Note: prc_hicp_midx is frozen at 2025-12 → successor prc_hicp_minr.
 NUTS3 (SI031..SI044) exists for some datasets (e.g. nrg_chddr2_m) but not for
 weekly deaths.
 """
+
 from __future__ import annotations
 
 import logging
@@ -21,7 +22,9 @@ from .meta import SeriesMeta
 
 NAME = "eurostat"
 DOMAIN = "socio"
-DESCRIPTION = "Eurostat datasets for SI / SI NUTS3 (weekly deaths, degree days, energy incl. retail prices, STS, labour)"
+DESCRIPTION = (
+    "Eurostat datasets for SI / SI NUTS3 (weekly deaths, degree days, energy incl. retail prices, STS, labour)"
+)
 AUTH = None
 PROVENANCE = dict(
     publisher="Eurostat (European Commission)",
@@ -34,8 +37,24 @@ PROVENANCE = dict(
 )
 
 API = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data"
-SI_GEOS = ["SI", "SI0", "SI03", "SI04", "SI031", "SI032", "SI033", "SI034", "SI035",
-           "SI036", "SI037", "SI038", "SI041", "SI042", "SI043", "SI044"]
+SI_GEOS = [
+    "SI",
+    "SI0",
+    "SI03",
+    "SI04",
+    "SI031",
+    "SI032",
+    "SI033",
+    "SI034",
+    "SI035",
+    "SI036",
+    "SI037",
+    "SI038",
+    "SI041",
+    "SI042",
+    "SI043",
+    "SI044",
+]
 
 # dataset -> description
 DEFAULT_DATASETS = {
@@ -58,10 +77,14 @@ DEFAULT_DATASETS = {
 log = logging.getLogger(__name__)
 
 SPEC = Connector(
-    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    name=NAME,
+    domain=DOMAIN,
+    title=DESCRIPTION,
+    auth=AUTH,
+    provenance=PROVENANCE,
     products=[Product("datasets", mode="backfill")],
     options=[Opt("--since", help="sinceTimePeriod of the API: 2000, 2000-01 or 2000-W01 (the old meaning of --start)")],
-    aliases=[Alias("--datasets", to="only")],      # comma-separated dataset codes,
+    aliases=[Alias("--datasets", to="only")],  # comma-separated dataset codes,
     # the commands of the scheduler's download queue
     downloads=[
         Download("", queue="noauth:stats_energy"),
@@ -102,9 +125,16 @@ def run(product: str, opts: Options) -> list[str]:
 
     def after(c: Chunk, df):
         js, dims = found.pop(c.name)
-        write_series_meta(NAME, [
-            SeriesMeta(sid, domain=DOMAIN,
-                       extra={"dataset": c.item, "dataset_title": js.get("label"), "region": d.get("geo"), "dims": d})
-            for sid, d in dims.items()])
+        write_series_meta(
+            NAME,
+            [
+                SeriesMeta(
+                    sid,
+                    domain=DOMAIN,
+                    extra={"dataset": c.item, "dataset_title": js.get("label"), "region": d.get("geo"), "dims": d},
+                )
+                for sid, d in dims.items()
+            ],
+        )
 
     return run_chunks(NAME, plan(product, opts), fetch_one, opts, after=after)

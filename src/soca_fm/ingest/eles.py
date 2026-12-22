@@ -24,6 +24,7 @@ On the spring DST day H03 is absent; on the autumn day ELES gives a single 02:00
 the UTC start of the hour. A few rows are short (trailing values missing); missing
 values are left out.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -44,7 +45,9 @@ from .meta import SeriesMeta
 
 NAME = "eles"
 DOMAIN = "energy"
-DESCRIPTION = "ELES transmission grid: hourly production/offtake (actual + day-ahead forecast), NEK/thermal/hydro since 2015"
+DESCRIPTION = (
+    "ELES transmission grid: hourly production/offtake (actual + day-ahead forecast), NEK/thermal/hydro since 2015"
+)
 AUTH = None
 PROVENANCE = dict(
     publisher="ELES, d.o.o. (Slovenian electricity transmission system operator)",
@@ -54,7 +57,7 @@ PROVENANCE = dict(
     licence_url="https://www.eles.si/prevzem-in-proizvodnja",
     attribution="Vir: ELES, d.o.o., https://www.eles.si",
     notes="No licence or re-use terms found on eles.si. Treated as research use with attribution; ask ELES "
-          "before redistributing the data.",
+    "before redistributing the data.",
     watch=["no licence stated: research use with attribution; ask ELES before redistributing"],
     checked="2026-12-19",
 )
@@ -65,34 +68,50 @@ LINES_URL = "https://www.eles.si/obratovanje-prenosnega-omrezja"
 LINES_FIELD = "dnn$ctr1213$View$ctl00$"
 FIRST_DAY = dt.date(2014, 12, 31)
 COLUMNS = {  # csv column -> (variable, covariate_type, label)
-    "predvidena_proizvodnja": ("production_forecast", "known_future",
-                               "Day-ahead forecast of production on the transmission grid"),
-    "dejanska_proizvodnja": ("production_actual", "target",
-                             "Actual production on the transmission grid"),
-    "predviden_prevzem": ("offtake_forecast", "known_future",
-                          "Day-ahead forecast of offtake from the transmission grid"),
-    "dejanski_prevzem": ("offtake_actual", "target",
-                         "Actual offtake from the transmission grid"),
+    "predvidena_proizvodnja": (
+        "production_forecast",
+        "known_future",
+        "Day-ahead forecast of production on the transmission grid",
+    ),
+    "dejanska_proizvodnja": ("production_actual", "target", "Actual production on the transmission grid"),
+    "predviden_prevzem": (
+        "offtake_forecast",
+        "known_future",
+        "Day-ahead forecast of offtake from the transmission grid",
+    ),
+    "dejanski_prevzem": ("offtake_actual", "target", "Actual offtake from the transmission grid"),
     "nek": ("production_nuclear_nek", "past", "Production of NEK (Krško nuclear plant, whole plant)"),
     "termo": ("production_thermal", "past", "Production of thermal plants on the transmission grid"),
     "hidro": ("production_hydro", "past", "Production of hydro plants on the transmission grid"),
 }
 LINES_FIRST = dt.date(2015, 1, 1)
-LINES_YEARS = range(2014, 2018)    # the closed archive: 2015-01-01 local (2014-12-31 UTC) to 2017-01-16
+LINES_YEARS = range(2014, 2018)  # the closed archive: 2015-01-01 local (2014-12-31 UTC) to 2017-01-16
 STATION = "ELES transmission grid (Slovenia)"
-REFRESH_OPEN = dt.timedelta(hours=5)     # the service runs every 6 hours and downloads the whole history each time
+REFRESH_OPEN = dt.timedelta(hours=5)  # the service runs every 6 hours and downloads the whole history each time
 log = logging.getLogger(__name__)
 
 SPEC = Connector(
-    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    name=NAME,
+    domain=DOMAIN,
+    title=DESCRIPTION,
+    auth=AUTH,
+    provenance=PROVENANCE,
     products=[
-        Product("grid", mode="periodic", every=dt.timedelta(minutes=360), job="eles",
-                title="ELES grid: load, production, exchange", timeout=dt.timedelta(minutes=360)),
-        Product("lines", mode="import"),      # closed archive of line flows, run once
+        Product(
+            "grid",
+            mode="periodic",
+            every=dt.timedelta(minutes=360),
+            job="eles",
+            title="ELES grid: load, production, exchange",
+            timeout=dt.timedelta(minutes=360),
+        ),
+        Product("lines", mode="import"),  # closed archive of line flows, run once
     ],
     default=("grid",),
-    aliases=[Alias("--what", to="product"),   # grid, lines
-             Alias("--loop-minutes", to="every")],
+    aliases=[
+        Alias("--what", to="product"),  # grid, lines
+        Alias("--loop-minutes", to="every"),
+    ],
     # the commands of the scheduler's download queue
     downloads=[
         Download("--what grid,lines", queue="noauth:stats_energy"),
@@ -100,8 +119,9 @@ SPEC = Connector(
 )
 
 
-def fetch_csv(sess, start: dt.date, end: dt.date, url: str = URL, field: str = FIELD,
-              header: str = "datum;ura;") -> str:
+def fetch_csv(
+    sess, start: dt.date, end: dt.date, url: str = URL, field: str = FIELD, header: str = "datum;ura;"
+) -> str:
     """Run the page's CSV export for [start, end] (inclusive local dates)."""
     r = sess.get(url, timeout=60)
     r.raise_for_status()
@@ -113,9 +133,15 @@ def fetch_csv(sess, start: dt.date, end: dt.date, url: str = URL, field: str = F
             form[name.group(1)] = html.unescape(value.group(1)) if value else ""
     if "__VIEWSTATE" not in form:
         raise RuntimeError("ELES page layout changed: no __VIEWSTATE form field")
-    form.update({"__EVENTTARGET": field + "btn_exportCSV", "__EVENTARGUMENT": "",
-                 field + "pckDateFrom": f"{start:%d.%m.%Y}", field + "pckDateTo": f"{end:%d.%m.%Y}",
-                 field + "pckDate": f"{start:%d.%m.%Y}"})
+    form.update(
+        {
+            "__EVENTTARGET": field + "btn_exportCSV",
+            "__EVENTARGUMENT": "",
+            field + "pckDateFrom": f"{start:%d.%m.%Y}",
+            field + "pckDateTo": f"{end:%d.%m.%Y}",
+            field + "pckDate": f"{start:%d.%m.%Y}",
+        }
+    )
     r = sess.post(url, data=form, timeout=300)
     r.raise_for_status()
     text = r.content.decode("utf-8-sig")
@@ -137,8 +163,15 @@ def parse_csv(text: str) -> pd.DataFrame:
         if col not in df.columns:
             log.warning("ELES CSV lacks column %s", col)
             continue
-        frames.append(pd.DataFrame({"series_id": f"eles:si:{var}", "timestamp": ts,
-                                    "value": pd.to_numeric(df[col], errors="coerce").to_numpy()}))
+        frames.append(
+            pd.DataFrame(
+                {
+                    "series_id": f"eles:si:{var}",
+                    "timestamp": ts,
+                    "value": pd.to_numeric(df[col], errors="coerce").to_numpy(),
+                }
+            )
+        )
     out = pd.concat(frames, ignore_index=True).dropna(subset=["timestamp", "value"])
     return out.drop_duplicates(["series_id", "timestamp"], keep="last")
 
@@ -153,31 +186,71 @@ def parse_lines(text: str) -> pd.DataFrame:
     df = pd.read_csv(io.StringIO(text), sep=";", dtype=str)
     df = df[df["Ura"].str.fullmatch(r"H\d{2}", na=False)]
     wall = pd.to_datetime(df["Datum"], format="%d.%m.%Y") + pd.to_timedelta(df["Ura"].str[1:].astype(int) - 1, unit="h")
-    ts = timeutil.local_to_utc(pd.DatetimeIndex(wall), ambiguous="first", nonexistent="NaT")    # as parse_csv
-    out = pd.DataFrame({"series_id": "eles:line_flow:" + df["NazivDV"].map(line_slug), "timestamp": ts,
-                        "value": pd.to_numeric(df["Vrednost"].str.lstrip("'"), errors="coerce"), "name": df["NazivDV"]})
+    ts = timeutil.local_to_utc(pd.DatetimeIndex(wall), ambiguous="first", nonexistent="NaT")  # as parse_csv
+    out = pd.DataFrame(
+        {
+            "series_id": "eles:line_flow:" + df["NazivDV"].map(line_slug),
+            "timestamp": ts,
+            "value": pd.to_numeric(df["Vrednost"].str.lstrip("'"), errors="coerce"),
+            "name": df["NazivDV"],
+        }
+    )
     return out.dropna(subset=["timestamp", "value"]).drop_duplicates(["series_id", "timestamp"], keep="last")
 
 
 def grid_meta() -> list[SeriesMeta]:
-    return [SeriesMeta(
-        f"eles:si:{var}", domain=DOMAIN, station_name=STATION, variable=var, unit="MW", period="1 hour",
-        statistic="mean", time_label="period_start", time_source="feed", aliases={"site_name": "station_name"},
-        extra={"freq": "1h", "label": label, "region": "SI", "dataset": "transmission_grid", "csv_column": col,
-               "covariate_type": cov,
-               "timestamp_note": "UTC start of the hour; source hours H01..H24 are local wall clock",
-               "provenance": "ELES d.o.o., https://www.eles.si/prevzem-in-proizvodnja (CSV export)"})
-        for col, (var, cov, label) in COLUMNS.items()]
+    return [
+        SeriesMeta(
+            f"eles:si:{var}",
+            domain=DOMAIN,
+            station_name=STATION,
+            variable=var,
+            unit="MW",
+            period="1 hour",
+            statistic="mean",
+            time_label="period_start",
+            time_source="feed",
+            aliases={"site_name": "station_name"},
+            extra={
+                "freq": "1h",
+                "label": label,
+                "region": "SI",
+                "dataset": "transmission_grid",
+                "csv_column": col,
+                "covariate_type": cov,
+                "timestamp_note": "UTC start of the hour; source hours H01..H24 are local wall clock",
+                "provenance": "ELES d.o.o., https://www.eles.si/prevzem-in-proizvodnja (CSV export)",
+            },
+        )
+        for col, (var, cov, label) in COLUMNS.items()
+    ]
 
 
 def lines_meta(names: dict[str, str]) -> list[SeriesMeta]:
-    return [SeriesMeta(
-        sid, domain=DOMAIN, station_name=STATION, variable="line_flow", unit="MW", period="1 hour",
-        time_label="period_start", time_source="feed", aliases={"site_name": "station_name"},
-        extra={"freq": "1h", "label": f"Flow on {n}", "region": "SI", "dataset": "line_flows",
-               "voltage_kv": int(re.search(r"(\d+) kV", n).group(1)), "covariate_type": "past",
-               "timestamp_note": "UTC start of the hour; the meaning of the sign is not documented by ELES",
-               "provenance": f"ELES d.o.o., {LINES_URL} (CSV export)"}) for sid, n in names.items()]
+    return [
+        SeriesMeta(
+            sid,
+            domain=DOMAIN,
+            station_name=STATION,
+            variable="line_flow",
+            unit="MW",
+            period="1 hour",
+            time_label="period_start",
+            time_source="feed",
+            aliases={"site_name": "station_name"},
+            extra={
+                "freq": "1h",
+                "label": f"Flow on {n}",
+                "region": "SI",
+                "dataset": "line_flows",
+                "voltage_kv": int(re.search(r"(\d+) kV", n).group(1)),
+                "covariate_type": "past",
+                "timestamp_note": "UTC start of the hour; the meaning of the sign is not documented by ELES",
+                "provenance": f"ELES d.o.o., {LINES_URL} (CSV export)",
+            },
+        )
+        for sid, n in names.items()
+    ]
 
 
 def plan(product: str, opts: Options) -> list[Chunk]:
@@ -186,8 +259,7 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     if product == "lines":
         return [Chunk(f"lines_hourly_{y}", dt.date(y, 1, 1), dt.date(y, 12, 31), False, y) for y in LINES_YEARS]
     start, end = opts.start or FIRST_DAY, opts.end or opts.today + dt.timedelta(days=2)
-    return plan_years(start, end, name=lambda a, b, is_open: f"grid_hourly_{a.year}", open_last=10**6,
-                      today=opts.today)
+    return plan_years(start, end, name=lambda a, b, is_open: f"grid_hourly_{a.year}", open_last=10**6, today=opts.today)
 
 
 def run(product: str, opts: Options) -> list[str]:
@@ -214,14 +286,15 @@ def run(product: str, opts: Options) -> list[str]:
                 save_raw(gzip.compress(text.encode("utf-8")), NAME, f"prevzem_proizvodnja_{start:%Y%m%d}_latest.csv.gz")
                 df = parse_csv(text)
                 log.info("eles: %d rows, %s .. %s", len(df), df["timestamp"].min(), df["timestamp"].max())
-        except Exception as e:      # the other years of this run get the same answer
+        except Exception as e:  # the other years of this run get the same answer
             once["error"] = e
             raise
         once["parts"] = {int(y): part for y, part in df.groupby(df["timestamp"].dt.year)}
         return once
 
-    names = run_chunks(NAME, chunks, lambda c: export()["parts"].get(int(c.name[-4:])), opts,
-                       refresh_open_after=REFRESH_OPEN)
+    names = run_chunks(
+        NAME, chunks, lambda c: export()["parts"].get(int(c.name[-4:])), opts, refresh_open_after=REFRESH_OPEN
+    )
     if names and not opts.dry_run:
         write_series_meta(NAME, lines_meta(once["names"]) if product == "lines" else grid_meta())
     return names

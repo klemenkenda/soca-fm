@@ -12,6 +12,7 @@ Public API without a key; at most 2 days per request. Data start with Core flow-
 delivery day 2022-06-09. Monthly files per dataset; the current month is refreshed on every run.
 Docs: https://publicationtool.jao.eu/core/
 """
+
 from __future__ import annotations
 
 import dataclasses
@@ -35,19 +36,19 @@ PROVENANCE = dict(
     endpoints=["https://publicationtool.jao.eu/core/api/data/"],
     docs="https://publicationtool.jao.eu/core/",
     licence="JAO General Terms and Conditions for the use of the information systems: 'Legitimate Use' includes "
-            "educational, academic or research purposes; all rights of reproduction are reserved to JAO",
+    "educational, academic or research purposes; all rights of reproduction are reserved to JAO",
     licence_short="JAO terms of use",
     licence_url="https://www.jao.eu/terms-conditions",
     attribution="Source: JAO Publication Tool (Core), https://publicationtool.jao.eu/core/",
     notes="Research use is permitted; redistribution of the data needs JAO's permission (reproduction rights "
-          "reserved). Check the terms before publishing derived datasets.",
+    "reserved). Check the terms before publishing derived datasets.",
     watch=["JAO terms: research use allowed, reproduction rights reserved; ask before redistributing"],
     checked="2026-12-19",
 )
 
 API = "https://publicationtool.jao.eu/core/api/data/"
 START = dt.date(2022, 6, 8)
-DATASETS = {   # name -> (unit, covariate type, label)
+DATASETS = {  # name -> (unit, covariate type, label)
     "maxNetPos": ("MW", "known_future", "Net position limit"),
     "maxExchanges": ("MW", "known_future", "Maximum bilateral exchange"),
     "lta": ("MW", "known_future", "Long-term allocated capacity"),
@@ -83,13 +84,24 @@ def _label(dataset: str, col: str) -> str:
 
 
 SPEC = Connector(
-    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
-    products=[Product("datasets", mode="periodic", every=dt.timedelta(minutes=720), job="jao",
-                      title="Cross-border capacity auctions")],
-    aliases=[Alias("--datasets", to="only")],      # comma list of the datasets above
+    name=NAME,
+    domain=DOMAIN,
+    title=DESCRIPTION,
+    auth=AUTH,
+    provenance=PROVENANCE,
+    products=[
+        Product(
+            "datasets",
+            mode="periodic",
+            every=dt.timedelta(minutes=720),
+            job="jao",
+            title="Cross-border capacity auctions",
+        )
+    ],
+    aliases=[Alias("--datasets", to="only")],  # comma list of the datasets above
 )
-OPEN_DAYS = 5                               # a month stays open until its last day is this old
-REFRESH_OPEN = dt.timedelta(hours=1)        # an open month is asked again on every run (the service runs twice a day)
+OPEN_DAYS = 5  # a month stays open until its last day is this old
+REFRESH_OPEN = dt.timedelta(hours=1)  # an open month is asked again on every run (the service runs twice a day)
 
 
 def plan(product: str, opts: Options) -> list[Chunk]:
@@ -100,8 +112,14 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     for ds in opts.items(DATASETS):
         if ds not in DATASETS:
             raise SystemExit(f"jao: unknown dataset {ds!r} (known: {', '.join(DATASETS)})")
-        for c in plan_months(start, end, open_last=0, today=opts.today, item=ds,
-                             name=lambda a, b, is_open, d=ds: f"{d}_{a.year}_{a.month:02d}"):
+        for c in plan_months(
+            start,
+            end,
+            open_last=0,
+            today=opts.today,
+            item=ds,
+            name=lambda a, b, is_open, d=ds: f"{d}_{a.year}_{a.month:02d}",
+        ):
             out.append(dataclasses.replace(c, open=c.end > end - dt.timedelta(days=OPEN_DAYS)))
     return out
 
@@ -113,20 +131,42 @@ def run(product: str, opts: Options) -> list[str]:
         rows = []
         for x, y in chunk_dates(c.start, c.end, 2):
             with lim:
-                r = sess.get(API + c.item, timeout=90, params={
-                    "Filter": "{}", "Skip": 0, "Take": 1000,
-                    "FromUtc": f"{x}T00:00:00.000Z", "ToUtc": f"{y + dt.timedelta(days=1)}T00:00:00.000Z"})
+                r = sess.get(
+                    API + c.item,
+                    timeout=90,
+                    params={
+                        "Filter": "{}",
+                        "Skip": 0,
+                        "Take": 1000,
+                        "FromUtc": f"{x}T00:00:00.000Z",
+                        "ToUtc": f"{y + dt.timedelta(days=1)}T00:00:00.000Z",
+                    },
+                )
             r.raise_for_status()
             rows += r.json().get("data") or []
         return tidy_rows(rows, c.item)
 
     def after(c: Chunk, df):
         unit, cov, _ = DATASETS[c.item]
-        write_series_meta(NAME, [
-            SeriesMeta(sid, domain=DOMAIN, variable=f"{c.item}_{sid.split(':')[-1]}", unit=unit, time_source="feed",
-                       extra={"dataset": c.item, "label": _label(c.item, sid.split(":")[-1]),
-                              "covariate_type": cov, "region": "SI",
-                              "provenance": "JAO Publication Tool, Core region"})
-            for sid in df["series_id"].unique()])
+        write_series_meta(
+            NAME,
+            [
+                SeriesMeta(
+                    sid,
+                    domain=DOMAIN,
+                    variable=f"{c.item}_{sid.split(':')[-1]}",
+                    unit=unit,
+                    time_source="feed",
+                    extra={
+                        "dataset": c.item,
+                        "label": _label(c.item, sid.split(":")[-1]),
+                        "covariate_type": cov,
+                        "region": "SI",
+                        "provenance": "JAO Publication Tool, Core region",
+                    },
+                )
+                for sid in df["series_id"].unique()
+            ],
+        )
 
     return run_chunks(NAME, plan(product, opts), fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)

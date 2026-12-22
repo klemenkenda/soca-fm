@@ -4,6 +4,7 @@ key towns/stations, and a regular point grid clipped to the country border.
 Boundaries come from Eurostat GISCO (NUTS 2021, 1:20M, EPSG:4326) and are cached.
 No shapely dependency: a small ray-casting point-in-polygon is used.
 """
+
 from __future__ import annotations
 
 import json
@@ -15,8 +16,7 @@ from .common import cached_download
 # lon_min, lat_min, lon_max, lat_max
 SI_BBOX = (13.37, 45.42, 16.61, 46.88)
 
-NUTS3_URL = ("https://gisco-services.ec.europa.eu/distribution/v2/nuts/geojson/"
-             "NUTS_RG_20M_2021_4326_LEVL_3.geojson")
+NUTS3_URL = "https://gisco-services.ec.europa.eu/distribution/v2/nuts/geojson/NUTS_RG_20M_2021_4326_LEVL_3.geojson"
 
 
 @dataclass(frozen=True)
@@ -75,13 +75,13 @@ def region_geojson(nuts_id: str) -> dict:
     return {"type": "MultiPolygon", "coordinates": nuts3_regions()[nuts_id]["polygons"]}
 
 
-COUNTRY_URL = ("https://gisco-services.ec.europa.eu/distribution/v2/nuts/geojson/"
-               "NUTS_RG_03M_2021_4326_LEVL_0.geojson")
+COUNTRY_URL = "https://gisco-services.ec.europa.eu/distribution/v2/nuts/geojson/NUTS_RG_03M_2021_4326_LEVL_0.geojson"
 
 
 def country_outline() -> dict:
     """Slovenia's border (NUTS0, 1:3M, EPSG:4326) as a GeoJSON geometry — for map display."""
     import json
+
     path = cached_download(COUNTRY_URL, "NUTS_RG_03M_2021_4326_LEVL_0.geojson")
     for f in json.loads(path.read_text(encoding="utf-8"))["features"]:
         if f["properties"].get("NUTS_ID") == "SI":
@@ -96,6 +96,7 @@ def outline_bands(distances_km=(10, 13, 17, 22, 28, 35, 44, 55, 70)) -> dict:
     import math
     from shapely.geometry import mapping, shape
     from shapely.ops import transform
+
     lon0, lat0 = 14.8, 46.1
     kx, ky = 111.32 * math.cos(math.radians(lat0)), 110.57
     fwd = lambda x, y, z=None: ((x - lon0) * kx, (y - lat0) * ky)
@@ -104,7 +105,7 @@ def outline_bands(distances_km=(10, 13, 17, 22, 28, 35, 44, 55, 70)) -> dict:
     si = transform(fwd, shape(border)).buffer(0)
     bands = []
     for d in distances_km:
-        g = si.buffer(d, quad_segs=24).simplify(0.25)   # round joins, ~250 m vertex tolerance
+        g = si.buffer(d, quad_segs=24).simplify(0.25)  # round joins, ~250 m vertex tolerance
         bands.append({"km": d, "geometry": mapping(transform(inv, g))})
     return {"border": border, "bands": bands}
 
@@ -173,8 +174,7 @@ def grid_points(step_deg: float = 0.25) -> list[Point]:
         while lon < lon1:
             rid = point_region(lon, lat)
             if rid:
-                pts.append(Point(f"g{step_deg:g}_{lat:.3f}_{lon:.3f}", rid,
-                                 round(lat, 4), round(lon, 4)))
+                pts.append(Point(f"g{step_deg:g}_{lat:.3f}_{lon:.3f}", rid, round(lat, 4), round(lon, 4)))
                 i += 1
             lon += step_deg
         lat += step_deg
@@ -210,26 +210,33 @@ def grid_to_wgs84(north, east, old: bool):
     import numpy as np
 
     a, f = (6377397.155, 1 / 299.1528128) if old else (6378137.0, 1 / 298.257222101)
-    e2 = f * (2 - f); ep = e2 / (1 - e2)
-    x, m = (np.asarray(east, float) - 5e5) / .9999, (np.asarray(north, float) + 5e6) / .9999
-    mu = m / (a * (1 - e2 / 4 - 3 * e2 ** 2 / 64 - 5 * e2 ** 3 / 256))
-    e1 = (1 - (1 - e2) ** .5) / (1 + (1 - e2) ** .5)
-    p = (mu + (1.5 * e1 - 27 * e1 ** 3 / 32) * np.sin(2 * mu) + (21 * e1 ** 2 / 16 - 55 * e1 ** 4 / 32) * np.sin(4 * mu)
-         + 151 * e1 ** 3 / 96 * np.sin(6 * mu))
+    e2 = f * (2 - f)
+    ep = e2 / (1 - e2)
+    x, m = (np.asarray(east, float) - 5e5) / 0.9999, (np.asarray(north, float) + 5e6) / 0.9999
+    mu = m / (a * (1 - e2 / 4 - 3 * e2**2 / 64 - 5 * e2**3 / 256))
+    e1 = (1 - (1 - e2) ** 0.5) / (1 + (1 - e2) ** 0.5)
+    p = (
+        mu
+        + (1.5 * e1 - 27 * e1**3 / 32) * np.sin(2 * mu)
+        + (21 * e1**2 / 16 - 55 * e1**4 / 32) * np.sin(4 * mu)
+        + 151 * e1**3 / 96 * np.sin(6 * mu)
+    )
     s, c, t = np.sin(p), np.cos(p), np.tan(p)
     n, r = a / np.sqrt(1 - e2 * s * s), a * (1 - e2) / (1 - e2 * s * s) ** 1.5
     T, C, D = t * t, ep * c * c, x / n
-    la = p - n * t / r * (D ** 2 / 2 - (5 + 3 * T + 10 * C - 4 * C * C - 9 * ep) * D ** 4 / 24)
-    lo = np.radians(15) + (D - (1 + 2 * T + C) * D ** 3 / 6) / c
-    if not old:                                                # D96 is ETRS89: same as GPS for a map
+    la = p - n * t / r * (D**2 / 2 - (5 + 3 * T + 10 * C - 4 * C * C - 9 * ep) * D**4 / 24)
+    lo = np.radians(15) + (D - (1 + 2 * T + C) * D**3 / 6) / c
+    if not old:  # D96 is ETRS89: same as GPS for a map
         return np.degrees(la), np.degrees(lo)
-    n = a / np.sqrt(1 - e2 * np.sin(la) ** 2)                  # to geocentric, seven-parameter shift, and back
+    n = a / np.sqrt(1 - e2 * np.sin(la) ** 2)  # to geocentric, seven-parameter shift, and back
     g = np.array([n * np.cos(la) * np.cos(lo), n * np.cos(la) * np.sin(lo), n * (1 - e2) * np.sin(la)])
     rx, ry, rz = np.radians(np.array([3.085957, 5.469110, -11.020289]) / 3600)
-    X, Y, Z = (np.array([[409.545], [72.164], [486.872]])
-               + (1 + 17.919665e-6) * np.array([[1, -rz, ry], [rz, 1, -rx], [-ry, rx, 1]]) @ g.reshape(3, -1))
+    X, Y, Z = np.array([[409.545], [72.164], [486.872]]) + (1 + 17.919665e-6) * np.array(
+        [[1, -rz, ry], [rz, 1, -rx], [-ry, rx, 1]]
+    ) @ g.reshape(3, -1)
     a, f = 6378137.0, 1 / 298.257223563
-    e2 = f * (2 - f); h = np.hypot(X, Y)
+    e2 = f * (2 - f)
+    h = np.hypot(X, Y)
     la = np.arctan2(Z, h * (1 - e2))
     for _ in range(3):
         la = np.arctan2(Z + e2 * a / np.sqrt(1 - e2 * np.sin(la) ** 2) * np.sin(la), h)

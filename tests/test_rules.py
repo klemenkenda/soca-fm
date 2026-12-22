@@ -1129,6 +1129,7 @@ def test_a_source_whose_series_all_jump_is_one_alarm(db_schema):
         store.run(16)
         (a,) = store.alerts("r.kind = 'jump'")
         assert (a["rule"], a["level"], a["class"]) == ("jump_load", "warning", "data") and a["evidence"]["to"] == 0
+        assert a["title"] == "Station e:0: Electric load: a sudden change of level"
         assert [w for w, _ in store.told()] == ["alert_opened"]
         for k in keys[1:5]:
             store.put(k, [(15, 0)])

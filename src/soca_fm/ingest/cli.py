@@ -9,6 +9,7 @@ The arguments of a connector are built from its ``SPEC`` (contract.py): the comm
 (``--start --end --only --force --once --dry-run``), its own options, and the older spellings
 as hidden aliases. Modules that are not connectors (provenance) keep their own parser.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -43,7 +44,7 @@ def discover(errors: dict | None = None) -> dict:
             continue
         try:
             m = importlib.import_module(f"{__package__}.{info.name}")
-        except Exception as e:      # one broken source must not stop the others (live pollers!)
+        except Exception as e:  # one broken source must not stop the others (live pollers!)
             log.error("source %s cannot be imported: %s: %s", info.name, type(e).__name__, e)
             if errors is not None:
                 errors[info.name] = f"{type(e).__name__}: {e}"
@@ -61,15 +62,17 @@ def load(name: str):
         if _is_source(m) and m.NAME == name:
             return m
     except ModuleNotFoundError as e:
-        if e.name != full:          # the module exists, something it needs does not
+        if e.name != full:  # the module exists, something it needs does not
             raise
     errors: dict = {}
-    mods = discover(errors)         # the name differs from the file name (traffic -> traffic_si)
+    mods = discover(errors)  # the name differs from the file name (traffic -> traffic_si)
     if name in mods:
         return mods[name]
     if errors:
-        raise ImportError(f"source {name!r} not found; these modules could not be imported: "
-                          + "; ".join(f"{k} ({v})" for k, v in errors.items()))
+        raise ImportError(
+            f"source {name!r} not found; these modules could not be imported: "
+            + "; ".join(f"{k} ({v})" for k, v in errors.items())
+        )
     raise KeyError(name)
 
 
@@ -119,8 +122,12 @@ def rewrite(spec: Connector, argv: list[str]) -> list[str]:
 
 def add_spec_arguments(p: argparse.ArgumentParser, spec: Connector) -> None:
     names = ", ".join(f"{x.name} ({x.mode})" for x in spec.products)
-    p.add_argument("product", nargs="?", default=None,
-                   help=f"one of: {names}; a comma list for several (default: {','.join(spec.default_products)})")
+    p.add_argument(
+        "product",
+        nargs="?",
+        default=None,
+        help=f"one of: {names}; a comma list for several (default: {','.join(spec.default_products)})",
+    )
     p.add_argument("--start", default=None, help="first day (YYYY-MM-DD)")
     p.add_argument("--end", default=None, help="last day, inclusive (default: yesterday)")
     p.add_argument("--only", default=None, help="comma list: only these items of the product")
@@ -143,14 +150,17 @@ def to_options(spec: Connector, ns: argparse.Namespace) -> tuple[list[str], Opti
     """(products, options) from parsed arguments."""
     products = [x for x in (ns.product or "").split(",") if x] or list(spec.default_products)
     for name in products:
-        spec.product(name)          # KeyError names the products that exist
+        spec.product(name)  # KeyError names the products that exist
     return products, Options(
         start=parse_date(ns.start) if ns.start else None,
         end=parse_date(ns.end) if ns.end else None,
         only=tuple(x.strip() for x in ns.only.split(",") if x.strip()) if ns.only is not None else None,
-        force=ns.force, once=ns.once, dry_run=ns.dry_run,
+        force=ns.force,
+        once=ns.once,
+        dry_run=ns.dry_run,
         every=dt.timedelta(minutes=ns.every_minutes) if ns.every_minutes else None,
-        extra={o.dest: getattr(ns, o.dest) for o in spec.options})
+        extra={o.dest: getattr(ns, o.dest) for o in spec.options},
+    )
 
 
 def parse_command(module, argv: list[str]) -> tuple[list[str], Options]:
@@ -169,6 +179,7 @@ def progress_of(command: str) -> tuple[int, int, int] | None:
     """(chunks done, planned, of those still open) for an ingest command, from the local archive
     alone; None when the source has no plan for it. For the dashboard and the scheduler."""
     from . import chunks
+
     parts = shlex.split(command)
     module = load(parts[0])
     if not hasattr(module, "SPEC"):
@@ -179,7 +190,7 @@ def progress_of(command: str) -> tuple[int, int, int] | None:
     for name in products:
         prod = module.SPEC.product(name)
         if prod.mode == "poll" or not prod.chunked or prod.plan_needs_network or not hasattr(module, "plan"):
-            continue                 # a plan that asks the provider is not made for a progress bar
+            continue  # a plan that asks the provider is not made for a progress bar
         plan = module.plan(name, opts)
         planned = True
         d, t, o = chunks.progress(module.NAME, plan)
@@ -218,7 +229,7 @@ def _asked(argv: list[str]) -> str | None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    for stream in (sys.stdout, sys.stderr):      # a Windows console in a legacy code page: "→" must not end the run
+    for stream in (sys.stdout, sys.stderr):  # a Windows console in a legacy code page: "→" must not end the run
         try:
             stream.reconfigure(errors="replace")
         except (AttributeError, ValueError):
@@ -234,8 +245,9 @@ def main(argv: list[str] | None = None) -> int:
             mods = discover()
     else:
         mods = discover()
-    p = argparse.ArgumentParser(prog="python -m soca_fm.ingest", description=__doc__,
-                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(
+        prog="python -m soca_fm.ingest", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     p.add_argument("-v", "--verbose", action="store_true")
     sub = p.add_subparsers(dest="source", required=True)
     sub.add_parser("list", help="list available sources")
@@ -245,11 +257,15 @@ def main(argv: list[str] | None = None) -> int:
             add_spec_arguments(sp, m.SPEC)
         else:
             m.add_arguments(sp)
-        sp.add_argument("--repeat-minutes", type=float, default=None,
-                        help="run again every N minutes, forever (generic refresh loop for any source)")
+        sp.add_argument(
+            "--repeat-minutes",
+            type=float,
+            default=None,
+            help="run again every N minutes, forever (generic refresh loop for any source)",
+        )
     if asked in mods and hasattr(mods[asked], "SPEC"):
         i = argv.index(asked)
-        argv = argv[:i + 1] + rewrite(mods[asked].SPEC, argv[i + 1:])
+        argv = argv[: i + 1] + rewrite(mods[asked].SPEC, argv[i + 1 :])
     args = p.parse_args(argv)
     setup_logging(args.verbose)
     if args.source == "list":
@@ -265,12 +281,14 @@ def main(argv: list[str] | None = None) -> int:
         def once() -> int:
             return run_spec(module, products, opts)
     else:
+
         def once() -> int:
             module.run(args)
             return 0
+
     if not args.repeat_minutes:
         return once()
-    while True:   # generic refresh loop: a failed round is logged and retried next round
+    while True:  # generic refresh loop: a failed round is logged and retried next round
         try:
             once()
         except Exception as e:

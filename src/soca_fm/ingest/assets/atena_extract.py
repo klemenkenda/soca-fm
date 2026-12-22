@@ -12,6 +12,7 @@ on atena. Commands: goriva, promet2020 <stem>, promet2020-list,
 bundle2014 <YYYY-MM> <traffic|burja|bicikelj|parkings|events|weather>,
 arso2020 <surface|ground>, miren.
 """
+
 import base64
 import bisect
 import csv
@@ -28,8 +29,10 @@ import zipfile
 
 GORIVA = "/mnt/data/services/iot-rapids/src/data/goriva.si/"
 PROMET = "/mnt/data/services/iot-rapids/src/data/opendata.si_promet/"
-ARSO = {"surface": "/mnt/data/services/iot-rapids/src/data/arso-surfacewater/",
-        "ground": "/mnt/data/services/iot-rapids/src/data/arso-groundwater/"}
+ARSO = {
+    "surface": "/mnt/data/services/iot-rapids/src/data/arso-surfacewater/",
+    "ground": "/mnt/data/services/iot-rapids/src/data/arso-groundwater/",
+}
 BUNDLE = "/mnt/data/backup/atena/NRG4Cast/data/traffic_slo/"
 NRG4CAST_LOGS = "/mnt/data/backup/atena/NRG4Cast/www/logs/"
 
@@ -41,8 +44,13 @@ def file_info(paths):
     out = []
     for p in sorted(paths):
         st = os.stat(p)
-        out.append({"path": p, "bytes": st.st_size,
-                    "mtime": dt.datetime.utcfromtimestamp(st.st_mtime).strftime("%Y-%m-%dT%H:%M:%SZ")})
+        out.append(
+            {
+                "path": p,
+                "bytes": st.st_size,
+                "mtime": dt.datetime.utcfromtimestamp(st.st_mtime).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            }
+        )
     return out
 
 
@@ -141,15 +149,34 @@ def cmd_goriva():
             r = recs[k]
             # activeFrom was parsed as server-local (UTC) from a Ljubljana wall-clock
             # string, so the 'Z' is wrong: keep the wall-clock part only
-            yield [k, (r.get("activeFrom") or "")[:19], r.get("fuelCode"),
-                   "" if r.get("price") is None else r["price"], r.get("placeName"),
-                   r.get("placeAddress"), r.get("address"), r.get("franchise")]
-    n = out.csv("data.csv", ["last_id", "active_from_local", "fuel", "price", "place_name",
-                             "place_address", "address", "franchise"], rows())
-    out.close({"rows": n, "raw_records": nraw, "id_min": ids[0], "id_max": ids[-1],
-               "id_gaps": len(gaps), "ids_missing": sum(b - a - 1 for a, b in gaps),
-               "largest_gaps": sorted(gaps, key=lambda g: g[0] - g[1])[:20],
-               "source_files": file_info(files)})
+            yield [
+                k,
+                (r.get("activeFrom") or "")[:19],
+                r.get("fuelCode"),
+                "" if r.get("price") is None else r["price"],
+                r.get("placeName"),
+                r.get("placeAddress"),
+                r.get("address"),
+                r.get("franchise"),
+            ]
+
+    n = out.csv(
+        "data.csv",
+        ["last_id", "active_from_local", "fuel", "price", "place_name", "place_address", "address", "franchise"],
+        rows(),
+    )
+    out.close(
+        {
+            "rows": n,
+            "raw_records": nraw,
+            "id_min": ids[0],
+            "id_max": ids[-1],
+            "id_gaps": len(gaps),
+            "ids_missing": sum(b - a - 1 for a, b in gaps),
+            "largest_gaps": sorted(gaps, key=lambda g: g[0] - g[1])[:20],
+            "source_files": file_info(files),
+        }
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -174,7 +201,7 @@ def cmd_promet2020(stem):
             for c in js.get("Contents") or []:
                 if c.get("ContentName") != "stevci":
                     continue
-                mt = (c.get("ModifiedTime") or "")[:19] + "Z"   # UTC, 7-digit fraction dropped
+                mt = (c.get("ModifiedTime") or "")[:19] + "Z"  # UTC, 7-digit fraction dropped
                 snaps.add(mt)
                 for it in (c.get("Data") or {}).get("Items") or []:
                     for d in it.get("Data") or []:
@@ -183,19 +210,41 @@ def cmd_promet2020(stem):
                         if not lane or (lane, mt) in seen:
                             continue
                         seen.add((lane, mt))
-                        rows.append([lane, mt, num(p.get("stevci_stev")), num(p.get("stevci_hit")),
-                                     num(p.get("stevci_gap")), num(p.get("stevci_stat"))])
-                        meta[lane] = {"lane_id": lane, "lat": it.get("y_wgs"), "lon": it.get("x_wgs"),
-                                      "road": it.get("stevci_cestaOpis"),
-                                      "location": it.get("stevci_lokacijaOpis"),
-                                      "direction": p.get("stevci_smerOpis"), "lane": p.get("stevci_pasOpis"),
-                                      "x_d96": it.get("X"), "y_d96": it.get("Y")}
+                        rows.append(
+                            [
+                                lane,
+                                mt,
+                                num(p.get("stevci_stev")),
+                                num(p.get("stevci_hit")),
+                                num(p.get("stevci_gap")),
+                                num(p.get("stevci_stat")),
+                            ]
+                        )
+                        meta[lane] = {
+                            "lane_id": lane,
+                            "lat": it.get("y_wgs"),
+                            "lon": it.get("x_wgs"),
+                            "road": it.get("stevci_cestaOpis"),
+                            "location": it.get("stevci_lokacijaOpis"),
+                            "direction": p.get("stevci_smerOpis"),
+                            "lane": p.get("stevci_pasOpis"),
+                            "x_d96": it.get("X"),
+                            "y_d96": it.get("Y"),
+                        }
     out = Out()
     n = out.csv("data.csv", ["lane_id", "ts_utc", "veh_per_h", "speed_kmh", "gap_s", "stat"], rows)
     out.jsonl("meta.jsonl", meta.values())
-    out.close({"rows": n, "snapshots": len(snaps), "bad_lines": bad, "lanes": len(meta),
-               "first": min(snaps) if snaps else None, "last": max(snaps) if snaps else None,
-               "source_files": file_info([path])})
+    out.close(
+        {
+            "rows": n,
+            "snapshots": len(snaps),
+            "bad_lines": bad,
+            "lanes": len(meta),
+            "first": min(snaps) if snaps else None,
+            "last": max(snaps) if snaps else None,
+            "source_files": file_info([path]),
+        }
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -260,28 +309,50 @@ def cmd_bundle2014(month, typ):
                     if (lane, ts) in seen:
                         continue
                     seen.add((lane, ts))
-                    rows.append([lane, ts, num(e.get("stevci_stev")), num(e.get("stevci_hit")),
-                                 num(e.get("stevci_gap")), num(e.get("stevci_occ")), num(e.get("stevci_stat"))])
-                    meta[lane] = {"lane_id": lane, "lat": e.get("stevci_geoY_wgs"), "lon": e.get("stevci_geoX_wgs"),
-                                  "road": e.get("stevci_cestaOpis"), "location": e.get("stevci_lokacijaOpis"),
-                                  "direction": e.get("stevci_smerOpis"), "lane": e.get("stevci_pasOpis"),
-                                  "region": e.get("stevci_regija"), "vmax_kmh": e.get("stevci_vmax"),
-                                  "road_section": e.get("stevci_odsek"), "chainage_km": e.get("stevci_stacionaza"),
-                                  "site_code": e.get("stevci_lokacija"), "x_d96": e.get("stevci_geoX"),
-                                  "y_d96": e.get("stevci_geoY")}
+                    rows.append(
+                        [
+                            lane,
+                            ts,
+                            num(e.get("stevci_stev")),
+                            num(e.get("stevci_hit")),
+                            num(e.get("stevci_gap")),
+                            num(e.get("stevci_occ")),
+                            num(e.get("stevci_stat")),
+                        ]
+                    )
+                    meta[lane] = {
+                        "lane_id": lane,
+                        "lat": e.get("stevci_geoY_wgs"),
+                        "lon": e.get("stevci_geoX_wgs"),
+                        "road": e.get("stevci_cestaOpis"),
+                        "location": e.get("stevci_lokacijaOpis"),
+                        "direction": e.get("stevci_smerOpis"),
+                        "lane": e.get("stevci_pasOpis"),
+                        "region": e.get("stevci_regija"),
+                        "vmax_kmh": e.get("stevci_vmax"),
+                        "road_section": e.get("stevci_odsek"),
+                        "chainage_km": e.get("stevci_stacionaza"),
+                        "site_code": e.get("stevci_lokacija"),
+                        "x_d96": e.get("stevci_geoX"),
+                        "y_d96": e.get("stevci_geoY"),
+                    }
         stats["snapshots_by_shift_s"] = shifts
         header = ["lane_id", "ts_epoch", "veh_per_h", "speed_kmh", "gap_s", "occupancy_x10", "stat"]
     elif typ == "burja":
         for m in members:
             for o in array_lines(rar_stream(rar, m)):
-                for e in ((o.get("feed") or {}).get("entry") or []):
+                for e in (o.get("feed") or {}).get("entry") or []:
                     sid, ts = e.get("id"), e.get("updated")
                     if sid is None or ts is None or (sid, ts) in seen:
                         continue
                     seen.add((sid, ts))
                     rows.append([sid, ts, num(e.get("veter")), num(e.get("napajanje")), num(e.get("vhod1"))])
-                    meta[sid] = {"station_id": sid, "name": e.get("title"), "lat": e.get("LATITUDE"),
-                                 "lon": e.get("LONGITUDE")}
+                    meta[sid] = {
+                        "station_id": sid,
+                        "name": e.get("title"),
+                        "lat": e.get("LATITUDE"),
+                        "lon": e.get("LONGITUDE"),
+                    }
         header = ["station_id", "ts_epoch", "veter", "napajanje", "vhod1"]
     elif typ == "bicikelj":
         # Two crawlers wrote these files. The main one keeps the station number (text). The
@@ -297,8 +368,13 @@ def cmd_bundle2014(month, typ):
                 ts = int(float(ts))
                 for s in (o.get("markers") or {}).values():
                     st = s.get("station") or {}
-                    vals = [num(st.get("available")), num(st.get("free")), num(st.get("total")),
-                            num(s.get("open")), 1 if s.get("station_valid") else 0]
+                    vals = [
+                        num(st.get("available")),
+                        num(st.get("free")),
+                        num(st.get("total")),
+                        num(s.get("open")),
+                        1 if s.get("station_valid") else 0,
+                    ]
                     if not isinstance(s.get("number"), str):
                         by_name.append((s.get("name"), _second_crawler_time(s, ts), vals))
                         continue
@@ -308,8 +384,13 @@ def cmd_bundle2014(month, typ):
                         seen.add((sid, ts))
                         rows.append([sid, ts] + vals)
                         main.setdefault(sid, []).append(ts)
-                    meta[sid] = {"station_id": sid, "name": s.get("name"), "address": s.get("address"),
-                                 "lat": s.get("lat"), "lon": s.get("lng")}
+                    meta[sid] = {
+                        "station_id": sid,
+                        "name": s.get("name"),
+                        "address": s.get("address"),
+                        "lat": s.get("lat"),
+                        "lon": s.get("lng"),
+                    }
         for v in main.values():
             v.sort()
         unknown, filled = set(), 0
@@ -320,14 +401,15 @@ def cmd_bundle2014(month, typ):
                 continue
             t = main.get(sid, [])
             i = bisect.bisect_left(t, ts)
-            if any(abs(x - ts) <= 600 for x in t[max(i - 1, 0):i + 1]) or (sid, ts) in seen:
+            if any(abs(x - ts) <= 600 for x in t[max(i - 1, 0) : i + 1]) or (sid, ts) in seen:
                 continue
             seen.add((sid, ts))
             rows.append([sid, ts] + vals)
             filled += 1
         rows.sort(key=lambda r: (int(r[0]), r[1]))
-        stats.update(second_crawler_records=len(by_name), second_crawler_used=filled,
-                     unknown_names=sorted(map(str, unknown)))
+        stats.update(
+            second_crawler_records=len(by_name), second_crawler_used=filled, unknown_names=sorted(map(str, unknown))
+        )
         header = ["station_id", "ts_epoch", "bikes_available", "docks_free", "docks_total", "open", "valid"]
     elif typ == "parkings":
         for m in members:
@@ -335,11 +417,18 @@ def cmd_bundle2014(month, typ):
                 for p in o.get("Parkirisca") or []:
                     pid = p.get("ID_Parkirisca")
                     z = p.get("zasedenost") or {}
-                    meta[pid] = {"lot_id": pid, "name": p.get("Ime"), "capacity": p.get("St_mest"),
-                                 "capacity_disabled": p.get("Invalidi_St_mest"), "lat": p.get("KoordinataY_wgs"),
-                                 "lon": p.get("KoordinataX_wgs"), "operator": p.get("Upravljalec"),
-                                 "lot_type": p.get("Tip_parkirisca"), "opening": p.get("U_splosno"),
-                                 "tariff": p.get("Opis")}
+                    meta[pid] = {
+                        "lot_id": pid,
+                        "name": p.get("Ime"),
+                        "capacity": p.get("St_mest"),
+                        "capacity_disabled": p.get("Invalidi_St_mest"),
+                        "lat": p.get("KoordinataY_wgs"),
+                        "lon": p.get("KoordinataX_wgs"),
+                        "operator": p.get("Upravljalec"),
+                        "lot_type": p.get("Tip_parkirisca"),
+                        "opening": p.get("U_splosno"),
+                        "tariff": p.get("Opis"),
+                    }
                     ts = z.get("Cas_timestamp")
                     if pid is None or ts is None or (pid, ts) in seen:
                         continue
@@ -350,7 +439,7 @@ def cmd_bundle2014(month, typ):
         ev = {}
         for m in members:
             for o in array_lines(rar_stream(rar, m)):
-                for e in ((o.get("dogodki") or {}).get("dogodek") or []):
+                for e in (o.get("dogodki") or {}).get("dogodek") or []:
                     k = e.get("id")
                     if k is None:
                         continue
@@ -376,8 +465,14 @@ def cmd_bundle2014(month, typ):
                     continue
                 seen.add(name)
                 out.blob("radar/" + name.replace(".srd", "") + ".gif", gif, stored=True)
-                index.append({"input_file": name, "created_utc": cr.group(1).decode() if cr else None,
-                              "fetched_epoch": o.get("update"), "bytes": len(gif)})
+                index.append(
+                    {
+                        "input_file": name,
+                        "created_utc": cr.group(1).decode() if cr else None,
+                        "fetched_epoch": o.get("update"),
+                        "bytes": len(gif),
+                    }
+                )
         out.jsonl("meta.jsonl", index)
         stats.update(images=len(index), bad_lines=array_lines.bad)
         out.close(stats)
@@ -430,17 +525,31 @@ def cmd_arso2020(kind):
 
     def rows():
         for name, recs, _, _, _ in res:
-            stem = name[len("log-"):-len("-2020.ldjson")]
+            stem = name[len("log-") : -len("-2020.ldjson")]
             for t in sorted(recs):
                 r = recs[t]
                 yield [stem, t] + [num(r.get(c)) for c in allcols]
+
     out = Out()
     n = out.csv("data.csv", ["station_file", "ts_raw"] + allcols, rows())
-    out.close({"rows": n, "columns": allcols, "stations": len(res),
-               "per_station": {name: {"raw": nr, "unique": len(recs), "conflicts": cf,
-                                      "first": min(recs) if recs else None, "last": max(recs) if recs else None}
-                               for name, recs, _, nr, cf in res},
-               "source_files": file_info(files)})
+    out.close(
+        {
+            "rows": n,
+            "columns": allcols,
+            "stations": len(res),
+            "per_station": {
+                name: {
+                    "raw": nr,
+                    "unique": len(recs),
+                    "conflicts": cf,
+                    "first": min(recs) if recs else None,
+                    "last": max(recs) if recs else None,
+                }
+                for name, recs, _, nr, cf in res
+            },
+            "source_files": file_info(files),
+        }
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -482,7 +591,7 @@ def _miren_file(path):
                     continue
                 nid = str(node.get("id") or "")
                 if not (nid.startswith("miren-lamp") or nid.startswith("miren-traffic")):
-                    continue   # miren-moon carries mislabelled FIR/NTUA test pushes
+                    continue  # miren-moon carries mislabelled FIR/NTUA test pushes
                 for m in node.get("measurements") or []:
                     sid = str(m.get("sensorid") or "")
                     if not sid.startswith(nid):
@@ -495,9 +604,15 @@ def _miren_file(path):
                     recs[k] = v
                     if sid not in meta:
                         tp = m.get("type") or {}
-                        meta[sid] = {"sensor_id": sid, "node_id": nid, "lat": node.get("lat"),
-                                     "lon": node.get("lng"), "phenomenon": tp.get("phenomenon"),
-                                     "uom": tp.get("UoM"), "type_name": tp.get("name")}
+                        meta[sid] = {
+                            "sensor_id": sid,
+                            "node_id": nid,
+                            "lat": node.get("lat"),
+                            "lon": node.get("lng"),
+                            "phenomenon": tp.get("phenomenon"),
+                            "uom": tp.get("UoM"),
+                            "type_name": tp.get("name"),
+                        }
     return os.path.basename(path), recs, meta, n, conflicts
 
 
@@ -515,11 +630,22 @@ def cmd_miren():
             recs[k] = v
         meta.update(m)
     out = Out()
-    n = out.csv("data.csv", ["sensor_id", "timestamp_raw", "value"],
-                ([k[0], k[1], v] for k, v in sorted(recs.items(), key=lambda kv: (kv[0][0], str(kv[0][1])))))
+    n = out.csv(
+        "data.csv",
+        ["sensor_id", "timestamp_raw", "value"],
+        ([k[0], k[1], v] for k, v in sorted(recs.items(), key=lambda kv: (kv[0][0], str(kv[0][1])))),
+    )
     out.jsonl("meta.jsonl", meta.values())
-    out.close({"rows": n, "raw": nraw, "conflicts": conflicts, "sensors": len(meta),
-               "per_file": {name: len(r) for name, r, _, _, _ in res}, "source_files": file_info(files)})
+    out.close(
+        {
+            "rows": n,
+            "raw": nraw,
+            "conflicts": conflicts,
+            "sensors": len(meta),
+            "per_file": {name: len(r) for name, r, _, _, _ in res},
+            "source_files": file_info(files),
+        }
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -527,9 +653,14 @@ def main(argv):
     if not argv:
         raise SystemExit(__doc__)
     cmd, args = argv[0], argv[1:]
-    fn = {"goriva": cmd_goriva, "promet2020": cmd_promet2020, "promet2020-list": cmd_promet2020_list,
-          "bundle2014": cmd_bundle2014, "arso2020": cmd_arso2020,
-          "miren": cmd_miren}[cmd]
+    fn = {
+        "goriva": cmd_goriva,
+        "promet2020": cmd_promet2020,
+        "promet2020-list": cmd_promet2020_list,
+        "bundle2014": cmd_bundle2014,
+        "arso2020": cmd_arso2020,
+        "miren": cmd_miren,
+    }[cmd]
     fn(*args)
 
 

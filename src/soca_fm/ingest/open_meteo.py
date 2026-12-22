@@ -15,6 +15,7 @@ Limits (free): 600 calls/min, 5k/h, 10k/day; a request counts as several calls
 with many locations/variables/weeks. License: data CC BY 4.0; the free API is
 NON-COMMERCIAL only (commercial: paid key → OPEN_METEO_API_KEY, customer-* hosts).
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -35,22 +36,26 @@ DESCRIPTION = "Open-Meteo: ERA5/ERA5-Land point reanalysis, CAMS Europe AQ, arch
 AUTH = None  # optional OPEN_METEO_API_KEY for commercial use
 PROVENANCE = dict(
     publisher="Open-Meteo (P. Zippenfenig); models: ECMWF ERA5/ERA5-Land (Copernicus C3S), CAMS Europe, ECMWF IFS, "
-              "DWD ICON",
+    "DWD ICON",
     landing="https://open-meteo.com/",
-    endpoints=["https://archive-api.open-meteo.com/v1/archive",
-               "https://air-quality-api.open-meteo.com/v1/air-quality",
-               "https://previous-runs-api.open-meteo.com/v1/forecast",
-               "https://historical-forecast-api.open-meteo.com/v1/forecast"],
+    endpoints=[
+        "https://archive-api.open-meteo.com/v1/archive",
+        "https://air-quality-api.open-meteo.com/v1/air-quality",
+        "https://previous-runs-api.open-meteo.com/v1/forecast",
+        "https://historical-forecast-api.open-meteo.com/v1/forecast",
+    ],
     docs="https://open-meteo.com/en/docs",
     licence="data CC BY 4.0; the free API is for non-commercial use only (D-009)",
     licence_short="CC BY 4.0 data; free API non-commercial",
     licence_url="https://open-meteo.com/en/terms",
     attribution="Weather data by Open-Meteo.com (CC BY 4.0)",
-    citations=["Zippenfenig, P. (2024). Open-Meteo.com Weather API. Zenodo. https://doi.org/10.5281/zenodo.7970649",
-               "Hersbach, H. et al. (2020). The ERA5 global reanalysis. Q. J. R. Meteorol. Soc. "
-               "https://doi.org/10.1002/qj.3803",
-               "Muñoz-Sabater, J. et al. (2021). ERA5-Land: a state-of-the-art global reanalysis dataset for land "
-               "applications. Earth Syst. Sci. Data. https://doi.org/10.5194/essd-13-4349-2021"],
+    citations=[
+        "Zippenfenig, P. (2024). Open-Meteo.com Weather API. Zenodo. https://doi.org/10.5281/zenodo.7970649",
+        "Hersbach, H. et al. (2020). The ERA5 global reanalysis. Q. J. R. Meteorol. Soc. "
+        "https://doi.org/10.1002/qj.3803",
+        "Muñoz-Sabater, J. et al. (2021). ERA5-Land: a state-of-the-art global reanalysis dataset for land "
+        "applications. Earth Syst. Sci. Data. https://doi.org/10.5194/essd-13-4349-2021",
+    ],
     watch=["non-commercial only: free Open-Meteo API (data itself CC BY 4.0)"],
     checked="2026-12-19",
 )
@@ -64,32 +69,36 @@ HOSTS = {
 DEFAULT_VARS = {
     # ≤10 variables keeps each request at weight 1 per location per 2 weeks (quota!)
     "archive": "temperature_2m,relative_humidity_2m,precipitation,snow_depth,surface_pressure,"
-               "cloud_cover,wind_speed_10m,shortwave_radiation,soil_moisture_0_to_7cm,soil_moisture_28_to_100cm",
+    "cloud_cover,wind_speed_10m,shortwave_radiation,soil_moisture_0_to_7cm,soil_moisture_28_to_100cm",
     "aq": "pm10,pm2_5,nitrogen_dioxide,ozone,sulphur_dioxide,carbon_monoxide,ammonia,dust,"
-          "aerosol_optical_depth,alder_pollen,birch_pollen,grass_pollen,ragweed_pollen",
+    "aerosol_optical_depth,alder_pollen,birch_pollen,grass_pollen,ragweed_pollen",
     "prevruns": "temperature_2m,precipitation,wind_speed_10m,shortwave_radiation",
     "histfc": "temperature_2m,precipitation,wind_speed_10m,relative_humidity_2m,shortwave_radiation,"
-              "boundary_layer_height",
+    "boundary_layer_height",
 }
-DEFAULT_MODELS = {"archive": "era5_land", "aq": "cams_europe", "prevruns": "ecmwf_ifs025",
-                  "histfc": "ecmwf_ifs025"}
-DEFAULT_START = {"archive": "1950-01-01", "aq": "2013-06-01", "prevruns": "2024-01-01",
-                 "histfc": "2022-01-01"}
+DEFAULT_MODELS = {"archive": "era5_land", "aq": "cams_europe", "prevruns": "ecmwf_ifs025", "histfc": "ecmwf_ifs025"}
+DEFAULT_START = {"archive": "1950-01-01", "aq": "2013-06-01", "prevruns": "2024-01-01", "histfc": "2022-01-01"}
 # The last window of a plan that reaches the present is open (the provider adds to it). It is asked for
 # once and not again, as before: a refresh costs quota (D-009 and the daily limit), so it is by --force.
 REFRESH_OPEN = dt.timedelta(days=36500)
 log = logging.getLogger(__name__)
 
 SPEC = Connector(
-    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
-    products=[Product(api, mode="backfill") for api in HOSTS],        # one product per API
+    name=NAME,
+    domain=DOMAIN,
+    title=DESCRIPTION,
+    auth=AUTH,
+    provenance=PROVENANCE,
+    products=[Product(api, mode="backfill") for api in HOSTS],  # one product per API
     default=("archive",),
-    options=[Opt("--points", default="towns,regions", help="towns | regions | grid:0.25 | all (comma-combinable)"),
-             Opt("--vars"),
-             Opt("--models", help="e.g. era5_land, era5, ecmwf_ifs025,icon_eu, cams_europe"),
-             Opt("--prev-days", default="1,2,3,5,7", help="prevruns: lead days (comma list, 1..7)"),
-             Opt("--no-wait", action="store_true", help="stop on quota (429) instead of waiting for reset"),
-             Opt("--batch", type=int, default=10, help="locations per request")],
+    options=[
+        Opt("--points", default="towns,regions", help="towns | regions | grid:0.25 | all (comma-combinable)"),
+        Opt("--vars"),
+        Opt("--models", help="e.g. era5_land, era5, ecmwf_ifs025,icon_eu, cams_europe"),
+        Opt("--prev-days", default="1,2,3,5,7", help="prevruns: lead days (comma list, 1..7)"),
+        Opt("--no-wait", action="store_true", help="stop on quota (429) instead of waiting for reset"),
+        Opt("--batch", type=int, default=10, help="locations per request"),
+    ],
     aliases=[Alias("--api", to="product")],
     # the commands of the scheduler's download queue
     downloads=[
@@ -101,15 +110,18 @@ SPEC = Connector(
 )
 
 
-def build_params(api: str, pts, a: dt.date, b: dt.date, variables: str, models: str,
-                 prev_days: int) -> dict:
+def build_params(api: str, pts, a: dt.date, b: dt.date, variables: str, models: str, prev_days: int) -> dict:
     hourly = variables.split(",")
     if api == "prevruns":  # lead days only (day0 ≈ analysis, not needed as a forecast)
         hourly = [f"{v}_previous_day{d}" for v in hourly for d in prev_days]
-    p = {"latitude": ",".join(str(x.lat) for x in pts),
-         "longitude": ",".join(str(x.lon) for x in pts),
-         "start_date": a.isoformat(), "end_date": b.isoformat(),
-         "hourly": ",".join(hourly), "timezone": "GMT"}
+    p = {
+        "latitude": ",".join(str(x.lat) for x in pts),
+        "longitude": ",".join(str(x.lon) for x in pts),
+        "start_date": a.isoformat(),
+        "end_date": b.isoformat(),
+        "hourly": ",".join(hourly),
+        "timezone": "GMT",
+    }
     if api == "aq":
         p["domains"] = models
     elif models:
@@ -128,8 +140,7 @@ def parse(js, pts, api: str) -> pd.DataFrame:
         for var, vals in h.items():
             if var == "time":
                 continue
-            frames.append(pd.DataFrame({"series_id": f"om:{api}:{pt.id}:{var}", "timestamp": ts,
-                                        "value": vals}))
+            frames.append(pd.DataFrame({"series_id": f"om:{api}:{pt.id}:{var}", "timestamp": ts, "value": vals}))
     if not frames:
         return pd.DataFrame()
     return pd.concat(frames, ignore_index=True).dropna(subset=["value"])
@@ -144,12 +155,12 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     end = opts.end or (opts.today - dt.timedelta(days=1) if api != "archive" else opts.today - dt.timedelta(days=6))
     models = opts.models if opts.models is not None else DEFAULT_MODELS[api]
     pts = resolve_points(opts.get("points", "towns,regions"))
-    heavy = api in ("prevruns", "histfc")      # forecast APIs expand each variable into many lead-time columns
+    heavy = api in ("prevruns", "histfc")  # forecast APIs expand each variable into many lead-time columns
     windows = list(chunk_dates(start, end, 31)) if heavy else list(chunk_years(start, end))
     size = min(opts.batch, 5) if heavy else opts.batch
     out = []
     for i in range(0, len(pts), size):
-        batch = pts[i:i + size]
+        batch = pts[i : i + size]
         span = batch[0].id if len(batch) == 1 else f"{batch[0].id}-{batch[-1].id}"
         for k, (a, b) in enumerate(windows):
             name = f"{api}_{models.replace(',', '+')}_{span}_" + (f"{a:%Y%m}" if heavy else f"{a.year}")
@@ -179,8 +190,17 @@ def run(product: str, opts: Options) -> list[str]:
         if key:
             params["apikey"] = key
         # one try: a timeout is a failed chunk, resumed later; the waits for the quota are not tries
-        r = fetch(sess, host, params=params, timeout=600, attempts=1, retry_on=(), quota_wait=quota_wait,
-                  max_quota_waits=10 ** 9, limiter=lim)
+        r = fetch(
+            sess,
+            host,
+            params=params,
+            timeout=600,
+            attempts=1,
+            retry_on=(),
+            quota_wait=quota_wait,
+            max_quota_waits=10**9,
+            limiter=lim,
+        )
         if r.status_code == 429:  # minutely/hourly/daily quota exhausted (or --no-wait)
             log.error("Open-Meteo quota exhausted (%s); stopping — re-run later to resume", r.text[:200])
             raise StopRun("quota exhausted")
@@ -190,14 +210,29 @@ def run(product: str, opts: Options) -> list[str]:
 
     def after(c: Chunk, df):
         pmap = {p.id: p for p in c.item}
-        write_series_meta(NAME, [
-            SeriesMeta(sid, domain="aq" if api == "aq" else "meteo", station_id=sid.split(":")[2],
-                       station_name=pmap[sid.split(":")[2]].name, lat=pmap[sid.split(":")[2]].lat,
-                       lon=pmap[sid.split(":")[2]].lon, variable=sid.split(":")[3], period="1 hour",
-                       time_source="feed", aliases={"point_id": "station_id", "point_name": "station_name"},
-                       extra={"api": api, "models": models, "freq": "1h",
-                              "covariate_type": "known_future" if api == "prevruns" and "previous_day" in sid
-                              else "past"})
-            for sid in df["series_id"].unique()])
+        write_series_meta(
+            NAME,
+            [
+                SeriesMeta(
+                    sid,
+                    domain="aq" if api == "aq" else "meteo",
+                    station_id=sid.split(":")[2],
+                    station_name=pmap[sid.split(":")[2]].name,
+                    lat=pmap[sid.split(":")[2]].lat,
+                    lon=pmap[sid.split(":")[2]].lon,
+                    variable=sid.split(":")[3],
+                    period="1 hour",
+                    time_source="feed",
+                    aliases={"point_id": "station_id", "point_name": "station_name"},
+                    extra={
+                        "api": api,
+                        "models": models,
+                        "freq": "1h",
+                        "covariate_type": "known_future" if api == "prevruns" and "previous_day" in sid else "past",
+                    },
+                )
+                for sid in df["series_id"].unique()
+            ],
+        )
 
     return run_chunks(NAME, plan(product, opts), fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)

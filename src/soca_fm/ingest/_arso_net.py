@@ -25,6 +25,7 @@ Settings: SOCA_FM_ATENA_HOST (user@host of the second machine; empty or unset = 
 
   python -m soca_fm.ingest._arso_net     two test requests and the current state
 """
+
 from __future__ import annotations
 
 import atexit
@@ -57,6 +58,8 @@ def ssh_options() -> list[str]:
     if KEY:
         opts += ["-i", KEY, "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none"]
     return opts
+
+
 MIN_GAP_S = 20
 DAILY_MAX = 1500
 ROUTE_H = 12
@@ -72,7 +75,7 @@ class ArsoPaused(requests.ConnectionError):
     """No request was sent: ARSO traffic is paused."""
 
 
-TUNNEL_RETRY_S = (5, 20)   # the waits before the second and the third try of a tunnel
+TUNNEL_RETRY_S = (5, 20)  # the waits before the second and the third try of a tunnel
 
 
 class TunnelError(requests.ConnectionError):
@@ -93,10 +96,12 @@ def _locked(name: str = "arso_net", waiting: str = ""):
             try:
                 if os.name == "nt":
                     import msvcrt
+
                     fh.seek(0)
                     msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
                 else:
                     import fcntl
+
                     fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 break
             except OSError:
@@ -116,8 +121,8 @@ def _locked(name: str = "arso_net", waiting: str = ""):
                 msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
 
 
-_held = threading.local()      # .turn = (context manager, job) while this thread has the turn
-YIELD_S = 3                    # others poll every second: gives them the next turn
+_held = threading.local()  # .turn = (context manager, job) while this thread has the turn
+YIELD_S = 3  # others poll every second: gives them the next turn
 
 
 def _take_turn(job: str) -> None:
@@ -223,7 +228,7 @@ class Tunnel:
                 self.close()
             if self.proc is None or self.proc.poll() is not None:
                 self._start_again()
-            url = f"socks5h://127.0.0.1:{self.port}"   # h: names are resolved on atena
+            url = f"socks5h://127.0.0.1:{self.port}"  # h: names are resolved on atena
             return {"http": url, "https": url}
 
     def _start_again(self) -> None:
@@ -241,12 +246,30 @@ class Tunnel:
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             self.port = s.getsockname()[1]
-        cmd = [SSH, *ssh_options(), "-o", "StrictHostKeyChecking=yes", "-o", "ExitOnForwardFailure=yes", "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3",
-               "-D", f"127.0.0.1:{self.port}", HOST, f"sleep {TUNNEL_LIFE_S}"]
+        cmd = [
+            SSH,
+            *ssh_options(),
+            "-o",
+            "StrictHostKeyChecking=yes",
+            "-o",
+            "ExitOnForwardFailure=yes",
+            "-o",
+            "ServerAliveInterval=30",
+            "-o",
+            "ServerAliveCountMax=3",
+            "-D",
+            f"127.0.0.1:{self.port}",
+            HOST,
+            f"sleep {TUNNEL_LIFE_S}",
+        ]
         try:
-            self.proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                         stderr=subprocess.DEVNULL,
-                                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            self.proc = subprocess.Popen(
+                cmd,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
         except OSError as e:
             raise TunnelError(f"cannot run {SSH}: {e}") from e
         self.born = time.monotonic()
@@ -325,9 +348,14 @@ class ArsoSession(requests.Session):
             except requests.ConnectionError as e:
                 if not HOST:
                     raise
-                log.warning("%s does not answer directly (%s): going through %s for %d h", host,
-                            type(e).__name__, HOST.split("@")[-1], ROUTE_H)
-                st["direct_failed"] = time.time()          # for the operators (jobs/supervisor.py)
+                log.warning(
+                    "%s does not answer directly (%s): going through %s for %d h",
+                    host,
+                    type(e).__name__,
+                    HOST.split("@")[-1],
+                    ROUTE_H,
+                )
+                st["direct_failed"] = time.time()  # for the operators (jobs/supervisor.py)
                 via = True
         if via:
             try:
@@ -368,8 +396,10 @@ def arso_session(wait: bool = False, pause: float = 0) -> ArsoSession:
 def main() -> int:
     common.setup_logging()
     s, ok = arso_session(), True
-    for url in ("https://potresi.arso.gov.si/sc/potresi/public",
-                "https://meteo.arso.gov.si/webmet/archive/locations.xml?d1=2024-01-01&d2=2024-01-02&type=3&lang=si"):
+    for url in (
+        "https://potresi.arso.gov.si/sc/potresi/public",
+        "https://meteo.arso.gov.si/webmet/archive/locations.xml?d1=2024-01-01&d2=2024-01-02&type=3&lang=si",
+    ):
         try:
             with turn("access check"):
                 code = s.get(url, timeout=90).status_code

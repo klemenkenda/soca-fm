@@ -1,4 +1,5 @@
 """Command line of the job scheduler; see ``soca_fm/jobs/__init__.py``."""
+
 from __future__ import annotations
 
 import datetime as dt
@@ -23,8 +24,12 @@ def status() -> int:
     print(f"{s['host']} ({s['role']}): supervisor {'running' if age < 120 else f'SILENT for {age / 60:.0f} min'}")
     for name, j in s["jobs"].items():
         st = "standby" if j.get("standby") else "paused" if j.get("paused") else j.get("state")
-        print((f"  {name:<18}{st:<9}{j.get('health', '-'):<9} last ok {_t(j.get('last_ok') or j.get('last_write')):<13}"
-               f" next {_t(j.get('next')):<13} {j.get('last_error') or ''}")[:200])
+        print(
+            (
+                f"  {name:<18}{st:<9}{j.get('health', '-'):<9} last ok {_t(j.get('last_ok') or j.get('last_write')):<13}"
+                f" next {_t(j.get('next')):<13} {j.get('last_error') or ''}"
+            )[:200]
+        )
     for c, d in s["downloads"].items():
         if d["state"] != "complete":
             print(f"  {d['state']:<9} {c[:90]}  next {_t(d.get('next'))}")
@@ -38,14 +43,17 @@ def status() -> int:
 def main(argv: list[str]) -> int:
     cmd, rest = (argv[0] if argv else "status"), argv[1:]
     C.CONTROL.mkdir(parents=True, exist_ok=True)
-    if cmd == "run":                             # restart the supervisor if it dies or asks for it
+    if cmd == "run":  # restart the supervisor if it dies or asks for it
         while True:
-            code = subprocess.call([sys.executable, "-X", "utf8", "-m", "soca_fm.jobs", "run-once"], cwd=str(C.PROJECT_ROOT))
-            if code == 0:                        # another one is already running
+            code = subprocess.call(
+                [sys.executable, "-X", "utf8", "-m", "soca_fm.jobs", "run-once"], cwd=str(C.PROJECT_ROOT)
+            )
+            if code == 0:  # another one is already running
                 return 0
             time.sleep(2 if code == 3 else 15)
     if cmd == "run-once":
         from .supervisor import run
+
         return run()
     if cmd == "status":
         return status()
@@ -60,13 +68,18 @@ def main(argv: list[str]) -> int:
                 f.unlink()
     elif cmd == "test-mail":
         from .alerts import send
-        ok = send(f"[SOCA-FM] test from {socket.gethostname()}",
-                  "This is a test. Alerts about failed data collection will arrive from this address.\n\n"
-                  + (C.setting("SOCA_FM_SITE_URL").rstrip("/") + "/jobs/\n" if C.setting("SOCA_FM_SITE_URL") else ""))
+
+        ok = send(
+            f"[SOCA-FM] test from {socket.gethostname()}",
+            "This is a test. Alerts about failed data collection will arrive from this address.\n\n"
+            + (C.setting("SOCA_FM_SITE_URL").rstrip("/") + "/jobs/\n" if C.setting("SOCA_FM_SITE_URL") else ""),
+        )
         print("sent" if ok else "SOCA_FM_ALERT_TO is not set")
     else:
-        print("run | status | restart JOB | pause JOB | resume JOB | reload | test-mail\n"
-              "JOB 'downloads' pauses all one-off downloads")
+        print(
+            "run | status | restart JOB | pause JOB | resume JOB | reload | test-mail\n"
+            "JOB 'downloads' pauses all one-off downloads"
+        )
         return 2
     return 0
 

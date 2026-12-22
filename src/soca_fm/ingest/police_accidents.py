@@ -8,6 +8,7 @@ a year. Aggregated to DAILY counts:
   police:ue:<UE>:accidents:total  per administrative unit (UpravnaEnotaStoritve)
 Raw zips are kept. Licence: open data, attribution (Policija RS).
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -43,10 +44,14 @@ log = logging.getLogger(__name__)
 
 
 FIRST_YEAR = 2009
-REFRESH_OPEN = dt.timedelta(hours=1)      # the current year: at every run (a run within the hour is the same run)
+REFRESH_OPEN = dt.timedelta(hours=1)  # the current year: at every run (a run within the hour is the same run)
 
 SPEC = Connector(
-    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    name=NAME,
+    domain=DOMAIN,
+    title=DESCRIPTION,
+    auth=AUTH,
+    provenance=PROVENANCE,
     products=[Product("accidents", mode="backfill")],
     aliases=[Alias("--start-year", to="start", year=True), Alias("--end-year", to="end", year=True)],
     # the commands of the scheduler's download queue
@@ -76,17 +81,28 @@ def parse_year(content: bytes) -> pd.DataFrame:
     out.append(pd.DataFrame({"series_id": "police:si:accidents:total", "timestamp": g.index, "value": g.values}))
     for cls, sub in acc.groupby("KlasifikacijaNesrece"):
         g = sub.groupby("day").size()
-        out.append(pd.DataFrame({"series_id": f"police:si:accidents:{_slug(cls)}", "timestamp": g.index,
-                                 "value": g.values}))
+        out.append(
+            pd.DataFrame({"series_id": f"police:si:accidents:{_slug(cls)}", "timestamp": g.index, "value": g.values})
+        )
     for ue, sub in acc.groupby("UpravnaEnotaStoritve"):
         g = sub.groupby("day").size()
-        out.append(pd.DataFrame({"series_id": f"police:ue:{_slug(ue)}:accidents:total", "timestamp": g.index,
-                                 "value": g.values}))
+        out.append(
+            pd.DataFrame(
+                {"series_id": f"police:ue:{_slug(ue)}:accidents:total", "timestamp": g.index, "value": g.values}
+            )
+        )
     res = pd.concat(out)
     # explicit zeros: every series gets every day of the year
     days = pd.date_range(acc["day"].min().replace(month=1, day=1), acc["day"].max(), freq="D")
-    full = (res.set_index(["series_id", "timestamp"])["value"]
-            .unstack("series_id").reindex(days).fillna(0).stack().rename("value").reset_index())
+    full = (
+        res.set_index(["series_id", "timestamp"])["value"]
+        .unstack("series_id")
+        .reindex(days)
+        .fillna(0)
+        .stack()
+        .rename("value")
+        .reset_index()
+    )
     full.columns = ["timestamp", "series_id", "value"]
     return full
 
@@ -96,8 +112,10 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     the police add to it, so it is fetched again at every run; earlier years once."""
     first = (opts.start or dt.date(FIRST_YEAR, 1, 1)).year
     last = (opts.end or dt.date(opts.today.year, 12, 31)).year
-    return [Chunk(f"accidents_{y}", dt.date(y, 1, 1), dt.date(y, 12, 31), open=y >= opts.today.year, item=y)
-            for y in range(first, last + 1)]
+    return [
+        Chunk(f"accidents_{y}", dt.date(y, 1, 1), dt.date(y, 12, 31), open=y >= opts.today.year, item=y)
+        for y in range(first, last + 1)
+    ]
 
 
 def run(product: str, opts: Options) -> list[str]:
@@ -116,9 +134,16 @@ def run(product: str, opts: Options) -> list[str]:
     def after(c: Chunk, df):
         for sid in df["series_id"].unique():
             national = sid.startswith("police:si")
-            meta[sid] = SeriesMeta(sid, domain=DOMAIN, unit="accidents/day", period=period("1D"), statistic="sum",
-                                   time_label="local_day", time_source="feed",
-                                   extra={"freq": "1D", "region": "SI" if national else sid.split(":")[2]})
+            meta[sid] = SeriesMeta(
+                sid,
+                domain=DOMAIN,
+                unit="accidents/day",
+                period=period("1D"),
+                statistic="sum",
+                time_label="local_day",
+                time_source="feed",
+                extra={"freq": "1D", "region": "SI" if national else sid.split(":")[2]},
+            )
 
     try:
         return run_chunks(NAME, plan(product, opts), fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)

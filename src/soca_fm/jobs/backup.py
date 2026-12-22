@@ -16,6 +16,7 @@ SOCA_FM_PG_DUMP (how pg_dump is called; default "pg_dump").
 
   python -m soca_fm.jobs.backup [--dry-run] [--no-offsite]
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -36,16 +37,29 @@ from . import common as C
 # relative to data/: never copied (rebuilt from the rest, or scratch)
 SKIP = ("dashboard/series_store", "dashboard/tiles", "_cache", "lake")
 # relative to data/: live feeds and short-lived provider archives, plus our own records
-PRECIOUS = ("raw/nap", "raw/traffic", "raw/plants_live", "raw/arso_live", "raw/arso_hydro", "raw/arso_potresi", "raw/meteoalarm",
-            "raw/sos112", "raw/radioaktivnost", "raw/goriva", "raw/ecmwf_opendata", "raw/lightning",
-            "jobs", "provenance")
-LOCAL_ONLY = ("private",)                 # weekly copy on this machine, never sent to another one
+PRECIOUS = (
+    "raw/nap",
+    "raw/traffic",
+    "raw/plants_live",
+    "raw/arso_live",
+    "raw/arso_hydro",
+    "raw/arso_potresi",
+    "raw/meteoalarm",
+    "raw/sos112",
+    "raw/radioaktivnost",
+    "raw/goriva",
+    "raw/ecmwf_opendata",
+    "raw/lightning",
+    "jobs",
+    "provenance",
+)
+LOCAL_ONLY = ("private",)  # weekly copy on this machine, never sent to another one
 WEEKS = 8
-BATCH_BYTES = 150e6                       # one tar stream to the backup machine
+BATCH_BYTES = 150e6  # one tar stream to the backup machine
 REMOTE_DIR = "soca-fm-backup/data"
-DB_KEEP = 14                              # nightly dumps kept on this machine
+DB_KEEP = 14  # nightly dumps kept on this machine
 DB_REMOTE_DIR = "soca-fm-backup/db"
-DB_REMOTE_KEEP = 4                        # weekly dumps kept on the backup machine
+DB_REMOTE_KEEP = 4  # weekly dumps kept on the backup machine
 log = logging.getLogger("soca_fm.jobs.backup")
 
 
@@ -72,7 +86,7 @@ def walk(root: Path, sub: str = "", skip=SKIP):
                 elif e.is_file(follow_symlinks=False):
                     st = e.stat()
                     yield rel, st.st_size, st.st_mtime
-            except OSError:               # replaced while we looked
+            except OSError:  # replaced while we looked
                 continue
 
 
@@ -84,7 +98,7 @@ def copy_file(src: Path, dst: Path) -> None:
             shutil.copy2(src, tmp)
             tmp.replace(dst)
             return
-        except PermissionError:           # a poller is replacing it right now
+        except PermissionError:  # a poller is replacing it right now
             if i == 2:
                 raise
             time.sleep(1)
@@ -134,7 +148,7 @@ def weekly(src: Path, backup: Path, today: dt.date, dry: bool = False) -> dict |
     (target / ".done").write_text(dt.datetime.now().isoformat(timespec="seconds"), encoding="utf-8")
     done = sorted(d for d in root.iterdir() if d.is_dir() and (d / ".done").exists())
     for old in done[:-WEEKS]:
-        if old.parent == root and old.name[:2] == "20" and "-W" in old.name:     # only our own week folders
+        if old.parent == root and old.name[:2] == "20" and "-W" in old.name:  # only our own week folders
             shutil.rmtree(old, ignore_errors=True)
             log.info("weekly copy %s removed", old.name)
     return n
@@ -143,10 +157,16 @@ def weekly(src: Path, backup: Path, today: dt.date, dry: bool = False) -> dict |
 def ssh(command: str, data: bytes | None = None, timeout: float = 1800, stdin=None) -> bytes:
     """Run a command on the backup machine; ``data`` (bytes) or ``stdin`` (an open file) is its input."""
     from ..ingest._arso_net import HOST, SSH, ssh_options
-    r = subprocess.run([SSH, *ssh_options(), HOST, command],
-                       input=data, stdin=None if data is not None else stdin or subprocess.DEVNULL,
-                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout,
-                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+    r = subprocess.run(
+        [SSH, *ssh_options(), HOST, command],
+        input=data,
+        stdin=None if data is not None else stdin or subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        timeout=timeout,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
     if r.returncode:
         raise RuntimeError(f"ssh exit {r.returncode}: {r.stderr.decode('utf-8', 'replace').strip()[-300:]}")
     return r.stdout
@@ -174,7 +194,7 @@ def offsite(src: Path, dry: bool = False) -> dict:
             for rel, _ in batch:
                 try:
                     tar.add(str(src / rel), arcname=rel, recursive=False)
-                except OSError:           # gone or being replaced: the next run takes it
+                except OSError:  # gone or being replaced: the next run takes it
                     n["failed"] += 1
         ssh(f"tar -xf - -C {q}", data=buf.getvalue())
         batch.clear()
@@ -208,8 +228,20 @@ def dump_command(url: str, program: str = "pg_dump") -> tuple[list[str], dict[st
     name = u.path.lstrip("/")
     if not (u.hostname and u.username and name):
         raise ValueError("the database address must name a host, a user and a database")
-    cmd = [*shlex.split(program), "-h", u.hostname, "-p", str(u.port or 5432), "-U", urllib.parse.unquote(u.username),
-           "--no-password", "-Fc", "-Z", "6", name]
+    cmd = [
+        *shlex.split(program),
+        "-h",
+        u.hostname,
+        "-p",
+        str(u.port or 5432),
+        "-U",
+        urllib.parse.unquote(u.username),
+        "--no-password",
+        "-Fc",
+        "-Z",
+        "6",
+        name,
+    ]
     return cmd, {"PGPASSWORD": urllib.parse.unquote(u.password or "")}, name
 
 
@@ -221,8 +253,15 @@ def database(url: str, backup: Path, today: dt.date, program: str = "pg_dump", k
     tmp = out.with_name(out.name + ".part")
     try:
         with tmp.open("wb") as f:
-            r = subprocess.run(cmd, stdout=f, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, timeout=6 * 3600,
-                               env={**os.environ, **env}, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            r = subprocess.run(
+                cmd,
+                stdout=f,
+                stderr=subprocess.PIPE,
+                stdin=subprocess.DEVNULL,
+                timeout=6 * 3600,
+                env={**os.environ, **env},
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
         if r.returncode or not tmp.stat().st_size:
             raise RuntimeError(f"pg_dump exit {r.returncode}: {r.stderr.decode('utf-8', 'replace').strip()[-300:]}")
         tmp.replace(out)
@@ -257,8 +296,15 @@ def offsite_database(dump: Path, today: dt.date, keep: int = DB_REMOTE_KEEP) -> 
 
 
 def _say(what: str, n: dict, t0: float) -> None:
-    log.info("%s: %d files, %d copied (%.1f MB), %d not copied, %.0f s", what, n["files"], n["copied"],
-             n["bytes"] / 1e6, n["failed"], time.time() - t0)
+    log.info(
+        "%s: %d files, %d copied (%.1f MB), %d not copied, %.0f s",
+        what,
+        n["files"],
+        n["copied"],
+        n["bytes"] / 1e6,
+        n["failed"],
+        time.time() - t0,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -276,7 +322,7 @@ def main(argv: list[str] | None = None) -> int:
     t0 = time.time()
     n = mirror(data, backup / "data", dry=dry)
     _say("mirror", n, t0)
-    if n["failed"] > 20:                  # a few files change under our hands every run
+    if n["failed"] > 20:  # a few files change under our hands every run
         log.error("mirror: %d files could not be copied", n["failed"])
         bad += 1
     secrets = C.PROJECT_ROOT / "configs" / "secrets.env"
@@ -296,6 +342,7 @@ def main(argv: list[str] | None = None) -> int:
             log.error("database dump failed: %s", C.clean(f"{type(e).__name__}: {e}"))
             bad += 1
     from ..ingest._arso_net import HOST
+
     if HOST and "--no-offsite" not in argv:
         t0 = time.time()
         try:

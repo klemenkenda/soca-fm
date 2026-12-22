@@ -94,7 +94,7 @@ SELECT s.series_id, s.key, so.name AS source, q.code AS quantity, q.name_en AS q
        s.meta->>'statistic_detail' AS detail,
        coalesce((s.meta->>'valid_min')::float8, q.valid_min) AS valid_min,
        coalesce((s.meta->>'valid_max')::float8, q.valid_max) AS valid_max,
-       s.entity_id, e.name AS place,
+       s.entity_id, e.name AS place, s.meta->>'name' AS label,
        CASE WHEN q.code = ANY(%(meta)s) THEN s.meta->'raw' END AS meta,
        CASE WHEN q.code = ANY(%(attrs)s) THEN e.attrs END AS attrs
   FROM series s JOIN quantity q USING (quantity_id) JOIN source so USING (source_id)
@@ -662,7 +662,8 @@ def _jumps(
                         f"From {last['from']:g} to {last['to']:g} {series.unit or ''} at once; "
                         f"99 of 100 steps are below {last['usual']:g}."
                     ).replace(" ;", ";")
-                who = _subject(series, f"{series.name}: {series.quantity_name}: {rule.label_en}", text)
+                name = series.label or f"{series.name}: {series.quantity_name}"
+                who = _subject(series, f"{name}: {rule.label_en}", text)
                 stats.add(rule, alerts.apply(conn, rule, who, s, now, None, notify and sid not in told))
             continue
         for source in sorted({cat[i].source for i in judged}):

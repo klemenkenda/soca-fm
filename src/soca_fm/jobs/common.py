@@ -1,4 +1,5 @@
 """Files and process helpers shared by the supervisor, its jobs and the dashboard (standard library only)."""
+
 from __future__ import annotations
 
 import ctypes
@@ -13,9 +14,9 @@ from pathlib import Path
 from ..ingest.common import DATA_DIR, PROJECT_ROOT, _load_secrets_file  # noqa: F401
 
 JOBS = DATA_DIR / "jobs"
-RUNS = JOBS / "runs"            # <job>.json: the job's current or last run, written by child.py
-STATE = JOBS / "state.json"     # written by the supervisor, read by the dashboard
-CONTROL = JOBS / "control"      # requests from the command line
+RUNS = JOBS / "runs"  # <job>.json: the job's current or last run, written by child.py
+STATE = JOBS / "state.json"  # written by the supervisor, read by the dashboard
+CONTROL = JOBS / "control"  # requests from the command line
 HISTORY = JOBS / "history.jsonl"
 LOGS = DATA_DIR / "logs"
 _SECRET = re.compile(r"(?i)(token|key|secret|password|apikey|securityToken)=([^&\s\"']+)")
@@ -23,7 +24,7 @@ _SECRET = re.compile(r"(?i)(token|key|secret|password|apikey|securityToken)=([^&
 
 def setting(name: str, default: str = "") -> str:
     """A setting from the environment or the secrets file (see soca_fm.config)."""
-    if name in os.environ:           # also when empty: "SOCA_FM_ATENA_HOST=" means "none", whatever the file says
+    if name in os.environ:  # also when empty: "SOCA_FM_ATENA_HOST=" means "none", whatever the file says
         return os.environ[name] or default
     return _load_secrets_file().get(name) or default
 
@@ -45,7 +46,7 @@ def read_json(path: Path, default=None):
             return json.loads(path.read_text(encoding="utf-8"))
         except FileNotFoundError:
             return default
-        except (OSError, ValueError):       # being replaced on Windows
+        except (OSError, ValueError):  # being replaced on Windows
             time.sleep(0.05)
     return default
 
@@ -58,7 +59,7 @@ def write_json(path: Path, obj) -> None:
         try:
             tmp.replace(path)
             return
-        except PermissionError:             # Windows: a reader has it open
+        except PermissionError:  # Windows: a reader has it open
             if i == 19:
                 raise
             time.sleep(0.1)
@@ -88,7 +89,7 @@ def born(pid: int | None) -> float | None:
         f = Path(f"/proc/{int(pid)}/stat").read_text().rsplit(")", 1)[1].split()
         if f[0] == "Z":
             return None
-        return float(f[19]) / os.sysconf("SC_CLK_TCK")     # seconds after boot: only compared with itself
+        return float(f[19]) / os.sysconf("SC_CLK_TCK")  # seconds after boot: only compared with itself
     except (OSError, IndexError):
         return None
 
@@ -119,12 +120,24 @@ def booted() -> float:
 def listing() -> list[str]:
     """Command lines of the running Python processes as [(pid, command line)]."""
     if os.name == "nt":
-        ps = ("Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | "
-              "Select-Object ProcessId,CommandLine | ConvertTo-Json -Compress")
-        js = json.loads(subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True,
-                                       timeout=60, creationflags=0x08000000).stdout or "[]")
-        return [(p["ProcessId"], " ".join((p.get("CommandLine") or "").split()))
-                for p in (js if isinstance(js, list) else [js])]
+        ps = (
+            "Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | "
+            "Select-Object ProcessId,CommandLine | ConvertTo-Json -Compress"
+        )
+        js = json.loads(
+            subprocess.run(
+                ["powershell", "-NoProfile", "-Command", ps],
+                capture_output=True,
+                text=True,
+                timeout=60,
+                creationflags=0x08000000,
+            ).stdout
+            or "[]"
+        )
+        return [
+            (p["ProcessId"], " ".join((p.get("CommandLine") or "").split()))
+            for p in (js if isinstance(js, list) else [js])
+        ]
     txt = subprocess.run(["ps", "-eo", "pid,args"], stdout=subprocess.PIPE, text=True, timeout=60).stdout
     rows = [x.split(None, 1) for x in txt.splitlines()[1:]]
     return [(int(r[0]), r[1]) for r in rows if len(r) == 2 and "python" in r[1]]

@@ -10,6 +10,7 @@ Values are kWh (kvarh) per quarter hour. Source labels are UTC and mark the END 
 against ELES, correlation 0.995+); stored here at the UTC start. The publisher notes that places without a smart
 meter are estimated. Values are kept as published; some feed-in values are clearly wrong (A1, A2 spikes).
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -37,27 +38,48 @@ PROVENANCE = dict(
     licence_url=LANDING,
     attribution="Vir: Elektro Ljubljana, d.d., podatki.gov.si",
     notes="Published for the research community. The publisher takes no responsibility for accuracy; loads of places "
-          "without a smart meter are estimated.",
+    "without a smart meter are estimated.",
     watch=["no specific licence named: credit Elektro Ljubljana and podatki.gov.si"],
     checked="2026-12-19",
 )
 
 STATION = "Elektro Ljubljana distribution network"
 SPEC = Connector(
-    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    name=NAME,
+    domain=DOMAIN,
+    title=DESCRIPTION,
+    auth=AUTH,
+    provenance=PROVENANCE,
     # the files are the resources the catalogue lists: the plan asks it (one request)
-    products=[Product("load", mode="periodic", every=dt.timedelta(minutes=10080), job="elektro_ljubljana",
-                      title="Elektro Ljubljana load", timeout=dt.timedelta(minutes=1440), plan_needs_network=True)],
-)   # --only picks supply, groups
+    products=[
+        Product(
+            "load",
+            mode="periodic",
+            every=dt.timedelta(minutes=10080),
+            job="elektro_ljubljana",
+            title="Elektro Ljubljana load",
+            timeout=dt.timedelta(minutes=1440),
+            plan_needs_network=True,
+        )
+    ],
+)  # --only picks supply, groups
 
-GROUPS = {"A1": "customers without generation", "A2": "customers with their own plant (PS2)",
-          "A3": "customers with a self-supply plant", "B": "generators connected directly to the grid"}
-SUPPLY = {"a_pos": ("supply_import", "kWh", "Energy taken from the transmission grid"),
-          "a_neg": ("supply_export", "kWh", "Energy returned to the transmission grid"),
-          "r_pos": ("supply_reactive_import", "kvarh", "Reactive energy taken from the transmission grid"),
-          "r_neg": ("supply_reactive_export", "kvarh", "Reactive energy returned to the transmission grid")}
-GROUP_VARS = {"a_pos": ("group_consumption", "kWh", "Energy taken from the grid"),
-              "a_neg": ("group_feed_in", "kWh", "Energy fed into the grid")}
+GROUPS = {
+    "A1": "customers without generation",
+    "A2": "customers with their own plant (PS2)",
+    "A3": "customers with a self-supply plant",
+    "B": "generators connected directly to the grid",
+}
+SUPPLY = {
+    "a_pos": ("supply_import", "kWh", "Energy taken from the transmission grid"),
+    "a_neg": ("supply_export", "kWh", "Energy returned to the transmission grid"),
+    "r_pos": ("supply_reactive_import", "kvarh", "Reactive energy taken from the transmission grid"),
+    "r_neg": ("supply_reactive_export", "kvarh", "Reactive energy returned to the transmission grid"),
+}
+GROUP_VARS = {
+    "a_pos": ("group_consumption", "kWh", "Energy taken from the grid"),
+    "a_neg": ("group_feed_in", "kWh", "Energy fed into the grid"),
+}
 
 
 def parse(text: str) -> tuple[pd.DataFrame, list[SeriesMeta]]:
@@ -73,13 +95,30 @@ def parse(text: str) -> tuple[pd.DataFrame, list[SeriesMeta]]:
             m = code == g
             sid = f"{NAME}:{var}" + (f":{g}" if g else "")
             frames.append(pd.DataFrame({"series_id": sid, "timestamp": ts[m], "value": df.loc[m, c]}))
-            meta.append(SeriesMeta(
-                sid, domain=DOMAIN, station_name=STATION, variable=var, unit=unit, period="15 minutes",
-                statistic="sum", time_label="period_start", time_source="feed", aliases={"site_name": "station_name"},
-                extra={"freq": "15min", "label": label + (f", {GROUPS[g]}" if g else ""),
-                       "customer_group": g or None, "dataset": "groups" if grouped else "supply", "region": "SI",
-                       "covariate_type": "past", "timestamp_note": "UTC start of the quarter hour",
-                       "provenance": f"Elektro Ljubljana, {LANDING}"}))
+            meta.append(
+                SeriesMeta(
+                    sid,
+                    domain=DOMAIN,
+                    station_name=STATION,
+                    variable=var,
+                    unit=unit,
+                    period="15 minutes",
+                    statistic="sum",
+                    time_label="period_start",
+                    time_source="feed",
+                    aliases={"site_name": "station_name"},
+                    extra={
+                        "freq": "15min",
+                        "label": label + (f", {GROUPS[g]}" if g else ""),
+                        "customer_group": g or None,
+                        "dataset": "groups" if grouped else "supply",
+                        "region": "SI",
+                        "covariate_type": "past",
+                        "timestamp_note": "UTC start of the quarter hour",
+                        "provenance": f"Elektro Ljubljana, {LANDING}",
+                    },
+                )
+            )
     return pd.concat(frames, ignore_index=True).dropna(subset=["value"]), meta
 
 
@@ -100,7 +139,7 @@ def plan(product: str, opts: Options) -> list[Chunk]:
             found += 1
             kind = "supply" if f.group(1).startswith("prevzem") else "groups"
             name, year = f"{kind}_{f.group(2)}", int(f.group(2))
-            if opts.wants(kind) and name not in out:      # the first resource of a name is the one used
+            if opts.wants(kind) and name not in out:  # the first resource of a name is the one used
                 out[name] = Chunk(name, dt.date(year, 1, 1), dt.date(year, 12, 31), False, res["url"])
     if not found:
         raise RuntimeError("Elektro Ljubljana dataset not found on podatki.gov.si")
@@ -118,5 +157,6 @@ def run(product: str, opts: Options) -> list[str]:
         df, meta[c.name] = parse(r.content.decode("utf-8-sig"))
         return df
 
-    return run_chunks(NAME, plan(product, opts), fetch_one, opts,
-                      after=lambda c, df: write_series_meta(NAME, meta.pop(c.name)))
+    return run_chunks(
+        NAME, plan(product, opts), fetch_one, opts, after=lambda c, df: write_series_meta(NAME, meta.pop(c.name))
+    )

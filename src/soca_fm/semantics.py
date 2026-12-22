@@ -24,6 +24,7 @@ metadata, else the last part of its series_id — the same rule the sensor explo
                                            (one row per series: series_id + semantic columns;
                                            the thresholds are the rules': GET /api/v1/series/{id}/rules)
 """
+
 from __future__ import annotations
 
 import csv
@@ -34,11 +35,24 @@ from pathlib import Path
 
 TABLE = Path(__file__).with_name("semantics.csv")
 VAR_KEYS = ("variable", "pollutant", "param", "band", "statistic")
-FIELDS = ("long_name", "quantity", "quantity_code", "unit", "setting", "outdoor", "kind", "valid_min", "valid_max", "note")
+FIELDS = (
+    "long_name",
+    "quantity",
+    "quantity_code",
+    "unit",
+    "setting",
+    "outdoor",
+    "kind",
+    "valid_min",
+    "valid_max",
+    "note",
+)
 
 
 def variable_of(meta: dict) -> str:
-    return next((str(meta[k]) for k in VAR_KEYS if meta.get(k)), None) or str(meta.get("series_id", "")).rsplit(":", 1)[-1]
+    return (
+        next((str(meta[k]) for k in VAR_KEYS if meta.get(k)), None) or str(meta.get("series_id", "")).rsplit(":", 1)[-1]
+    )
 
 
 @functools.lru_cache(maxsize=1)
@@ -56,11 +70,11 @@ def _rows(mtime: float = 0.0):
     return exact, patterns
 
 
-_matched: dict = {}       # (source, variable, dataset:variable) -> pattern row; [None] holds the table they are for
+_matched: dict = {}  # (source, variable, dataset:variable) -> pattern row; [None] holds the table they are for
 
 
 def rows():
-    return _rows(TABLE.stat().st_mtime)   # edits to the CSV apply without a restart
+    return _rows(TABLE.stat().st_mtime)  # edits to the CSV apply without a restart
 
 
 class _Fill(dict):
@@ -74,7 +88,9 @@ def _fill(text: str, meta: dict, variable: str) -> str:
     m = _Fill({k: v for k, v in meta.items() if isinstance(v, (str, int, float))})
     m["variable"] = variable
     dims = meta.get("dims")
-    m["dims"] = " · ".join(str(v) for k, v in dims.items() if k not in ("freq", "geo")) if isinstance(dims, dict) else ""
+    m["dims"] = (
+        " · ".join(str(v) for k, v in dims.items() if k not in ("freq", "geo")) if isinstance(dims, dict) else ""
+    )
     try:
         out = text.format_map(m)
     except (ValueError, IndexError):
@@ -94,12 +110,18 @@ def lookup(source: str, meta: dict, table=None) -> dict:
         _matched[None] = patterns
     r = exact.get((source, var))
     if r is None:
-        full = f"{meta.get('dataset')}:{var}"       # a pattern with ":" is dataset:variable (outage_line:*)
+        full = f"{meta.get('dataset')}:{var}"  # a pattern with ":" is dataset:variable (outage_line:*)
         key = (source, var, full)
         if key not in _matched:
             _matched[key] = next(
-                (p for p in patterns if fnmatch.fnmatchcase(source, p["source"])
-                 and fnmatch.fnmatchcase(full if ":" in p["variable"] and ":" not in var else var, p["variable"])), None)
+                (
+                    p
+                    for p in patterns
+                    if fnmatch.fnmatchcase(source, p["source"])
+                    and fnmatch.fnmatchcase(full if ":" in p["variable"] and ":" not in var else var, p["variable"])
+                ),
+                None,
+            )
             if len(_matched) > 500_000:
                 _matched.clear()
         r = _matched[key]
@@ -115,25 +137,69 @@ def lookup(source: str, meta: dict, table=None) -> dict:
 
 # ------------------------------------------------------------------ telling same-named series apart
 # Metadata that tells series of one place and one long name apart, the most readable first.
-TELL_APART = ("unit_name", "street", "transformer", "fuel", "direction", "nib_column", "relative_orbit",
-              "statistic", "source", "product", "dataset", "freq", "variable", "sampling_point", "lane_id", "segment", "unit_eic")
-WORDS = {"1D": "daily", "1h": "hourly", "1W": "weekly", "1M": "monthly", "var": "irregular intervals",
-         "asc": "ascending orbit", "des": "descending orbit", "up": "upward", "down": "downward",
-         "s1": "Sentinel-1", "s2": "Sentinel-2", "landsat": "Landsat", "era5land_ts": "ERA5-Land", "era5_ts": "ERA5",
-         "95": "petrol 95", "dizel": "diesel", "KOEL": "heating oil", "avtoplin-lpg": "LPG",
-         "rcp26": "RCP 2.6", "rcp45": "RCP 4.5", "rcp85": "RCP 8.5",
-         "arso_live": "ARSO live", "arso_hydro": "ARSO archive", "arso_meteo": "ARSO archive", "eea_aq": "EEA",
-         "Airbase": "AirBase", "E1a": "validated", "E2a": "up-to-date",
-         "1d_mean": "daily mean", "1d_max1h": "highest hour of the day", "1d_max8h": "highest 8-hour mean of the day"}
+TELL_APART = (
+    "unit_name",
+    "street",
+    "transformer",
+    "fuel",
+    "direction",
+    "nib_column",
+    "relative_orbit",
+    "statistic",
+    "source",
+    "product",
+    "dataset",
+    "freq",
+    "variable",
+    "sampling_point",
+    "lane_id",
+    "segment",
+    "unit_eic",
+)
+WORDS = {
+    "1D": "daily",
+    "1h": "hourly",
+    "1W": "weekly",
+    "1M": "monthly",
+    "var": "irregular intervals",
+    "asc": "ascending orbit",
+    "des": "descending orbit",
+    "up": "upward",
+    "down": "downward",
+    "s1": "Sentinel-1",
+    "s2": "Sentinel-2",
+    "landsat": "Landsat",
+    "era5land_ts": "ERA5-Land",
+    "era5_ts": "ERA5",
+    "95": "petrol 95",
+    "dizel": "diesel",
+    "KOEL": "heating oil",
+    "avtoplin-lpg": "LPG",
+    "rcp26": "RCP 2.6",
+    "rcp45": "RCP 4.5",
+    "rcp85": "RCP 8.5",
+    "arso_live": "ARSO live",
+    "arso_hydro": "ARSO archive",
+    "arso_meteo": "ARSO archive",
+    "eea_aq": "EEA",
+    "Airbase": "AirBase",
+    "E1a": "validated",
+    "E2a": "up-to-date",
+    "1d_mean": "daily mean",
+    "1d_max1h": "highest hour of the day",
+    "1d_max8h": "highest 8-hour mean of the day",
+}
 
 
 def _word(field: str, value) -> str:
     v = str(value)
-    if field == "nib_column" and "(" in v:      # "CurrentE (12 m)" -> "12 m"
+    if field == "nib_column" and "(" in v:  # "CurrentE (12 m)" -> "12 m"
         return v.split("(", 1)[1].rstrip(") ")
     if field == "relative_orbit":
         return "orbit " + v.lstrip("r0")
-    return WORDS.get(v) or (v if field in ("unit_name", "street", "direction", "sampling_point") else v.replace("_", " "))
+    return WORDS.get(v) or (
+        v if field in ("unit_name", "street", "direction", "sampling_point") else v.replace("_", " ")
+    )
 
 
 def distinguish(items) -> dict[str, str]:
@@ -159,8 +225,15 @@ def distinguish(items) -> dict[str, str]:
                 labels = new
             return len(set(labels)) == len(labels)
 
-        done = any(split([_word(f, s if f == "source" else m[f]) if f == "source" or m.get(f) not in (None, "") else ""
-                          for s, m in members]) for f in TELL_APART)
+        done = any(
+            split(
+                [
+                    _word(f, s if f == "source" else m[f]) if f == "source" or m.get(f) not in (None, "") else ""
+                    for s, m in members
+                ]
+            )
+            for f in TELL_APART
+        )
         if not done:
             parts = [str(m["series_id"]).split(":") for _, m in members]
             width = max(map(len, parts))
@@ -192,6 +265,7 @@ def main(argv=None):
     import argparse
     import collections
     from .ingest.common import DATA_DIR
+
     ap = argparse.ArgumentParser(description="Semantic layer: coverage, plausibility check, export")
     ap.add_argument("--export", action="store_true", help="write data/semantic/series_semantics.parquet")
     ap.add_argument("--no-values", action="store_true", help="skip the value check (metadata only)")
@@ -208,9 +282,12 @@ def main(argv=None):
         print(f"  {src:18s} {y:7,d} described" + (f", {n:,} without a semantic row" if n else ""))
     if a.export:
         import pandas as pd
+
         out = DATA_DIR / "semantic" / "series_semantics.parquet"
         out.parent.mkdir(parents=True, exist_ok=True)
-        pd.DataFrame([{"series_id": sid, "source": src, **s} for sid, (src, s) in sem_of.items()]).to_parquet(out, index=False)
+        pd.DataFrame([{"series_id": sid, "source": src, **s} for sid, (src, s) in sem_of.items()]).to_parquet(
+            out, index=False
+        )
         print("wrote", out)
     if a.no_values:
         return
@@ -218,6 +295,7 @@ def main(argv=None):
     import pyarrow as pa
     import pyarrow.compute as pc
     import pyarrow.parquet as pq
+
     ranged = {sid: v for sid, v in sem_of.items() if v[1]["valid_min"] is not None or v[1]["valid_max"] is not None}
     rng = {}
     for src, s in ranged.values():
@@ -232,10 +310,20 @@ def main(argv=None):
             t = pq.read_table(part, columns=["series_id", "value"])
             idx = pc.index_in(t.column("series_id"), value_set=pa.array(sid_list))
             v = pc.cast(t.column("value"), pa.float64())
-            out = pc.or_(pc.fill_null(pc.less(v, lo_arr.take(idx)), False),
-                         pc.fill_null(pc.greater(v, hi_arr.take(idx)), False))
-            g = pa.table({"s": t.column("series_id"), "o": pc.cast(out, pa.int64()), "r": pc.cast(pc.is_valid(idx), pa.int64())}) \
-                .group_by("s").aggregate([("o", "sum"), ("r", "sum")])
+            out = pc.or_(
+                pc.fill_null(pc.less(v, lo_arr.take(idx)), False), pc.fill_null(pc.greater(v, hi_arr.take(idx)), False)
+            )
+            g = (
+                pa.table(
+                    {
+                        "s": t.column("series_id"),
+                        "o": pc.cast(out, pa.int64()),
+                        "r": pc.cast(pc.is_valid(idx), pa.int64()),
+                    }
+                )
+                .group_by("s")
+                .aggregate([("o", "sum"), ("r", "sum")])
+            )
             for sid, o, r in zip(*(g.column(c).to_pylist() for c in ("s", "o_sum", "r_sum"))):
                 if r:
                     k = (ranged[sid][0], ranged[sid][1]["variable"])
@@ -249,6 +337,7 @@ def main(argv=None):
         print(f"  {src:16s} {var:38s} {n:>10,d} of {total[(src, var)]:>13,d}   range {lo} … {hi} {unit}")
     if not bad:
         print("  none")
+
 
 if __name__ == "__main__":
     main()

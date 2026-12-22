@@ -8,6 +8,7 @@ Endpoints (https://api.energy-charts.info):
 ``start``/``end`` are local dates; returned timestamps are UTC unix seconds.
 Price license: CC BY 4.0 (Bundesnetzagentur | SMARD.de); others: check site terms.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -23,7 +24,9 @@ from .textutil import slug
 
 NAME = "energy_charts"
 DOMAIN = "energy"
-DESCRIPTION = "Slovenian electricity load, generation per type, day-ahead price, cross-border flows (energy-charts.info)"
+DESCRIPTION = (
+    "Slovenian electricity load, generation per type, day-ahead price, cross-border flows (energy-charts.info)"
+)
 AUTH = None
 PROVENANCE = dict(
     publisher="Fraunhofer Institute for Solar Energy Systems ISE (Energy-Charts)",
@@ -46,7 +49,11 @@ ENDPOINTS = {
 log = logging.getLogger(__name__)
 
 SPEC = Connector(
-    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
+    name=NAME,
+    domain=DOMAIN,
+    title=DESCRIPTION,
+    auth=AUTH,
+    provenance=PROVENANCE,
     products=[Product("archive", mode="backfill")],
     options=[Opt("--chunk-days", type=int, default=31, help="days per request")],
     aliases=[Alias("--kinds", to="only")],
@@ -56,19 +63,20 @@ SPEC = Connector(
     ],
 )
 START = dt.date(2015, 1, 1)
-REFRESH_OPEN = dt.timedelta(hours=20)      # the running chunk is asked again once a day
+REFRESH_OPEN = dt.timedelta(hours=20)  # the running chunk is asked again once a day
 
 
 def parse(kind: str, js: dict) -> pd.DataFrame:
     ts = pd.to_datetime(js.get("unix_seconds", []), unit="s", utc=True)
     frames = []
     if kind == "price":
-        frames.append(pd.DataFrame({"series_id": "ec:si:price_day_ahead", "timestamp": ts,
-                                    "value": js.get("price", [])}))
+        frames.append(
+            pd.DataFrame({"series_id": "ec:si:price_day_ahead", "timestamp": ts, "value": js.get("price", [])})
+        )
     else:
         key = "production_types" if kind == "public_power" else "countries"
         for s in js.get(key, []):
-            sid = f"ec:si:{kind}:{slug(s['name'], letters="unicode", collapse=False)}"
+            sid = f"ec:si:{kind}:{slug(s['name'], letters='unicode', collapse=False)}"
             frames.append(pd.DataFrame({"series_id": sid, "timestamp": ts, "value": s["data"]}))
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
@@ -82,15 +90,30 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     for kind in opts.items(ENDPOINTS):
         if kind not in ENDPOINTS:
             raise SystemExit(f"energy_charts: unknown kind {kind!r} (known: {', '.join(ENDPOINTS)})")
-        for c in plan_days(start, end, days, today=opts.today, item=kind,
-                           name=lambda a, b, is_open, k=kind: f"{k}_{a:%Y%m%d}" if is_open
-                           else f"{k}_{a:%Y%m%d}_{b:%Y%m%d}"):
+        for c in plan_days(
+            start,
+            end,
+            days,
+            today=opts.today,
+            item=kind,
+            name=lambda a, b, is_open, k=kind: f"{k}_{a:%Y%m%d}" if is_open else f"{k}_{a:%Y%m%d}_{b:%Y%m%d}",
+        ):
             # files of this window written while it was running: under its start alone, or (by the
             # older code) with the last day of that run in the name
-            partial = tuple(f"{kind}_{c.start:%Y%m%d}_{c.start + dt.timedelta(days=i):%Y%m%d}"
-                            for i in range((c.end - c.start).days + (1 if c.open else 0)))
-            out.append(Chunk(c.name, c.start, c.end, c.open, kind,
-                             supersedes=partial if c.open else (f"{kind}_{c.start:%Y%m%d}",) + partial))
+            partial = tuple(
+                f"{kind}_{c.start:%Y%m%d}_{c.start + dt.timedelta(days=i):%Y%m%d}"
+                for i in range((c.end - c.start).days + (1 if c.open else 0))
+            )
+            out.append(
+                Chunk(
+                    c.name,
+                    c.start,
+                    c.end,
+                    c.open,
+                    kind,
+                    supersedes=partial if c.open else (f"{kind}_{c.start:%Y%m%d}",) + partial,
+                )
+            )
     return out
 
 
@@ -101,8 +124,9 @@ def run(product: str, opts: Options) -> list[str]:
     def fetch_one(c: Chunk):
         path, params, _ = ENDPOINTS[c.item]
         with lim:
-            r = sess.get(f"{BASE}/{path}", params={**params, "start": c.start.isoformat(),
-                                                    "end": c.end.isoformat()}, timeout=120)
+            r = sess.get(
+                f"{BASE}/{path}", params={**params, "start": c.start.isoformat(), "end": c.end.isoformat()}, timeout=120
+            )
         if r.status_code == 404:
             log.warning("%s %s: 404 (no data)", c.item, c.start)
             return None
@@ -112,8 +136,14 @@ def run(product: str, opts: Options) -> list[str]:
     def after(c: Chunk, df):
         unit = ENDPOINTS[c.item][2]
         for sid in df["series_id"].unique():
-            meta[sid] = SeriesMeta(sid, domain=DOMAIN, unit=unit, variable=sid.split(":")[-1], time_source="feed",
-                                   extra={"region": "SI", "covariate_type": "target_or_past"})
+            meta[sid] = SeriesMeta(
+                sid,
+                domain=DOMAIN,
+                unit=unit,
+                variable=sid.split(":")[-1],
+                time_source="feed",
+                extra={"region": "SI", "covariate_type": "target_or_past"},
+            )
 
     try:
         return run_chunks(NAME, plan(product, opts), fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)

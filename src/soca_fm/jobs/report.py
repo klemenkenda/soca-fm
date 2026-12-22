@@ -1,4 +1,5 @@
 """What the supervisor wrote down, for whoever shows it: the web pages and the API. Read only."""
+
 from __future__ import annotations
 
 import json
@@ -22,7 +23,7 @@ def _tail_json(path, n: int) -> list[dict]:
     for x in lines:
         try:
             out.append(json.loads(x))
-        except ValueError:       # first line cut
+        except ValueError:  # first line cut
             pass
     return out[-n:]
 
@@ -36,7 +37,9 @@ def runs() -> dict[str, list]:
     if stamp != _hist["stamp"]:
         by: dict[str, list] = {}
         for r in _tail_json(C.HISTORY, 3000):
-            by.setdefault(r["job"], []).append([round(r["started"]), round(r["finished"]), r["exit"], r["errors"], r["writes"], r["rows"]])
+            by.setdefault(r["job"], []).append(
+                [round(r["started"]), round(r["finished"]), r["exit"], r["errors"], r["writes"], r["rows"]]
+            )
         _hist.update(stamp=stamp, runs={k: v[-30:] for k, v in by.items()})
     return _hist["runs"]
 
@@ -44,16 +47,22 @@ def runs() -> dict[str, list]:
 def _alerts(state: dict) -> dict:
     a = state.get("alerts") or {}
     show = ("level", "title", "text", "since", "job", "mailed")
-    return {"open": [{"key": k, **{x: p.get(x) for x in show}} for k, p in (a.get("open") or {}).items()],
-            "mail_error": a.get("mail_error")}
+    return {
+        "open": [{"key": k, **{x: p.get(x) for x in show}} for k, p in (a.get("open") or {}).items()],
+        "mail_error": a.get("mail_error"),
+    }
 
 
 def _silent(age: float | None) -> dict | None:
     if age is not None and age < 180:
         return None
-    return {"key": "supervisor", "level": "critical", "title": "The job supervisor is not running",
-            "text": "Nothing new is started until it is back; Windows starts it again within 5 minutes.",
-            "since": time.time() - age if age else None}
+    return {
+        "key": "supervisor",
+        "level": "critical",
+        "title": "The job supervisor is not running",
+        "text": "Nothing new is started until it is back; Windows starts it again within 5 minutes.",
+        "since": time.time() - age if age else None,
+    }
 
 
 def alerts() -> dict:
@@ -91,32 +100,55 @@ def feeds_age(now: float | None = None) -> dict[str, dict[str, float | None]]:
 def feeds_paused(now: float | None = None) -> list[str]:
     """Of the same services those that nobody shall collect at the moment: paused by a person, or refused by ARSO."""
     refused = arso_paused(now or time.time())
-    return [s.name for s in _standby()
-            if (C.CONTROL / f"pause-{s.name}").exists() or (s.name.startswith("arso") and refused)]
+    return [
+        s.name
+        for s in _standby()
+        if (C.CONTROL / f"pause-{s.name}").exists() or (s.name.startswith("arso") and refused)
+    ]
 
 
 def _standby() -> list:
     from .services import services
+
     return [s for s in services("sentinel") if "standby" in s.on.split(",")]
 
 
 def arso_paused(now: float) -> bool:
     """ARSO refused this machine, or drops it through atena too: nobody else asks in its place (``_arso_net``)."""
     from ..ingest._arso_net import load_state
+
     try:
         return load_state()["paused_until"] > now
     except (OSError, ValueError, KeyError, TypeError):
-        return True                              # unknown: rather a hole in a feed than atena blocked as well
+        return True  # unknown: rather a hole in a feed than atena blocked as well
 
 
 def snapshot() -> dict:
     s = C.read_json(C.STATE) or {}
     age = time.time() - s["at"] if s else None
     closed = [x for x in _tail_json(C.JOBS / "alerts.jsonl", 400) if x.get("what") == "closed"][-30:]
-    return {"age_s": age, "now": time.time(), **{k: s.get(k) for k in (
-                "host", "role", "started", "boot", "free_gb", "clock_offset_s", "services", "jobs", "downloads", "peer")},
-            "alerts": alerts(), "runs": runs(),
-            "solved": [{k: x.get(k) for k in ("title", "text", "level", "since", "until")} for x in closed[::-1]]}
+    return {
+        "age_s": age,
+        "now": time.time(),
+        **{
+            k: s.get(k)
+            for k in (
+                "host",
+                "role",
+                "started",
+                "boot",
+                "free_gb",
+                "clock_offset_s",
+                "services",
+                "jobs",
+                "downloads",
+                "peer",
+            )
+        },
+        "alerts": alerts(),
+        "runs": runs(),
+        "solved": [{k: x.get(k) for k in ("title", "text", "level", "since", "until")} for x in closed[::-1]],
+    }
 
 
 def job_names() -> set[str]:
@@ -144,6 +176,7 @@ def machines() -> list[dict]:
     the machine's supervisor record, counted to now."""
     from .machine import FILE as MACHINE
     from .peer_status import FILE as PEER
+
     now = time.time()
     here = snapshot()
     out = [_machine(here, C.read_json(C.JOBS / MACHINE, None), here=True, answered=now, error=None)]
@@ -163,9 +196,19 @@ def _machine(snap: dict, record: dict | None, *, here: bool, answered: float | N
     record = record or {}
     facts = record.get("facts")
     return {
-        "name": snap.get("host") or (facts or {}).get("host"), "role": snap.get("role"), "here": here,
-        "answered": answered, "error": error, "age_s": snap.get("age_s"), "started": snap.get("started"),
-        "clock_offset_s": snap.get("clock_offset_s"), "facts": facts, "sample": record.get("sample"),
-        "history": record.get("history") or [], "services": snap.get("services"), "jobs": snap.get("jobs"),
-        "alerts": (snap.get("alerts") or {}).get("open") or [], "runs": snap.get("runs") or {},
+        "name": snap.get("host") or (facts or {}).get("host"),
+        "role": snap.get("role"),
+        "here": here,
+        "answered": answered,
+        "error": error,
+        "age_s": snap.get("age_s"),
+        "started": snap.get("started"),
+        "clock_offset_s": snap.get("clock_offset_s"),
+        "facts": facts,
+        "sample": record.get("sample"),
+        "history": record.get("history") or [],
+        "services": snap.get("services"),
+        "jobs": snap.get("jobs"),
+        "alerts": (snap.get("alerts") or {}).get("open") or [],
+        "runs": snap.get("runs") or {},
     }

@@ -18,6 +18,7 @@ rest, so the last months are refreshed once a day. Values are kept as published,
 In between a run takes only the last two days (``recent_<dataset>``, written over each time), about 20 kB. To find
 the report's address costs 140 kB, so it is remembered for a day (D-125).
 """
+
 from __future__ import annotations
 
 import base64
@@ -47,53 +48,95 @@ PROVENANCE = dict(
     licence_url=PAGE,
     attribution="Vir: ELES, d.o.o., https://www.eles.si/podatki-slovenija",
     notes="Read through the public queries of the embedded Power BI report; this is not a documented API and can "
-          "change without notice. No licence or re-use terms found. Treated as research use with attribution; ask "
-          "ELES before redistributing the data.",
-    watch=["no licence stated: research use with attribution; ask ELES before redistributing",
-           "undocumented interface: can break when ELES changes the report"],
+    "change without notice. No licence or re-use terms found. Treated as research use with attribution; ask "
+    "ELES before redistributing the data.",
+    watch=[
+        "no licence stated: research use with attribution; ask ELES before redistributing",
+        "undocumented interface: can break when ELES changes the report",
+    ],
     checked="2026-12-19",
 )
 
 FIRST = dt.date(2023, 1, 1)
-TOP = 30000          # most rows Power BI returns for one query
-SPAN_DAYS = 14       # 14 days x 96 x 12 series = 16 128 rows
+TOP = 30000  # most rows Power BI returns for one query
+SPAN_DAYS = 14  # 14 days x 96 x 12 series = 16 128 rows
 REFRESH_MONTHS = 4
-TABLES = {   # dataset -> (table, id column, {source id: (variable, label)})
-    "consumption": ("Consumption", "ConsumptionPointId", {
-        "PrevzemELLJizPO": ("offtake_elektro_ljubljana", "Net offtake of Elektro Ljubljana from the transmission grid"),
-        "PrevzemELMBizPO": ("offtake_elektro_maribor", "Net offtake of Elektro Maribor from the transmission grid"),
-        "PrevzemELCEizPO": ("offtake_elektro_celje", "Net offtake of Elektro Celje from the transmission grid"),
-        "PrevzemELGOizPO": ("offtake_elektro_gorenjska", "Net offtake of Elektro Gorenjska from the transmission grid"),
-        "PrevzemELPRIMizPO": ("offtake_elektro_primorska",
-                              "Net offtake of Elektro Primorska from the transmission grid"),
-        "Odjem ZDS": ("offtake_large_customers", "Offtake of large customers on the transmission grid"),
-        "OdjemDistribucije": ("offtake_distribution", "Net offtake of all distribution networks"),
-        "OdjemPrenosno": ("offtake_transmission", "Offtake from the transmission grid, without pumping at Avce"),
-        "OcenjenDejanskiNeto": ("consumption_net", "Metered net consumption of Slovenia"),
-        "OcenjenDejanskiBruto": ("consumption_gross_est",
-                                 "Estimated gross consumption of Slovenia, with self-consumption"),
-        "ČHE Avče LOAD": ("pumping_avce", "Pumping load of the Avce pumped-storage plant")}),
-    "production": ("Production", "EnergySourceId", {
-        "B01": ("production_biomass", "Biomass production"), "B02": ("production_coal", "Coal and lignite production"),
-        "B04": ("production_gas", "Natural gas production"), "B06": ("production_oil", "Gas oil production"),
-        "B10": ("production_pumped_storage", "Avce pumped-storage production"),
-        "B11": ("production_hydro", "Hydro production"),
-        "B14": ("production_nuclear", "Production of NEK (Krško nuclear plant, whole plant)"),
-        "B15": ("production_other_renewable", "Other renewable production"),
-        "B16": ("production_solar", "Solar production"), "B17": ("production_waste", "Waste incineration production"),
-        "B19": ("production_wind", "Wind production"),
-        "B20": ("production_other_nonrenewable", "Other non-renewable production"),
-        "B25": ("production_storage", "Battery storage")}),
+TABLES = {  # dataset -> (table, id column, {source id: (variable, label)})
+    "consumption": (
+        "Consumption",
+        "ConsumptionPointId",
+        {
+            "PrevzemELLJizPO": (
+                "offtake_elektro_ljubljana",
+                "Net offtake of Elektro Ljubljana from the transmission grid",
+            ),
+            "PrevzemELMBizPO": ("offtake_elektro_maribor", "Net offtake of Elektro Maribor from the transmission grid"),
+            "PrevzemELCEizPO": ("offtake_elektro_celje", "Net offtake of Elektro Celje from the transmission grid"),
+            "PrevzemELGOizPO": (
+                "offtake_elektro_gorenjska",
+                "Net offtake of Elektro Gorenjska from the transmission grid",
+            ),
+            "PrevzemELPRIMizPO": (
+                "offtake_elektro_primorska",
+                "Net offtake of Elektro Primorska from the transmission grid",
+            ),
+            "Odjem ZDS": ("offtake_large_customers", "Offtake of large customers on the transmission grid"),
+            "OdjemDistribucije": ("offtake_distribution", "Net offtake of all distribution networks"),
+            "OdjemPrenosno": ("offtake_transmission", "Offtake from the transmission grid, without pumping at Avce"),
+            "OcenjenDejanskiNeto": ("consumption_net", "Metered net consumption of Slovenia"),
+            "OcenjenDejanskiBruto": (
+                "consumption_gross_est",
+                "Estimated gross consumption of Slovenia, with self-consumption",
+            ),
+            "ČHE Avče LOAD": ("pumping_avce", "Pumping load of the Avce pumped-storage plant"),
+        },
+    ),
+    "production": (
+        "Production",
+        "EnergySourceId",
+        {
+            "B01": ("production_biomass", "Biomass production"),
+            "B02": ("production_coal", "Coal and lignite production"),
+            "B04": ("production_gas", "Natural gas production"),
+            "B06": ("production_oil", "Gas oil production"),
+            "B10": ("production_pumped_storage", "Avce pumped-storage production"),
+            "B11": ("production_hydro", "Hydro production"),
+            "B14": ("production_nuclear", "Production of NEK (Krško nuclear plant, whole plant)"),
+            "B15": ("production_other_renewable", "Other renewable production"),
+            "B16": ("production_solar", "Solar production"),
+            "B17": ("production_waste", "Waste incineration production"),
+            "B19": ("production_wind", "Wind production"),
+            "B20": ("production_other_nonrenewable", "Other non-renewable production"),
+            "B25": ("production_storage", "Battery storage"),
+        },
+    ),
 }
-REFRESH_OPEN = dt.timedelta(hours=20)   # the open months are asked again once a day
-RECENT_DAYS = 2      # yesterday and today: more than lies between two refreshes of the open months
+REFRESH_OPEN = dt.timedelta(hours=20)  # the open months are asked again once a day
+RECENT_DAYS = 2  # yesterday and today: more than lies between two refreshes of the open months
 SPEC = Connector(
-    name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
-    products=[Product("data", mode="periodic", every=dt.timedelta(minutes=15), job="eles_slovenija",
-                      title="ELES line flows", timeout=dt.timedelta(minutes=360), late=dt.timedelta(hours=6))],
-)   # --only picks consumption, production and installed
-SCHEMES = {"PS.1B PS.2": "metered", "PS.3A": "selfsupply_individual", "PS.3B": "selfsupply_community",
-           "Skupaj": "total"}
+    name=NAME,
+    domain=DOMAIN,
+    title=DESCRIPTION,
+    auth=AUTH,
+    provenance=PROVENANCE,
+    products=[
+        Product(
+            "data",
+            mode="periodic",
+            every=dt.timedelta(minutes=15),
+            job="eles_slovenija",
+            title="ELES line flows",
+            timeout=dt.timedelta(minutes=360),
+            late=dt.timedelta(hours=6),
+        )
+    ],
+)  # --only picks consumption, production and installed
+SCHEMES = {
+    "PS.1B PS.2": "metered",
+    "PS.3A": "selfsupply_individual",
+    "PS.3B": "selfsupply_community",
+    "Skupaj": "total",
+}
 
 
 def _col(alias: str, prop: str) -> dict:
@@ -157,19 +200,22 @@ class Report:
         if not m:
             raise RuntimeError("ELES page layout changed: no Power BI report found")
         key = json.loads(base64.b64decode(m.group(1) + "=="))["k"]
-        host = re.search(r"resolvedClusterUri\s*=\s*'([^']+)'",
-                         self._get(f"https://app.powerbi.com/view?r={m.group(1)}").text)
+        host = re.search(
+            r"resolvedClusterUri\s*=\s*'([^']+)'", self._get(f"https://app.powerbi.com/view?r={m.group(1)}").text
+        )
         if not host:
             raise RuntimeError("Power BI page layout changed: no cluster address found")
         self.api = host.group(1).rstrip("/").replace("-redirect", "-api") + "/public/reports"
         self.sess.headers["X-PowerBI-ResourceKey"] = key
-        self.model = self._get(f"{self.api}/{key}/modelsAndExploration?preferReadOnlySession=true").json()[
-            "models"][0]["id"]
+        self.model = self._get(f"{self.api}/{key}/modelsAndExploration?preferReadOnlySession=true").json()["models"][0][
+            "id"
+        ]
         memory = self._memory()
         memory.parent.mkdir(parents=True, exist_ok=True)
         part = memory.with_name(memory.name + ".part")
-        part.write_text(json.dumps({"found": time.time(), "api": self.api, "model": self.model, "key": key}),
-                        encoding="utf-8")
+        part.write_text(
+            json.dumps({"found": time.time(), "api": self.api, "model": self.model, "key": key}), encoding="utf-8"
+        )
         part.replace(memory)
 
     def _get(self, url):
@@ -181,21 +227,33 @@ class Report:
     def query(self, tables: dict, select: list, where: list = ()) -> list[list]:
         try:
             return self._query(tables, select, where)
-        except (OSError, ValueError, LookupError, RuntimeError):   # requests' errors are OSErrors
+        except (OSError, ValueError, LookupError, RuntimeError):  # requests' errors are OSErrors
             if not self.remembered:
                 raise
-        self._find()         # the report may have moved since its address was found
+        self._find()  # the report may have moved since its address was found
         return self._query(tables, select, where)
 
     def _query(self, tables: dict, select: list, where: list = ()) -> list[list]:
-        q = {"Version": 2, "From": [{"Name": a, "Entity": e, "Type": 0} for a, e in tables.items()],
-             "Select": [{**s, "Name": f"c{i}"} for i, s in enumerate(select)],
-             "Where": [{"Condition": w} for w in where]}
-        cmd = {"Query": q, "Binding": {"Primary": {"Groupings": [{"Projections": list(range(len(select)))}]},
-                                       "DataReduction": {"DataVolume": 6, "Primary": {"Window": {"Count": TOP}}},
-                                       "Version": 1}}
-        body = {"version": "1.0.0", "cancelQueries": [], "modelId": self.model,
-                "queries": [{"QueryId": "", "Query": {"Commands": [{"SemanticQueryDataShapeCommand": cmd}]}}]}
+        q = {
+            "Version": 2,
+            "From": [{"Name": a, "Entity": e, "Type": 0} for a, e in tables.items()],
+            "Select": [{**s, "Name": f"c{i}"} for i, s in enumerate(select)],
+            "Where": [{"Condition": w} for w in where],
+        }
+        cmd = {
+            "Query": q,
+            "Binding": {
+                "Primary": {"Groupings": [{"Projections": list(range(len(select)))}]},
+                "DataReduction": {"DataVolume": 6, "Primary": {"Window": {"Count": TOP}}},
+                "Version": 1,
+            },
+        }
+        body = {
+            "version": "1.0.0",
+            "cancelQueries": [],
+            "modelId": self.model,
+            "queries": [{"QueryId": "", "Query": {"Commands": [{"SemanticQueryDataShapeCommand": cmd}]}}],
+        }
         with self.lim:
             r = self.sess.post(f"{self.api}/querydata?synchronous=true", json=body, timeout=180)
         r.raise_for_status()
@@ -203,7 +261,7 @@ class Report:
         ds = data.get("dsr", {}).get("DS", [{}])[0]
         if "PH" not in ds:
             raise RuntimeError(f"Power BI query failed: {json.dumps(data)[:400]}")
-        if "RT" in ds:   # restart token = the result was cut
+        if "RT" in ds:  # restart token = the result was cut
             raise RuntimeError("Power BI result was truncated: use a shorter time span")
         return decode(ds, len(select))
 
@@ -214,20 +272,31 @@ def quarter_hours(rep: Report, dataset: str, a: dt.date, b: dt.date) -> pd.DataF
     t, rows = _col("c", "DateTimeUTC"), []
     while a < b:
         e = min(a + dt.timedelta(days=SPAN_DAYS), b)
-        where = [{"Comparison": {"ComparisonKind": k, "Left": t,
-                                 "Right": {"Literal": {"Value": f"datetime'{d}T00:00:00'"}}}} for k, d in ((2, a), (3, e))]
-        rows += rep.query({"d": table, "c": "calendar of Time"}, [t, _col("d", id_col), _sum(_col("d", "QtyMW"))], where)
+        where = [
+            {"Comparison": {"ComparisonKind": k, "Left": t, "Right": {"Literal": {"Value": f"datetime'{d}T00:00:00'"}}}}
+            for k, d in ((2, a), (3, e))
+        ]
+        rows += rep.query(
+            {"d": table, "c": "calendar of Time"}, [t, _col("d", id_col), _sum(_col("d", "QtyMW"))], where
+        )
         a = e
     df = pd.DataFrame(rows, columns=["t", "id", "value"])
     df["value"] = pd.to_numeric(df["value"], errors="coerce")
     df = df[df["id"].isin(list(ids))].dropna()
-    return pd.DataFrame({"series_id": [f"{NAME}:{ids[i][0]}" for i in df["id"]],
-                         "timestamp": pd.to_datetime(df["t"], unit="ms", utc=True), "value": df["value"]})
+    return pd.DataFrame(
+        {
+            "series_id": [f"{NAME}:{ids[i][0]}" for i in df["id"]],
+            "timestamp": pd.to_datetime(df["t"], unit="ms", utc=True),
+            "value": df["value"],
+        }
+    )
 
 
 def installed(rep: Report) -> tuple[pd.DataFrame, list[SeriesMeta]]:
-    rows = rep.query({"d": "InstalledPower"}, [_col("d", c) for c in (
-        "Date", "EnergySourceType", "MeteringSchemeId", "ratedPower", "MeterNum")])
+    rows = rep.query(
+        {"d": "InstalledPower"},
+        [_col("d", c) for c in ("Date", "EnergySourceType", "MeteringSchemeId", "ratedPower", "MeterNum")],
+    )
     out, meta = [], {}
     for t, src, scheme, mw, n in rows:
         if src not in TABLES["production"][2] or scheme not in SCHEMES:
@@ -239,22 +308,49 @@ def installed(rep: Report) -> tuple[pd.DataFrame, list[SeriesMeta]]:
             sid = f"{NAME}:{var}:{name}:{SCHEMES[scheme]}"
             out.append((sid, pd.Timestamp(t, unit="ms", tz="UTC"), float(v)))
             meta[sid] = SeriesMeta(
-                sid, domain=DOMAIN, variable=var, unit=unit, period="1 month", time_source="feed",
-                extra={"freq": "1M", "label": f"{'Installed power' if unit == 'MW' else 'Number of plants'}, "
-                                              f"{name.replace('_', ' ')}, {SCHEMES[scheme].replace('_', ' ')}",
-                       "dataset": "installed", "region": "SI", "covariate_type": "past",
-                       "provenance": f"ELES d.o.o., {PAGE}"})
+                sid,
+                domain=DOMAIN,
+                variable=var,
+                unit=unit,
+                period="1 month",
+                time_source="feed",
+                extra={
+                    "freq": "1M",
+                    "label": f"{'Installed power' if unit == 'MW' else 'Number of plants'}, "
+                    f"{name.replace('_', ' ')}, {SCHEMES[scheme].replace('_', ' ')}",
+                    "dataset": "installed",
+                    "region": "SI",
+                    "covariate_type": "past",
+                    "provenance": f"ELES d.o.o., {PAGE}",
+                },
+            )
     return pd.DataFrame(out, columns=["series_id", "timestamp", "value"]), list(meta.values())
 
 
 def quarter_hour_meta(datasets) -> list[SeriesMeta]:
-    return [SeriesMeta(
-        f"{NAME}:{var}", domain=DOMAIN, variable=var, unit="MW", period="15 minutes", time_label="period_start",
-        time_source="feed",
-        extra={"freq": "15min", "label": label, "dataset": dataset, "region": "SI", "covariate_type": "past",
-               "timestamp_note": "UTC start of the quarter hour", "provenance": f"ELES d.o.o., {PAGE}"})
-        for dataset in datasets for var, label in TABLES[dataset][2].values()
-        if var != "production_storage"]   # only in the installed-power table
+    return [
+        SeriesMeta(
+            f"{NAME}:{var}",
+            domain=DOMAIN,
+            variable=var,
+            unit="MW",
+            period="15 minutes",
+            time_label="period_start",
+            time_source="feed",
+            extra={
+                "freq": "15min",
+                "label": label,
+                "dataset": dataset,
+                "region": "SI",
+                "covariate_type": "past",
+                "timestamp_note": "UTC start of the quarter hour",
+                "provenance": f"ELES d.o.o., {PAGE}",
+            },
+        )
+        for dataset in datasets
+        for var, label in TABLES[dataset][2].values()
+        if var != "production_storage"
+    ]  # only in the installed-power table
 
 
 def plan(product: str, opts: Options) -> list[Chunk]:
@@ -270,8 +366,15 @@ def plan(product: str, opts: Options) -> list[Chunk]:
         for i, m in enumerate(months):
             a = m.start_time.date() - dt.timedelta(days=m.start_time.date() == FIRST)
             b = min((m + 1).start_time.date(), end)
-            out.append(Chunk(f"{dataset}_{m.year}_{m.month:02d}", a, b - dt.timedelta(days=1),
-                             i >= len(months) - REFRESH_MONTHS, (dataset, a, b)))
+            out.append(
+                Chunk(
+                    f"{dataset}_{m.year}_{m.month:02d}",
+                    a,
+                    b - dt.timedelta(days=1),
+                    i >= len(months) - REFRESH_MONTHS,
+                    (dataset, a, b),
+                )
+            )
     if opts.wants("installed"):
         out.append(Chunk("installed", open=True, item=("installed", None, None)))
     return out
@@ -292,7 +395,7 @@ def run(product: str, opts: Options) -> list[str]:
     if unknown:
         raise SystemExit(f"{NAME}: unknown item {unknown} (known: {', '.join((*TABLES, 'installed'))})")
     chunks = plan(product, opts)
-    rep: list[Report] = []          # made when the first chunk needs it
+    rep: list[Report] = []  # made when the first chunk needs it
     meta: dict[str, list[SeriesMeta]] = {}
 
     def fetch_one(c: Chunk):

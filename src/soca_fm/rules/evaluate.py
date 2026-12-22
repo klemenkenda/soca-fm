@@ -56,6 +56,7 @@ class Series:
     valid_max: float | None = None
     entity_id: int | None = None
     place: str | None = None
+    label: str | None = None  # its own name, for places with many series of a quantity
     meta: dict[str, Any] = dataclasses.field(default_factory=dict)  # the record of series.jsonl
     attrs: dict[str, Any] = dataclasses.field(default_factory=dict)  # of the entity
 

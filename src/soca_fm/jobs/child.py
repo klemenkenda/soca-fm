@@ -4,6 +4,7 @@ The module runs in this process. The record (data/jobs/runs/NAME.json) holds sta
 errors logged and the time of the last write per feed, so the supervisor can judge the job even if
 it was itself restarted in the meantime.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -19,7 +20,7 @@ import time
 from . import common as C
 
 _STAMP = re.compile(r"_\d[\dT]*(?:\.[\w.]+)?$")
-MAX_FEEDS = 60      # more than that are chunk names of a backfill, not feeds
+MAX_FEEDS = 60  # more than that are chunk names of a backfill, not feeds
 
 
 def feed_of(chunk: str) -> str:
@@ -31,9 +32,22 @@ class Record(logging.Handler):
     def __init__(self, job: str, args: list[str]):
         super().__init__(logging.INFO)
         self.path = C.RUNS / f"{job}.json"
-        self.d = {"job": job, "command": " ".join(args), "pid": os.getpid(), "born": C.born(os.getpid()),
-                  "started": time.time(), "finished": None, "exit": None, "errors": 0, "last_error": None,
-                  "last_error_at": None, "writes": 0, "last_write": None, "rows": 0, "feeds": {}}
+        self.d = {
+            "job": job,
+            "command": " ".join(args),
+            "pid": os.getpid(),
+            "born": C.born(os.getpid()),
+            "started": time.time(),
+            "finished": None,
+            "exit": None,
+            "errors": 0,
+            "last_error": None,
+            "last_error_at": None,
+            "writes": 0,
+            "last_write": None,
+            "rows": 0,
+            "feeds": {},
+        }
         self.mutex, self.saved = threading.RLock(), 0.0
         self.save()
 
@@ -41,7 +55,7 @@ class Record(logging.Handler):
         self.saved = time.time()
         try:
             C.write_json(self.path, self.d)
-        except OSError:          # the record must never stop a download
+        except OSError:  # the record must never stop a download
             pass
 
     def emit(self, rec):
@@ -71,7 +85,9 @@ class Record(logging.Handler):
         with self.mutex:
             self.d["finished"], self.d["exit"] = time.time(), code
             self.save()
-            row = {k: self.d[k] for k in ("job", "started", "finished", "exit", "errors", "last_error", "writes", "rows")}
+            row = {
+                k: self.d[k] for k in ("job", "started", "finished", "exit", "errors", "last_error", "writes", "rows")
+            }
             try:
                 with C.HISTORY.open("a", encoding="utf-8") as f:
                     f.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -84,12 +100,13 @@ def main() -> int:
     job, module, args = a[1], a[2], a[3:]
     print(f"### start {dt.datetime.now():%Y-%m-%d %H:%M:%S} {module} {' '.join(args)}", flush=True)
     rec = Record(job, [module, *args])
-    root, out = logging.getLogger(), logging.StreamHandler()   # handlers set here: basicConfig does nothing later
+    root, out = logging.getLogger(), logging.StreamHandler()  # handlers set here: basicConfig does nothing later
     out.setFormatter(logging.Formatter("%(asctime)s %(levelname)-7s %(name)s: %(message)s", "%H:%M:%S"))
     root.addHandler(out)
     root.addHandler(rec)
     root.setLevel(logging.INFO)
     from ..ingest import common as ingest
+
     ingest.ON_WRITE.append(rec.wrote)
     threading.Thread(target=rec.keep_saving, daemon=True).start()
     sys.argv = [module, *args]
