@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import Field
 
@@ -40,6 +40,73 @@ class OpsJobs(Model):
 class OpsLog(Model):
     job: str
     lines: list[str] = Field(description="The end of the job's log, credentials blanked.")
+
+
+class HistoryParts(Model):
+    """Parts of a download (a station and a year, a month of a grid). total = here + missing + open + empty."""
+
+    total: int
+    here: int = Field(description="Their files are here.")
+    missing: int = Field(description="Still to download.")
+    open: int = Field(description="Not here, and not closed at the provider yet (the current year): not missing.")
+    empty: int = Field(description="Asked for; the provider had nothing.")
+    undated: int = Field(description="Of all, those that belong to no year: they are not in `years`.")
+
+
+class HistoryYear(Model):
+    """The parts that reach into a year; one of several years is counted in each of them."""
+
+    year: int
+    total: int
+    here: int
+    missing: int
+    open: int
+    empty: int
+
+
+class HistoryDownload(Model):
+    """One command of the download queues. Times are seconds since 1970 (UTC)."""
+
+    command: str
+    source: str
+    job: str = Field(description="The name of its job, for its log.")
+    lane: str = Field(description="Its queue: one command of a queue runs at a time.")
+    group: Literal["unfinished", "finished", "unknown"] = Field(
+        description="`finished`: nothing is missing. `unknown`: its last run ended well, but what it consists of is "
+        "known to the provider alone."
+    )
+    activity: (
+        Literal["working", "turn", "provider", "silent", "queued", "retry", "by_hand", "paused", "idle"] | None
+    ) = Field(
+        None,
+        description="What an unfinished one does now. `turn`: waits for another job of the same provider; `provider`: "
+        "the provider does not answer; `silent`: runs, but has written nothing for two hours; `retry`: tries again "
+        "at `until`.",
+    )
+    stuck: bool = Field(description="It got no further in its last three attempts, or is silent.")
+    why: str | None = Field(None, description="Why it waits, in the words of the download.")
+    since: float | None = Field(None, description="Since when it waits.")
+    until: float | None = Field(None, description="When it tries again.")
+    behind: str | None = Field(None, description="The job it waits for.")
+    last_error: str | None = None
+    failed: bool = Field(description="Its last run ended with an error.")
+    plan_error: str | None = Field(None, description="Why its parts could not be counted.")
+    last_part: float | None = Field(None, description="When a part came last.")
+    last_run: float | None = Field(None, description="When its last run ended.")
+    parts: HistoryParts | None = Field(None, description="null: not known how many there are.")
+    years: list[HistoryYear] = Field(description="From the first planned year to the last; empty: no part has a date.")
+    rate_per_h: float | None = Field(None, description="Parts per hour, measured in this run, of the last day at most.")
+    ends_at: float | None = Field(None, description="When it would end at that speed; only of one that works now.")
+
+
+class OpsHistory(Model):
+    """The downloads of history. What is missing here are parts that were not downloaded, not gaps inside
+    the files that are here."""
+
+    now: float
+    age_s: float | None = Field(None, description="Seconds since the supervisor last wrote; null: never.")
+    planned_at: float | None = Field(None, description="When the parts were last counted (every 30 minutes).")
+    downloads: list[HistoryDownload] = Field(description="In the order of the queues.")
 
 
 class IngestSource(Model):

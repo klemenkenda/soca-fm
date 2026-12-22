@@ -27,6 +27,7 @@ The file it replaces (``Chunk.supersedes``) is removed only after the new one is
 from __future__ import annotations
 
 import datetime as dt
+import fnmatch
 import logging
 import os
 import time
@@ -158,6 +159,18 @@ class Archive:
             self.folders[folder] = self._listed(self.root / folder) if folder else self.files
         return self.folders[folder].get(name)
 
+    def older(self, chunk: Chunk) -> float | None:
+        """Modification time of the newest file that ``chunk`` will replace."""
+        found = []
+        for old in chunk.supersedes:
+            head = old.split("*")[0].split("?")[0].split("[")[0]
+            found += [
+                t
+                for name, t in self.files.items()
+                if name.startswith(head) and fnmatch.fnmatchcase(name, old + self.suffix)
+            ]
+        return max(found, default=None)
+
     def is_done(self, chunk: Chunk, refresh_open_after: dt.timedelta, recheck_empty_after: dt.timedelta) -> bool:
         if chunk.path is not None:
             t = self._own(chunk.path)
@@ -230,6 +243,50 @@ def progress(
         elif c.open:
             still_open += 1
     return done, len(chunks), still_open
+
+
+def detail(source: str, chunks: Iterable[Chunk]) -> dict[str, Any]:
+    """What is here and what is missing, for the operators' page: the counts of ``progress`` told apart,
+    and the same by year.
+
+    A part is ``here`` (its file is on disk; of an open part also the file under the older name that it
+    will replace), ``empty`` (closed, the provider had nothing), ``open`` (not here, and the provider may
+    still add to it) or missing, which is the rest. ``years``: ``[year, parts, here, empty, open]``; a part
+    of several years counts in each of them, one without dates in ``undated`` alone. ``last``: when a part
+    came last; ``hours``: the closed parts that came in each of the last 24 hours, the newest first."""
+    arch, by_year = Archive(source), {}
+    n = {"total": 0, "here": 0, "empty": 0, "open": 0, "undated": 0}
+    last, hours = 0.0, [0] * 24
+    for c in chunks:
+        t = arch.files.get(arch._safe(c.name) + arch.suffix) if c.path is None else arch._own(c.path)
+        if t is None and c.open and c.supersedes:
+            t = arch.older(c)
+        if t is not None:
+            what = "here"
+        elif c.open:
+            what = "open"
+        elif c.name in arch.empty:
+            what, t = "empty", arch.empty[c.name]
+        else:
+            what = "missing"
+        n["total"] += 1
+        if what != "missing":
+            n[what] += 1
+        if t is not None:
+            last = max(last, t)
+            ago = int(max(0.0, arch.now - t) // 3600)
+            if ago < 24 and not c.open:
+                hours[ago] += 1
+        if c.start is None:
+            n["undated"] += 1
+            continue
+        for y in range(c.start.year, (c.end or c.start).year + 1):
+            row = by_year.setdefault(y, [y, 0, 0, 0, 0])
+            row[1] += 1
+            if what != "missing":
+                row[("here", "empty", "open").index(what) + 2] += 1
+    n["missing"] = n["total"] - n["here"] - n["empty"] - n["open"]
+    return {**n, "last": last or None, "hours": hours, "years": [by_year[y] for y in sorted(by_year)]}
 
 
 def _remove_superseded(source: str, chunk: Chunk) -> None:
