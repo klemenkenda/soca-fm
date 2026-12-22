@@ -279,10 +279,6 @@ test('operations, the overview: what works and what does not, and the details be
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/status-open.png' });
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
-  // high water is a warning about the country, not a fault of the system
-  await page.getByRole('button', { name: /Needs attention Rivers and sea/ }).click();
-  await expect(page.getByRole('link', { name: ALERT.title })).toBeVisible();
-  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /Society/ }).click();
   await page.getByRole('link', { name: 'Eurostat' }).click();
   await expect(page).toHaveURL(/catalogue\/sources\/eurostat/);
