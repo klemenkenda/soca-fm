@@ -379,7 +379,7 @@ function operations(now: number) {
   return {
     now,
     machines: [machine('sentinel', 'sentinel', now), backup],
-    database: { version: '17.2', size_bytes: 150e9, connections: 12, max_connections: 100, started: new Date((now - 86_400) * 1000).toISOString(), last_loaded: new Date().toISOString(), loader_lag_s: 20 },
+    database: { version: '17.2', extensions: { timescaledb: '2.32.3', postgis: '3.7.0' }, size_bytes: 150e9, connections: 12, max_connections: 100, started: new Date((now - 86_400) * 1000).toISOString(), last_loaded: new Date().toISOString(), loader_lag_s: 20 },
   };
 }
 
@@ -398,6 +398,7 @@ test('an operator sees both machines with every disk, the database and the open 
   expect(within(atena).getByText(/ssh exit 255: timed out/)).toBeInTheDocument();
   expect(within(atena).getByText(/last record/)).toBeInTheDocument();
   expect(within(screen.getByRole('article', { name: 'Database' })).getByText('150 GB')).toBeInTheDocument();
+  expect(screen.getByText('PostgreSQL with TimescaleDB and PostGIS')).toBeInTheDocument();
   expect(within(screen.getByRole('navigation', { name: 'Operations' })).getByRole('link', { name: 'Live services' })).toBeInTheDocument();
 });
 

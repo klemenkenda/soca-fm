@@ -12,6 +12,8 @@ import page from '../page.module.css';
 
 /** The supervisor writes its record every 15 s; three minutes without it is a problem itself. */
 export const RECORD_STALE_S = 180;
+/** The other machine is asked every 5 minutes, so its record is that much older when all is well. */
+const ASKED_EVERY_S = 300;
 /** The supervisor itself raises a problem under this much free space on the data disk. */
 const DATA_DISK_MIN_GB = 50;
 const CLOCK_WARN_S = 30;
@@ -21,7 +23,8 @@ interface Problem { level?: string; title?: string; text?: string; since?: numbe
 
 export function heartbeat(machine: OpsMachine): Level {
   if (machine.age_s == null) return 'critical';
-  if (machine.error || machine.age_s > RECORD_STALE_S) return machine.age_s > 3 * RECORD_STALE_S + 600 ? 'critical' : 'warning';
+  const stale = RECORD_STALE_S + (machine.here ? 0 : ASKED_EVERY_S);
+  if (machine.error || machine.age_s > stale) return machine.age_s > 3 * RECORD_STALE_S + 600 ? 'critical' : 'warning';
   return 'ok';
 }
 
@@ -97,6 +100,7 @@ function MachineCard({ machine, now }: { machine: OpsMachine; now: number }) {
   const count = (health: string) => jobs.filter((job) => job.health === health).length;
   const running = jobs.filter((job) => job.state === 'running').length;
   const history = machine.history;
+  const dataDisk = sample?.disks.find((disk) => disk.data);
   const pct = (value: number) => `${formatNumber(value, lang, 0)} %`;
   const offset = machine.clock_offset_s;
 
@@ -213,7 +217,8 @@ function MachineCard({ machine, now }: { machine: OpsMachine; now: number }) {
           <Curve
             label={t('ops.curves.dataFree')}
             points={history.map((h) => [h[0]!, h[3] ?? null])}
-            format={(v) => `${formatNumber(v, lang, 0)} GB`}
+            format={(v) => `${formatNumber(v, lang, 0)}\u00a0GB`}
+            max={dataDisk && dataDisk.total / 1e9}
           />
         </div>
       )}
@@ -235,21 +240,29 @@ function MachineCard({ machine, now }: { machine: OpsMachine; now: number }) {
   );
 }
 
+const SERVER = 'PostgreSQL';
+const EXTENSIONS = { timescaledb: 'TimescaleDB', postgis: 'PostGIS' };
+
 function DatabaseCard({ data }: { data: OpsMachines }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const db = data.database!;
   const lag = db.loader_lag_s;
+  const extensions = Object.entries(EXTENSIONS).filter(([id]) => db.extensions[id]);
   const lagLevel: Level = lag == null ? 'warning' : lag > 1800 ? 'critical' : lag > 300 ? 'warning' : 'ok';
   return (
-    <article className={css.machine} aria-labelledby="machine-db">
+    <article className={`${css.machine} ${css.database}`} aria-labelledby="machine-db">
       <div className={css.machineHead}>
         <h2 id="machine-db">{t('ops.db.title')}</h2>
         <span className={css.right}><span className={page.chip} data-level="ok">{t('ops.db.up')}</span></span>
       </div>
       <dl className={css.spec}>
-        <dt>{t('ops.db.version')}</dt>
-        <dd>{db.version}</dd>
+        <dt>{t('ops.db.software')}</dt>
+        <dd title={[`${SERVER} ${db.version}`, ...extensions.map(([id, name]) => `${name} ${db.extensions[id]}`)].join(', ')}>
+          {extensions.length > 0
+            ? t('ops.db.with', { server: SERVER, list: new Intl.ListFormat(lang).format(extensions.map(([, name]) => name)) })
+            : SERVER}
+        </dd>
         {db.started && (
           <>
             <dt>{t('ops.spec.boot')}</dt>

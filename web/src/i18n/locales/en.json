@@ -615,7 +615,7 @@
     "curves": {
       "cpu": "Processor, 24 h",
       "memory": "Memory, 24 h",
-      "dataFree": "Free on the data disk, 24 h"
+      "dataFree": "Free disk, 24 h"
     },
     "count": {
       "jobs": "jobs",
@@ -625,10 +625,11 @@
       "title": "Database",
       "up": "answers",
       "down": "does not answer",
-      "version": "Version",
       "size": "Size",
       "connections": "Connections",
-      "lag": "Last file loaded"
+      "lag": "Last file loaded",
+      "software": "Software",
+      "with": "{{server}} with {{list}}"
     },
     "live": {
       "summary": "{{healthy}} of {{count}} live services are healthy. A row opens the end of its log.",
@@ -750,7 +751,12 @@
       "parts": "Parts here / planned",
       "series": "Series",
       "noGuess": "No guess could be made for: {{list}}."
-    }
+    },
+    "wrote": "wrote {{age}}",
+    "noDownloads": "No download is under way.",
+    "noFiles": "No new file in 24 hours: {{list}}.",
+    "complete_one": "{{count}} finished",
+    "complete_other": "{{count}} finished"
   },
   "field": {
     "water": "Water",

@@ -213,6 +213,7 @@ class OpsMachine(Model):
 
 class OpsDatabase(Model):
     version: str
+    extensions: dict[str, str] = Field(description="TimescaleDB and PostGIS, those installed: name and version.")
     size_bytes: int
     connections: int
     max_connections: int

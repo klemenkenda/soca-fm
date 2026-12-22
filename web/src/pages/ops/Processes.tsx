@@ -3,6 +3,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { EVERY, useOpsMachines } from '../../api/queries';
+import css from '../../components/ops/ops.module.css';
 import { OpsTabs } from '../../components/ops/parts';
 import { Answer } from '../../components/states';
 import { formatAge, formatBytes, formatNumber } from '../../format';
@@ -24,6 +25,7 @@ export function OpsProcesses() {
           <>
             {data.machines.map((machine) => {
               const sample = machine.sample;
+              const services = (machine.services ?? {}) as Record<string, { title?: string }>;
               const jobs = (machine.jobs ?? {}) as Record<string, { state?: string; restarts?: unknown[] }>;
               return (
                 <section key={machine.name ?? String(machine.here)} className={page.section}>
@@ -33,7 +35,7 @@ export function OpsProcesses() {
                   ) : (
                     <>
                       <div className={page.scroll}>
-                        <table className={page.table} aria-label={t('ops.proc.jobs', { machine: machine.name })}>
+                        <table className={`${page.table} ${css.table}`} aria-label={t('ops.proc.jobs', { machine: machine.name })}>
                           <thead>
                             <tr>
                               <th>{t('ops.job')}</th>
@@ -49,10 +51,14 @@ export function OpsProcesses() {
                               <tr key={`${p.job}-${p.pid}`}>
                                 <td>
                                   <span className={page.key}>{p.job}</span>
-                                  {jobs[p.job]?.state && <span className={page.sub}>{t(`ops.states.${jobs[p.job]!.state}`, { defaultValue: jobs[p.job]!.state })}</span>}
+                                  {services[p.job]?.title && <span className={page.sub}>{services[p.job]!.title}</span>}
+                                  {/* it has a process, so it runs: said only when the scheduler thinks otherwise */}
+                                  {jobs[p.job]?.state && jobs[p.job]!.state !== 'running' && (
+                                    <span className={page.sub}>{t(`ops.states.${jobs[p.job]!.state}`, { defaultValue: jobs[p.job]!.state })}</span>
+                                  )}
                                 </td>
                                 <td className={page.num}>{p.pid}</td>
-                                <td>{formatAge(sample.at - p.started, lang)}</td>
+                                <td className={css.short}>{formatAge(sample.at - p.started, lang)}</td>
                                 <td className={page.num}>{formatBytes(p.rss, lang)}</td>
                                 <td className={page.num}>{pct(p.cpu_pct)}</td>
                                 <td className={page.num}>{formatNumber(p.children, lang)}</td>
@@ -68,7 +74,7 @@ export function OpsProcesses() {
                           <p className={page.hint}>{t('ops.proc.noOthers')}</p>
                         ) : (
                           <div className={page.scroll}>
-                            <table className={page.table}>
+                            <table className={`${page.table} ${css.table}`}>
                               <thead>
                                 <tr>
                                   <th>{t('ops.proc.command')}</th>
@@ -83,7 +89,7 @@ export function OpsProcesses() {
                                   <tr key={p.pid}>
                                     <td><span className={page.key}>{p.command}</span></td>
                                     <td className={page.num}>{p.pid}</td>
-                                    <td>{p.started == null ? '' : formatAge(sample.at - p.started, lang)}</td>
+                                    <td className={css.short}>{p.started == null ? '' : formatAge(sample.at - p.started, lang)}</td>
                                     <td className={page.num}>{p.rss == null ? '' : formatBytes(p.rss, lang)}</td>
                                     <td className={page.num}>{pct(p.cpu_pct)}</td>
                                   </tr>
@@ -96,8 +102,8 @@ export function OpsProcesses() {
 
                       <div className={page.group}>
                         <h3>{t('ops.proc.top')}</h3>
-                        <div className={page.scroll}>
-                          <table className={page.table}>
+                        <div className={`${page.scroll} ${css.small}`}>
+                          <table className={`${page.table} ${css.table}`}>
                             <thead>
                               <tr>
                                 <th>{t('ops.proc.name')}</th>

@@ -1,10 +1,10 @@
 // For operators: every live service on every machine at a glance: is it healthy, how old is its
 // newest data against how often it should come, how did its last runs end, which feeds are late.
-import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Fragment, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { EVERY, type OpsMachine, useOpsLog, useOpsMachines } from '../../api/queries';
-import { OpsTabs, RunStrip, type Level, type Run } from '../../components/ops/parts';
+import { LogTail, OpsTabs, RunStrip, type Level, type Run } from '../../components/ops/parts';
 import css from '../../components/ops/ops.module.css';
 import { Answer } from '../../components/states';
 import { formatAge, formatPeriod } from '../../format';
@@ -113,8 +113,8 @@ export function OpsLive() {
                     {data.machines.map((machine) => {
                       const job = jobOf(machine, name);
                       const own = ((machine.services ?? {}) as Record<string, Service>)[name] ?? service;
-                      if (!job) return <span key={machine.name ?? String(machine.here)} className={css.notHere}>{t('ops.live.notHere')}</span>;
-                      return <Cell key={machine.name ?? String(machine.here)} job={job} service={own} runs={(machine.runs[name] ?? []) as Run[]} now={data.now} lang={lang} />;
+                      if (!job) return <span key={machine.name ?? String(machine.here)} className={css.notHere} data-machine={machine.name}>{t('ops.live.notHere')}</span>;
+                      return <Cell key={machine.name ?? String(machine.here)} machine={machine.name} job={job} service={own} runs={(machine.runs[name] ?? []) as Run[]} now={data.now} lang={lang} />;
                     })}
                   </button>
                   {/* the log opens under its row, at its newest lines */}
@@ -147,15 +147,15 @@ function cellLevel(job: Job, service: Service, now: number): Level {
   return worst([job.health, freshness(job, service, now).level, late ? 'warning' : 'ok']);
 }
 
-function Cell({ job, service, runs, now, lang }: { job: Job; service: Service; runs: Run[]; now: number; lang: string }) {
+function Cell({ machine, job, service, runs, now, lang }: { machine?: string | null; job: Job; service: Service; runs: Run[]; now: number; lang: string }) {
   const { t } = useTranslation();
   if (job.standby || job.state === 'standby') {
     return (
-      <span className={css.cell}>
+      <span className={css.cell} data-machine={machine}>
         <span className={css.cellTop}>
           <span className={page.chip}>{t('ops.states.standby')}</span>
-          <span>{t('ops.live.standby')}</span>
         </span>
+        <span className={css.cellText}>{t('ops.live.standby')}</span>
       </span>
     );
   }
@@ -166,19 +166,20 @@ function Cell({ job, service, runs, now, lang }: { job: Job; service: Service; r
   const promised = Object.entries(job.feeds ?? {}).filter(([feed]) => limits[feed] != null && (!job.covers?.length || job.covers.includes(feed)));
   const late = promised.filter(([feed, last]) => now - last > limits[feed]! * 60);
   return (
-    <span className={css.cell}>
+    <span className={css.cell} data-machine={machine}>
       <span className={css.cellTop}>
         {job.health && (
           <span className={page.chip} data-level={job.health}>
             {t(`ops.states.${job.state}`, { defaultValue: job.state ?? '' })}
           </span>
         )}
-        <span>
+        <RunStrip runs={runs} />
+      </span>
+      <span className={css.cellText}>
           {fresh.age == null
             ? t('ops.live.noData')
             : t(service.kind === 'every' && job.last_ok ? 'ops.live.runAge' : 'ops.live.dataAge', { age: formatAge(fresh.age, lang) })}
           {service.every != null && `, ${t('ops.live.every', { period: formatPeriod(Math.round(service.every * 60)) })}`}
-        </span>
       </span>
       <span
         className={css.fresh}
@@ -191,7 +192,6 @@ function Cell({ job, service, runs, now, lang }: { job: Job; service: Service; r
       >
         <span style={{ display: 'block', height: '100%', width: `${fresh.share * 100}%` }} />
       </span>
-      <RunStrip runs={runs} />
       {job.covers?.length ? <span className={css.feeds}>{t('ops.live.covers', { feeds: job.covers.join(', ') })}</span> : null}
       {promised.length > 1 && (
         <span className={css.feeds}>
@@ -207,28 +207,5 @@ function Cell({ job, service, runs, now, lang }: { job: Job; service: Service; r
         </span>
       )}
     </span>
-  );
-}
-
-/** The end of a log, kept scrolled to its newest line as it grows (unless the reader has scrolled up). */
-function LogTail({ text }: { text: string }) {
-  const box = useRef<HTMLPreElement>(null);
-  const pinned = useRef(true);
-  useEffect(() => {
-    const el = box.current;
-    if (el && pinned.current) el.scrollTop = el.scrollHeight;
-  }, [text]);
-  return (
-    <pre
-      ref={box}
-      className={`${page.log} ${css.logTail}`}
-      tabIndex={0}
-      onScroll={(e) => {
-        const el = e.currentTarget;
-        pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
-      }}
-    >
-      {text}
-    </pre>
   );
 }
