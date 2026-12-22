@@ -22,6 +22,7 @@ import { Explore } from '../components/explore/Explore';
 import { SeriesTable } from '../components/SeriesTable';
 import { Answer } from '../components/states';
 import { shortLicence } from '../components/Attribution';
+import { TypeWord } from '../components/map/PlantSign';
 import { formatCount, formatDay, formatNumber, plainCode } from '../format';
 import { Icon } from '../shell/icons';
 import { placeName } from '../placeName';
@@ -249,9 +250,7 @@ export function Catalogue() {
                               <Link to={`/entities/${entity.entity_id}`}>{placeName(entity.name, t)}</Link>
                             </td>
                             <td>
-                              {t(`entityType.${entity.type}`, {
-                                defaultValue: plainCode(entity.type),
-                              })}
+                              <TypeWord type={entity.type} kind={entity.plant_kind} />
                             </td>
                           </tr>
                         ))}

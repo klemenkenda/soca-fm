@@ -9,10 +9,10 @@ import { useEntity, useEntitySearch, useMapBase } from '../api/queries';
 import { useRunScenario, useSaveScenario, useScenario, type Scenario, type ScenarioSpec } from '../api/scenarios';
 import account from '../components/account/account.module.css';
 import { Note } from '../components/account/parts';
+import { TypeWord } from '../components/map/PlantSign';
 import type { Point } from '../components/scenarios/ScenarioMap';
 import own from '../components/scenarios/scenarios.module.css';
 import { Answer, Loading } from '../components/states';
-import { plainCode } from '../format';
 import { placeName } from '../placeName';
 import css from './page.module.css';
 
@@ -44,7 +44,9 @@ function Centre({ id, onPick }: { id: number | null; onPick: (id: number | null)
             <li key={e.entity_id}>
               <button type="button" onClick={() => onPick(e.entity_id)}>
                 {placeName(e.name, t)}
-                <small>{t(`entityType.${e.type}`, { defaultValue: plainCode(e.type) })}</small>
+                <small>
+                  <TypeWord type={e.type} kind={e.plant_kind} />
+                </small>
               </button>
             </li>
           ))}

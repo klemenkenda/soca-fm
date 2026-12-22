@@ -173,6 +173,9 @@ class QuantityPage(Model):
 
 
 # ------------------------------------------------------------------ entities
+PlantKind = Literal["solar", "wind", "hydro", "pumped", "thermal", "nuclear", "biomass", "biogas", "waste", "other"]
+
+
 class Entity(Model):
     entity_id: int
     type: str = Field(examples=["station"])
@@ -182,6 +185,16 @@ class Entity(Model):
     geom_quality: Literal["exact", "approximate", "settlement", "unknown"]
     elevation_m: float | None = None
     parent_id: int | None = None
+    plant_kind: PlantKind | None = Field(
+        None, description="Of a power plant: what makes the electricity; `other` also when it is not known."
+    )
+    power_mw: float | None = Field(None, description="Of a power plant: its power, where the register has it.")
+
+
+class PlantKindCount(Model):
+    code: PlantKind
+    n: int
+    n_placed: int
 
 
 class EntityType(Model):
@@ -194,6 +207,7 @@ class EntityType(Model):
     )
     n_placed: int = Field(description="Those of them that have a place on the map.")
     sources: list[str] = Field([], description="The registers they were made from (see `attribution`).")
+    kinds: list[PlantKindCount] = Field([], description="Of the two types of power plants: how many of each kind.")
 
 
 class MapNetwork(Model):
@@ -242,6 +256,7 @@ class RelationTo(Model):
     name: str
     entity_type: str
     weight: float | None = None
+    plant_kind: PlantKind | None = Field(None, description="Of a power plant, as in `Entity`.")
 
 
 class Series(Model):

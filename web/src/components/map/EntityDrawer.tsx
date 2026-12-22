@@ -12,6 +12,7 @@ import { WaterOnMap } from '../WaterToday';
 import { placeName } from '../../placeName';
 import own from './entityMap.module.css';
 import css from './map.module.css';
+import { TypeWord } from './PlantSign';
 
 type Detail = Schemas['EntityDetail'];
 type Tie = Schemas['RelationTo'];
@@ -28,7 +29,7 @@ function Facts({ data }: { data: Detail }) {
     else if (typeof value === 'string' && value) facts.push([key, value]);
     else if (Array.isArray(value) && value.length > 0) facts.push([key, value.join(', ')]);
   };
-  if (typeof register.kind === 'string' && register.kind !== 'lake') // which is what the type is called
+  if (typeof register.kind === 'string' && register.kind !== 'lake' && !data.plant_kind) // which is what it is called above
     add('kind', t(`entityMap.kind.${register.kind}`, { defaultValue: plainCode(register.kind) }));
   if (register.dry === true) add('kind', t('entityMap.kind.dry'));
   add('address', register.address);
@@ -72,7 +73,9 @@ function Ties({ ties, nameOf, onPick }: Choice & { ties: Tie[] }) {
           <li key={r.entity_id}>
             <button type="button" onClick={() => onPick(r.entity_id)}>
               <span className={css.srcName}>{placeName(r.name, t)}</span>
-              <span className={css.n}>{nameOf(r.entity_type)}</span>
+              <span className={css.n}>
+                <TypeWord type={r.entity_type} kind={r.plant_kind} nameOf={nameOf} />
+              </span>
             </button>
           </li>
         ))}
@@ -97,7 +100,7 @@ export function EntityDrawer({ id, onClose, nameOf, onPick }: Choice & { id: num
           <>
             <h2 className={css.drawerTitle}>{placeName(data.name, t)}</h2>
             <p className={css.drawerSub}>
-              {nameOf(data.type)}. <Link to={`/entities/${data.entity_id}`}>{t('entityMap.open')}</Link>
+              <TypeWord type={data.type} kind={data.plant_kind} nameOf={nameOf} />. <Link to={`/entities/${data.entity_id}`}>{t('entityMap.open')}</Link>
             </p>
             {data.lat == null && <p className={css.hint}>{t('entityMap.noPlace')}</p>}
             <Facts data={data} />
