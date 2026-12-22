@@ -87,7 +87,8 @@
 .station:hover .bar { stroke: var(--fg); }
 .zero { fill: var(--map-edge); stroke: none; }
 .barLegend { display: flex; align-items: flex-end; gap: 14px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.barLegend li { display: flex; align-items: flex-end; gap: 6px; }
+.barLegend li { display: flex; align-items: flex-end; gap: 6px; white-space: nowrap; }
+.barLegend li:last-child { flex-shrink: 1; white-space: normal; }
 .barLegend span { display: block; width: 11px; border-radius: 3px; }
 .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; min-width: 0; }
 .alerts { list-style: none; margin: 0; padding: 0; }

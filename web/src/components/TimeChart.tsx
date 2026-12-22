@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react';
 import uPlot from 'uplot';
 
 import { axisLabel, formatNumber, locale, withGaps } from '../format';
+import { temperatureColour } from '../colours';
 import { useTheme } from '../hooks';
 
 export interface TimeChartProps {
@@ -59,6 +60,15 @@ export default function TimeChart(props: TimeChartProps) {
     const tone = /^#[0-9a-f]{6}$/i.exec(ink('--tone'))?.[0];
     const line = tone ?? ink('--cyan');
     const bandFill = tone ? `${tone}33` : ink('--band');
+    // a curve of temperature has at every height the colour of that temperature, as the maps do
+    const degrees = unit === '°C';
+    const stroke = (u: uPlot): CanvasGradient | string => {
+      const { min: low, max: high } = u.scales.y ?? {};
+      if (!degrees || low == null || high == null || !(high > low) || !u.bbox.height) return line;
+      const ramp = u.ctx.createLinearGradient(0, u.bbox.top + u.bbox.height, 0, u.bbox.top);
+      for (let i = 0; i <= 16; i++) ramp.addColorStop(i / 16, temperatureColour(low + (i / 16) * (high - low)));
+      return ramp;
+    };
     const zone = localDay ? 'UTC' : ZONE;
     // the labels follow the range that is drawn, not the ticks: a narrow chart may have one tick only
     const tick = (plot: uPlot, splits: number[]) => {
@@ -76,11 +86,11 @@ export default function TimeChart(props: TimeChartProps) {
       {},
       {
         label,
-        stroke: line,
-        width: tone ? 2 : 1.6,
+        stroke,
+        width: degrees ? 2.4 : tone ? 2 : 1.6,
         spanGaps: false,
         points: { show: gapped.ts.length < 80 },
-        ...(tone && { fill: `${tone}1f`, fillTo: (u: uPlot) => u.scales.y?.min ?? 0 }),
+        ...(tone && !degrees && { fill: `${tone}1f`, fillTo: (u: uPlot) => u.scales.y?.min ?? 0 }),
       },
     ];
     if (band) {
@@ -95,8 +105,8 @@ export default function TimeChart(props: TimeChartProps) {
       series.push(
         {
           label: 'forecast',
-          stroke: line,
-          width: tone ? 2.2 : 1.8,
+          stroke,
+          width: tone || degrees ? 2.2 : 1.8,
           dash: [5, 4],
           spanGaps: false,
           points: { show: forecast.ts.length < 20 }, // far apart: the line between them says nothing
@@ -131,6 +141,7 @@ export default function TimeChart(props: TimeChartProps) {
       ctx.save();
       ctx.font = `${11 * ratio}px 'Public Sans Variable', sans-serif`;
       ctx.textAlign = 'right';
+      ctx.textBaseline = 'bottom'; // over its line, not through it
       for (const l of drawn) {
         const y = Math.round(u.valToPos(l.value, 'y', true)) + 0.5;
         const colour = ink(LINE_INK[l.level] ?? '--muted');

@@ -1,13 +1,14 @@
-// The colours of a dashboard: what is shown twice (a number and its curve, a map and its ranking) has one
-// colour, and things beside each other have different ones. Orange and red are left to warnings and alarms.
+// The colours of a dashboard before a widget knows what it shows. A widget of a quantity then takes the colour of
+// its field, as on every page (`quantityColour`, set by the frame in widgets.tsx); an indicator has the one here.
 import type { DashboardSpec, DashboardWidget } from '../api/queries';
 
 const SLOTS = [1, 3, 7, 5, 6, 4].map((n) => `var(--cat-${n})`);
-export const slot = (i: number): string => SLOTS[i % SLOTS.length]!;
+const slot = (i: number): string => SLOTS[i % SLOTS.length]!;
+
+/** Indicators about one field. */
+const INDICATORS: Record<string, string> = { river_state: 'var(--field-water)', aq_exceedance_days: 'var(--field-air)' };
 
 function subjectOf(w: DashboardWidget, id: string): string {
-  if ('series' in w && w.series) return `series ${w.series}`;
-  if ('quantity' in w && w.quantity) return `quantity ${w.quantity}`;
   if (w.type === 'indicator') return `indicator ${w.code}`;
   return id;
 }
@@ -21,6 +22,8 @@ export function tonesOf(spec: DashboardSpec): Map<string, string> {
     if (!w) continue;
     if (w.type === 'text') tones.set(p.id, 'var(--accent)');
     else if (w.type === 'alert_list' || w.type === 'official_warnings' || (w.type === 'stat' && w.count)) tones.set(p.id, 'var(--state-warning)');
+    else if (('series' in w && w.series) || ('quantity' in w && w.quantity)) tones.set(p.id, 'var(--field-other)');
+    else if (w.type === 'indicator' && INDICATORS[w.code]) tones.set(p.id, INDICATORS[w.code]!);
     else {
       const subject = subjectOf(w, p.id);
       if (!slots.has(subject)) slots.set(subject, slots.size);

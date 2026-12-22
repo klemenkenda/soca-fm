@@ -25,6 +25,22 @@ const EVENTS: Record<string, string> = {
 };
 export const eventColour = (kind: string): string => EVENTS[kind] ?? 'var(--field-other)';
 
+/** The colour of a quantity is that of its field; of the weather, rain and snow and wind have their own. */
+const QUANTITIES: [RegExp, string][] = [
+  [/^snow/, 'var(--snow)'],
+  [/^wind_/, 'var(--wind-4)'],
+  [/^precipitation|^dew_point|humidity/, 'var(--cat-1)'],
+  [/^(discharge|water_|groundwater|sea_|wave_|salinity|turbidity|dissolved_oxygen|sediment|inflow)/, 'var(--field-water)'],
+  [/^(pm\d|no2|nox|o3|so2|co$|co_|nh3|benzene|dust|pollen|aerosol|hcho)/, 'var(--field-air)'],
+  [/^dose_rate/, 'var(--field-radiation)'],
+  [/^(electric|energy|gas_|power|reactive|voltage|renewable|installed|unavailable|transfer|reserve|congestion|lamp|dimming|solar_irradiation)/, 'var(--field-energy)'],
+  [/^(traffic|vehicle|travel|road_acc|road_occ|parking|parked|vacant|bicycle|bikes|docks|pedestrian|daily_traffic|active_traffic|charging)/, 'var(--field-mobility)'],
+  [/temperature|sunshine|solar|cloud|air_pressure|visibility|evapo/, 'var(--field-weather)'],
+  [/^(soil|nd|evi|fpar|leaf|channel|backscatter|carbon)/, 'var(--field-earth)'],
+];
+export const quantityColour = (code: string | null | undefined): string =>
+  QUANTITIES.find(([like]) => like.test(code ?? ''))?.[1] ?? 'var(--accent)';
+
 /** Earthquakes by magnitude: each whole step is about thirty times more energy. Below 2 hardly anybody feels one,
  * from 4 on there may be damage. */
 export const QUAKE_EDGES = [1, 2, 3, 4];

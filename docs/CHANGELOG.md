@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Dashboards: a card has the colour of its field (code)
+
+- Discharge is blue, air green and electricity yellow on every dashboard; the colour went by the position of the card. A curve of temperature has at every height the colour of that temperature, as on the maps, also on the pages of series. Names of thresholds stand over their lines, not through them.
+- To deploy: pull and web build.
+
 ## 2026-12-22: Scenarios: water is blue, people are orange (code)
 
 - The flood zone is blue and the residents orange; before it was a violet zone over blue municipalities. Totals have icons and colours, municipalities a bar of their residents, facilities the colour of their type; two results stand side by side with the difference also in per cent.
