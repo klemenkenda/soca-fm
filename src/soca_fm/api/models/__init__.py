@@ -94,7 +94,7 @@ from .forecasts import (
     SeriesForecast,
 )
 from .indicators import Indicator, IndicatorAbout, IndicatorItem, IndicatorList
-from .ops import OpsFlow, OpsIngest, OpsJobs, OpsLog, OpsMachines
+from .ops import OpsFlow, OpsHistory, OpsIngest, OpsJobs, OpsLog, OpsMachines
 from .registry import (
     Catalogue,
     Entity,
@@ -238,6 +238,7 @@ __all__ = [
     "NewUser",
     "OpenInvitation",
     "OpsFlow",
+    "OpsHistory",
     "OpsIngest",
     "OpsJobs",
     "OpsLog",

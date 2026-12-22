@@ -2072,3 +2072,17 @@ ARSO's gauges end at the border, and the Soča goes on. The civil protection of 
 - **The published service, not the web site.** `robots.txt` of the server shuts out all crawlers, but data.gv.at names this address as the service of the data set. It is asked for one box every 15 minutes, about 5 kB (0.5 MB a day).
 - **No history in this source.** eHYD's site has daily means from 1951 on (first year by gauge), but names no licence for those files, only that reprinting them is allowed for non-commercial use when the source is named. They need a source of their own that is not public.
 - **Not official** in the sense of the registry: no Slovenian threshold holds for these gauges, so no hazard alert comes from them.
+
+## D-134: What is missing of the history is told by parts and years (2026-12-22)
+
+The operators asked for a picture of the downloads that are not finished yet, with the data that are missing.
+
+**Decision.** The page counts the parts that the connectors plan (`chunks.detail`), by the years they reach into:
+
+- *here*: the file is on the disk. An open part counts also when only the file under its older name is there, and only through what the connector itself declares (`Chunk.supersedes`); the page then says of which day it is;
+- *missing*: closed at the provider and not here. Finished means that nothing is missing, whatever the last run ended with;
+- *not closed yet* and *nothing at the provider* are neither here nor missing.
+
+The end of a download is given as a span between its speed over the last day and over the last three hours: when a provider is down for a day the two differ tenfold, and either one alone would mislead. Of those that only wait no end is given.
+
+**Not done.** Gaps inside the files that did arrive are not looked for, and the page says so.
