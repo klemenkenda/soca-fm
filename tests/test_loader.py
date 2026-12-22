@@ -379,6 +379,27 @@ def test_a_notice_of_a_source_newer_than_the_loader_waits_for_its_next_start(sto
     assert loader.run(once=True) == 0 and len(read) == 1 and waiting() == ["20261222"]
 
 
+def test_the_notice_of_a_working_copy_is_ticked_off_and_one_set_aside_clears_itself(store, data, caplog):
+    from soca_fm.store import loader
+
+    live = frame([("radiation:krsko:dose", 0, 90.0)])
+    path = data / "raw" / "radioaktivnost" / "_polls" / "live" / "latest.parquet"
+    path.parent.mkdir(parents=True)
+    live.to_parquet(path, index=False)
+    outbox = data / "outbox"
+    note = json.dumps({"path": "raw/radioaktivnost/_polls/live/latest.parquet", "source": "radioaktivnost"})
+    other = json.dumps({"path": "raw/newfeed/_polls/live/latest.parquet", "source": "newfeed"})
+    for folder, name, text in (("unknown", "1_old.json", note), (".", "2_new.json", note), (".", "3_other.json", other)):
+        (outbox / folder).mkdir(parents=True, exist_ok=True)
+        (outbox / folder / name).write_text(text, encoding="utf-8")
+    assert loader.run(once=True) == 0
+    # the one an older loader set aside and the new one are done; the same place of a source not named still waits
+    assert [p.name for p in sorted((outbox / "unknown").glob("*.json"))] == ["3_other.json"]
+    assert {p.name for p in (outbox / "done").rglob("*.json")} == {"1_old.json", "2_new.json"}
+    assert "radioaktivnost" not in "".join(r.getMessage() for r in caplog.records if r.levelname == "WARNING")
+    assert obs(store) == []  # not read: its readings come with the tables of the days
+
+
 def test_without_the_database_the_notices_wait(store, data, monkeypatch, caplog):
     from soca_fm import config
     from soca_fm.store import db as store_db
