@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Plan 14, four of the six acceptance checks met (documents)
+
+- The time a scenario may take is changed (D-122): one municipality 30 s, the whole country 2 minutes. Measured on sentinel: 2.3 s for Celje, 85 s for the country (computed and rolled back, nothing saved).
+- Ticked with their evidence in `plan/14-scenarios.md`: time, limits with every result, the same answer twice, no access without a login. Open: tests and validation of all four types; types 2 to 4 are not built.
+
 ## 2026-12-22 03:40: Deployed, the groundwater forecast
 
 - sentinel and atena at `74d4de3` (#219). On sentinel: `data\forecast\groundwater_mix.npz` put in place (30 MB, SHA-256 `62a7ea85d46017e2...`; not in git), `forecast` and `api` restarted, web built.
