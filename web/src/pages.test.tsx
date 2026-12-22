@@ -76,12 +76,12 @@ test('the catalogue goes from a field to a source; a search finds places and ser
   expect(screen.getByText('1 Jan 1940 – 31 Dec 2024')).toBeInTheDocument();
   // the graph: a field leads on to its quantities and sources, counted
   const fields = within(await screen.findByRole('group', { name: 'Field' }));
-  const water = fields.getByRole('button', { name: /water/ });
+  const water = fields.getByRole('button', { name: /Water/ });
   expect(water).toHaveTextContent('500');
   await userEvent.click(water);
   expect(router.state.location.search).toBe('?domain=hydro');
   expect(water).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByRole('button', { name: /Field water/ })).toBeInTheDocument(); // the choice as a chip
+  expect(screen.getByRole('button', { name: /Field Water/ })).toBeInTheDocument(); // the choice as a chip
   // a series is described by its place and statistic, with a way to its place on the map
   const choose = await screen.findByRole('button', { name: 'Discharge' });
   expect(screen.getByRole('link', { name: 'Bača pri Modreju' })).toHaveAttribute('href', '/entities/1049');
