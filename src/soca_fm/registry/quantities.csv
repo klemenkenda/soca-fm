@@ -1,7 +1,7 @@
 code,name_en,name_sl,unit,setting,valid_min,valid_max,note
 active_traffic_events,Active traffic events,Aktivni prometni dogodki,{count},traffic,0,1000,
 aerosol_index,Aerosol index,Aerosolni indeks,1,atmosphere column,-10,50,
-air_pressure,Air pressure,Zračni tlak,hPa,air,700,1100,
+air_pressure,Air pressure,Zračni tlak,hPa,air,600,1100,
 air_temperature,Air temperature,Temperatura zraka,Cel,air,-50,60,
 backscatter,Backscatter,Povratno sipanje,dB,land surface,-70,20,
 benzene,Benzene,Benzen,ug/m3,air,-5,200,

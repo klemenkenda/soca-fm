@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Weather stations in southern Austria, live and since 2021 (code)
+
+- New source `geosphere`: 51 stations of GeoSphere Austria, every 10 minutes, with the provider's checked archive in the same series (D-131). The smallest plausible air pressure is now 600 hPa (Sonnblick, 3109 m, has about 690).
+- To deploy: pull, then `jobs restart registry`, `loader` and `api`, and a web build for the name of the source; the supervisor starts the loop `geosphere` and the download queue `noauth:geosphere` (do not start them by hand). After the first load `jobs restart registry` once more. The queue brings about 113 million values (71 months, about 230 MB of Parquet) in an hour or more.
+
 ## 2026-12-22: Plan 21 begun: a level that changes at once is an alert, D-130 (code)
 
 - At 13:45 ELES's report put most of its series at or near zero and left them there (Slovenia's consumption from 1,849 to 347 MW). No rule saw it. New rule kind `jump`: a warning for each consumption series of ELES, and one alarm for the source when four or more series jump within an hour.
