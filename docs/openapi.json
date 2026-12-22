@@ -8330,6 +8330,17 @@
             "title": "Database",
             "type": "boolean"
           },
+          "hand_over": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "Live feeds this machine cannot get at the moment, by service: the second machine collects them.",
+            "title": "Hand Over",
+            "type": "object"
+          },
           "last_loaded": {
             "anyOf": [
               {

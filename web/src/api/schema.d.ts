@@ -5248,6 +5248,13 @@ export interface components {
              */
             database: boolean;
             /**
+             * Hand Over
+             * @description Live feeds this machine cannot get at the moment, by service: the second machine collects them.
+             */
+            hand_over?: {
+                [key: string]: string[];
+            };
+            /**
              * Last Loaded
              * @description When the loader last finished a file.
              */
