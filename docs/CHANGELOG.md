@@ -11,6 +11,21 @@ Times are local (CET) unless marked UTC.
 - The pages of Vida and of Lake Cerknica lead to their dashboards. On that of Vida, the sentence about the storms counts those that are listed, and a part whose newest value is marked as invalid says so (the air sensor). A page left open fetches new daily values, and the dashboard is no longer marked as a draft, as saved in the editor.
 - To deploy: pull, web build.
 
+## 2026-12-23: The loader ticks off the working copy of the radiation readings (code)
+
+- Since #291 the notice for `raw/radioaktivnost/_polls/live/latest.parquet` went into `outbox\unknown` at every poll, 48 a day, with a warning. No reading was lost: they come with the tables of the days. The loader now knows this one file and ticks it off. Notices it really does not know are kept aside as before.
+- To deploy: pull, `jobs restart loader`. The notices of this file already set aside clear themselves at that start. Nothing to delete.
+
+## 2026-12-22: Older radiation readings are labelled one hour late by the source, a note, D-158 (code)
+
+- The source page of `radioaktivnost` and its series that began before 3 September 2018 say so, in both languages. No stored value changes.
+- To deploy: pull, web build. No migration, no restart.
+
+## 2026-12-22: The value before the newest is never a hidden one (code)
+
+- `prev_value` of the API ignored the flag: for the buoy Vida it still gave 65.35 °C and 409 % humidity. The loader now keeps the last value that is not hidden. No page, rule or alert uses the field.
+- To deploy: pull, `jobs restart loader`. Rows of running series correct themselves; 9 rows of series that ended or pause stay as they are.
+
 ## 2026-12-22: Kredarica: the real hut, with snow, sun and what is usual, D-149 (code)
 
 - The scene of `/dashboards/kredarica` is a photograph of the hut (Bojan Marušič, CC0) in which the snow stands as deep as measured, on the ground, the mountain and the roof. Snowfall, clouds, sun and thaw follow the measurements of the day and blend from one day to the next.

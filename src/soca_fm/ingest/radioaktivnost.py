@@ -9,7 +9,8 @@ most later). Some stations also report precipitation.
 
 A chart query takes the server about 10 s whatever its length, so history is read in whole years, one request
 at a time. The current year is read again on every run. Timestamps carry an offset and are stored in UTC as
-labelled by the source; whether a label marks the start or the end of the interval is not documented.
+labelled by the source; whether a label marks the start or the end of the interval is not documented. Until
+2 September 2018 the source's labels are one hour late (D-158): stored as they came, with a note on the page.
 
   latest     (product; the old ``--latest``) the last hours of dose rate at all known stations in one request
              (~10 s), for the warnings on the sensor map; every 30 min. Kept for two days in

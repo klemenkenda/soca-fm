@@ -2315,3 +2315,22 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 **Decision.** The label is corrected to m/s and the values stay as they came. Turning them into km/h would have meant rewriting stored values, their hourly and daily means and the files, for the same information. `semantics.csv` can now name one dataset of a source (`wind:windSpeed`), which wins over the plain variable.
 
 **If the feed is ever corrected**, its values become 3.6 times larger from one day to the next, and the label has to change from that day on. The valid range of m/s (75 and 90) catches only the strongest of them.
+
+## D-158: Radiation readings before September 2018 keep the source's time, one hour late (2026-12-22)
+
+**Context.** Older readings of `radioaktivnost` come late against ARSO's rain at the same place: about two hours until 2018, about one hour after that, none once the instruments were changed. There are two causes.
+
+**Shown.**
+
+- **The source's labels were one hour late until its change of system.** Its precipitation is ARSO's own, the same numbers, so the shift can be read exactly. The last value one hour late is of 2 September 2018, 22:00 UTC, the first one on time of 3 September, 11:00 UTC. Most stations have no dose rate in between. Against ARSO's daily precipitation the hour shows in nearly every year from 2006 to 2018 at ten stations. It is the same in summer and in winter.
+- **It is not our reading.** A station's year is read in one request and every row is treated alike, but the change lies in the middle of 2018.
+- **The older instruments gave a new dose rate only every 60 to 90 minutes.** A rise therefore shows up to about an hour late, also in years when the precipitation is on time. This ends between 2022 and 2024, depending on the station (Kredarica: 2024).
+
+**Not shown.** That the old labels are winter time (UTC+1) passed on as UTC: it fits, but the source does not say so. Anything before 2006. For the dose rate the hour is very likely rather than shown: its delay behind the station's own precipitation is about the same before and after the change (0.5 to 1 hour), and behind ARSO's it fell from about 1.6 to 0.6 hours, but these correlations are weak (0.1 to 0.2) and only agree between stations.
+
+**Decision.**
+
+- **A note, no correction.** It stands on the page of the source and on every series that began before 3 September 2018. A correction would touch 16.3 million values (10.4 million of dose rate, 5.9 million of precipitation) and their hourly and daily means, the store would differ from what the source publishes, and the dose rate would still be late because of the instruments.
+- **Whoever compares older values** takes one hour off every time before 3 September 2018, and compares the dose rate over two to three hours. The precipitation is not a second measurement beside ARSO's.
+
+**Consequences.** Warnings use current readings only and are not affected.
