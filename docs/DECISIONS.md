@@ -2039,4 +2039,6 @@ ARSO's gauges end at the border, and the Soča goes on. The civil protection of 
 
 **Measured before it was switched on.** ELES's quarter hours since January 2023, 23 series: one or two alerts a consumption series, none for large customers, five for the pumps of Avče; the largest number of series jumping within an hour was two, and 12 on 22 December 2026. A replay by the engine of 9 September to 22 December, 12:00 UTC: no alert. Level shifts put into the national consumption at 40 random moments each: 98 % found at the first value at -30 %, 65 % at -20 %, 18 % at -15 %, none at -10 %.
 
+**What ELES corrected.** Before the rule was live (15:29 local time) ELES had replaced the zeros: 1,690 MW at 12:45 UTC, Krško at 700. The alarm was therefore seen in a dry run and a replay on the values as first published, not in the live table. The corrected values keep a smaller step in the same quarter of an hour, Elektro Ljubljana from 585 to 436 MW and all distribution networks from 1,449 to 1,166, and these two warnings are open. Whether the grid or the report made it is not known.
+
 **Known limits.** `least` is 100 MW for all, too much for a small network: of shifts of -50 % at Elektro Celje 48 % are found, of -30 % none. Smaller and slow changes are for the expected bands. The values themselves are not masked: charts and forecasts still read them.
