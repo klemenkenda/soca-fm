@@ -1,0 +1,33 @@
+/* The store in numbers: four that grow, each with its colour and icon, and below them what stands in the registers. */
+.strip { padding: 22px 24px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 20px; margin-bottom: 16px; }
+.top h2 { margin: 0; font-size: 16px; font-weight: 650; }
+.live { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.live i { width: 8px; height: 8px; border-radius: 50%; background: var(--emerald); box-shadow: 0 0 0 4px color-mix(in srgb, var(--emerald) 18%, transparent); animation: pulse 2.4s ease-in-out infinite; }
+.live[data-stale] { color: var(--amber); }
+.live[data-stale] i { background: var(--state-warning); box-shadow: 0 0 0 4px color-mix(in srgb, var(--state-warning) 18%, transparent); animation: none; }
+@keyframes pulse { 50% { opacity: 0.45; } }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(225px, 1fr)); gap: 14px; }
+.tile {
+  position: relative; display: grid; align-content: start; gap: 6px; min-width: 0; padding: 14px 16px; overflow: hidden; border-radius: var(--radius);
+  background: linear-gradient(140deg, color-mix(in srgb, var(--tone) 13%, var(--panel-solid)), color-mix(in srgb, var(--tone) 3%, var(--panel-solid)) 75%);
+  border: 1px solid color-mix(in srgb, var(--tone) 24%, var(--line));
+}
+.name { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 13px; font-weight: 550; }
+.badge { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 8px; color: #fff; background: var(--tone); }
+:global([data-theme='dark']) .badge { color: var(--panel-solid); }
+.badge svg, .small svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.number { font-size: 30px; font-weight: 680; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.of { margin-left: 6px; font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+.foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; min-height: 30px; font-size: 12.5px; line-height: 1.35; color: var(--muted); }
+.foot b { display: block; font-size: 13px; font-weight: 620; color: var(--fg); font-variant-numeric: tabular-nums; }
+.days { display: flex; align-items: flex-end; gap: 3px; height: 30px; flex: none; }
+.days span { width: 7px; min-height: 2px; border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--tone) 38%, var(--panel-solid)); }
+.days span:last-child { background: var(--tone); }
+.share { flex: 1; align-self: center; height: 6px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--tone) 18%, var(--panel-solid)); }
+.share span { display: block; height: 100%; border-radius: 3px; background: var(--tone); }
+.rest { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 13.5px; color: var(--muted); }
+.small { display: flex; align-items: center; gap: 8px; }
+.small svg { color: var(--dim); }
+.small b { color: var(--fg); font-weight: 650; font-variant-numeric: tabular-nums; }
+.note { margin: 14px 0 0; padding-top: 12px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); }

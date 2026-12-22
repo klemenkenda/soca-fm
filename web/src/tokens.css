@@ -43,6 +43,15 @@
   --heat-1: #fde3cf; --heat-2: #f9c19c; --heat-3: #f59a63; --heat-4: #ea7232; --heat-5: #c9541a; --heat-6: #963c10;
   /* categorical slots in fixed order (dataviz reference): event layers of the map */
   --cat-1: #257de0; --cat-2: #f47230; --cat-3: #00b894; --cat-4: #f2a600; --cat-5: #ee7fac; --cat-6: #008a17; --cat-7: #6a4ce2; --cat-8: #ec4647;
+  /* kinds of events, the same on every page (colours.ts); none is the amber or the red of a level alone */
+  --ev-lightning: #d3a400; --ev-intervention: #d6402f; --ev-road: #6a4ce2; --ev-accident: #b0368f; --ev-earthquake: #8c5a2b;
+  --ev-warning: #e07b00; --ev-roadworks: #0f8b8d; --ev-outage: #5d7a00; --ev-threshold: #257de0;
+  --ev-fire: #d6402f; --ev-nature: #2f7f9e; --ev-hazmat: #6f7d00; --ev-rescue: #1f6fd0; --ev-closure: #55636f; --ev-nuclear: #a8329f;
+  /* earthquakes by magnitude: under 1, 1, 2, 3, from 4 on */
+  --quake-1: #dcc48a; --quake-2: #e3a03c; --quake-3: #dd6a24; --quake-4: #bf2a2a; --quake-5: #6d1140;
+  --snow: #4fb3cf;
+  /* wind has a ramp of its own: blue is water */
+  --wind-1: #e2dcf8; --wind-2: #c3b7f1; --wind-3: #a08fe9; --wind-4: #7f69e0; --wind-5: #5d44c9; --wind-6: #3c2a94;
   --map-land: #ffffff; --map-line: #dfe5ea; --map-edge: #9aa8b4; --map-river: #9cc6f2;
   --sans: 'Public Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
@@ -88,6 +97,12 @@
   --div-1: #a6cbf7; --div-2: #5f9ae2; --div-3: #2f5f95; --div-4: #4b5662; --div-5: #9c4c3c; --div-6: #e3694f; --div-7: #f7ab97;
   --heat-1: #4a2a16; --heat-2: #7a3a14; --heat-3: #b04f17; --heat-4: #e06a26; --heat-5: #f59457; --heat-6: #fbc29a;
   --cat-1: #338ced; --cat-2: #e76624; --cat-3: #00a888; --cat-4: #d28e05; --cat-5: #e24d8b; --cat-6: #0aac23; --cat-7: #9887ef; --cat-8: #eb6263;
+  --ev-lightning: #f0c93a; --ev-intervention: #f0705f; --ev-road: #9887ef; --ev-accident: #dc6fbf; --ev-earthquake: #c99559;
+  --ev-warning: #f09a2e; --ev-roadworks: #3bbabc; --ev-outage: #9dbb3a; --ev-threshold: #5aa3f2;
+  --ev-fire: #f0705f; --ev-nature: #5fb1d0; --ev-hazmat: #b3c13e; --ev-rescue: #64a4f0; --ev-closure: #a3b1bc; --ev-nuclear: #d678cd;
+  --quake-1: #8d7c4f; --quake-2: #d99a3a; --quake-3: #ec7c38; --quake-4: #ee5a55; --quake-5: #f07ac0;
+  --snow: #8fd8ec;
+  --wind-1: #2c2750; --wind-2: #41377a; --wind-3: #5a4da8; --wind-4: #7a6bd4; --wind-5: #a093ec; --wind-6: #cdc5fa;
   --map-land: #16222c; --map-line: #24333f; --map-edge: #4e606e; --map-river: #2a5a8c;
   color-scheme: dark;
 }

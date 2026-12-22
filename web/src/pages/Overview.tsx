@@ -1,7 +1,7 @@
 // The first page: what the twin knows now. A row of counts, a map with one layer at a time (stations
 // by their newest value, or where events happened), the last day's events, and a week of events by
 // hour. Each layer names its source; every colour has a legend and a hover that says the number.
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 
@@ -9,6 +9,7 @@ import {
   useAlerts,
   useEventSummary,
   useMapBase,
+  useQuakes,
   useQuantities,
   useRecentEvents,
   useSources,
@@ -20,12 +21,14 @@ import { Expected } from '../components/alerts/Expected';
 import { Attribution } from '../components/Attribution';
 import { Activity } from '../components/overview/Activity';
 import { useEventNames } from '../components/overview/eventNames';
-import { HEAT, HEAT_EDGES, heatClass } from '../components/overview/geo';
+import { heatClass } from '../components/overview/geo';
+import { QuakeLegend } from '../components/overview/QuakeLegend';
 import css from '../components/overview/overview.module.css';
 import { QuantityMap } from '../components/overview/QuantityMap';
-import { SloveniaMap, type Cell } from '../components/overview/SloveniaMap';
+import { SloveniaMap, type Cell, type Station } from '../components/overview/SloveniaMap';
+import { StoreStrip } from '../components/overview/StoreStrip';
+import { eventColour, quakeColour, shade } from '../colours';
 import { formatAge, formatNumber, formatTime } from '../format';
-import { StoreStrip } from './Situation';
 
 /** The layers of the map: quantities measured at stations, and where events happened. */
 const LAYERS = [
@@ -37,6 +40,33 @@ const LAYERS = [
   'water_temperature',
   'events',
 ];
+
+const said = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
+
+/** Where it is, in the source's words. */
+function placeOf(e: EventItem, lang: string): string | null {
+  const area = lang === 'sl' ? said(e.attrs.area) : (said(e.attrs.area_en) ?? said(e.attrs.area));
+  const place = said(e.attrs.municipality) ?? said(e.attrs.place) ?? area;
+  if (!place) return null;
+  // the earthquake centre writes in capitals
+  const words = place === place.toUpperCase() ? place.toLowerCase().replace(/(^|[\s(-])\p{L}/gu, (c) => c.toUpperCase()) : place;
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** Events of one kind that began in the same minute (a warning for several areas) are one line with all its places. */
+function together(events: EventItem[], lang: string): { e: EventItem; places: string[] }[] {
+  const out = new Map<string, { e: EventItem; places: string[] }>();
+  for (const e of events) {
+    const key = `${e.type}|${e.t_start.slice(0, 16)}`;
+    const one = out.get(key) ?? { e, places: [] };
+    const place = placeOf(e, lang);
+    if (place && !one.places.includes(place)) one.places.push(place);
+    if ((e.severity ?? 0) > (one.e.severity ?? 0)) one.e = e;
+    out.set(key, one);
+  }
+  return [...out.values()];
+}
+
 function useWidth() {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(900);
@@ -64,6 +94,7 @@ export function Overview() {
   const week = useEventSummary(7);
   const [since] = useState(() => new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000 - 86_400_000).toISOString());
   const recent = useRecentEvents(since);
+  const quakes = useQuakes(since, isEvents);
   const [activityBox, activityWidth] = useWidth();
 
   const { groupOf, nameOf } = useEventNames(lang);
@@ -75,6 +106,7 @@ export function Overview() {
     if (!day.data) return [];
     const by = new Map<string, { lon: number; lat: number; n: number; types: Map<string, number> }>();
     for (const c of day.data.cells) {
+      if (c.type === 'earthquake') continue; // drawn one by one, by magnitude
       const k = `${c.lon},${c.lat}`;
       const cell = by.get(k) ?? { lon: c.lon, lat: c.lat, n: 0, types: new Map<string, number>() };
       cell.n += c.n;
@@ -85,7 +117,8 @@ export function Overview() {
     return [...by.values()].map((c) => ({
       lon: c.lon,
       lat: c.lat,
-      colour: HEAT[heatClass(c.n)]!,
+      // the commonest kind of the square gives the hue, the number the strength
+      colour: shade(eventColour([...c.types].sort((a, b) => b[1] - a[1])[0]![0]), 1 + heatClass(c.n)),
       tip: (
         <>
           <b>{t('overview.eventCount', { count: c.n, n: formatNumber(c.n, lang) })}</b>
@@ -102,6 +135,26 @@ export function Overview() {
     }));
   }, [day.data, groupOf, nameOf, t, lang]);
 
+  const shocks: Station[] = (quakes.data?.items ?? []).flatMap((e) =>
+    e.lon == null || e.lat == null
+      ? []
+      : {
+          key: e.event_id,
+          lon: e.lon,
+          lat: e.lat,
+          colour: quakeColour(e.magnitude),
+          r: 6 + 3.5 * Math.max(0, e.magnitude ?? 0),
+          tip: (
+            <>
+              <b>
+                {nameOf('earthquake')}, {t('overview.magnitude')} {formatNumber(e.magnitude ?? 0, lang, 1)}
+              </b>
+              <span>{formatTime(e.t_start, lang)}</span>
+            </>
+          ),
+        },
+  );
+
   // the last day by kind
   const dayGroups = useMemo(() => {
     const by = new Map<string, number>();
@@ -110,7 +163,10 @@ export function Overview() {
   }, [day.data, groupOf]);
   const dayMax = Math.max(1, ...dayGroups.map(([, n]) => n));
   // lightning comes in hundreds; the list shows the rest
-  const notable = (recent.data?.items ?? []).filter((e: EventItem) => groupOf(e.type) !== 'lightning').slice(0, 7);
+  const notable = useMemo(
+    () => together((recent.data?.items ?? []).filter((e: EventItem) => groupOf(e.type) !== 'lightning'), lang).slice(0, 7),
+    [recent.data, groupOf, lang],
+  );
 
   return (
     <>
@@ -143,23 +199,25 @@ export function Overview() {
               <SloveniaMap
                 base={base.data}
                 cells={cells}
+                stations={shocks}
                 cellDeg={day.data?.cell_deg}
                 label={t('overview.mapLabel', { layer: quantityName(layer) })}
               />
               <div className={css.mapFoot}>
-                <ol className={css.legend} aria-label={t('overview.legend')}>
-                  {HEAT.map((colour, i) => (
-                    <li key={i}>
-                      <span className={css.swatch} style={{ background: colour }} aria-hidden="true" />
-                      {i === 0
-                        ? '1'
-                        : i === HEAT.length - 1
-                          ? t('overview.from', { v: HEAT_EDGES[i - 1] })
-                          : `${HEAT_EDGES[i - 1]}–${HEAT_EDGES[i]! - 1}`}
-                    </li>
-                  ))}
-                  <li className={css.legendUnit}>{t('overview.perCell')}</li>
-                </ol>
+                <div className={css.legendRow}>
+                  <ol className={css.legend} aria-label={t('overview.legend')}>
+                    {dayGroups
+                      .filter(([g]) => g !== 'earthquake')
+                      .map(([g]) => (
+                        <li key={g}>
+                          <span className={css.swatch} style={{ background: eventColour(g) }} aria-hidden="true" />
+                          {nameOf(g)}
+                        </li>
+                      ))}
+                    <li className={css.legendUnit}>{t('overview.cellHint')}</li>
+                  </ol>
+                  {shocks.length > 0 && <QuakeLegend />}
+                </div>
                 <span className={css.count}>{t('overview.eventsDay')}</span>
               </div>
             </>
@@ -179,8 +237,11 @@ export function Overview() {
             ) : (
               <ul className={css.kinds}>
                 {dayGroups.map(([g, n]) => (
-                  <li key={g}>
-                    <span className={css.kindName}>{nameOf(g)}</span>
+                  <li key={g} style={{ '--tone': eventColour(g) } as CSSProperties}>
+                    <span className={css.kindName}>
+                      <span className={css.dot} aria-hidden="true" />
+                      {nameOf(g)}
+                    </span>
                     <span className={css.kindBar}>
                       <span style={{ width: `${(100 * n) / dayMax}%` }} />
                     </span>
@@ -194,9 +255,21 @@ export function Overview() {
               <p className={css.quiet}>{recent.isPending ? t('state.loading') : t('overview.noEvents')}</p>
             ) : (
               <ul className={css.events}>
-                {notable.map((e) => (
-                  <li key={e.event_id}>
-                    <span className={css.eventName}>{nameOf(e.type)}</span>
+                {notable.map(({ e, places }) => (
+                  <li
+                    key={e.event_id}
+                    style={{ '--tone': e.type === 'earthquake' ? quakeColour(e.magnitude) : eventColour(groupOf(e.type)) } as CSSProperties}
+                  >
+                    <span className={css.dot} aria-hidden="true" />
+                    <span className={css.eventName}>
+                      {nameOf(e.type)}
+                      {places.length > 0 && <small>{places.join(', ')}</small>}
+                    </span>
+                    {e.type === 'earthquake' && e.magnitude != null && (
+                      <span className={css.magnitude} title={t('overview.magnitude')}>
+                        M {formatNumber(e.magnitude, lang, 1)}
+                      </span>
+                    )}
                     <span className={css.eventWhen}>
                       {formatAge((recent.dataUpdatedAt - new Date(e.t_start).getTime()) / 1000, lang)}
                     </span>
@@ -216,19 +289,10 @@ export function Overview() {
       <section className={css.card} aria-labelledby="week-title">
         <div className={css.cardHead}>
           <h2 id="week-title">{t('overview.activity')}</h2>
-          <ol className={css.legend} aria-label={t('overview.legend')}>
-            {HEAT.map((colour, i) => (
-              <li key={i}>
-                <span className={css.swatch} style={{ background: colour }} aria-hidden="true" />
-                {i === 0
-                  ? '1'
-                  : i === HEAT.length - 1
-                    ? t('overview.from', { v: HEAT_EDGES[i - 1] })
-                    : `${HEAT_EDGES[i - 1]}–${HEAT_EDGES[i]! - 1}`}
-              </li>
-            ))}
-            <li className={css.legendUnit}>{t('overview.perHour')}</li>
-          </ol>
+          <div className={css.legendRow}>
+            <span className={css.count}>{t('overview.fewMany')}</span>
+            {week.data?.by_hour.some((h) => h.type === 'earthquake') && <QuakeLegend />}
+          </div>
         </div>
         <div ref={activityBox}>
           {week.data ? (
@@ -239,7 +303,7 @@ export function Overview() {
         </div>
         <Attribution credits={week.data?.attribution} />
       </section>
-      <p className={css.quiet}>
+      <p className={css.links}>
         <Link to="/licences">{t('licences.title')}</Link>
       </p>
     </>

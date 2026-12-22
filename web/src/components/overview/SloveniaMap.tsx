@@ -19,10 +19,13 @@ export interface Station {
   href?: string;
   /** drawn as a bar of this height (0 to 1 of the scale) instead of a dot */
   bar?: number;
+  /** the radius of this dot, where it says something (an earthquake) */
+  r?: number;
 }
 
 /** The tallest bar, in map units (the map is 1000 wide). */
-export const BAR_MAX = 60;
+export const BAR_MAX = 64;
+const BAR_W = 15;
 
 export interface Cell {
   lon: number;
@@ -41,7 +44,7 @@ interface Props {
   dot?: number;
 }
 
-export function SloveniaMap({ base, stations = [], cells = [], cellDeg = 0.05, label, dot = 6.5 }: Props) {
+export function SloveniaMap({ base, stations = [], cells = [], cellDeg = 0.05, label, dot = 8 }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [tip, setTip] = useState<{ x: number; y: number; body: ReactNode } | null>(null);
@@ -89,19 +92,19 @@ export function SloveniaMap({ base, stations = [], cells = [], cellDeg = 0.05, l
                 onMouseEnter={() => show(x, y, s.tip)}
                 onClick={() => s.href && navigate(s.href)}
               >
-                <circle cx={x} cy={y} r={14} className={css.hit} />
+                <circle cx={x} cy={y} r={Math.max(14, s.r ?? 0)} className={css.hit} />
                 {s.bar === undefined ? (
-                  <circle cx={x} cy={y} r={dot} fill={s.colour} />
+                  <circle cx={x} cy={y} r={s.r ?? dot} fill={s.colour} />
                 ) : s.bar <= 0 ? (
                   <circle cx={x} cy={y} r={2.5} className={css.zero} />
                 ) : (
                   <rect
                     className={css.bar}
-                    x={x - 4.5}
+                    x={x - BAR_W / 2}
                     y={y - 3 - BAR_MAX * Math.min(1.15, s.bar)}
-                    width={9}
+                    width={BAR_W}
                     height={3 + BAR_MAX * Math.min(1.15, s.bar)}
-                    rx={2}
+                    rx={3}
                     fill={s.colour}
                   />
                 )}

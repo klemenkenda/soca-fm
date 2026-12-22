@@ -2896,6 +2896,18 @@
             "title": "Hour",
             "type": "string"
           },
+          "magnitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of earthquakes: the strongest of the hour.",
+            "title": "Magnitude"
+          },
           "n": {
             "title": "N",
             "type": "integer"
@@ -5404,6 +5416,34 @@
           "access_class"
         ],
         "title": "GroupSource",
+        "type": "object"
+      },
+      "Growth": {
+        "additionalProperties": false,
+        "description": "What came lately, for everybody: counts of all classes, nothing that names a source.",
+        "properties": {
+          "events": {
+            "description": "Events that began in each of them.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "observations": {
+            "description": "Values measured in each of the last spans of 24 hours, the oldest first.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Observations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "observations",
+          "events"
+        ],
+        "title": "Growth",
         "type": "object"
       },
       "Health": {
@@ -18809,6 +18849,58 @@
         "summary": "What the newest forecast says for every series of a group",
         "tags": [
           "forecasts"
+        ]
+      }
+    },
+    "/api/v1/growth": {
+      "get": {
+        "description": "Of each of the last eight spans of 24 hours, the oldest first, so that the last can be compared with\nthe one before. Counts of everything, also of what the caller may not see.",
+        "operationId": "growth_api_v1_growth_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Growth"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "How many values and events came each day",
+        "tags": [
+          "sources"
         ]
       }
     },

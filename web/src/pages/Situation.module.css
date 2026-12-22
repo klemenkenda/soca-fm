@@ -1,5 +1,0 @@
-.strip { padding: 26px 28px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
-.stripTitle { margin: 0 0 22px; font-size: 15px; font-weight: 650; }
-.cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 28px 40px; align-items: start; }
-.cells > * + * { padding-left: 0; }
-.note { grid-column: 1 / -1; margin: 0; padding-top: 18px; color: var(--muted); font-size: 13.5px; border-top: 1px solid var(--line); }

@@ -136,7 +136,8 @@ def summary(conn: Conn, access: Access, *, start: dt.datetime, end: dt.datetime)
     by_hour = _rows(
         conn,
         f"""
-        SELECT e.type, date_trunc('hour', e.t_start) AS hour, count(*) AS n
+        SELECT e.type, date_trunc('hour', e.t_start) AS hour, count(*) AS n,
+               max(e.magnitude) FILTER (WHERE e.type = 'earthquake') AS magnitude
         FROM event e
         WHERE {clause} AND e.t_start >= %(start)s AND e.t_start < %(end)s
         GROUP BY 1, 2 ORDER BY 2, 1

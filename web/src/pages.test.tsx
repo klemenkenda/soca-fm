@@ -108,7 +108,7 @@ test('the catalogue goes from a field to a source; a search finds places and ser
   for (const link of screen.getAllByRole('link', { name: 'Bača pri Modreju' })) expect(link).toHaveAttribute('href', '/entities/1049');
   expect(screen.getByText('monitoring station')).toBeInTheDocument();
   expect(screen.getByText('m³/s')).toBeInTheDocument();
-  expect(screen.getByText(/Vir: ARSO/)).toBeInTheDocument();
+  expect(screen.getByText(/^ARSO/)).toBeInTheDocument();
 });
 
 test('a person of an institution that may download is offered Parquet of the choice', async () => {
@@ -121,7 +121,7 @@ test('a person of an institution that may download is offered Parquet of the cho
   });
   await renderApp('/catalogue?quantity=discharge');
   const link = await screen.findByRole('link', { name: /Download Parquet/ });
-  expect(link).toHaveTextContent(/300 series, 4\s?m values/i); // compact numbers differ a little between ICU versions
+  expect(link).toHaveTextContent(/300 series, 4\.00M values/); // compact numbers differ a little between ICU versions
   // the file comes only after the licences of its sources are agreed to
   await userEvent.click(link);
   const dialog = within(await screen.findByRole('dialog', { name: 'Licence of the data' }));

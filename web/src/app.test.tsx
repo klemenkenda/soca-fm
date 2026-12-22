@@ -90,6 +90,7 @@ const OVERVIEW = {
       ],
     },
   },
+  'GET /api/v1/growth': { body: { observations: [900000, 1261310, 1558386], events: [186, 257, 206] } },
   'GET /api/v1/events/summary': { body: SUMMARY },
   'GET /api/v1/events/types': {
     body: {
@@ -103,8 +104,8 @@ const OVERVIEW = {
   'GET /api/v1/events': {
     body: {
       items: [
-        { event_id: 1, type: 'lightning', source: 'lightning', t_start: HOUR.toISOString(), severity: null },
-        { event_id: 2, type: 'intervention_fire', source: 'sos112', t_start: HOUR.toISOString(), severity: 4 },
+        { event_id: 1, type: 'lightning', source: 'lightning', t_start: HOUR.toISOString(), severity: null, attrs: {} },
+        { event_id: 2, type: 'intervention_fire', source: 'sos112', t_start: HOUR.toISOString(), severity: 4, attrs: { municipality: 'Celje' } },
       ],
       attribution: [],
     },
@@ -121,17 +122,18 @@ const OPS: Page = { path: 'ops', label: 'nav.toggle', least: 'operator', element
 test('nobody sees the public page, with unit and time beside every number', async () => {
   stubApi({ ...PUBLIC, 'GET /api/v1/auth/me': { body: ANONYMOUS } });
   await renderApp('/now');
-  const lag = (await screen.findByText('Loader lag')).parentElement!;
-  expect(within(lag).getByText('12')).toBeInTheDocument();
-  expect(within(lag).getByText('s')).toBeInTheDocument();
-  expect(lag.querySelector('time')).toHaveAttribute('datetime', READY.last_loaded);
+  expect(await screen.findByText(/^Live: newest data loaded/)).toHaveAttribute('datetime', READY.last_loaded);
   expect(await screen.findByText('12,340')).toBeInTheDocument(); // series of the two sources
   expect(screen.getByText('of 98,765')).toBeInTheDocument(); // and all there is
   // measurements, in few characters, the exact numbers in the title (compact forms differ a little between ICU versions)
   const values = screen.getByTitle('3,400,000 / 9,876,543,210');
-  expect(values).toHaveTextContent(/3\.4\s?m/i);
-  expect(values).toHaveTextContent(/of 9\.9\s?b/i);
+  expect(values).toHaveTextContent(/3\.40M/);
+  expect(values).toHaveTextContent(/of 9\.88B/);
   expect(screen.getByText(/open to everybody/)).toBeInTheDocument();
+  // what the last day brought, against the day before
+  expect(await screen.findByText('+1.56M in 24 h')).toBeInTheDocument();
+  expect(screen.getByText(/▲ 24 % on the day before/)).toBeInTheDocument();
+  expect(screen.getByText('+206 in 24 h').parentElement).toHaveTextContent('▼ 20 % on the day before');
   expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login?next=%2F');
 });
 
@@ -142,7 +144,7 @@ test('the overview maps the stations measured lately, counts the last day and li
   // two stations are fresh, the old gauge is left out
   expect(await screen.findByText('2 stations, measured in the last day')).toBeInTheDocument();
   expect(
-    screen.getByRole('img', { name: 'Map of Slovenia: Air temperature' }).querySelectorAll('circle[r="6.5"]'),
+    screen.getByRole('img', { name: 'Map of Slovenia: Air temperature' }).querySelectorAll('circle[r="8"]'),
   ).toHaveLength(2);
   const table = screen.getByText('Show as a table').closest('details')!;
   expect(within(table).getByRole('link', { name: 'Koper' })).toHaveAttribute('href', '/series/8');

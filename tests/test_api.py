@@ -423,11 +423,21 @@ def test_parquet_downloads_are_for_people_of_ijs_and_hold_what_they_see(app, cli
     assert ijs.get(f"{V1}/download", params={"source": "sunseed"}).status_code == 404  # not theirs to see
 
 
+def test_growth_counts_each_day_for_everybody(client, insider, db_schema):
+    body = ok(client.get(f"{V1}/growth"), models.Growth)
+    assert len(body["observations"]) == len(body["events"]) == 8 and min(body["observations"] + body["events"]) >= 0
+    with db_schema.connect() as conn:
+        day = conn.execute("SELECT count(*) FROM event WHERE t_start > now() - interval '8 days' AND t_start <= now()")
+        assert sum(body["events"]) == day.fetchone()[0]
+    assert insider.get(f"{V1}/growth").json() == body
+
+
 def test_the_event_summary_counts_by_hour_and_cell(client):
     body = ok(client.get(f"{V1}/events/summary", params={"days": 2}), models.EventSummary)
     assert body["cell_deg"] > 0
     for row in body["by_hour"]:
         assert row["n"] > 0 and row["hour"] >= body["start"]
+        assert row["type"] == "earthquake" or row["magnitude"] is None
     assert sum(r["n"] for r in body["cells"]) <= sum(r["n"] for r in body["by_hour"])
     assert client.get(f"{V1}/events/summary", params={"days": 400}).status_code == 422
 

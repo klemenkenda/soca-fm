@@ -94,20 +94,24 @@
   "situation": {
     "title": "Stanje",
     "store": "Podatki v bazi",
-    "lag": "Zaostanek nalaganja",
     "sources": "Viri",
     "series": "Časovne vrste",
     "events": "Dogodki",
-    "buildings": "Stavbe",
-    "places": "Kraji in objekti",
-    "roadSections": "Odseki cest s potovalnimi časi",
+    "buildings": "stavb",
+    "places": "krajev in objektov",
+    "roadSections": "cestnih odsekov s potovalnimi časi",
     "values": "Meritve",
     "partPublic": "Vidite podatke, ki so odprti za vse. Za ostale se prijavite.",
     "partRole": "Vidite del podatkov, ki ga vaš račun sme videti.",
-    "notReady": "Baza ne odgovarja."
-  },
-  "unit": {
-    "second": "s"
+    "notReady": "Baza ne odgovarja.",
+    "newest": "V živo: najnovejši podatki naloženi {{age}}",
+    "more": "▲ {{share}} % glede na dan prej",
+    "fewer": "▼ {{share}} % glede na dan prej",
+    "asBefore": "toliko kot dan prej",
+    "days": "Zadnji dnevi, najstarejši prvi: {{list}}",
+    "yours": "{{share}} % na voljo vam",
+    "lag": "Zaostanek nalaganja",
+    "day": "+{{n}} v 24 h"
   },
   "list": {
     "more": "Pokaži več"
@@ -796,8 +800,6 @@
     "all": "vse vrednosti",
     "below": "pod {{v}}",
     "from": "{{v}} in več",
-    "perCell": "dogodkov na celico, zadnjih 24 ur",
-    "perHour": "dogodkov na uro",
     "eventsDay": "Kje so se v zadnjih 24 urah začeli dogodki",
     "stations_one": "{{n}} postaja, merjeno v zadnjem dnevu",
     "stations_two": "{{n}} postaji, merjeno v zadnjem dnevu",
@@ -816,7 +818,11 @@
     "eventCount_other": "{{n}} dogodkov",
     "severity": "resnost {{n}}",
     "behind": "zaostaja",
-    "barHint": "višina stolpca: količina (tretjina tiste na zemljevidu); pika: nič"
+    "barHint": "višina stolpca: količina (tretjina tiste na zemljevidu); pika: nič",
+    "magnitude": "magnituda",
+    "under": "pod {{v}}",
+    "fewMany": "dogodkov na uro: bledo 1, polno 32 in več",
+    "cellHint": "bolj bledo pomeni manj dogodkov v kvadratu"
   },
   "map": {
     "title": "Zemljevid",
@@ -1156,7 +1162,7 @@
     "title": "Odprta opozorila",
     "onMap": "Opozorila iz meritev",
     "data": "Tudi opozorila o podatkih",
-    "none": "Ni odprtih opozoril.",
+    "none": "Ni opozoril iz naših meritev.",
     "since": "odprto {{age}}",
     "count_one": "{{n}} odprto",
     "count_two": "{{n}} odprti",
@@ -2118,5 +2124,8 @@
       "429": "Preveč poskusov. Počakajte minuto.",
       "other": "Ni uspelo. Preverite vnos in poskusite znova."
     }
+  },
+  "unit": {
+    "second": "s"
   }
 }

@@ -1,11 +1,12 @@
-// Events by hour over the last days: a row for each kind of event, a column for each hour, the
-// colour for how many began in it. Days are marked below; a hover tells the hour and the count.
+// Events by hour over the last days: a row for each kind of event in its own colour, a column for each hour,
+// the paler the fewer began in it; earthquakes are coloured by the strongest of the hour. Days are marked below; a hover tells the hour and the count.
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { EventSummary } from '../../api/queries';
 import { formatNumber, locale } from '../../format';
-import { HEAT, heatClass } from './geo';
+import { eventColour, quakeColour, shade } from '../../colours';
+import { heatClass } from './geo';
 import css from './overview.module.css';
 
 const LABEL_W = 170;
@@ -30,15 +31,22 @@ export function Activity({ summary, groupOf, nameOf, width }: Props) {
 
   const rows = useMemo(() => {
     const by = new Map<string, number[]>();
+    const strongest = new Map<number, number>();
     for (const r of summary.by_hour) {
       const g = groupOf(r.type);
       const row = by.get(g) ?? new Array<number>(hours).fill(0);
       const col = Math.round((new Date(r.hour).getTime() - start) / 3_600_000);
       if (col >= 0 && col < hours) row[col]! += r.n;
+      if (r.magnitude != null) strongest.set(col, Math.max(strongest.get(col) ?? -9, r.magnitude));
       by.set(g, row);
     }
     return [...by.entries()]
-      .map(([group, counts]) => ({ group, counts, total: counts.reduce((a, b) => a + b, 0) }))
+      .map(([group, counts]) => ({
+        group,
+        counts,
+        total: counts.reduce((a, b) => a + b, 0),
+        magnitudes: group === 'earthquake' ? strongest : undefined,
+      }))
       .sort((a, b) => b.total - a.total);
   }, [summary, groupOf, hours, start]);
 
@@ -95,7 +103,8 @@ export function Activity({ summary, groupOf, nameOf, width }: Props) {
         ))}
         {rows.map((row, r) => (
           <g key={row.group} transform={`translate(0, ${r * (ROW_H + GAP)})`}>
-            <text className={css.rowLabel} x={0} y={ROW_H / 2 + 4}>
+            <circle className={css.rowDot} cx={5} cy={ROW_H / 2} r={4.5} fill={eventColour(row.group)} />
+            <text className={css.rowLabel} x={17} y={ROW_H / 2 + 4}>
               {nameOf(row.group)}
             </text>
             <text className={css.rowTotal} x={width - 4} y={ROW_H / 2 + 4} textAnchor="end">
@@ -111,7 +120,9 @@ export function Activity({ summary, groupOf, nameOf, width }: Props) {
                   width={Math.max(1, cw - 1)}
                   height={ROW_H}
                   rx={1.5}
-                  fill={HEAT[heatClass(n)]}
+                  fill={
+                    row.magnitudes ? quakeColour(row.magnitudes.get(col)) : shade(eventColour(row.group), heatClass(n))
+                  }
                   data-hot={hot?.row === r && hot.col === col ? true : undefined}
                   onMouseEnter={() => setHot({ row: r, col })}
                 />
@@ -126,6 +137,8 @@ export function Activity({ summary, groupOf, nameOf, width }: Props) {
           <span>{hourFormat.format(start + hot.col * 3_600_000)}</span>
           <span>
             {t('overview.eventCount', { count: cell.counts[hot.col]!, n: formatNumber(cell.counts[hot.col]!, lang) })}
+            {cell.magnitudes?.get(hot.col) != null &&
+              `, ${t('overview.magnitude')} ${formatNumber(cell.magnitudes.get(hot.col)!, lang, 1)}`}
           </span>
         </div>
       )}

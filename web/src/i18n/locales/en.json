@@ -94,20 +94,24 @@
   "situation": {
     "title": "Situation",
     "store": "Data in the store",
-    "lag": "Loader lag",
     "sources": "Sources",
     "series": "Time series",
     "events": "Events",
-    "buildings": "Buildings",
-    "places": "Places and facilities",
-    "roadSections": "Road sections with travel times",
+    "buildings": "buildings",
+    "places": "places and facilities",
+    "roadSections": "road sections with travel times",
     "values": "Measurements",
     "partPublic": "You see the data that is open to everybody. Log in to see the rest.",
     "partRole": "You see the part of the data your account is allowed to see.",
-    "notReady": "The database does not answer."
-  },
-  "unit": {
-    "second": "s"
+    "notReady": "The database does not answer.",
+    "newest": "Live: newest data loaded {{age}}",
+    "more": "▲ {{share}} % on the day before",
+    "fewer": "▼ {{share}} % on the day before",
+    "asBefore": "as many as the day before",
+    "days": "The last days, the oldest first: {{list}}",
+    "yours": "{{share}} % open to you",
+    "lag": "Loader lag",
+    "day": "+{{n}} in 24 h"
   },
   "list": {
     "more": "Show more"
@@ -766,8 +770,6 @@
     "all": "all values",
     "below": "below {{v}}",
     "from": "{{v}} and more",
-    "perCell": "events per cell, last 24 hours",
-    "perHour": "events per hour",
     "eventsDay": "Where events began in the last 24 hours",
     "stations_one": "{{n}} station, measured in the last day",
     "stations_other": "{{n}} stations, measured in the last day",
@@ -782,7 +784,11 @@
     "eventCount_other": "{{n}} events",
     "severity": "severity {{n}}",
     "behind": "behind",
-    "barHint": "bar height: amount (a third of the map's); a dot: none"
+    "barHint": "bar height: amount (a third of the map's); a dot: none",
+    "magnitude": "magnitude",
+    "under": "under {{v}}",
+    "fewMany": "events per hour: pale 1, full 32 and more",
+    "cellHint": "the paler, the fewer events in the square"
   },
   "map": {
     "title": "Map",
@@ -1108,7 +1114,7 @@
     "title": "Open warnings",
     "onMap": "Warnings from measurements",
     "data": "Also alerts on the data",
-    "none": "No open warnings.",
+    "none": "No warnings from our measurements.",
     "since": "opened {{age}}",
     "count_one": "{{n}} open",
     "count_other": "{{n}} open",
@@ -2038,5 +2044,8 @@
       "429": "Too many tries. Wait a minute.",
       "other": "That did not work. Check what was entered and try again."
     }
+  },
+  "unit": {
+    "second": "s"
   }
 }
