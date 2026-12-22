@@ -1,0 +1,261 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "id": "pegel_aktuell.203976",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     13.88162047,
+     47.0695989
+    ]
+   },
+   "geometry_name": "geometry",
+   "properties": {
+    "hzbnr": 203976,
+    "messstelle": "Kendlbruck",
+    "wert": 10.9,
+    "einheit": "m³/s",
+    "zeitpunkt": "2026-12-22T15:30:00+01:00",
+    "hydrodienst": "Salzburg",
+    "gewaesser": "Mur",
+    "parameter": "Q",
+    "gesamtcode": 130,
+    "internet": "https://www.salzburg.gv.at/wasser/hydro/#/Fliessgew%C3%A4sser?station=203976"
+   },
+   "bbox": [
+    13.88162047,
+    47.0695989,
+    13.88162047,
+    47.0695989
+   ]
+  },
+  {
+   "type": "Feature",
+   "id": "pegel_aktuell.211490",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     15.79216713,
+     46.7114442
+    ]
+   },
+   "geometry_name": "geometry",
+   "properties": {
+    "hzbnr": 211490,
+    "messstelle": "Mureck (ohne Ausleitung)",
+    "wert": 77.1,
+    "einheit": "m³/s",
+    "zeitpunkt": "2026-12-22T15:30:00+01:00",
+    "hydrodienst": "Steiermark",
+    "gewaesser": "Mur",
+    "parameter": "Q",
+    "gesamtcode": 130,
+    "internet": "https://egov.stmk.gv.at/at.gv.stmk.hydavis-p/pub/praesentation/index.xhtml?messcode=2002&ansichtstyp=liste&stationsstatus=%5Bonline%5D&dswid=8152&hdnr=ow3902"
+   },
+   "bbox": [
+    15.79216713,
+    46.7114442,
+    15.79216713,
+    46.7114442
+   ]
+  },
+  {
+   "type": "Feature",
+   "id": "pegel_aktuell.211706",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     15.66672121,
+     47.14848641
+    ]
+   },
+   "geometry_name": "geometry",
+   "properties": {
+    "hzbnr": 211706,
+    "messstelle": "St. Ruprecht",
+    "wert": 1.27,
+    "einheit": "m³/s",
+    "zeitpunkt": "2026-12-22T15:30:00+01:00",
+    "hydrodienst": "Steiermark",
+    "gewaesser": "Raab",
+    "parameter": "Q",
+    "gesamtcode": 130,
+    "internet": "https://egov.stmk.gv.at/at.gv.stmk.hydavis-p/pub/praesentation/index.xhtml?messcode=2002&ansichtstyp=liste&stationsstatus=%5Bonline%5D&dswid=8152&hdnr=ow4045"
+   },
+   "bbox": [
+    15.66672121,
+    47.14848641,
+    15.66672121,
+    47.14848641
+   ]
+  },
+  {
+   "type": "Feature",
+   "id": "pegel_aktuell.212043",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.33713148,
+     47.01527088
+    ]
+   },
+   "geometry_name": "geometry",
+   "properties": {
+    "hzbnr": 212043,
+    "messstelle": "Hinterbichl",
+    "wert": null,
+    "einheit": "",
+    "zeitpunkt": null,
+    "hydrodienst": "Tirol",
+    "gewaesser": "Isel",
+    "parameter": "Q",
+    "gesamtcode": 930,
+    "internet": "https://hydro.tirol.gv.at/#/Wasserstand?station=212043"
+   },
+   "bbox": [
+    12.33713148,
+    47.01527088,
+    12.33713148,
+    47.01527088
+   ]
+  },
+  {
+   "type": "Feature",
+   "id": "pegel_aktuell.212514",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     13.57344681,
+     46.80040685
+    ]
+   },
+   "geometry_name": "geometry",
+   "properties": {
+    "hzbnr": 212514,
+    "messstelle": "Millstatt-See",
+    "wert": 122,
+    "einheit": "cm",
+    "zeitpunkt": "2026-12-22T15:00:00+01:00",
+    "hydrodienst": "Kärnten",
+    "gewaesser": "Millstätter See",
+    "parameter": "W",
+    "gesamtcode": 130,
+    "internet": "https://info.ktn.gv.at/asp/hydro/daten/svg/2001018sw.svg"
+   },
+   "bbox": [
+    13.57344681,
+    46.80040685,
+    13.57344681,
+    46.80040685
+   ]
+  },
+  {
+   "type": "Feature",
+   "id": "pegel_aktuell.213173",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     14.94000118,
+     46.64061448
+    ]
+   },
+   "geometry_name": "geometry",
+   "properties": {
+    "hzbnr": 213173,
+    "messstelle": "Lavamünd Ort",
+    "wert": 223,
+    "einheit": "m³/s",
+    "zeitpunkt": "2026-12-22T15:45:00+01:00",
+    "hydrodienst": "Kärnten",
+    "gewaesser": "Drau",
+    "parameter": "Q",
+    "gesamtcode": 230,
+    "internet": "https://info.ktn.gv.at/asp/hydro/daten/svg/2001073q3d.svg"
+   },
+   "bbox": [
+    14.94000118,
+    46.64061448,
+    14.94000118,
+    46.64061448
+   ]
+  },
+  {
+   "type": "Feature",
+   "id": "pegel_aktuell.213595",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     14.97490413,
+     46.61664818
+    ]
+   },
+   "geometry_name": "geometry",
+   "properties": {
+    "hzbnr": 213595,
+    "messstelle": "Lavamünd Grenze",
+    "wert": 229,
+    "einheit": "m³/s",
+    "zeitpunkt": "2026-12-22T16:00:00+01:00",
+    "hydrodienst": "Kärnten",
+    "gewaesser": "Drau",
+    "parameter": "Q",
+    "gesamtcode": 230,
+    "internet": "https://info.ktn.gv.at/asp/hydro/daten/svg/2002240q3d.svg"
+   },
+   "bbox": [
+    14.97490413,
+    46.61664818,
+    14.97490413,
+    46.61664818
+   ]
+  },
+  {
+   "type": "Feature",
+   "id": "pegel_aktuell.231092",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.75936246,
+     46.81801853
+    ]
+   },
+   "geometry_name": "geometry",
+   "properties": {
+    "hzbnr": 231092,
+    "messstelle": "Lienz-Falkensteinsteg",
+    "wert": 10.1,
+    "einheit": "m³/s",
+    "zeitpunkt": "2026-12-22T15:30:00+01:00",
+    "hydrodienst": "TIWAG",
+    "gewaesser": "Drau",
+    "parameter": "Q",
+    "gesamtcode": 230,
+    "internet": "https://hydro.tirol.gv.at/#/Wasserstand?station=231092"
+   },
+   "bbox": [
+    12.75936246,
+    46.81801853,
+    12.75936246,
+    46.81801853
+   ]
+  }
+ ],
+ "totalFeatures": 8,
+ "numberMatched": 8,
+ "numberReturned": 8,
+ "timeStamp": "2026-12-22T15:54:27.921Z",
+ "crs": {
+  "type": "name",
+  "properties": {
+   "name": "urn:ogc:def:crs:EPSG::4326"
+  }
+ },
+ "bbox": [
+  12.31428767,
+  46.53713568,
+  16.08497618,
+  47.5957857
+ ]
+}

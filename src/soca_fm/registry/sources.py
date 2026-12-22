@@ -26,6 +26,7 @@ ACCESS: dict[str, tuple[str, str]] = {
     "copernicus_cds": ("public", "CC BY 4.0 (ERA5, CAMS) and the CEMS-FLOODS licence"),
     "ecmwf_opendata": ("public", "CC BY 4.0 and the ECMWF terms of use"),
     "eea_aq": ("public", "CC BY 4.0 (EEA; coordinates from TOAR-II)"),
+    "ehyd": ("public", "CC BY 4.0, stated on data.gv.at"),
     "energy_charts": ("public", "CC BY 4.0"),
     "eurostat": ("public", "CC BY 4.0"),
     "geosphere": ("public", "CC BY 4.0 for all data that need no login"),
