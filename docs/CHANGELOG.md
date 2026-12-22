@@ -4,6 +4,15 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Forecast of the level and area of Lake Cerknica, D-146 (code)
+
+- New forecast group `lake_cerknica` with the model `lake_level`: ten days, once a day at 08:20 UTC. New series `soca:cerknica:level:daily`, written by the job `cerknica`. `GET /api/v1/lakes/cerknica/history` gives the coming days with their ranges and the courses of earlier years in `forecast`, so the dashboard shows them without a change of its own.
+- To deploy: pull, `infra cerknica --again` (about 26,000 new values, the daily level since 1954; the area is written again as it is), then `jobs restart forecast` and `api`, web build. The order matters: the restarted service makes up for the newest 08:20 UTC by itself within minutes, but asks only once, so the series must be there.
+
+## 2026-12-22: Lake Cerknica, corrections after a look at the live pages (code)
+
+- The panel of the map names the Copernicus Sentinel data, as their licence asks. The largest extent is dashed also when the lake is chosen, as the text says. The whole lake is in view beside the panel. The lake's page has paragraphs, details behind "More", and the names of its series in both languages.
+
 ## 2026-12-22: Lake Cerknica: the water follows the day in play (code)
 
 - In play, and while the slider was dragged quickly, the water stood still while the day, level and area went on. It was seen on the live page and not in the tests, which ran with less motion. Now every day of play is drawn as it is, and a browser test compares the drawn water with the level named, with and without motion.

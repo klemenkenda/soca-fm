@@ -36,6 +36,7 @@ const FLOODS: Flood[] = ['Q10', 'Q100', 'Q500', 'valid'];
 const NETWORK_COLOUR: Record<Network, string> = { roads: 'var(--dim)', rivers: 'var(--seq-4)' };
 const NONE: never[] = [];
 const WATER_PANE = 'water-today';
+const LAKE_M = 11_000; // the width of the map that holds the whole of Lake Cerknica
 
 /** A river's line by its width class: from afar thin and alike, as there are many; nearer as wide as the river. */
 function riverWidth(widthClass: number, zoom: number): number {
@@ -268,8 +269,10 @@ export function EntityMapPage() {
   useEffect(() => {
     if (!map || lat == null || lon == null) return;
     // the water of such a lake is to be seen, not only where the lake is
-    if (comesAndGoes && map.getZoom() < 11) map.setView([lat, lon], 12);
-    else if (!map.getBounds().pad(-0.1).contains([lat, lon])) map.panTo([lat, lon]);
+    if (comesAndGoes) {
+      map.invalidateSize(); // the panel beside the map has just opened
+      map.fitBounds(L.latLng(lat, lon).toBounds(LAKE_M), { maxZoom: 13 });
+    } else if (!map.getBounds().pad(-0.1).contains([lat, lon])) map.panTo([lat, lon]);
   }, [map, lat, lon, comesAndGoes]);
 
   // the water that is there now, over the largest extent of a lake that comes and goes

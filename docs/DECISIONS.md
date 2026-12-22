@@ -2168,6 +2168,30 @@ The end of a download is given as a span between its speed over the last day and
 
 **Consequences.** Days above a limit are counted from the right hours (2026: 98 station-days above 50 µg/m3 or 100, depending on the label; no station above 35 days). The air forecasts filled gaps of ARSO's feed with values one hour off; their back-tests have to be run again.
 
+## D-146: The level and area of Lake Cerknica for the coming days (2026-12-22)
+
+**Context.** The owner wants to see on the lake's dashboard what may happen with it. The rain that ECMWF forecast is stored with every run since January 2023, so a forecast can be tested with what was really known.
+
+**Decision.** `lake_level`, group `lake_cerknica`: the daily mean of the level at Dolenje Jezero for ten days, once a day at 08:20 UTC. One set of boosted trees reads the level of the last week, the rain of the last 90 days, ECMWF's rain ahead and the season. It was fitted on ARSO's days of 1990 to 2024 with rain from ERA5-Land (CC BY; not E-OBS, whose licence is non-commercial). `scripts/fit_cerknica_level.py` fits and tests; `forecast/lake_level.npz` holds the trees (45 kB).
+
+Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of those mornings. Mean error in cm by day ahead:
+
+| | 1 | 3 | 5 | 7 | 10 |
+|---|---|---|---|---|---|
+| As on the last day | 6.6 | 18.8 | 29.6 | 38.9 | 50.5 |
+| Rain ahead unknown | 3.9 | 11.1 | 19.8 | 28.3 | 39.6 |
+| With ECMWF's rain | 3.1 | 8.4 | 13.4 | 18.6 | 26.8 |
+
+- It is better than "as on the last day" on all ten days, in both years and both halves of the year (the script prints each).
+- **The band** (5 to 95 %) comes from these errors, apart for much and little rain ahead. Taken from one year it held too few values of 2023, so it is 1.25 times as wide: now at least 90 % on every day in either year.
+- **After the seventh day rain is hardly foreseen** (correlation with what fell 0.5 on the seventh day, 0.3 on the eighth). The answer says so in `rain_days`, for the page to show.
+- **The area** of each day comes from the curve of D-143. Its range holds the error of the level and that of the curve, taken as independent. Above 480 cm there is no area.
+- **A series of its own**, `soca:cerknica:level:daily`: ARSO's archive since 1954, then the mean of each whole local day of the live gauge. On the gauge's own series the scores of this forecast and of the river forecasts would overwrite each other.
+- **When the rain is late**, the newest earlier run is read: yesterday's reaches one day less far, so the last day is missing. Without any run there is no forecast, only the two reference models. A forecast older than 36 hours is not shown as one.
+- **Beyond the forecast: courses, not a forecast.** What the lake did in earlier years in the 60 days after a similar level (15 cm) at this time of the year (15 days).
+
+**Consequences.** `weather.py` gives the rain of a step as the growth of the sum over the whole step. Before, a step longer than the run's own got only its last interval; no group used that. The forecasts are scored each day like the others, against "as on the last day".
+
 ## D-143: The area of Lake Cerknica is calculated from its gauge and shown as a range (2026-12-22)
 
 **Context.** The lake comes and goes, so no register has it. A study (`docs/studies/cerknica.md`) found that the level at Dolenje Jezero (ARSO 5680) gives its area: fitted on 54 clear Sentinel-2 scenes of October to April, with a mean error of 76 ha on years not used for the fit. In December 2026 the satellites saw 29 to 227 ha more than the curve, for a reason not known. The owner chose to show what there is now, and to have a better model designed meanwhile.

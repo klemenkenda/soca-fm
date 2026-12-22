@@ -49,6 +49,7 @@ export function WaterOnMap({ data }: { data: Detail }) {
             ? t('waterToday.notDrawn', { from: water.outline_from_cm })
             : t('waterToday.onlyLargest')}
       </p>
+      <p className={css.sub}>{t('waterToday.credit')}</p>
     </section>
   );
 }
@@ -67,19 +68,24 @@ export function WaterToday({ data }: { data: Detail }) {
         <>
           <dt>{t('waterToday.now')}</dt>
           <dd>
-            {text} <Link to={`/objects?entity=${data.entity_id}`}>{t('waterToday.onMap')}</Link>
-            {known && (
-              <span className={css.sub}>
-                {t('waterToday.fitted', {
-                  n: water.images.n,
-                  first: formatDay(water.images.first, lang),
-                  last: formatDay(water.images.last, lang),
-                })}
-              </span>
-            )}
-            {known && <span className={css.sub}>{t('waterToday.other')}</span>}
-            {known && month >= 5 && month <= 9 && <span className={css.sub}>{t('waterToday.summer')}</span>}
-            <span className={css.sub}>{t('waterToday.gap', { top: water.top_cm })}</span>
+            <p>
+              {text} <Link to={`/objects?entity=${data.entity_id}`}>{t('waterToday.onMap')}</Link>
+            </p>
+            {known && <p className={css.sub}>{t('waterToday.other')}</p>}
+            {known && month >= 5 && month <= 9 && <p className={css.sub}>{t('waterToday.summer')}</p>}
+            <details>
+              <summary>{t('waterToday.more')}</summary>
+              {known && (
+                <p className={css.sub}>
+                  {t('waterToday.fitted', {
+                    n: water.images.n,
+                    first: formatDay(water.images.first, lang),
+                    last: formatDay(water.images.last, lang),
+                  })}
+                </p>
+              )}
+              <p className={css.sub}>{t('waterToday.gap', { top: water.top_cm })}</p>
+            </details>
           </dd>
           <dt>{t('waterToday.largest')}</dt>
           <dd>{t('waterToday.largestBy', { area: size(water.largest_m2, lang) })}</dd>

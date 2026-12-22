@@ -1236,7 +1236,8 @@ export interface paths {
         /**
          * Lake Cerknica day by day since 1954
          * @description The mean level of every day at Dolenje Jezero and the curve that turns a level into an area with its range.
-         *     The area is calculated by us, not measured. ARSO has not published the levels of 2025 to 16 November 2026.
+         *     The area is calculated by us, not measured. `forecast` holds the coming days with their range, and what the lake did
+         *     in earlier years from a similar level. ARSO has not published the levels of 2025 to 16 November 2026.
          */
         get: operations["cerknica_history_api_v1_lakes_cerknica_history_get"];
         put?: never;
@@ -7581,7 +7582,10 @@ export interface components {
         };
         /** WaterForecast */
         WaterForecast: {
-            /** Days */
+            /**
+             * Days
+             * @description From the day after `issued_at` on: nine, or fewer when the rain was late.
+             */
             days: components["schemas"]["WaterAhead"][];
             /**
              * Issued At
@@ -7593,6 +7597,12 @@ export interface components {
              * @default []
              */
             past: components["schemas"]["WaterCourse"][];
+            /**
+             * Rain Days
+             * @description After so many days ahead rain is hardly foreseen: the later days are much less certain.
+             * @default 7
+             */
+            rain_days: number;
             /**
              * Rain From
              * @description The run of the weather model whose rain was used.

@@ -182,7 +182,8 @@ def water(entity_id: int, request: Request, db: Database, access: Caller) -> Res
 )
 def cerknica_history(request: Request, db: Database, access: Caller) -> Response:
     """The mean level of every day at Dolenje Jezero and the curve that turns a level into an area with its range.
-    The area is calculated by us, not measured. ARSO has not published the levels of 2025 to 16 November 2026."""
+    The area is calculated by us, not measured. `forecast` holds the coming days with their range, and what the lake did
+    in earlier years from a similar level. ARSO has not published the levels of 2025 to 16 November 2026."""
 
     def build() -> tuple[Any, set[int]]:
         keys = {step: [cerknica.LEVEL + part for part in parts] for step, (parts, _, _) in cerknica.FROM.items()}
@@ -192,6 +193,10 @@ def cerknica_history(request: Request, db: Database, access: Caller) -> Response
         level = registry.newest(db.conn, access, cerknica.LEVEL + "live") or {}
         lake = registry.by_code(db.conn, access, cerknica.SCHEME, cerknica.CODE)
         out = cerknica.history(days)
+        ahead = cerknica.outlook(db.conn, dt.datetime.now(dt.UTC))
+        if ahead["issued_at"]:
+            out["forecast"] = ahead
+            sources = sources | set(registry.source_ids(db.conn, access, [cerknica.RAIN]).values())
         out |= {"entity_id": lake, "ts": level.get("ts"), "level_cm": level.get("value")}
         return {**out, "attribution": credits(request, db, sources)}, sources
 

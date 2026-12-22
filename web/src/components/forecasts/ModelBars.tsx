@@ -18,6 +18,7 @@ const COLOUR: Record<string, string> = {
   chronos2_runoff: '#56b4e9',
   river_mix: '#d55e00',
   groundwater_mix: '#d55e00',
+  lake_level: '#d55e00',
 };
 const ORDER = Object.keys(COLOUR);
 
