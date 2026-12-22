@@ -740,7 +740,7 @@ def test_the_latest_value_of_a_quantity_at_every_entity(client):
 
 def test_the_newest_value_names_the_country_abroad_and_is_the_mean_not_the_gust(client, twin):
     with twin.connect() as c:
-        c.execute("UPDATE entity SET attrs = attrs || '{\"country\": \"AT\"}' WHERE entity_id = 2")
+        c.execute('UPDATE entity SET attrs = attrs || \'{"country": "AT"}\' WHERE entity_id = 2')
         # entity 1 gets a second series of the same quantity and time, with the lower number: a maximum
         c.execute("UPDATE series SET statistic = 'max', official = false WHERE series_id = 1")
         c.execute("UPDATE series SET entity_id = 1, official = false, statistic = 'mean' WHERE series_id = 3")
