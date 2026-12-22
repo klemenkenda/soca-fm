@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: The API goes on hearing the loader when a source is new (code)
+
+- When the loader named a source registered after the API had started, the API's listener waited for itself for ever. From then on new values showed only when the kept answers ran out: after 15 seconds for the latest values, 10 for alerts, 30 for an open range of a series. A restart of the API helped until the next new source.
+- To deploy: pull, `jobs restart api`.
+
 ## 2026-12-22: The registry no longer runs out of numbers
 
 - The numbers of quantities, sources and forecast models (`smallint`, at most 32,767) were used up without need: each sync wrote every row with `INSERT … ON CONFLICT`, which takes a new number also when nothing changes. The highest number of a quantity was 14,090 for 133 quantities, rising by 133 at each of some 48 syncs a day: at that pace the registry would have stopped around 25 December, the sources a week later.

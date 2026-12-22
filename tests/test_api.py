@@ -887,6 +887,21 @@ def test_the_listener_hears_the_loader(twin):
         while c.get("arso") is not None and time.monotonic() < deadline:
             time.sleep(0.05)
         assert c.get("arso") is None and c.get("eea") is not None
+        # a source registered since the listener began: it reads the names again and goes on listening
+        with twin.connect() as conn:
+            (new,) = conn.execute(
+                "INSERT INTO source (name, title, domain) VALUES ('registered_since', 'x', 'air') RETURNING source_id"
+            ).fetchone()
+        c.put("new", cache.entry(b"{}", 60, live=True, sources=[new]))
+        for name, key in (("registered_since", "new"), ("arso_live", "arso")):
+            if key == "arso":
+                c.put("arso", cache.entry(b"{}", 60, live=True, sources=[1]))
+            with twin.connect() as conn:
+                conn.execute("SELECT pg_notify('obs_loaded', %s)", [name])
+            deadline = time.monotonic() + 10
+            while c.get(key) is not None and time.monotonic() < deadline:
+                time.sleep(0.05)
+            assert c.get(key) is None, name
     finally:
         listener.stop()
         listener.join(30)  # it looks up from its wait once a second; a busy machine may take longer
