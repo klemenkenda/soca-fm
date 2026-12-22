@@ -4,6 +4,10 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22 02:09: Deployed, radioactivity as a group of its own on the map
+
+sentinel at `027955c` (#209): web built, API restarted. Checked: 73 stations under Radioactivity for a logged-in admin, none for a visitor; the chart of Iskrba and the list beside it end at the same value and time.
+
 ## 2026-12-22: Plan 17, radioactivity has a group of its own on the map (code)
 
 - Asked by the owner: URSJV's stations are no longer under Air but under Radioactivity, with their own colour, on the map, in the catalogue and on the pages of the state. Stations are coloured by their newest reading: from 250 nSv/h warning, from 500 nSv/h alarm (the levels of the alert rules), grey without a reading for 6 hours. Who sees them does not change: the source stays restricted.
