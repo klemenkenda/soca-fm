@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22 05:55: Deployed, road sections are no longer counted as time series (D-126)
+
+- sentinel at `24dd9eb` (#237): `jobs restart loader`, `registry sync --source nap --force` (156,690 rows marked `reading` in 28 s), `jobs restart api`, web built.
+- The first page now says 83,008 time series, 1,844,035 events, 1,173,376 buildings, 30,785 places and facilities, 156,690 road sections.
+
 ## 2026-12-22: Road sections are no longer counted as time series (code)
 
 - Asked by the owner (D-126). The travel times of NAP's road sections are single readings: the registry marks them `reading`, and the counts, the catalogue, the list of series and the map of measurements leave them out. The first page now also counts events, buildings, places and facilities, and road sections; the page of a source shows its road sections apart. Nothing is deleted.
