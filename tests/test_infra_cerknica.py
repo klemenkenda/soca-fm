@@ -20,7 +20,8 @@ def test_the_curve_rises_and_lies_in_its_range():
     for column in range(1, 4):
         values = [r[column] for r in rows]
         assert values == sorted(values)
-    assert all(low <= area <= high <= cerknica.calibration()["extent_ha"] for _, area, low, high in rows)
+    most = cerknica.calibration()["extent_ha"]  # seen from space; the upper end follows a map with more water
+    assert all(low <= area <= high and area <= most for _, area, low, high in rows)
 
 
 def test_the_area_between_the_steps_and_none_above_what_was_seen():
