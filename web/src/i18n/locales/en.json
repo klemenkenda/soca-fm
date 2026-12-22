@@ -276,6 +276,7 @@
     "daysKnown": "Days with a level"
   },
   "buoy": {
+    "unusable": "The newest value, of {{day}}, is marked as not usable.",
     "view": {
       "scene": "The sea at the buoy",
       "currents": "The current, from 2 to 19 metres deep",
@@ -363,7 +364,8 @@
     "roseWhole": "Readings of a year, every half hour: {{from}} to {{to}}. The longer a petal, the more often from there.",
     "roseNote": "Both are named by where they come from. Burja is the cold north-easterly from the land, jugo the warm south-easterly along the Adriatic. The names mark directions; a weak wind from there is not yet a burja.",
     "roseText": "{{title}}: most often from {{point}}, {{share}} % of the time. Last value on {{last}}.",
-    "stormsWhole": "The eight storms with the highest single waves, {{from}} to {{to}}.",
+    "stormsWhole_one": "The storm with the highest single wave, {{from}} to {{to}}.",
+    "stormsWhole_other": "The {{count}} storms with the highest single waves, {{from}} to {{to}}.",
     "stormWind": "wind up to {{v}} m/s",
     "noStorms": "No day with waves over 2 m and strong wind in these values.",
     "doubtful_one": "Left out: a wave of {{v}} m on {{day}}, with far too little wind for it: probably a fault of the sensor.",
@@ -601,7 +603,34 @@
     "period_backtest": "Tried on history: forecasts for {{from}} to {{to}}, compared with what was measured.",
     "period_live": "Issued: forecasts of {{from}} to {{to}}, compared with what was then measured."
   },
+  "setting": {
+    "air": "In the air",
+    "sea": "In the sea",
+    "surface water": "In rivers and lakes",
+    "ground water": "Under the ground",
+    "soil": "In the soil",
+    "snow": "Snow",
+    "land surface": "On the ground",
+    "road surface": "On the road",
+    "atmosphere column": "High in the air",
+    "traffic": "Traffic",
+    "power grid": "Electricity",
+    "gas grid": "Gas",
+    "market": "Market",
+    "seismic": "Earthquakes",
+    "public safety": "Safety",
+    "street lighting": "Street lighting",
+    "calendar": "Calendar",
+    "other": "Other"
+  },
   "entity": {
+    "folded_one": "{{count}} series.",
+    "folded_other": "{{count}} series.",
+    "foldedLast": "The newest value is of {{time}}.",
+    "dashboard": {
+      "buoy-vida": "See it as a picture: the sea off Piran",
+      "lake-cerknica": "See it as a picture: the lake through time"
+    },
     "name": "Name",
     "type": "Type",
     "position": "Position",

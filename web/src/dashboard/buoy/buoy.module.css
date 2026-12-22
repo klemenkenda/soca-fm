@@ -15,7 +15,8 @@
 .part dd { margin: 0; }
 .value { font-size: 18px; font-weight: 680; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .meaning { grid-column: 1 / -1; font-size: 12.5px; line-height: 1.4; }
-.meaning time { color: var(--amber); font-weight: 600; white-space: nowrap; }
+.meaning time { white-space: nowrap; }
+.meaning time[data-old] { color: var(--amber); font-weight: 600; }
 .none { margin: 0; font-size: 13px; color: var(--muted); }
 .scene[data-narrow] .drawing { position: static; height: auto; }
 .scene[data-narrow] .cards { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); grid-template-rows: none; grid-auto-flow: row; padding: 12px 0; gap: 12px; }

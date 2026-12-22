@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: The page of a place: long lists folded, air apart from sea (code)
+
+- More than 12 series of one quantity stand behind one line with their number and the time of the newest value: the 42 current series of the buoy Vida no longer push the rest away. Where a place measures in more than one setting (air, sea, rivers), each has a heading.
+- The chart that is open at first is of a series that still reports, where there is one.
+- The pages of Vida and of Lake Cerknica lead to their dashboards. On that of Vida, the sentence about the storms counts those that are listed, and a part whose newest value is marked as invalid says so (the air sensor). A page left open fetches new daily values, and the dashboard is no longer marked as a draft, as saved in the editor.
+- To deploy: pull, web build.
+
 ## 2026-12-23: The loader ticks off the working copy of the radiation readings (code)
 
 - Since #291 the notice for `raw/radioaktivnost/_polls/live/latest.parquet` went into `outbox\unknown` at every poll, 48 a day, with a warning. No reading was lost: they come with the tables of the days. The loader now knows this one file and ticks it off. Notices it really does not know are kept aside as before.
