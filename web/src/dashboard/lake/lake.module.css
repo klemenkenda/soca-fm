@@ -1,0 +1,76 @@
+/* Lake Cerknica. The drawing keeps its own colours in both themes: it is a picture of a landscape, not a chart. */
+.scene { position: relative; }
+.picture { position: relative; overflow: hidden; border-radius: 10px; background: #86a066; }
+.land, .floor { position: absolute; inset: 0; width: 100%; height: 100%; }
+.land { pointer-events: none; }
+.unknown { position: absolute; left: 50%; top: 62%; margin: 0; padding: 6px 14px; transform: translate(-50%, -50%); font-weight: 650; color: #14242e; background: rgb(255 255 255 / 0.86); border-radius: 8px; text-align: center; }
+.cards { position: absolute; inset: 16px 16px auto; display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; pointer-events: none; }
+.card { width: 292px; padding: 12px 16px; color: var(--fg); background: color-mix(in srgb, var(--panel) 93%, transparent); border-radius: 10px; box-shadow: 0 4px 18px rgb(6 24 40 / 0.22); pointer-events: auto; }
+.card p { margin: 3px 0 0; font-size: 13.5px; line-height: 1.45; }
+.card .tag { margin: 0; font-size: 12px; font-weight: 650; color: var(--muted); }
+.card[data-kind='today'] .tag { color: var(--accent-strong); }
+.card[data-kind='future'] .tag { color: var(--field-mobility); }
+.card[data-kind='future'] { outline: 2px dashed var(--field-mobility); outline-offset: -2px; }
+.day { margin: 1px 0 4px; font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.card .area { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.card .small, .small { margin: 6px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.scene[data-narrow] .cards { position: static; margin-top: 10px; display: grid; grid-template-columns: 1fr; gap: 10px; }
+.scene[data-narrow] .card { width: auto; box-shadow: none; border: 1px solid var(--line); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .birds { animation: fly 46s linear infinite; }
+  .reed { transform-box: fill-box; transform-origin: 50% 100%; animation: sway 6s ease-in-out infinite; }
+}
+@keyframes fly { 0% { transform: translate(-420px, 30px); } 100% { transform: translate(720px, -40px); } }
+@keyframes sway { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(2deg); } }
+
+.controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 14px 0 6px; }
+.play { display: inline-flex; gap: 8px; align-items: center; height: 38px; padding: 0 18px; font: inherit; font-weight: 650; color: var(--on-accent); background: var(--accent); border: 0; border-radius: 19px; cursor: pointer; }
+.play:focus-visible, .steps button:focus-visible, .presets button:focus-visible, .years button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.steps { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.steps button, .presets button { min-height: 32px; padding: 4px 12px; font: inherit; font-size: 13.5px; color: var(--fg); background: var(--panel); border: 1px solid var(--line-strong); border-radius: 16px; cursor: pointer; }
+.presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 0; }
+.presets button[aria-pressed='true'] { color: var(--accent-strong); font-weight: 650; background: var(--accent-wash); border-color: var(--accent); }
+
+.timeline svg { display: block; touch-action: pan-y; cursor: ew-resize; border-radius: 6px; }
+.timeline svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.timeline text { font: 12px var(--sans); fill: var(--muted); user-select: none; }
+.track { fill: var(--panel-2); }
+.highs { stroke: color-mix(in srgb, var(--field-water) 38%, var(--panel)); stroke-width: 1; }
+.lows { stroke: var(--field-water); stroke-width: 1; }
+.tick { stroke: var(--line-strong); }
+.coming { fill: color-mix(in srgb, var(--field-mobility) 10%, var(--panel)); }
+.timeline .none { font-size: 11.5px; fill: var(--dim); }
+.fan { fill: color-mix(in srgb, var(--field-mobility) 34%, transparent); }
+.middle { fill: none; stroke: var(--field-mobility); stroke-width: 2; stroke-dasharray: 4 3; }
+.now { stroke: var(--accent); stroke-width: 2; }
+.timeline .nowText { font-weight: 650; fill: var(--accent-strong); paint-order: stroke; stroke: var(--panel); stroke-width: 5px; }
+.handle path { stroke: var(--fg); stroke-width: 2; }
+.handle circle { fill: var(--fg); stroke: var(--panel); stroke-width: 2; }
+.notes { margin-top: 12px; font-size: 12.5px; line-height: 1.5; color: var(--muted); max-width: 900px; }
+.notes p { margin: 0 0 5px; }
+.notes summary { width: fit-content; margin-bottom: 5px; cursor: pointer; }
+.notes strong { color: var(--fg); }
+
+.read { margin: 0 0 8px; min-height: 38px; font-size: 13.5px; line-height: 1.45; }
+.years { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.years button { display: grid; min-width: 0; justify-items: center; width: 100%; padding: 6px 4px 8px; font: inherit; font-size: 13px; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.years button[aria-pressed='true'] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-wash); }
+.years canvas { width: 100%; max-width: 132px; height: auto; }
+.years span { font-size: 12.5px; color: var(--muted); }
+
+.rule { stroke: var(--line); fill: none; }
+.usual { fill: color-mix(in srgb, var(--field-water) 24%, var(--panel)); }
+.median { fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-dasharray: 4 3; }
+.thisYear { fill: none; stroke: var(--field-weather); stroke-width: 2.4; stroke-linejoin: round; }
+.course { fill: none; stroke: var(--field-mobility); stroke-width: 1; stroke-opacity: 0.55; }
+.cursor { stroke: var(--fg); stroke-opacity: 0.55; }
+.dot { fill: var(--field-weather); stroke: var(--panel); stroke-width: 2; }
+
+.all { --lake-dry: #d9b779; --lake-over: #1c2440; }
+:global([data-theme='dark']) .all { --lake-dry: #8a6f43; --lake-over: #f4f8fc; }
+.barcode { position: relative; padding-bottom: 24px; }
+.barcode canvas { display: block; image-rendering: pixelated; cursor: crosshair; background: repeating-linear-gradient(45deg, var(--panel-2) 0 4px, var(--line-strong) 4px 5px); }
+.over { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.over text { font: 12px var(--sans); fill: var(--muted); }
+.here { fill: none; stroke: var(--field-weather); stroke-width: 2.2; }

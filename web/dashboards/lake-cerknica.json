@@ -1,0 +1,74 @@
+{
+  "title_en": "Lake Cerknica, the lake that comes and goes",
+  "title_sl": "Cerkniško jezero, ki pride in odide",
+  "access_class": "public",
+  "spec": {
+    "category": "environment",
+    "about_en": "How large the lake is today, how it was on any day since 1954, and what is usual.",
+    "about_sl": "Kako veliko je jezero danes, kakšno je bilo kateri koli dan od leta 1954 in kaj je običajno.",
+    "draft": true,
+    "layout": [
+      {
+        "id": "scene",
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 11
+      },
+      {
+        "id": "sameday",
+        "x": 0,
+        "y": 11,
+        "w": 12,
+        "h": 3
+      },
+      {
+        "id": "year",
+        "x": 0,
+        "y": 14,
+        "w": 7,
+        "h": 7
+      },
+      {
+        "id": "years",
+        "x": 7,
+        "y": 14,
+        "w": 5,
+        "h": 7
+      },
+      {
+        "id": "note",
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 2
+      }
+    ],
+    "widgets": {
+      "scene": {
+        "type": "lake",
+        "view": "scene"
+      },
+      "sameday": {
+        "type": "lake",
+        "view": "sameday"
+      },
+      "year": {
+        "type": "lake",
+        "view": "year"
+      },
+      "years": {
+        "type": "lake",
+        "view": "years"
+      },
+      "note": {
+        "type": "text",
+        "md_en": "**Why it comes and goes.** The lake has no lasting outflow above the ground. Rain and springs fill the karst plain, and the water leaves through swallow holes and caves. When more comes than they can take, the plain becomes a lake; when the inflow stops, it empties within weeks.\n\n**What is not known.** ARSO has not published the levels from January 2025 to 16 November 2026: those days are hatched. The outline of old years assumes that the floor was then as it is now.",
+        "md_sl": "**Zakaj pride in odide.** Jezero nima stalnega površinskega odtoka. Dež in izviri polnijo kraško polje, voda pa odteka skozi požiralnike in jame. Kadar je priteče več, kot je lahko odteče, polje postane jezero; ko dotok usahne, se v nekaj tednih izprazni.\n\n**Česa ne vemo.** ARSO vodostajev od januarja 2025 do 16. novembra 2026 ni objavil: ti dnevi so šrafirani. Obris za stara leta predpostavlja, da je bilo dno takrat takšno kot danes."
+      }
+    },
+    "filters": {
+      "period": "7d"
+    }
+  }
+}
