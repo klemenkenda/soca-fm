@@ -28,6 +28,7 @@ def test_values_units_and_time():
     m = metas["pc_fvg:165:discharge_m3s"]
     assert (m["station_name"], m["unit"], m["time_source"]) == ("Savogna d'Isonzo", "m3/s", "feed")
     assert (m["lat"], m["lon"], m["country"], m["kind"]) == (45.900513, 13.568542, "IT", "surface")
+    assert m["river"] == "Vipacco (Vipava)"  # not the Soča, whatever the place is called
 
 
 def test_a_tide_gauge_has_one_sea_level_and_a_river_its_own_temperature():

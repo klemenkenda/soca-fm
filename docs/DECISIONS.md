@@ -2008,7 +2008,7 @@ ARSO's gauges end at the border, and the Soča goes on. The civil protection of 
 - **No history.** The terms say that bulk downloads are not allowed and that automatic clients must not ask very often. So there is no backfill: a poll every 15 minutes asks for the time since the last good poll and one hour before it (about 30 kB), and after an outage for two days at most. Older series are given by the publisher on request; whether to ask is for the owner.
 - **Sea level is a quantity of its own**, `sea_level_igm`. Koper's gauge counts from its own zero (values from 50 to 500 cm), these from the Italian height datum (around 0). Under one code they would be compared.
 - **Not official** in the sense of the registry: the readings are not validated and the Slovenian flood thresholds do not hold for them, so no hazard alert comes from them.
-- The river of a gauge is not stated by the API, so the gauges are not placed on the river network yet.
+- The river of a gauge is not stated by the API. For ten gauges it is taken from OpenStreetMap and kept as `river` (corrected 2026-12-22: Savogna d'Isonzo is on the Vipava, not on the Soča; the Soča's discharge is at Gorizia). The gauges are not placed on the river network yet.
 
 ## D-129: The board shows a standing risk only where something makes it matter, and counts people by the strength of it (2026-12-22)
 
