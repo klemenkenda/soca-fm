@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Map of objects: the police in blue, plain dots from far (code)
+
+- Police stations have a dark blue of their own among 912 fire stations. Over the whole country an object is a filled dot in its colour; its pictogram comes with zooming in, once it can be read.
+- To deploy: pull and web build.
+
 ## 2026-12-22: The map in the shared colours (code)
 
 - Temperature over the country in the fixed colours of its degrees, kinds of events in the colours of every page, cells of earthquakes by the strongest magnitude (D-127). Smaller dots over the whole country, larger from near; names of sources in full, counts in full.
