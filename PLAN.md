@@ -291,7 +291,7 @@ Things put off on purpose. An item leaves the list when it is done or dropped by
 | **Retries of `arso_meteo` through the shared helper** | The end of its archive download | Plan 09 |
 | **How long the pollers keep the raw answers** (gzipped copy of every poll, `raw_every`): none, the last 30 days, or all. All are kept for now; about 0.3 GB on 2026-12-22, growing by 1 to 2 GB a year, mostly NAP. Downloaded archives (E-OBS, published datasets, CDS, registers) are the data itself and not part of this | The owner's choice; then `raw_every` or a pruning step in `poller.py`. Existing copies are deleted only on the owner's word (`data/raw/`) | Owner 2026-12-22 |
 | **Four more dashboards**: `mobility`, `safety-interventions`, `municipality`, `forecast-skill` | Indicators for the first two; the accuracy of forecasts is on the Forecasts page already | Plan 16, part C |
-| **The daily report every morning, a weekly report on data quality, a monthly one on interventions and costs** | The owner's word on who receives them; the daily one is made and mailed on request | Plan 16, part D |
+| **A weekly report on data quality, a monthly one on interventions and costs** | The owner's word on whether they are wanted and who receives them. The daily report is sent on request only (owner, 2026-12-22) | Plan 16, part D |
 | **Calendar of data coverage per source** on `data-quality` | An indicator of coverage per day | Plan 16, part C |
 | **Time until a river reaches a high-water level**, as a ranking on `rivers` | An indicator worked out from the forecast band | Plan 16, part C |
 

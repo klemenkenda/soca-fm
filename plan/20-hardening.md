@@ -36,7 +36,7 @@ From plans 13, 16 and 18, 2026-12-22 (the owner: what needs people to use the sy
 
 - [ ] **A forecast of every enabled target at 24 scheduled issue times in a row** (plan 13). Reached on 2026-12-27 when none fails. *Brief check passed: three in a row, 2026-12-21 (plan 13).*
 - [ ] **Each dashboard used for a week by a person from its audience** (plan 16); their remarks recorded and the mark "draft" removed or kept. *No brief form without such a person: until then every dashboard says that it is a draft.*
-- [ ] **The daily report arrived on five days in a row** (plan 16). *Brief form, in plan 16: one report made and delivered on request.*
+- **Dropped: the daily report on five days in a row** (plan 16). The owner, 2026-12-22: the report is sent on request only, so there is no schedule to test. One was made and delivered on request.
 - [ ] **30 days of probe data meet the availability target** (plan 18). *Brief form, in plan 18: the probe runs and its first day is read.*
 - [ ] **The old site retired two weeks after the cut-over** (plan 18): a waiting time, not a test.
 
