@@ -860,6 +860,14 @@ def test_the_wind_feed_of_nap_is_in_metres_per_second():
     """D-153: one variable, two units: b2b.wind gives m/s, the road weather stations km/h."""
     for var in ("windSpeed", "maximumWindSpeed"):
         for dataset, unit in (("wind", "m/s"), ("weather_dars", "km/h")):
-            n = normalise.normalise("nap", {"series_id": f"nap:{dataset}:3:{var}", "dataset": dataset, "station": "3",
-                                            "param": var, "unit": "km/h"})
+            n = normalise.normalise(
+                "nap",
+                {
+                    "series_id": f"nap:{dataset}:3:{var}",
+                    "dataset": dataset,
+                    "station": "3",
+                    "param": var,
+                    "unit": "km/h",
+                },
+            )
             assert (n.unit, n.quantity_code) == (unit, "wind_speed")
