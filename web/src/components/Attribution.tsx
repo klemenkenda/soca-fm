@@ -10,7 +10,24 @@ function webAddress(url: string | null | undefined): string | undefined {
   return url && /^https?:\/\//i.test(url) ? url : undefined;
 }
 
+/** Whom to name. The words "Data sources" are before it already, so a provider's own "Vir:" or "Source:" is left out. */
+export function creditOf(credit: { attribution?: string | null; title?: string; publisher?: string | null }): string {
+  return (credit.attribution ?? credit.publisher ?? credit.title ?? '').replace(/^\s*(viri?|sources?)\s*:\s*/i, '');
+}
+
+/** The name of a licence without its explanation, which the page Data and licences has in full. */
+export function shortLicence(licence: string): string {
+  const named = /^CC[ -](?:BY(?:-[A-Z]{2})*|0)(?: \d\.\d)?/.exec(licence)?.[0];
+  if (named) return named;
+  const first = licence.split(/[;:(]|\. |, /)[0]!.trim();
+  return first.length >= 4 ? first : licence;
+}
+
 type Credits = Schemas['Credit'][];
+/** A provider with several sources under one licence is named once. */
+const once = (credits: Credits): Credits => [
+  ...new Map(credits.map((c) => [`${creditOf(c)}|${shortLicence(c.licence ?? '')}`, c])).values(),
+];
 /** Tells the page whose data a part of it shows; null when the part has gone. */
 type Tell = (part: string, credits: Credits | null) => void;
 const Below = createContext<Tell | null>(null);
@@ -59,15 +76,22 @@ function Named({ credits }: { credits: Credits | undefined }) {
     <p className={css.attribution} data-credits>
       {t('attribution.label')}
       {': '}
-      {credits.map((credit, i) => {
+      {once(credits).map((credit, i) => {
         const href = webAddress(credit.licence_url);
-        const licence = credit.licence && t('attribution.licence', { licence: credit.licence });
+        const licence = credit.licence && t('attribution.licence', { licence: shortLicence(credit.licence) });
         return (
           <span key={credit.source}>
             {i > 0 && '; '}
-            {credit.attribution ?? credit.title}
+            {creditOf(credit)}
             {licence && ', '}
-            {licence && (href ? <a href={href} rel="noreferrer noopener" target="_blank">{licence}</a> : licence)}
+            {licence &&
+              (href ? (
+                <a href={href} title={credit.licence ?? undefined} rel="noreferrer noopener" target="_blank">
+                  {licence}
+                </a>
+              ) : (
+                <span title={credit.licence ?? undefined}>{licence}</span>
+              ))}
           </span>
         );
       })}

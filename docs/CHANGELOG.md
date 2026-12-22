@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Slovenia now, colours and details (code)
+
+- New colours and number format for every page (D-127). The numbers at the top have icons, colours and what the last day brought; wider bars for rain and snow; the latest events say where; credits are short.
+- New: `GET /api/v1/growth`; `magnitude` in the hours of `GET /api/v1/events/summary`.
+- To deploy: pull, web build, restart of `api`. No migration.
+
 ## 2026-12-22 05:55: Deployed, road sections are no longer counted as time series (D-126)
 
 - sentinel at `24dd9eb` (#237): `jobs restart loader`, `registry sync --source nap --force` (156,690 rows marked `reading` in 28 s), `jobs restart api`, web built.

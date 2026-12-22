@@ -741,7 +741,7 @@ test('a long name among the last events breaks and leaves the column as wide as 
   };
   table['GET /api/v1/events'] = {
     body: {
-      items: [{ event_id: 5, type, source: 'nap', ext_id: '5', t_start: new Date().toISOString(), severity: 3 }],
+      items: [{ event_id: 5, type, source: 'nap', ext_id: '5', t_start: new Date().toISOString(), severity: 3, attrs: {} }],
       next: null,
       attribution: [],
     },

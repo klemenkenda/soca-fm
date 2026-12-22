@@ -34,6 +34,20 @@ def sources(request: Request, db: Database, access: Caller) -> Response:
     return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
 
 
+GROWTH_DAYS = 8
+
+
+@router.get("/growth", response_model=models.Growth, summary="How many values and events came each day")
+def growth(request: Request, db: Database, access: Caller) -> Response:
+    """Of each of the last eight spans of 24 hours, the oldest first, so that the last can be compared with
+    the one before. Counts of everything, also of what the caller may not see."""
+
+    def build() -> tuple[Any, list[int]]:
+        return registry.growth(db.conn, GROWTH_DAYS), []
+
+    return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
+
+
 @router.get(
     "/sources/{name}",
     response_model=models.SourceDetail,

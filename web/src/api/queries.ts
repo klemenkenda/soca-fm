@@ -127,6 +127,16 @@ export function useSources(lang: string) {
   });
 }
 
+/** How many values and events came on each of the last days, the oldest first. */
+export function useGrowth() {
+  return useQuery({
+    queryKey: ['growth'],
+    queryFn: () => unwrap(api.GET('/api/v1/growth')),
+    refetchInterval: 600_000,
+    staleTime: 300_000,
+  });
+}
+
 // ---------------------------------------------------------------- registry and data (plan 15 step B)
 
 export type Series = Schemas['Series'];
@@ -377,6 +387,17 @@ export function useEventTypes(lang: string) {
       unwrap(api.GET('/api/v1/events/types', { params: { query: { lang: lang === 'sl' ? 'sl' : 'en' } } })),
     staleTime: 3_600_000,
     select: (page) => new Map(page.items.map((type) => [type.code, type])),
+  });
+}
+
+/** The earthquakes since a time, each with its place and magnitude. */
+export function useQuakes(start: string, enabled = true) {
+  return useQuery({
+    queryKey: ['quakes', start],
+    queryFn: () =>
+      unwrap(api.GET('/api/v1/events', { params: { query: { type: ['earthquake'], start, limit: 500 } } })) as Promise<Schemas['EventPage']>,
+    enabled,
+    refetchInterval: 300_000,
   });
 }
 

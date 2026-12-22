@@ -56,6 +56,7 @@ class EventHour(Model):
     type: str
     hour: dt.datetime = Field(description="The start of the hour, UTC.")
     n: int
+    magnitude: float | None = Field(None, description="Of earthquakes: the strongest of the hour.")
 
 
 class EventCell(Model):

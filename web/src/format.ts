@@ -162,7 +162,7 @@ export function formatBytes(bytes: number, lang: string): string {
   return `${formatNumber(bytes / 1e6, lang, 0)} MB`;
 }
 
-/** A count in few characters: 1.1B, 902.9M, 34K (1,1 mrd., 902,9 mio., 34 tis. in Slovenian). The
+/** A count in few characters: 1.12B, 902.86M, 34.2K (1,12 mrd., 902,86 mio., 34,2 tis. in Slovenian). The
  * suffixes are fixed here rather than left to the browser, which writes "bn" or "mrd" as it likes. */
 const COMPACT: Record<string, [number, string][]> = {
   en: [
@@ -179,9 +179,19 @@ const COMPACT: Record<string, [number, string][]> = {
 export function formatCompact(value: number, lang: string): string {
   for (const [size, suffix] of COMPACT[lang] ?? COMPACT.en!) {
     // 999,950 rounds to 1,000.0K: such a value takes the next suffix up
-    if (Math.abs(value) >= size * 0.99995) return `${formatNumber(value / size, lang, 1)}${suffix}`;
+    if (Math.abs(value) >= size * 0.99995 && (size < 1e9 || Math.abs(value) >= size * 0.999995)) return `${fixed(value / size, lang, size >= 1e6 ? 2 : 1)}${suffix}`;
   }
   return formatNumber(value, lang, 0);
+}
+
+/** Millions always have their two decimals, so that numbers beside each other are alike; thousands only where needed. */
+function fixed(value: number, lang: string, digits: number): string {
+  return new Intl.NumberFormat(locale(lang), { minimumFractionDigits: digits === 2 ? 2 : 0, maximumFractionDigits: digits }).format(value);
+}
+
+/** A count to be read: all its digits up to a million, from there on 1.94M. */
+export function formatCount(value: number, lang: string): string {
+  return Math.abs(value) >= 1e6 ? formatCompact(value, lang) : formatNumber(value, lang, 0);
 }
 
 /**

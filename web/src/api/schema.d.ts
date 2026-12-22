@@ -1123,6 +1123,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/growth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How many values and events came each day
+         * @description Of each of the last eight spans of 24 hours, the oldest first, so that the last can be compared with
+         *     the one before. Counts of everything, also of what the caller may not see.
+         */
+        get: operations["growth_api_v1_growth_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -3070,6 +3091,11 @@ export interface components {
              * @description The start of the hour, UTC.
              */
             hour: string;
+            /**
+             * Magnitude
+             * @description Of earthquakes: the strongest of the hour.
+             */
+            magnitude?: number | null;
             /** N */
             n: number;
             /** Type */
@@ -4094,6 +4120,22 @@ export interface components {
             access_class: "restricted" | "internal";
             /** Source */
             source: string;
+        };
+        /**
+         * Growth
+         * @description What came lately, for everybody: counts of all classes, nothing that names a source.
+         */
+        Growth: {
+            /**
+             * Events
+             * @description Events that began in each of them.
+             */
+            events: number[];
+            /**
+             * Observations
+             * @description Values measured in each of the last spans of 24 hours, the oldest first.
+             */
+            observations: number[];
         };
         /** Health */
         Health: {
@@ -10747,6 +10789,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    growth_api_v1_growth_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Growth"];
                 };
             };
             /** @description An argument cannot be used. */

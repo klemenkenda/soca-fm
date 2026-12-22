@@ -5,10 +5,14 @@ import { Link } from 'react-router';
 
 import { useMe, useSources } from '../api/queries';
 import { hasRole } from '../auth';
+import { creditOf } from '../components/Attribution';
 import { Answer } from '../components/states';
 import css from './page.module.css';
 
 const isWeb = (url: string | null | undefined): url is string => !!url && /^https?:\/\//i.test(url);
+
+/** The rules' own events are ours: there is nobody to credit. */
+const OWN = 'soca_rules';
 
 export function Licences() {
   const { t, i18n } = useTranslation();
@@ -30,13 +34,13 @@ export function Licences() {
                 </tr>
               </thead>
               <tbody>
-                {page.items.map((s) => (
+                {page.items.filter((s) => s.name !== OWN).map((s) => (
                   <tr key={s.name}>
                     <td>
                       {insider ? <Link to={`/catalogue/sources/${s.name}`}>{s.title}</Link> : s.title}
                       {s.publisher && <span className={css.sub}>{s.publisher}</span>}
                     </td>
-                    <td>{s.attribution ?? s.publisher ?? s.title}</td>
+                    <td>{creditOf(s)}</td>
                     <td>
                       {s.licence ?? t('licences.none')}
                       {isWeb(s.licence_url) && (

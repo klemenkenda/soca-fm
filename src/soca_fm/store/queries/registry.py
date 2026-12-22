@@ -78,6 +78,27 @@ def totals(conn: Conn) -> Row:
     )[0]
 
 
+def growth(conn: Conn, days: int) -> dict[str, list[int]]:
+    """How many values and events there are of each of the last ``days`` spans of 24 hours, the oldest first,
+    by the time they were measured or began. Numbers only, of every class, as ``totals``. Forecasts, whose time
+    is still to come, are not counted; the values of the lake are not either (archives, nothing of now)."""
+    span = "floor(extract(epoch FROM now() - {t}) / 86400)::int"
+    found: dict[str, list[int]] = {}
+    for name, count, table, t in (
+        ("observations", "sum(n)", "obs_1h", "ts"),
+        ("events", "count(*)", "event", "t_start"),
+    ):
+        rows = _rows(
+            conn,
+            f"SELECT {span.format(t=t)} AS ago, {count}::bigint AS n FROM {table} "
+            f"WHERE {t} > now() - make_interval(days => %(days)s) AND {t} <= now() GROUP BY 1",
+            {"days": days},
+        )
+        by = {r["ago"]: int(r["n"] or 0) for r in rows}
+        found[name] = [by.get(ago, 0) for ago in reversed(range(days))]
+    return found
+
+
 def quantities(conn: Conn) -> list[Row]:
     """The vocabulary of what is measured. It has no class: everybody may read it."""
     return _rows(

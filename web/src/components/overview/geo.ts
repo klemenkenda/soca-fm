@@ -1,3 +1,5 @@
+import { temperatureColour } from '../../colours';
+
 // A map of Slovenia drawn without tiles: degrees to SVG units, GeoJSON to paths, values to classes.
 export const BOX = { west: 13.35, east: 16.65, south: 45.4, north: 46.9 };
 const K = Math.cos((46.15 * Math.PI) / 180); // a degree of longitude is this much of one of latitude here
@@ -60,8 +62,8 @@ export interface Classes {
   classOf: (value: number) => number;
 }
 
+export const WIND = [1, 2, 3, 4, 5, 6].map((i) => `var(--wind-${i})`);
 const SEQ = [1, 2, 3, 4, 5, 6].map((i) => `var(--seq-${i})`);
-const DIV = [1, 2, 3, 4, 5, 6, 7].map((i) => `var(--div-${i})`);
 
 function classer(edges: number[]) {
   return (value: number) => {
@@ -72,12 +74,12 @@ function classer(edges: number[]) {
 }
 
 /** Classes by quantiles in one hue, light to dark: a few large values do not wash out the rest. */
-export function sequential(values: number[]): Classes {
+export function sequential(values: number[], ramp: string[] = SEQ): Classes {
   const sorted = [...values].sort((a, b) => a - b);
   const at = (q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0;
   const edges = [...new Set([1, 2, 3, 4, 5].map((i) => nice(at(i / 6))))].filter((e) => e > (sorted[0] ?? 0));
   const n = edges.length + 1;
-  const colours = Array.from({ length: n }, (_, i) => SEQ[n === 1 ? 2 : Math.round((i * 5) / (n - 1))]!);
+  const colours = Array.from({ length: n }, (_, i) => ramp[n === 1 ? 2 : Math.round((i * 5) / (n - 1))]!);
   return { edges, colours, classOf: classer(edges) };
 }
 
@@ -110,9 +112,9 @@ export function plausible(
 }
 
 /**
- * Classes at even steps (0.5, 1, 2, 5 or 10) over the middle 90 % of the values, cold below zero and
- * warm above it, grey for the class around zero. For temperatures: the edges are numbers people use,
- * and zero is always an edge when the values reach both sides.
+ * Classes of temperature at even steps (0.5, 1, 2, 5 or 10) over the middle 90 % of the values. The edges are
+ * numbers people use, zero is always an edge when the values reach both sides, and the colours are fixed to the
+ * degrees (`temperatureColour`).
  */
 export function diverging(values: number[]): Classes {
   const sorted = [...values].sort((a, b) => a - b);
@@ -126,31 +128,8 @@ export function diverging(values: number[]): Classes {
   for (let e = first + step; e <= Math.max(hi, step) + 1e-9 && edges.length < 6; e += step)
     edges.push(Math.round(e * 100) / 100);
   if (edges.length === 0) edges.push(Math.round((first + step) * 100) / 100);
-  const far = Math.max(Math.abs(first), Math.abs(edges.at(-1)! + step), step);
-  // six blue shades below zero, six orange above, grey for a class that holds zero
-  const colours = Array.from({ length: edges.length + 1 }, (_, i) => {
-    const from = i === 0 ? first : edges[i - 1]!;
-    const to = i === edges.length ? edges.at(-1)! + step : edges[i]!;
-    if (from < 0 && to > 0) return DIV[3]!;
-    const mid = (from + to) / 2;
-    const k = Math.min(6, Math.max(1, Math.ceil((6 * Math.abs(mid)) / far)));
-    return mid < 0 ? `var(--seq-${k})` : `var(--heat-${k})`;
-  });
-  return { edges, colours, classOf: classer(edges) };
-}
-
-/** Classes at even steps over the middle 90 % of the values, in one hue light to dark: for a
- * quantity that is never near zero (water temperature), where quantiles would split hairs. */
-export function even(values: number[]): Classes {
-  const sorted = [...values].sort((a, b) => a - b);
-  const lo = quantile(sorted, 0.05);
-  const hi = quantile(sorted, 0.95);
-  const step = [0.2, 0.5, 1, 2, 2.5, 5, 10, 20, 50, 100].find((s) => (hi - lo) / s <= 5) ?? 200;
-  const first = Math.floor(lo / step) * step;
-  const edges: number[] = [];
-  for (let e = first + step; e <= hi + 1e-9 && edges.length < 5; e += step) edges.push(Math.round(e * 100) / 100);
-  const n = edges.length + 1;
-  const colours = Array.from({ length: n }, (_, i) => SEQ[n === 1 ? 2 : Math.round((i * 5) / (n - 1))]!);
+  // the colour is that of the middle of the class: 5 °C looks the same in January and in July
+  const colours = Array.from({ length: edges.length + 1 }, (_, i) => temperatureColour((i ? edges[i - 1]! : first) + step / 2));
   return { edges, colours, classOf: classer(edges) };
 }
 
@@ -162,6 +141,5 @@ export function barTop(values: number[]): number {
 }
 
 /** Counts in powers of two: 1, 2–3, 4–7, 8–15, 16–31, 32 and more. */
-export const HEAT = [1, 2, 3, 4, 5, 6].map((i) => `var(--heat-${i})`);
 export const heatClass = (n: number) => Math.min(5, Math.floor(Math.log2(Math.max(1, n))));
 export const HEAT_EDGES = [2, 4, 8, 16, 32];

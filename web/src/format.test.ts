@@ -1,4 +1,5 @@
-import { seriesLabel, axisLabel, formatAge, formatCompact, formatDay, formatNumber, formatTime, formatDuration } from './format';
+import { seriesLabel, axisLabel, formatAge, formatCompact,
+  formatCount, formatDay, formatNumber, formatTime, formatDuration } from './format';
 
 test('numbers follow the language', () => {
   expect(formatNumber(12345.6, 'sl')).toBe('12.345,6');
@@ -51,12 +52,15 @@ test('a missing stretch becomes a hole in the curve, not a line across it', () =
 });
 
 test('large counts in few characters, with B for billions', () => {
-  expect(formatCompact(1_121_972_269, 'en')).toBe('1.1B');
-  expect(formatCompact(902_859_133, 'en')).toBe('902.9M');
-  expect(formatCompact(999_960, 'en')).toBe('1M');
+  expect(formatCompact(1_121_972_269, 'en')).toBe('1.12B');
+  expect(formatCompact(902_859_133, 'en')).toBe('902.86M');
+  expect(formatCompact(999_960, 'en')).toBe('1.00M');
   expect(formatCompact(34_200, 'en')).toBe('34.2K');
   expect(formatCompact(812, 'en')).toBe('812');
-  expect(formatCompact(1_121_972_269, 'sl')).toBe('1,1\u00a0mrd.');
+  expect(formatCount(1_844_035, 'en')).toBe('1.84M');
+  expect(formatCount(999_999, 'en')).toBe('999,999');
+  expect(formatCount(156_690, 'sl')).toBe('156.690');
+  expect(formatCompact(1_121_972_269, 'sl')).toBe('1,12\u00a0mrd.');
 });
 
 test('the time axis shows the day as soon as the chart covers more than one', () => {
@@ -80,8 +84,6 @@ test('a broken sensor stays out of the scale; temperature classes step evenly th
   const c = diverging(good);
   expect(c.edges).toContain(0);
   expect(c.edges.every((e, i) => i === 0 || e - c.edges[i - 1]! === c.edges[1]! - c.edges[0]!)).toBe(true);
-  expect(c.colours[c.classOf(-3)]).toMatch(/--seq-/);
-  expect(c.colours[c.classOf(11)]).toMatch(/--heat-/);
   expect(new Set(c.colours).size).toBe(c.colours.length); // no two classes share a shade
   // with a broken value the edges would have spread over a hundred degrees
   expect(c.edges.at(-1)! - c.edges[0]!).toBeLessThan(20);
