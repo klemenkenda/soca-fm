@@ -95,6 +95,14 @@ test('the newest values: a part that ended is empty and says since when, and an 
   expect(screen.queryByText('0.14 m')).not.toBeInTheDocument();
 });
 
+test('a part whose newest value is flagged invalid says so, and is not left out without a word', async () => {
+  const air = { ...series(2, 'air_temp_c', 0, ago(32)), latest: { ts: ago(32), value: null } };
+  stubApi(table([series(1, 'sea_temp_3m_c', 12.7, ago(0.5)), air]));
+  await renderApp('/dashboards/v');
+  const part = (await screen.findByRole('heading', { name: 'In the air' }, { timeout: 10_000 })).closest('section')!;
+  expect(within(part).getByText(/The newest value, of .* is marked as not usable/)).toBeInTheDocument();
+});
+
 test('while some parts are silent it starts with the last moment of all, and says so', async () => {
   const [old, new_] = [ago(80), ago(1)];
   const items = [

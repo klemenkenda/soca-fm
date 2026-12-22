@@ -282,6 +282,7 @@
     "daysKnown": "Dni z vodostajem"
   },
   "buoy": {
+    "unusable": "Zadnja vrednost ({{day}}) je označena kot neuporabna.",
     "view": {
       "scene": "Morje ob boji",
       "currents": "Morski tok od 2 do 19 metrov globoko",
@@ -369,7 +370,10 @@
     "roseWhole": "Meritve enega leta, vsake pol ure: od {{from}} do {{to}}. Daljši ko je list, pogosteje prihaja od tam.",
     "roseNote": "Oboje je poimenovano po smeri, od koder prihaja. Burja je hladen severovzhodnik s kopnega, jugo topel jugovzhodnik vzdolž Jadrana. Imeni označujeta smer; šibek veter od tam še ni burja.",
     "roseText": "{{title}}: najpogosteje smer {{point}}, {{share}} % časa. Zadnja vrednost {{last}}.",
-    "stormsWhole": "Osem viharjev z najvišjimi posameznimi valovi, od {{from}} do {{to}}.",
+    "stormsWhole_one": "Vihar z najvišjim posameznim valom, od {{from}} do {{to}}.",
+    "stormsWhole_two": "{{count}} viharja z najvišjimi posameznimi valovi, od {{from}} do {{to}}.",
+    "stormsWhole_few": "{{count}} viharji z najvišjimi posameznimi valovi, od {{from}} do {{to}}.",
+    "stormsWhole_other": "{{count}} viharjev z najvišjimi posameznimi valovi, od {{from}} do {{to}}.",
     "stormWind": "veter do {{v}} m/s",
     "noStorms": "V teh vrednostih ni dneva z valovi nad 2 m in močnim vetrom.",
     "doubtful_one": "Izpuščen {{count}} dan z valom {{v}} m ({{day}}), za katerega je bilo vetra veliko premalo, verjetno napaka senzorja.",
@@ -623,7 +627,36 @@
     "period_backtest": "Preizkus na preteklih podatkih: napovedi od {{from}} do {{to}}, primerjane z meritvami.",
     "period_live": "Izdane napovedi od {{from}} do {{to}}, primerjane s poznejšimi meritvami."
   },
+  "setting": {
+    "air": "V zraku",
+    "sea": "V morju",
+    "surface water": "V rekah in jezerih",
+    "ground water": "Podzemna voda",
+    "soil": "V tleh",
+    "snow": "Sneg",
+    "land surface": "Na tleh",
+    "road surface": "Na cesti",
+    "atmosphere column": "Višje v ozračju",
+    "traffic": "Promet",
+    "power grid": "Elektrika",
+    "gas grid": "Plin",
+    "market": "Trg",
+    "seismic": "Potresi",
+    "public safety": "Varnost",
+    "street lighting": "Javna razsvetljava",
+    "calendar": "Koledar",
+    "other": "Drugo"
+  },
   "entity": {
+    "folded_one": "{{count}} časovna vrsta.",
+    "folded_two": "{{count}} časovni vrsti.",
+    "folded_few": "{{count}} časovne vrste.",
+    "folded_other": "{{count}} časovnih vrst.",
+    "foldedLast": "Najnovejša vrednost: {{time}}.",
+    "dashboard": {
+      "buoy-vida": "Poglejte v sliki: morje pred Piranom",
+      "lake-cerknica": "Poglejte v sliki: jezero skozi čas"
+    },
     "name": "Ime",
     "type": "Vrsta",
     "position": "Lega",
