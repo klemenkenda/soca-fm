@@ -167,6 +167,15 @@ def now(level: float | None, ts: dt.datetime | None, at: dt.datetime) -> dict[st
             "images": {"n": c["dates"], "first": c["first"], "last": c["last"]}}  # fmt: skip
 
 
+def history(days: dict[dt.date, float]) -> dict[str, Any]:
+    """The level of every day from the first to the last, None where there is none, with the curve."""
+    c, first = calibration(), min(days)
+    every = (first + dt.timedelta(n) for n in range((max(days) - first).days + 1))
+    return {"first": first, "levels": [None if (v := days.get(d)) is None else round(v) for d in every],
+            "curve": c["curve"], "outline_from_cm": c["certain_from_cm"], "top_cm": c["top_cm"], "largest_m2": c["extent_ha"] * 10_000,
+            "images": {"n": c["dates"], "first": c["first"], "last": c["last"]}}  # fmt: skip
+
+
 def _lake(conn: Conn) -> int:
     attrs = {"origin": f"{SCHEME}:{CODE}", "register": {"kind": "intermittent"}, "water_today": True}  # fmt: skip
     row = {"name": NAME, "geom": json.dumps(outlines()[None]), "attrs": json.dumps(attrs)}

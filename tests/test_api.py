@@ -1103,3 +1103,30 @@ def test_the_area_of_a_lake_that_comes_and_goes(client):
     assert got["level_cm"] == 342 and got["low_m2"] < got["area_m2"] < got["high_m2"] < got["largest_m2"]
     assert got["attribution"]
     assert client.get(f"{V1}/entities/1/water").status_code == 404
+
+
+def test_the_history_of_the_lake_leaves_its_gap_and_ends_with_the_readings(client):
+    from soca_fm.store import db as store_db
+
+    assert client.get(f"{V1}/lakes/cerknica/history").status_code == 404
+    with store_db.use(None) as conn:
+        source = conn.execute(
+            "INSERT INTO source (name, title, domain, access_class) VALUES ('h', 'h', 'hydro', 'public') RETURNING source_id"
+        ).fetchone()[0]
+        for step, rows in {
+            "daily": [("2024-12-30T00:00Z", 257), ("2024-12-31T00:00Z", 255)],
+            # 23:30 UTC is already the next day here; an invalid reading counts for nothing
+            "hourly": [("2025-01-02T23:30Z", 300), ("2025-01-03T12:00Z", 310), ("2024-12-31T12:00Z", 999)],
+        }.items():
+            series = conn.execute(
+                """INSERT INTO series (key, source_id, variable, unit, statistic, kind, access_class)
+                   VALUES (%s, %s, 'water_level_cm', 'cm', 'instant', 'measured', 'public')
+                   ON CONFLICT (key) DO UPDATE SET source_id = EXCLUDED.source_id RETURNING series_id""",
+                [f"arso:hydro:surface:5680:water_level_cm:{step}", source],
+            ).fetchone()[0]
+            for ts, value in rows:
+                conn.execute("INSERT INTO obs (series_id, ts, value, flag) VALUES (%s, %s, %s, 0)", [series, ts, value])
+        conn.commit()
+    got = ok(TestClient(create_app(listen=False)).get(f"{V1}/lakes/cerknica/history"), models.WaterHistory)
+    assert got["first"] == "2024-12-30" and got["levels"] == [257, 255, None, None, 305]
+    assert got.get("forecast") is None and got["attribution"]

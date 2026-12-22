@@ -616,3 +616,34 @@ def newest(conn: Conn, access: Access, key: str) -> Row | None:
         [key],
     )
     return found[0] if found else None
+
+
+def by_code(conn: Conn, access: Access, scheme: str, code: str) -> int | None:
+    """The entity that a scheme knows by this code."""
+    found = _rows(
+        conn,
+        f"""SELECT x.entity_id FROM entity_xref x JOIN entity e USING (entity_id)
+             WHERE x.scheme = %s AND x.code = %s AND {access.clause("e.access_class")}""",
+        [scheme, code],
+    )
+    return int(found[0]["entity_id"]) if found else None
+
+
+def level_by_day(
+    conn: Conn, access: Access, daily: list[str], readings: list[str]
+) -> tuple[dict[Any, float], set[int]]:
+    """({day: value}, sources): the daily series as they are, and where they end the mean of the readings of a local day."""
+    rows = _rows(
+        conn,
+        f"""
+        WITH mine AS (SELECT s.series_id, s.source_id, s.key = ANY(%(daily)s) AS daily FROM series s
+                       WHERE s.key = ANY(%(all)s) AND {access.clause("s.access_class", "s.source_id")})
+        SELECT CASE WHEN m.daily THEN (o.ts AT TIME ZONE 'UTC')::date ELSE (o.ts AT TIME ZONE 'Europe/Ljubljana')::date END AS day,
+               m.daily, avg(o.value) AS value, array_agg(DISTINCT m.source_id) AS sources
+          FROM mine m JOIN obs o USING (series_id) LEFT JOIN flag f ON f.flag_id = o.flag
+         WHERE o.value IS NOT NULL AND NOT coalesce(f.masks, false) AND o.ts >= '1900-01-01'
+         GROUP BY 1, 2 ORDER BY m.daily""",
+        {"daily": daily, "all": [*daily, *readings]},
+    )
+    # the checked value of a day comes last and wins over the mean of its readings
+    return {r["day"]: float(r["value"]) for r in rows}, {int(i) for r in rows for i in r["sources"]}

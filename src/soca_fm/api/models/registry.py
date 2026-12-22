@@ -314,6 +314,52 @@ class WaterNow(Model):
     attribution: list[Credit] = []
 
 
+Range = tuple[float, float, float]
+
+
+class WaterAhead(Model):
+    """What is expected of the lake on a day to come: low, middle and high (5, 50 and 95 %)."""
+
+    day: dt.date
+    level_cm: Range
+    area_m2: tuple[float | None, float | None, float | None] = Field(
+        description="With the error of the curve in it; None above `top_cm`."
+    )
+
+
+class WaterCourse(Model):
+    """What the lake did in an earlier year from a similar level at this time of the year: not a forecast."""
+
+    year: int
+    level_cm: list[float | None] = Field(description="One per day, from the day after `issued_at` on.")
+
+
+class WaterForecast(Model):
+    issued_at: dt.datetime
+    rain_from: dt.datetime | None = Field(None, description="The run of the weather model whose rain was used.")
+    days: list[WaterAhead]
+    past: list[WaterCourse] = []
+
+
+class WaterHistory(Model):
+    """The level of the lake's gauge day by day, and the curve that makes areas of it."""
+
+    entity_id: int | None = Field(None, description="The lake itself, at `/entities/{entity_id}`.")
+    first: dt.date = Field(description="The day of the first item of `levels`; the others follow day by day.")
+    levels: list[int | None] = Field(description="Mean level of the day in cm; None where there is none.")
+    ts: dt.datetime | None = Field(None, description="The time of the newest reading.")
+    level_cm: float | None = Field(None, description="The newest reading.")
+    curve: list[tuple[int, int, int, int]] = Field(
+        description="Rows of level in cm, area, lower and upper end of its range in ha; straight lines between them."
+    )
+    outline_from_cm: float = Field(description="Below this level the lake is scattered water.")
+    top_cm: float = Field(description="The highest level at which the lake was seen from space; no area above it.")
+    largest_m2: float
+    images: WaterImages
+    forecast: WaterForecast | None = Field(None, description="None while nobody makes one, or when it is old.")
+    attribution: list[Credit] = []
+
+
 class EntityDetail(Entity):
     valid_from: dt.date | None = None
     valid_to: dt.date | None = None

@@ -2223,3 +2223,13 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 - **A download taken out of the code ends**, its process too.
 
 **Not covered:** gaps in `arso_live` shorter than a day, and gauges that get an hourly page later; `--mode recent --kinds surface` by hand finds those.
+
+## D-148: Lake Cerknica has a dashboard with one slider from 1954 into the days ahead (2026-12-22)
+
+**Context.** The area of the lake is known by the day since 1954 (D-143), and the owner asked for a dashboard with a slider through time, the future included.
+
+- **One grid instead of 25,000 outlines.** A picture of 34 kB holds for every 10 m the level that floods it; the browser draws any day from it. The levels of all days and the curve come in one answer of the API.
+- **The areas are made in the browser from the curve that the API sends**, by the same straight lines as in `cerknica.area()`. A new curve needs no change of the page.
+- **Three kinds of days look different.** The past; today, with the newest reading; and the days ahead, violet and dashed, the water striped where only a higher level would reach. Without a forecast the slider ends today and says so.
+- **What is not known stays empty.** Days without a level are hatched on the slider and grey in the drawing, and play runs through them. Above the highest level seen from space there is no area. Below 250 cm there is no outline: specks show how much water there is, not where.
+- **Scenery is named as scenery**: hills, trees, reeds, birds and the colours of the floor.
