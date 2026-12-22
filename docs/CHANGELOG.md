@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Lake Cerknica: the water follows the day in play (code)
+
+- In play, and while the slider was dragged quickly, the water stood still while the day, level and area went on. It was seen on the live page and not in the tests, which ran with less motion. Now every day of play is drawn as it is, and a browser test compares the drawn water with the level named, with and without motion.
+- To deploy: pull, web build.
+
 ## 2026-12-22: Power cuts of three distributors, D-145 (code)
 
 - New source `power_cuts`: planned and unplanned cuts of Elektro Maribor, Gorenjska and Primorska, every 15 minutes, as events (`power_cut_planned`, `power_cut_unplanned`). For users with access to restricted data only. House numbers are dropped before anything is stored.
