@@ -174,6 +174,7 @@ def _asks(widget, quantity):
         "heat_calendar": [f"/series/{widget.get('series')}/chart?days=365"],
         "stat": [f"/series/latest?id={widget.get('series')}"],
         "official_warnings": ["/events?format=geojson&type=warning_flood&type=warning_wind"],
+        "indicator": [f"/indicators/{widget.get('code')}"],
         "text": [],
     }[widget["type"]]
 

@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Plan 16, a daily report on request (code)
+
+- `python -m soca_fm.reports daily [--to ADDRESS]`: prints the new public dashboard `daily-situation` with Edge or Chrome without a window, keeps it as `data/reports/daily/<day>.pdf` and mails it to the addresses given, each by itself. Without `--to` nothing is sent.
+- The browser is not logged in, so a report holds public data only. Nothing is made while the site does not answer or the loader is over an hour behind.
+- It is not scheduled, and it does not read `subscription`: who gets it every morning is still to be decided (plan 20).
+- The charts of `public` have titles in both languages.
+- To deploy: pull, `python -m soca_fm.api.dashboards sync`. No migration, no restart. `SOCA_FM_BROWSER` only if the browser is somewhere unusual.
+
 ## 2026-12-22: Plan 16, indicators with a written definition, and dashboards for the team (code)
 
 - `src/soca_fm/indicators/indicators.csv`: every number on a dashboard that is more than a measurement, with its definition in both languages, formula, unit and owner. `GET /indicators` lists them, `GET /indicators/{code}` has the values of the twelve that are worked out when asked for (D-109). `python -m soca_fm.indicators [code]` does the same at the command line.

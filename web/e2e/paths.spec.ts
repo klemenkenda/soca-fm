@@ -304,7 +304,7 @@ test('the dashboards are cards, each with a picture of itself that nobody can cl
   await expect(page.getByText('Far below')).toBeVisible();
 });
 
-for (const slug of ['public', 'rivers', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality'])
+for (const slug of ['public', 'rivers', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation'])
   test(`the dashboard ${slug}, read to the end, makes no more than 15 API calls`, async ({ page }) => {
     const api = await serveApi(page, fromFile(board(answers(ANALYST)), slug));
     await page.goto(`/dashboards/${slug}`);
