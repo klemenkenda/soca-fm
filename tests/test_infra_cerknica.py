@@ -20,7 +20,8 @@ def test_the_curve_rises_and_lies_in_its_range():
     for column in range(1, 4):
         values = [r[column] for r in rows]
         assert values == sorted(values)
-    assert all(low <= area <= high <= cerknica.calibration()["extent_ha"] for _, area, low, high in rows)
+    most = cerknica.calibration()["extent_ha"]  # seen from space; the upper end follows a map with more water
+    assert all(low <= area <= high and area <= most for _, area, low, high in rows)
 
 
 def test_the_area_between_the_steps_and_none_above_what_was_seen():
@@ -90,7 +91,7 @@ def test_the_lake_its_gauge_and_its_area(db, gauge):
     assert values(db, "daily") == [(DAY, pytest.approx(cerknica.area([300])[0][0]))]
     low, now, high = (values(db, "live", v)[0][1] for v in ("area_low", "area", "area_high"))
     assert low < now < high
-    kinds = "SELECT DISTINCT kind, unit, access_class FROM series WHERE key LIKE 'soca:cerknica:%%'"
+    kinds = "SELECT DISTINCT kind, unit, access_class FROM series WHERE key LIKE 'soca:cerknica:area%%'"
     assert db.execute(kinds).fetchall() == [("derived", "km2", "public")]
 
 
@@ -117,3 +118,17 @@ def test_without_an_area_it_says_why():
     assert cerknica.now(342.0, LIVE, at + dt.timedelta(hours=6))["why_not"] == "old"
     high = cerknica.now(481.0, LIVE, at)
     assert high["why_not"] == "too_high" and high["area_m2"] is None and high["level_cm"] == 481
+
+
+def test_the_outline_is_that_of_the_level_and_none_where_it_is_uncertain():
+    at = LIVE + dt.timedelta(hours=1)
+    assert cerknica.now(342.0, LIVE, at)["outline"] == cerknica.outlines()[340]
+    assert cerknica.now(480.0, LIVE, at)["outline"] == cerknica.outlines()[480]
+    low = cerknica.now(249.0, LIVE, at)
+    assert low["outline"] is None and low["area_m2"] > 0 and low["outline_from_cm"] == 250
+
+
+def test_the_range_reaches_to_the_independent_map():
+    zrc = {200: 335, 260: 689, 300: 1177, 340: 1558, 400: 1843, 480: 2135}
+    for level, ha in zrc.items():
+        assert cerknica.area([level])[0][2] * 100 >= ha - 0.01

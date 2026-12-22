@@ -54,15 +54,18 @@ export function useEntityLayer(
           style: (p, zoom) => {
             const type = String(p.type);
             const look = lookOf(type);
-            const border = look.group === 'areas' || OUTLINED.has(type);
+            // the shape of a lake that comes and goes is its largest extent, not water that is there
+            const changes = p.changes === true;
+            const border = changes || look.group === 'areas' || OUTLINED.has(type);
             return {
               colour: colours.get(type) ?? '#888',
               shape: look.shape,
-              dash: look.dash,
+              dash: changes ? [5, 4] : look.dash,
+              hollow: changes,
               width: border ? 1.2 : lineWidth(look.group, zoom),
               fill: border ? 0.03 : look.flat ? 0.45 : 0.12,
               glyph: glyphOf(type),
-              flat: look.flat,
+              flat: look.flat && !changes,
             };
           },
           halo: dark ? '#131e27' : '#ffffff',

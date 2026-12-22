@@ -6,10 +6,12 @@
 ``levels.csv``: ``date,level`` (cm at 5680) of the days to use, October to April, clear over the lake. Scenes that the
 folder holds are not fetched again; the rest come from the open copy of Sentinel-2 at Microsoft Planetary Computer
 (no login), only the window of the lake. Written: ``src/soca_fm/infra/assets/cerknica.json`` (curve with its range)
-and ``cerknica_outlines.geojson`` (the largest extent and the outline every 10 cm from ``CERTAIN`` on).
+and ``cerknica_outlines.geojson`` (the largest extent and the outline every 10 cm from ``CERTAIN`` on), and for the
+browser ``web/src/dashboard/lake/floor.png`` with ``floor.json`` (the level from which each pixel is water).
 
 Water is a pixel dark in the infrared: B11 < 0.08 and B08 < 0.12. The range holds 9 of 10 errors on years that were
-not used for the fit, among the ``NEAR`` dates nearest in level.
+not used for the fit, among the ``NEAR`` dates nearest in level; its upper end reaches at least to the area that an
+independent map gives (``MAP``), which is larger than ours at every level.
 """
 
 from __future__ import annotations
@@ -30,8 +32,12 @@ GRID = 10  # m, the pixel
 TOP = 480  # cm: above it no scene was seen
 CERTAIN = 250  # cm: below it the lake is scattered water and its outline is poor
 NEAR = 15
+# ha at 0, 20, ... 480 cm: M. Blatnik (2026), Porocilo o analizi velikosti Cerkniskega jezera, ZRC SAZU, table 2
+MAP = [0, 0, 61, 62, 64, 68, 122, 193, 274, 303, 335, 415, 527, 689, 970, 1177, 1332, 1558, 1701, 1790, 1843, 1910, 1996,
+       2069, 2135]  # fmt: skip
 BAD = [0, 1, 3, 8, 9, 10, 11]  # classes of the scene map: no data, cloud, shadow, snow
 ASSETS = Path(__file__).parent.parent / "src" / "soca_fm" / "infra" / "assets"
+FLOOR = Path(__file__).parent.parent / "web" / "src" / "dashboard" / "lake"
 
 
 def window(href: str, smooth: bool = False) -> tuple[Any, Any]:
@@ -86,6 +92,33 @@ def shapes_of(mask: Any, transform: Any, least: float) -> dict[str, Any]:
     return dict(transform_geom("EPSG:32633", "EPSG:4326", geom, precision=5))
 
 
+def picture(at: Any, grid: Any) -> None:
+    """The level from which each pixel is water, as one grey picture for the browser: cm / 5, 255 outside the lake.
+    From ``CERTAIN`` on without patches and holes under 1 ha, like the outlines."""
+    import rasterio
+    from rasterio.features import sieve
+    from rasterio.warp import transform
+
+    clean = np.where(at < CERTAIN, at, np.inf)
+    for s in range(CERTAIN, TOP + 1, 5):
+        wet = sieve((at <= s).astype("u1"), 100, connectivity=4).astype(bool)
+        clean[wet & np.isinf(clean)] = s
+    lake = np.isfinite(at)
+    grey = np.where(np.isfinite(clean) & lake, clean / 5, 255).astype("u1")
+    FLOOR.mkdir(parents=True, exist_ok=True)
+    h, w = grey.shape
+    about = {"driver": "PNG", "height": h, "width": w, "count": 1, "dtype": "uint8"}
+    with rasterio.open(FLOOR / "floor.png", "w", **about) as out:
+        out.write(grey, 1)
+    (FLOOR / "floor.png.aux.xml").unlink(missing_ok=True)
+    x, y = zip(*(grid * p for p in ((0, 0), (w, 0), (w, h), (0, h))), strict=True)
+    lon, lat = transform("EPSG:32633", "EPSG:4326", x, y)
+    corners = [[round(a, 6), round(b, 6)] for a, b in zip(lon, lat, strict=True)]
+    note = {"corners": corners, "order": "top left, top right, bottom right, bottom left", "width": w, "height": h,
+            "crs": "EPSG:32633", "origin": [grid.c, grid.f], "pixel_m": GRID, "cm_per_step": 5, "outside": 255}  # fmt: skip
+    (FLOOR / "floor.json").write_text(json.dumps(note, indent=1) + "\n", encoding="utf-8", newline="\n")
+
+
 def main(levels: str, folder: str) -> None:
     table = pd.read_csv(levels, dtype={"date": str}).sort_values("date")
     held = Path(folder)
@@ -113,6 +146,7 @@ def main(levels: str, folder: str) -> None:
     low = np.maximum.accumulate((mid + [min(np.quantile(e, 0.05), 0) for e in near]).clip(0))
     high = np.maximum.accumulate((mid + [max(np.quantile(e, 0.95), 0) for e in near]).clip(None, most))
     np.minimum(low, mid, out=low), np.maximum(high, mid, out=high)
+    high = np.maximum(high, np.interp(x, np.arange(len(MAP)) * 20, MAP))
     rows = [[int(a), *(round(float(v)) for v in r)] for a, *r in zip(x, mid, low, high, strict=True)]
     about = {"dates": len(h), "first": table["date"].iloc[0], "last": table["date"].iloc[-1], "extent_ha": round(float(most)),
              "mean_error_ha": round(float(np.abs(error).mean())), "certain_from_cm": CERTAIN, "top_cm": TOP}  # fmt: skip
@@ -138,6 +172,7 @@ def main(levels: str, folder: str) -> None:
     body = ",\n".join(json.dumps(f, separators=(",", ":")) for f in out)
     path = ASSETS / "cerknica_outlines.geojson"
     path.write_text(f'{{"type":"FeatureCollection","features":[\n{body}\n]}}\n', encoding="utf-8", newline="\n")
+    picture(at, grid)
     print(json.dumps(about), f"{path.stat().st_size / 1000:.0f} kB")
 
 

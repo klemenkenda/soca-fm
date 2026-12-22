@@ -100,6 +100,9 @@ export function EntityPage() {
             const code = series.quantity ?? series.variable ?? '';
             groups.set(code, [...(groups.get(code) ?? []), series]);
           }
+          // what we calculate for the lake has names in both languages
+          const ours = (variable?: string | null) =>
+            data.attrs.water_today === true ? t(`waterToday.series.${variable}`, { defaultValue: '' }) : '';
           const name = (code: string) => quantities.data?.get(code)?.name ?? plainCode(code);
           const ordered = [...groups].sort(([a], [b]) => name(a).localeCompare(name(b), lang));
           const open = chosen ?? ordered[0]?.[1][0]?.series_id ?? null;
@@ -182,7 +185,7 @@ export function EntityPage() {
                             return (
                               <tr key={series.series_id}>
                                 <td>
-                                  <Link to={`/series/${series.series_id}`}>{seriesLabel(series, how)}</Link>
+                                  <Link to={`/series/${series.series_id}`}>{ours(series.variable) || seriesLabel(series, how)}</Link>
                                   <span className={css.sub}>{series.name?.trim() ? `${how} · ${from}` : from}</span>
                                 </td>
                                 <td className={css.num}>

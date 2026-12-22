@@ -15,6 +15,7 @@ const EVENTS: Record<string, string> = {
   official_warning: 'var(--ev-warning)',
   roadworks: 'var(--ev-roadworks)',
   grid_outage: 'var(--ev-outage)',
+  power_cut: 'var(--ev-power-cut)',
   threshold_exceedance: 'var(--ev-threshold)',
   fire: 'var(--ev-fire)',
   nature: 'var(--ev-nature)',

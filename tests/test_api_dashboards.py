@@ -16,6 +16,7 @@ from soca_fm.api.access import Access  # noqa: E402
 from soca_fm.store.queries import dashboards as queries  # noqa: E402
 
 CSRF = {"x-requested-with": "soca"}
+SNOW = "arso:meteo:daily:1890:"  # Kredarica
 
 
 def spec(**more):
@@ -186,6 +187,8 @@ def _asks(widget, quantity):
         "stat": [f"/series/latest?id={widget.get('series')}"],
         "official_warnings": ["/events?format=geojson&type=warning_flood&type=warning_wind"],
         "indicator": [f"/indicators/{widget.get('code')}"],
+        "lake": ["/lakes/cerknica/history"],
+        "snow": [f"/series/days?key={SNOW}sneg_skupni&key={SNOW}sneg_novi&key={SNOW}t2m_klima"],
         "text": [],
     }[widget["type"]]
 
@@ -193,6 +196,7 @@ def _asks(widget, quantity):
 def test_a_public_dashboard_holds_nothing_from_a_source_that_is_not_public(app, twin, people):  # noqa: F811
     """Plan 16's check, over what the widgets of every public file ask for, as somebody who is not logged in."""
     from soca_fm.api import dashboards as files
+    from soca_fm.infra import cerknica
 
     documents = {p: json.loads(p.read_text(encoding="utf-8")) for p in files.FOLDER.glob("*.json")}
     public = {p: d for p, d in documents.items() if d["access_class"] == "public"}
@@ -214,6 +218,18 @@ def test_a_public_dashboard_holds_nothing_from_a_source_that_is_not_public(app, 
             "'SECRET-warning', now(), ST_SetSRID(ST_MakePoint(14.5, 46.05), 4326), 'restricted')",
             [closed],
         )
+        for key, access, value in (("daily", "public", 300), ("live", "restricted", 987654)):  # the level of the lake
+            conn.execute(
+                "WITH s AS (INSERT INTO series (key, source_id, entity_id, access_class) VALUES (%s, %s, %s, %s) RETURNING series_id) "
+                "INSERT INTO obs (series_id, ts, value) SELECT series_id, now() - interval '1 day', %s FROM s",
+                [cerknica.LEVEL + cerknica.FROM[key][0][0], opened, place, access, value],
+            )
+        for part, access, value in (("sneg_skupni", "public", 55), ("sneg_novi", "restricted", 987654)):  # Kredarica
+            conn.execute(
+                "WITH s AS (INSERT INTO series (key, source_id, entity_id, access_class) VALUES (%s, %s, %s, %s) RETURNING series_id) "
+                "INSERT INTO obs (series_id, ts, value) SELECT series_id, now() - interval '1 day', %s FROM s",
+                [SNOW + part, opened, place, access, value],
+            )
         for document in public.values():
             spec = document["spec"]
             for widget in spec["widgets"].values():

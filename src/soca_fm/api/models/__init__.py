@@ -64,7 +64,7 @@ from .dashboards import (
     DashboardVersions,
     Slug,
 )
-from .data import DataQuery, DataSeries, LatestItem, LatestPage, QueryData, SeriesData
+from .data import DataQuery, DataSeries, DaysSeries, LatestItem, LatestPage, QueryData, SeriesData, SeriesDays
 from .events import (
     DensityCell,
     Event,
@@ -125,6 +125,10 @@ from .registry import (
     SourcePage,
     TrafficCounter,
     TrafficJam,
+    WaterAhead,
+    WaterCourse,
+    WaterForecast,
+    WaterHistory,
     WaterNow,
 )
 from .scenarios import (
@@ -171,6 +175,7 @@ __all__ = [
     "DashboardVersions",
     "DataQuery",
     "DataSeries",
+    "DaysSeries",
     "DensityCell",
     "Done",
     "Entity",
@@ -279,6 +284,7 @@ __all__ = [
     "Series",
     "SeriesChart",
     "SeriesData",
+    "SeriesDays",
     "SeriesDetail",
     "SeriesForecast",
     "SeriesLatest",
@@ -303,6 +309,10 @@ __all__ = [
     "UserChange",
     "UserCreated",
     "UserList",
+    "WaterAhead",
+    "WaterCourse",
+    "WaterForecast",
+    "WaterHistory",
     "WaterNow",
     "inlined",
 ]

@@ -861,6 +861,39 @@ export function indicator(code: string) {
   return { ...about, value: 2, of: 3, computed_at: new Date().toISOString(), items: places, items_total: 3, attribution: [CREDIT] };
 }
 
+/** Lake Cerknica: a level for every day since 1954 but for the years without one and no forecast. */
+function lake(table: Record<string, Answer>) {
+  const first = Date.UTC(1954, 0, 1);
+  const n = Math.round((Date.UTC(2026, 11, 22) - first) / 86_400_000) + 1;
+  const [from, to] = [Date.UTC(2025, 0, 1), Date.UTC(2026, 10, 17)];
+  const levels = Array.from({ length: n }, (_, i) => {
+    const t = first + i * 86_400_000;
+    return t >= from && t < to ? null : Math.round(260 + 180 * Math.cos((i / 365.25) * 2 * Math.PI) + 60 * Math.sin(i / 97));
+  });
+  table['GET /api/v1/lakes/cerknica/history'] = {
+    body: {
+      entity_id: 1, first: '1954-01-01', levels, ts: '2026-12-22T19:00:00Z', level_cm: 342, outline_from_cm: 250, top_cm: 480, largest_m2: 17_170_000,
+      curve: [[0, 11, 0, 75], [250, 384, 266, 544], [350, 1472, 1260, 1612], [480, 1703, 1491, 1717]],
+      images: { n: 54, first: '2018-04-21', last: '2026-12-12' }, attribution: [CREDIT],
+      forecast: { issued_at: null, rain_from: null, rain_days: 7, days: [], past: [] },
+    },
+  };
+}
+
+/** Kredarica, invented: snow that grows to 300 cm in April and is gone in July, up to 16 December 2026. */
+function snow(table: Record<string, Answer>) {
+  const first = Date.UTC(1955, 0, 1);
+  const n = Math.round((Date.UTC(2026, 11, 16) - first) / 86_400_000) + 1;
+  const every = (f: (i: number) => number) => Array.from({ length: n }, (_, i) => Math.round(f(i)));
+  const parts = { sneg_skupni: every((i) => Math.max(0, 100 + 200 * Math.cos(((i - 100) / 365.25) * 2 * Math.PI))), sneg_novi: every((i) => (i % 9 ? 0 : 20)), t2m_klima: every((i) => (i % 21) - 12) };
+  table['GET /api/v1/series/days'] = {
+    body: {
+      first: '1955-01-01', attribution: [CREDIT],
+      series: Object.entries(parts).map(([part, values], i) => ({ key: `arso:meteo:daily:1890:${part}`, series_id: 800 + i, entity_id: 1, unit: 'cm', values })),
+    },
+  };
+}
+
 /** The buoy Vida: its 56 series, and for each a value every half hour, or a day's. */
 function buoy(table: Record<string, Answer>) {
   const parts = [
@@ -892,10 +925,13 @@ function buoy(table: Record<string, Answer>) {
 
 export function fromFile(table: Record<string, Answer>, slug: string): Record<string, Answer> {
   const file = JSON.parse(readFileSync(new URL(`../dashboards/${slug}.json`, import.meta.url), 'utf8')) as {
+    title_en: string;
     spec: { widgets: Record<string, { series_key?: string; series?: number; code?: string }> };
   };
   const numbers = new Map<string, number>();
   if (slug === 'buoy-vida') buoy(table);
+  if (slug === 'lake-cerknica') lake(table);
+  if (slug === 'kredarica') snow(table);
   for (const widget of Object.values(file.spec.widgets)) {
     if (widget.code) table[`GET /api/v1/indicators/${widget.code}`] = { body: indicator(widget.code) };
     const key = widget.series_key;
@@ -909,7 +945,7 @@ export function fromFile(table: Record<string, Answer>, slug: string): Record<st
     };
   }
   table[`GET /api/v1/dashboards/${slug}`] = {
-    body: { ...file, slug, title: slug, version: 1, updated_at: new Date().toISOString(), may_edit: false },
+    body: { ...file, slug, title: file.title_en, version: 1, updated_at: new Date().toISOString(), may_edit: false },
   };
   return table;
 }

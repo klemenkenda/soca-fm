@@ -1,5 +1,6 @@
 """The HTTP interface (plan 08): every endpoint against a small twin in a throw-away schema."""
 
+import datetime as dt
 import gzip
 import json
 import logging
@@ -1103,3 +1104,95 @@ def test_the_area_of_a_lake_that_comes_and_goes(client):
     assert got["level_cm"] == 342 and got["low_m2"] < got["area_m2"] < got["high_m2"] < got["largest_m2"]
     assert got["attribution"]
     assert client.get(f"{V1}/entities/1/water").status_code == 404
+
+
+def test_whole_series_come_by_the_day_and_without_what_the_caller_may_not_see(client):
+    from soca_fm.store import db as store_db
+
+    address = f"{V1}/series/days?key=d:one&key=d:closed&key=d:two&key=d:none"
+    assert client.get(address).status_code == 404
+    with store_db.use(None) as conn:
+        source = conn.execute(
+            "INSERT INTO source (name, title, domain, access_class) VALUES ('d', 'd', 'weather', 'public') RETURNING source_id"
+        ).fetchone()[0]
+        for key, access, rows in (
+            ("d:two", "public", [("2024-02-28T00:00Z", 1)]),
+            ("d:closed", "restricted", [("2024-02-20T00:00Z", 987654)]),
+            # two readings of a day are one value; a day without any stays empty
+            ("d:one", "public", [("2024-02-29T06:00Z", 10), ("2024-02-29T18:00Z", 20), ("2024-03-02T00:00Z", 0)]),
+        ):
+            series = conn.execute(
+                "INSERT INTO series (key, source_id, unit, access_class) VALUES (%s, %s, 'cm', %s) RETURNING series_id",
+                [key, source, access],
+            ).fetchone()[0]
+            for ts, value in rows:
+                conn.execute("INSERT INTO obs (series_id, ts, value) VALUES (%s, %s, %s)", [series, ts, value])
+        conn.commit()
+    got = ok(TestClient(create_app(listen=False)).get(address), models.SeriesDays)
+    assert got["first"] == "2024-02-28" and [s["key"] for s in got["series"]] == ["d:one", "d:two"]
+    assert [s["values"] for s in got["series"]] == [[None, 15, None, 0], [1, None, None, None]]
+    assert got["attribution"] and "987654" not in json.dumps(got)
+    assert client.get(f"{V1}/series/days").status_code == 422
+
+
+def test_the_history_of_the_lake_leaves_its_gap_and_ends_with_the_readings(client):
+    from soca_fm.store import db as store_db
+
+    assert client.get(f"{V1}/lakes/cerknica/history").status_code == 404
+    with store_db.use(None) as conn:
+        source = conn.execute(
+            "INSERT INTO source (name, title, domain, access_class) VALUES ('h', 'h', 'hydro', 'public') RETURNING source_id"
+        ).fetchone()[0]
+        for step, rows in {
+            "daily": [("2024-12-30T00:00Z", 257), ("2024-12-31T00:00Z", 255)],
+            # 23:30 UTC is already the next day here; an invalid reading counts for nothing
+            "hourly": [("2025-01-02T23:30Z", 300), ("2025-01-03T12:00Z", 310), ("2024-12-31T12:00Z", 999)],
+        }.items():
+            series = conn.execute(
+                """INSERT INTO series (key, source_id, variable, unit, statistic, kind, access_class)
+                   VALUES (%s, %s, 'water_level_cm', 'cm', 'instant', 'measured', 'public')
+                   ON CONFLICT (key) DO UPDATE SET source_id = EXCLUDED.source_id RETURNING series_id""",
+                [f"arso:hydro:surface:5680:water_level_cm:{step}", source],
+            ).fetchone()[0]
+            for ts, value in rows:
+                conn.execute("INSERT INTO obs (series_id, ts, value, flag) VALUES (%s, %s, %s, 0)", [series, ts, value])
+        conn.commit()
+    got = ok(TestClient(create_app(listen=False)).get(f"{V1}/lakes/cerknica/history"), models.WaterHistory)
+    assert got["first"] == "2024-12-30" and got["levels"] == [257, 255, None, None, 305]
+    assert got["forecast"]["days"] == [] and got["attribution"]
+
+
+def test_the_history_of_the_lake_carries_the_forecast_and_credits_its_rain(client, monkeypatch):
+    from soca_fm.infra import cerknica
+    from soca_fm.store import db as store_db
+
+    with store_db.use(None) as conn:
+        conn.execute(
+            """INSERT INTO source (name, title, domain, access_class) VALUES ('ecmwf_opendata', 'ECMWF rain', 'nwp', 'public')
+               ON CONFLICT (name) DO UPDATE SET title = EXCLUDED.title, access_class = EXCLUDED.access_class"""
+        )
+        source = conn.execute(
+            "SELECT source_id FROM source WHERE name <> 'ecmwf_opendata' AND access_class = 'public' LIMIT 1"
+        ).fetchone()[0]
+        series = conn.execute(
+            """INSERT INTO series (key, source_id, variable, unit, statistic, kind, access_class)
+               VALUES (%s, %s, 'water_level_cm', 'cm', 'instant', 'measured', 'public')
+               ON CONFLICT (key) DO UPDATE SET variable = EXCLUDED.variable RETURNING series_id""",
+            [cerknica.LEVEL + "daily", source],
+        ).fetchone()[0]
+        conn.execute(
+            "INSERT INTO obs (series_id, ts, value, flag) VALUES (%s, '2024-12-29T00:00Z', 250, 0) ON CONFLICT DO NOTHING",
+            [series],
+        )
+        conn.commit()
+    days = [
+        {"day": dt.date(2026, 12, 23), "level_cm": [320, 340, 360], "area_m2": cerknica._m2(320, 340, 360)},
+        {"day": dt.date(2026, 12, 24), "level_cm": [470, 485, 500], "area_m2": cerknica._m2(470, 485, 500)},
+    ]
+    ahead = {"issued_at": dt.datetime(2026, 12, 22, 8, 20, tzinfo=dt.UTC), "rain_from": "2026-12-22T00:00:00+00:00",
+             "rain_days": 7, "days": days, "past": [{"year": 2010, "level_cm": [319, None, 317]}]}  # fmt: skip
+    monkeypatch.setattr(cerknica, "outlook", lambda conn, at: ahead)
+    got = ok(TestClient(create_app(listen=False)).get(f"{V1}/lakes/cerknica/history"), models.WaterHistory)
+    assert got["forecast"]["days"][0]["level_cm"] == [320, 340, 360] and got["forecast"]["rain_days"] == 7
+    assert got["forecast"]["past"][0]["year"] == 2010
+    assert "ECMWF rain" in str(got["attribution"])

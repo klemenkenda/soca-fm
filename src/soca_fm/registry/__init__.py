@@ -119,9 +119,10 @@ def sync(
     raw = Path(raw)
     names = folders(raw)
     wanted = sorted(set(only)) if only else names
-    unknown = sorted(set(wanted) - set(names))
+    unknown = sorted(set(wanted) - set(names) - sources.ACCESS.keys())
     if unknown:
         raise ValueError(f"no series.jsonl under {raw} for: {', '.join(unknown)}")
+    wanted = [name for name in wanted if name in names]  # a source of events alone has no series
     version = rules_version()
     now = {name: signature(raw, name, version) for name in names}
     with db.use(conn) as c:

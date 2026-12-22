@@ -175,6 +175,34 @@ def water(entity_id: int, request: Request, db: Database, access: Caller) -> Res
 
 
 @router.get(
+    "/lakes/cerknica/history",
+    response_model=models.WaterHistory,
+    summary="Lake Cerknica day by day since 1954",
+    responses=NOT_FOUND,
+)
+def cerknica_history(request: Request, db: Database, access: Caller) -> Response:
+    """The mean level of every day at Dolenje Jezero and the curve that turns a level into an area with its range.
+    The area is calculated by us, not measured. `forecast` holds the coming days with their range, and what the lake did
+    in earlier years from a similar level. ARSO has not published the levels of 2025 to 16 November 2026."""
+
+    def build() -> tuple[Any, set[int]]:
+        keys = {step: [cerknica.LEVEL + part for part in parts] for step, (parts, _, _) in cerknica.FROM.items()}
+        days, sources = registry.level_by_day(db.conn, access, keys["daily"], keys["live"])
+        if not days:
+            raise not_found("history of this lake")
+        level = registry.newest(db.conn, access, cerknica.LEVEL + "live") or {}
+        lake = registry.by_code(db.conn, access, cerknica.SCHEME, cerknica.CODE)
+        out = cerknica.history(days)
+        out |= {"entity_id": lake, "ts": level.get("ts"), "level_cm": level.get("value")}
+        out["forecast"] = cerknica.outlook(db.conn, dt.datetime.now(dt.UTC))
+        if out["forecast"]["days"]:  # made with its rain
+            sources |= set(registry.source_ids(db.conn, access, [cerknica.RAIN]).values())
+        return {**out, "attribution": credits(request, db, sources)}, sources
+
+    return cache.respond(request, access, ttl=cache.TTL_LIST, live=True, build=build)
+
+
+@router.get(
     "/entities/{entity_id}/related",
     response_model=models.Neighbourhood,
     summary="The entities reached along relations",

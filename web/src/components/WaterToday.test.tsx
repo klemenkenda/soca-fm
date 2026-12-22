@@ -17,7 +17,7 @@ const show = async (hours: number, water: object) => {
     'GET /api/v1/entities/5/water': {
       body: {
         level_cm: 342, ts: new Date(Date.now() - hours * 3.6e6).toISOString(), area_m2: null, low_m2: null, high_m2: null, why_not: null,
-        top_cm: 480, largest_m2: 17_170_000, images: { n: 54, first: '2018-04-21', last: '2026-12-12' }, attribution: [], ...water,
+        top_cm: 480, outline: null, outline_from_cm: 250, largest_m2: 17_170_000, images: { n: 54, first: '2018-04-21', last: '2026-12-12' }, attribution: [], ...water,
       },
     },
   });
@@ -28,7 +28,7 @@ const fact = (term: string) => screen.queryByText(term, { selector: 'dt' })?.nex
 
 test('the area now comes with its range, says that it is calculated, and from what', async () => {
   await show(1, { area_m2: 13_940_000, low_m2: 11_100_000, high_m2: 15_340_000 });
-  expect(fact('Area now')).toMatch(/^about 13\.9 km² \(between 11\.1 km² and 15\.3 km²\)/);
+  expect(fact('Area now')).toMatch(/^About 13\.9 km² \(between 11\.1 km² and 15\.3 km²\)/);
   expect(fact('Area now')).toMatch(/not measured/);
   expect(fact('Area now')).toMatch(/54 satellite images.*December 2026.*used for the range too/);
   expect(fact('Area now')).toMatch(/Probably too low: a map by ZRC SAZU/);
@@ -45,4 +45,9 @@ test('without an area it says why', async () => {
 test('a level higher than on any image gives no area', async () => {
   await show(1, { why_not: 'too_high', level_cm: 512 });
   expect(fact('Area now')).toMatch(/^Not known: the level at Dolenje Jezero is 512 cm, higher than on any .*480 cm/);
+});
+
+test('the page leads to the lake on the map', async () => {
+  await show(1, { area_m2: 13_940_000, low_m2: 11_100_000, high_m2: 15_340_000 });
+  expect(screen.getByRole('link', { name: 'Show it on the map' })).toHaveAttribute('href', '/objects?entity=5');
 });
