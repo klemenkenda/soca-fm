@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Eurostat's datasets are asked for once a week (code)
+
+- New job `eurostat_refresh`, D-162: every seven days one request for the table of contents, then only the datasets updated since our copy, each whole. On 23 December five of our 15 were: electricity and gas supply, construction, retail trade, unemployment.
+- The rules it shares with `sistat_refresh` moved into `ingest/updates.py`.
+- To deploy: pull; the supervisor starts the job by itself.
+
 ## 2026-12-23: Kredarica plays smoothly on slow devices too (code)
 
 - When frames come late, the picture of the hut is drawn more lightly, step by step: fewer flakes, fewer points, numbers that change less often. It goes back only after a while. Date and number formats are made once instead of for every text.
