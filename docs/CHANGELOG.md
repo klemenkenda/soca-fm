@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Rain, snow and natural radiation: a dashboard to learn from and to try out, D-155 (code)
+
+- New: `/dashboards/radioactivity`, six parts: rain (first a guess, then the measured course), a what-if with rain, snow and still or windy nights, a winter under snow, still nights, the rain front of 17 September over all stations, and height.
+- Closed: the dashboard is `restricted`, so it is neither listed nor opened without that data class, and its values, the what-if included, need a grant for `radioaktivnost`. New answers under `/api/v1/radiation`.
+- The scene is an illustration of the fields at Rateče, painted by a script from a photograph by Tiia Monto (CC BY-SA 3.0, named below the picture), in summer and under snow.
+- To deploy: pull, `jobs restart api`, web build, `python -m soca_fm.api.dashboards sync`. No migration.
+
 ## 2026-12-23: An icon for every kind of power plant, D-163 (code)
 
 - On the map of objects the 859 power plants are told apart: 713 solar, 119 hydro, 16 wind, 3 thermal, 3 waste, 2 biogas, 1 biomass, 1 pumped storage (Avče), 1 nuclear (Krško). Each kind has an icon and a colour of its own and a switch in the list, with one switch for all.

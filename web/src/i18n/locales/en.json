@@ -87,6 +87,16 @@
     "asOf": "{{time}} ({{age}})",
     "of": "of {{total}}"
   },
+  "radiation": {
+    "view": {
+      "rain": "Rain: how high does it go?",
+      "whatif": "Try it: rain, snow and a still night",
+      "snow": "A winter under snow",
+      "night": "Still nights",
+      "front": "A rain front crosses the country",
+      "height": "Does height matter?"
+    }
+  },
   "snow": {
     "about": "How it is measured and what is drawn",
     "view": {
@@ -1884,7 +1894,8 @@
       "exposure_buildings": "Single buildings",
       "lake": "Lake Cerknica",
       "snow": "Snow on Kredarica",
-      "buoy": "Buoy Vida"
+      "buoy": "Buoy Vida",
+      "radiation": "Natural radiation"
     },
     "counts": {
       "open_alarms": "Open alarms",
