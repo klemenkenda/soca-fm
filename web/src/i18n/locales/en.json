@@ -446,7 +446,7 @@
     "range": "About {{area}} (between {{low}} and {{high}})",
     "how": "Calculated by us from the level at Dolenje Jezero, not measured.",
     "fitted": "The calculation and its range come from {{n}} satellite images from {{first}} to {{last}}. In December 2026 there was more water than calculated at first, for a reason we do not know; those images were then used for the range too, so it has not been tested on newer ones.",
-    "other": "Probably too low: a map by ZRC SAZU (2026), drawn also from ground height and 13 level gauges, shows 1.5 to 2.4 km² more at levels from 140 to 420 cm, and up to 4.3 km² more above that. It may count water under plants, which satellites do not see.",
+    "other": "Probably too low: a map by ZRC SAZU (2026), drawn also from ground height and 13 level gauges, shows 1.5 to 2.4 km² more at levels from 140 to 420 cm, and up to 4.3 km² more above that. The upper end of the range therefore reaches to that map. It may count water under plants, which satellites do not see.",
     "summer": "From May to September less certain: only images from October to April were used, since plants hide the water in summer.",
     "why": {
       "old": "Not known now: the newest level at Dolenje Jezero is from {{age}}, and we show no area from a level older than 6 hours.",

@@ -4,7 +4,8 @@
   that satellites saw, since it has no fixed one. The two gauges in it get the relation ``measures``.
 - **The area is calculated, not measured**: from the level at Dolenje Jezero (ARSO 5680), by a curve fitted on clear
   Sentinel-2 scenes of October to April (``assets/cerknica.json``, made by ``scripts/build_cerknica.py``). Three series
-  say it: the area, and the ends of the range that holds 9 of 10 errors on years not used for the fit. They stand
+  say it: the area, and the ends of the range that holds 9 of 10 errors on years not used for the fit, its upper end
+  reaching at least to an independent map (ZRC SAZU, 2026), which has more water than our curve. They stand
   once by the day (``daily``, from ARSO's validated archive) and once at the times of the gauge (``live``).
 - **No value** where the gauge has none (ARSO publishes none of 2025-01-01 to 2026-11-16) and above ``top_cm``, where
   no scene was seen.

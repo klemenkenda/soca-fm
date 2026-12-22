@@ -125,3 +125,9 @@ def test_the_outline_is_that_of_the_level_and_none_where_it_is_uncertain():
     assert cerknica.now(480.0, LIVE, at)["outline"] == cerknica.outlines()[480]
     low = cerknica.now(249.0, LIVE, at)
     assert low["outline"] is None and low["area_m2"] > 0 and low["outline_from_cm"] == 250
+
+
+def test_the_range_reaches_to_the_independent_map():
+    zrc = {200: 335, 260: 689, 300: 1177, 340: 1558, 400: 1843, 480: 2135}
+    for level, ha in zrc.items():
+        assert cerknica.area([level])[0][2] * 100 >= ha - 0.01

@@ -7,7 +7,8 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-22: The water of Lake Cerknica on the map of objects (code)
 
 - The lake chosen on the map of objects: the water at today's level is filled, the largest extent is a dashed edge. Below 250 cm no outline, and the page says why. Tiles of entities have a new property `changes`.
-- To deploy: pull, `jobs restart api`, web build. After the lake itself is there.
+- The upper end of the area's range now reaches to the independent map of ZRC SAZU (2026), which has more water than our curve; before, the range very probably missed the truth at most levels.
+- To deploy: pull, `infra cerknica --again` (writes the area and its range anew, about 77,000 values), `jobs restart api`, web build.
 
 ## 2026-12-22: Lake Cerknica and its area now, D-143 (code)
 
