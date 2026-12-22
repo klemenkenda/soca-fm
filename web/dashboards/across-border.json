@@ -4,8 +4,8 @@
   "access_class": "internal",
   "spec": {
     "category": "environment",
-    "about_en": "The Soča, the Vipava and the Nadiža after they leave Slovenia, and the sea off Trieste and Grado.",
-    "about_sl": "Soča, Vipava in Nadiža, ko zapustijo Slovenijo, ter morje pred Trstom in Gradežem.",
+    "about_en": "The Drava and the Mura before they reach Slovenia, the Soča, the Vipava and the Nadiža after they leave it, and the sea off Trieste and Grado.",
+    "about_sl": "Drava in Mura, preden prideta v Slovenijo, Soča, Vipava in Nadiža, ko jo zapustijo, ter morje pred Trstom in Gradežem.",
     "draft": true,
     "layout": [
       {
@@ -51,9 +51,23 @@
         "h": 5
       },
       {
-        "id": "note",
+        "id": "drava",
         "x": 0,
         "y": 15,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "mura",
+        "x": 6,
+        "y": 15,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "note",
+        "x": 0,
+        "y": 20,
         "w": 12,
         "h": 3
       }
@@ -98,10 +112,22 @@
         "title_en": "Highest waves off Grado",
         "title_sl": "Najvišji valovi pred Gradežem"
       },
+      "drava": {
+        "type": "timeseries",
+        "series_key": "ehyd:213595:discharge_m3s",
+        "title_en": "Drava at Lavamünd, before the border: discharge",
+        "title_sl": "Drava v Labotu, pred mejo: pretok"
+      },
+      "mura": {
+        "type": "timeseries",
+        "series_key": "ehyd:211490:discharge_m3s",
+        "title_en": "Mura at Mureck, before the border: discharge",
+        "title_sl": "Mura v Cmureku, pred mejo: pretok"
+      },
       "note": {
         "type": "text",
-        "md_en": "**How to read this.** Automatic readings of the civil protection of Friuli Venezia Giulia, which nobody has validated. Do not read a gain or loss of water from the difference to ARSO's gauges upstream. No high-water levels are known here, so nothing on this page raises a warning. Sea level is not comparable with Koper: it counts from another zero. Waves can be hours late.",
-        "md_sl": "**Kako brati.** Samodejne meritve civilne zaščite Furlanije - Julijske krajine, ki jih nihče ne preverja. Iz razlike do postaj ARSO više ob toku ne sklepajte, koliko vode je reka dobila ali izgubila. Visokovodne vrednosti tu niso znane, zato s te strani ni opozoril. Višina morja ni primerljiva s Koprom, ker se šteje od druge ničle. Podatki o valovih lahko zamujajo več ur."
+        "md_en": "**How to read this.** The Drava and the Mura are shown before they reach Slovenia (eHYD, Austria; about one value an hour, normally 45 to 90 minutes old; power plants regulate both). The other rivers and the sea are in Italy (civil protection of Friuli Venezia Giulia). All are raw readings that nobody has validated. Do not read a gain or loss of water from the difference to ARSO's gauges. No high-water levels are known here, so nothing on this page raises a warning. Sea level is not comparable with Koper: it counts from another zero. Waves can be hours late.",
+        "md_sl": "**Kako brati.** Drava in Mura sta prikazani, preden prideta v Slovenijo (eHYD, Avstrija; približno ena vrednost na uro, običajno stara od 45 do 90 minut; obe uravnavajo elektrarne). Druge reke in morje so v Italiji (civilna zaščita Furlanije - Julijske krajine). Vse so surove meritve, ki jih nihče ni preveril. Iz razlike do postaj ARSO ne sklepajte, koliko vode je reka dobila ali izgubila. Visokovodne vrednosti tu niso znane, zato s te strani ni opozoril. Višina morja ni primerljiva s Koprom, ker se šteje od druge ničle. Podatki o valovih lahko zamujajo več ur."
       }
     }
   }

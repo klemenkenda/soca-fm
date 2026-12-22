@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: The Austrian gauges in the web application (code)
+
+- The dashboard Rivers and sea across the border has the Drava at Lavamünd and the Mura at Mureck too, before they reach Slovenia. The credit of `ehyd` says that its readings are not validated, and its page what cannot be compared. The note on `geosphere` says which maps have its stations.
+- To deploy: pull, web build, then `python -m soca_fm.api.dashboards sync`.
+
 ## 2026-12-22: Rivers in southern Austria, live (code)
 
 - New source `ehyd`: the discharge of the Drava, the Mura and their tributaries above the border, and the level of seven lakes in Carinthia (D-133).
