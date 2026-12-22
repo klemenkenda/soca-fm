@@ -46,7 +46,7 @@ From the operation, 2026-12-22 (the owner):
   - *Columns that refer to them:* `series.source_id` and `quantity_id`, `event.source_id`, `ingest_file.source_id`, `source_grant.source_id`, `forecast_run.model_id`, `forecast_score.model_id`. The observations and the forecast values hold none of the three, so no compressed chunk should be concerned. The largest tables are `event` (1.6 GB with its indexes), `series` (345 MB) and `forecast_score` (167 MB), measured on 2026-12-22.
   - *How:* the migration rewrites these tables and locks them meanwhile. First list them anew with their size, compressed chunks and dependent views, functions and constraints; rehearse on a copy and write down the time; then in a quiet hour with a fresh dump, the owner present.
   - *What stays `smallint`:* flags, quantiles, classes, levels and years. They have few values, and in the observations every byte counts.
-  - *Brief form, done: numbers are only spent on what is new (#282); a check that warns at 70 % is in #297. On 2026-12-22 the highest numbers were 16,653 for quantities, 6,329 for sources and 1,628 for models, with 134, 59 and 10 rows.*
+  - *Brief form, done: numbers are only spent on what is new (#282); a check warns at 70 % (#297). On 2026-12-22 the highest numbers were 16,653 for quantities, 6,329 for sources and 1,628 for models, with 134, 59 and 10 rows.*
 
 ## B. Checks of the same kind in other plans
 
