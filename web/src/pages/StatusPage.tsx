@@ -66,7 +66,7 @@ export function StatusPage() {
   const operator = hasRole(me.data, 'operator');
   const expected = useExpected(lang);
   // the situation itself (official warnings, hazards) is on the pages Slovenia now and Alerts
-  const alerts = useAlerts(['data', 'system'], lang, operator);
+  const alerts = useAlerts(['values', 'data', 'system'], lang, operator);
   const [params, setParams] = useSearchParams();
   const open = params.get('open');
   const show = (id: string | null) => {
@@ -170,7 +170,7 @@ export function StatusPage() {
   // what the rules found wrong with sensors and sources is for operators
   const faults: Tile[] = !operator
     ? []
-    : (['data', 'system'] as const).map((kind) => {
+    : (['values', 'data', 'system'] as const).map((kind) => {
         const items = openAlerts.filter((a) => a.class === kind);
         return {
           id: `alerts.${kind}`,
@@ -182,7 +182,7 @@ export function StatusPage() {
               <p className={css.about}>{t(`status.aboutAlerts.${kind}`)}</p>
               <AlertList items={items.slice(0, 30)} />
               <p className={css.link}>
-                <Link to="/alerts">{t('status.openAlerts')}</Link>
+                <Link to={`/alerts?class=${kind}`}>{t('status.openAlerts')}</Link>
               </p>
             </>
           ),

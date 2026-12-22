@@ -129,7 +129,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("subscribe", help="a recipient of notifications")
     p.add_argument("--to", required=True, help="a mail address, or the address a webhook posts to")
     p.add_argument("--channel", default="mail", choices=notify.CHANNELS)
-    p.add_argument("--classes", default="hazard", help="of system,data,hazard (default hazard)")
+    p.add_argument("--classes", default="hazard", help="of system,data,values,hazard (default hazard)")
     p.add_argument("--min-level", default="warning", choices=("info", "warning", "alarm"))
     p.add_argument("--quantities", default="", help="codes, comma-separated (default: all)")
     p.add_argument("--team", action="store_true", help="a member of the team: receives hazard alerts before outbound")

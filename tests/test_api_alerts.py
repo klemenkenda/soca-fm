@@ -51,7 +51,8 @@ def alerts(twin):  # noqa: F811
         ids["ended"] = add("pm10_1d_warning", "hazard", "warning", 14, 2, "S2: PM10 above the information threshold",
                            state="closed", closed="2026-12-16T20:00Z")  # fmt: skip
         ids["internal"] = add("pm10_1d_warning", "hazard", "warning", INTERNAL, 9, "SECRET-alert-internal")
-        ids["data"] = add("range", "data", "warning", 1, 1, "SECRET-alert-data")
+        ids["values"] = add("range", "values", "warning", 1, 1, "SECRET-alert-values")
+        ids["silent"] = add("stale", "data", "warning", 1, 1, "SECRET-alert-silent")
         ids["system"] = add(
             "scheduler_alarm", "system", "alarm", None, None, "SECRET-alert-system", subject="scheduler:disk"
         )
@@ -77,7 +78,7 @@ def test_everybody_sees_the_hazards_of_what_they_may_see(app, alerts):  # noqa: 
     names = {q["code"]: q["name"] for q in anybody.get(V1 + "/quantities", params={"lang": "sl"}).json()["items"]}
     assert sl["title"] == f"{item['place']}: {names['pm10']}: {sl['label']}" and sl["text"] is None
     assert item["class"] == "hazard" and item["quantity"] == "pm10" and item["place"] and item["lon"] is not None
-    for hidden in ("internal", "data", "system"):
+    for hidden in ("internal", "values", "silent", "system"):
         assert anybody.get(V1 + f"/alerts/{alerts[hidden]}").status_code == 404, hidden
     assert anybody.get(V1 + f"/alerts/{alerts['warning']}").json()["evidence"]["threshold"] == 50
 
@@ -86,7 +87,9 @@ def test_operators_see_system_and_data_alerts_and_nobody_shares_their_answers(ap
     operator = TestClient(app, headers={"Authorization": "Bearer ops"})
     r = operator.get(V1 + "/alerts")
     assert r.headers["cache-control"] == "no-store"
-    assert {"SECRET-alert-data", "SECRET-alert-system"} <= titles(r) and "SECRET-alert-internal" not in titles(r)
+    assert {"SECRET-alert-values", "SECRET-alert-silent", "SECRET-alert-system"} <= titles(
+        r
+    ) and "SECRET-alert-internal" not in titles(r)
     assert titles(insider.get(V1 + "/alerts", params={"class": "hazard"})) >= {"SECRET-alert-internal"}  # the grant
     assert "SECRET-alert-system" not in titles(insider.get(V1 + "/alerts"))  # a grant on data is not the scope ops
     assert "SECRET" not in TestClient(app).get(V1 + "/alerts").text  # after the operator: nothing of theirs came back
@@ -168,7 +171,7 @@ def test_cap_messages_follow_the_standard(app, alerts, monkeypatch):  # noqa: F8
     ended = _cap(anybody, alerts["ended"])
     assert ended.findtext("cap:msgType", namespaces=NS) == "Cancel"
     assert ended.find("cap:info", NS).findtext("cap:urgency", namespaces=NS) == "Past"
-    for not_cap in ("data", "system", "internal"):
+    for not_cap in ("values", "silent", "system", "internal"):
         assert anybody.get(V1 + f"/cap/{alerts[not_cap]}").status_code == 404, not_cap
 
 

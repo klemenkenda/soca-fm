@@ -92,7 +92,7 @@ def data_alerts(conn: Conn, access: Access) -> Row:
         access,
         "coalesce(so.name, '') AS name, r.label_en AS detail_en, r.label_sl AS detail_sl, count(*) AS value, "
         f"{_WORST}, s.source_id, max(a.opened_at) AS ts",
-        "a.class = 'data'",
+        "a.class IN ('data', 'values')",
         "GROUP BY 1, 2, 3, 6 ORDER BY 4 DESC, 1, 2",
     )
     return _answer(sum(r["value"] for r in rows), rows)

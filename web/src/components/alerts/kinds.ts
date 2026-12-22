@@ -11,8 +11,10 @@ import { formatDuration, formatNumber, formatTime, formatUnit } from '../../form
 
 export type Shape = 'hazard' | 'sensor' | 'source' | 'report';
 export const HAZARDS = ['water', 'air', 'radiation', 'temperature', 'other'] as const;
-export const FAULTS = ['silent', 'gap', 'flatline', 'range', 'spike', 'jump', 'neighbour'] as const;
-export type Glyph = (typeof HAZARDS)[number] | (typeof FAULTS)[number] | 'system' | 'jam';
+/** Nothing comes, or not everything (class `data`); what comes looks wrong (class `values`). */
+export const MISSING = ['silent', 'gap'] as const;
+export const WRONG = ['jump', 'spike', 'flatline', 'range', 'neighbour'] as const;
+export type Glyph = (typeof HAZARDS)[number] | (typeof MISSING)[number] | (typeof WRONG)[number] | 'system' | 'jam';
 
 const OF_QUANTITY: Record<string, Glyph> = {
   discharge: 'water',

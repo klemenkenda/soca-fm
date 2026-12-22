@@ -301,18 +301,21 @@ function TroubleCount({ mini }: { mini: boolean }) {
 }
 
 /** Beside "Alerts" in the menu: how many official warnings there are, how many
- * alerts are open (both red when one is an alarm), how many the forecasts expect and how
+ * alerts are open (both red when one is an alarm), for operators how many values look wrong, how many the forecasts expect and how
  * many incidents the last day had. Where the menu is only icons there is room for one number, their sum. */
 function AlertCount({ mini }: { mini: boolean }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const open = useAlerts(['hazard'], lang).data?.items ?? [];
+  const operator = hasRole(useMe().data, 'operator');
+  const wrong = useAlerts(['values'], lang, operator).data?.items ?? [];
   const expected = useExpected(lang).data?.items.length ?? 0;
   const incidents = useIncidents().items.length;
   const official = useOfficial().groups;
   const counts = [
     { of: 'official', n: official.length, text: t('official.count', { count: official.length }) },
     { of: 'open', n: open.length, text: t('alerts.count', { count: open.length, n: open.length }) },
+    { of: 'values', n: wrong.length, text: t('alerts.values', { count: wrong.length }) },
     { of: 'expected', n: expected, text: t('expected.count', { count: expected }) },
     { of: 'incidents', n: incidents, text: t('incidents.count', { count: incidents }) },
   ].filter((c) => c.n > 0);
@@ -321,9 +324,10 @@ function AlertCount({ mini }: { mini: boolean }) {
   const words = counts.map((c) => c.text).join(', ');
   const alarms: Record<string, boolean> = {
     open: open.some((a) => a.level === 'alarm'),
+    values: wrong.some((a) => a.level === 'alarm'),
     official: official.some(([o]) => o!.severity === 3),
   };
-  const alarm = alarms.open || alarms.official || undefined;
+  const alarm = alarms.open || alarms.official || alarms.values || undefined;
   return (
     <span className={css.badges} title={words}>
       {mini ? (
