@@ -31,6 +31,8 @@ import { areaOf, byArea, SEVERITY_COLOUR } from '../components/board/official';
 import { AlertIcon } from '../components/alerts/AlertIcon';
 import { detailOf, glyphOf, shapeOf } from '../components/alerts/kinds';
 import { Attribution } from '../components/Attribution';
+import { eventColour, quakeColour } from '../colours';
+import { QuakeLegend } from '../components/overview/QuakeLegend';
 import { colourOf, FAMILIES, familyOf, type Family } from '../components/catalogue/fields';
 import {
   BASEMAPS,
@@ -52,7 +54,7 @@ import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
 import {
   formatAge,
-  formatCompact,
+  formatCount,
   formatInstant,
   formatLocalDay,
   formatNumber,
@@ -74,7 +76,7 @@ const KIND_OF: Record<string, string> = {
   statistic: 'statistics',
 };
 const KINDS = ['measured', 'satellite', 'models', 'statistics'];
-/** Event layers in a fixed order, each with its categorical slot: the colour follows the layer. */
+/** Event layers in a fixed order; their colours are those of every page (colours.ts). */
 const EVENT_LAYERS = [
   'lightning',
   'intervention',
@@ -500,7 +502,7 @@ export function MapPage() {
     return by;
   }, [summary.data, groupOf]);
   const cells: HeatCell[] = useMemo(() => {
-    const found: { lon: number; lat: number; group: string; n: number }[] = [];
+    const found: { lon: number; lat: number; group: string; n: number; magnitude?: number | null }[] = [];
     if (long) {
       for (const d of densityData) for (const c of d?.cells ?? []) found.push({ ...c, group: d!.type });
     } else {
@@ -509,8 +511,9 @@ export function MapPage() {
         const group = groupOf(c.type);
         if (!heat.has(group)) continue;
         const k = `${group}|${c.lon}|${c.lat}`;
-        const cell = by.get(k) ?? { lon: c.lon, lat: c.lat, group, n: 0 };
+        const cell = by.get(k) ?? { lon: c.lon, lat: c.lat, group, n: 0, magnitude: null };
         cell.n += c.n;
+        if (c.magnitude != null) cell.magnitude = Math.max(cell.magnitude ?? -9, c.magnitude);
         by.set(k, cell);
       }
       found.push(...by.values());
@@ -526,9 +529,13 @@ export function MapPage() {
     return found.map((c) => ({
       lon: c.lon,
       lat: c.lat,
-      colour: `var(--cat-${EVENT_LAYERS.indexOf(c.group) + 1})`,
-      strength: Math.min(1, Math.sqrt(c.n / top.get(c.group)!)),
-      tip: [eventName(c.group), t('overview.eventCount', { count: c.n, n: formatNumber(c.n, lang) })],
+      colour: c.group === 'earthquake' ? quakeColour(c.magnitude) : eventColour(c.group),
+      strength: c.group === 'earthquake' ? 1 : Math.min(1, Math.sqrt(c.n / top.get(c.group)!)),
+      tip: [
+        eventName(c.group),
+        t('overview.eventCount', { count: c.n, n: formatNumber(c.n, lang) }),
+        c.magnitude != null ? `${t('overview.magnitude')} ${c.n > 1 ? '≤ ' : ''}${formatNumber(c.magnitude, lang, 1)}` : '',
+      ].filter(Boolean),
     }));
     // eventName reads types.data, which groupOf already follows
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -823,7 +830,7 @@ export function MapPage() {
                                       onChange={(e) => toggle([`${kind}|${src}`], e.target.checked)}
                                     />
                                     <span className={css.srcName}>{shortOf(src)}</span>
-                                    <span className={css.n}>{formatCompact(n, lang)}</span>
+                                    <span className={css.n}>{formatCount(n, lang)}</span>
                                   </label>
                                 </li>
                               ))}
@@ -866,8 +873,8 @@ export function MapPage() {
             </select>
           </div>
           <ul className={css.heat}>
-            {EVENT_LAYERS.filter((g) => types.data?.has(g)).map((g, i) => (
-              <li key={g}>
+            {EVENT_LAYERS.filter((g) => types.data?.has(g)).map((g) => (
+              <li key={g} data-none={totalOf(g) === 0 || undefined}>
                 <label className={css.check}>
                   <input
                     type="checkbox"
@@ -883,13 +890,13 @@ export function MapPage() {
                   />
                   <span
                     className={css.swatch}
-                    style={{ background: `var(--cat-${EVENT_LAYERS.indexOf(g) + 1})` }}
+                    style={{ background: eventColour(g) }}
                     aria-hidden="true"
-                    data-i={i}
                   />
                   <span className={css.srcName}>{eventName(g)}</span>
-                  <span className={css.n}>{totalOf(g) === undefined ? '' : formatNumber(totalOf(g)!, lang)}</span>
+                  <span className={css.n}>{totalOf(g) === undefined ? '' : formatCount(totalOf(g)!, lang)}</span>
                 </label>
+                {g === 'earthquake' && heat.has(g) && <QuakeLegend />}
                 {g === 'traffic_accident' && long && heat.has(g) && (
                   <label className={`${css.check} ${css.sub}`}>
                     <input type="checkbox" checked={seriousOnly} onChange={(e) => setSeriousOnly(e.target.checked)} />

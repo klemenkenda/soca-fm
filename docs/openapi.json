@@ -1985,6 +1985,18 @@
             "title": "Lon",
             "type": "number"
           },
+          "magnitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The strongest of the cell's earthquakes; null for other types.",
+            "title": "Magnitude"
+          },
           "n": {
             "title": "N",
             "type": "integer"
@@ -2632,6 +2644,18 @@
             "description": "West edge of the cell.",
             "title": "Lon",
             "type": "number"
+          },
+          "magnitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The strongest of the cell's earthquakes; null for other types.",
+            "title": "Magnitude"
           },
           "n": {
             "title": "N",

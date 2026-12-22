@@ -1,3 +1,4 @@
+import { temperatureColour } from '../../colours';
 import { busy, coloursOf, fieldOf, valueOf } from './fields';
 
 const field = {
@@ -23,9 +24,11 @@ test('a packed grid gives its steps back, and the value of each', () => {
   expect(valueOf(field, 1)).toBe(-4);
 });
 
-test('temperature is coloured around 0 °C, the rest from little to much', () => {
-  expect(coloursOf(field)).toEqual([3, 4, 5, 6, 7].map((i) => `var(--div-${i})`));
-  expect(coloursOf({ ...field, min: 2 })[0]).toBe('var(--div-4)');
+test('temperature has the colours of its degrees, the rest from little to much', () => {
+  const ramp = coloursOf(field);
+  expect([ramp[0], ramp.at(-1)]).toEqual([temperatureColour(-4), temperatureColour(10)]);
+  expect(coloursOf({ ...field, min: 2 })[0]).toBe(temperatureColour(2));
+  expect(coloursOf({ ...field, id: 'wind_speed' })[0]).toBe('var(--wind-1)');
   expect(coloursOf({ ...field, id: 'pm10' })[0]).toBe('var(--heat-1)');
   expect(coloursOf({ ...field, id: 'precipitation_climate' })).toHaveLength(6);
 });

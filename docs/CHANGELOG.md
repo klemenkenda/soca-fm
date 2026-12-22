@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: The map in the shared colours (code)
+
+- Temperature over the country in the fixed colours of its degrees, kinds of events in the colours of every page, cells of earthquakes by the strongest magnitude (D-127). Smaller dots over the whole country, larger from near; names of sources in full, counts in full.
+- New: `magnitude` in the cells of `GET /api/v1/events/summary` and `/events/density`.
+- To deploy: pull, web build, restart of `api`. No migration.
+
 ## 2026-12-22: Slovenia now, colours and details (code)
 
 - New colours and number format for every page (D-127). The numbers at the top have icons, colours and what the last day brought; wider bars for rain and snow; the latest events say where; credits are short.

@@ -2664,6 +2664,11 @@ export interface components {
              * @description West edge of the cell.
              */
             lon: number;
+            /**
+             * Magnitude
+             * @description The strongest of the cell's earthquakes; null for other types.
+             */
+            magnitude?: number | null;
             /** N */
             n: number;
         };
@@ -2956,6 +2961,11 @@ export interface components {
              * @description West edge of the cell.
              */
             lon: number;
+            /**
+             * Magnitude
+             * @description The strongest of the cell's earthquakes; null for other types.
+             */
+            magnitude?: number | null;
             /** N */
             n: number;
             /** Type */
