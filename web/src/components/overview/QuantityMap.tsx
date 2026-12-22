@@ -11,6 +11,7 @@ import { impossible, LeftOut } from '../possible';
 import { barTop, diverging, inBox, inside, plausible, sequential, WIND, type Classes } from './geo';
 import css from './overview.module.css';
 import { BAR_MAX, SloveniaMap, type Station } from './SloveniaMap';
+import { placeName } from '../../placeName';
 
 /** How each layer's values are shown: degrees in their fixed colours, quantiles in one hue, or bars of the amount. */
 const DEGREES = new Set(['air_temperature', 'water_temperature']);
@@ -110,7 +111,7 @@ export function QuantityMap({ quantity: layer }: { quantity: string }) {
     tip: (
       <>
         <b>
-          {s.name}
+          {placeName(s.name, t)}
           {abroad(s) && ` (${s.country})`}
         </b>
         <span>
@@ -147,7 +148,7 @@ export function QuantityMap({ quantity: layer }: { quantity: string }) {
       </div>
       <LeftOut
         places={implausible.length}
-        title={implausible.map((s) => `${s.name}: ${formatNumber(s.value, lang, 3)} ${formatUnit(s.unit)}`).join('\n')}
+        title={implausible.map((s) => `${placeName(s.name, t)}: ${formatNumber(s.value, lang, 3)} ${formatUnit(s.unit)}`).join('\n')}
       />
       {fresh.length > 0 && (
         <details className={css.table}>
@@ -166,7 +167,7 @@ export function QuantityMap({ quantity: layer }: { quantity: string }) {
                 .map((s) => (
                   <tr key={s.series_id}>
                     <td>
-                      <Link to={`/series/${s.series_id}`}>{s.name}</Link>
+                      <Link to={`/series/${s.series_id}`}>{placeName(s.name, t)}</Link>
                       {abroad(s) && ` (${s.country})`}
                     </td>
                     <td className={css.num}>

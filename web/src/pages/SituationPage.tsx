@@ -35,6 +35,7 @@ import { SeriesChart } from '../components/SeriesChart';
 import { Answer, Failed, Loading } from '../components/states';
 import { formatInstant, formatNumber, formatUnit, plainCode } from '../format';
 import { useTheme } from '../hooks';
+import { placeName } from '../placeName';
 import page from './page.module.css';
 
 const LeafletMap = lazy(() => import('../components/map/Leaflet').then((m) => ({ default: m.LeafletMap })));
@@ -123,7 +124,7 @@ export function SituationPage() {
           expected={!!a.alert.expected}
         />
       }
-      title={a.alert.place ?? a.alert.title}
+      title={a.alert.place ? placeName(a.alert.place, t) : a.alert.title}
       more={`${t(`alertKind.${glyphOf(a.alert)}`)}, ${detailOf(a.alert, t, lang, live.now)}`}
       fresh={a.fresh}
       urgent={a.urgent}

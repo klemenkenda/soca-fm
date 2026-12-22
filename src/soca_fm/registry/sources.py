@@ -22,6 +22,7 @@ ACCESS: dict[str, tuple[str, str]] = {
     "arso_live": ("public", "CC BY 4.0, listed by ARSO on OPSI"),
     "arso_meteo": ("public", "CC BY 4.0, listed by ARSO on OPSI"),
     "cdse_stats": ("public", "Copernicus Sentinel data terms: free, full and open"),
+    "bike_share": ("public", "Licence Ouverte 1.0 (JCDecaux) and CC0 1.0 (nextbike), named in the feeds"),
     "cmems": ("public", "Copernicus Marine Service licence: free with attribution"),
     "copernicus_cds": ("public", "CC BY 4.0 (ERA5, CAMS) and the CEMS-FLOODS licence"),
     "ecmwf_opendata": ("public", "CC BY 4.0 and the ECMWF terms of use"),

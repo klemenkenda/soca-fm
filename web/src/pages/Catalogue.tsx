@@ -24,6 +24,7 @@ import { Answer } from '../components/states';
 import { shortLicence } from '../components/Attribution';
 import { formatCount, formatDay, formatNumber, plainCode } from '../format';
 import { Icon } from '../shell/icons';
+import { placeName } from '../placeName';
 import css from './page.module.css';
 
 const upper = (word: string) => word.charAt(0).toLocaleUpperCase() + word.slice(1);
@@ -245,7 +246,7 @@ export function Catalogue() {
                         {page.items.map((entity) => (
                           <tr key={entity.entity_id}>
                             <td>
-                              <Link to={`/entities/${entity.entity_id}`}>{entity.name}</Link>
+                              <Link to={`/entities/${entity.entity_id}`}>{placeName(entity.name, t)}</Link>
                             </td>
                             <td>
                               {t(`entityType.${entity.type}`, {

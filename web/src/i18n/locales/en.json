@@ -193,6 +193,8 @@
     "ended": "NIB has sent no values since {{day}}."
   },
   "sourceNote": {
+    "eea_aq": "Hourly values of 2001 to 2004 are probably stamped one hour late, and ozone of 2000 has no usable course of the day; the reason is not known. The daily means and all later years are not affected.",
+    "bike_share": "Bikes and free docks every 10 minutes, as the systems publish them. Bikes and docks that are out of order are not counted, so the two need not add up to the number of docks, and at some stations more bikes stand than there are docks. A station may be closed, for example for the winter, and still show bikes. For Ljubljana there are also values from January to October 2014, with nothing in between.",
     "ehyd": "Raw readings of gauges in Austria that the publisher has not checked. About one value an hour arrives, normally 45 to 90 minutes old. Each lake counts its level from its own zero, so levels of two lakes cannot be compared. Power plants regulate the Drava, the Möll and the Mura. No Slovenian high-water levels hold for these gauges, so they raise no warnings.",
     "geosphere": "Weather stations in Austria, not in Slovenia: the main map has them all, the maps of one quantity only those within 10 km of the border, and rankings none; no Slovenian warning thresholds hold for them. The newest values are not checked by the publisher; 14 days after the end of a month they are replaced by the checked archive. Precipitation is the sum of 10 minutes.",
     "pc_fvg": "Automatic readings that the publisher does not validate. Each river gauge counts its level from its own zero, so levels of two gauges cannot be compared. Sea level is above the Italian height datum (IGM) and not comparable with Koper. No high-water levels are known for these gauges, so they raise no warnings. Waves can be hours late."
@@ -413,6 +415,25 @@
     "position": "Position",
     "codes": "Codes at the sources",
     "water": "River or water",
+    "waterKind": "Kind of water",
+    "areaBy": "{{area}}, by the state water cadastre",
+    "given": {
+      "lake": "Unnamed lake",
+      "oxbow": "Unnamed oxbow",
+      "pit": "Unnamed flooded pit",
+      "reservoir": "Unnamed reservoir",
+      "dam": "Earth dam",
+      "damOf": "Dam of {{name}}"
+    },
+    "roads": {
+      "local": "Local road",
+      "slip": "Slip road",
+      "motorway": "Motorway",
+      "main": "Main road {{code}}",
+      "regional": "Regional road {{code}}",
+      "slipOf": "Slip road of {{code}}",
+      "near": "{{road}} near {{place}}"
+    },
     "country": "Country",
     "relations": "Tied to",
     "series": "Measured here",
@@ -488,7 +509,12 @@
       "transmission": "transmission",
       "municipal": "municipal",
       "border": "at the border",
-      "metering-regulation": "metering and regulation"
+      "metering-regulation": "metering and regulation",
+      "lake": "lake or pond",
+      "oxbow": "oxbow",
+      "intermittent": "intermittent lake",
+      "pit": "flooded pit",
+      "dry": "dry reservoir: it holds water only in a flood"
     }
   },
   "relation": {
@@ -526,6 +552,7 @@
     "region": "region",
     "border_crossing": "border crossing",
     "car_park": "car park",
+    "bike_station": "bike-sharing station",
     "traffic_counter": "traffic counter",
     "charging_site": "charging site",
     "substation": "substation",
@@ -1095,6 +1122,7 @@
       "entsoe": "Electricity (ENTSO-E)",
       "entsog": "Gas flows (ENTSOG)",
       "gie": "Gas storage (GIE)",
+      "bike_share": "Shared bikes (BicikeLJ, MBajk, Nomago Bikes)",
       "goriva": "Fuel prices",
       "jao": "Cross-border capacity (JAO)",
       "plants_live": "Power plants now",

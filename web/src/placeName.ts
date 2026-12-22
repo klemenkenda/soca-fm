@@ -1,0 +1,33 @@
+// Some things have no name, and the import has to call them something: the waters and dams of the state
+// water cadastre, the road sections of which only a number is known. These are descriptions, not names, so
+// they are said in the page's language. A name that somebody gave stays as it is, and so does the name of a
+// place in a description. The titles of alerts say the roads by the same rule: registry/road_names.py.
+import type { TFunction } from 'i18next';
+
+const GIVEN: Record<string, string> = {
+  'Unnamed lake': 'lake',
+  'Unnamed oxbow': 'oxbow',
+  'Unnamed flooded pit': 'pit',
+  'Unnamed reservoir': 'reservoir',
+  'Earth dam': 'dam',
+};
+const DAM_OF = 'Dam of ';
+const ROAD = /^(?:(Local road|Slip road|Motorway)|(Main road|Regional road|Slip road of) ([A-Z][A-Z0-9-]*)|([AH]\d+))(?: near (.+))?$/;
+const ROADS: Record<string, string> = {
+  'Local road': 'local',
+  'Slip road': 'slip',
+  Motorway: 'motorway',
+  'Main road': 'main',
+  'Regional road': 'regional',
+  'Slip road of': 'slipOf',
+};
+
+export function placeName(name: string, t: TFunction): string {
+  if (Object.hasOwn(GIVEN, name)) return t(`entity.given.${GIVEN[name]!}`);
+  if (name.startsWith(DAM_OF)) return t('entity.given.damOf', { name: placeName(name.slice(DAM_OF.length), t) });
+  const [, plain, kind, code, sign, place] = ROAD.exec(name) ?? [];
+  const word = plain ?? kind;
+  const road = sign ?? (word && t(`entity.roads.${ROADS[word]!}`, { code }));
+  if (!road) return name;
+  return place ? t('entity.roads.near', { road, place }) : road;
+}
