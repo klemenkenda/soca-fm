@@ -6,7 +6,8 @@
 .plants { display: flex; align-items: center; margin-left: -22px; }
 .plants label { flex: 1; min-width: 0; }
 .kinds { list-style: none; margin: 0; padding: 0 0 0 21px; }
-.typeWord { display: inline-flex; align-items: center; gap: 5px; vertical-align: text-bottom; }
+.typeWord { white-space: nowrap; }
+.typeWord svg { margin-right: 5px; vertical-align: -2.5px; }
 .lack { margin: -4px 0 4px 45px; color: var(--muted); font-size: 12px; }
 .flood { display: grid; gap: 4px; margin: 10px 0 8px; }
 .missing { margin: 0; font-size: 13px; line-height: 1.6; }

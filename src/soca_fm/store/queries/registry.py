@@ -237,10 +237,10 @@ def entity(conn: Conn, access: Access, entity_id: int) -> Row | None:
     out["relations"] = _rows(
         conn,
         f"""
-        SELECT r.type, 'out' AS direction, o.entity_id, o.name, o.type AS entity_type, r.weight, {plants.kind('o')} AS plant_kind
+        SELECT r.type, 'out' AS direction, o.entity_id, o.name, o.type AS entity_type, r.weight, {plants.kind("o")} AS plant_kind
         FROM relation r JOIN entity o ON o.entity_id = r.dst_id WHERE r.src_id = %(id)s AND {seen}
         UNION ALL
-        SELECT r.type, 'in', o.entity_id, o.name, o.type, r.weight, {plants.kind('o')}
+        SELECT r.type, 'in', o.entity_id, o.name, o.type, r.weight, {plants.kind("o")}
         FROM relation r JOIN entity o ON o.entity_id = r.src_id WHERE r.dst_id = %(id)s AND {seen}
         ORDER BY 1, 2, 3 LIMIT 500
         """,

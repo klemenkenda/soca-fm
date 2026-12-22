@@ -173,9 +173,7 @@ class QuantityPage(Model):
 
 
 # ------------------------------------------------------------------ entities
-PlantKind = Literal[
-    "solar", "wind", "hydro", "pumped", "thermal", "nuclear", "biomass", "biogas", "waste", "other"
-]
+PlantKind = Literal["solar", "wind", "hydro", "pumped", "thermal", "nuclear", "biomass", "biogas", "waste", "other"]
 
 
 class Entity(Model):

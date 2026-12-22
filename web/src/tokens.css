@@ -51,7 +51,7 @@
   --quake-1: #dcc48a; --quake-2: #e3a03c; --quake-3: #dd6a24; --quake-4: #bf2a2a; --quake-5: #6d1140;
   --obj-police: #24428f; --obj-lake: #12b3cf; --snow: #4fb3cf;
   /* what makes the electricity in a power plant (plants.ts); each has a symbol of its own too */
-  --plant-solar: #b26a00; --plant-wind: #0b7f86; --plant-hydro: #1f6fc4; --plant-pumped: #3a45b8; --plant-thermal: #7a4a35;
+  --plant-solar: #c07a00; --plant-wind: #0b7f86; --plant-hydro: #1f6fc4; --plant-pumped: #3a45b8; --plant-thermal: #7a4a35;
   --plant-nuclear: #8a3fb0; --plant-biomass: #3f7f1f; --plant-biogas: #a8560f; --plant-waste: #5f6b73; --plant-other: #a06a00;
   /* wind has a ramp of its own: blue is water */
   --wind-1: #e2dcf8; --wind-2: #c3b7f1; --wind-3: #a08fe9; --wind-4: #7f69e0; --wind-5: #5d44c9; --wind-6: #3c2a94;

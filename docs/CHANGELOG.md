@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: An icon for every kind of power plant, D-163 (code)
+
+- On the map of objects the 859 power plants are told apart: 713 solar, 119 hydro, 16 wind, 3 thermal, 3 waste, 2 biogas, 1 biomass, 1 pumped storage (Avče), 1 nuclear (Krško). Each kind has an icon and a colour of its own and a switch in the list, with one switch for all.
+- The same icon and word stand in the popup, the search, the catalogue and on the page of the plant, with the power where the register has it (64 plants).
+- API: `plant_kind` and `power_mw` of an entity, `kinds` of the two types of plants, `plant` and `mw` in the tiles. No stored value changes.
+- To deploy: pull, `jobs restart api`, then the web build. No migration. The tiles are made when asked for; the web asks for them under a new address, so copies kept by browsers do no harm.
+
 ## 2026-12-22: The page of a place: long lists folded, air apart from sea (code)
 
 - More than 12 series of one quantity stand behind one line with their number and the time of the newest value: the 42 current series of the buoy Vida no longer push the rest away. Where a place measures in more than one setting (air, sea, rivers), each has a heading.

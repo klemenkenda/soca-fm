@@ -7,6 +7,8 @@ strings in the protocol buffer, so a feature that is in it can be found and one 
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from soca_fm.auth.access import Access
@@ -14,6 +16,7 @@ from soca_fm.infra import maptiles
 from soca_fm.registry import entities
 from soca_fm.store.queries import tiles
 
+PUBLIC = Access.anonymous()
 LJUBLJANA = (14.506, 46.051)
 Z7 = (7, 69, 45)  # the tile of zoom 7 with Ljubljana
 Z12 = (12, *tiles.covering(12, *LJUBLJANA, *LJUBLJANA)[0])
@@ -192,3 +195,42 @@ def test_the_check_measures_every_tile_of_zoom_seven(map_data):
     c = maptiles.check(map_data)
     assert c["tiles"] == 2 and 0 < c["largest_bytes"] < c["limit_bytes"]
     assert c["per_tile"]["7/69/45"]["roads"] > 0 and c["per_tile"]["7/68/45"]["roads"] == 0
+
+
+def test_every_power_plant_says_what_makes_its_electricity(map_data):
+    """D-163: the kind of the register, pumped storage by the name, Krško by its origin; never guessed."""
+    from soca_fm.api import models
+    from soca_fm.store.queries import registry
+
+    def reg(**kw):
+        return {"origin": "osm:x", "register": kw}
+
+    plants = [
+        ("small_power_plant", "SE Streha", reg(kind="solar", power_mw=0.05), "solar"),
+        ("power_plant", "HE Solkan", reg(kind="hydro", power_mw=32), "hydro"),
+        ("power_plant", "ČHE Avče", reg(kind="hydro", power_mw=185.0), "pumped"),
+        ("power_plant", "TE-TOL", reg(kind="gas"), "thermal"),
+        ("power_plant", "Nuclear power plant Krško", {"origin": "plants_live:nek"}, "nuclear"),
+        ("small_power_plant", "Vetrna mesta", reg(kind="geothermal", power_mw="5 MW"), "other"),
+        ("small_power_plant", "HE Neznana", {}, "other"),
+        ("fire_station", "PGD Solkan", reg(kind="volunteer", power_mw=1), None),
+    ]
+    want = {}
+    for i, (type_, name, attrs, kind) in enumerate(plants):
+        row = map_data.execute(
+            "INSERT INTO entity (type, name, attrs, geom) VALUES (%s, %s, %s, ST_SetSRID(ST_MakePoint(%s, 46), 4326)) "
+            "RETURNING entity_id",
+            [type_, name, json.dumps(attrs), 14.4 + i / 100],
+        ).fetchone()
+        want[row[0]] = kind
+    tile = tiles.tile(map_data, PUBLIC, "entities", *Z7, types=["power_plant", "small_power_plant"])
+    assert all(k.encode() in tile for k in want.values() if k) and b"geothermal" not in tile
+    assert b"PGD" not in tile and b"plant" in tile and b"mw" in tile
+    for i, kind in want.items():
+        one = registry.entity(map_data, PUBLIC, i)
+        assert one["plant_kind"] == kind
+        (listed,) = registry.entities(map_data, PUBLIC, q=one["name"])
+        assert models.Entity(**listed).plant_kind == kind and listed["power_mw"] == one["power_mw"]
+    count = {r["code"]: {k["code"]: k["n_placed"] for k in r["kinds"]} for r in registry.entity_types(map_data, PUBLIC)}
+    assert count["power_plant"] == {"hydro": 1, "nuclear": 1, "pumped": 1, "thermal": 1}
+    assert count["small_power_plant"] == {"other": 2, "solar": 1} and count["fire_station"] == {}

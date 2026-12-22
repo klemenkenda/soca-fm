@@ -32,7 +32,4 @@ def kind(e: str = "e") -> str:
 def power(e: str = "e") -> str:
     """Its power in MW, where the register has it."""
     value = f"{e}.attrs->'register'->'power_mw'"
-    return (
-        f"CASE WHEN {e}.type IN ({_list(TYPES)}) AND jsonb_typeof({value}) = 'number'"
-        f" THEN ({value})::float8 END"
-    )
+    return f"CASE WHEN {e}.type IN ({_list(TYPES)}) AND jsonb_typeof({value}) = 'number' THEN ({value})::float8 END"
