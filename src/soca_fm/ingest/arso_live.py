@@ -4,8 +4,11 @@ Several ARSO feeds only expose a short rolling window and have no machine-
 readable archive. Snapshotting them regularly is the only way to get
 sub-daily data for the recent period (and going forward):
 
-  aq     ones_zrak_urni_podatki_7dni.xml   hourly PM10/PM2.5/NO2/NOx/O3/SO2/CO/benzene,
-                                           ~24 stations, last 7 days       → run ≥ weekly
+  aq_latest ones_zrak_urni_podatki_zadnji.xml  the last hour of PM10/PM2.5/NO2/NOx/O3/SO2/CO/benzene,
+                                           ~24 stations (7.5 kB)            → every hour
+  aq     ones_zrak_urni_podatki_7dni.xml   the same, last 7 days (1.2 MB)   → only to fill hours that
+                                           aq_latest missed: at the start, after a skipped hour, after a
+                                           failure of aq_latest. Else nothing is asked (D-117)
   aq_daily ones_zrak_dnevni_podatki_zadnji.xml  ARSO's official daily statistics for the
                                            previous day: PM10/PM2.5/SO2 daily means, max hourly
                                            NO2/O3/SO2, max 8-h O3/CO, ~24 stations → daily
@@ -16,7 +19,9 @@ sub-daily data for the recent period (and going forward):
 
 Raw XML snapshots are kept under raw/arso_live/files/ and parsed to tidy frames.
   python -m soca_fm.ingest arso_live             keep running: every feed at its own interval
-                                                 (EVERY_MIN: aq, aq_daily 6 h; meteo, hydro 30 min)
+                                                 (EVERY_MIN: aq_latest 1 h, aq_daily 6 h; meteo, hydro 30 min)
+Every request says which version it has (``If-None-Match``): an answer that has not changed is not
+downloaded again (304), and nothing is parsed or stored for it.
   python -m soca_fm.ingest arso_live --once      every feed once
 A poller (``ingest/poller.py``): each snapshot is staged under raw/arso_live/_polls/<day>/ and at
 the first poll of a new UTC day the previous day is merged into <feed>_<YYYYMMDD>.parquet with
@@ -41,12 +46,13 @@ from .textutil import to_number
 
 NAME = "arso_live"
 DOMAIN = "aq"
-DESCRIPTION = "Snapshot ARSO rolling feeds (7-day hourly AQ, latest meteo obs, latest hydro) into an archive"
+DESCRIPTION = "Snapshot ARSO rolling feeds (latest hourly AQ, latest meteo obs, latest hydro) into an archive"
 AUTH = None
 PROVENANCE = dict(
     publisher="Agencija Republike Slovenije za okolje (ARSO, Slovenian Environment Agency)",
     landing="https://meteo.arso.gov.si/met/sl/weather/observ/surface/",
-    endpoints=["https://www.arso.gov.si/xml/zrak/ones_zrak_urni_podatki_7dni.xml",
+    endpoints=["https://www.arso.gov.si/xml/zrak/ones_zrak_urni_podatki_zadnji.xml",
+               "https://www.arso.gov.si/xml/zrak/ones_zrak_urni_podatki_7dni.xml",
                "https://www.arso.gov.si/xml/zrak/ones_zrak_dnevni_podatki_zadnji.xml",
                "https://meteo.arso.gov.si/uploads/probase/www/observ/surface/text/sl/observationAms_si_latest.xml",
                "https://www.arso.gov.si/xml/vode/hidro_podatki_zadnji.xml"],
@@ -60,7 +66,8 @@ PROVENANCE = dict(
     checked="2026-12-19",
 )
 
-FEEDS = {
+FEEDS = {  # in the order of a round: aq_latest before aq, which fills what it missed
+    "aq_latest": "https://www.arso.gov.si/xml/zrak/ones_zrak_urni_podatki_zadnji.xml",
     "aq": "https://www.arso.gov.si/xml/zrak/ones_zrak_urni_podatki_7dni.xml",
     "aq_daily": "https://www.arso.gov.si/xml/zrak/ones_zrak_dnevni_podatki_zadnji.xml",
     "meteo": "https://meteo.arso.gov.si/uploads/probase/www/observ/surface/text/sl/observationAms_si_latest.xml",
@@ -70,7 +77,9 @@ AQ_VARS = ["pm10", "pm2.5", "no2", "nox", "o3", "so2", "co", "benzen"]
 AQ_DAILY_VARS = ["pm10_dnevna", "pm2.5_dnevna", "so2_dnevna", "no2_max_urna", "o3_max_urna", "so2_max_urna",
                  "o3_max_8urna", "co_max_8urna"]
 DAILY_STAT = {"dnevna": "mean", "max_urna": "max1h", "max_8urna": "max8h"}
-EVERY_MIN = {"aq": 360, "aq_daily": 360, "meteo": 30, "hydro": 30}
+# aq is looked at every hour too, but asked for only when aq_latest missed an hour (``Live.fetch``)
+EVERY_MIN = {"aq_latest": 60, "aq": 60, "aq_daily": 360, "meteo": 30, "hydro": 30}
+HOUR = pd.Timedelta(hours=1)
 # rr_val is the rain of the station's own interval, mostly 10 min: polled every 30 min it misses the rest.
 # tp_12h_acc runs on from 06 or 18 UTC, so differences of it miss nothing between two polls.
 METEO_VARS = ["t", "rh", "p", "msl", "dd_val", "ff_val", "ffavg_val", "ffmax_val", "rr_val", "tp_12h_acc",
@@ -184,7 +193,7 @@ def parse_hydro(root):
     return pd.DataFrame(rows, columns=["series_id", "timestamp", "value"]), list(meta.values())
 
 
-PARSERS = {"aq": parse_aq, "aq_daily": parse_aq_daily, "meteo": parse_meteo, "hydro": parse_hydro}
+PARSERS = {"aq_latest": parse_aq, "aq": parse_aq, "aq_daily": parse_aq_daily, "meteo": parse_meteo, "hydro": parse_hydro}
 
 
 SPEC = Connector(
@@ -192,7 +201,8 @@ SPEC = Connector(
     # waits its turn behind ARSO backfills: wide limits per feed
     products=[Product("feeds", mode="poll", every=dt.timedelta(minutes=30), critical=True, job="arso_live", args="--loop",
                       title="ARSO air quality, weather and rivers", hosts=("sentinel", "standby"),
-                      feeds={"aq": dt.timedelta(minutes=600), "aq_daily": dt.timedelta(minutes=600),
+                      # aq is not watched: it is silent while aq_latest has every hour (D-117)
+                      feeds={"aq_latest": dt.timedelta(minutes=180), "aq_daily": dt.timedelta(minutes=600),
                              "meteo": dt.timedelta(minutes=150), "hydro": dt.timedelta(minutes=150)})],
     aliases=[Alias("--feeds", to="only"), Alias("--loop", to="none", takes_value=False)],
 )
@@ -206,13 +216,43 @@ class Live(Poller):
 
     def __init__(self, session=None):
         self.session = session
+        self.versions: dict[str, str] = {}   # {feed: the ETag of its last answer}
+        self.fill = True                     # aq is asked for once at the start: what was missed before it
+        self.hour: pd.Timestamp | None = None  # the newest hour aq_latest brought
 
-    def fetch(self, feed: str) -> bytes:
+    def fetch(self, feed: str) -> bytes | None:
+        """The answer, or None when there is nothing new: unchanged (304), or aq with no hour to fill."""
+        if feed == "aq" and not self.fill:
+            return None
         self.session = self.session or arso_session()
-        with turn(NAME):          # every request to ARSO waits its turn
-            r = self.session.get(FEEDS[feed], timeout=120)
-        r.raise_for_status()
+        ask = {"If-None-Match": self.versions[feed]} if feed in self.versions else {}
+        try:
+            with turn(NAME):          # every request to ARSO waits its turn
+                r = self.session.get(FEEDS[feed], timeout=120, headers=ask)
+            if r.status_code == 304:
+                return None
+            r.raise_for_status()
+        except Exception:
+            if feed == "aq_latest":
+                self.fill = True      # the hour it would have brought: from the 7 days
+            raise
+        if r.headers.get("ETag"):
+            self.versions[feed] = r.headers["ETag"]
+        if feed == "aq":
+            self.fill = False
+        elif feed == "aq_latest":
+            self._note_hour(r.content)
         return r.content
+
+    def _note_hour(self, payload: bytes) -> None:
+        """An hour skipped between two answers of aq_latest is to be filled from aq."""
+        ends = [_cet(p.findtext("datum_do") or "") for p in xml_fromstring(payload).iter("postaja")]
+        newest = max((t for t in ends if t is not None), default=None)
+        if newest is None:
+            return
+        if self.hour is not None and newest - self.hour > HOUR:
+            self.fill = True
+        self.hour = max(newest, self.hour) if self.hour is not None else newest
 
     def parse(self, feed: str, payload: bytes, fetched_at: pd.Timestamp):
         return PARSERS[feed](xml_fromstring(payload))

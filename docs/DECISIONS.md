@@ -1808,3 +1808,15 @@ On 21 December the ssh key of sentinel stopped working at 22:29. The weather of 
 Plan 16 had a job that computes indicators and writes them as series. Those that count events are such series already (`events/counts.py`). The others are queries behind `GET /indicators/{code}`: they say how things are now, they depend on what the caller may see (a stored number would show a visitor the count of alerts they may not know of), and the slowest takes 0.9 s on sentinel and is cached for 5 minutes. What is lost is their history. One whose past is needed becomes a series then.
 
 The days above the PM10 limit use the hours of ARSO's feed and of the EEA's archive together, unchecked values included, so the number is not the official one; the definition says so.
+
+## D-117: ARSO's air quality is asked for by the hour, the seven days only to fill (2026-12-22)
+
+**Context.** `arso_live` asked for ARSO's 7-day hourly air quality file (1.2 MB) every six hours. More than 99 % of each answer was stored already, and the data in the portal was up to six hours behind ARSO, so the rule `stale` opened alerts on NOx, NO₂ and CO at stations that were fine, before each next download. Asking for the same file every hour would have been 29 MB a day of what we have. The owner: no redundant downloads, in general.
+
+**Decision.**
+- `aq_latest` (ARSO's `ones_zrak_urni_podatki_zadnji.xml`, the last hour of all stations, 7.5 kB) every hour.
+- `aq` (the 7 days) only to fill what `aq_latest` missed: once when the job starts, after a skipped hour, after a failed request of `aq_latest`. Otherwise it is not asked for, and it is not watched for staleness (it would hand itself over to atena).
+- Every request of `arso_live` carries the version of the last answer (`If-None-Match`). An answer that has not changed (304) is not downloaded, parsed or kept.
+- A correction ARSO makes to an hour it already published is no longer picked up, unless that hour is filled for another reason. ARSO's official daily statistics (`aq_daily`) stay as they were.
+
+**Consequences.** About 0.2 MB a day instead of 4.8 MB, and air quality at most about an hour behind ARSO. To deploy: pull, `jobs restart arso_live` right after one of its polls; the same pull on atena. No migration. The new feed's day tables are `aq_latest_<day>.parquet` beside `aq_<day>.parquet`; the series and their keys are the same.

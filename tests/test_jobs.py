@@ -44,6 +44,10 @@ def test_the_connectors_declare_what_ran_before_plan_09():
     # half hour, to today, with the 12 UTC run of the last days
     ecmwf = expected["ecmwf_opendata"]
     ecmwf.update(args=ecmwf["args"].replace("--hours 0 ", "--hours 0 --recent-hours 12 "), every=30.0, late=360.0)
+    # (D-117): air quality is the last hour, every hour; the seven days only fill what it missed and are not watched
+    arso = expected["arso_live"]["feeds"]
+    arso["aq_latest"] = 180.0
+    del arso["aq"]
     assert now == expected
     queues = lanes()
     assert {k: sorted(v) for k, v in queues.items()} == {k: sorted(v) for k, v in before["lanes"].items()}
@@ -232,7 +236,7 @@ def test_atena_takes_over_when_sentinel_is_silent(jobdir, monkeypatch):
 def test_sentinel_hands_over_the_feeds_it_cannot_get(jobdir, monkeypatch):
     now = 1e6
     monkeypatch.setattr(S, "arso_paused", lambda now: False)
-    good = {"aq": now - 5 * H, "aq_daily": now - 5 * H, "meteo": now - 35 * 60, "hydro": now - 60}
+    good = {"aq_latest": now - 50 * 60, "aq_daily": now - 5 * H, "meteo": now - 35 * 60, "hydro": now - 60}
     jobs = {"arso_live": {"feeds": good}, "nap": {"feeds": {}}}         # nap: atena polls it anyway
     assert S.hand_over(jobs, now, 0) == {}                              # a poll that is a little late is none
     jobs["arso_live"]["feeds"] = {**good, "meteo": now - 46 * 60}
@@ -263,7 +267,7 @@ def test_the_supervisor_writes_what_it_hands_over_and_the_report_reads_it(jobdir
         sup = S.Supervisor(role)
         sup.since = now - 10 * H
         sup.jobs = {s.name: {"feeds": {}} for s in S.services(role)}
-        sup.jobs["arso_live"]["feeds"] = {"aq": now, "aq_daily": now, "hydro": now, "meteo": now - H}
+        sup.jobs["arso_live"]["feeds"] = {"aq_latest": now, "aq_daily": now, "hydro": now, "meteo": now - H}
         sup.save(now)
         assert report.hand_over() == expected
 
