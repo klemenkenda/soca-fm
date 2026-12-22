@@ -217,11 +217,16 @@ def _values(conn: Conn, lake: int, step: str, again: bool) -> dict[str, int]:
 
 def _level(conn: Conn, again: bool, at: dt.datetime) -> int:
     """The daily means of the level up to yesterday."""
-    meta = {"name": "Level of Lake Cerknica at Dolenje Jezero, mean of the day", "calculated": True, "from": LEVEL + "live"}
+    meta = {
+        "name": "Level of Lake Cerknica at Dolenje Jezero, mean of the day",
+        "calculated": True,
+        "from": LEVEL + "live",
+    }
     conn.execute(_DAILY, {"key": DAILY, "source": SOURCE, "gauge": GAUGES[0], "access": sources.access_class(SOURCE),
                           "meta": json.dumps(meta)})  # fmt: skip
     found = conn.execute(
-        "SELECT series_id, (SELECT max(ts) FROM obs o WHERE o.series_id = s.series_id) FROM series s WHERE key = %s", [DAILY]
+        "SELECT series_id, (SELECT max(ts) FROM obs o WHERE o.series_id = s.series_id) FROM series s WHERE key = %s",
+        [DAILY],
     ).fetchone()
     assert found is not None
     since = dt.datetime(1900, 1, 1, tzinfo=dt.UTC) if again or not found[1] else found[1] - AGAIN
@@ -244,8 +249,15 @@ def _m2(low: float, middle: float, high: float) -> list[float] | None:
         return None
     mid, least, most = at[1]
     # a level above the highest scene has no area: the end of the curve stands for it, its range is the widest
-    down, up = mid - at[0][0], (at[2][0] if np.isfinite(at[2][0]) else area([calibration()["top_cm"]])[0][0] * 1e6) - mid
-    return [round(max(mid - float(np.hypot(down, mid - least)), 0)), round(mid), round(mid + float(np.hypot(up, most - mid)))]
+    down, up = (
+        mid - at[0][0],
+        (at[2][0] if np.isfinite(at[2][0]) else area([calibration()["top_cm"]])[0][0] * 1e6) - mid,
+    )
+    return [
+        round(max(mid - float(np.hypot(down, mid - least)), 0)),
+        round(mid),
+        round(mid + float(np.hypot(up, most - mid))),
+    ]
 
 
 def courses(days: dict[dt.date, float], today: dt.date, level: float) -> list[dict[str, Any]]:
@@ -255,7 +267,11 @@ def courses(days: dict[dt.date, float], today: dt.date, level: float) -> list[di
     for year in range(min(days, default=today).year, today.year):
         middle = dt.date(year, today.month, min(today.day, 28))
         near = [middle + dt.timedelta(days=i) for i in range(-SEASON, SEASON + 1)]
-        like = [(abs(days[d] - level), abs((d - middle).days), d) for d in near if d in days and abs(days[d] - level) <= LIKE]
+        like = [
+            (abs(days[d] - level), abs((d - middle).days), d)
+            for d in near
+            if d in days and abs(days[d] - level) <= LIKE
+        ]
         if not like:
             continue
         start = min(like)[2]
@@ -270,7 +286,9 @@ def outlook(conn: Conn, at: dt.datetime) -> dict[str, Any]:
     the area with the error of the curve in it, None above ``top_cm``), and ``past``, the courses of earlier years from the
     same day on. ``issued_at`` is None and ``days`` empty when there is no forecast of the last 36 hours."""
     out: dict[str, Any] = {"issued_at": None, "rain_from": None, "rain_days": RAIN_DAYS, "days": [], "past": []}
-    rows = conn.execute("SELECT o.ts, o.value FROM obs o JOIN series s USING (series_id) WHERE s.key = %s ORDER BY o.ts", [DAILY])
+    rows = conn.execute(
+        "SELECT o.ts, o.value FROM obs o JOIN series s USING (series_id) WHERE s.key = %s ORDER BY o.ts", [DAILY]
+    )
     level = {ts.astimezone(dt.UTC).date(): float(v) for ts, v in rows if v is not None}
     today = at.astimezone(LOCAL).date()
     run = conn.execute(_FORECAST, {"group": GROUP, "model": MODEL, "since": at - CURRENT, "at": at}).fetchone()
