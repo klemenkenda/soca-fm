@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Situation in detail: a larger map, events by kind (code)
+
+- The map fills the page until something is chosen. Events have the colours of the board, an earthquake is named with its magnitude.
+- To deploy: pull and web build.
+
 ## 2026-12-22: Situation board: events in the colour of their kind (code)
 
 - A fire is red, an accident violet, a natural disaster blue, a closed road grey, an earthquake by its magnitude; new events glow as before. Until now events were dark, and orange while new, whatever they were.

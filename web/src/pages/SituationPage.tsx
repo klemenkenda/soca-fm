@@ -20,9 +20,10 @@ import {
 import { AlertIcon } from '../components/alerts/AlertIcon';
 import { detailOf, glyphOf, shapeOf } from '../components/alerts/kinds';
 import { Attribution } from '../components/Attribution';
+import { eventColour, quakeColour } from '../colours';
 import { Glyph } from '../components/board/Glyph';
 import { kmBetween, RISKS, useLive, type LiveAlert, type LiveEvent } from '../components/board/live';
-import { within, type Kind, type Risk } from '../components/board/marks';
+import { within, type Risk } from '../components/board/marks';
 import { areaOf, byArea, SEVERITY_COLOUR, wordsOf, type Official } from '../components/board/official';
 import { OfficialIcon } from '../components/board/OfficialIcon';
 import { OwnOrigin, RiskProvenance, SourceProvenance } from '../components/board/Provenance';
@@ -39,16 +40,6 @@ const LeafletMap = lazy(() => import('../components/map/Leaflet').then((m) => ({
 const SHOWN = ['all', 'alerts', 'events', 'risks'] as const;
 type Shown = (typeof SHOWN)[number];
 const NEAR_KM = 15;
-const COLOUR: Record<Kind, string> = {
-  fire: 'var(--rose)',
-  nature: 'var(--violet)',
-  crash: 'var(--amber)',
-  hazmat: 'var(--rose)',
-  nuclear: 'var(--rose)',
-  rescue: 'var(--accent)',
-  closure: 'var(--muted)',
-  quake: 'var(--violet)',
-};
 type At = { lon: number; lat: number };
 type Live = ReturnType<typeof useLive>;
 
@@ -80,8 +71,8 @@ export function SituationPage() {
         id: e.event.event_id,
         lon: e.lon,
         lat: e.lat,
-        colour: COLOUR[e.kind],
-        tip: [t(`board.kind.${e.kind}`), formatInstant(e.event.t_start, lang)],
+        colour: e.kind === 'quake' ? quakeColour(e.event.magnitude) : eventColour(e.kind),
+        tip: [nameOf(e, t, lang), formatInstant(e.event.t_start, lang)],
       })),
     [live.events, t, lang],
   );
@@ -190,8 +181,8 @@ export function SituationPage() {
                   {live.events.map((e) => (
                     <Row
                       key={e.event.event_id}
-                      icon={<Glyph of={e.kind} />}
-                      title={t(`board.kind.${e.kind}`)}
+                      icon={<Glyph of={e.kind} magnitude={e.event.magnitude} />}
+                      title={nameOf(e, t, lang)}
                       more={[
                         placeOf(e, live),
                         formatInstant(e.event.t_start, lang),
@@ -225,7 +216,7 @@ export function SituationPage() {
         </section>
 
         <div className={css.main}>
-          <div className={css.map}>
+          <div className={css.map} data-alone={!chosen || undefined}>
             <Suspense fallback={<Loading />}>
               <LeafletMap
                 base={live.base}
@@ -258,6 +249,10 @@ export function SituationPage() {
     </>
   );
 }
+
+/** What it is; an earthquake with its magnitude. */
+const nameOf = (e: Live['events'][number], t: TFunction, lang: string): string =>
+  e.kind === 'quake' ? t('board.quake', { m: formatNumber(e.event.magnitude ?? 0, lang, 1) }) : t(`board.kind.${e.kind}`);
 
 const idsIn = (list: string | null) =>
   (list ?? '')
@@ -506,7 +501,7 @@ function EventDetail({ events, live }: { events: LiveEvent[]; live: Live }) {
           <section key={e.event.event_id} className={css.card}>
             <header className={css.head}>
               <span className={css.icon}>
-                <Glyph of={e.kind} />
+                <Glyph of={e.kind} magnitude={e.event.magnitude} />
               </span>
               <div>
                 <h2>{t(`board.kind.${e.kind}`)}</h2>
