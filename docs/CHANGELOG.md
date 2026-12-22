@@ -15,6 +15,11 @@ Times are local (CET) unless marked UTC.
 - First forecast stored at 03:39: issue time 21 December 08:20 UTC, 95 wells, seven days. `persistence` and `seasonal_naive` have only the first days of most wells: their band needs 30 differences, and the hourly record is five weeks old. They fill by about 28 December.
 - Today's pages of the wells were asked at night, before the change, so in the forecast of 22 December half of the wells start from 20 December.
 
+## 2026-12-22: Plan 13, the Forecasts page broke on an answer kept by the browser (code)
+
+- After the update of 04:11 the page showed "Unexpected Application Error!" where the browser still held the answer of the version before (it may for 5 minutes): `errors` had no `rmse` in it. Rows without the number are now left out.
+- To deploy: pull, `npm run build` in `web`. No restart.
+
 ## 2026-12-22 04:11: Deployed, RMSE by prediction horizon as a table, measured values until they end
 
 - PR #224: pulled aa76d65, `jobs restart api`, `npm run build`. `forecast` was not touched. Checked live: the tables of rivers, air and sea, the small map of the wells, the chart of one well.

@@ -433,6 +433,16 @@ test('forecasts of groundwater: where the water rises, how deep it is and will b
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/groundwater.png', fullPage: true });
 });
 
+test('forecasts: an answer of the version before, kept by the browser, does not break the page', async ({ page }) => {
+  const table = answers(ANALYST);
+  const groups = table['GET /api/v1/forecasts']!.body as { items: Record<string, unknown>[] };
+  groups.items[0]!.errors = [{ quantity: 'discharge', unit: 'm3/s', lead_bucket: 1, mae: 2, mae_reference: 3, n_series: 1 }];
+  await serveApi(page, table);
+  await page.goto('/forecasts');
+  await expect(page.getByRole('row', { name: /Bača pri Modreju/ })).toBeVisible();
+  await expect(page.getByRole('table', { name: 'RMSE by prediction horizon' })).toHaveCount(0);
+});
+
 test('the map: accidents of three years, and one quantity at a time over the whole country', async ({ page }) => {
   const api = await serveApi(page, answers());
   await page.route(/tile\.openstreetmap\.org/, (route) => route.abort());
