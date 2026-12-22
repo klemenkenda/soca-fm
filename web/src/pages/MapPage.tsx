@@ -225,7 +225,7 @@ export function MapPage() {
   const operator = me.data?.role === 'operator' || me.data?.role === 'admin';
   const [showAlerts, setShowAlerts] = useState(true);
   const [dataAlerts, setDataAlerts] = useState(false);
-  const alerts = useAlerts(operator && dataAlerts ? ['hazard', 'data'] : ['hazard'], lang);
+  const alerts = useAlerts(operator && dataAlerts ? ['hazard', 'values', 'data'] : ['hazard'], lang);
 
   const [saved, setSaved] = useState<Set<string> | null>(readOff);
   const [open, setOpen] = useState<Set<string>>(() => new Set(['measured']));
@@ -684,7 +684,7 @@ export function MapPage() {
           <div className={css.official}>
             <OfficialWarnings />
           </div>
-          <LeftOut marked places={wrongPlaces} to="/alerts?class=data" />
+          <LeftOut marked places={wrongPlaces} to="/alerts?class=values" />
           {alerts.isSuccess && alertItems.length === 0 && wrongPlaces === 0 && (
             <p className={css.hint}>{t('alerts.none')}</p>
           )}

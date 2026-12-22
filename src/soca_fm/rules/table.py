@@ -3,7 +3,7 @@
 One row per rule:
 
   code            stable name; alerts point to it, so a code is never reused for another meaning
-  class           system | data | hazard
+  class           system | data (nothing comes) | values (what comes looks wrong) | hazard
   kind            threshold | range | flatline | stale | spike | jump | gap | neighbour | scheduler (a problem
                   the scheduler found: the engine copies it from the scheduler's state file; max_age =
                   how old that file may be)
@@ -72,7 +72,8 @@ COLUMNS = (
     "value_from", "persist", "hold", "together", "max_age", "min_coverage", "hysteresis", "near", "least", "label_en", "label_sl",
     "basis", "basis_url", "note",
 )  # fmt: skip
-CLASSES = ("system", "data", "hazard")
+CLASSES = ("system", "data", "values", "hazard")
+ON_VALUES = ("range", "flatline", "spike", "jump", "neighbour")  # kinds of the class ``values``
 KINDS = (
     "threshold",
     "range",
@@ -236,7 +237,8 @@ def _rule(r: dict[str, str]) -> Rule:
         need(r["class"] == "system", "scheduler is a system rule")
         need(max_age is not None and r["level"] != "info", "max_age is needed, and a level that alerts")
     else:
-        need(r["class"] == "data", f"{kind} is a data rule")
+        cls = "values" if kind in ON_VALUES else "data"
+        need(r["class"] == cls, f"{kind} is a rule of class {cls}")
         need(max_age is not None, "max_age is needed")
         if kind == "flatline":
             need(persist >= 3 and span(r["period"]) is not None, "persist (at least 3) and period are needed")

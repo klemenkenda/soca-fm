@@ -97,8 +97,8 @@ def alerts(
     lang: Lang,
     state: Annotated[Literal["open", "closed", "all"], Query(description="`open`: open or acknowledged.")] = "open",
     cls: Annotated[
-        list[Literal["system", "data", "hazard"]] | None,
-        Query(alias="class", description="Classes; may be repeated. system and data need the scope ops."),
+        list[Literal["system", "data", "values", "hazard"]] | None,
+        Query(alias="class", description="Classes; may be repeated. All but hazard need the scope ops."),
     ] = None,
     min_level: Annotated[Literal["info", "warning", "alarm"] | None, Query(description="At least this level.")] = None,
     rule: Annotated[

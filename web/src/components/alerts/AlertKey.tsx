@@ -1,9 +1,10 @@
 // What the icons mean, in words: the shape, the fill, the symbol.
+import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { AlertIcon } from './AlertIcon';
 import css from './AlertKey.module.css';
-import { FAULTS, HAZARDS } from './kinds';
+import { HAZARDS, MISSING, WRONG } from './kinds';
 
 /** `all`: also the alerts on sensors and on the system, which only operators see. */
 export function AlertKey({ all }: { all: boolean }) {
@@ -47,18 +48,19 @@ export function AlertKey({ all }: { all: boolean }) {
             </span>
           ))}
         </dd>
-        {all && (
-          <>
-            <dt>{t('alertKey.faults')}</dt>
+        {all &&
+          ([['values', WRONG], ['data', MISSING]] as const).map(([kind, glyphs]) => (
+          <Fragment key={kind}>
+            <dt>{t(`alertKey.${kind}`)}</dt>
             <dd>
-              {FAULTS.map((g) => (
+              {glyphs.map((g) => (
                 <span key={g}>
                   <AlertIcon shape="sensor" glyph={g} level="warning" size={22} /> {t(`alertKind.${g}`)}
                 </span>
               ))}
             </dd>
-          </>
-        )}
+          </Fragment>
+          ))}
       </dl>
     </details>
   );

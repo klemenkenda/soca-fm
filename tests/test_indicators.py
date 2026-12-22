@@ -200,8 +200,8 @@ def test_silent_series(conn):
 
 def test_data_alerts(conn):
     one = _series(conn, "discharge", entity=1)
-    _alert(conn, "range", "data", "warning", one, 1, "a")
-    _alert(conn, "range", "data", "warning", _series(conn, "discharge", entity=2), 2, "b")
+    _alert(conn, "range", "values", "warning", one, 1, "a")
+    _alert(conn, "range", "values", "warning", _series(conn, "discharge", entity=2), 2, "b")
     _alert(conn, "gap", "data", "warning", one, 1, "c")
     found = queries.data_alerts(conn, ALL)
     assert found["value"] == 3 and [i["value"] for i in found["items"]] == [2, 1]

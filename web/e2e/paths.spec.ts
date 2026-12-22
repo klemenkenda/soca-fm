@@ -141,9 +141,9 @@ test('the alerts page also lists what the board shows, and what the forecasts ex
   await expect(official).toContainText('Floods: Upper Sava');
   await official.getByText('What it says').click();
   await expect(official.getByText('Rivers will rise.')).toBeVisible();
-  // the menu counts them all
+  // the menu counts them all (the stub gives the one alert for every class, so also as a value that looks wrong)
   await expect(
-    page.getByRole('link', { name: /1 official warning, 1 open, 1 warning expected, 4 incidents in 24 hours/ }),
+    page.getByRole('link', { name: /1 official warning, 1 open, 1 value looks wrong, 1 warning expected, 4 incidents in 24 hours/ }),
   ).toBeVisible();
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/alerts.png', fullPage: true });
   await page.getByRole('button', { name: 'Alarms', exact: true }).click(); // these have no level
@@ -861,7 +861,7 @@ test('an impossible value is no alert on the map, and a notice says at how many 
   const wrong = (id: number, entity: number) => ({
     ...ALERT,
     alert_id: id,
-    class: 'data',
+    class: 'values',
     rule: 'range',
     subject: `series:${id}`,
     entity_id: entity,
@@ -881,7 +881,7 @@ test('an impossible value is no alert on the map, and a notice says at how many 
   await page.goto('/map');
   await expect(page.getByRole('note')).toContainText('At 2 places a value is not shown');
   await expect(page.getByText('impossible price')).toHaveCount(0);
-  await expect(page.getByRole('note').getByRole('link')).toHaveAttribute('href', '/alerts?class=data');
+  await expect(page.getByRole('note').getByRole('link')).toHaveAttribute('href', '/alerts?class=values');
   await expect(page.locator('.leaflet-alerts-pane [class*="alertMark"]')).toHaveCount(2); // the river, and what is expected
 });
 
