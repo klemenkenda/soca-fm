@@ -111,6 +111,44 @@ test('small plants and airfields came later too, and the panel says how few of t
   expect(JSON.parse(localStorage.getItem('soca-objects-on')!)).not.toContain('water_body');
 });
 
+test('the plants open into their kinds, each to be switched on and off, with one switch for all', async () => {
+  const types = API['GET /api/v1/entities/types'].body;
+  const kinds = (o: Record<string, number>) => Object.entries(o).map(([code, n]) => ({ code, n, n_placed: n }));
+  const items = [
+    { ...type('power_plant', 'Power plant', 32, 32), kinds: kinds({ hydro: 27, thermal: 3, pumped: 1, nuclear: 1 }) },
+    { ...type('small_power_plant', 'Small power plant', 827, 827), kinds: kinds({ solar: 713, hydro: 92, wind: 22 }) },
+  ];
+  stubApi({
+    ...API,
+    'GET /api/v1/entities/types': { body: { ...types, items } },
+    'GET /api/v1/entities': { body: { items: [{ entity_id: 7, type: 'power_plant', name: 'ČHE Avče', geom_quality: 'exact', plant_kind: 'pumped' }], next: null } },
+  });
+  localStorage.clear();
+  const { unmount } = await renderApp('/objects');
+  const all = await screen.findByRole('checkbox', { name: /Power plants/ });
+  const box = (name: RegExp) => screen.getByRole('checkbox', { name });
+  expect(screen.getByText('859 objects on the map')).toBeInTheDocument();
+  expect(box(/^Hydro/).closest('label')).toHaveTextContent('Hydro119'); // large and small together
+  expect(screen.queryByRole('checkbox', { name: /Other/ })).not.toBeInTheDocument(); // there is none
+  await userEvent.click(box(/^Solar/));
+  expect(screen.getByText('146 objects on the map')).toBeInTheDocument();
+  expect(all).toBeChecked();
+  expect((all as HTMLInputElement).indeterminate).toBe(true);
+  await userEvent.type(screen.getByRole('searchbox'), 'avče');
+  const found = await screen.findByRole('button', { name: /ČHE Avče/ });
+  expect(found).toHaveTextContent('Pumped storage plant');
+  expect(found.querySelector('[data-plant="pumped"]')).toBeInTheDocument();
+  unmount();
+  await renderApp('/objects'); // the choice is kept
+  expect(await screen.findByRole('checkbox', { name: /^Solar/ })).not.toBeChecked();
+  await userEvent.click(box(/^Wind/));
+  for (const name of [/^Hydro/, /^Pumped/, /^Thermal/, /^Nuclear/]) await userEvent.click(box(name));
+  expect(screen.getByText('0 objects on the map')).toBeInTheDocument();
+  expect(box(/Power plants/)).not.toBeChecked();
+  await userEvent.click(box(/Power plants/)); // all come back
+  expect(screen.getByText('859 objects on the map')).toBeInTheDocument();
+});
+
 test('road sections say that only the main roads are drawn from afar', async () => {
   localStorage.setItem('soca-objects-on', '[]');
   const types = API['GET /api/v1/entities/types'].body;
