@@ -16,6 +16,7 @@ Times are local (CET) unless marked UTC.
 - The page Download of history counts such a part as missing.
 - To deploy: a pull; the supervisor reloads itself; a web build for the legend of that page. The queue then asks once more for 36 parts (28 MB) by 15 January, 137 of ARSO in February (142 MB of files,
   of which only the last weeks are fetched) and 6 (9 MB) by May. Sources with a daily job complete their parts themselves.
+
 ## 2026-12-22: Operations: how the download of history goes, and what is missing (code)
 
 - New tab History (`/ops/history`, `GET /api/v1/ops/history`): the unfinished sources on top, a bar per product and a strip of years with what is here, missing, not closed yet and what the provider does not have; below them the ones whose progress nobody can count, and the finished ones. The table of downloads has moved there from Jobs and logs.
