@@ -141,9 +141,9 @@ test('the alerts page also lists what the board shows, and what the forecasts ex
   await expect(official).toContainText('Floods: Upper Sava');
   await official.getByText('What it says').click();
   await expect(official.getByText('Rivers will rise.')).toBeVisible();
-  // the menu counts them all
+  // the menu counts them all (the stub gives the one alert for every class, so also as a value that looks wrong)
   await expect(
-    page.getByRole('link', { name: /1 official warning, 1 open, 1 warning expected, 4 incidents in 24 hours/ }),
+    page.getByRole('link', { name: /1 official warning, 1 open, 1 value looks wrong, 1 warning expected, 4 incidents in 24 hours/ }),
   ).toBeVisible();
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/alerts.png', fullPage: true });
   await page.getByRole('button', { name: 'Alarms', exact: true }).click(); // these have no level

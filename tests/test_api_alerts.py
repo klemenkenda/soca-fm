@@ -87,7 +87,9 @@ def test_operators_see_system_and_data_alerts_and_nobody_shares_their_answers(ap
     operator = TestClient(app, headers={"Authorization": "Bearer ops"})
     r = operator.get(V1 + "/alerts")
     assert r.headers["cache-control"] == "no-store"
-    assert {"SECRET-alert-values", "SECRET-alert-silent", "SECRET-alert-system"} <= titles(r) and "SECRET-alert-internal" not in titles(r)
+    assert {"SECRET-alert-values", "SECRET-alert-silent", "SECRET-alert-system"} <= titles(
+        r
+    ) and "SECRET-alert-internal" not in titles(r)
     assert titles(insider.get(V1 + "/alerts", params={"class": "hazard"})) >= {"SECRET-alert-internal"}  # the grant
     assert "SECRET-alert-system" not in titles(insider.get(V1 + "/alerts"))  # a grant on data is not the scope ops
     assert "SECRET" not in TestClient(app).get(V1 + "/alerts").text  # after the operator: nothing of theirs came back
