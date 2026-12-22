@@ -190,7 +190,7 @@ test('a series page says what the curve says, and offers the same values as a fi
 
 test('a forecast series shows the newest run of one model and how good the model has been', async () => {
   const lead = (lead_bucket: number, text: string, n: number, mae: number, ref: number, coverage: number) => ({
-    lead_bucket, lead: text, n, mae, mae_reference: ref, skill: 1 - mae / ref, coverage_80: coverage,
+    lead_bucket, lead: text, n, mae, rmse: 1.5 * mae, mae_reference: ref, skill: 1 - mae / ref, coverage_80: coverage,
   });
   const FORECAST = {
     series_id: 2, group: 'rivers', model: 'persistence', models: ['persistence', 'seasonal_naive'], reference: 'seasonal_naive',
@@ -223,17 +223,11 @@ test('a forecast series shows the newest run of one model and how good the model
   await waitFor(() => expect(screen.getByTestId('chart')).toHaveTextContent('Discharge 3, forecast 2'));
   expect(screen.getByText(/^Forecast issued 21 Dec 2026/)).toBeInTheDocument();
   expect(part.getByText(/last value carried forward, issued 21 Dec 2026/)).toBeInTheDocument();
-  // history and the issued forecasts are two tables, never added together
-  expect(part.getByRole('heading', { name: 'How good it was on history' })).toBeInTheDocument();
-  expect(part.getByText(/Forecasts issued from 25 Jun 2020 to 11 Sept 2020, on 66 days/)).toBeInTheDocument();
-  expect(part.getByRole('heading', { name: 'How good the issued forecasts have been' })).toBeInTheDocument();
-  const [history, live] = part.getAllByRole('table');
-  const rows = within(history!).getAllByRole('row');
-  expect(rows[1]).toHaveTextContent('1–6 h');
-  expect(rows[1]).toHaveTextContent('+60 %'); // better than the simple model
-  expect(rows[1]).toHaveTextContent('82 %');
-  expect(rows[2]).toHaveTextContent('-20 %'); // and worse beyond six hours
-  expect(within(live!).getAllByRole('row')[1]).toHaveTextContent('+50 %');
+  // history and the issued forecasts are two lines, never added together
+  const plot = part.getByRole('img', { name: /^RMSE by prediction horizon/ });
+  expect(plot).toHaveAccessibleName(/tried on history: 1–6 h 0\.3, 7–24 h 0\.9; forecasts issued: 1–6 h 0\.15$/);
+  expect(part.getByText(/^Tried on history: forecasts for 25 Jun 2020 to 11 Sept 2020/)).toBeInTheDocument();
+  expect(part.queryByRole('table')).toBeNull();
 });
 
 test('the live feed of a well leads to the readings of the well that are forecast', async () => {

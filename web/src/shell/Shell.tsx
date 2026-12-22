@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
-import { useAlerts, useExpected, useLogout, useMe } from '../api/queries';
+import { useAlerts, useExpected, useLogout, useMe, useStatus } from '../api/queries';
 import { codePath, hasRole } from '../auth';
 import { useOfficial } from '../components/alerts/useOfficial';
 import { useIncidents } from '../components/board/useIncidents';
+import { troubleOf } from '../components/status/trouble';
 import { useNarrow, useTheme } from '../hooks';
 import { LANGUAGE_NAMES, LANGUAGES } from '../i18n';
 import type { Page } from '../pages';
@@ -217,6 +218,7 @@ export function Shell({ pages }: { pages: Page[] }) {
                   <Icon name={page.icon ?? 'situation'} />
                   <span className={css.label}>{t(page.label!)}</span>
                   {page.path === 'alerts' && <AlertCount mini={mini} />}
+                  {page.path === 'ops' && <TroubleCount />}
                 </NavLink>
               </li>
             ))}
@@ -266,13 +268,35 @@ export function Shell({ pages }: { pages: Page[] }) {
   );
 }
 
+/** Beside "Operations" in the menu: how many parts of the system need attention (red when one is broken), as
+ * the heading of that page says. A system that does not answer is a "!". */
+function TroubleCount() {
+  const { t } = useTranslation();
+  const status = useStatus();
+  const { count, state } = status.data ? troubleOf(status.data) : { count: 0, state: 'ok' };
+  const silent = status.isError;
+  if (!silent && count === 0) return null;
+  const words = silent ? t('status.silent') : t('status.attention', { count });
+  return (
+    <span className={css.badges} title={words}>
+      <span className={css.badge} data-of="system" data-alarm={silent || state === 'critical' || undefined} aria-hidden="true">
+        {silent ? '!' : count > 99 ? '99+' : count}
+      </span>
+      <span className={css.hiddenText}>{words}</span>
+    </span>
+  );
+}
+
 /** Beside "Alerts" in the menu: how many official warnings there are, how many
  * alerts are open (both red when one is an alarm), how many the forecasts expect and how
- * many incidents the last day had. Where the menu is only icons there is room for one number, their sum. */
+ * many incidents the last day had; for operators also the rules' alerts on sensors and sources,
+ * as the status page counts them. Where the menu is only icons there is room for one number, their sum. */
 function AlertCount({ mini }: { mini: boolean }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const open = useAlerts(['hazard'], lang).data?.items ?? [];
+  const operator = hasRole(useMe().data, 'operator');
+  const faults = useAlerts(['data', 'system'], lang, operator).data?.items ?? [];
   const expected = useExpected(lang).data?.items.length ?? 0;
   const incidents = useIncidents().items.length;
   const official = useOfficial().groups;
@@ -281,6 +305,7 @@ function AlertCount({ mini }: { mini: boolean }) {
     { of: 'open', n: open.length, text: t('alerts.count', { count: open.length, n: open.length }) },
     { of: 'expected', n: expected, text: t('expected.count', { count: expected }) },
     { of: 'incidents', n: incidents, text: t('incidents.count', { count: incidents }) },
+    { of: 'faults', n: operator ? faults.length : 0, text: t('faults.count', { count: faults.length }) },
   ].filter((c) => c.n > 0);
   if (counts.length === 0) return null;
   const short = (n: number) => (n > 99 ? '99+' : n);

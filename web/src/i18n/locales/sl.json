@@ -266,21 +266,9 @@
     "band": "Njena krivulja je na zgornjem grafu.",
     "none": "Za to časovno vrsto ni shranjene trenutne napovedi modela {{model}}.",
     "origin": {
-      "backtest": "Kako dobra je bila na zgodovini",
-      "live": "Kako dobre so bile izdane napovedi"
+      "backtest": "preizkus na preteklih podatkih",
+      "live": "izdane napovedi"
     },
-    "period_one": "Napovedi, izdane od {{from}} do {{to}}, v {{count}} dnevu, primerjane z izmerjenim.",
-    "period_two": "Napovedi, izdane od {{from}} do {{to}}, v {{count}} dneh, primerjane z izmerjenim.",
-    "period_few": "Napovedi, izdane od {{from}} do {{to}}, v {{count}} dneh, primerjane z izmerjenim.",
-    "period_other": "Napovedi, izdane od {{from}} do {{to}}, v {{count}} dneh, primerjane z izmerjenim.",
-    "against": "Uspešnost je izračunana glede na model »{{reference}}« na istih napovedih.",
-    "isReference": "To je preprosti model, s katerim se primerjajo vsi drugi.",
-    "lead": "Čas vnaprej",
-    "error": "Povprečna napaka ({{unit}})",
-    "skill": "Uspešnost",
-    "coverage": "Znotraj pasu",
-    "n": "Primerjanih vrednosti",
-    "reading": "Uspešnost nad 0 % pomeni manjšo napako kot pri preprostem modelu; pas naj bi zajel približno 80 % izmerjenih vrednosti.",
     "leads": {
       "1": "1–6 h",
       "7": "7–24 h",
@@ -299,8 +287,6 @@
       "river_mix": "Chronos-2 in mreža, naučena za poplave",
       "groundwater_mix": "povprečje treh naših modelov"
     },
-    "rmse": "RMSE ({{unit}})",
-    "r2": "R²",
     "aboutModel": "O modelu: {{model}}",
     "belowZero": "pod 0",
     "modelShort": {
@@ -311,7 +297,10 @@
       "groundwater_mix": "Povprečje treh modelov, ki smo jih naučili na dvajsetih letih slovenskih vrtin: dveh nevronskih mrež in odločitvenih dreves za vsako vrtino. Berejo gladino, dež na postajah in napoved ECMWF. Od petega dne naprej računajo z običajnim dežjem za ta letni čas.",
       "persistence": "Zadnja izmerjena vrednost ostane, kakršna je.",
       "seasonal_naive": "Vrednost ob istem času en cikel prej."
-    }
+    },
+    "howGood": "Kako dobra je",
+    "period_backtest": "Preizkus na preteklih podatkih: napovedi od {{from}} do {{to}}, primerjane z meritvami.",
+    "period_live": "Izdane napovedi od {{from}} do {{to}}, primerjane s poznejšimi meritvami."
   },
   "entity": {
     "name": "Ime",
@@ -656,6 +645,7 @@
       "runsSummary_few": "Zadnji {{count}} zagoni; {{bad}} z napakami",
       "runsSummary_other": "Zadnjih {{count}} zagonov; {{bad}} z napakami",
       "run": "{{time}}: {{rows}} vrstic, {{errors}} napak",
+      "covers": "namesto sentinela zbira {{feeds}}; ostale ima sentinel",
       "feedsOk_one": "vir podatkov pravočasen",
       "feedsOk_two": "oba vira podatkov pravočasna",
       "feedsOk_few": "vsi {{count}} viri podatkov pravočasni",
@@ -1337,7 +1327,12 @@
   },
   "dashboardEditor": {
     "view": "Prikaz",
-    "views": {"both": "številka in seznam", "number": "številka", "rows": "seznam", "map": "zemljevid"},
+    "views": {
+      "both": "številka in seznam",
+      "number": "številka",
+      "rows": "seznam",
+      "map": "zemljevid"
+    },
     "titleEn": "Naslov v angleščini",
     "titleSl": "Naslov v slovenščini",
     "slug": "Ime v naslovu strani",
@@ -1434,6 +1429,7 @@
       "clock": "Ura ni točna",
       "download": "Ne napreduje",
       "failed": "Zadnji zagon ni uspel",
+      "worse": "V zadnjih 30 dneh manj natančna od najpreprostejše napovedi, zato ne opozarja",
       "paused": "Ustavil ga je operater"
     },
     "nature": {
@@ -1607,9 +1603,6 @@
     "newest": "Najnovejša je od {{time}}.",
     "noRun": "Napovedi še ni.",
     "rmse": "RMSE {{value}}",
-    "rmseBy": "RMSE glede na to, kako daleč naprej gleda napoved",
-    "rmseIs": "RMSE je značilna velikost napake napovedi, pri kateri velike napake štejejo več; manj je bolje. Izračunan je na preteklih podatkih in velja za srednji kraj: pri polovici je manjši, pri polovici večji.",
-    "share": "povprečna napaka {{share}}",
     "search": "Poišči kraj",
     "place": "Kraj",
     "quantity": "Količina",
@@ -1629,10 +1622,10 @@
     "accuracyNoteDaily": "RMSE velja za dneve od 4 do 7 napovedi, preizkušeno na preteklih podatkih. R² je 1 pri popolni napovedi in 0 pri taki, ki ni boljša od povprečja niza.",
     "notTried": "še ni preizkušeno na preteklih podatkih",
     "model": "Vrednosti napoveduje model",
-    "seriesCount_one": "{{count}} niz",
-    "seriesCount_two": "{{count}} niza",
-    "seriesCount_few": "{{count}} nizi",
-    "seriesCount_other": "{{count}} nizov"
+    "horizon": "Horizont napovedi",
+    "r2Title": "R² za modele in horizonte napovedi",
+    "r2Is": "R² je 1 pri popolni napovedi in 0 pri taki, ki ni boljša od povprečja. Vsi modeli so primerjani na istih preteklih napovedih.",
+    "rmseTitle": "RMSE po horizontih napovedi"
   },
   "model": {
     "noAbout": "Ta model še nima opisa.",
@@ -1685,17 +1678,11 @@
     "reading": "Kako brati številke",
     "terms": {
       "r2": "R²",
-      "rmse": "RMSE",
-      "share": "Povprečna napaka v odstotkih",
-      "skill": "Glede na primerjalni model",
-      "coverage": "Znotraj pasu"
+      "rmse": "RMSE"
     },
     "means": {
       "r2": "Kolikšen del spreminjanja niza napoved pojasni. 1: popolna; 0: nič boljša od povprečja; pod 0: slabša. Počasna reka ima visok R² pri vsakem modelu, zato primerjajte modele med seboj.",
-      "rmse": "Običajna velikost napake v enoti niza; velike napake štejejo več.",
-      "share": "Povprečna absolutna napaka v odstotkih povprečne izmerjene vrednosti.",
-      "skill": "Za koliko je povprečna napaka manjša (+) ali večja (-) od napake preprostega primerjalnega modela pri istih napovedih.",
-      "coverage": "Kako pogosto je bila izmerjena vrednost znotraj 80-odstotnega pasu. Prav je okrog 80 %; manj pomeni, da je pas preozek."
+      "rmse": "Običajna velikost napake v enoti niza; velike napake štejejo več."
     },
     "shown": "To je model, katerega napoved kaže portal.",
     "notShown": "Teče ob prikazanem modelu, za primerjavo.",
@@ -1709,12 +1696,7 @@
     "widened": "Njegov pas je razširjen s faktorjem iz preizkusov na preteklih podatkih, ker je bil preozek.",
     "places": "Napovedi po krajih",
     "notTried": "Še ni preizkušen na preteklih podatkih.",
-    "byQuantity": "Natančnost po količini in času vnaprej, mediana nizov",
     "beside": "Ob drugih modelih",
-    "model": "Model",
-    "skillIs": "{{skill}} glede na primerjalni model",
-    "coverageIs": "{{share}} znotraj pasu",
-    "period": "Preizkušeno na napovedih, izdanih med {{from}} in {{to}}, ne za vsak dan vmes; z izmerjenimi smo primerjali {{n}} vrednosti. Vsak model je videl le tisto, kar je bilo tedaj znano.",
     "same": "Vsi modeli na istih napovedih, izdanih med {{from}} in {{to}}: samo na tistih, ki jih je naredil vsak od njih. Z izmerjenim je bilo primerjanih {{n}} vrednosti tega modela.",
     "runs": "Zadnji izračuni",
     "issued": "Napoved z dne",
@@ -1964,6 +1946,12 @@
         "how": "Ocena: popis 2021 po kvadratnih kilometrih, razdeljen na stanovanja po površini."
       }
     }
+  },
+  "faults": {
+    "count_one": "{{count}} opozorilo na senzorjih ali virih (operaterji)",
+    "count_two": "{{count}} opozorili na senzorjih in virih (operaterji)",
+    "count_few": "{{count}} opozorila na senzorjih in virih (operaterji)",
+    "count_other": "{{count}} opozoril na senzorjih in virih (operaterji)"
   },
   "official": {
     "title": "Uradna opozorila ARSO",

@@ -142,8 +142,8 @@ def weekly(src: Path, backup: Path, today: dt.date, dry: bool = False) -> dict |
 
 def ssh(command: str, data: bytes | None = None, timeout: float = 1800, stdin=None) -> bytes:
     """Run a command on the backup machine; ``data`` (bytes) or ``stdin`` (an open file) is its input."""
-    from ..ingest._arso_net import HOST, SSH
-    r = subprocess.run([SSH, "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", HOST, command],
+    from ..ingest._arso_net import HOST, SSH, ssh_options
+    r = subprocess.run([SSH, *ssh_options(), HOST, command],
                        input=data, stdin=None if data is not None else stdin or subprocess.DEVNULL,
                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout,
                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))

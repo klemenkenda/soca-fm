@@ -41,6 +41,8 @@ GLOBS = ["nap/_polls/*/*.parquet", "nap/files/*/*.gz", "traffic/files/nap/*/*.gz
          # the official warnings: a file only when a message came or went
          "meteoalarm/files/*/warnings_*.json.gz"]
 WARNINGS = "meteoalarm/files/"
+# feeds that only fill what another missed: their polls are never holes of ours (D-117: ARSO's seven days)
+FILL_ONLY = {"arso_live/_polls/aq", "arso_live/files/aq/aq"}
 SETTLED = 1800            # a change seen by atena is left to sentinel's own poll for this long
 _DAY_HMS = re.compile(r"^(.*/)(\d{8})/(.+)_(\d{6})\.parquet$")            # nap/_polls/20261219/fcd_103000.parquet
 SAME_FEED = {"traffic/nap": "traffic/_polls/nap"}       # older layout of a feed -> the key its polls have now
@@ -114,15 +116,17 @@ def day_table_times(folder: str, feed: str) -> set[float]:
     return out
 
 
-def choose(theirs: list[str], ours: list[str], now: float) -> list[str]:
-    """Paths on the backup that fill our holes."""
+def choose(theirs: list[str], ours: list[str], now: float, taken: set[str] = frozenset()) -> list[str]:
+    """Paths on the backup that fill our holes; one taken before is not taken again. (A poll merged into
+    a day table can vanish from it when our own poll of the same instants wins: without ``taken`` it
+    looked like a hole again, and was taken every half hour, 22 Dec.)"""
     have: dict[str, set] = {}
     for p in filter(None, map(parse, ours)):
         have.setdefault(SAME_FEED.get(p[0], p[0]), set()).add(p[1])
     cand: dict[str, dict] = {}
     for path in theirs:
-        p = parse(path)
-        if p:      # a poll the backup holds in both layouts is taken in the new one
+        p = parse(path) if path not in taken else None
+        if p and SAME_FEED.get(p[0], p[0]) not in FILL_ONLY:      # a poll the backup holds in both layouts is taken in the new one
             byt = cand.setdefault(SAME_FEED.get(p[0], p[0]), {})
             if p[1] not in byt or "/_polls/" in path:
                 byt[p[1]] = path
@@ -135,8 +139,8 @@ def choose(theirs: list[str], ours: list[str], now: float) -> list[str]:
 
 
 def ssh(command: str, timeout: float = 600) -> bytes:
-    from ..ingest._arso_net import HOST, SSH
-    r = subprocess.run([SSH, "-n", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", HOST, command],
+    from ..ingest._arso_net import HOST, SSH, ssh_options
+    r = subprocess.run([SSH, "-n", *ssh_options(), HOST, command],
                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout,
                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if r.returncode:
@@ -243,14 +247,16 @@ def main() -> int:
     remote = json.loads(ssh(REMOTE).decode("utf-8"))
     old = C.read_json(C.JOBS / "backup.json", {}) or {}
     up = remote["age_s"] is not None and remote["age_s"] < 600
+    taken = {p: t for p, t in (old.get("taken") or {}).items() if t > now - (KEEP_DAYS + 1) * 86400}
     state = {"peer_at": now if up else old.get("peer_at"), "peer_jobs": remote["jobs"], "pulled": old.get("pulled", 0),
-             "pulled_at": old.get("pulled_at"), "warnings_seen": old.get("warnings_seen") or []}
+             "pulled_at": old.get("pulled_at"), "warnings_seen": old.get("warnings_seen") or [], "taken": taken}
     C.write_json(C.JOBS / "backup.json", state)
     # day tables of plants_live are not polls: handled apart
     want = choose([p for p in remote["files"] if not _plants_day_table(p) and not p.startswith(WARNINGS)],
-                  files(ingest.RAW_DIR), now)
+                  files(ingest.RAW_DIR), now, set(taken))
     n = 0
     for path, blob in fetch(want):
+        taken[path] = now
         if (ingest.RAW_DIR / path).exists():
             continue
         _keep(path, blob)

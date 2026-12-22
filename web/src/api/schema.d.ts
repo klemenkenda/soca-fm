@@ -3754,6 +3754,7 @@ export interface components {
              * @example late
              * @example stale
              * @example crash
+             * @example worse
              */
             reason?: string | null;
             /** Reference */
@@ -6690,6 +6691,7 @@ export interface components {
              * @example late
              * @example stale
              * @example crash
+             * @example worse
              */
             reason?: string | null;
             /**
@@ -6738,6 +6740,7 @@ export interface components {
              * @example late
              * @example stale
              * @example crash
+             * @example worse
              */
             reason?: string | null;
             /**

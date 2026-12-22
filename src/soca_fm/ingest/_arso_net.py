@@ -46,6 +46,17 @@ from . import common
 
 HOST = common.config.get_settings().peer_host
 SSH = common.config.get_settings().ssh_program
+KEY = common.config.get_settings().peer_key
+
+
+def ssh_options() -> list[str]:
+    """Options of every ssh to atena. With ``SOCA_FM_ATENA_KEY`` only that key: a key with a passphrase,
+    when the agent cannot give it, makes Windows' ssh wait at a prompt nobody sees, BatchMode or not
+    (21 Dec: 33 logins cut off at atena, five weather polls lost)."""
+    opts = ["-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=20"]
+    if KEY:
+        opts += ["-i", KEY, "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none"]
+    return opts
 MIN_GAP_S = 20
 DAILY_MAX = 1500
 ROUTE_H = 12
@@ -59,6 +70,9 @@ log = logging.getLogger("soca_fm.ingest.arso_net")
 
 class ArsoPaused(requests.ConnectionError):
     """No request was sent: ARSO traffic is paused."""
+
+
+TUNNEL_RETRY_S = (5, 20)   # the waits before the second and the third try of a tunnel
 
 
 class TunnelError(requests.ConnectionError):
@@ -208,16 +222,26 @@ class Tunnel:
             if self.proc and time.monotonic() - self.born > TUNNEL_LIFE_S / 2:
                 self.close()
             if self.proc is None or self.proc.poll() is not None:
-                self._start()
+                self._start_again()
             url = f"socks5h://127.0.0.1:{self.port}"   # h: names are resolved on atena
             return {"http": url, "https": url}
+
+    def _start_again(self) -> None:
+        """``_start``, tried again after a few seconds: ssh to atena now and then ends at once with 255
+        (21 Dec: five weather polls lost that way), and is through on the next try."""
+        for wait in TUNNEL_RETRY_S:
+            try:
+                return self._start()
+            except TunnelError as e:
+                log.warning("%s; trying again in %d s", e, wait)
+                time.sleep(wait)
+        self._start()
 
     def _start(self) -> None:
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             self.port = s.getsockname()[1]
-        cmd = [SSH, "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=20",
-               "-o", "ExitOnForwardFailure=yes", "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3",
+        cmd = [SSH, *ssh_options(), "-o", "StrictHostKeyChecking=yes", "-o", "ExitOnForwardFailure=yes", "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3",
                "-D", f"127.0.0.1:{self.port}", HOST, f"sleep {TUNNEL_LIFE_S}"]
         try:
             self.proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
@@ -303,13 +327,16 @@ class ArsoSession(requests.Session):
                     raise
                 log.warning("%s does not answer directly (%s): going through %s for %d h", host,
                             type(e).__name__, HOST.split("@")[-1], ROUTE_H)
+                st["direct_failed"] = time.time()          # for the operators (jobs/supervisor.py)
                 via = True
         if via:
             try:
                 proxies = _tunnel.open()
-            except TunnelError:
+            except TunnelError as e:
                 st["via"].pop(host, None)
+                st.update(tunnel_failed=time.time(), tunnel_error=str(e))
                 raise
+            st["tunnel_ok"] = time.time()
             st["via"].setdefault(host, 0)
             if st["via"][host] <= time.time():
                 st["via"][host] = time.time() + ROUTE_H * 3600

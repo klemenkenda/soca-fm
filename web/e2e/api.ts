@@ -585,7 +585,7 @@ export function answers(me: object = ANONYMOUS): Record<string, Answer> {
             last: '2020-09-11',
             days: 66,
             leads: [
-              { lead_bucket: 1, lead: '1-6 h', n: 398, mae: 0.2, mae_reference: 0.5, skill: 0.6, coverage_80: 0.82 },
+              { lead_bucket: 1, lead: '1-6 h', n: 398, mae: 0.2, rmse: 0.3, mae_reference: 0.5, skill: 0.6, coverage_80: 0.82 },
             ],
           },
         ],

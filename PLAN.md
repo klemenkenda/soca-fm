@@ -207,7 +207,7 @@ flowchart LR
   p10["🟢 <b>10</b> Events<br/><i>phase 2</i>"]:::done
   p12["🟠 <b>12</b> Entities and infrastructure<br/><i>phases 2 and 4</i>"]:::doing
   p11["⚪ <b>11</b> Rules and alerts<br/><i>phase 2</i>"]:::todo
-  p13["🟠 <b>13</b> Forecasting<br/><i>phase 3</i>"]:::doing
+  p13["🟢 <b>13</b> Forecasting<br/><i>phase 3</i>"]:::done
   p19["⚪ <b>19</b> Foundation-model track<br/><i>phase 3, beside 13</i>"]:::todo
   p21["⚪ <b>21</b> Anomaly detection<br/><i>phase 3, after 11</i>"]:::todo
   p14["🟠 <b>14</b> Scenarios<br/><i>phase 4</i>"]:::doing
@@ -269,7 +269,7 @@ The reasoning is in [plan/00 §6](plan/00-conventions-and-hints.md): Fable for d
 | 10 Events | 🟢 | Sonnet | Opus for the 112 privacy review | Contained parsers |
 | 11 Rules and alerts | ⚪ | Opus | Fable: evaluation semantics before alerts go to outside recipients | State machines; a wrong alert costs trust |
 | 12 Entities and infrastructure | 🟠 | Opus; Sonnet for simple registers and tiles | **Fable: the dependency model** | What may honestly be inferred from public data |
-| 13 Forecasting | 🟠 | Opus; Sonnet for baselines, endpoints, panels | **Fable: evaluation design and leakage review** | Silent errors invalidate every number after |
+| 13 Forecasting | 🟢 | Opus; Sonnet for baselines, endpoints, panels | **Fable: evaluation design and leakage review** | Silent errors invalidate every number after |
 | 14 Scenarios | 🟠 | Opus; Sonnet for endpoints and exports | **Fable: specification of each type and its validation** | A plausible but wrong design does real harm |
 | 15 Web application | 🟠 | Sonnet | Opus for the skeleton, map architecture and dashboard engine | Bulk of components is routine |
 | 16 Dashboards | 🟢 | Sonnet | Opus for indicator definitions | Definitions and SQL |
@@ -294,6 +294,11 @@ Things put off on purpose. An item leaves the list when it is done or dropped by
 | **A weekly report on data quality, a monthly one on interventions and costs** | The owner's word on whether they are wanted and who receives them. The daily report is sent on request only (owner, 2026-12-22) | Plan 16, part D |
 | **Calendar of data coverage per source** on `data-quality` | An indicator of coverage per day | Plan 16, part C |
 | **Time until a river reaches a high-water level**, as a ranking on `rivers` | An indicator worked out from the forecast band | Plan 16, part C |
+| **Forecasts of traffic** at the motorway counters | More history (the counters are stored since 2026-12-18) and a choice of counters: all of them every hour would be about 16 million rows a day for each model | Plan 13, part A |
+| **Event scores by the hour** for rivers and air: hits, false alarms and lead time for several probabilities. The rule stays at 50 % until then | Back-tests by the hour over past high water and polluted days; by the day it is done (D-104) | Plan 13, step 16 |
+| **The catchments of the Drava, Mura and Kolpa abroad** as inputs of the river forecast | Outlines, rain and flows from the neighbouring countries | Plan 13; D-102 |
+| **Providers' forecasts scored like our models**: ECMWF's, later ARSO's hydrological forecast and CAMS | ECMWF's is in the store; the others have to be obtained | Plan 13, step 8 |
+| **Groundwater: ECMWF's rain after day 4, river levels beside the wells** | A new fit and test of the models | Plan 13; D-121 |
 
 ## 8. Decisions that are yours
 

@@ -4,6 +4,23 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22 04:47: Deployed, the switch-off of forecast warnings (D-124)
+
+- sentinel at `3d64b72` (#230, #231): `rules` and `api` restarted, web built. No group is switched off; the first can be judged about 28 December.
+- Two sessions pulled at the same second, so one pull failed with "local changes would be overwritten". Nothing was changed by hand: the other pull had finished it, and the checkout is clean.
+
+## 2026-12-22: Plan 13 closed; a forecast that does worse than naive warns of nothing (code)
+
+- Asked by the owner (D-124). Over 30 days of live scores, from the seventh day of scores on: the group's open forecast warnings end, none opens, and the page Operations marks the group. No group is below zero now.
+- Plan 13 is done. To the backlog (`PLAN.md` §7a): traffic, event scores by the hour, the catchments abroad, providers' forecasts as scored models, more inputs for groundwater. MSTL is dropped.
+- To deploy: pull, restart `rules` and `api`, `npm run build` in `web`. No migration.
+
+## 2026-12-22: Plan 15, Operations in the menu says how many parts of the system need attention (code)
+
+- Asked by the owner. The number is that of the heading on the page Operations: components, processing (rules, forecasts, messages, scenarios), live sources and stalled downloads. Amber, red when a part is broken, "!" when the system does not answer. Alerts on measured values are not in it. Operators and admins see it.
+- The rules' alerts on sources are not added: they copy the scheduler's problems, which are counted already.
+- To deploy: pull, `npm run build` in `web`. No migration, no restart.
+
 ## 2026-12-22: Plan 14, four of the six acceptance checks met (documents)
 
 - The time a scenario may take is changed (D-122): one municipality 30 s, the whole country 2 minutes. Measured on sentinel: 2.3 s for Celje, 85 s for the country (computed and rolled back, nothing saved).
@@ -14,6 +31,21 @@ Times are local (CET) unless marked UTC.
 - sentinel and atena at `74d4de3` (#219). On sentinel: `data\forecast\groundwater_mix.npz` put in place (30 MB, SHA-256 `62a7ea85d46017e2...`; not in git), `forecast` and `api` restarted, web built.
 - First forecast stored at 03:39: issue time 21 December 08:20 UTC, 95 wells, seven days. `persistence` and `seasonal_naive` have only the first days of most wells: their band needs 30 differences, and the hourly record is five weeks old. They fill by about 28 December.
 - Today's pages of the wells were asked at night, before the change, so in the forecast of 22 December half of the wells start from 20 December.
+
+## 2026-12-22: Plan 13, the accuracy of the models as in the owner's paper (code)
+
+- Asked by the owner, after Figure 1 of Klančič and Kenda (SiKDD 2024): grouped bars of R², a group for every prediction horizon, a colour for every model, on the Forecasts page and the page of a model. The plots of RMSE (#228, live from 04:34) are gone; the page of a series has bars of its RMSE.
+- To deploy: pull, `npm run build` in `web`. No restart.
+
+## 2026-12-22: Plan 13, the accuracy of the models as plots (code)
+
+- Asked by the owner, in place of the tables: RMSE by hours ahead, a line for every quantity and a plot for every unit, on the Forecasts page and the page of a model; there also R² of all models of the group. The page of a series shows the RMSE on history beside that of the issued forecasts. The skill, the percentages and the share inside the band are no longer shown; the API still gives them.
+- To deploy: pull, `npm run build` in `web`. No restart.
+
+## 2026-12-22: Plan 13, the Forecasts page broke on an answer kept by the browser (code)
+
+- After the update of 04:11 the page showed "Unexpected Application Error!" where the browser still held the answer of the version before (it may for 5 minutes): `errors` had no `rmse` in it. Rows without the number are now left out.
+- To deploy: pull, `npm run build` in `web`. No restart.
 
 ## 2026-12-22 04:11: Deployed, RMSE by prediction horizon as a table, measured values until they end
 
@@ -38,6 +70,17 @@ sentinel at the merge of #217 (with #173): web built, `scenarios` restarted. Cel
 - A new forecast group `groundwater`: daily means of the level at the wells with an hourly page, seven days ahead, once a day at 08:20 UTC, by the mean of three models of our own (`groundwater_mix`, D-121).
 - ARSO's pages of the wells are asked between 06:40 and 08:10 UTC, after the wells that report once a day.
 - To deploy: put `groundwater_mix.npz` into `data/forecast`, pull, `jobs restart forecast`, build the web. No migration, no new library.
+
+## 2026-12-22: Operations, ARSO's way through atena watched (code)
+
+- Asked by the owner after a look at the operations pages: ARSO was the trouble.
+  - ARSO does not answer sentinel directly; everything goes through the ssh tunnel to atena, which failed five times on 21 Dec.
+  - The pull of missed polls took the same polls of 21 Dec every half hour and merged the day again.
+  - The Live page showed atena's arso_live as late for feeds sentinel has.
+- The operations alerts now show the tunnel down (critical), ARSO not answering sentinel directly and ARSO paused (warnings). The tunnel is tried three times. The pull remembers what it took. atena standing in is judged by the feeds it covers (D-123).
+- The menu's number beside Alerts counted hazards only, while the status page shows operators the rules' alerts on sensors and sources too (71 and 3 against 1). Operators now see those in the menu as a badge of their own.
+- The cause of the tunnel failures: sentinel's key has a passphrase, so ssh depends on the agent. `SOCA_FM_ATENA_KEY` lets a key of its own, without passphrase, be used for ssh to atena.
+- To deploy: pull, `npm run build` in `web`, `jobs restart api`, `jobs restart arso_live` between two polls. Then the key (D-123).
 
 ## 2026-12-22: Plan 11, citizen sensors live (code)
 

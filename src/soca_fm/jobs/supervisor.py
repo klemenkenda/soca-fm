@@ -356,7 +356,9 @@ class Supervisor:
                     log.info("%s: taking over from sentinel: %s", s.name, ", ".join(duty.feeds))
                     j["watched_from"] = j["asked"] = now
                 j["duty"], s = duty.args, duty
+                j["covers"] = list(duty.feeds)           # for the operators' page: judged by these alone
             elif duty is None:
+                j.pop("covers", None)
                 if j.pop("duty", None):
                     log.info("%s: sentinel has its feeds again", s.name)
             if j["paused"] or j["standby"]:
@@ -473,6 +475,7 @@ class Supervisor:
             if "database" not in out:
                 out.update(self.check_loader(now))
             out.update(self.check_atena(now))
+            out.update(arso_route(now))
         else:
             if now - self.peer_at > 120:
                 self.peer_at = now
@@ -595,6 +598,32 @@ class Supervisor:
             "at": now, "host": socket.gethostname(), "role": self.role, "pid": os.getpid(), "started": self.started,
             "since": self.since, "boot": self.boot, "free_gb": self.free_gb, "clock_offset_s": self.clock, "services": info,
             "jobs": {k: self.jobs[k] for k in info}, "downloads": self.down, "alerts": self.alerts.dump(), "peer": self.peer})
+
+
+def arso_route(now: float) -> dict[str, dict]:
+    """How sentinel reaches ARSO (ingest/_arso_net.py): directly, or through the ssh tunnel to atena."""
+    from ..ingest import _arso_net as net
+
+    try:
+        st = net.load_state()
+    except Exception:
+        return {}
+    out, host = {}, (net.HOST or "atena").split("@")[-1]
+    ok, failed = st.get("tunnel_ok") or 0, st.get("tunnel_failed") or 0
+    if failed > ok and now - failed < 6 * 3600:
+        out["arso_tunnel"] = {"level": "critical", "job": "arso_live", "title": f"The ssh tunnel to {host} is down",
+                              "text": f"ARSO does not answer sentinel directly, so nothing from ARSO comes in. "
+                                      f"Last try {dt.datetime.fromtimestamp(failed):%d %b %H:%M}: {st.get('tunnel_error') or ''}"}
+    via = [h for h, until in (st.get("via") or {}).items() if until > now]
+    if via:
+        out["arso_direct"] = {"level": "warning", "job": "arso_live", "title": "ARSO does not answer sentinel directly",
+                              "text": f"Requests to {', '.join(sorted(via))} go through the ssh tunnel to {host}"
+                                      + (f", last direct try {dt.datetime.fromtimestamp(st['direct_failed']):%d %b %H:%M}"
+                                         if st.get("direct_failed") else "") + ". A firewall between sentinel and ARSO?"}
+    if (st.get("paused_until") or 0) > now:
+        out["arso_paused"] = {"level": "warning", "job": "arso_live", "title": "Requests to ARSO are paused",
+                              "text": f"Until {dt.datetime.fromtimestamp(st['paused_until']):%d %b %H:%M}: {st.get('reason') or ''}"}
+    return out
 
 
 def lock():
