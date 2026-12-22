@@ -14,6 +14,8 @@ interface Service { title?: string; group?: string; kind?: string; every?: numbe
 interface Job {
   state?: string; health?: string; standby?: boolean; last_write?: number | null; last_ok?: number | null;
   feeds?: Record<string, number>; rows?: number; errors?: number; next?: number | null;
+  /** atena standing in for sentinel with only some feeds: the ones it collects now */
+  covers?: string[];
 }
 
 const ORDER: Record<string, number> = { critical: 0, warning: 1, ok: 2 };
@@ -25,6 +27,15 @@ function worst(levels: (string | undefined)[]): Level {
 
 /** How far into its expected period the newest data is: 1 at one period, the bar is full at two. */
 function freshness(job: Job, service: Service, now: number): { age: number | null; share: number; level: Level } {
+  // standing in with some feeds: as fresh as the oldest of them against its own limit
+  if (job.covers?.length) {
+    const limits = service.limits ?? {};
+    const ratios = job.covers.map((f) => ({ age: job.feeds?.[f] != null ? Math.max(0, now - job.feeds[f]!) : null, limit: (limits[f] ?? service.every ?? 60) * 60 }));
+    if (ratios.some((r) => r.age == null)) return { age: null, share: 0, level: 'ok' };
+    const worstRatio = ratios.reduce((w, r) => (r.age! / r.limit > w.age! / w.limit ? r : w));
+    const ratio = worstRatio.age! / worstRatio.limit;
+    return { age: worstRatio.age, share: Math.min(1, ratio / 2), level: ratio > 2 ? 'critical' : ratio > 1 ? 'warning' : 'ok' };
+  }
   const last = job.last_write ?? job.last_ok ?? null;
   if (last == null) return { age: null, share: 0, level: 'ok' };
   const age = Math.max(0, now - last);
@@ -126,8 +137,9 @@ function Cell({ job, service, runs, now, lang }: { job: Job; service: Service; r
   }
   const fresh = freshness(job, service, now);
   const limits = service.limits ?? {};
-  // only the feeds the service promises (its limits), and of them only the late ones by name
-  const promised = Object.entries(job.feeds ?? {}).filter(([feed]) => limits[feed] != null);
+  // only the feeds the service promises (its limits), and of them only the late ones by name; standing in
+  // for sentinel with some feeds, only those: sentinel has the others
+  const promised = Object.entries(job.feeds ?? {}).filter(([feed]) => limits[feed] != null && (!job.covers?.length || job.covers.includes(feed)));
   const late = promised.filter(([feed, last]) => now - last > limits[feed]! * 60);
   return (
     <span className={css.cell}>
@@ -154,6 +166,7 @@ function Cell({ job, service, runs, now, lang }: { job: Job; service: Service; r
         <span style={{ display: 'block', height: '100%', width: `${fresh.share * 100}%` }} />
       </span>
       <RunStrip runs={runs} />
+      {job.covers?.length ? <span className={css.feeds}>{t('ops.live.covers', { feeds: job.covers.join(', ') })}</span> : null}
       {promised.length > 1 && (
         <span className={css.feeds}>
           {late.length === 0 ? (

@@ -183,6 +183,12 @@ def test_holes_filled_from_backup():
     theirs = [f"nap/_polls/20261219/wind_{h:02d}1000.parquet" for h in range(8, 13)]
     ours = [f"nap/_polls/20261219/wind_{x}.parquet" for x in ("080000", "081500", "083000", "110000", "111500")]
     assert B.choose(theirs, ours, t + 45 * 60) == [theirs[1], theirs[2]]
+    # taken once: not again, even when the merge of the day has dropped its rows for ours (22 Dec)
+    assert B.choose(theirs, ours, t + 45 * 60, {theirs[1]}) == [theirs[2]]
+    # ARSO's seven days only fill what the last hour missed: none of their polls is a hole of ours
+    aq = [f"arso_live/_polls/20261219/aq_20261219T{h:02d}05.parquet" for h in range(6, 12)]
+    gz = [f"arso_live/files/aq/20261219/aq_20261219T{h:02d}05.xml.gz" for h in range(6, 12)]
+    assert B.choose(aq + gz, [aq[0], gz[0]], t + 12 * 3600) == []
 
 
 def test_warnings_sentinel_missed_are_taken_in_order():

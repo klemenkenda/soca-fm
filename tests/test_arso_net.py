@@ -257,3 +257,54 @@ def test_meteo_closed_station_is_not_asked_again_for_the_open_year(tmp_path, mon
     os.utime(marker, (old, old))      # a month later: ask again
     am.run(product, opts)
     assert len(asked) == 2
+
+
+def test_a_tunnel_that_ends_at_once_is_tried_again(monkeypatch):
+    t, tries, slept = net.Tunnel(), [], []
+
+    def start():
+        tries.append(1)
+        if len(tries) < 3:
+            raise net.TunnelError("no ssh tunnel to atena (ssh exit 255)")
+        t.proc = type("P", (), {"poll": lambda self: None})()
+
+    monkeypatch.setattr(t, "_start", start)
+    monkeypatch.setattr(net.time, "sleep", slept.append)
+    assert t.open()["https"].startswith("socks5h://")
+    assert len(tries) == 3 and slept == list(net.TUNNEL_RETRY_S)
+    t.proc, tries[:] = None, []
+    monkeypatch.setattr(t, "_start", lambda: (tries.append(1), (_ for _ in ()).throw(net.TunnelError("down"))))
+    with pytest.raises(net.TunnelError):
+        t.open()
+    assert len(tries) == 3                                       # three tries, then the poll fails as before
+
+
+def test_the_operators_see_how_sentinel_reaches_arso(gate, monkeypatch):
+    from soca_fm.jobs import supervisor
+
+    assert supervisor.arso_route(gate.now) == {}                       # nothing known: nothing to say
+    gate.direct = requests.ConnectionError("dropped")
+    net.arso_session().get(URL)                                        # through atena
+    got = supervisor.arso_route(gate.now)
+    assert set(got) == {"arso_direct"} and got["arso_direct"]["level"] == "warning"
+    gate.now += 60
+
+    def no_tunnel():
+        raise net.TunnelError("no ssh tunnel to atena.ijs.si (ssh exit 255)")
+    monkeypatch.setattr(net._tunnel, "open", no_tunnel)
+    with pytest.raises(net.TunnelError):
+        net.arso_session().get(URL)
+    got = supervisor.arso_route(gate.now)
+    assert got["arso_tunnel"]["level"] == "critical" and "ssh exit 255" in got["arso_tunnel"]["text"]
+    monkeypatch.setattr(net._tunnel, "open", lambda: {"https": "socks5h://x"})
+    gate.now += 60
+    net.arso_session().get(URL)                                        # the tunnel is back: the alert goes
+    assert "arso_tunnel" not in supervisor.arso_route(gate.now)
+
+
+def test_a_key_of_its_own_keeps_ssh_away_from_the_agent(monkeypatch):
+    monkeypatch.setattr(net, "KEY", "")
+    assert "-i" not in net.ssh_options() and "BatchMode=yes" in net.ssh_options()
+    monkeypatch.setattr(net, "KEY", "C:/keys/atena")
+    o = net.ssh_options()
+    assert o[o.index("-i") + 1] == "C:/keys/atena" and "IdentityAgent=none" in o and "IdentitiesOnly=yes" in o

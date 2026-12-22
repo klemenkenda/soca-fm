@@ -656,6 +656,7 @@
       "runsSummary_few": "Zadnji {{count}} zagoni; {{bad}} z napakami",
       "runsSummary_other": "Zadnjih {{count}} zagonov; {{bad}} z napakami",
       "run": "{{time}}: {{rows}} vrstic, {{errors}} napak",
+      "covers": "namesto sentinela zbira {{feeds}}; ostale ima sentinel",
       "feedsOk_one": "vir podatkov pravočasen",
       "feedsOk_two": "oba vira podatkov pravočasna",
       "feedsOk_few": "vsi {{count}} viri podatkov pravočasni",

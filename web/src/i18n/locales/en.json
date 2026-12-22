@@ -632,6 +632,7 @@
       "runsSummary_one": "The last run; {{bad}} with errors",
       "runsSummary_other": "The last {{count}} runs; {{bad}} with errors",
       "run": "{{time}}: {{rows}} rows, {{errors}} errors",
+      "covers": "standing in for sentinel with {{feeds}}; sentinel has the others",
       "feedsOk_one": "its feed on time",
       "feedsOk_other": "all {{count}} feeds on time"
     },
