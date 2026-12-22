@@ -10,10 +10,15 @@ Times are local (CET) unless marked UTC.
 - Live services: state, last runs and age have fixed places; on a phone each cell names its machine. Processes: what each job does in place of "running". Overview has the title of the other pages, so the tabs stay in place.
 - Jobs and logs: a log opens under its job, a job that always runs says when it last wrote, finished downloads are folded. Loader: the busiest sources first, those without a new file in one line.
 
+## 2026-12-22: The river of a gauge on its page (code)
+
+- The page of a place says which river or water it measures, for ARSO's gauges and for the Italian ones, and the country of a place abroad. A cold mountain station of a weather service is no longer counted among impossible values. The registry keeps the `river` of `pc_fvg` as `water_body`, as it does for ARSO.
+- To deploy: pull, `jobs restart registry`, web build.
+
 ## 2026-12-22: Alerts: values that look wrong apart from data that do not come, D-132 (code)
 
 - New class `values` beside `data`: a jump, a spike, a flat line, an impossible value, a value far from its neighbours. The page Alerts opens for operators with hazards and these; the silent sensors are one click away. A count of their own in the menu and on the operations page.
-- To deploy: pull, `alembic upgrade head` (0024), `rules sync`, `jobs restart rules` and `api`, web build.
+- Deployed on sentinel at 16:11 (af3d0e2).
 
 ## 2026-12-22: Shorter CI (code)
 

@@ -312,7 +312,7 @@ test('a place shows what is measured there by quantity, with the latest value, a
     'GET /api/v1/entities/1049': {
       body: {
         entity_id: 1049, type: 'monitoring_station', name: 'Bača pri Modreju', lon: 13.77555, lat: 46.15559, geom_quality: 'approximate',
-        access_class: 'public', attrs: {}, xrefs: [{ scheme: 'arso_hydro', code: '8500' }],
+        access_class: 'public', attrs: { water_body: 'Bača', country: 'IT' }, xrefs: [{ scheme: 'arso_hydro', code: '8500' }],
         relations: [{ type: 'upstream_of', direction: 'out', entity_id: 5, entity_type: 'monitoring_station', name: 'Idrijca' }],
         series: [{ ...SERIES, latest: LATEST }, hourly], attribution: [CREDIT],
       },
@@ -323,6 +323,8 @@ test('a place shows what is measured there by quantity, with the latest value, a
   });
   await renderApp('/entities/1049');
   expect(await screen.findByRole('heading', { level: 1, name: 'Bača pri Modreju' })).toBeInTheDocument();
+  expect(screen.getByText('Bača')).toBeInTheDocument(); // the river, which the name of a gauge need not say
+  expect(screen.getByText('Italy')).toBeInTheDocument();
   expect(screen.getByText('approximate')).toBeInTheDocument(); // a position that is not exact stays marked
   expect(screen.getByRole('link', { name: 'Idrijca' })).toHaveAttribute('href', '/entities/5');
   const card = screen.getByRole('heading', { level: 3, name: 'Discharge' }).closest('div')!.parentElement!;
