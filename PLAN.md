@@ -301,6 +301,7 @@ Things put off on purpose. An item leaves the list when it is done or dropped by
 | **Providers' forecasts scored like our models**: ECMWF's, later ARSO's hydrological forecast and CAMS | ECMWF's is in the store; the others have to be obtained | Plan 13, step 8 |
 | **Groundwater: ECMWF's rain after day 4, river levels beside the wells** | A new fit and test of the models | Plan 13; D-121 |
 | **Older series of the gauges in Friuli Venezia Giulia** (`pc_fvg`: Soča below the border, Vipava, Nadiža, sea level), into the same series as the live values | The owner sends the [request to the publisher](docs/requests/pc-fvg-history.md) (drafted in Italian): its terms forbid bulk downloads and give older series on request | Plan 09; D-128, owner 2026-12-22 |
+| **Older series of the gauges in southern Austria** (eHYD, daily values, beside the live `ehyd`): not downloaded | A stated licence: the history has none, and nobody was asked (owner, 2026-12-22) | Plan 09; D-133 |
 
 ## 8. Decisions that are yours
 

@@ -425,6 +425,47 @@ _NAP_WORDS = {
     "parking": "Car park",
     "truckparking": "Truck park",
 }
+# Stations 1 to 36 of BicikeLJ where they stand today (feed of 2026-12-22): lat, lon. The crawl of 2014 has the same
+# numbers; a station of 2014 is today's when it also stood within BICIKELJ_SAME metres.
+BICIKELJ_SAME = 150
+_BICIKELJ = {
+    "1": (46.0514, 14.5065),
+    "2": (46.0511, 14.5072),
+    "3": (46.0504, 14.5046),
+    "4": (46.0524, 14.5033),
+    "5": (46.0465, 14.5051),
+    "6": (46.0457, 14.5062),
+    "7": (46.0542, 14.5071),
+    "8": (46.0568, 14.5055),
+    "9": (46.0574, 14.5103),
+    "10": (46.0576, 14.5143),
+    "11": (46.0600, 14.5130),
+    "12": (46.0636, 14.5131),
+    "13": (46.0476, 14.4957),
+    "14": (46.0464, 14.5013),
+    "15": (46.0499, 14.5163),
+    "16": (46.0526, 14.5193),
+    "17": (46.0531, 14.5135),
+    "18": (46.0446, 14.4867),
+    "19": (46.0595, 14.4982),
+    "20": (46.0634, 14.4946),
+    "21": (46.0693, 14.4897),
+    "22": (46.0402, 14.5120),
+    "23": (46.0408, 14.4995),
+    "24": (46.0544, 14.5298),
+    "25": (46.0558, 14.5342),
+    "26": (46.0514, 14.4927),
+    "27": (46.0651, 14.5091),
+    "28": (46.0694, 14.5105),
+    "29": (46.0742, 14.5111),
+    "30": (46.0759, 14.5201),
+    "31": (46.0826, 14.5202),
+    "32": (46.0334, 14.4825),
+    "33": (46.0871, 14.4754),
+    "34": (46.0688, 14.5463),
+    "35": (46.0653, 14.5440),
+    "36": (46.0631, 14.5479),
+}
 _PLANTS = {"krsko": ("monitoring_station", "meteo"), "sava_nek": ("monitoring_station", "hydro")}
 _POINT_SOURCES = {  # model points: the towns and grid points of ingest/geo.py share one scheme
     "copernicus_cds": "point",
@@ -454,6 +495,15 @@ def region_place(region: str | None, name: str | None = None) -> Place | None:
     if r.upper() == "IT_NORD":
         return Place("bidding_zone", "bidding_zone", "IT_NORD", "Italy North")
     return None
+
+
+def _bicikelj_today(number: str, lat: float | None, lon: float | None) -> bool:
+    """Whether a station of the crawl of 2014 is the one that has its number today."""
+    today = _BICIKELJ.get(number)
+    if today is None or lat is None or lon is None:
+        return False
+    north, east = (lat - today[0]) * 111_200, (lon - today[1]) * 111_200 * math.cos(math.radians(lat))
+    return math.hypot(north, east) <= BICIKELJ_SAME
 
 
 def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
@@ -518,6 +568,9 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
         return at("monitoring_station", "pc_fvg", code, kind=kind, country="IT", water_body=m.get("river"))
     if source == "ehyd" and code:
         return at("monitoring_station", "ehyd", code, kind="hydro", country="AT", water_body=m.get("river"))
+    if source == "bike_share" and code:
+        return at("bike_station", "bike_share", code, system=m.get("system"), docks=m.get("docks_total"),
+                  country=m.get("country") if m.get("country") != "SI" else None)  # fmt: skip
     if source == "geosphere" and code:
         return at("monitoring_station", "geosphere", code, kind="meteo", country="AT")
     if source == "sensor_community" and code:
@@ -538,6 +591,11 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
     if source == "atena":
         if dataset == "drsc_counters" and code:
             return at("traffic_counter", "nap_counter", code.removeprefix("counter-"), road=m.get("road"))
+        if dataset == "bicikelj" and code:
+            number = code.removeprefix("bicikelj-")
+            if _bicikelj_today(number, lat, lon):
+                return at("bike_station", "bike_share", f"bicikelj:{number}", system="BicikeLJ")
+            return at("bike_station", "atena_bicikelj", number, system="BicikeLJ")
         if dataset == "miren_lamps" and code:
             return at("street_light", "atena_lamp", code.removeprefix("miren_lamp-"), access="internal")
     if source == "goriva":

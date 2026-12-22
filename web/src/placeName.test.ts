@@ -1,0 +1,36 @@
+import i18n from './i18n';
+import { placeName } from './placeName';
+
+test('what the import calls a water without a name is said in the language of the page', async () => {
+  const sl = i18n.getFixedT('sl');
+  expect(placeName('Unnamed lake', sl)).toBe('Jezero brez imena');
+  expect(placeName('Unnamed reservoir', sl)).toBe('Zadrževalnik brez imena');
+  expect(placeName('Dam of Šmartinsko jezero', sl)).toBe('Pregrada: Šmartinsko jezero');
+  expect(placeName('Bohinjsko jezero', sl)).toBe('Bohinjsko jezero');
+  const en = i18n.getFixedT('en');
+  for (const name of ['Unnamed lake', 'Unnamed oxbow', 'Unnamed flooded pit', 'Unnamed reservoir', 'Earth dam', 'Dam of Ribnik'])
+    expect(placeName(name, en)).toBe(name);
+});
+
+test('a road section of which only a number is known is described in the language of the page', () => {
+  const sl = i18n.getFixedT('sl');
+  const en = i18n.getFixedT('en');
+  const made: [string, string][] = [
+    ['Local road', 'Lokalna cesta'],
+    ['Motorway', 'Avtocesta'],
+    ['A1', 'A1'],
+    ['H3', 'H3'],
+    ['Slip road', 'Priključek'],
+    ['Slip road of A1', 'Priključek na A1'],
+    ['Main road G2-106', 'Glavna cesta G2-106'],
+    ['Regional road R1-201', 'Regionalna cesta R1-201'],
+    ['Regional road RT-901', 'Regionalna cesta RT-901'],
+  ];
+  for (const [name, said] of made) {
+    expect(placeName(name, sl)).toBe(said);
+    expect(placeName(`${name} near Novo mesto`, sl)).toBe(`${said}, Novo mesto`);
+    expect(placeName(`${name} near Novo mesto`, en)).toBe(`${name} near Novo mesto`);
+  }
+  expect(placeName('Cesta', en)).toBe('Cesta'); // four villages are called so
+  for (const name of ['Selo - Zapuže', 'LC - 130122', 'Main road', 'A1-Vič']) expect(placeName(name, sl)).toBe(name);
+});

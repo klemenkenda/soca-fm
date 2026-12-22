@@ -37,6 +37,7 @@ import { ExposureBuildings, ExposureMap, ExposureRanking, ExposureSummary } from
 import { IndicatorBody } from './IndicatorWidget';
 import { Markdown } from './Markdown';
 import { isComplete, PERIODS, type Filters, type Of } from './spec';
+import { placeName } from '../placeName';
 
 /** Drawings that only one dashboard has: loaded by who opens it. */
 const Buoy = lazy(() => import('./buoy/Buoy'));
@@ -169,9 +170,10 @@ function useQuantityName() {
 
 /** A series by its place and quantity: "Litija: Discharge". */
 function useSeriesTitle(series: Series | undefined) {
+  const { t } = useTranslation();
   const nameOf = useQuantityName();
   const name = seriesLabel(series ?? {}, nameOf(series?.quantity ?? series?.variable));
-  return [series?.place, name].filter(Boolean).join(': ');
+  return [series?.place && placeName(series.place, t), name].filter(Boolean).join(': ');
 }
 
 function MapWidget({ widget, quantity }: { widget: Of<'map'>; quantity: string }) {
@@ -208,7 +210,7 @@ function Ranking({ widget: w, quantity }: { widget: Of<'ranking'>; quantity: str
           <ol className={css.rows} data-bars>
             {rows.map((r) => (
               <li key={r.series_id} style={{ '--share': `${(100 * (r.value - low)) / reach}%` } as CSSProperties}>
-                <Link to={`/series/${r.series_id}`}>{r.name}</Link>
+                <Link to={`/series/${r.series_id}`}>{placeName(r.name, t)}</Link>
                 <span className={css.number}>
                   {formatNumber(r.value, lang, 1)} {formatUnit(r.unit)}
                 </span>

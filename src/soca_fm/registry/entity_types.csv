@@ -3,6 +3,7 @@ monitoring_station,Monitoring station,Merilna postaja,point,false
 traffic_counter,Traffic counter,Števec prometa,point,false
 road_segment,Road segment,Cestni odsek,line,false
 car_park,Car park,Parkirišče,point,false
+bike_station,Bike-sharing station,Postaja za izposojo koles,point,false
 charging_site,Charging site,Polnilno mesto,point,false
 border_crossing,Border crossing,Mejni prehod,point,true
 power_plant,Power plant,Elektrarna,point,true

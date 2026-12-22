@@ -13,6 +13,7 @@ import { SeriesChart } from '../SeriesChart';
 import { Loading } from '../states';
 import css from './explore.module.css';
 import { completeness, histogram, profile, summarise, type Bin, type Profile } from './stats';
+import { placeName } from '../../placeName';
 
 const ZONE = 'Europe/Ljubljana';
 
@@ -74,7 +75,7 @@ export function Explore({ series, onClose }: { series: Series; onClose?: () => v
     <section className={css.explore} style={toneOf(series.quantity)} aria-labelledby="explore-title">
       <header className={css.head}>
         <div>
-          <h2 id="explore-title">{series.place ? t('explore.at', { name, place: series.place }) : name}</h2>
+          <h2 id="explore-title">{series.place ? t('explore.at', { name, place: placeName(series.place, t) }) : name}</h2>
           <p className={css.key}>{series.key}</p>
         </div>
         <div className={css.links}>

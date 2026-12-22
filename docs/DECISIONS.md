@@ -2142,6 +2142,19 @@ The end of a download is given as a span between its speed over the last day and
 
 **Not covered:** a humidity stuck at 100 % beside a plausible temperature and pressure (Ljubljana, Sostro, all of December) still hides the PM there.
 
+## D-139: Shared bikes are live from the open GBFS feeds, and the crawl of 2014 is their past (2026-12-22)
+
+**Context.** The twin had bikes and free docks of BicikeLJ from a crawl of 2014 and nothing since. Eight bike-sharing systems now publish the state of their stations openly (GBFS): new connector `bike_share`.
+
+**Decision.**
+
+- **Counts of stations only**, every 10 minutes: 358 stations, two series each, about 100,000 values a day. The feeds also list single bikes: these are not taken, since their movements are trips of people.
+- **The time is the feed's `last_updated`.** JCDecaux's `last_reported` stayed hours old at stations whose counts changed. When a feed stands still nothing is stored, so old counts get no new time.
+- **A station is an entity** of the new type `bike_station`. A closed one keeps its counts with the flag `closed`.
+- **2014 and today are the same quantities at the same entity**, but two series: they come from two sources, with twelve years between. A station of 2014 is today's when it has the same number and stood within 150 m; else it is one of its own. The crawl itself could not be compared here: its files are not on the machine this was written on.
+
+**Consequences.** No other archive of these systems was found, so 2015 to 2026 stay empty.
+
 ## D-140: The hourly values of EEA carry the end of their hour (2026-12-22)
 
 **Context.** `eea_aq` stores the column `Start` of EEA's files as UTC, and its series passed as labelled by the start of the hour. Compared with ARSO's own feed, which gives the end of the hour in UTC, 41 of 75 series of 2026 agree best at exactly equal stamps. So `Start` is in UTC+1, and the stored stamp is the true end of the hour. The summer hours of citizen sensors and a file fetched on 22 December say the same.

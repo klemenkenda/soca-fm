@@ -51,6 +51,7 @@ from soca_fm.config import get_settings
 from soca_fm.ingest import common as ingest
 from soca_fm.jobs import alerts as mail
 from soca_fm.jobs import common as C
+from soca_fm.registry.road_names import slovenian
 from soca_fm.store import jobs
 
 from .table import CLASSES, LEVELS
@@ -222,7 +223,7 @@ def title(a: dict[str, Any], lang: str) -> str:
         what = a["label_sl"]
         if coming := (a.get("evidence") or {}).get("expected"):
             what = f"napovedano nad pragom ({coming['label_sl']})"
-        return f"{a['place']}: {a.get('quantity_sl') or a['quantity_en']}: {what}"
+        return f"{slovenian(a['place'])}: {a.get('quantity_sl') or a['quantity_en']}: {what}"
     return str(a["title"])
 
 
@@ -234,7 +235,7 @@ def render(a: dict[str, Any], what: str, lang: str, site: str = "") -> tuple[str
     ev = a.get("evidence") or {}
     lines = [title(a, lang), ""]
     if a.get("place"):
-        lines.append(f"{w['place']}: {a['place']}")
+        lines.append(f"{w['place']}: {slovenian(a['place']) if lang == 'sl' else a['place']}")
     if a.get("last_value") is not None:
         peak = ""
         if a.get("peak_value") is not None and a["peak_value"] != a["last_value"]:

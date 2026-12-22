@@ -56,6 +56,7 @@ export const GROUPS: { id: string; colour: string; types: string[] }[] = [
       'road_junction',
       'road_segment',
       'railway_segment',
+      'bike_station',
     ],
   },
   { id: 'public', colour: 'var(--cat-3)', types: ['school', 'kindergarten', 'public_building', 'telecom_site'] },
