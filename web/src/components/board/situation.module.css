@@ -29,6 +29,8 @@
 
 .main { display: grid; gap: 16px; min-width: 0; }
 .map { position: relative; height: clamp(300px, 44vh, 520px); overflow: hidden; isolation: isolate; }
+/* nothing chosen: the map has the page, not a strip over an empty one */
+.map[data-alone] { height: clamp(360px, calc(100vh - 290px), 820px); }
 .hint, .quiet { margin: 0; font-size: 14px; color: var(--muted); }
 .panel .quiet { margin: 4px 16px 8px; }
 .card { margin: 0; padding: 20px 22px; font-size: 14px; }
