@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: ELES's load and production every 15 minutes (code)
+
+- `eles_slovenija` runs every 15 minutes instead of every 6 hours and takes the last two days only; the open months once a day (D-125). The load of Elektro Ljubljana's network is among its series.
+- `elektro_ljubljana` stays weekly: it is a yearly edition, and 2024 is the newest there is.
+- To deploy: pull; the supervisor reloads itself. No migration.
+
 ## 2026-12-22 04:47: Deployed, the switch-off of forecast warnings (D-124)
 
 - sentinel at `3d64b72` (#230, #231): `rules` and `api` restarted, web built. No group is switched off; the first can be judged about 28 December.

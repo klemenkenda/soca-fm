@@ -1962,3 +1962,17 @@ Plan 13, step 14; `forecast/serve.py` (`worse_than_reference`), `rules/engine.py
 - **Against seasonal naive, not persistence.** In calm weeks persistence is hard to beat on rivers, and a flood after them is what the warnings are for.
 
 On the first day of scores no group is below zero: rivers +0.88, power +0.70, air +0.44, sea +0.01. The first day on which a group can be flagged is about 28 December.
+
+## D-125: ELES's quarter hours are fetched every 15 minutes, two days at a time (2026-12-22)
+
+The owner asked why Elektro Ljubljana is read once a week. That source (`elektro_ljubljana`) is one set of files a year; 2024 is the only edition on podatki.gov.si and we have it, so it stays weekly. The live load of the same network is in `eles_slovenija` (`offtake_elektro_ljubljana`), which was fetched every six hours.
+
+Measured on 22 December, 03:20 to 03:55 UTC, every five minutes: the report was refreshed at 03:16, 03:28 and 03:43, and each of the last two refreshes brought one more quarter hour, 28 minutes after its end.
+
+**Decision.**
+
+- The job runs every 15 minutes and takes yesterday and today (`recent_consumption`, `recent_production`): 12 kB and two seconds.
+- The four open months are asked in full once a day, not four times. ELES corrects late (net consumption comes after about 80 days).
+- The report's address is remembered for a day, and found again at once when a query fails. Finding it costs 140 kB, more than ten times the data. For the same reason the report is not asked first whether it has news.
+- Traffic, compressed: about 2.5 MB a day, before about 5 MB.
+- `publication_lag.eles_slovenija` in the forecasts stays 3 h: the models were tested with it.
