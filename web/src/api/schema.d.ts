@@ -3666,20 +3666,15 @@ export interface components {
              * @description First hour of the range of lead times.
              */
             lead_bucket: number;
-            /**
-             * Mae
-             * @description Mean absolute error on history, in `unit`: the median over the series.
-             */
-            mae: number;
-            /**
-             * Mae Reference
-             * @description The same of the reference model, on the same forecasts.
-             */
-            mae_reference?: number | null;
             /** N Series */
             n_series: number;
             /** Quantity */
             quantity?: string | null;
+            /**
+             * Rmse
+             * @description Root mean square error on history, in `unit`: the median over the series.
+             */
+            rmse: number;
             /** Unit */
             unit?: string | null;
         };

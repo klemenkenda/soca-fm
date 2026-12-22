@@ -20,7 +20,7 @@ import type { OfficialHazard } from '../components/board/official';
 import { Expected } from '../components/alerts/Expected';
 import { Attribution } from '../components/Attribution';
 import { Answer, NoData } from '../components/states';
-import { ErrorGraphs, rough } from '../components/forecasts/ErrorGraphs';
+import { ErrorTable, rough } from '../components/forecasts/ErrorTable';
 import { DepthPairs, inOrder, isDepth, Wells, type Order } from '../components/forecasts/Wells';
 import { SmallCurve } from '../components/status/SmallCurve';
 import { StateIcon } from '../components/status/StateIcon';
@@ -94,7 +94,7 @@ export function GroupFacts({ group }: { group: ForecastGroup }) {
         {'. '}
         {t(`forecast.modelShort.${group.model}`, { defaultValue: '' })}
       </p>
-      <ErrorGraphs errors={group.errors} daily={group.step_s >= 86400} />
+      <ErrorTable errors={group.errors} />
     </section>
   );
 }
@@ -103,10 +103,10 @@ export function GroupFacts({ group }: { group: ForecastGroup }) {
 function Accuracy({ accuracy, unit }: { accuracy: ForecastSeriesItem['accuracy']; unit: string | null | undefined }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  if (accuracy?.mae == null) return <span className={page.sub}>{t('forecasts.notTried')}</span>;
+  if (accuracy?.rmse == null) return <span className={page.sub}>{t('forecasts.notTried')}</span>;
   return (
     <>
-      <span className={css.r2}>{`± ${rough(accuracy.mae, lang)} ${formatUnit(unit)}`}</span>
+      <span className={css.r2}>{t('forecasts.rmse', { value: `${rough(accuracy.rmse, lang)} ${formatUnit(unit)}`.trim() })}</span>
       {accuracy.r2 != null && <span className={page.sub}>{`R² ${r2Text(accuracy.r2, lang, t)}`}</span>}
     </>
   );
