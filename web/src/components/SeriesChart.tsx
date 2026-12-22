@@ -20,6 +20,7 @@ import { Download } from './Download';
 import { withoutImpossible } from './possible';
 import css from './SeriesChart.module.css';
 import { Answer, Loading } from './states';
+import type { Forecast } from './TimeChart';
 
 const TimeChart = lazy(() => import('./TimeChart'));
 
@@ -102,6 +103,32 @@ export function placed(ts: string, step: string, period_s: number | null | undef
   return new Date(Date.parse(ts) - (days * 86400_000) / 2).toISOString();
 }
 
+/** What is drawn of a forecast: measured values as long as there are any, the forecast only after the last of them, so
+ * that the two never lie over each other. The line goes on from that last value, unless the forecast is one for
+ * another point (`joined` false). Undefined when nothing of it is still ahead. */
+export function ahead(
+  run: ForecastRun,
+  last: { ts: string; v: number },
+  period_s: number | null | undefined,
+  joined = true,
+): Forecast | undefined {
+  const next = run.values
+    .map((v) => ({ ...v, ts: placed(v.ts, run.step, period_s) }))
+    .filter((v) => Date.parse(v.ts) > Date.parse(last.ts));
+  if (next.length === 0) return undefined;
+  // nor over a gap of days
+  const on = joined && Date.parse(next[0]!.ts) - Date.parse(last.ts) < 3 * 86400_000;
+  const start = on ? [last.v] : [];
+  return {
+    issued: run.issue_time,
+    from: last.ts,
+    ts: [...(on ? [last.ts] : []), ...next.map((v) => v.ts)],
+    value: [...start, ...next.map((v) => v.p50 ?? null)],
+    min: [...start, ...next.map((v) => v.p10 ?? null)],
+    max: [...start, ...next.map((v) => v.p90 ?? null)],
+  };
+}
+
 /** The highest middle value of a forecast after the last measured one. */
 function highestAhead(forecast: { ts: string[]; value: (number | null)[] } | undefined, last: string | null | undefined) {
   let top: { v: number; ts: string } | undefined;
@@ -142,20 +169,13 @@ export function Curve({ series, label, stored, start, end, rules, run, weatherKm
   }));
   const unit = formatUnit(series.unit);
   const { last_ts, period_s } = series;
-  const forecast = useMemo(
-    () =>
-      // a series that went silent long ago has a forecast that lies apart from its data
-      run && run.values.length > 0 && last_ts && Date.parse(run.issue_time) - Date.parse(last_ts) < 3 * 86400_000
-        ? {
-            issued: run.issue_time,
-            ts: run.values.map((v) => placed(v.ts, run.step, period_s)),
-            value: run.values.map((v) => v.p50 ?? null),
-            min: run.values.map((v) => v.p10 ?? null),
-            max: run.values.map((v) => v.p90 ?? null),
-          }
-        : undefined,
-    [run, last_ts, period_s],
-  );
+  const joined = weatherKm == null;
+  const forecast = useMemo(() => {
+    // a series that went silent long ago has a forecast that lies apart from its data
+    if (!run || !last_ts || Date.parse(run.issue_time) - Date.parse(last_ts) >= 3 * 86400_000) return undefined;
+    const i = answer.value.findLastIndex((v) => v != null);
+    return i < 0 ? undefined : ahead(run, { ts: answer.ts[i]!, v: answer.value[i]! }, period_s, joined);
+  }, [run, last_ts, period_s, answer, joined]);
 
   if (quantities.isPending) return <Loading />; // else an impossible value would show for a moment
   const leftOut = left > 0 && (

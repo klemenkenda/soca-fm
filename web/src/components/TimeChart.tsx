@@ -22,12 +22,14 @@ export interface TimeChartProps {
   label: string;
   /** Horizontal lines: warning in orange, alarm in red, info grey and dashed. */
   lines?: { value: number; level: string; label: string }[];
-  /** Drawn on from the data: dashed, with its band, and a line where it was issued. */
+  /** Drawn on from the data: dashed, with its band, and a line where the measured values end. */
   forecast?: Forecast;
 }
 
 export interface Forecast {
   issued: string;
+  /** The last measured value: the forecast is drawn only after it. */
+  from: string;
   ts: string[];
   value: (number | null)[];
   min: (number | null)[];
@@ -145,7 +147,7 @@ export default function TimeChart(props: TimeChartProps) {
         ctx.fillText(l.label, u.bbox.left + u.bbox.width - 4 * ratio, y - 4 * ratio);
       }
       if (forecast) {
-        const x = Math.round(u.valToPos(Date.parse(forecast.issued) / 1000, 'x', true)) + 0.5;
+        const x = Math.round(u.valToPos(Date.parse(forecast.from) / 1000, 'x', true)) + 0.5;
         ctx.strokeStyle = ink('--muted');
         ctx.lineWidth = ratio;
         ctx.setLineDash([2 * ratio, 3 * ratio]);

@@ -70,8 +70,7 @@ class ForecastError(Model):
     quantity: str | None = None
     unit: str | None = None
     lead_bucket: int = Field(description="First hour of the range of lead times.")
-    mae: float = Field(description="Mean absolute error on history, in `unit`: the median over the series.")
-    mae_reference: float | None = Field(None, description="The same of the reference model, on the same forecasts.")
+    rmse: float = Field(description="Root mean square error on history, in `unit`: the median over the series.")
     n_series: int
 
 

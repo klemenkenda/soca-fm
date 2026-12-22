@@ -211,8 +211,9 @@ def test_the_groups_are_listed_with_their_state_and_what_they_say(app, forecasts
     assert air["last"].startswith("2026-12-16T06:20") and air["reason"] == "late"
     # 1 - 3.5/4 in the first six hours, twice as bad as the reference after them; live scores are left out
     assert [(x["lead_bucket"], round(x["skill"], 3)) for x in air["skill"]] == [(1, 0.125), (7, -1.0)]
-    # in the unit of what is measured: (10 * 2 + 30 * 4) / 40, beside the reference on the same forecasts
-    assert [(x["lead_bucket"], x["mae"], x["mae_reference"]) for x in air["errors"]] == [(1, 3.5, 4.0), (7, 6.0, 3.0)]
+    # in the unit of what is measured, by lead time: the root of (10 * 3² + 30 * 6²) / 40, and 9
+    assert [x["lead_bucket"] for x in air["errors"]] == [1, 7]
+    assert [x["rmse"] for x in air["errors"]] == pytest.approx([29.25**0.5, 9.0])
     assert air["step_s"] == 3600
     said = ok(anybody.get(V1 + "/forecasts/air/series"), models.ForecastSeriesList)
     (row,) = said["items"]

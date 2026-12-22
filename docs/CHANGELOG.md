@@ -154,6 +154,13 @@ sentinel at `92e9574`: API restarted, `public` made, web built. `/dashboards/pub
 - The valid range of `charging_points` reaches 20,000 (was 1,000): the totals of the country (4,561) are no longer called impossible, by the rule `range` or by a chart. It holds for single sites too.
 - To deploy: pull, `python -m soca_fm.registry sync`, `jobs restart rules`. No migration.
 
+## 2026-12-22: Plan 13, RMSE by prediction horizon as a table, a small map of the wells (code)
+
+- Asked by the owner: the graphs of the usual error, put in a few hours earlier, are replaced by one small table, RMSE by prediction horizon (`errors` in `/forecasts` now has `rmse` in place of `mae` and `mae_reference`). In the list each place has its RMSE.
+- In every chart and small curve measured values are shown as long as there are any, and the forecast only after the last of them, going on from it (asked by the owner). What a forecast said of the hours already measured is no longer drawn.
+- The map of the wells is 380 px wide, with its sentence and legend beside it.
+- To deploy: pull, `jobs restart api`, `npm run build` in `web`. No migration.
+
 ## 2026-12-22: Plan 13, groundwater on the Forecasts page, and errors that can be read (code)
 
 - Asked by the owner. Groundwater (its forecasts are PR #219): a map of where the water rises and falls in seven days, and per well the depth now, in seven days and the change; it can be ordered by the change. The mean of a day is drawn in the middle of the day.

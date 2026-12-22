@@ -386,8 +386,8 @@ export function answers(me: object = ANONYMOUS): Record<string, Answer> {
             step_s: 3600,
             horizon_s: 259200,
             errors: [
-              { quantity: 'discharge', unit: 'm3/s', lead_bucket: 1, mae: 2.13, mae_reference: 7.1, n_series: 1 },
-              { quantity: 'discharge', unit: 'm3/s', lead_bucket: 7, mae: 5.4, mae_reference: 9, n_series: 1 },
+              { quantity: 'discharge', unit: 'm3/s', lead_bucket: 1, rmse: 2.13, n_series: 1 },
+              { quantity: 'discharge', unit: 'm3/s', lead_bucket: 7, rmse: 5.4, n_series: 1 },
             ],
             skill: [
               { lead_bucket: 1, skill: 0.7, n_series: 1 },
@@ -574,8 +574,8 @@ export function answers(me: object = ANONYMOUS): Record<string, Answer> {
           kind: 'baseline',
           step: '0 days 01:00:00',
           values: [
-            { ts: '2026-12-21T01:00:00Z', p10: 3, p50: 3.2, p90: 3.5 },
-            { ts: '2026-12-21T02:00:00Z', p10: 2.9, p50: 3.2, p90: 3.6 },
+            { ts: '2026-12-21T07:00:00Z', p10: 3, p50: 3.2, p90: 3.5 },
+            { ts: '2026-12-21T08:00:00Z', p10: 2.9, p50: 3.2, p90: 3.6 },
           ],
         },
         evaluation: [

@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { placed } from './components/SeriesChart';
+import { ahead, placed } from './components/SeriesChart';
+import { after } from './components/status/SmallCurve';
 import en from './i18n/locales/en.json';
 import sl from './i18n/locales/sl.json';
 import { ANONYMOUS, person, renderApp, stubApi } from './test/app';
@@ -254,6 +255,23 @@ test('the mean of a day lies in the middle of the day over hourly readings', () 
   expect(placed('2026-12-23T00:00:00Z', '1 days 00:00:00', 3600)).toBe('2026-12-22T12:00:00.000Z');
   expect(placed('2026-12-23T00:00:00Z', '1 days 00:00:00', 86400)).toBe('2026-12-23T00:00:00Z');
   expect(placed('2026-12-23T01:00:00Z', '0 days 01:00:00', 3600)).toBe('2026-12-23T01:00:00Z');
+});
+
+test('a forecast is drawn only after the last measured value, and goes on from it', () => {
+  const run = {
+    issue_time: '2026-12-21T02:20:00Z', step: '0 days 01:00:00',
+    values: [3, 4, 5, 6].map((h) => ({ ts: `2026-12-21T0${h}:00:00Z`, p10: h - 1, p50: h, p90: h + 1 })),
+  } as unknown as Parameters<typeof ahead>[0];
+  const got = ahead(run, { ts: '2026-12-21T04:00:00Z', v: 9 }, 3600)!;
+  expect(got.ts.map((x) => x.slice(11, 13))).toEqual(['04', '05', '06']);
+  expect([got.value, got.min, got.max]).toEqual([[9, 5, 6], [9, 4, 5], [9, 6, 7]]);
+  expect(got.from).toBe('2026-12-21T04:00:00Z');
+  // the weather model speaks of another point: it is not tied to what was measured here
+  expect(ahead(run, { ts: '2026-12-21T04:00:00Z', v: 9 }, 3600, false)!.value).toEqual([5, 6]);
+  expect(ahead(run, { ts: '2026-12-21T06:00:00Z', v: 9 }, 3600)).toBeUndefined();
+
+  const small = after({ series_id: 1, past: [1, 2, 3, null, null], p10: [null, 0, 0, null, 4], p50: [null, 8, 8, null, 5], p90: [null, 9, 9, null, 6] });
+  expect(small).toEqual({ last: 2, p10: [null, null, 3, null, 4], p50: [null, null, 3, null, 5], p90: [null, null, 3, null, 6] });
 });
 
 test('a series that nothing forecasts says nothing about forecasts', async () => {

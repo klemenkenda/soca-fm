@@ -67,20 +67,17 @@ def skill(conn: Conn, access: Access, group: str, model: str) -> list[Row]:
 
 def typical_error(conn: Conn, access: Access, group: str, model: str) -> list[Row]:
     """Per quantity and lead time how far off the median forecast was in the back-tests, in the quantity's unit:
-    the mean absolute error of every series, and of these the median, so that half of the places are better.
-    ``mae_reference`` is the same of the reference model on the same forecasts."""
+    the RMSE of every series, and of these the median, so that half of the places are better."""
     query = f"""
         SELECT q.code AS quantity, x.unit, x.lead_bucket, count(*) AS n_series,
-               percentile_cont(0.5) WITHIN GROUP (ORDER BY x.mae) AS mae,
-               percentile_cont(0.5) WITHIN GROUP (ORDER BY x.mae_ref) AS mae_reference
-        FROM (SELECT f.series_id, s.quantity_id, s.unit, f.lead_bucket, sum(f.mae * f.n) / sum(f.n) AS mae,
-                     sum(f.mae_ref * f.n) / sum(f.n) AS mae_ref
+               percentile_cont(0.5) WITHIN GROUP (ORDER BY x.rmse) AS rmse
+        FROM (SELECT f.series_id, s.quantity_id, s.unit, f.lead_bucket,
+                     sqrt(sum(f.rmse * f.rmse * f.n) / sum(f.n)) AS rmse
               FROM forecast_score f JOIN model m USING (model_id) JOIN series s ON s.series_id = f.series_id
               WHERE f.target_group = %(group)s AND m.name = %(model)s AND f.origin = 'backtest' AND f.n > 0
-                AND {access.clause("s.access_class", "s.source_id")}
+                AND f.rmse IS NOT NULL AND {access.clause("s.access_class", "s.source_id")}
               GROUP BY 1, 2, 3, 4) x
         LEFT JOIN quantity q ON q.quantity_id = x.quantity_id
-        WHERE x.mae IS NOT NULL
         GROUP BY 1, 2, 3 ORDER BY 1, 2, 3
     """
     return _rows(conn, query, {"group": group, "model": model})

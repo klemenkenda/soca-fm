@@ -37,9 +37,11 @@ interface Props {
   cells?: Cell[];
   cellDeg?: number;
   label: string;
+  /** the radius of a dot in map units: larger on a map that is drawn small */
+  dot?: number;
 }
 
-export function SloveniaMap({ base, stations = [], cells = [], cellDeg = 0.05, label }: Props) {
+export function SloveniaMap({ base, stations = [], cells = [], cellDeg = 0.05, label, dot = 6.5 }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [tip, setTip] = useState<{ x: number; y: number; body: ReactNode } | null>(null);
@@ -89,7 +91,7 @@ export function SloveniaMap({ base, stations = [], cells = [], cellDeg = 0.05, l
               >
                 <circle cx={x} cy={y} r={14} className={css.hit} />
                 {s.bar === undefined ? (
-                  <circle cx={x} cy={y} r={6.5} fill={s.colour} />
+                  <circle cx={x} cy={y} r={dot} fill={s.colour} />
                 ) : s.bar <= 0 ? (
                   <circle cx={x} cy={y} r={2.5} className={css.zero} />
                 ) : (

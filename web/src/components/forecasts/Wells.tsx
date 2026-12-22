@@ -128,25 +128,29 @@ export function Wells({ wells }: { wells: ForecastSeriesItem[] }) {
   return (
     <section className={page.section} aria-label={t('wells.title')}>
       <h2>{t('wells.title')}</h2>
-      <p className={css.counts}>
-        {t('wells.counts', {
-          rise: formatNumber(count('rise', 'riseMuch'), lang),
-          fall: formatNumber(count('fall', 'fallMuch'), lang),
-          steady: formatNumber(count('steady'), lang),
-          cm: STEADY,
-          day: lastDay(known.map((w) => w.last_at ?? '').sort().at(-1), lang),
-        })}
-      </p>
-      <SloveniaMap base={base.data} stations={stations} label={t('wells.mapLabel')} />
-      <div className={overview.mapFoot}>
-        <ol className={overview.legend} aria-label={t('overview.legend')}>
-          {CLASSES.map((c) => (
-            <li key={c}>
-              <span className={overview.swatch} style={{ background: COLOUR[c] }} aria-hidden="true" />
-              {t(`wells.classes.${c}`, { small: STEADY, large: MUCH })}
-            </li>
-          ))}
-        </ol>
+      <div className={css.wells}>
+        <div className={css.map}>
+          <SloveniaMap base={base.data} stations={stations} label={t('wells.mapLabel')} dot={11} />
+        </div>
+        <div>
+          <p className={css.counts}>
+            {t('wells.counts', {
+              rise: formatNumber(count('rise', 'riseMuch'), lang),
+              fall: formatNumber(count('fall', 'fallMuch'), lang),
+              steady: formatNumber(count('steady'), lang),
+              cm: STEADY,
+              day: lastDay(known.map((w) => w.last_at ?? '').sort().at(-1), lang),
+            })}
+          </p>
+          <ol className={css.legend} aria-label={t('overview.legend')}>
+            {[...CLASSES].reverse().map((c) => (
+              <li key={c}>
+                <span className={overview.swatch} style={{ background: COLOUR[c] }} aria-hidden="true" />
+                {t(`wells.classes.${c}`, { small: STEADY, large: MUCH })}
+              </li>
+            ))}
+          </ol>
+        </div>
       </div>
     </section>
   );

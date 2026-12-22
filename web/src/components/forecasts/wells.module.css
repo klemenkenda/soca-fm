@@ -1,3 +1,8 @@
 .change { font-weight: 600; }
 .change span { margin-right: 5px; }
+.wells { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 32px; }
+.wells > :last-child { flex: 1 1 240px; max-width: 420px; }
+.map { flex: 0 1 380px; min-width: 0; }
 .counts { margin: 0 0 14px; }
+.legend { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+.legend li { display: flex; align-items: center; gap: 8px; }

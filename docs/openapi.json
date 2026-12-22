@@ -4287,23 +4287,6 @@
             "title": "Lead Bucket",
             "type": "integer"
           },
-          "mae": {
-            "description": "Mean absolute error on history, in `unit`: the median over the series.",
-            "title": "Mae",
-            "type": "number"
-          },
-          "mae_reference": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The same of the reference model, on the same forecasts.",
-            "title": "Mae Reference"
-          },
           "n_series": {
             "title": "N Series",
             "type": "integer"
@@ -4319,6 +4302,11 @@
             ],
             "title": "Quantity"
           },
+          "rmse": {
+            "description": "Root mean square error on history, in `unit`: the median over the series.",
+            "title": "Rmse",
+            "type": "number"
+          },
           "unit": {
             "anyOf": [
               {
@@ -4333,7 +4321,7 @@
         },
         "required": [
           "lead_bucket",
-          "mae",
+          "rmse",
           "n_series"
         ],
         "title": "ForecastError",

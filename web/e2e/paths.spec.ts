@@ -374,7 +374,7 @@ test('forecasts: from the overview to the curve of one place', async ({ page }) 
   await page.goto('/ops');
   await page.getByRole('button', { name: /Rivers 1 warning expected/ }).click();
   const panel = page.getByRole('complementary', { name: 'Rivers' });
-  await expect(panel.getByRole('region', { name: 'Usual error.' })).toContainText('7–24 h: off by 5.4 m³/s, simple guess 9 m³/s');
+  await expect(panel.getByRole('table', { name: 'RMSE by prediction horizon' }).getByRole('row').nth(1)).toHaveText(/\(m³\/s\)2\.15\.4$/);
   // what the forecast expects, when and how probably
   await expect(panel.getByRole('region', { name: 'Expected warnings' })).toContainText(
     'above 173 m³/s from 22 Dec 2026, 04:00, probability 62%',
@@ -398,7 +398,7 @@ test('forecasts of groundwater: where the water rises, how deep it is and will b
   const groups = table['GET /api/v1/forecasts']!.body as { items: Record<string, unknown>[] };
   groups.items.push({
     ...groups.items[0], id: 'groundwater', title: 'Groundwater', n_series: 3, model: 'persistence', step_s: 86400, horizon_s: 604800, every_s: 86400,
-    errors: [1, 25, 49, 73].map((lead_bucket, i) => ({ quantity: 'groundwater_level_rel_surface', unit: 'cm', lead_bucket: lead_bucket === 1 ? 7 : lead_bucket, mae: 1 + 2 * i, mae_reference: 1.5 + 3 * i, n_series: 3 })),
+    errors: [1, 25, 49, 73].map((lead_bucket, i) => ({ quantity: 'groundwater_level_rel_surface', unit: 'cm', lead_bucket: lead_bucket === 1 ? 7 : lead_bucket, rmse: 1 + 2 * i, n_series: 3 })),
   });
   const well = (series_id: number, place: string, measured: number, last: number, lon: number, lat: number) => ({
     series_id, place, quantity: 'groundwater_level_rel_surface', unit: 'cm', measured, measured_at: '2026-12-21T23:00:00Z', highest: last, last, last_at: '2026-12-29T00:00:00Z', lon, lat,
@@ -421,15 +421,15 @@ test('forecasts of groundwater: where the water rises, how deep it is and will b
   await expect(row).toContainText('287 cm');
   await expect(row).toContainText('252 cm');
   await expect(row).toContainText('35 cm higher');
-  await expect(row).toContainText('± 7.4 cm');
+  await expect(row).toContainText('RMSE 12 cm');
   // the group is called Groundwater, and its one quantity is not named again in full
   await expect(page.getByRole('button', { name: /Groundwater$/ })).toBeVisible();
   await expect(page.locator('main')).not.toContainText(/relative to the/i);
   await expect(page.getByRole('row', { name: /Brezovica/ })).toContainText('no change');
   // a value a day is a line, not seven dots
-  expect(await row.locator('path[data-forecast]').getAttribute('d')).toMatch(/^M[^M]*(L[^M]*){6}$/);
+  expect(await row.locator('path[data-forecast]').getAttribute('d')).toMatch(/^M[^M]*(L[^M]*){7}$/); // from the last measured value on
   await page.getByRole('combobox', { name: 'Order' }).selectOption('Falling most first');
-  await expect(page.getByRole('row').nth(1)).toContainText('Krog');
+  await expect(page.getByRole('region', { name: 'Places' }).getByRole('row').nth(1)).toContainText('Krog');
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/groundwater.png', fullPage: true });
 });
 
@@ -825,7 +825,7 @@ test('a forecast says how good its model was, and the model has a page of its ow
   await page.goto('/forecasts?group=rivers');
   const row = page.getByRole('row', { name: /Bača pri Modreju/ });
   await expect(row).toContainText('R² 0.91');
-  await expect(row).toContainText('± 5.1 m³/s');
+  await expect(row).toContainText('RMSE 9.4 m³/s');
   await page.getByRole('link', { name: 'Chronos-2', exact: true }).click();
   await expect(page).toHaveURL(/\/forecasts\/models\/chronos2$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Chronos-2' })).toBeVisible();
