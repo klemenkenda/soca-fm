@@ -3,6 +3,7 @@
   "title_sl": "Kakovost podatkov",
   "access_class": "internal",
   "spec": {
+    "category": "system",
     "about_en": "Which sensors look wrong or have gone silent? For the team and the owners of the data.",
     "about_sl": "Kateri senzorji so videti napačni ali so utihnili? Za ekipo in lastnike podatkov.",
     "draft": true,

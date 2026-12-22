@@ -2397,6 +2397,11 @@ export interface components {
              */
             access_class: "public" | "restricted" | "internal";
             /**
+             * Category
+             * @description As in its document; without one it stands under other.
+             */
+            category?: ("situation" | "environment" | "safety" | "infrastructure" | "system") | null;
+            /**
              * May Edit
              * @description Whether the caller may save a new version.
              */
@@ -2474,6 +2479,11 @@ export interface components {
              */
             access_class: "public" | "restricted" | "internal";
             /**
+             * Category
+             * @description As in its document; without one it stands under other.
+             */
+            category?: ("situation" | "environment" | "safety" | "infrastructure" | "system") | null;
+            /**
              * May Edit
              * @description Whether the caller may save a new version.
              */
@@ -2516,6 +2526,11 @@ export interface components {
             about_en?: string | null;
             /** About Sl */
             about_sl?: string | null;
+            /**
+             * Category
+             * @description The group it stands in on the page of dashboards.
+             */
+            category?: ("situation" | "environment" | "safety" | "infrastructure" | "system") | null;
             /**
              * Draft
              * @description Nobody of its audience has used it yet; the pages say so.

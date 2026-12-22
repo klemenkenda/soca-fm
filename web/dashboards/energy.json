@@ -3,6 +3,7 @@
   "title_sl": "Elektrika",
   "access_class": "internal",
   "spec": {
+    "category": "infrastructure",
     "about_en": "How much electricity Slovenia uses, what makes it and what it costs.",
     "about_sl": "Koliko elektrike porabi Slovenija, iz česa nastane in koliko stane.",
     "draft": true,

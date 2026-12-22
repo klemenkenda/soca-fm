@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Plan 16, smaller cards in groups on the page of dashboards (code)
+
+- Asked by the owner: four or five cards to a row on a desktop, in groups (Current situation, Environment, Safety and hazards, Energy and transport, System), and "New dashboard" is a button.
+- The group is `category` in the dashboard's document and is chosen in the editor; one without it stands under Other. The list `GET /dashboards` returns it.
+- To deploy: pull, `jobs restart api`, `python -m soca_fm.api.dashboards sync`, `npm run build` in `web`. No migration.
+
 ## 2026-12-22: Plan 16, load times measured and the first daily report mailed (deployed)
 
 - `reports/browser.py` (#208) on sentinel since 01:45, with `websockets` 17.4 in its `.venv`. A report made there is whole: six pages, all nine widgets. One was mailed on request at 01:56 and received.

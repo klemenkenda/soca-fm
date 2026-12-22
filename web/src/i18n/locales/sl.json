@@ -1275,6 +1275,15 @@
     "new": "Nova plošča",
     "edit": "Uredi",
     "period": "Obdobje",
+    "category": "Skupina",
+    "categories": {
+      "situation": "Trenutno stanje",
+      "environment": "Okolje",
+      "safety": "Varnost in nevarnosti",
+      "infrastructure": "Energija in promet",
+      "system": "Sistem",
+      "other": "Drugo"
+    },
     "periods": {
       "1d": "1 dan",
       "7d": "7 dni",
