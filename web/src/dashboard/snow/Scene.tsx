@@ -5,11 +5,11 @@ import { Link } from 'react-router';
 import { Attribution } from '../../components/Attribution';
 import { useWidth } from '../buoy/parts';
 import css from '../lake/lake.module.css';
-import { usualBySlot, type Usual } from '../through/days';
+import { DAY, usualBySlot, type Usual } from '../through/days';
 import { Controls, usePlay } from '../through/play';
 import { useStill } from '../through/still';
 import { Timeline } from '../through/Timeline';
-import { choose, useChosen, winterSlot, type Snow } from './data';
+import { choose, useChosen, useSilentSince, winterSlot, type Snow } from './data';
 import own from './snow.module.css';
 import { useWords, winterName } from './words';
 
@@ -150,7 +150,7 @@ function Drawing({ depth, fresh, usual, width, height, moving, words }: { depth:
 }
 
 export function Scene({ snow }: { snow: Snow }) {
-  const { t, day, num, say } = useWords(snow);
+  const { t, lang, day, num, say } = useWords(snow);
   const { ref, width } = useWidth();
   const narrow = width > 0 && width < 760;
   const height = narrow ? Math.round(width * 0.92) : Math.min(600, Math.round(width * 0.52));
@@ -179,7 +179,8 @@ export function Scene({ snow }: { snow: Snow }) {
     return out;
   }, [snow, index]);
   const [opened] = useState(() => Date.now());
-  const behind = opened - snow.date(snow.today).getTime() > 36 * 3_600_000;
+  const late = Math.floor((opened - snow.date(snow.today).getTime()) / DAY);
+  const silent = useSilentSince(opened);
   const kind = value === null ? 'none' : index === snow.today ? 'last' : 'past';
   return (
     <div ref={ref}>
@@ -241,7 +242,7 @@ export function Scene({ snow }: { snow: Snow }) {
           </div>
           <div className={css.notes}>
             <p>
-              <strong>{t('snow.measured')}</strong> {t('snow.lastIs', { day: day(snow.today) })}{behind && ` ${t('snow.behind')}`}
+              <strong>{t('snow.measured')}</strong> {t('snow.lastIs', { day: day(snow.today) })}{late >= 4 && ` ${t('snow.behind', { n: late })}`}
               {snow.entity !== null && (
                 <>
                   {' '}
@@ -249,6 +250,11 @@ export function Scene({ snow }: { snow: Snow }) {
                 </>
               )}
             </p>
+            {silent && (
+              <p>
+                {t('snow.silent', { time: new Intl.DateTimeFormat(lang === 'sl' ? 'sl-SI' : 'en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Ljubljana' }).format(new Date(silent)) })}
+              </p>
+            )}
             <details>
               <summary>{t('snow.about')}</summary>
               <p>{t('snow.how')}</p>

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
 
@@ -25,7 +26,11 @@ const raw = {
 } as unknown as Record3;
 const snow = new Snow(raw);
 
-const show = (what: ReactElement) => render(<MemoryRouter>{what}</MemoryRouter>);
+const show = (what: ReactElement, live = new Date().toISOString()) => {
+  const client = new QueryClient();
+  client.setQueryData(['snow-live'], { latest: { ts: live, value: -4 } });
+  return render(<QueryClientProvider client={client}><MemoryRouter>{what}</MemoryRouter></QueryClientProvider>);
+};
 
 beforeEach(async () => {
   await i18n.changeLanguage('en');
@@ -50,12 +55,19 @@ describe('the snow at Kredarica', () => {
   it('says the date of the last value, and goes to the deepest snow', () => {
     show(<Scene snow={snow} />);
     expect(screen.getByRole('heading', { name: '16 December 2002' })).toBeInTheDocument();
-    expect(screen.getByText(/The last value we have is of 16 December 2002. That is not today/)).toBeInTheDocument();
+    expect(screen.getByText(/The last value we have is of 16 December 2002. That is [\d,]+ days ago/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Deepest snow, 5 Apr 2002 \(500 cm\)/ }));
     expect(screen.getByText('500 cm')).toBeInTheDocument();
     expect(screen.getByText(/60 cm of new snow/)).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole('slider'), { key: 'PageDown' });
     expect(screen.getByRole('slider')).toHaveAttribute('aria-valuetext', '5 April 2001: 100 cm of snow');
+  });
+  it('says since when the station is silent, and nothing while it reports', () => {
+    const { unmount } = show(<Scene snow={snow} />);
+    expect(screen.queryByText(/missing from ARSO/)).toBeNull();
+    unmount();
+    show(<Scene snow={snow} />, '2002-12-18T20:40:00Z');
+    expect(screen.getByText(/have been missing from ARSO's feed since 18 December 2002 at 21:40/)).toBeInTheDocument();
   });
   it('says so where nothing is known, and does not call a bare place 0 cm', () => {
     show(<Scene snow={snow} />);
