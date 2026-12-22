@@ -143,7 +143,8 @@ def build(
         if s is None:
             continue
         store = "lake" if r["backend"] == "lake" else "db"
-        s["series"] += int(r["series"])
+        if r["kind"] != "reading":  # single readings of road sections are records, but no series (D-126)
+            s["series"] += int(r["series"])
         s[store] += int(r["records"])
         cells[(s["domain"], s["step"], store, str(r["kind"] or "other"), r["access_class"])] += int(r["records"])
     for r in event_rows:

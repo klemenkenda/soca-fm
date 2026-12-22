@@ -24,15 +24,28 @@ class Source(Model):
     attribution: str | None = None
     access_class: AccessClass
     n_series: int = Field(description="Series of this source that the caller may see.")
-    n_obs: int = Field(0, description="Values in those series.")
+    n_road_sections: int = Field(
+        0,
+        description="Road sections with single travel times, there only when a car drove over them. They are no series "
+        "and are not in `n_series`; their values are in `n_obs`.",
+    )
+    n_obs: int = Field(0, description="Values in those series and road sections.")
     first_ts: dt.datetime | None = Field(None, description="The earliest value of those series.")
     last_ts: dt.datetime | None = Field(None, description="The latest value of those series.")
 
 
 class Totals(Model):
     sources: int = Field(description="Sources in the registry, of every class.", examples=[43])
-    series: int = Field(description="Series in the registry, of every class.", examples=[182775])
-    observations: int = Field(description="Values in all those series.", examples=[1250000000])
+    series: int = Field(description="Series in the registry, of every class.", examples=[83000])
+    road_sections: int = Field(
+        0, description="Road sections with single travel times: not counted as series.", examples=[156000]
+    )
+    events: int = Field(0, description="Events: accidents, interventions, lightning, warnings.", examples=[1844000])
+    places: int = Field(
+        0, description="Places and facilities: stations, settlements, bridges, plants, ...", examples=[31000]
+    )
+    buildings: int = Field(0, description="Buildings of the cadastre.", examples=[1173376])
+    observations: int = Field(description="Values in all those series and road sections.", examples=[1250000000])
 
 
 class SourcePage(Model):
@@ -93,7 +106,9 @@ class MapRoads(Model):
 
 
 class MapGroup(Model):
-    kind: str = Field(description="measured, forecast, model, satellite, statistic, derived or metadata.")
+    kind: str = Field(
+        description="measured, forecast, model, satellite, statistic, derived, metadata or reading (single readings)."
+    )
     source: str
     n: int
 

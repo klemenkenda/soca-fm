@@ -36,19 +36,25 @@ def like(text: str) -> str:
 _POINT = "CASE WHEN GeometryType({g}) = 'POINT' THEN {g} ELSE ST_PointOnSurface({g}) END"
 
 
+# readings of a road section when a car drives over it are no time series: they are counted apart (D-126)
+_IS_SERIES = "s.kind IS DISTINCT FROM 'reading'"
+
+
 # ------------------------------------------------------------------ sources, quantities
 def sources(conn: Conn, access: Access, *, name: str | None = None) -> list[Row]:
-    """The sources the caller sees, or has a series of, each with its visible series counted."""
+    """The sources the caller sees, or has a series of, each with its visible series counted, and apart
+    from them its road sections with single readings. The values and the time span are of both."""
     query = f"""
         SELECT so.source_id, so.name, so.title, so.domain, so.publisher, so.landing_url, so.licence,
                so.licence_url, so.attribution, so.access_class,
-               coalesce(n.n_series, 0) AS n_series, coalesce(n.n_obs, 0) AS n_obs, n.first_ts, n.last_ts
+               coalesce(n.n_series, 0) AS n_series, coalesce(n.n_road_sections, 0) AS n_road_sections, coalesce(n.n_obs, 0) AS n_obs, n.first_ts, n.last_ts
         FROM source so
-        LEFT JOIN (SELECT s.source_id, count(*) AS n_series,
+        LEFT JOIN (SELECT s.source_id, count(*) FILTER (WHERE {_IS_SERIES}) AS n_series,
+                          count(*) FILTER (WHERE NOT {_IS_SERIES}) AS n_road_sections,
                           sum(coalesce(s.n_obs, 0))::bigint AS n_obs, min(s.first_ts) AS first_ts, max(s.last_ts) AS last_ts
                    FROM series s WHERE {access.clause("s.access_class", "s.source_id")}
                    GROUP BY s.source_id) n ON n.source_id = so.source_id
-        WHERE ({access.clause("so.access_class", "so.source_id")} OR n.n_series > 0)
+        WHERE ({access.clause("so.access_class", "so.source_id")} OR n.source_id IS NOT NULL)
           {"AND so.name = %(name)s" if name is not None else ""}
         ORDER BY so.name
     """
@@ -56,13 +62,19 @@ def sources(conn: Conn, access: Access, *, name: str | None = None) -> list[Row]
 
 
 def totals(conn: Conn) -> Row:
-    """How many sources, series and values the store holds in all, whatever their class. Three numbers
+    """How many sources, series and values the store holds in all, whatever their class, and what it holds
+    that is no series: events, buildings, places and road sections. Numbers
     and nothing that names a source: anybody may know how much there is beyond what they see. The
     values are the series' counts the loader and the lake keep (``n_obs``), not a count of rows."""
     return _rows(
         conn,
-        "SELECT (SELECT count(*) FROM source) AS sources, count(*) AS series, "
-        "coalesce(sum(n_obs), 0)::bigint AS observations FROM series",
+        f"SELECT (SELECT count(*) FROM source) AS sources, count(*) FILTER (WHERE {_IS_SERIES}) AS series, "
+        f"count(*) FILTER (WHERE NOT {_IS_SERIES}) AS road_sections, "
+        "coalesce(sum(s.n_obs), 0)::bigint AS observations, "
+        "(SELECT count(*) FROM event) AS events, "
+        "(SELECT count(*) FROM entity WHERE type <> 'road_segment') AS places, "
+        "(SELECT coalesce(sum(rows), 0)::bigint FROM register_import WHERE register = 'gurs_kn:buildings') AS buildings "
+        "FROM series s",
     )[0]
 
 
@@ -291,7 +303,7 @@ def catalogue(conn: Conn, access: Access, *, q: str | None = None) -> list[Row]:
     """The series the caller sees, counted by domain, quantity and source: the paths of the
     catalogue's graph. A few hundred rows; a series of no quantity counts under ``-``."""
     more, params = _browse_where({}, q)
-    where = " AND ".join([access.clause("s.access_class", "s.source_id"), *more])
+    where = " AND ".join([access.clause("s.access_class", "s.source_id"), _IS_SERIES, *more])
     return _rows(
         conn,
         f"""
@@ -312,7 +324,7 @@ def variables(
     """A source's variables the caller sees, with their series, values and the time they cover;
     the most series first. The window function counts what ``limit`` leaves out."""
     more, params = _browse_where({"source": source, "quantity": quantity}, q)
-    where = " AND ".join([access.clause("s.access_class", "s.source_id"), *more])
+    where = " AND ".join([access.clause("s.access_class", "s.source_id"), _IS_SERIES, *more])
     params["limit"] = limit
     return _rows(
         conn,
@@ -422,7 +434,7 @@ def map_sites(conn: Conn, access: Access) -> dict[str, list[Row]]:
         FROM entity e JOIN series s ON s.entity_id = e.entity_id JOIN source so ON so.source_id = s.source_id
         LEFT JOIN series_latest l ON l.series_id = s.series_id
         WHERE {seen} AND %(placed)s = (e.geom IS NOT NULL)
-          AND (NOT e.type = ANY(%(skip)s) OR GeometryType(e.geom) = 'POINT')
+          AND {_IS_SERIES} AND (NOT e.type = ANY(%(skip)s) OR GeometryType(e.geom) = 'POINT')
         GROUP BY 1, 2, 3
     """
     query = f"""
@@ -462,8 +474,11 @@ def series(
     latest: bool = False,
 ) -> list[Row]:
     """Series by source, quantity, entity, kind, domain and words of their key, variable, place or
-    quantity. ``latest``: with the latest value. ``quantity="-"``: series of no quantity."""
+    quantity. ``latest``: with the latest value. ``quantity="-"``: series of no quantity. The readings of road
+    sections are no series: they come only for one entity, or when their kind is asked for."""
     where = [access.clause("s.access_class", "s.source_id"), "s.series_id > %(after)s"]
+    if entity is None and kind is None:
+        where.append(_IS_SERIES)
     params: dict[str, Any] = {"after": after, "limit": limit}
     if quantity == "-":
         where.append("s.quantity_id IS NULL")

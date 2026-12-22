@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Road sections are no longer counted as time series (code)
+
+- Asked by the owner (D-126). The travel times of NAP's road sections are single readings: the registry marks them `reading`, and the counts, the catalogue, the list of series and the map of measurements leave them out. The first page now also counts events, buildings, places and facilities, and road sections; the page of a source shows its road sections apart. Nothing is deleted.
+- To deploy: pull, `python -m soca_fm.registry sync --source nap --force` once (it marks about 156,500 rows), `jobs restart api` and `jobs restart loader` (it registers new sections), `npm run build` in `web`. No migration.
+
 ## 2026-12-22: Three downloads of history that could not get further (code)
 
 - `efas_historical` is asked by quarter, not by year: a year costs 4464 at the provider and 1500 is the limit, a quarter costs 1116. It starts in 1992, where version 5 starts. About 140 requests.

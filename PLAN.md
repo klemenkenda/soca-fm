@@ -286,6 +286,7 @@ Things put off on purpose. An item leaves the list when it is done or dropped by
 | Item | What it needs | From |
 |---|---|---|
 | **Slow traffic on whole road stretches**, as on the old map: speed on every stretch that takes twice the usual time or more, now, over 24 hours and over a week | NAP's table with the shapes of about 107,000 stretches (about 3 GB), fetched once and reduced to the shapes; the travel times are collected already | Plan 15; D-099, owner 2026-12-21 |
+| **The readings of road sections in a table of their own**, out of `series` and `obs` (156,504 rows of `series` on 2026-12-22, at most 781,496) | The slow traffic above, which says what the table has to answer; sooner if the rows slow the database down | D-126, owner 2026-12-22 |
 | **The earthquake hazard** on the map and in the exposure | ARSO's map server, which answers 503 | Plan 12 |
 | **An official list of fire and police stations** in place of OpenStreetMap's | A list from the services themselves | Plan 12; D-101 |
 | **Retries of `arso_meteo` through the shared helper** | The end of its archive download | Plan 09 |

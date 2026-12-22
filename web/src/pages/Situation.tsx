@@ -10,6 +10,14 @@ import css from './Situation.module.css';
 /** The loader normally follows the files within a minute; five minutes behind is worth a mark. */
 const LOADER_STALE_S = 300;
 
+/** What the store holds that is no time series, counted for everybody (D-126). */
+const NOT_SERIES = [
+  ['events', 'situation.events'],
+  ['buildings', 'situation.buildings'],
+  ['places', 'situation.places'],
+  ['road_sections', 'situation.roadSections'],
+] as const;
+
 export function StoreStrip() {
   const { t, i18n } = useTranslation();
   const ready = useReady();
@@ -62,6 +70,12 @@ export function StoreStrip() {
                   compact
                   time={sources.dataUpdatedAt}
                 />
+                {NOT_SERIES.map(
+                  ([key, label]) =>
+                    !!data.total?.[key] && (
+                      <Value key={key} label={t(label)} value={data.total[key]} time={sources.dataUpdatedAt} />
+                    ),
+                )}
                 {partial && (
                   <p className={css.note}>
                     {me.data && !me.data.anonymous ? t('situation.partRole') : t('situation.partPublic')}

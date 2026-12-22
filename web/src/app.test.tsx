@@ -22,7 +22,7 @@ const SOURCES = {
     },
     { name: 'nap', title: 'NAP', domain: 'traffic', access_class: 'public', n_series: 340, n_obs: 400000 },
   ],
-  total: { sources: 5, series: 98765, observations: 9876543210 },
+  total: { sources: 5, series: 98765, road_sections: 4321, events: 1844033, buildings: 1173376, places: 31603, observations: 9876543210 },
 };
 const HOUR = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000);
 const SUMMARY = {

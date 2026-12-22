@@ -4678,7 +4678,7 @@ export interface components {
         MapGroup: {
             /**
              * Kind
-             * @description measured, forecast, model, satellite, statistic, derived or metadata.
+             * @description measured, forecast, model, satellite, statistic, derived, metadata or reading (single readings).
              */
             kind: string;
             /** N */
@@ -6508,10 +6508,16 @@ export interface components {
             licence_url?: string | null;
             /**
              * N Obs
-             * @description Values in those series.
+             * @description Values in those series and road sections.
              * @default 0
              */
             n_obs: number;
+            /**
+             * N Road Sections
+             * @description Road sections with single travel times, there only when a car drove over them. They are no series and are not in `n_series`; their values are in `n_obs`.
+             * @default 0
+             */
+            n_road_sections: number;
             /**
              * N Series
              * @description Series of this source that the caller may see.
@@ -6566,10 +6572,16 @@ export interface components {
             licence_url?: string | null;
             /**
              * N Obs
-             * @description Values in those series.
+             * @description Values in those series and road sections.
              * @default 0
              */
             n_obs: number;
+            /**
+             * N Road Sections
+             * @description Road sections with single travel times, there only when a car drove over them. They are no series and are not in `n_series`; their values are in `n_obs`.
+             * @default 0
+             */
+            n_road_sections: number;
             /**
              * N Series
              * @description Series of this source that the caller may see.
@@ -6923,15 +6935,43 @@ export interface components {
         /** Totals */
         Totals: {
             /**
+             * Buildings
+             * @description Buildings of the cadastre.
+             * @default 0
+             * @example 1173376
+             */
+            buildings: number;
+            /**
+             * Events
+             * @description Events: accidents, interventions, lightning, warnings.
+             * @default 0
+             * @example 1844000
+             */
+            events: number;
+            /**
              * Observations
-             * @description Values in all those series.
+             * @description Values in all those series and road sections.
              * @example 1250000000
              */
             observations: number;
             /**
+             * Places
+             * @description Places and facilities: stations, settlements, bridges, plants, ...
+             * @default 0
+             * @example 31000
+             */
+            places: number;
+            /**
+             * Road Sections
+             * @description Road sections with single travel times: not counted as series.
+             * @default 0
+             * @example 156000
+             */
+            road_sections: number;
+            /**
              * Series
              * @description Series in the registry, of every class.
-             * @example 182775
+             * @example 83000
              */
             series: number;
             /**
@@ -12302,7 +12342,7 @@ export interface operations {
                 quantity?: string | null;
                 /** @description An entity id. */
                 entity?: number | null;
-                /** @description measured, model, forecast, satellite, derived or statistic. */
+                /** @description measured, model, forecast, satellite, derived, statistic or reading. */
                 kind?: string | null;
                 /** @description Measured by the responsible authority. */
                 official?: boolean | null;

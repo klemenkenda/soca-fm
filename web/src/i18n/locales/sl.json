@@ -97,6 +97,10 @@
     "lag": "Zaostanek nalaganja",
     "sources": "Viri",
     "series": "Časovne vrste",
+    "events": "Dogodki",
+    "buildings": "Stavbe",
+    "places": "Kraji in objekti",
+    "roadSections": "Odseki cest s potovalnimi časi",
     "values": "Meritve",
     "partPublic": "Vidite podatke, ki so odprti za vse. Za ostale se prijavite.",
     "partRole": "Vidite del podatkov, ki ga vaš račun sme videti.",
@@ -737,6 +741,7 @@
         "statistic": "Statistike",
         "satellite": "Satelitske vrednosti",
         "metadata": "Opisi",
+        "reading": "Posamezne meritve na cestah",
         "event": "Dogodki",
         "other": "Drugo",
         "register": "Kraji, stavbe, območja"

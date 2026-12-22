@@ -360,6 +360,34 @@ def test_sources_with_their_visible_series(client):
     assert client.get(f"{V1}/sources/nothing").status_code == 404
 
 
+def test_readings_of_road_sections_are_no_series(twin, insider, db_schema):
+    with db_schema.connect() as conn:
+        sid, entity = conn.execute(
+            "UPDATE series SET kind = 'reading' WHERE series_id = (SELECT min(s.series_id) FROM series s "
+            "JOIN source so USING (source_id) WHERE so.name = 'arso_live' AND s.entity_id IS NOT NULL) "
+            "RETURNING series_id, entity_id"
+        ).fetchone()
+        every = conn.execute("SELECT count(*) FROM series").fetchone()[0]
+    body = ok(insider.get(f"{V1}/sources"), models.SourcePage)
+    arso = next(s for s in body["items"] if s["name"] == "arso_live")
+    assert (arso["n_series"], arso["n_road_sections"]) == (11, 1)
+    assert (body["total"]["series"], body["total"]["road_sections"]) == (every - 1, 1)
+    with db_schema.connect() as conn:
+        events, places = conn.execute(
+            "SELECT (SELECT count(*) FROM event), (SELECT count(*) FROM entity WHERE type <> 'road_segment')"
+        ).fetchone()
+    assert (body["total"]["events"], body["total"]["places"], body["total"]["buildings"]) == (events, places, 0)
+    groups = ok(insider.get(f"{V1}/catalogue"), models.Catalogue)["groups"]
+    assert sum(g["n_series"] for g in groups if g["source"] == "arso_live") == 11
+    listed = insider.get(f"{V1}/series", params={"source": "arso_live", "limit": 100}).json()["items"]
+    assert len(listed) == 11 and sid not in {s["series_id"] for s in listed}
+    # they stay where one looks for them: at the section itself, and by their kind
+    at_the_place = insider.get(f"{V1}/series", params={"entity": entity, "limit": 100}).json()["items"]
+    assert sid in {s["series_id"] for s in at_the_place}
+    asked = insider.get(f"{V1}/series", params={"kind": "reading"}).json()["items"]
+    assert [s["series_id"] for s in asked] == [sid]
+
+
 def test_the_catalogue_counts_the_paths_and_lists_a_sources_variables(insider):
     body = ok(insider.get(f"{V1}/catalogue"), models.Catalogue)
     arso = [g for g in body["groups"] if g["source"] == "arso_live"]

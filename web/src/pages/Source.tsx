@@ -70,6 +70,12 @@ export function Source() {
               </dd>
               <dt>{t('source.series')}</dt>
               <dd>{formatNumber(data.n_series, lang)}</dd>
+              {data.n_road_sections > 0 && (
+                <>
+                  <dt>{t('situation.roadSections')}</dt>
+                  <dd>{formatNumber(data.n_road_sections, lang)}</dd>
+                </>
+              )}
               {web(data.landing_url) && (
                 <>
                   <dt>{t('source.origin')}</dt>
