@@ -323,8 +323,10 @@ ON CONFLICT (series_id) DO UPDATE SET
 WHERE EXCLUDED.ts > l.ts
    OR (EXCLUDED.ts = l.ts AND (EXCLUDED.value IS DISTINCT FROM l.value OR EXCLUDED.flag <> l.flag))
 """
+# only what is missing: a conflict would use up a number of the smallint `model_id` at every load
 _FC_MODELS = """
-INSERT INTO model (name, version, kind) SELECT DISTINCT model, 'provider', 'nwp' FROM _fc
+INSERT INTO model (name, version, kind) SELECT DISTINCT model, 'provider', 'nwp' FROM _fc f
+ WHERE NOT EXISTS (SELECT FROM model m WHERE m.name = f.model AND m.version = 'provider')
 ON CONFLICT (name, version) DO NOTHING
 """
 _FC_RUNS = """
