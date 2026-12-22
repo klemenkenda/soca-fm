@@ -1188,6 +1188,7 @@
     "flatline": "the value does not change",
     "range": "value outside the valid range",
     "spike": "a sudden jump and back",
+    "jump": "a sudden change of level",
     "neighbour": "far from the stations near it",
     "system": "collection of the data"
   },
@@ -1199,6 +1200,8 @@
     "above": "{{value}}, more than {{limit}} is not possible",
     "below": "{{value}}, less than {{limit}} is not possible",
     "spike": "a jump of {{value}} and back",
+    "jump": "at once from {{from}} to {{to}}",
+    "jumpTogether": "{{n}} series jumped at once",
     "neighbour": "{{value}}, the stations near it {{median}}",
     "expected": "above {{threshold}} from {{from}}, probability {{probability}}%, middle forecast at most {{peak}}",
     "peak": "peak {{value}}, threshold {{threshold}}"

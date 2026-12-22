@@ -194,7 +194,7 @@ def applies(rule: Rule, series: Series) -> bool:
     return not rule.sources or series.source in rule.sources
 
 
-IN_UNITS = ("threshold", "spike", "neighbour")  # kinds whose numbers are in the quantity's unit
+IN_UNITS = ("threshold", "spike", "jump", "neighbour")  # kinds whose numbers are in the quantity's unit
 
 
 def may_alert(rule: Rule, series: Series) -> bool:
@@ -238,6 +238,8 @@ def window(rule: Rule) -> pd.Timedelta:
     if rule.kind == "spike":
         assert rule.max_age is not None
         return _span(rule.period) + pd.Timedelta(rule.max_age)
+    if rule.kind == "jump":
+        return _span(rule.period) + JUMP_BACK
     assert rule.max_age is not None
     period = PERIODS[rule.period]
     if period is None:
@@ -580,6 +582,88 @@ def spike(df: pd.DataFrame, rule: Rule, now: pd.Timestamp, ahead: pd.Timedelta =
         note = {"jump": float(away), "back": float(back), "scale": round(scale, 6), "from": float(v[i - 1])}
         s.add(times[i], float(min(k, 1e6)), fire, not fire, note if fire else None)
     return s
+
+
+JUMP_HELD = DAY  # a level that stayed this long after a jump is the new level: the alert ends
+JUMP_BACK = 2 * DAY  # values this far back are judged, so that a pass sees where an open alert began
+JUMP_NEAR = HOUR  # series that jump within this time jump together
+
+
+def jump(df: pd.DataFrame, rule: Rule, now: pd.Timestamp, ahead: pd.Timedelta = HOUR) -> Samples:
+    """A level that changes at once and stays: a step of at least ``least``, and larger than ``value`` times
+    the usual large step (99 of 100 steps of the trailing ``period`` are smaller). Judged at the value
+    itself, without waiting for the next one, as a spike must.
+
+    It fires until a step of at least half its size leads back, or a value is within a quarter of it from the
+    level before (the hours of a day alone may cross the middle), or for ``JUMP_HELD``: then it is the new level. A step over missing values is
+    not judged (a load changes in a few hours), nor a series that rests more than half of the time (a unit
+    that is switched on and off steps by its nature). ``persist`` earlier steps are needed."""
+    assert rule.max_age is not None and rule.value is not None and rule.least is not None
+    s = Samples(fresh_for=pd.Timedelta(rule.max_age))
+    df = df.dropna(subset=["value"])
+    df = df[df["ts"] <= now + ahead].drop_duplicates("ts", keep="last").sort_values("ts")
+    if len(df) < 3:
+        return s
+    times = pd.DatetimeIndex(df["ts"])
+    v = df["value"].to_numpy(dtype=float)
+    s.last_t = times[-1]
+    size = np.abs(np.diff(v))  # size[k]: the step into value k + 1
+    apart = np.asarray((times[1:] - times[:-1]) / HOUR, dtype=float)
+    whole = apart <= 1.5 * float(np.median(apart))
+    window, judged_from = _span(rule.period), now - JUMP_BACK
+    since: pd.Timestamp | None = None
+    before = 0.0
+    by = 0.0
+    for i in range(1, len(v)):
+        t, x = times[i], float(v[i])
+        if t <= judged_from:
+            continue
+        if since is not None:
+            returned = (v[i - 1] - x) * by >= by * by / 2  # a step the other way
+            back, old = returned or abs(x - before) <= abs(by) / 4, t - since >= JUMP_HELD
+            if not back and not old:
+                s.add(t, abs(x - before), True, False)
+                continue
+            since, s.clear_reason = None, "cleared" if back else "new level"
+            s.add(t, abs(x - before), False, True)
+            continue
+        earlier = size[: i - 1][whole[: i - 1] & (times[1:i] > t - window)]
+        usual = float(np.quantile(earlier, 0.99)) if len(earlier) >= rule.persist else math.inf
+        fire = bool(
+            whole[i - 1] and size[i - 1] >= rule.least and size[i - 1] > rule.value * usual and np.median(earlier) > 0
+        )
+        note = None
+        if fire:
+            since, before, by = t, float(v[i - 1]), x - float(v[i - 1])
+            note = {"jump": round(by, 3), "from": round(before, 3), "to": round(x, 3), "usual": round(usual, 3)}
+        s.add(t, float(size[i - 1]), fire, not fire, note)
+    return s
+
+
+def jumps_together(each: dict[int, Samples], rule: Rule) -> tuple[Samples, set[int]]:
+    """The jumps of the series of one source as one matter: it fires when at least ``together`` of them
+    jump within ``JUMP_NEAR``, and until fewer than half of these are still away. Also returns the series
+    that ever took part."""
+    assert rule.max_age is not None
+    out = Samples(fresh_for=pd.Timedelta(rule.max_age))
+    out.last_t = max((s.last_t for s in each.values() if s.last_t is not None), default=None)
+    crowd: set[int] = set()
+    members: set[int] = set()
+    for t in sorted({t for s in each.values() for t in s.t}):
+        away = {i for i, s in each.items() if _fires_at(s, t, pd.Timedelta(rule.max_age))}
+        note = None
+        if not crowd:
+            new = {i for i in away if any(t - JUMP_NEAR < at <= t for at in each[i].notes)}
+            if len(new) >= rule.together:
+                crowd = new
+                members |= new
+                note = {"together": len(new), "of": len(each), "series_ids": sorted(new)}
+        elif len(crowd & away) < len(crowd) / 2:
+            reasons = [each[i].clear_reason for i in crowd]
+            out.clear_reason = max(sorted(set(reasons)), key=reasons.count)
+            crowd = set()
+        out.add(t, float(len(crowd & away)), bool(crowd), not crowd, note)
+    return out, members
 
 
 def gap(n: int, expected: float, last: pd.Timestamp, rule: Rule) -> Samples:

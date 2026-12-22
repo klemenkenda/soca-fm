@@ -1246,6 +1246,7 @@
     "flatline": "vrednost se ne spreminja",
     "range": "vrednost zunaj veljavnega območja",
     "spike": "nenaden skok in vrnitev",
+    "jump": "nenadna sprememba ravni",
     "neighbour": "daleč od bližnjih postaj",
     "system": "zbiranje podatkov"
   },
@@ -1257,6 +1258,8 @@
     "above": "{{value}}, več kot {{limit}} ni mogoče",
     "below": "{{value}}, manj kot {{limit}} ni mogoče",
     "spike": "skok za {{value}} in vrnitev",
+    "jump": "naenkrat z {{from}} na {{to}}",
+    "jumpTogether": "hkratni skok, število nizov: {{n}}",
     "neighbour": "{{value}}, bližnje postaje {{median}}",
     "expected": "nad {{threshold}} od {{from}}, verjetnost {{probability}} %, srednja napoved največ {{peak}}",
     "peak": "višek {{value}}, prag {{threshold}}"
