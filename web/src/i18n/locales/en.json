@@ -1131,6 +1131,30 @@
     "hazards": "Hazard",
     "faults": "Trouble with a sensor"
   },
+  "indicator": {
+    "none": "Nothing to list.",
+    "of": "{{n}} of {{of}}",
+    "quiet": "no warning",
+    "headline": {
+      "river_state": "Gauges above a high-water level",
+      "aq_exceedance_days": "Stations with more than 35 days",
+      "silent_series": "The longest silence"
+    },
+    "title": {
+      "open_alarms": "Open alarms",
+      "open_warnings": "Open warnings",
+      "stations_above_threshold": "Stations above a threshold",
+      "river_state": "State of the rivers",
+      "aq_exceedance_days": "Days above the PM10 limit this year",
+      "feed_health": "Series that deliver",
+      "data_alerts": "Data that look wrong",
+      "silent_series": "Silent the longest",
+      "system_alerts": "Open problems of the system",
+      "loader_lag": "Since the last file was loaded",
+      "rows_loaded": "Rows loaded in 24 hours",
+      "disk_free": "Free space on the disk"
+    }
+  },
   "dashboard": {
     "title": "Dashboards",
     "lead": "Pages put together from maps, charts and lists, for a place, a river or a duty.",
@@ -1153,6 +1177,7 @@
       "timeseries": "Chart of a series",
       "stat": "One number",
       "alert_list": "Open warnings",
+      "indicator": "Indicator",
       "official_warnings": "Official warnings",
       "ranking": "Highest or lowest places",
       "table": "Newest events",
@@ -1168,6 +1193,8 @@
       "open_alarms": "Open alarms",
       "open_warnings": "Open warnings"
     },
+    "what": "What this means",
+    "basis": "What it is based on",
     "asOf": "Data as of {{time}}",
     "rankingTitle": {
       "highest": "{{quantity}}: highest",
@@ -1184,6 +1211,8 @@
     "situationAbout": "The data behind the board: each warning, event and risk with its curve, its surroundings and its source."
   },
   "dashboardEditor": {
+    "view": "Drawn as",
+    "views": {"both": "number and list", "number": "number", "rows": "list", "map": "map"},
     "titleEn": "Title in English",
     "titleSl": "Title in Slovenian",
     "slug": "Name in the address",

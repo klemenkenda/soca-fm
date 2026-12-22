@@ -79,8 +79,8 @@ Each audience opens one page and sees what it needs, in its own words, without l
 
 ## Acceptance checks
 
-- [ ] Dashboards 1–5 exist, marked as drafts until somebody of their audience has used them. *(The week of use by a person from each audience is in the backlog, plan 20, 2026-12-22.)*
-- [ ] Every indicator on any dashboard has a definition reachable from the widget and a test.
+- [x] Dashboards 1–5 exist, marked as drafts until somebody of their audience has used them. *(The week of use by a person from each audience is in the backlog, plan 20, 2026-12-22.)* *(2026-12-22: `ops-collection`, `data-quality`, `/situation`, `rivers` for 4 and `air`; 1 and 2 in the application, not on Grafana.)*
+- [x] Every indicator on any dashboard has a definition reachable from the widget and a test. *(2026-12-22: `indicators.csv`, `tests/test_indicators.py`.)*
 - [ ] Each dashboard loads in under 2 s warm on sentinel's network and makes no more than 15 API calls.
 - [x] No euro figure without a stated basis. *(2026-12-21: the only ones are day-ahead prices of electricity, EUR/MWh, with their source.)*
 - [x] The public dashboard contains nothing from a source whose `access_class` is not `public` (automated test over its queries). *(2026-12-22: `web/dashboards/public.json`; `test_a_public_dashboard_holds_nothing_from_a_source_that_is_not_public`, and saving such a dashboard is refused.)*

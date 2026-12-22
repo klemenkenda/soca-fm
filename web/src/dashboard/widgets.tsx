@@ -29,8 +29,11 @@ import { Answer, Failed, Forbidden, Loading, NoData } from '../components/states
 import { Value } from '../components/Value';
 import { formatAge, formatDay, formatNumber, formatTime, formatUnit, plainCode, seriesLabel } from '../format';
 import { useNow } from '../hooks';
+import { Titled } from './Titled';
+import { indicatorOf, ofSeries } from './about';
 import css from './dashboard.module.css';
 import { ExposureBuildings, ExposureMap, ExposureRanking, ExposureSummary } from './exposure';
+import { IndicatorBody } from './IndicatorWidget';
 import { Markdown } from './Markdown';
 import { isComplete, PERIODS, type Filters, type Of } from './spec';
 import { slot } from './tones';
@@ -60,6 +63,12 @@ export function Widget({ widget: w, filters, numbers }: {
       return w.count ? <Count widget={w} count={w.count} /> : <Newest widget={w} id={w.series!} numbers={numbers} />;
     case 'alert_list':
       return <Alerts widget={w} />;
+    case 'indicator':
+      return (
+        <Frame widget={w} title={t(`indicator.title.${w.code}`, { defaultValue: w.code })}>
+          <IndicatorBody widget={w} />
+        </Frame>
+      );
     case 'official_warnings':
       return (
         <Frame widget={w} title={t('official.title')}>
@@ -102,6 +111,7 @@ function Frame({
   title,
   to,
   note,
+  about,
   children,
 }: {
   widget: DashboardWidget;
@@ -109,13 +119,19 @@ function Frame({
   /** The page with more of the same. */
   to?: string;
   note?: string;
+  /** The indicator behind its "i", when the widget alone does not say which. */
+  about?: string;
   children: ReactNode;
 }) {
   const { i18n } = useTranslation();
   const own = i18n.language === 'sl' ? w.title_sl || w.title_en : w.title_en || w.title_sl;
   return (
     <>
-      {(own || title) && <h2 className={css.title}>{to ? <Link to={to}>{own || title}</Link> : own || title}</h2>}
+      {(own || title) && (
+        <Titled code={about ?? indicatorOf(w)}>
+          <h2 className={css.title}>{to ? <Link to={to}>{own || title}</Link> : own || title}</h2>
+        </Titled>
+      )}
       <div className={css.body}>{children}</div>
       {note && <p className={css.note}>{note}</p>}
     </>
@@ -188,7 +204,7 @@ function Timeseries({ widget: w, filters }: { widget: Of<'timeseries'>; filters:
   const chart = useSeriesChart(w.series, PERIODS[w.period ?? filters.period], i18n.language);
   const title = useSeriesTitle(chart.data?.series);
   return (
-    <Frame widget={w} title={title} to={`/series/${w.series}`}>
+    <Frame widget={w} title={title} to={`/series/${w.series}`} about={ofSeries(chart.data?.series.key)}>
       <Answer query={chart} isEmpty={(c) => hasNoValue(c.data)}>
         {({ series, data, rules, forecast, weather_km }) => (
           <div className={curve.chart}>
@@ -216,7 +232,7 @@ function Newest({ widget, id, numbers }: { widget: Of<'stat'>; id: number; numbe
   const data = latest.data?.items.find((s) => s.series_id === id);
   const title = useSeriesTitle(data);
   return (
-    <Frame widget={widget} title={title}>
+    <Frame widget={widget} title={title} about={ofSeries(data?.key)}>
       <Answer query={latest}>
         {(page) => !data ? (
           latest.isPlaceholderData ? <Loading /> : <Forbidden />
