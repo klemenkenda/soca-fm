@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Map of objects: symbols with shapes of their own
+
+- The white line drawings in a coloured circle could not be read at the size of the map. Each type is now a solid shape in its group's colour with a pale edge: a flame, a shield, a cross, a lightning bolt, a dam, a fuel pump, a train. The list beside the map has the same ones.
+- Most shapes are from Maki and Temaki, map symbols in the public domain (CC0 1.0); their paths are in `glyphs.ts`, with the name of the original beside each. No new package.
+- Where places crowd, the rare types are drawn over the common ones, so that a power plant is not hidden by fire stations. The chosen object has a dark edge around the pale one.
+
 ## 2026-12-22: Graphics card and temperatures of the machines, the map within 10 km of the border, coloured arrows (code)
 
 - Machines: load, memory, temperature and power of an NVIDIA card (`nvidia-smi`, at most 10 s; after a failure asked again in 10 minutes), with their curves of the day; the temperature of the processor where the system tells it (Linux; Windows does not). RAM is in the units it is sold in, 256 GB and not 275, with the part that WSL (Docker with the database) holds.

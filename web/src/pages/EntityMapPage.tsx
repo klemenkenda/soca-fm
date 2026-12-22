@@ -11,7 +11,7 @@ import { useEntity, useEntitySearch, useEntityTypes, useMapBase } from '../api/q
 import { Attribution } from '../components/Attribution';
 import { EntityDrawer } from '../components/map/EntityDrawer';
 import { corners, FIRST, GROUPS, lookOf, SECTIONS_FROM, type Look } from '../components/map/entityKinds';
-import { glyphOf, type GlyphPart } from '../components/map/glyphs';
+import { glyphOf, type Glyph } from '../components/map/glyphs';
 import own from '../components/map/entityMap.module.css';
 import { FLOODS_FROM, floodTiles, type Flood } from '../components/map/floodZones';
 import { BASEMAPS, LeafletMap, resolve, tipOf, type Basemap } from '../components/map/Leaflet';
@@ -60,25 +60,19 @@ function changed<T>(old: Set<T>, members: T[], yes: boolean): Set<T> {
   return next;
 }
 
-/** The sign of a type in the list: the same pictogram, shape and colour as on the map. */
-function Sign({ look, kind, glyph }: { look: Look; kind: string; glyph?: GlyphPart[] }) {
+/** The sign of a type in the list: the same symbol, shape and colour as on the map. */
+function Sign({ look, kind, glyph }: { look: Look; kind: string; glyph?: Glyph }) {
   const outline = corners(look.shape, 8, 8, 5);
   const dash = look.dash?.map((d) => d / 2).join(' ');
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" className={own.sign}>
+    <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" className={own.sign}>
       {glyph ? (
-        <>
-          <circle cx="8" cy="8" r="7.6" fill={look.colour} />
-          <g transform="translate(8 8) scale(0.56) translate(-12 -12)" fill="none" stroke="#fff" strokeLinecap="round" strokeLinejoin="round">
-            {glyph.map((part) =>
-              part.fill ? (
-                <path key={part.d} d={part.d} fill="#fff" stroke="none" />
-              ) : (
-                <path key={part.d} d={part.d} strokeWidth={part.width ?? 2} />
-              ),
-            )}
-          </g>
-        </>
+        <path
+          d={glyph.d}
+          fill={look.colour}
+          fillRule={glyph.odd ? 'evenodd' : 'nonzero'}
+          transform={`translate(8 8) scale(${7.2 / glyph.half}) translate(${-glyph.x} ${-glyph.y})`}
+        />
       ) : kind === 'line' ? (
         <path d="M1 12 6 5l4 5 5-7" fill="none" stroke={look.colour} strokeWidth="2.2" strokeDasharray={dash} />
       ) : kind === 'polygon' ? (
