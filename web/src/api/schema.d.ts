@@ -792,7 +792,7 @@ export interface paths {
         };
         /**
          * Entities by type, place and name
-         * @description Entities in the order of their id. As GeoJSON each feature carries its full geometry; an answer
+         * @description Entities in the order of their id, or the best matches of a search. As GeoJSON each feature carries its full geometry; an answer
          *     holds at most 5000 features and says `truncated` when there are more: draw those from the tiles.
          */
         get: operations["entities_api_v1_entities_get"];
@@ -10076,6 +10076,8 @@ export interface operations {
                 within?: number | null;
                 /** @description A quantity code: entities that measure it. */
                 has_quantity?: string | null;
+                /** @description `match`, with `q`: those called just so first, and what has a place before what has none. Only the first `limit` are given, without further pages. */
+                order?: "id" | "match";
                 /** @description `geojson`: a FeatureCollection. */
                 format?: "json" | "geojson";
                 /** @description Items per page: up to 1000, as GeoJSON up to 5000. */

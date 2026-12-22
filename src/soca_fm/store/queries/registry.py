@@ -125,9 +125,11 @@ def entities(
     after: int = 0,
     limit: int = 100,
     geometry: bool = False,
+    best: bool = False,
 ) -> list[Row]:
     """Entities by type, place, name and what is measured at them. ``within``: those that touch the
-    geometry of that entity. ``geometry``: also the geometry as GeoJSON text."""
+    geometry of that entity. ``geometry``: also the geometry as GeoJSON text. ``best``: those that are called
+    just as ``q`` first, and what has a place before what has none; else in the order of their id."""
     where = [access.clause("e.access_class"), "e.entity_id > %(after)s"]
     params: dict[str, Any] = {"after": after, "limit": limit}
     if type is not None:
@@ -152,12 +154,16 @@ def entities(
             f"AND {access.clause('s.access_class', 's.source_id')})"
         )
         params["has_quantity"] = has_quantity
+    order = "e.entity_id"
+    if best and q:
+        order = "lower(e.name) <> lower(%(word)s), e.geom IS NULL, e.entity_id"
+        params["word"] = q.strip()
     query = f"""
         SELECT e.entity_id, e.type, e.name, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat, e.geom_quality,
                e.elevation_m, e.parent_id{", ST_AsGeoJSON(e.geom, 6) AS geometry" if geometry else ""}
-        FROM entity e CROSS JOIN LATERAL (SELECT {_POINT.format(g="e.geom")} AS pt) p
-        WHERE {" AND ".join(where)}
-        ORDER BY e.entity_id LIMIT %(limit)s
+        FROM (SELECT e.* FROM entity e WHERE {" AND ".join(where)} ORDER BY {order} LIMIT %(limit)s) e
+        CROSS JOIN LATERAL (SELECT {_POINT.format(g="e.geom")} AS pt) p
+        ORDER BY {order}
     """
     return _rows(conn, query, params)
 

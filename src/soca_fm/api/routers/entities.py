@@ -47,13 +47,23 @@ def entities(
     q: Annotated[str | None, Query(min_length=2, max_length=100, description="Part of the name.")] = None,
     within: Annotated[int | None, Query(description="Id of an entity whose geometry they must touch.")] = None,
     has_quantity: Annotated[str | None, Query(description="A quantity code: entities that measure it.")] = None,
+    order: Annotated[
+        Literal["id", "match"],
+        Query(
+            description="`match`, with `q`: those called just so first, and what has a place before what has none. "
+            "Only the first `limit` are given, without further pages."
+        ),
+    ] = "id",
     format: Annotated[Literal["json", "geojson"], Query(description="`geojson`: a FeatureCollection.")] = "json",
 ) -> Response:
-    """Entities in the order of their id. As GeoJSON each feature carries its full geometry; an answer
+    """Entities in the order of their id, or the best matches of a search. As GeoJSON each feature carries its full geometry; an answer
     holds at most 5000 features and says `truncated` when there are more: draw those from the tiles."""
     geo = format == "geojson"
     if page.limit > JSON_MAX and not geo:
         raise Problem(422, f"limit may exceed {JSON_MAX} only with format=geojson.")
+    best = order == "match"
+    if best and (q is None or page.after):
+        raise Problem(422, "order=match needs q and takes no cursor.")
     area = box(bbox)
 
     def build() -> tuple[Any, list[int]]:
@@ -68,15 +78,19 @@ def entities(
             after=page.after,
             limit=page.limit + 1,
             geometry=geo,
+            best=best,
         )
+        more = len(rows) > page.limit
         rows, following = page.cut(rows, "entity_id")
+        if best:
+            following = None  # the cursor is an id: it says nothing in this order
         if not geo:
             return {"items": rows, "next": following, "attribution": []}, []
         return {
             "type": "FeatureCollection",
             "features": [shape.feature(r) for r in rows],
             "next": following,
-            "truncated": following is not None and page.limit >= GEOJSON_MAX,
+            "truncated": more and page.limit >= GEOJSON_MAX,
             "attribution": [],
         }, []
 

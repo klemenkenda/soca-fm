@@ -27,7 +27,7 @@ function Facts({ data }: { data: Detail }) {
     else if (typeof value === 'string' && value) facts.push([key, value]);
     else if (Array.isArray(value) && value.length > 0) facts.push([key, value.join(', ')]);
   };
-  if (typeof register.kind === 'string')
+  if (typeof register.kind === 'string' && register.kind !== 'lake') // which is what the type is called
     add('kind', t(`entityMap.kind.${register.kind}`, { defaultValue: plainCode(register.kind) }));
   if (register.dry === true) add('kind', t('entityMap.kind.dry'));
   add('address', register.address);
