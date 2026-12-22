@@ -633,7 +633,7 @@ uv pip install --python .venv\Scripts\python.exe -e ".[all,dashboard,lake,test]"
 
 **Git rules**
 
-- `main` is the trunk and what the servers run. It is protected: nobody pushes to it, administrators included. Work on a branch from it (`plan-NN-…`, `fix-…`), open a pull request (`gh pr create`), wait for the three CI jobs (about two minutes) and merge (`gh pr merge --merge --delete-branch`); no approval is needed. Then `git pull` on the servers. In an emergency the owner can lift the protection in the repository's settings.
+- `main` is the trunk and what the servers run. It is protected: nobody pushes to it, administrators included. Work on a branch from it (`plan-NN-…`, `fix-…`), open a pull request (`gh pr create`), wait for CI (about five minutes; about one if only `.md` files change, because then only the secret scan and the tests that read documents run) and merge (`gh pr merge --merge --delete-branch`); no approval is needed. Then `git pull` on the servers. In an emergency the owner can lift the protection in the repository's settings.
 - Several Claude sessions use the same worktree (`.claude\worktrees\slovenia-ts-downloaders`). Add files **by name**, never `git add -A`, and pull with `--rebase` before pushing.
 
 **Adding a source**

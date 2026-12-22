@@ -9,6 +9,11 @@ Times are local (CET) unless marked UTC.
 - New class `values` beside `data`: a jump, a spike, a flat line, an impossible value, a value far from its neighbours. The page Alerts opens for operators with hazards and these; the silent sensors are one click away. A count of their own in the menu and on the operations page.
 - To deploy: pull, `alembic upgrade head` (0024), `rules sync`, `jobs restart rules` and `api`, web build.
 
+## 2026-12-22: Shorter CI (code)
+
+- A pull request that changes only `.md` files runs the secret scan and the tests that read documents; the rest of CI is left out. A branch is tested by its pull request only, no longer a second time by the push; a branch without a pull request is not tested. After a merge everything runs on `main`, as before.
+- To deploy: nothing beyond a pull.
+
 ## 2026-12-22: Stations abroad are told apart (code)
 
 - `/latest` says the country of a place abroad. Rankings on the dashboards leave such places out; on the maps of a quantity they carry their country, and a station beyond the edge of the map no longer counts or stretches the scale. Where a station gives the mean wind and the gust at the same time, the map shows the mean.
