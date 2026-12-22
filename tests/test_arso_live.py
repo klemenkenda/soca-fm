@@ -31,7 +31,7 @@ class Arso:
     def get(self, url, **kw):
         self.asked.append(next(k for k, u in A.FEEDS.items() if u == url))
         self.in_turn.append(GATE["open"])
-        return type("R", (), {"content": self.page, "raise_for_status": lambda s: None})()
+        return type("R", (), {"content": self.page, "status_code": 200, "headers": {}, "raise_for_status": lambda s: None})()
 
 
 GATE = {"open": False}
@@ -73,7 +73,7 @@ def test_the_scheduled_command_and_spec():
 
 def test_names_on_disk_stay_and_every_request_waits_its_turn(raw, caplog):
     days = {n.split(".")[0] for n in LISTED if re.fullmatch(r"[a-z_]+_\d{8}\.parquet", n)}
-    assert days and {n.rsplit("_", 1)[0] for n in days} == set(A.FEEDS)
+    assert days and {n.rsplit("_", 1)[0] for n in days} == set(A.FEEDS) - {"aq_latest"}   # aq_latest: new (D-117)
     caplog.set_level(logging.INFO, logger="soca_fm.ingest")
     p = poller("2026-12-19 10:30:12", hydro(120))
     assert p.run(["hydro"], once=True) == {"hydro": 1}
@@ -101,11 +101,11 @@ def test_a_restart_does_not_ask_arso_again_before_a_feed_is_due(raw, monkeypatch
         p.poll(list(A.FEEDS), p.load_state(), due_only=True)
         return p.session.asked
 
-    assert one_round() == ["aq", "aq_daily", "meteo", "hydro"]
+    assert one_round() == ["aq_latest", "aq", "aq_daily", "meteo", "hydro"]   # aq once at the start: what was missed
     clock["t"] += pd.Timedelta(minutes=5)
     assert one_round() == []                                   # a new process five minutes later: nothing is due
     clock["t"] += pd.Timedelta(minutes=26)
-    assert one_round() == ["meteo", "hydro"]                   # the 30-minute feeds; air quality waits six hours
+    assert one_round() == ["meteo", "hydro"]                   # the 30-minute feeds; air quality waits an hour
 
 
 def test_metadata(raw):
@@ -133,3 +133,55 @@ def test_rain_between_two_polls_is_in_the_running_total():
     assert total in {m.series_id for m in meta}
     found = semantics.lookup("arso_live", {"variable": "tp_12h_acc"})
     assert found["matched"] and found["unit"] == "mm" and found["quantity_code"] == "precipitation"
+
+
+def aq_hour(end, no2=20):
+    return (f'<arsopodatki><postaja sifra="E403" wgs84_sirina="46.06" wgs84_dolzina="14.51"><merilno_mesto>LJ Bezigrad'
+            f'</merilno_mesto><datum_od>x</datum_od><datum_do>{end}</datum_do><no2>{no2}</no2></postaja></arsopodatki>').encode()
+
+
+class Versions(Arso):
+    """ARSO with ETags: an answer that has not changed since the version asked for is a 304."""
+
+    def __init__(self, pages):
+        super().__init__(b"")
+        self.pages, self.sent = pages, []
+
+    def get(self, url, headers=None, **kw):
+        feed = next(k for k, u in A.FEEDS.items() if u == url)
+        self.asked.append(feed)
+        self.sent.append((headers or {}).get("If-None-Match"))
+        page = self.pages[feed]
+        tag = f'"{hash(page)}"'
+        code = 304 if (headers or {}).get("If-None-Match") == tag else 200
+        return type("R", (), {"content": page if code == 200 else b"", "status_code": code,
+                              "headers": {"ETag": tag}, "raise_for_status": lambda s: None})()
+
+
+def test_air_quality_asks_for_the_last_hour_and_the_seven_days_only_to_fill(raw):
+    pages = {"aq_latest": aq_hour("2026-12-22 10:00"), "aq": aq_hour("2026-12-22 10:00")}
+    p = A.Live(Versions(pages))
+    p.now = lambda: pd.Timestamp("2026-12-22 09:05", tz="UTC")
+    state = p.load_state()
+    p.poll_feed("aq_latest", state), p.poll_feed("aq", state)
+    assert p.session.asked == ["aq_latest", "aq"]              # at the start: the seven days once, for what was missed
+    p.poll_feed("aq", state)
+    assert p.session.asked == ["aq_latest", "aq"]              # then nothing: no hour is missing
+
+    pages["aq_latest"] = aq_hour("2026-12-22 11:00")           # the next hour
+    p.poll_feed("aq_latest", state), p.poll_feed("aq", state)
+    assert p.session.asked[2:] == ["aq_latest"]
+
+    pages["aq_latest"] = aq_hour("2026-12-22 13:00")           # 12:00 was skipped: filled from the seven days
+    p.poll_feed("aq_latest", state), p.poll_feed("aq", state)
+    assert p.session.asked[3:] == ["aq_latest", "aq"]
+
+
+def test_an_answer_that_has_not_changed_is_not_downloaded_again(raw):
+    p = A.Live(Versions({"aq_latest": aq_hour("2026-12-22 10:00")}))
+    p.now = lambda: pd.Timestamp("2026-12-22 09:05", tz="UTC")
+    state = p.load_state()
+    assert p.poll_feed("aq_latest", state) == 1
+    assert p.poll_feed("aq_latest", state) == 0                # 304: nothing parsed, nothing kept
+    assert p.session.sent == [None, p.versions["aq_latest"]]
+    assert len(list((raw / "files" / "aq_latest").rglob("*.xml.gz"))) == 1

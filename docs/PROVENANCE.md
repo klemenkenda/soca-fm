@@ -103,7 +103,7 @@ Snapshot ARSO rolling feeds (7-day hourly AQ, latest meteo obs, latest hydro) in
 - **Publisher:** Agencija Republike Slovenije za okolje (ARSO, Slovenian Environment Agency)
 - **Landing page:** https://meteo.arso.gov.si/met/sl/weather/observ/surface/
 - **Documentation:** https://www.arso.gov.si/zrak/kakovost%20zraka/podatki/
-- **Endpoints used by the downloader:** `https://www.arso.gov.si/xml/zrak/ones_zrak_urni_podatki_7dni.xml`, `https://www.arso.gov.si/xml/zrak/ones_zrak_dnevni_podatki_zadnji.xml`, `https://meteo.arso.gov.si/uploads/probase/www/observ/surface/text/sl/observationAms_si_latest.xml`, `https://www.arso.gov.si/xml/vode/hidro_podatki_zadnji.xml`
+- **Endpoints used by the downloader:** `https://www.arso.gov.si/xml/zrak/ones_zrak_urni_podatki_zadnji.xml`, `https://www.arso.gov.si/xml/zrak/ones_zrak_urni_podatki_7dni.xml`, `https://www.arso.gov.si/xml/zrak/ones_zrak_dnevni_podatki_zadnji.xml`, `https://meteo.arso.gov.si/uploads/probase/www/observ/surface/text/sl/observationAms_si_latest.xml`, `https://www.arso.gov.si/xml/vode/hidro_podatki_zadnji.xml`
 - **Licence:** CC BY 4.0 (ARSO lists its monitoring data on OPSI as 'Priznanje avtorstva (CC BY 4.0)', no restrictions, cite the source); the ARSO pages themselves state no licence (https://podatki.gov.si/dataset/podatki-o-meritvah-na-samodejnih-meteoroloskih-postajah)
 - **Attribution:** Vir: ARSO
 - **Notes:** Rolling feeds (latest value, 7-day AQ window): the archive exists only through our own polling, so the provenance records are the only evidence of when each value was seen.

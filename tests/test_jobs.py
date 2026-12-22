@@ -44,6 +44,10 @@ def test_the_connectors_declare_what_ran_before_plan_09():
     # half hour, to today, with the 12 UTC run of the last days
     ecmwf = expected["ecmwf_opendata"]
     ecmwf.update(args=ecmwf["args"].replace("--hours 0 ", "--hours 0 --recent-hours 12 "), every=30.0, late=360.0)
+    # (D-117): air quality is the last hour, every hour; the seven days only fill what it missed and are not watched
+    arso = expected["arso_live"]["feeds"]
+    arso["aq_latest"] = 180.0
+    del arso["aq"]
     assert now == expected
     queues = lanes()
     assert {k: sorted(v) for k, v in queues.items()} == {k: sorted(v) for k, v in before["lanes"].items()}
@@ -270,11 +274,11 @@ def test_atena_takes_over_when_sentinel_is_silent(jobdir, monkeypatch):
 
 
 def test_atena_judges_by_the_age_of_sentinels_data():
-    good = {"aq": 5 * H, "aq_daily": 5 * H, "meteo": 35 * 60, "hydro": 60}
+    good = {"aq_latest": 50 * 60, "aq_daily": 5 * H, "meteo": 35 * 60, "hydro": 60}
     assert S.silent_feeds({"arso_live": good}, []) == {}                # a poll that is a little late is none
     assert S.silent_feeds({"arso_live": {**good, "meteo": 46 * 60}}, []) == {"arso_live": ["meteo"]}
-    assert S.silent_feeds({"arso_live": {**good, "aq": None}}, []) == {"arso_live": ["aq"]}          # never got it
-    assert S.silent_feeds({"arso_live": {"meteo": 60}}, []) == {"arso_live": ["aq", "aq_daily", "hydro"]}
+    assert S.silent_feeds({"arso_live": {**good, "aq_latest": None}}, []) == {"arso_live": ["aq_latest"]}          # never got it
+    assert S.silent_feeds({"arso_live": {"meteo": 60}}, []) == {"arso_live": ["aq_latest", "aq_daily", "hydro"]}
     assert S.silent_feeds({}, []) is None                               # sentinel does not say
     assert S.silent_feeds({"arso_live": {**good, "meteo": 9 * H}}, ["arso_live"]) == {} == S.silent_feeds({}, ["arso_live"])
 
@@ -304,7 +308,7 @@ def test_sentinel_says_when_it_last_stored_values_not_when_something_answered(jo
     assert poller.poll(["meteo", "hydro"], state, due_only=False) == {"meteo": 0, "hydro": 1}
     assert list((tmp_path / "raw/arso_live/files/meteo").rglob("*.gz"))         # an answer was kept, without values
     ages = report.feeds_age()["arso_live"]
-    assert ages["meteo"] is None and ages["aq"] is None and 0 <= ages["hydro"] < 60
+    assert ages["meteo"] is None and ages["aq_latest"] is None and 0 <= ages["hydro"] < 60
     assert report.feeds_paused() == []
     (jobdir / "control").mkdir(exist_ok=True)
     (jobdir / "control" / "pause-arso_live").touch()
@@ -399,7 +403,7 @@ def test_atena_asks_the_api_for_sentinels_sign_of_life_and_the_old_site_if_it_mu
         sup.ask_sentinel(1100.0)
         assert "supervisor has stopped" in sup.peer["why"] and sup.peer["fails"] == 1
         assert sup.peer["blind"] == 2                              # it said nothing of its data, twice
-        good = {"aq": 60, "aq_daily": 60, "meteo": 60, "hydro": 60}
+        good = {"aq_latest": 60, "aq_daily": 60, "meteo": 60, "hydro": 60}
         # the data decides, not the supervisor: it has stopped, but its job goes on and gets three feeds
         answers["/api/v1/ready"] = (200, {"supervisor_age_s": 9999, "feeds_age_s": {"arso_live": {**good, "meteo": 9 * H}}})
         sup.ask_sentinel(1200.0)

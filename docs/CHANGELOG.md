@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Plan 13, air quality by the hour without downloading what we have (code)
+
+- `arso_live` asks for ARSO's last hour of air quality (7.5 kB) every hour, and for the 7-day file (1.2 MB) only to fill an hour it missed (D-117). Unchanged answers of every ARSO feed are not downloaded again (ETag). About 0.2 MB a day instead of 4.8 MB.
+- Air quality is at most about an hour behind ARSO, not up to six: the stale alerts on NOx, NO₂ and CO at working stations end. MB Vrbanski's NOx stays alerted: ARSO itself has none since 21 December 17:00.
+- To deploy: pull, `jobs restart arso_live` right after one of its polls; the same pull on atena. No migration.
+
 ## 2026-12-22: Plan 16, the daily report waits until the page is whole (code)
 
 - The first report made on sentinel (01:35, sent to nobody) was printed while most widgets were still loading, and passed as good because only its size was checked. The browser is now led over its debugging port (`reports/browser.py`): it prints when every widget is drawn and nothing is loading. A widget that failed or a refused request means no report.
