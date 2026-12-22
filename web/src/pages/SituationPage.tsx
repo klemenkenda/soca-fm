@@ -33,6 +33,8 @@ import css from '../components/board/situation.module.css';
 import { coverOf, MAPPED_IN_PART, roundPeople, START } from '../components/exposure/choice';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer, Failed, Loading } from '../components/states';
+import { useReader } from '../components/events/EventPhases';
+import { tell, type Reader } from '../eventLine';
 import { formatInstant, formatNumber, formatUnit, plainCode } from '../format';
 import { useTheme } from '../hooks';
 import { placeName } from '../placeName';
@@ -51,6 +53,7 @@ export function SituationPage() {
   const lang = i18n.language;
   const live = useLive(lang);
   const me = useMe();
+  const reader = useReader();
   const [theme] = useTheme();
   const [params, setParams] = useSearchParams();
   const [shown, setShown] = useState<Shown>('all');
@@ -75,9 +78,9 @@ export function SituationPage() {
         lon: e.lon,
         lat: e.lat,
         colour: e.kind === 'quake' ? quakeColour(e.event.magnitude) : eventColour(e.kind),
-        tip: [nameOf(e, t, lang), formatInstant(e.event.t_start, lang)],
+        tip: Object.values(rowOf(e, live, reader)),
       })),
-    [live.events, t, lang],
+    [live, reader],
   );
   const areas = useMemo(
     () =>
@@ -181,18 +184,11 @@ export function SituationPage() {
               )}
               {(shown === 'all' || shown === 'events') && (
                 <List title={t('live.shown.events')} empty={t(me.data?.anonymous ? 'incidents.loggedOut' : 'live.noEvents')} n={live.events.length}>
-                  {live.events.map((e) => (
+                  {[...live.events].sort((a, b) => Number(a.over) - Number(b.over)).map((e) => (
                     <Row
                       key={e.event.event_id}
                       icon={<Glyph of={e.kind} magnitude={e.event.magnitude} />}
-                      title={nameOf(e, t, lang)}
-                      more={[
-                        placeOf(e, live),
-                        formatInstant(e.event.t_start, lang),
-                        e.over && t('live.over'),
-                      ]
-                        .filter(Boolean)
-                        .join(', ')}
+                      {...rowOf(e, live, reader)}
                       fresh={e.fresh}
                       chosen={eventIds.includes(e.event.event_id)}
                       onClick={() => choose({ event: String(e.event.event_id) })}
@@ -253,9 +249,16 @@ export function SituationPage() {
   );
 }
 
-/** What it is; an earthquake with its magnitude. */
-const nameOf = (e: Live['events'][number], t: TFunction, lang: string): string =>
-  e.kind === 'quake' ? t('board.quake', { m: formatNumber(e.event.magnitude ?? 0, lang, 1) }) : t(`board.kind.${e.kind}`);
+/** Where it is: what the source says, else the municipality on the map. */
+const toldOf = (e: LiveEvent, live: Live, reader: Reader) => {
+  const told = tell(e.event, reader);
+  return { ...told, where: told.where || placeOf(e, live) };
+};
+
+function rowOf(e: LiveEvent, live: Live, reader: Reader): { title: string; more: string } {
+  const { name, where, when, more } = toldOf(e, live, reader);
+  return { title: where ? `${name}: ${where}` : name, more: [when, ...more, e.over && reader.t('live.over')].filter(Boolean).join(' · ') };
+}
 
 const idsIn = (list: string | null) =>
   (list ?? '')
@@ -480,6 +483,7 @@ function OfficialDetail({ warnings, live }: { warnings: Official[]; live: Live }
 }
 
 function EventDetail({ events, live }: { events: LiveEvent[]; live: Live }) {
+  const reader = useReader();
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const text = (e: LiveEvent, key: string) => {
@@ -493,7 +497,7 @@ function EventDetail({ events, live }: { events: LiveEvent[]; live: Live }) {
         const said = text(e, lang === 'sl' ? 'text_sl' : 'text_en') || text(e, 'text_sl');
         const kind = text(e, 'subtype_name');
         const facts: [string, string][] = [
-          [t('live.began'), formatInstant(e.event.t_start, lang)],
+          [t('live.began'), toldOf(e, live, reader).when],
           [t('live.state'), t(e.over ? 'live.over' : 'live.ongoing')],
           [t('exposure.municipality'), placeOf(e, live)],
           [t('live.road'), text(e, 'road')],

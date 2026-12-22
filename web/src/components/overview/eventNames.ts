@@ -25,3 +25,11 @@ export function useEventNames(lang: string) {
   );
   return { groupOf, nameOf };
 }
+
+/** All kinds but lightning, which comes in hundreds and would push the rest off a list. Null until they are known. */
+export function useCalmTypes(): string[] | undefined | null {
+  const { i18n } = useTranslation();
+  const types = useEventTypes(i18n.language);
+  if (types.isPending) return null;
+  return types.data && [...types.data.values()].filter((x) => !x.parent && x.code !== 'lightning').map((x) => x.code);
+}
