@@ -8,7 +8,8 @@ Times are local (CET) unless marked UTC.
 
 - `python -m soca_fm.infra plants`: 9 more large plants, positions for TE Šoštanj, TE-TOL, PE Brestanica and ČHE Avče, the airports Portorož and Cerklje ob Krki; and as new types that are not critical some 830 small plants and 36 airfields. Connector `osm` has a new product `power` (by hand, a download of 0.3 GB of which 0.5 MB stays), which needs the new extra `osm`.
 - Maribor, Novo mesto and Ljubljana airports were called after the villages they lie in.
-- To deploy: pull, `uv pip install -e ".[osm]"`, `ingest osm power`, `infra utilities --layers power,airports --again`, `infra plants`, then `infra landslides`, `infra wildfire`, `infra exposure` and `infra dependencies` (15 new critical places); `jobs restart api`, web build. No migration.
+- From the deployment of the power cuts: the loader puts a notice it does not know into `outbox\unknown` and tries it again when it next starts; before, it ticked off the first files of a new source of events as done. `registry sync --source X` works for a source that has only events.
+- To deploy: pull, `uv pip install -e ".[osm]"`, `ingest osm power`, `infra utilities --layers power,airports --again`, `infra plants`, then `infra landslides`, `infra wildfire`, `infra exposure` and `infra dependencies` (15 new critical places); `jobs restart loader`, `jobs restart api`, web build. No migration.
 
 ## 2026-12-22: Lake Cerknica: the coming days on its dashboard (code)
 
