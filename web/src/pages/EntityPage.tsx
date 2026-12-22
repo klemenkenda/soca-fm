@@ -120,6 +120,18 @@ export function EntityPage() {
                     </dd>
                   </>
                 )}
+                {typeof data.attrs.water_body === 'string' && data.attrs.water_body && (
+                  <>
+                    <dt>{t('entity.water')}</dt>
+                    <dd>{data.attrs.water_body}</dd>
+                  </>
+                )}
+                {typeof data.attrs.country === 'string' && data.attrs.country !== 'SI' && (
+                  <>
+                    <dt>{t('entity.country')}</dt>
+                    <dd>{new Intl.DisplayNames([lang], { type: 'region' }).of(data.attrs.country)}</dd>
+                  </>
+                )}
                 {data.xrefs.length > 0 && (
                   <>
                     <dt>{t('entity.codes')}</dt>
