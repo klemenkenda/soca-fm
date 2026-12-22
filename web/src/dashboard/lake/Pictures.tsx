@@ -200,7 +200,7 @@ export function Weeks({ lake }: { lake: Lake }) {
                 </g>
               ))}
               {Array.from({ length: Math.ceil(n / (width < 460 ? 20 : 10)) }, (_, k) => k * (width < 460 ? 20 : 10)).map((step) => (
-                <text key={step} x={x(step)} y={height - 8} textAnchor={step ? 'middle' : 'start'}>
+                <text key={step} x={x(step)} y={height - 8} textAnchor={!step ? 'start' : x(step) > width - 40 ? 'end' : 'middle'}>
                   {step ? t('lake.daysOn', { n: step }) : t('lake.preset.today')}
                 </text>
               ))}
