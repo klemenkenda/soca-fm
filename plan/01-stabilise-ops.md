@@ -73,7 +73,9 @@ Details and times are in `docs/CHANGELOG.md`.
 | 6 Database backups | Plan 04 | |
 | 7 "By hand" downloads | Done | 2026-12-20: the last three were stopped and taken over by the scheduler |
 | 8 Remove the disabled task | Open | Needs the owner's yes |
-| 9 to 11 Reboot test, Windows Update | Moved to phase 1 | Owner's decision of 2026-12-20: not during the weekend. It is now part of the phase 1 gate (PLAN.md §5), so that it also covers the database's start after boot. Until then: sentinel's pollers run the old `series.jsonl` writer, and the start after boot is untested |
+| 9, 10 Reboot test | Done | 2026-12-21, by an unplanned reboot; see the acceptance check |
+| 11 Windows Update | Open | No record of it being set |
+| 9 to 11 as first decided | Moved to phase 1 | Owner's decision of 2026-12-20: not during the weekend. It is now part of the phase 1 gate (PLAN.md §5), so that it also covers the database's start after boot. Until then: sentinel's pollers run the old `series.jsonl` writer, and the start after boot is untested |
 | 12 `uv` and Python 3.12 on atena | Done | In `.venv312` beside the old `.venv`, which running processes were still using; `setup.sh` installs the package list, not the project's extras |
 | 13 Restart atena's supervisor | Done | Under Python 3.12 since 21:00 UTC; `nap` and `traffic_nap` restarted one at a time; `pull_backup` on sentinel ran without errors afterwards |
 | 14 Remove "must work with Python 3.8" | Done | DEPLOYMENT.md and plan 00 §4 |
@@ -86,7 +88,7 @@ Details and times are in `docs/CHANGELOG.md`.
 - [x] atena holds last night's copy of the irreplaceable parts. *(2026-12-19: 7,591 files, 908 MB in `~/soca-fm-backup`.)*
 - [x] Restore rehearsal: hashes equal; procedure written down. *(2026-12-19: `raw\sos112` restored to a scratch folder and read back; procedure in DEPLOYMENT.md 3.3.1.)*
 - [x] `jobs status` shows no `by hand` line. *(Done 2026-12-20 04:28: the three remaining hand-started downloads were stopped with the owner's yes, and the scheduler took them over.)*
-- [ ] Reboot test done; all services back without a login; time to recovery recorded. *(Moved to the phase 1 gate, 2026-12-20.)*
+- [x] Reboot test done; all services back without a login; time to recovery recorded. *(2026-12-21, by an unplanned one: sentinel went down without a clean shutdown between 06:57:58 and 07:04:50, for a cause not known. Counted from the start of Windows at 07:04:50, with nobody at the machine: the scheduler ran after 49 s, all its services were started after 54 s, the database was loaded into again after 2 min 37 s. Collection stood still for about 8 minutes. atena found sentinel down at 07:05:05 and took over `arso_live` at 07:05:25, for two minutes. The account signs in by itself and the screen is locked; Docker needs that, the scheduler does not. Not done on purpose, as step 9 has it.)*
 - [x] atena: `python --version` in the venv ≥ 3.12, same commit as sentinel, services `ok`. *(2026-12-19: Python 3.12.16 in `.venv312`, commit `e91bb21` on both.)*
 - [x] A deliberately wrong clock offset in a unit test opens the alert. *(`test_clock_problem` in `tests/test_jobs.py`.)*
 
