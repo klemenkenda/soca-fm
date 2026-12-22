@@ -2042,3 +2042,14 @@ ARSO's gauges end at the border, and the Soča goes on. The civil protection of 
 **What ELES corrected.** Before the rule was live (15:29 local time) ELES had replaced the zeros: 1,690 MW at 12:45 UTC, Krško at 700. The alarm was therefore seen in a dry run and a replay on the values as first published, not in the live table. The corrected values keep a smaller step in the same quarter of an hour, Elektro Ljubljana from 585 to 436 MW and all distribution networks from 1,449 to 1,166, and these two warnings are open. Whether the grid or the report made it is not known.
 
 **Known limits.** `least` is 100 MW for all, too much for a small network: of shifts of -50 % at Elektro Celje 48 % are found, of -30 % none. Smaller and slow changes are for the expected bands. The values themselves are not masked: charts and forecasts still read them.
+
+## D-131: Austrian weather stations: the checked archive and the live feed are one series (2026-12-22)
+
+**Context.** Rain and snow in Carinthia and Styria reach Slovenia as the flow of the Drava and the Mura, and ARSO's stations end at the border. GeoSphere Austria gives its automatic stations through an open API (CC BY 4.0): new connector `geosphere`.
+
+- **What.** 51 stations south of 47.1° N and east of 12.9° E, eight quantities, every 10 minutes. The live data set holds three months, the climate archive goes back to 1992.
+- **One series.** The two data sets number the stations differently. They were paired by position and three days of every pair compared: temperature and gusts equal in every value, rain within 0.1 mm, pressure equal; humidity differs by at most 1 %, snow by up to 3 cm, radiation by up to 6 W/m² (12 at Klagenfurt in October, where that month was compared too). So live and past values have one key. A pair is the present site: what the provider measured at an earlier site of the same town is left out.
+- **A month comes from one of them.** It is live until 14 days after its end, then it is taken from the archive once, and the checked values replace the live ones. The live feed never asks for a month that the archive gives. Where the archive has no value, the live one stays.
+- **From 2021 by default**, about 19 million values a year (113 million). All since 1992 would be several times that; whether to take it is for the owner: `geosphere history --start 1992-06-01`.
+- **Requests.** One of about 45 kB every 10 minutes (6.5 MB a day), and for the history two a month of data, at most 180 an hour; the provider allows 240.
+- **Not official** in the sense of the registry: no Slovenian threshold holds for them, so no hazard alert comes from them.
