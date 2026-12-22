@@ -67,6 +67,7 @@ _NOT_PLACEHOLDER = (
 )
 SOURCE_SHARE = 0.2  # of a source's live series silent together: the source is silent, not they
 SOURCE_LEAST = 10
+NEIGHBOUR_BACK = pd.Timedelta(days=2)  # the rule neighbour looks this far back, for data that comes late
 SLOW_EVERY = pd.Timedelta(minutes=15)  # gap and neighbour read a day of values: not at every pass
 
 Conn = psycopg.Connection[Any]
@@ -681,7 +682,9 @@ def _neighbour(conn: Conn, rule: Rule, now: pd.Timestamp, stats: Stats, notify: 
     if not scope:
         return
     hi = now.floor("h")  # whole hours only
-    lo = hi - pd.Timedelta(hours=rule.persist + 2)
+    # back far enough for what comes late: Sensor.Community's archive brings a day at once, the day after.
+    # Hours judged before are not judged again: an alert opens only after the last one of the series ended
+    lo = hi - max(pd.Timedelta(hours=rule.persist + 2), NEIGHBOUR_BACK)
     args = {"ids": list(scope), "lo": lo.to_pydatetime(), "hi": hi.to_pydatetime(), "masking": list(flags.MASKING)}
     means = pd.DataFrame(conn.execute(_MEANS, args).fetchall(), columns=["series_id", "hour", "value"])
     if not means.empty:

@@ -1858,3 +1858,19 @@ The hourly record of ARSO's wells was read once, on 18 December. ARSO's pages ho
 **An unchanged answer counts as having the data** (`arso_live`). Since D-117 ARSO's feeds are asked "only if changed". The daily air values change once a day, so by D-116 atena would have collected them for most of every day.
 
 **What it costs**: about 175 requests a day more to ARSO, of the 1,500 the archives may use.
+
+
+## D-119: A citizen PM sensor in fog or at the top of its range is no measurement, and late days are judged too (2026-12-22)
+
+Sostro's citizen sensor (11115, an SDS011) read PM10 of 675 to 1,304 ug/m3 from 17 to 20 December, at humidity
+of exactly 100 %, while ARSO's stations in Ljubljana had 3 to 20. No rule caught it. Sensor.Community's
+archive brings a day at once, the day after, and the rule `neighbour_pm` judged only the last five hours.
+
+**Decision.**
+- `sensor_community` flags PM `invalid` (hidden from readers and alerts, kept in the raw files) in a quarter hour
+  in which the humidity sensor of the same place reads 95 % or more, and at 999.9 ug/m3 or above, the top of the
+  SDS011's range. Water droplets in fog are counted as particles; at the top the sensor no longer measures.
+- `neighbour_pm` looks back two days (`NEIGHBOUR_BACK`). An hour judged before is not judged again: an alert opens
+  only after the last one of the series ended.
+
+**Next**: the live values of Sensor.Community (plan 11, C), so that citizen sensors are minutes behind, not a day.

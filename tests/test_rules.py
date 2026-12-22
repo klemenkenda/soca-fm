@@ -1277,3 +1277,30 @@ def test_a_warning_from_a_forecast_ends_when_the_next_forecast_is_calm(store, mo
     assert store.alerts()[0]["evidence"]["closed_reason"] == "no longer expected"
     assert run(18, 0.6) == ["closed", "open"]
     assert engine._due(rule, T0, {}) is True
+
+
+def test_a_citizen_sensor_far_from_its_neighbours_is_judged_when_its_day_comes_late(store):
+    keys = [f"arso:aq:E{i}:pm2_5:1h" for i in range(4)]
+    for i, k in enumerate(keys):
+        store.series(k, "arso_live", "pm2_5")
+        store.conn.execute(
+            "UPDATE entity SET geom = ST_SetSRID(ST_MakePoint(%s, 46.05), 4326) WHERE entity_id = "
+            "(SELECT entity_id FROM series WHERE key = %s)",
+            [14.5 + 0.02 * i, k],
+        )
+        store.put(k, [(m, 10 + i) for m in range(0, 24 * 60 + 1, 60)])
+    cit = "sensor_community:7:pm25"
+    store.series(cit, "sensor_community", "pm2_5", official=False)
+    store.conn.execute(
+        "UPDATE entity SET geom = ST_SetSRID(ST_MakePoint(14.53, 46.06), 4326) WHERE entity_id = "
+        "(SELECT entity_id FROM series WHERE key = %s)",
+        [cit],
+    )
+    store.run(24 * 60)  # the day passes, nothing from the citizen yet
+    assert not store.alerts("r.code = 'neighbour_pm'")
+    store.put(cit, [(m, 650) for m in range(0, 24 * 60 + 1, 15)])  # the archive brings the whole day the day after
+    store.run(30 * 60)
+    got = store.alerts("r.code = 'neighbour_pm'")
+    assert len(got) == 1 and got[0]["opened_at"] < T0 + 24 * 60 * MIN
+    store.run(31 * 60)
+    assert len(store.alerts("r.code = 'neighbour_pm'")) == 1  # judged once, not again
