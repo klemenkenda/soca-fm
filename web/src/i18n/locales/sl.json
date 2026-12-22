@@ -644,7 +644,7 @@
     "curves": {
       "cpu": "Procesor, 24 h",
       "memory": "Pomnilnik, 24 h",
-      "dataFree": "Prosto na disku s podatki, 24 h"
+      "dataFree": "Prosti disk, 24 h"
     },
     "count": {
       "jobs": "opravil",
@@ -654,10 +654,11 @@
       "title": "Baza",
       "up": "odgovarja",
       "down": "ne odgovarja",
-      "version": "Različica",
       "size": "Velikost",
       "connections": "Povezave",
-      "lag": "Zadnja naložena datoteka"
+      "lag": "Zadnja naložena datoteka",
+      "software": "Programska oprema",
+      "with": "{{server}} z razširitvama {{list}}"
     },
     "live": {
       "summary": "{{healthy}} od {{count}} sprotnih virov je v redu. Vrstica odpre konec dnevnika.",
@@ -783,7 +784,14 @@
       "parts": "Deli tukaj / načrtovani",
       "series": "Nizi",
       "noGuess": "Ocene ni bilo mogoče narediti za: {{list}}."
-    }
+    },
+    "wrote": "pisalo {{age}}",
+    "noDownloads": "Noben prenos ni v teku.",
+    "noFiles": "Brez nove datoteke v 24 urah: {{list}}.",
+    "complete_one": "{{count}} končan",
+    "complete_two": "{{count}} končana",
+    "complete_few": "{{count}} končani",
+    "complete_other": "{{count}} končanih"
   },
   "field": {
     "water": "Voda",

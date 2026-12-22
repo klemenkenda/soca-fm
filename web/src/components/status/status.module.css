@@ -1,6 +1,6 @@
 /* The first page: one tile a part, its state first. Details open beside it. */
 .head { display: flex; align-items: center; gap: 16px; margin: 0 0 36px; }
-.head h1 { margin: 0; }
+.head h2 { margin: 0; }
 .head p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
 
 .icon { flex: none; display: block; }

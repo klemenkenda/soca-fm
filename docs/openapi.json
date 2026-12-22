@@ -8074,6 +8074,14 @@
             "title": "Connections",
             "type": "integer"
           },
+          "extensions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "TimescaleDB and PostGIS, those installed: name and version.",
+            "title": "Extensions",
+            "type": "object"
+          },
           "last_loaded": {
             "anyOf": [
               {
@@ -8124,6 +8132,7 @@
         },
         "required": [
           "version",
+          "extensions",
           "size_bytes",
           "connections",
           "max_connections"

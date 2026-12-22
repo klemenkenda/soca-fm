@@ -5209,6 +5209,13 @@ export interface components {
         OpsDatabase: {
             /** Connections */
             connections: number;
+            /**
+             * Extensions
+             * @description TimescaleDB and PostGIS, those installed: name and version.
+             */
+            extensions: {
+                [key: string]: string;
+            };
             /** Last Loaded */
             last_loaded?: string | null;
             /** Loader Lag S */

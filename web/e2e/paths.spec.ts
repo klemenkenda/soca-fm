@@ -267,7 +267,7 @@ test('an analyst builds a dashboard with five widgets in the editor; it is there
 test('operations, the overview: what works and what does not, and the details behind it', async ({ page }) => {
   const api = await serveApi(page, answers(OPERATOR));
   await page.goto('/ops');
-  await expect(page.getByRole('heading', { level: 1, name: '1 part needs attention' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: '1 part needs attention' })).toBeVisible();
   // the menu says the same number
   await expect(page.getByRole('link', { name: /^Operations 1 part needs attention/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Works Averaging/ })).toBeVisible();

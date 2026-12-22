@@ -80,10 +80,11 @@ export function StatusPage() {
   if (status.isError)
     return (
       <>
+        <h1>{t('ops.title')}</h1>
         <OpsTabs refresh={{ at: status.dataUpdatedAt, every: EVERY.status, fetching: status.isFetching }} />
         <header className={css.head}>
           <StateIcon state="critical" size={40} />
-          <h1>{t('status.silent')}</h1>
+          <h2>{t('status.silent')}</h2>
         </header>
         <Failed onRetry={() => void status.refetch()} />
       </>
@@ -220,11 +221,12 @@ export function StatusPage() {
 
   return (
     <>
+      <h1>{t('ops.title')}</h1>
       <OpsTabs refresh={{ at: status.dataUpdatedAt, every: EVERY.status, fetching: status.isFetching }} />
       <header className={css.head}>
         <StateIcon state={trouble.state} size={40} />
         <div>
-          <h1>{trouble.count === 0 ? t('status.allWell') : t('status.attention', { count: trouble.count })}</h1>
+          <h2>{trouble.count === 0 ? t('status.allWell') : t('status.attention', { count: trouble.count })}</h2>
           <p>{t('status.asOf', { time: formatTime(data.time, lang) })}</p>
         </div>
       </header>

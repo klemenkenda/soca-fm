@@ -1,10 +1,11 @@
 // Pieces of the operations pages: the tabs, a meter, a curve of the last day, a strip of runs.
-import { useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router';
 
 import { formatTime, locale } from '../../format';
 import { useNow } from '../../hooks';
+import page from '../../pages/page.module.css';
 import css from './ops.module.css';
 
 export type Level = 'ok' | 'warning' | 'critical';
@@ -91,16 +92,19 @@ export function Meter({
         {value}
         {detail && <small>{detail}</small>}
       </span>
-      <div
-        className={css.track}
-        role="meter"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={share == null ? undefined : Math.round(share * 100)}
-      >
-        {share != null && <div className={css.fill} style={{ width: `${Math.min(100, Math.max(0, share * 100))}%` }} />}
-      </div>
+      {/* a value that is no share of anything has no bar */}
+      {share != null && (
+        <div
+          className={css.track}
+          role="meter"
+          aria-label={label}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(share * 100)}
+        >
+          <div className={css.fill} style={{ width: `${Math.min(100, Math.max(0, share * 100))}%` }} />
+        </div>
+      )}
     </div>
   );
 }
@@ -224,5 +228,28 @@ export function RunStrip({ runs }: { runs: Run[] }) {
         />
       ))}
     </div>
+  );
+}
+
+/** The end of a log, kept scrolled to its newest line as it grows (unless the reader has scrolled up). */
+export function LogTail({ text }: { text: string }) {
+  const box = useRef<HTMLPreElement>(null);
+  const pinned = useRef(true);
+  useEffect(() => {
+    const el = box.current;
+    if (el && pinned.current) el.scrollTop = el.scrollHeight;
+  }, [text]);
+  return (
+    <pre
+      ref={box}
+      className={`${page.log} ${css.logTail}`}
+      tabIndex={0}
+      onScroll={(e) => {
+        const el = e.currentTarget;
+        pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+      }}
+    >
+      {text}
+    </pre>
   );
 }

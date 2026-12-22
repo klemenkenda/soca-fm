@@ -2,6 +2,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { EVERY, useOpsIngest } from '../../api/queries';
+import ops from '../../components/ops/ops.module.css';
 import { OpsTabs } from '../../components/ops/parts';
 import { Answer } from '../../components/states';
 import { Value } from '../../components/Value';
@@ -22,6 +23,9 @@ export function OpsLoader() {
         <Answer query={ingest}>
           {(data) => {
             const minutes = (data.loader_lag_s ?? 0) >= 120;
+            // the busiest first; the ones without a new file are named under the table
+            const active = data.sources.filter((s) => s.files > 0).sort((a, b) => b.failed - a.failed || b.rows_loaded - a.rows_loaded);
+            const silent = data.sources.filter((s) => s.files === 0).map((s) => s.source);
             return (
               <>
                 <div className={css.card}>
@@ -38,7 +42,7 @@ export function OpsLoader() {
                 <div className={css.group}>
                   <h3>{t('ops.lastDay')}</h3>
                   <div className={css.scroll}>
-                    <table className={css.table}>
+                    <table className={`${css.table} ${ops.table}`}>
                       <thead>
                         <tr>
                           <th>{t('series.source')}</th>
@@ -49,7 +53,7 @@ export function OpsLoader() {
                         </tr>
                       </thead>
                       <tbody>
-                        {data.sources.map((source) => (
+                        {active.map((source) => (
                           <tr key={source.source}>
                             <td>{source.source}</td>
                             <td className={css.num}>{formatNumber(source.files, lang)}</td>
@@ -61,17 +65,18 @@ export function OpsLoader() {
                                 formatNumber(0, lang)
                               )}
                             </td>
-                            <td>{source.last_loaded ? formatTime(source.last_loaded, lang) : ''}</td>
+                            <td className={ops.short}>{source.last_loaded ? formatTime(source.last_loaded, lang) : ''}</td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
+                  {silent.length > 0 && <p className={`${css.hint} ${ops.under}`}>{t('ops.noFiles', { list: silent.join(', ') })}</p>}
                 </div>
                 <div className={css.group}>
                   <h3>{t('ops.recentFiles')}</h3>
                   <div className={css.scroll}>
-                    <table className={css.table}>
+                    <table className={`${css.table} ${ops.table}`}>
                       <thead>
                         <tr>
                           <th>{t('ops.file')}</th>
@@ -93,7 +98,7 @@ export function OpsLoader() {
                               </span>
                             </td>
                             <td className={css.num}>{file.rows_loaded == null ? '' : formatCount(file.rows_loaded, lang)}</td>
-                            <td>{formatTime(file.loaded_at, lang)}</td>
+                            <td className={ops.short}>{formatTime(file.loaded_at, lang)}</td>
                           </tr>
                         ))}
                       </tbody>

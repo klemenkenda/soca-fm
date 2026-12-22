@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: The pages of Operations put in order (code)
+
+- Machines: the day curves stand on one line, in a card and between the cards; free disk space is drawn against the size of the disk. The database says what it is, PostgreSQL with TimescaleDB and PostGIS (`extensions` in `/ops/machines`). atena is asked every 5 minutes, so a record of that age is no longer orange.
+- Live services: state, last runs and age have fixed places; on a phone each cell names its machine. Processes: what each job does in place of "running". Overview has the title of the other pages, so the tabs stay in place.
+- Jobs and logs: a log opens under its job, a job that always runs says when it last wrote, finished downloads are folded. Loader: the busiest sources first, those without a new file in one line.
+
 ## 2026-12-22: The river of a gauge on its page (code)
 
 - The page of a place says which river or water it measures, for ARSO's gauges and for the Italian ones, and the country of a place abroad. A cold mountain station of a weather service is no longer counted among impossible values. The registry keeps the `river` of `pc_fvg` as `water_body`, as it does for ARSO.
