@@ -2349,8 +2349,6 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 
 **Consequences.** Large and small plants can no longer be switched on apart from each other on this map.
 
-## D-162: The tables of the statistical office are asked for once a week, only those updated (2026-12-23)
-
 ## D-162: The tables of the statistical office and of Eurostat are asked for once a week, only those updated (2026-12-23)
 
 **Context.** `sistat` was a download: a table on disk is not asked for again, so prices, tourism, employment and the rest would have stayed at 18 December 2026. The office's public list gives the time of the last update of every table in one answer.
