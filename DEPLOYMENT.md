@@ -313,7 +313,7 @@ Once per installation:
 | **Incident: cut all access now** | `python -m soca_fm.auth logout-all` (ends every session, revokes every API token). The whole procedure: `docs/INCIDENT.md` |
 
 - A role says what one may do; a grant says what one may see. A new account sees what the public sees.
-- **`operator` and `admin` need a second factor**: an authenticator app on the phone (any that does TOTP). The first login shows a key to add to the app; every login then asks for the six-digit code at `/login/code`. Until the code is given the session is that of an `analyst`. The machine's clock must be right to within half a minute, or codes are refused.
+- **`operator` and `admin` can set up a second factor** (D-115): an authenticator app on the phone (any that does TOTP), from the page My account, with a QR code. Every login of that person then asks for the six-digit code at `/login/code`. `SOCA_FM_REQUIRE_SECOND_FACTOR=1` makes it a must for both roles, at once and also for sessions that are open. Until the code is given the session is that of an `analyst`. The machine's clock must be right to within half a minute, or codes are refused.
 - Switching an account off ends its sessions and stops its tokens at once. The last admin cannot be switched off.
 - If the admin's provider account is lost: switch the account off in the database as the owner role (`UPDATE app_user SET enabled = false WHERE role = 'admin'`), then run `bootstrap-admin` again.
 - Everything above is written to `audit_log`. The read-only role cannot read accounts, identities, sessions, invitations, tokens or grants.
@@ -653,6 +653,7 @@ Credentials are only in `configs/secrets.env` on sentinel, with the small subset
 | `SOCA_FM_DATA_DIR` | Data folder, default `data` in the repository |
 | `SOCA_FM_ATENA_HOST` | `user@host` of the second machine, for the ARSO tunnel, the pull of missed polls and the off-site backup. No default: empty or unset turns all three off |
 | `SOCA_FM_SITE_URL` | Address of the public site. No default: without it atena does not watch sentinel and mails carry no link |
+| `SOCA_FM_REQUIRE_SECOND_FACTOR` | `1`: an `operator` or `admin` is an `analyst` until a second factor is set up and given (§3.10). Empty: only those who set one up are asked |
 | `SOCA_FM_BACKUP_DIR` | Target of the daily backup (3.3.1) |
 | `SOCA_FM_DATABASE_URL`, `SOCA_FM_DATABASE_OWNER_URL`, `SOCA_FM_DATABASE_RO_URL` | Addresses of the store for the application, the owner of the tables (migrations, dump) and the read-only role (§3.8). All empty: no database, files only. With the first one set, the scheduler watches the database |
 | `SOCA_FM_GOOGLE_CLIENT_ID`, `SOCA_FM_GOOGLE_CLIENT_SECRET`, `SOCA_FM_GITHUB_CLIENT_ID`, `SOCA_FM_GITHUB_CLIENT_SECRET` | The OAuth clients for login (§3.10). A provider without both of its values is off |

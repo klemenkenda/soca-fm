@@ -32,6 +32,8 @@ from typing import Any
 import psycopg
 from psycopg.rows import dict_row
 
+from soca_fm import config
+
 from .errors import AuthError
 
 Conn = psycopg.Connection[Any]
@@ -55,9 +57,14 @@ def role_scopes(role: str | None) -> frozenset[str]:
     return frozenset(s for s, least in SCOPES.items() if _rank(role) >= _rank(least))
 
 
-# roles that must give a second factor, and the role their session has until they do
+# roles that may have a second factor, and the role a session has while its code is awaited
 SECOND_FACTOR_ROLES = frozenset({"operator", "admin"})
 WITHOUT_SECOND_FACTOR = "analyst"
+
+
+def second_factor_required() -> bool:
+    """Whether these roles need one even when the person has set none up (D-115: not by default)."""
+    return config.value("SOCA_FM_REQUIRE_SECOND_FACTOR").lower() not in ("", "0", "false", "no")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -163,19 +170,22 @@ def for_user(
     second_factor: bool = True,
 ) -> Access:
     """The access of an account as it is now. ``scopes``: those of a token; None: all the role allows.
-    ``second_factor``: False for a session in which no code was given yet: an operator or admin then
-    acts as an analyst (``totp.py``).
+    ``second_factor``: False for a session in which no code was given yet: an operator or admin who
+    has set one up, or must (``second_factor_required``), then acts as an analyst (``totp.py``).
 
     Raises AuthError when the account does not exist or is disabled.
     """
     with conn.cursor(row_factory=dict_row) as cur:
         user = cur.execute(
-            "SELECT user_id, login, role, org, data_class FROM app_user WHERE user_id = %s AND enabled", [user_id]
+            "SELECT user_id, login, role, org, data_class, totp_confirmed IS NOT NULL AS has_second_factor "
+            "FROM app_user WHERE user_id = %s AND enabled",
+            [user_id],
         ).fetchone()
         if user is None:
             raise AuthError("No such account, or it is disabled.")
         pending = None
-        if not second_factor and user["role"] in SECOND_FACTOR_ROLES:
+        asked = user["has_second_factor"] or second_factor_required()
+        if not second_factor and asked and user["role"] in SECOND_FACTOR_ROLES:
             pending, user["role"] = user["role"], WITHOUT_SECOND_FACTOR
         allowed = role_scopes(user["role"])
         held = allowed if scopes is None else allowed & scopes

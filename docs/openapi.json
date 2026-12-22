@@ -9969,7 +9969,7 @@
             "title": "Key"
           },
           "state": {
-            "description": "`none`: the role needs no code; `enrol`: add the key to an app, then give its code; `due`: give the code; `ok`: given.",
+            "description": "`none`: not for this role; `enrol`: none is set up: add the key to an app, then give its code; `due`: give the code; `ok`: given.",
             "enum": [
               "none",
               "enrol",
@@ -14990,8 +14990,58 @@
       }
     },
     "/api/v1/auth/second-factor": {
+      "delete": {
+        "description": "From a session in which its code was given; 403 before that.",
+        "operationId": "turn_second_factor_off_api_v1_auth_second_factor_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Turn one's own second factor off",
+        "tags": [
+          "auth"
+        ]
+      },
       "get": {
-        "description": "The roles `operator` and `admin` give a code from an authenticator app at every login; until\nthen the session acts as an `analyst` (`pending_role` of `/auth/me`). At the first login the\nanswer holds the key to add to the app, and the same key until it is confirmed with a code.",
+        "description": "An `operator` or `admin` can set up an authenticator app and then gives its code at every login;\nuntil then the session acts as an `analyst` (`pending_role` of `/auth/me`). While none is set up the\nanswer holds the key to add to the app, the same one until it is confirmed with a code.",
         "operationId": "second_factor_state_api_v1_auth_second_factor_get",
         "responses": {
           "200": {
@@ -15041,7 +15091,7 @@
         ]
       },
       "post": {
-        "description": "403 for a code that is wrong or was used, and after five tries in a minute.",
+        "description": "403 for a code that is wrong or was used, and after five tries in a minute. The first right code\nof a new key turns the second factor on.",
         "operationId": "give_second_factor_api_v1_auth_second_factor_post",
         "requestBody": {
           "content": {
@@ -15556,7 +15606,7 @@
     },
     "/api/v1/auth/users/{user_id}/second-factor": {
       "delete": {
-        "description": "For a lost phone. The person's sessions end, and the next login shows a new key.",
+        "description": "For a lost phone. The person's sessions end; they can set up a new one.",
         "operationId": "reset_second_factor_api_v1_auth_users__user_id__second_factor_delete",
         "parameters": [
           {

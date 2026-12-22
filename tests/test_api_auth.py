@@ -35,6 +35,7 @@ def world(db_schema, monkeypatch):
     sep = "&" if "?" in db_schema.url else "?"
     monkeypatch.setenv("SOCA_FM_DATABASE_URL", f"{db_schema.url}{sep}options=-csearch_path%3D{db_schema.name},public")
     monkeypatch.setenv("SOCA_FM_SITE_URL", SITE)
+    monkeypatch.setenv("SOCA_FM_REQUIRE_SECOND_FACTOR", "1")  # the strict way; without it: the test of D-115
     for name in ("GOOGLE", "GITHUB"):
         monkeypatch.setenv(f"SOCA_FM_{name}_CLIENT_ID", f"{name.lower()}-client")
         monkeypatch.setenv(f"SOCA_FM_{name}_CLIENT_SECRET", f"{name.lower()}-secret")
@@ -425,6 +426,39 @@ def test_an_admin_is_an_analyst_until_the_second_factor_is_given(world):
     sent = log_in(world, viewer, "google")
     assert sent.status_code == 303 and sent.headers["location"] == "/"
     assert ok(viewer.get(f"{V1}/me"), models.Me)["pending_role"] is None
+
+
+def test_the_second_factor_is_optional_unless_the_setting_asks_for_it(world, monkeypatch):
+    monkeypatch.setenv("SOCA_FM_REQUIRE_SECOND_FACTOR", "")
+    make_admin(world)
+    me = {"id": 99, "login": "klemenkenda"}
+    client = browser(world)
+    assert log_in(world, client, github=me).headers["location"] == "/"  # not asked on the way in
+    who = ok(client.get(f"{V1}/me"), models.Me)
+    assert (who["role"], who["pending_role"], who["sees_everything"]) == ("admin", None, True)
+    other = browser(world)
+    log_in(world, other, github=me)
+    # set up from the account: a wrong code turns nothing on, a right one does
+    shown = ok(client.get(f"{V1}/second-factor"), models.SecondFactor)
+    assert shown["state"] == "enrol" and shown["key"] in shown["uri"]
+    now = int(time.time() // totp.STEP)
+    assert client.post(f"{V1}/second-factor", json={"code": "12345"}, headers=CSRF).status_code == 403
+    assert not ok(client.get(f"{V1}/account"))["has_second_factor"]
+    assert ok(other.get(f"{V1}/me"))["role"] == "admin"
+    ok(client.post(f"{V1}/second-factor", json={"code": totp.code(shown["key"], now)}, headers=CSRF))
+    assert ok(client.get(f"{V1}/me"))["role"] == "admin" and ok(client.get(f"{V1}/account"))["has_second_factor"]
+    # from now on every other session and login owes the code, and cannot turn it off without
+    assert ok(other.get(f"{V1}/me"))["pending_role"] == "admin"
+    assert log_in(world, other, github=me).headers["location"] == "/login/code?next=%2F"
+    assert ok(other.get(f"{V1}/second-factor"))["state"] == "due"
+    assert other.delete(f"{V1}/second-factor", headers=CSRF).status_code == 403
+    assert client.delete(f"{V1}/second-factor").status_code == 403  # no header
+    ok(client.delete(f"{V1}/second-factor", headers=CSRF), models.Done)
+    assert ok(client.get(f"{V1}/me"))["role"] == "admin" and ok(other.get(f"{V1}/me"))["role"] == "admin"
+    assert ok(client.get(f"{V1}/audit", params={"action": "second_factor.off"}))["items"]
+    # the setting holds at once, for open sessions too
+    monkeypatch.setenv("SOCA_FM_REQUIRE_SECOND_FACTOR", "1")
+    assert ok(other.get(f"{V1}/me"))["pending_role"] == "admin"
 
 
 def test_a_lost_phone_is_reset_and_tries_are_limited(world, monkeypatch, capsys):
