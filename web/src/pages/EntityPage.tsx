@@ -1,6 +1,6 @@
 // One thing with a place: what it is, what is measured there and how it stands now, what it is
 // tied to, and what happened near it.
-import { useState } from 'react';
+import { Fragment, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 
@@ -28,9 +28,32 @@ import css from './page.module.css';
 
 type SeriesWithLatest = Schemas['SeriesWithLatest'];
 
+/** More series of one quantity than this stand behind one line: the currents of a buoy, metre by metre. */
+const FOLD = 12;
+/** What has sent nothing for so long, while the place still reports, is not the chart to begin with. */
+const STOPPED_MS = 7 * 86_400_000;
+/** A dashboard made for one source's place says more than its list. */
+const DASHBOARDS: Record<string, string> = { nib_buoy: 'buoy-vida' };
+
 /** Newest and finest first: the series a person most likely wants is the first of its quantity. */
 function byUse(a: SeriesWithLatest, b: SeriesWithLatest): number {
   return (b.last_ts ?? '').localeCompare(a.last_ts ?? '') || (a.period_s ?? 0) - (b.period_s ?? 0);
+}
+
+/** A long list behind one line that says how many there are and from when the newest is. */
+function Folded({ list, children }: { list: SeriesWithLatest[]; children: ReactNode }) {
+  const { t, i18n } = useTranslation();
+  if (list.length <= FOLD) return children;
+  const last = list[0]?.last_ts;
+  return (
+    <details>
+      <summary>
+        {t('entity.folded', { count: list.length })}
+        {last && ` ${t('entity.foldedLast', { time: formatTime(last, i18n.language) })}`}
+      </summary>
+      {children}
+    </details>
+  );
 }
 
 function Nearby({ lon, lat }: { lon: number; lat: number }) {
@@ -98,12 +121,29 @@ export function EntityPage() {
             groups.set(code, [...(groups.get(code) ?? []), series]);
           }
           const name = (code: string) => quantities.data?.get(code)?.name ?? plainCode(code);
-          const ordered = [...groups].sort(([a], [b]) => name(a).localeCompare(name(b), lang));
-          const open = chosen ?? ordered[0]?.[1][0]?.series_id ?? null;
+          // by where it is measured, the air first, then by name
+          const setting = (code: string) => quantities.data?.get(code)?.setting ?? '';
+          const ordered = [...groups].sort(
+            ([a], [b]) =>
+              Number(setting(b) === 'air') - Number(setting(a) === 'air') ||
+              setting(a).localeCompare(setting(b)) ||
+              name(a).localeCompare(name(b), lang),
+          );
+          const settings = new Set(ordered.map(([code]) => setting(code)));
+          const last = (list: SeriesWithLatest[]) => Date.parse(list[0]?.last_ts ?? '') || 0;
+          const newest = Math.max(...ordered.map(([, list]) => last(list)));
+          const first = ordered.find(([, list]) => newest - last(list) < STOPPED_MS) ?? ordered[0];
+          const open = chosen ?? first?.[1][0]?.series_id ?? null;
+          const board = data.series.map((series) => DASHBOARDS[series.source]).find(Boolean);
           return (
             <>
               <h1>{data.name}</h1>
               <OfficialWarnings at={data} />
+              {board && (
+                <p>
+                  <Link to={`/dashboards/${board}`}>{t(`entity.dashboard.${board}`)}</Link>
+                </p>
+              )}
               <dl className={css.facts}>
                 <dt>{t('entity.type')}</dt>
                 <dd>{t(`entityType.${data.type}`, { defaultValue: plainCode(data.type) })}</dd>
@@ -159,58 +199,66 @@ export function EntityPage() {
               <section className={css.section}>
                 <h2>{t('entity.series')}</h2>
                 {ordered.length === 0 && <p className={css.hint}>{t('entity.noSeries')}</p>}
-                {ordered.map(([code, list]) => (
-                  <div className={css.card} key={code}>
+                {ordered.map(([code, list], i) => (
+                  <Fragment key={code}>
+                    {settings.size > 1 && setting(code) !== (i > 0 ? setting(ordered[i - 1]![0]) : null) && (
+                      <h3 className={css.setting}>
+                        {t(`setting.${setting(code) || 'other'}`, { defaultValue: plainCode(setting(code)) })}
+                      </h3>
+                    )}
+                    <div className={css.card}>
                     <div className={css.group} style={{ marginTop: 0 }}>
                       <h3>{name(code)}</h3>
                     </div>
-                    <div className={css.scroll}>
-                      <table className={css.table}>
-                        <tbody>
-                          {list.map((series) => {
-                            const unit = formatUnit(series.unit);
-                            const latest = series.latest;
-                            const how =
-                              t(`statistic.${series.statistic}`, { defaultValue: plainCode(series.statistic) }) +
-                              (series.period_s ? `, ${formatPeriod(series.period_s)}` : '');
-                            const from = series.variable ? `${series.variable} (${series.source})` : series.source;
-                            return (
-                              <tr key={series.series_id}>
-                                <td>
-                                  <Link to={`/series/${series.series_id}`}>{seriesLabel(series, how)}</Link>
-                                  <span className={css.sub}>{series.name?.trim() ? `${how} · ${from}` : from}</span>
-                                </td>
-                                <td className={css.num}>
-                                  {latest?.value == null
-                                    ? t('state.noData')
-                                    : impossible(latest.value, series.unit, quantities.data?.get(series.quantity ?? ''))
-                                      ? t(insteadOf(series.quantity))
-                                      : `${formatNumber(latest.value, lang, 3)}${unit ? ` ${unit}` : ''}`}
-                                  {latest && (
-                                    <span className={css.sub}>
-                                      {t('value.asOf', {
-                                        time: formatInstant(latest.ts, lang, series.time_label),
-                                        age: formatAge(ageSeconds(latest.ts, now), lang),
-                                      })}
-                                    </span>
-                                  )}
-                                </td>
-                                <td className={css.num}>
-                                  <button
-                                    type="button"
-                                    className={css.button}
-                                    aria-pressed={open === series.series_id}
-                                    onClick={() => setChosen(series.series_id)}
-                                  >
-                                    {t('entity.chart')}
-                                  </button>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
+                    <Folded list={list}>
+                      <div className={css.scroll}>
+                        <table className={css.table}>
+                          <tbody>
+                            {list.map((series) => {
+                              const unit = formatUnit(series.unit);
+                              const latest = series.latest;
+                              const how =
+                                t(`statistic.${series.statistic}`, { defaultValue: plainCode(series.statistic) }) +
+                                (series.period_s ? `, ${formatPeriod(series.period_s)}` : '');
+                              const from = series.variable ? `${series.variable} (${series.source})` : series.source;
+                              return (
+                                <tr key={series.series_id}>
+                                  <td>
+                                    <Link to={`/series/${series.series_id}`}>{seriesLabel(series, how)}</Link>
+                                    <span className={css.sub}>{series.name?.trim() ? `${how} · ${from}` : from}</span>
+                                  </td>
+                                  <td className={css.num}>
+                                    {latest?.value == null
+                                      ? t('state.noData')
+                                      : impossible(latest.value, series.unit, quantities.data?.get(series.quantity ?? ''))
+                                        ? t(insteadOf(series.quantity))
+                                        : `${formatNumber(latest.value, lang, 3)}${unit ? ` ${unit}` : ''}`}
+                                    {latest && (
+                                      <span className={css.sub}>
+                                        {t('value.asOf', {
+                                          time: formatInstant(latest.ts, lang, series.time_label),
+                                          age: formatAge(ageSeconds(latest.ts, now), lang),
+                                        })}
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className={css.num}>
+                                    <button
+                                      type="button"
+                                      className={css.button}
+                                      aria-pressed={open === series.series_id}
+                                      onClick={() => setChosen(series.series_id)}
+                                    >
+                                      {t('entity.chart')}
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </Folded>
                     {list.some((series) => series.series_id === open) && (
                       <div style={{ marginTop: 14 }}>
                         <SeriesChart
@@ -221,6 +269,7 @@ export function EntityPage() {
                       </div>
                     )}
                   </div>
+                  </Fragment>
                 ))}
               </section>
 

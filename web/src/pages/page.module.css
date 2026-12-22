@@ -48,6 +48,9 @@
 
 .group { margin-top: 32px; }
 .group > h3 { margin: 0 0 14px; font-size: 15px; font-weight: 650; }
+/* where a group of quantities is measured: in the air, in the sea */
+.setting { margin: 26px 0 12px; font-size: 15px; font-weight: 650; }
+.setting + .card { margin-top: 0; }
 .card { padding: 22px 24px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .card + .card { margin-top: 16px; }
 .card > h2 { margin: 0 0 8px; font-size: 16px; font-weight: 650; }

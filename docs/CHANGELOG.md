@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: The page of a place: long lists folded, air apart from sea (code)
+
+- More than 12 series of one quantity stand behind one line with their number and the time of the newest value: the 42 current series of the buoy Vida no longer push the rest away. Where a place measures in more than one setting (air, sea, rivers), each has a heading.
+- The chart that is open at first is of a series that still reports, where there is one.
+- The page of Vida leads to its dashboard. There, the sentence about the storms counts those that are listed.
+- To deploy: pull, web build.
+
 ## 2026-12-22: A dashboard of the buoy Vida, D-137 (code)
 
 - New dashboard The sea off Piran: the buoy Vida (`buoy-vida`, restricted as its source): a drawing of the sea at the buoy with each value where it is measured and its age, the current by depth and hour, the year of the sea beside the years since 2008, surface against bottom with the oxygen, the roses of wind and waves, the highest waves. A new kind of widget, `buoy`, with these six views.
