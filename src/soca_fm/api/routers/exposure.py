@@ -61,7 +61,7 @@ def exposure(
             "refreshed_at": queries.refreshed_at(db.conn, hazard),
             "items": rows,
             "origins": queries.origins(db.conn, access, hazard, scenario),
-            "attribution": credits(request, db, sources),
+            "attribution": credits(request, db, sources, whole=hazard == "landslide"),
         }, sources
 
     return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
@@ -115,7 +115,7 @@ def exposed_buildings(
             "municipality_id": municipality,
             "total": total,
             "items": rows,
-            "attribution": credits(request, db, sources),
+            "attribution": credits(request, db, sources, whole=hazard == "landslide"),
         }, sources
 
     return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)

@@ -97,6 +97,7 @@ from .indicators import Indicator, IndicatorAbout, IndicatorItem, IndicatorList
 from .ops import OpsFlow, OpsHistory, OpsIngest, OpsJobs, OpsLog, OpsMachines
 from .registry import (
     Catalogue,
+    Citation,
     Entity,
     EntityDetail,
     EntityPage,
@@ -163,6 +164,7 @@ __all__ = [
     "AuditEvent",
     "AuditPage",
     "Catalogue",
+    "Citation",
     "Credit",
     "Dashboard",
     "DashboardChange",

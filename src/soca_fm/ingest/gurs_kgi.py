@@ -40,8 +40,8 @@ PROVENANCE = dict(
     "commercially or not, when the source is named with the type of data and the date of the database",
     licence_short="CC BY 4.0",
     licence_url="https://www.e-prostor.gov.si/en/access-to-geodetic-data/",
-    attribution="Surveying and Mapping Authority of the Republic of Slovenia, Cadastre of public infrastructure, "
-    "<date of the file>",
+    attribution="Surveying and Mapping Authority of the Republic of Slovenia, Cadastre of public infrastructure"
+    "[, <date>]",
     notes="Grid D96/TM (EPSG:3794), kept as published. The managers of the roads report them to the cadastre; "
     "position accuracy varies by manager and is given per line.",
     watch=[],

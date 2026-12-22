@@ -61,8 +61,8 @@ PROVENANCE = dict(
     "open). Platform: Earth Engine terms of service (noncommercial project)",
     licence_short="NASA open data; Copernicus Sentinel terms",
     licence_url="https://earthengine.google.com/terms/",
-    attribution="Contains modified Copernicus Sentinel data [year] processed in Google Earth Engine. MODIS: cite "
-    "the product DOIs below.",
+    attribution="Contains modified Copernicus Sentinel data[ <years:s1,s2,s5p>] processed in Google Earth Engine. MODIS: "
+    "NASA, each product with its DOI on the page Data and licences",
     products={
         "MODIS/061/MOD13Q1": "Didan, K. (2021). MODIS/Terra Vegetation Indices 16-Day L3 Global 250m SIN Grid V061. "
         "NASA EOSDIS LP DAAC. https://doi.org/10.5067/MODIS/MOD13Q1.061",
@@ -83,6 +83,16 @@ PROVENANCE = dict(
         "COPERNICUS/S1_GRD": "Contains modified Copernicus Sentinel-1 data; terms: https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
         "COPERNICUS/S5P/OFFL/L3_*": "Contains modified Copernicus Sentinel-5P data (NO2, CO, O3, SO2, HCHO, AER_AI); "
         "terms: https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
+    },
+    held={
+        "MODIS/061/MOD13Q1": ["mod13q1_*"],
+        "MODIS/061/MOD11A1": ["mod11a1_*"],
+        "MODIS/061/MCD15A3H": ["mcd15a3h_*"],
+        "MODIS/061/MOD16A2GF": ["mod16a2_*"],
+        "MODIS/061/MOD17A2H": ["mod17a2h_*"],
+        "MODIS/061/MOD10A1": ["mod10a1_*"],
+        "COPERNICUS/S1_GRD": ["s1_*"],
+        "COPERNICUS/S5P/OFFL/L3_*": ["s5p_*"],
     },
     citations=[
         "Gorelick, N. et al. (2017). Google Earth Engine: Planetary-scale geospatial analysis for everyone. "

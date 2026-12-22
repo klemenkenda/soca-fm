@@ -1265,6 +1265,36 @@
         "title": "CatalogueVariable",
         "type": "object"
       },
+      "Citation": {
+        "additionalProperties": false,
+        "properties": {
+          "doi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its DOI; null when its record names none.",
+            "examples": [
+              "10.24381/ee82e357"
+            ],
+            "title": "Doi"
+          },
+          "text": {
+            "description": "Who made the product and what it is called.",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "Citation",
+        "type": "object"
+      },
       "Credit": {
         "additionalProperties": false,
         "description": "A source to name wherever the data of an answer is shown.",
@@ -12221,6 +12251,15 @@
             ],
             "title": "Attribution"
           },
+          "citations": {
+            "default": [],
+            "description": "The products of the source that we hold, as their publishers ask to be cited.",
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
           "domain": {
             "examples": [
               "meteo"
@@ -12366,6 +12405,15 @@
               }
             ],
             "title": "Attribution"
+          },
+          "citations": {
+            "default": [],
+            "description": "The products of the source that we hold, as their publishers ask to be cited.",
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "title": "Citations",
+            "type": "array"
           },
           "domain": {
             "examples": [
