@@ -93,12 +93,16 @@ class FlowSource(Model):
     source: str
     domain: str
     series: int
-    db: int = Field(description="Values in the database.")
+    db: int = Field(description="Values in the database, a forecast's values too.")
     lake: int = Field(description="Values in the lake.")
     events: int
+    registers: int = Field(0, description="Rows of its registers: places, buildings, grid cells, zones.")
     parts_done: int | None = Field(None, description="Parts of its downloads that are here; null: it has no download.")
     parts_planned: int | None = None
-    step: str = Field(description="`complete`, `downloading`, or `live`: collected live only, nothing to download.")
+    step: str = Field(
+        description="`complete`, `downloading`, `live`: collected live only, nothing to download, or `register`: "
+        "downloaded whole now and then, nothing over time."
+    )
     waiting: int = Field(description="Records its downloads still plan, a guess; 0: none, or no guess could be made.")
 
 
@@ -117,6 +121,7 @@ class FlowFacts(Model):
     db: int
     lake: int
     events: int
+    registers: int = 0
     hourly: int | None = Field(None, description="Rows of the hourly aggregate of the database, estimated.")
     daily: int | None = None
 

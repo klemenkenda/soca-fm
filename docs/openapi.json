@@ -3899,6 +3899,11 @@
             "title": "Parts Planned",
             "type": "integer"
           },
+          "registers": {
+            "default": 0,
+            "title": "Registers",
+            "type": "integer"
+          },
           "series": {
             "title": "Series",
             "type": "integer"
@@ -4005,7 +4010,7 @@
         "additionalProperties": false,
         "properties": {
           "db": {
-            "description": "Values in the database.",
+            "description": "Values in the database, a forecast's values too.",
             "title": "Db",
             "type": "integer"
           },
@@ -4045,6 +4050,12 @@
             ],
             "title": "Parts Planned"
           },
+          "registers": {
+            "default": 0,
+            "description": "Rows of its registers: places, buildings, grid cells, zones.",
+            "title": "Registers",
+            "type": "integer"
+          },
           "series": {
             "title": "Series",
             "type": "integer"
@@ -4054,7 +4065,7 @@
             "type": "string"
           },
           "step": {
-            "description": "`complete`, `downloading`, or `live`: collected live only, nothing to download.",
+            "description": "`complete`, `downloading`, `live`: collected live only, nothing to download, or `register`: downloaded whole now and then, nothing over time.",
             "title": "Step",
             "type": "string"
           },
@@ -19445,7 +19456,7 @@
     },
     "/api/v1/ops/flow": {
       "get": {
-        "description": "The data flow counted in records (a value of a series, or an event): by the field of the source,\ncollected or still to download, kept in the database, the lake or the table of events, what kind of\nrecord it is, and who may see it. `step:waiting` is a guess of the records the downloads still plan:\ntheir parts, weighed by the rows of the files of the same product that are here.\nSources the caller has no grant on are left out.",
+        "description": "The data flow counted in records (a value of a series or a forecast, an event, a row of a register):\nby the field of the source, collected or still to download, kept in the database, the lake, the table\nof events or a register, what kind of\nrecord it is, and who may see it. `step:waiting` is a guess of the records the downloads still plan:\ntheir parts, weighed by the rows of the files of the same product that are here.\nSources the caller has no grant on are left out.",
         "operationId": "data_flow_api_v1_ops_flow_get",
         "responses": {
           "200": {

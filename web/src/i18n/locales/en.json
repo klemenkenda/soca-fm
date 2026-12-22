@@ -690,12 +690,14 @@
         "complete": "Source fully downloaded",
         "downloading": "Source still downloading",
         "live": "Collected live only",
-        "waiting": "Still to download (a guess)"
+        "waiting": "Still to download (a guess)",
+        "register": "Register, downloaded whole"
       },
       "store": {
         "db": "Database",
         "lake": "Data lake",
-        "event": "Events table"
+        "event": "Events table",
+        "register": "Registers"
       },
       "kind": {
         "measured": "Sensor readings",
@@ -706,7 +708,8 @@
         "satellite": "Satellite values",
         "metadata": "Descriptions",
         "event": "Events",
-        "other": "Other"
+        "other": "Other",
+        "register": "Places, buildings, zones"
       },
       "access": {
         "public": "Everyone",

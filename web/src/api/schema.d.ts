@@ -1340,8 +1340,9 @@ export interface paths {
         };
         /**
          * Where the records are, from the sources to the pages
-         * @description The data flow counted in records (a value of a series, or an event): by the field of the source,
-         *     collected or still to download, kept in the database, the lake or the table of events, what kind of
+         * @description The data flow counted in records (a value of a series or a forecast, an event, a row of a register):
+         *     by the field of the source, collected or still to download, kept in the database, the lake, the table
+         *     of events or a register, what kind of
          *     record it is, and who may see it. `step:waiting` is a guess of the records the downloads still plan:
          *     their parts, weighed by the rows of the files of the same product that are here.
          *     Sources the caller has no grant on are left out.
@@ -3500,6 +3501,11 @@ export interface components {
             parts_done: number;
             /** Parts Planned */
             parts_planned: number;
+            /**
+             * Registers
+             * @default 0
+             */
+            registers: number;
             /** Series */
             series: number;
             /** Sources */
@@ -3551,7 +3557,7 @@ export interface components {
         FlowSource: {
             /**
              * Db
-             * @description Values in the database.
+             * @description Values in the database, a forecast's values too.
              */
             db: number;
             /** Domain */
@@ -3570,13 +3576,19 @@ export interface components {
             parts_done?: number | null;
             /** Parts Planned */
             parts_planned?: number | null;
+            /**
+             * Registers
+             * @description Rows of its registers: places, buildings, grid cells, zones.
+             * @default 0
+             */
+            registers: number;
             /** Series */
             series: number;
             /** Source */
             source: string;
             /**
              * Step
-             * @description `complete`, `downloading`, or `live`: collected live only, nothing to download.
+             * @description `complete`, `downloading`, `live`: collected live only, nothing to download, or `register`: downloaded whole now and then, nothing over time.
              */
             step: string;
             /**

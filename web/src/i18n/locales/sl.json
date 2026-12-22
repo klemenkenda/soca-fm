@@ -720,12 +720,14 @@
         "complete": "Vir v celoti prenesen",
         "downloading": "Vir se še prenaša",
         "live": "Samo sprotno zbiranje",
-        "waiting": "Še za prenos (ocena)"
+        "waiting": "Še za prenos (ocena)",
+        "register": "Register, prenesen v celoti"
       },
       "store": {
         "db": "Baza",
         "lake": "Podatkovno jezero",
-        "event": "Tabela dogodkov"
+        "event": "Tabela dogodkov",
+        "register": "Registri"
       },
       "kind": {
         "measured": "Meritve senzorjev",
@@ -736,7 +738,8 @@
         "satellite": "Satelitske vrednosti",
         "metadata": "Opisi",
         "event": "Dogodki",
-        "other": "Drugo"
+        "other": "Drugo",
+        "register": "Kraji, stavbe, območja"
       },
       "access": {
         "public": "Vsi",
