@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { Schemas } from '../../api/client';
 import { useMapBase, useMe } from '../../api/queries';
+import { eventColour, quakeColour } from '../../colours';
 import { formatInstant, formatNumber } from '../../format';
 import { Attribution } from '../Attribution';
 import { GLYPHS } from '../board/marks';
@@ -55,7 +56,7 @@ export function Incidents() {
               const said = saidOf(e, lang);
               return (
                 <li key={e.event_id}>
-                  <span className={css.disc}>
+                  <span className={css.disc} style={{ background: kind === 'quake' ? quakeColour(e.magnitude) : eventColour(kind) }}>
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                       <path d={GLYPHS[kind]} />
                     </svg>

@@ -82,6 +82,9 @@ export function detailOf(a: Alert, t: TFunction, lang: string, now: number): str
       peak: measured(Number(a.expected.peak.toPrecision(3))), // a forecast is no more exact
     });
   if (a.class === 'hazard') {
+    // of one that is over the peak: the last value is what closed it, on the good side of the threshold
+    if (a.state === 'closed' && isNumber(a.peak_value) && isNumber(a.threshold))
+      return t('alertDetail.peak', { value: measured(a.peak_value), threshold: measured(a.threshold) });
     if (!isNumber(a.last_value)) return kind;
     return isNumber(a.threshold)
       ? t('alertDetail.threshold', { value: measured(a.last_value), threshold: measured(a.threshold) })

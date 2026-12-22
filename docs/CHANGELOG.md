@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Alerts in cards, incidents in the colour of their kind (code)
+
+- ARSO's warnings, what the forecasts expect, our own alerts and the incidents of the day each have a card with its title; the credits of one no longer stand between two others. Fires, crashes, closures and earthquakes have the colours of every page, earthquakes by magnitude.
+- To deploy: pull and web build.
+
 ## 2026-12-22: Forecasts: shorter, by place, and where it goes (code)
 
 - The quantities of one place stand together, 30 rows before one asks for all, an arrow for rising or falling. Where nothing higher is ahead than now, the row says the value at the end and not a "highest" in the next hour. Curves in the colour of their field.
