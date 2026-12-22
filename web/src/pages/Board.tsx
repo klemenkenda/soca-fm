@@ -286,7 +286,7 @@ export function BoardPicture({ problem = null }: { problem?: string | null }) {
                     ) : area ? (
                       <OfficialIcon {...area[0]!} />
                     ) : (
-                      <Glyph of={event?.kind ?? riskOf.get(m.id)!.risk} />
+                      <Glyph of={event?.kind ?? riskOf.get(m.id)!.risk} magnitude={event?.magnitude} />
                     )}
                     {n > 1 && <b className={css.count}>{formatNumber(n, lang)}</b>}
                   </span>
