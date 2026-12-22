@@ -62,12 +62,18 @@ export class Lake {
   indexOf(day: string | number): number {
     return Math.round(((typeof day === 'number' ? day : Date.parse(`${day}T00:00:00Z`)) - this.first) / DAY);
   }
+  /** The index of the day the forecast was made, or today without one: what follows is counted from it. */
+  get made(): number {
+    const at = this.raw.forecast?.issued_at;
+    return at ? this.indexOf(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Ljubljana' }).format(new Date(at))) : this.today;
+  }
+  /** After this day rain is hardly foreseen, and the forecast much less certain. */
+  get rainEnds(): number {
+    return this.made + (this.raw.forecast?.rain_days ?? 0);
+  }
   /** What the lake did in earlier years from a similar level: by day from the first after the forecast was made. */
   get courses(): { year: number; from: number; levels: (number | null)[] }[] {
-    const f = this.raw.forecast;
-    if (!f?.past?.length) return [];
-    const from = this.indexOf(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Ljubljana' }).format(new Date(f.issued_at))) + 1;
-    return f.past.map((c) => ({ year: c.year, from, levels: c.level_cm }));
+    return (this.raw.forecast?.past ?? []).map((c) => ({ year: c.year, from: this.made + 1, levels: c.level_cm }));
   }
   date(i: number): Date {
     return new Date(this.first + i * DAY);

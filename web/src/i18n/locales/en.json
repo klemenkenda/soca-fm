@@ -93,6 +93,7 @@
     "cm": "{{v}} cm",
     "view": {
       "scene": "The lake through time",
+      "weeks": "The coming weeks",
       "sameday": "The same day in other years",
       "year": "A year of the lake",
       "years": "Every day since 1954"
@@ -142,6 +143,22 @@
     },
     "calculated": "The area is calculated by us from the level at Dolenje Jezero, not measured.",
     "tooSmall": "The water drawn here is probably too small, like the area.",
+    "rainNote": "More than {{n}} days ahead rain is hardly foreseen, so the last days are much less certain.",
+    "tooHighAhead": "The area is not given: the level may rise above {{top}} cm, higher than on any satellite image we used.",
+    "weeks": {
+      "nothing": "There is no forecast of the lake now, and no earlier year with a similar level at this time.",
+      "label": "Level of the lake in the coming days, and what it did in earlier years",
+      "expected": "expected {{middle}} cm, probably between {{low}} and {{high}}.",
+      "then_one": "In one earlier year it was {{low}} cm.",
+      "then_other": "In {{count}} earlier years it was between {{low}} and {{high}} cm.",
+      "courses": "earlier years, not a forecast",
+      "how_one": "The thin line is what the lake did in the one earlier year that had a similar level at this time (within 15 cm and 15 days). It happened; it does not say what will happen now.",
+      "how_other": "The thin lines are what the lake did in {{count}} earlier years that had a similar level at this time (within 15 cm and 15 days). They happened; they do not say what will happen now.",
+      "day": "Day",
+      "levelAhead": "Level, forecast",
+      "areaAhead": "Area, forecast",
+      "levelThen": "Level in earlier years"
+    },
     "aheadNote": "Water where the level is likely to reach; striped where only a higher level would. The true level lies outside this range about once in ten times.",
     "loose": "Below {{from}} cm the lake is scattered water. How much there is we calculate, where it lies we do not know: the specks show the amount, not the places.",
     "noForecast": "There is no forecast of the lake yet. When there is one, the slider goes on into the days ahead.",
@@ -153,7 +170,6 @@
     "usually": "Usual on this date: {{middle}} cm, in 8 of 10 years between {{low}} and {{high}}.",
     "median": "middle of all years",
     "eightOfTen": "8 of 10 years",
-    "courses": "what it did in earlier years from a similar level (no forecast)",
     "yearNote": "Level at Dolenje Jezero in cm. Higher than 520 cm is drawn at the top edge.",
     "month": "Date",
     "usualLevel": "Usual level",

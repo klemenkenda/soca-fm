@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import calibration from '../../../../src/soca_fm/infra/assets/cerknica.json';
@@ -23,10 +23,10 @@ function history(more: Partial<History> = {}): History {
   };
 }
 const FORECAST: History['forecast'] = {
-  issued_at: '2023-12-22T19:30:00Z', rain_from: null, rain_days: 7,
+  issued_at: '2023-12-22T19:30:00Z', rain_from: null, rain_days: 1,
   days: [
     { day: '2023-12-23', level_cm: [330, 350, 380], area_m2: [10e6, 14.7e6, 17e6] },
-    { day: '2023-12-24', level_cm: [300, 360, 500], area_m2: [8e6, 15.5e6, null] },
+    { day: '2023-12-24', level_cm: [300, 360, 500], area_m2: [null, null, null] },
   ],
   past: [{ year: 2020, level_cm: [340, 335] }],
 };
@@ -86,18 +86,18 @@ const DASHBOARD = {
   slug: 'l', title: 'Lake', title_en: 'Lake', title_sl: 'Lake', access_class: 'public', version: 1, updated_at: '2026-12-22T06:00:00Z', may_edit: false,
   spec: { layout: [{ id: 's', x: 0, y: 0, w: 12, h: 11 }], filters: { period: '7d' }, widgets: { s: { type: 'lake', view: 'scene' } } },
 };
-async function open(data: History) {
+async function open(data: History, view = 'scene') {
   choose(null);
   stubApi({
     'GET /api/v1/auth/me': { body: person('analyst') },
     'GET /api/v1/quantities': { body: { items: [] } },
     'GET /api/v1/ready': { body: { status: 'ok', database: true, loader_lag_s: 1 } },
     'GET /api/v1/alerts': { body: { items: [], attribution: [] } },
-    'GET /api/v1/dashboards/l': { body: DASHBOARD },
+    'GET /api/v1/dashboards/l': { body: { ...DASHBOARD, spec: { ...DASHBOARD.spec, widgets: { s: { type: 'lake', view } } } } },
     'GET /api/v1/lakes/cerknica/history': { body: data },
   });
   await renderApp('/dashboards/l');
-  return screen.findByRole('slider', {}, { timeout: 10_000 });
+  return view === 'scene' ? screen.findByRole('slider', {}, { timeout: 10_000 }) : document.body;
 }
 
 test('the slider begins today, moves by keys, and says every day in words', async () => {
@@ -120,6 +120,19 @@ test('the slider begins today, moves by keys, and says every day in words', asyn
   expect(screen.getAllByText('No level was published for this day.').length).toBeGreaterThan(0);
 });
 
+test('the coming weeks name the earlier years as what they are, with a forecast and without one', async () => {
+  const board = (data: History) => open(data, 'weeks');
+  await board(history({ forecast: FORECAST }));
+  expect(await screen.findByText('earlier years, not a forecast')).toBeInTheDocument();
+  expect(screen.getByText(/24 December 2023:.*expected 360 cm, probably between 300 and 500\. In one earlier year it was 335 cm\./)).toBeInTheDocument();
+  expect(screen.getByText(/rain is hardly foreseen/)).toBeInTheDocument();
+  cleanup();
+  await board(history({ forecast: { ...FORECAST!, issued_at: null, days: [] } }));
+  expect(await screen.findByText('earlier years, not a forecast')).toBeInTheDocument();
+  expect(screen.getByText(/There is no forecast of the lake yet/)).toBeInTheDocument();
+  expect(screen.queryByText('forecast, 9 of 10 cases')).not.toBeInTheDocument();
+});
+
 test('a day ahead is called a forecast and shown with its range', async () => {
   const slider = await open(history({ forecast: FORECAST }));
   fireEvent.keyDown(slider, { key: 'ArrowRight' });
@@ -128,4 +141,8 @@ test('a day ahead is called a forecast and shown with its range', async () => {
   expect(within(card).getByText(/\(330–380\)/)).toBeInTheDocument();
   expect(screen.getByText(/striped where only a higher level would/)).toBeInTheDocument();
   expect(screen.queryByText(/There is no forecast/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/rain is hardly foreseen/)).not.toBeInTheDocument();
+  fireEvent.keyDown(slider, { key: 'ArrowRight' }); // beyond the days for which rain is foreseen
+  expect(screen.getByText(/More than 1 days ahead rain is hardly foreseen/)).toBeInTheDocument();
+  expect(slider).toHaveAttribute('aria-valuetext', expect.stringMatching(/level 360 cm, The area is not given: the level may rise above/));
 });

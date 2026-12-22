@@ -63,7 +63,7 @@
 .usual { fill: color-mix(in srgb, var(--field-water) 24%, var(--panel)); }
 .median { fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-dasharray: 4 3; }
 .thisYear { fill: none; stroke: var(--field-weather); stroke-width: 2.4; stroke-linejoin: round; }
-.course { fill: none; stroke: var(--field-mobility); stroke-width: 1; stroke-opacity: 0.55; }
+.course { fill: none; stroke: var(--field-water); stroke-width: 1; stroke-opacity: 0.4; }
 .cursor { stroke: var(--fg); stroke-opacity: 0.55; }
 .dot { fill: var(--field-weather); stroke: var(--panel); stroke-width: 2; }
 

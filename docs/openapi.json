@@ -6826,6 +6826,7 @@
             "default": "scene",
             "enum": [
               "scene",
+              "weeks",
               "sameday",
               "year",
               "years"
@@ -13743,7 +13744,7 @@
         "description": "What the lake did in an earlier year from a similar level at this time of the year: not a forecast.",
         "properties": {
           "level_cm": {
-            "description": "One per day, from the day after `issued_at` on.",
+            "description": "One per day, from the day after `issued_at` on, or after today without one.",
             "items": {
               "anyOf": [
                 {
@@ -13781,9 +13782,17 @@
             "type": "array"
           },
           "issued_at": {
-            "format": "date-time",
-            "title": "Issued At",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: there is no forecast of the last 36 hours.",
+            "title": "Issued At"
           },
           "past": {
             "default": [],
@@ -13814,7 +13823,6 @@
           }
         },
         "required": [
-          "issued_at",
           "days"
         ],
         "title": "WaterForecast",

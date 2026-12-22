@@ -1130,7 +1130,7 @@ def test_the_history_of_the_lake_leaves_its_gap_and_ends_with_the_readings(clien
         conn.commit()
     got = ok(TestClient(create_app(listen=False)).get(f"{V1}/lakes/cerknica/history"), models.WaterHistory)
     assert got["first"] == "2024-12-30" and got["levels"] == [257, 255, None, None, 305]
-    assert got.get("forecast") is None and got["attribution"]
+    assert got["forecast"]["days"] == [] and got["attribution"]
 
 
 def test_the_history_of_the_lake_carries_the_forecast_and_credits_its_rain(client, monkeypatch):

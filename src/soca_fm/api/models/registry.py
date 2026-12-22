@@ -331,11 +331,13 @@ class WaterCourse(Model):
     """What the lake did in an earlier year from a similar level at this time of the year: not a forecast."""
 
     year: int
-    level_cm: list[float | None] = Field(description="One per day, from the day after `issued_at` on.")
+    level_cm: list[float | None] = Field(
+        description="One per day, from the day after `issued_at` on, or after today without one."
+    )
 
 
 class WaterForecast(Model):
-    issued_at: dt.datetime
+    issued_at: dt.datetime | None = Field(None, description="None: there is no forecast of the last 36 hours.")
     rain_from: dt.datetime | None = Field(None, description="The run of the weather model whose rain was used.")
     rain_days: int = Field(
         7, description="After so many days ahead rain is hardly foreseen: the later days are much less certain."

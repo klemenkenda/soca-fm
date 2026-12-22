@@ -16,30 +16,37 @@
         "h": 11
       },
       {
-        "id": "sameday",
+        "id": "weeks",
         "x": 0,
         "y": 11,
+        "w": 12,
+        "h": 5
+      },
+      {
+        "id": "sameday",
+        "x": 0,
+        "y": 16,
         "w": 12,
         "h": 3
       },
       {
         "id": "year",
         "x": 0,
-        "y": 14,
+        "y": 19,
         "w": 7,
         "h": 7
       },
       {
         "id": "years",
         "x": 7,
-        "y": 14,
+        "y": 19,
         "w": 5,
         "h": 7
       },
       {
         "id": "note",
         "x": 0,
-        "y": 21,
+        "y": 26,
         "w": 12,
         "h": 2
       }
@@ -48,6 +55,10 @@
       "scene": {
         "type": "lake",
         "view": "scene"
+      },
+      "weeks": {
+        "type": "lake",
+        "view": "weeks"
       },
       "sameday": {
         "type": "lake",

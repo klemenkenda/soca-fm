@@ -193,11 +193,10 @@ def cerknica_history(request: Request, db: Database, access: Caller) -> Response
         level = registry.newest(db.conn, access, cerknica.LEVEL + "live") or {}
         lake = registry.by_code(db.conn, access, cerknica.SCHEME, cerknica.CODE)
         out = cerknica.history(days)
-        ahead = cerknica.outlook(db.conn, dt.datetime.now(dt.UTC))
-        if ahead["issued_at"]:
-            out["forecast"] = ahead
-            sources = sources | set(registry.source_ids(db.conn, access, [cerknica.RAIN]).values())
         out |= {"entity_id": lake, "ts": level.get("ts"), "level_cm": level.get("value")}
+        out["forecast"] = cerknica.outlook(db.conn, dt.datetime.now(dt.UTC))
+        if out["forecast"]["days"]:  # made with its rain
+            sources |= set(registry.source_ids(db.conn, access, [cerknica.RAIN]).values())
         return {**out, "attribution": credits(request, db, sources)}, sources
 
     return cache.respond(request, access, ttl=cache.TTL_LIST, live=True, build=build)

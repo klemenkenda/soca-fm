@@ -2,10 +2,10 @@
 import { Answer } from '../../components/states';
 import type { Of } from '../spec';
 import { useHistory } from './data';
-import { SameDay, Year, Years } from './Pictures';
+import { SameDay, Weeks, Year, Years } from './Pictures';
 import { Scene } from './Scene';
 
-const VIEWS = { scene: Scene, sameday: SameDay, year: Year, years: Years };
+const VIEWS = { scene: Scene, weeks: Weeks, sameday: SameDay, year: Year, years: Years };
 
 export default function LakeCerknica({ view }: { view: NonNullable<Of<'lake'>['view']> }) {
   const history = useHistory();

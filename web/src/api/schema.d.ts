@@ -4771,7 +4771,7 @@ export interface components {
              * @default scene
              * @enum {string}
              */
-            view: "scene" | "sameday" | "year" | "years";
+            view: "scene" | "weeks" | "sameday" | "year" | "years";
         };
         /** Latest */
         Latest: {
@@ -7574,7 +7574,7 @@ export interface components {
         WaterCourse: {
             /**
              * Level Cm
-             * @description One per day, from the day after `issued_at` on.
+             * @description One per day, from the day after `issued_at` on, or after today without one.
              */
             level_cm: (number | null)[];
             /** Year */
@@ -7589,9 +7589,9 @@ export interface components {
             days: components["schemas"]["WaterAhead"][];
             /**
              * Issued At
-             * Format: date-time
+             * @description None: there is no forecast of the last 36 hours.
              */
-            issued_at: string;
+            issued_at?: string | null;
             /**
              * Past
              * @default []
