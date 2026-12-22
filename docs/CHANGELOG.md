@@ -7,7 +7,7 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-22: Road sections in the page's language (code)
 
 - Road sections of which only a number is known are called "Lokalna cesta, Celje" or "Regionalna cesta R1-201, Belca" on the Slovenian pages, in the titles of alerts and in their messages; until now "Local road near Celje" everywhere. Names that somebody gave stay. The database, the API and the downloads keep the names as they were.
-- To deploy: pull, web build, `jobs restart api` and `jobs restart rules` (the titles of alerts).
+- To deploy: pull, web build, `jobs restart api` (the titles of alerts) and `jobs restart notify` (the messages).
 
 ## 2026-12-22: The area of a lake on its page (code)
 
