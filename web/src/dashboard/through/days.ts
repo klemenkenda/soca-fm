@@ -86,20 +86,45 @@ export function gaps(days: Days, least = 30): [number, number][] {
 export function choice() {
   let chosen: number | null = null;
   const listeners = new Set<() => void>();
+  const hear = (l: () => void) => {
+    listeners.add(l);
+    return () => listeners.delete(l);
+  };
+  /** At once, and then at most five times a second. */
+  const hearSlowly = (l: () => void) => {
+    let [timer, missed] = [0, false];
+    const beat = () => {
+      if (timer) {
+        missed = true;
+        return;
+      }
+      l();
+      timer = window.setTimeout(() => {
+        timer = 0;
+        if (missed) {
+          missed = false;
+          beat();
+        }
+      }, 200);
+    };
+    const stop = hear(beat);
+    return () => {
+      window.clearTimeout(timer);
+      stop();
+    };
+  };
+  const day = (days: Days, at: number | null) => (at === null ? days.today : Math.min(days.end, at));
   return {
     choose(index: number | null) {
       chosen = index;
       listeners.forEach((l) => l());
     },
     useChosen(days: Days): number {
-      const at = useSyncExternalStore(
-        (l) => {
-          listeners.add(l);
-          return () => listeners.delete(l);
-        },
-        () => chosen,
-      );
-      return at === null ? days.today : Math.min(days.end, at);
+      return day(days, useSyncExternalStore(hear, () => chosen));
+    },
+    /** The same for the pictures beside the scene: in Play the scene goes first. */
+    useFollowing(days: Days): number {
+      return day(days, useSyncExternalStore(hearSlowly, () => chosen));
     },
   };
 }

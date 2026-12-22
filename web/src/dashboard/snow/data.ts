@@ -96,4 +96,4 @@ export function meanOf(snow: Snow, from: number, to: number, what: (w: Winter) =
   return some.length === to - from + 1 ? some.reduce((sum, w) => sum + what(w), 0) / some.length : null;
 }
 
-export const { choose, useChosen } = choice();
+export const { choose, useChosen, useFollowing } = choice();

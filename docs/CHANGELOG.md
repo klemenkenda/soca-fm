@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Snow on Kredarica, a dashboard with every day since 1955, D-149 (code)
+
+- `/dashboards/kredarica`, public: the snow at the hut against a pole with metres, with a slider and Play; one winter against all others; the deepest snow of every winter; the chosen date in every year; all days at a glance. It uses the daily values we hold and says the date of the last one.
+- `GET /api/v1/series/days?key=…` gives up to four whole series by the day in one answer.
+- The slider, Play and the picture of all days, made for Lake Cerknica, are parts of their own now (`web/src/dashboard/through/`); nothing changes on that page.
+- To deploy: pull, `jobs restart api`, web build.
+
 ## 2026-12-22: Lake Cerknica: play of the coming days (code)
 
 - A button of its own plays the forecast from today to its last day, one day a second; without a forecast it is not there. Play from the past slows to the same pace when it reaches today. Two violet lines show the lowest and the highest shore expected, and the picture itself says "Forecast" and, after the seventh day, that rain is hardly foreseen.

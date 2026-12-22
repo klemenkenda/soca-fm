@@ -1,12 +1,12 @@
 // The pictures that go with the snow: this winter against all others, the winters side by side, a date in all years.
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 
 import board from '../dashboard.module.css';
 import { Key, Plot, Table, line, monthName } from '../buoy/parts';
 import css from '../lake/lake.module.css';
 import { AllDays } from '../through/AllDays';
 import { usualBySlot } from '../through/days';
-import { BEGINS, choose, dateAt, meanOf, useChosen, winterSlot, type Snow } from './data';
+import { BEGINS, choose, dateAt, meanOf, useFollowing, winterSlot, type Snow } from './data';
 import own from './snow.module.css';
 import { useWords, winterName } from './words';
 
@@ -20,7 +20,7 @@ const y = (v: number) => UP + (1 - Math.min(TOP, v) / TOP) * (H - UP - DOWN);
 const across = (slot: number, width: number) => LEFT + ((slot + 0.5) / 366) * (width - LEFT - RIGHT);
 
 /** A line for every winter: the chosen one over all others, and the one with the most snow. */
-function Lines({ snow, width, year, most }: { snow: Snow; width: number; year: number; most: number | undefined }) {
+const Lines = memo(function Lines({ snow, width, year, most }: { snow: Snow; width: number; year: number; most: number | undefined }) {
   const all = useMemo(
     () =>
       snow.winters.map((w) => ({
@@ -37,11 +37,11 @@ function Lines({ snow, width, year, most }: { snow: Snow; width: number; year: n
   const kind = (w: number) => (w === year ? css.thisYear : w === most ? own.most : own.other);
   const order = (w: number) => (w === year ? 2 : w === most ? 1 : 0);
   return [...all].sort((a, b) => order(a.year) - order(b.year)).map((w) => <path key={w.year} d={w.d} className={kind(w.year)} />);
-}
+});
 
 export function Winter({ snow }: { snow: Snow }) {
   const { t, lang, num, say } = useWords(snow);
-  const index = useChosen(snow);
+  const index = useFollowing(snow);
   const year = snow.winterOf(index);
   const usual = useMemo(() => usualBySlot(snow, winterSlot), [snow]);
   const most = useMemo(() => [...snow.ranked].sort((a, b) => b.deepest - a.deepest)[0], [snow]);
@@ -134,10 +134,13 @@ interface Column {
   at: number;
   part?: boolean;
   here?: boolean;
+  /** Whether its name stands below; by default every few of them. */
+  named?: boolean;
 }
 /** A bar for every year: a click goes to its day. */
 function Columns({ snow, columns, label, idle, read, unit }: { snow: Snow; columns: Column[]; label: string; idle: string; read: (c: Column) => string; unit: string }) {
-  const high = 260;
+  const high = 274;
+  const UP = 26;
   const top = 100 * Math.ceil(Math.max(100, ...columns.map((c) => c.value)) / 100);
   const y = (v: number) => UP + (1 - v / top) * (high - UP - DOWN);
   return (
@@ -168,14 +171,14 @@ function Columns({ snow, columns, label, idle, read, unit }: { snow: Snow; colum
                   height={c.value > 0 ? Math.max(1, y(0) - y(c.value)) : 0}
                   rx={Math.min(2, step / 4)}
                 />
-                {k % every === 0 && k * step < width - LEFT - RIGHT - 20 && (
+                {(c.named ?? k % every === 0) && k * step < width - LEFT - RIGHT - 20 && (
                   <text x={LEFT + (k + 0.5) * step} y={high - 8} textAnchor="middle">
                     {c.name}
                   </text>
                 )}
               </g>
             ))}
-            <text x={LEFT + 4} y={UP + 10} textAnchor="start">
+            <text x={LEFT} y={12} textAnchor="start">
               {unit}
             </text>
           </>
@@ -190,7 +193,7 @@ const TIMES = [[1961, 1990], [1991, 2020]] as const;
 
 export function Ranking({ snow }: { snow: Snow }) {
   const { t, day, num } = useWords(snow);
-  const index = useChosen(snow);
+  const index = useFollowing(snow);
   const [deepestFirst, setDeepestFirst] = useState(false);
   const year = snow.winterOf(index);
   const rank = useMemo(() => new Map(snow.ranked.map((w) => [w.year, 1 + snow.ranked.filter((o) => o.deepest > w.deepest).length])), [snow]);
@@ -214,7 +217,7 @@ export function Ranking({ snow }: { snow: Snow }) {
       </div>
       <Columns
         snow={snow}
-        columns={winters.map((w) => ({ name: winterName(w.year), value: w.deepest, at: w.on, part: !w.whole, here: w.year === year }))}
+        columns={winters.map((w) => ({ name: winterName(w.year), value: w.deepest, at: w.on, part: !w.whole, here: w.year === year, named: deepestFirst ? undefined : w.year % 10 === 0 }))}
         label={t('snow.wintersLabel')}
         unit={t('snow.deepestCm')}
         idle={`${t('snow.winterName', { winter: winterName(year) })}: ${num(now.deepest)} cm, ${day(now.on)}; ${state(year, now.whole)}.`}
@@ -239,14 +242,14 @@ export function Ranking({ snow }: { snow: Snow }) {
 
 export function SameDay({ snow }: { snow: Snow }) {
   const { t, lang, day, depth } = useWords(snow);
-  const index = useChosen(snow);
+  const index = useFollowing(snow);
   const d = snow.date(index);
   const date = new Intl.DateTimeFormat(lang === 'sl' ? 'sl-SI' : 'en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(d);
   const columns: Column[] = [];
   for (let y = snow.date(0).getUTCFullYear(); y <= snow.date(snow.today).getUTCFullYear(); y++) {
     const i = snow.indexOf(Date.UTC(y, d.getUTCMonth(), d.getUTCDate()));
     const value = i > snow.today ? null : snow.value(i);
-    if (value !== null) columns.push({ name: String(y), value, at: i, here: i === index });
+    if (value !== null) columns.push({ name: String(y), value, at: i, here: i === index, named: y % 10 === 0 });
   }
   return (
     <Columns
@@ -268,7 +271,7 @@ export function All({ snow }: { snow: Snow }) {
   return (
     <AllDays
       days={snow}
-      index={useChosen(snow)}
+      index={useFollowing(snow)}
       choose={(i) => go(snow, i)}
       colours={COLOURS}
       step={(v) => STEPS.filter((s) => v >= s).length}

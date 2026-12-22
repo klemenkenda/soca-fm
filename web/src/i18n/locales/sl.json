@@ -121,14 +121,15 @@
     "preset": {
       "last": "Zadnja vrednost, {{day}}",
       "most": "Največ snega, {{day}} ({{v}} cm)",
-      "least": "Zima z najmanj snega, {{winter}} (največ {{v}} cm)"
+      "least": "Najmanj snega: {{winter}}, nikoli več kot {{v}} cm"
     },
     "measured": "Debelina snega je izmerjena na postaji ob koči.",
-    "lastIs": "Zadnja vrednost, ki jo imamo, je za {{day}}; to ni današnja.",
+    "lastIs": "Zadnja vrednost, ki jo imamo, je za {{day}}.",
+    "behind": "To ni današnja: vrednosti pridejo do nas z zamudo dneva ali več.",
     "more": "Vse o postaji",
     "how": "Postaja ARSO Kredarica stoji na 2513 m. Debelino odčitajo enkrat na dan, najverjetneje ob 7. uri zjutraj; novi sneg je tisti, ki je zapadel v 24 urah pred tem. Približno od leta 1985 so debeline večinoma zaokrožene na 5 cm, zato majhne razlike ne pomenijo nič.",
     "zero": "»Brez snežne odeje« pomeni, da tla ob postaji niso bila sklenjeno pokrita. Zaplate so lahko ostale, drugod pa je sneg lahko ležal.",
-    "sceneNote": "Palica, sneg ob njej, človek (175 cm) in običajni razpon so v enem merilu. Koča je manjša od prave in je, tako kot gora, njena belina in padajoče snežinke, kulisa. Veter sneg zelo neenakomerno raznese: nekaj metrov stran je lahko precej debelejši ali tanjši.",
+    "sceneNote": "Palica, sneg ob njej, človek (175 cm) in običajni razpon so v enem merilu. Koča in gora sta kulisa in nista podobni pravima: prava hiša je večja. Kulisa so tudi belina gore in padajoče snežinke. Veter sneg zelo neenakomerno raznese: nekaj metrov stran je lahko precej debelejši ali tanjši.",
     "noForecast": "Napovedi tu ni. Zanjo bi potrebovali sneženje iz vremenskega modela za to višino ter model posedanja in taljenja, preizkušen na teh sedmih desetletjih.",
     "winterLabel": "Debelina snega v zimi {{winter}} in v vseh drugih",
     "winterSays": "V zimi {{winter}} je bilo snega največ {{day}}: {{v}} cm.",
@@ -153,7 +154,7 @@
     "coverDays": "Dni",
     "freshSum": "Ves novi sneg, cm",
     "times": "Največja debelina snega je bila v zimah z začetkom v letih 1961 do 1990 povprečno {{a}} cm, v zimah 1991 do 2020 pa {{b}} cm.",
-    "timesCover": "Najdaljša neprekinjena snežna odeja je trajala {{a}} dni, pozneje {{b}}.",
+    "timesCover": "Najdaljša neprekinjena snežna odeja zime je v prvem od teh obdobij trajala povprečno {{a}} dni, v drugem {{b}}.",
     "timesCare": "Posamezne zime se med seboj razlikujejo precej bolj kot ti povprečji, zato to samo še ne dokazuje spremembe. Prav tako ne vemo, ali se je mesto merjenja kdaj premaknilo.",
     "sameLabel": "Debelina snega na dan {{date}} v vseh letih",
     "sameSays": "Dan {{date}}, leto za letom. Izberite leto in zgoraj se pokaže tisti dan.",

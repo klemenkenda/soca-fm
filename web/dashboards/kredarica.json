@@ -1,5 +1,5 @@
 {
-  "title_en": "Snow at Kredarica, winter after winter",
+  "title_en": "Snow on Kredarica, winter after winter",
   "title_sl": "Sneg na Kredarici, zimo za zimo",
   "access_class": "public",
   "spec": {
@@ -33,21 +33,21 @@
         "id": "sameday",
         "x": 0,
         "y": 24,
-        "w": 6,
+        "w": 12,
         "h": 5
       },
       {
         "id": "years",
-        "x": 6,
-        "y": 24,
-        "w": 6,
+        "x": 0,
+        "y": 29,
+        "w": 12,
         "h": 7
       },
       {
         "id": "note",
         "x": 0,
-        "y": 29,
-        "w": 6,
+        "y": 36,
+        "w": 12,
         "h": 2
       }
     ],
@@ -74,8 +74,8 @@
       },
       "note": {
         "type": "text",
-        "md_en": "**Why the most snow lies in spring.** At 2513 m it is cold enough for the snow to stay from autumn on, so one snowfall is added to another. In most winters it is deepest in March or April, and the last of it melts in June or July.",
-        "md_sl": "**Zakaj je snega največ spomladi.** Na 2513 m je dovolj mrzlo, da sneg od jeseni ostane in se sneženja seštevajo. V večini zim ga je največ marca ali aprila, zadnji pa se stali junija ali julija."
+        "md_en": "**Why the most snow lies in spring.** At 2513 m it is cold enough for the snow to stay from autumn on, so one snowfall is added to another. In most winters it is deepest in March or April, and the last of it melts in June or July.\n\n**What is missing.** The record begins on 1 January 1955, in the middle of a winter, and 50 days are missing in the autumn of 1955. They are hatched, not filled in.",
+        "md_sl": "**Zakaj je snega največ spomladi.** Na 2513 m je dovolj mrzlo, da sneg od jeseni ostane in se sneženja seštevajo. V večini zim ga je največ marca ali aprila, zadnji pa se stali junija ali julija.\n\n**Kaj manjka.** Niz se začne 1. januarja 1955, sredi zime, jeseni 1955 pa manjka 50 dni. Ti so šrafirani in niso zapolnjeni."
       }
     },
     "filters": {

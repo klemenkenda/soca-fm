@@ -1,5 +1,5 @@
 // The snow at the hut: against a pole with metres, a person and a hut for scale, rising and sinking with the slider.
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 
 import { Attribution } from '../../components/Attribution';
@@ -74,24 +74,26 @@ const Person = ({ x }: { x: number }) => (
 );
 
 /** What the depth is on this date in most years, beside the pole. */
-function Bracket({ x, usual, name }: { x: number; usual: Usual; name: string }) {
+function Bracket({ x, usual, name, font }: { x: number; usual: Usual; name: string; font: { fontSize: number } }) {
   const y = (v: number) => GROUND - up(v);
   return (
     <g className={own.usual}>
       <path d={`M${x + 7} ${y(usual.high)}H${x}V${y(usual.low)}H${x + 7}`} />
       <path d={`M${x - 6} ${y(usual.middle)}H${x + 9}`} strokeWidth="4" />
-      <text x={x - 12} y={y(usual.middle) + 5} textAnchor="end">
+      <text style={font} x={x - 12} y={y(usual.middle) + 5} textAnchor="end">
         {name}
       </text>
     </g>
   );
 }
 
-function Drawing({ depth, fresh, usual, width, height, moving, words }: { depth: number | null; fresh: number; usual: Usual | null; width: number; height: number; moving: boolean; words: { usual: string; depth: string } }) {
+function Drawing({ depth, fresh, usual, width, height, moving, words }: { depth: number | null; fresh: number; usual: Usual | null; width: number; height: number; moving: boolean; words: string }) {
   const w = Math.round((600 * width) / height);
   const narrow = w < 900;
   const pole = narrow ? w * 0.36 : w * 0.41;
   const hut = narrow ? w * 0.62 : w * 0.57;
+  // words keep their size on a telephone, where the picture is small
+  const font = { fontSize: (12.5 * 600) / height };
   const move = { transform: `translateY(${-up(depth ?? 0)}px)` };
   return (
     <svg className={css.land} viewBox={`0 0 ${w} 600`} aria-hidden="true">
@@ -128,12 +130,12 @@ function Drawing({ depth, fresh, usual, width, height, moving, words }: { depth:
           <rect key={k} x={pole - 5} y={GROUND - up((k + 1) * 50)} width="10" height={up(50)} fill={k % 2 ? '#fff' : '#d2472f'} stroke="#22303c" strokeWidth="0.800" />
         ))}
         {Array.from({ length: 7 }, (_, k) => (
-          <text key={k} x={pole + 12} y={GROUND - up((k + 1) * 100) + 5} className={own.metre}>
+          <text key={k} style={font} x={pole + 12} y={GROUND - up((k + 1) * 100) + 5} className={own.metre}>
             {k + 1} m
           </text>
         ))}
+        {usual && <Bracket x={pole - 20} usual={usual} name={words} font={font} />}
       </g>
-      {usual && <Bracket x={pole - 20} usual={usual} name={words.usual} />}
       <g className={own.moves} data-moves={moving || undefined} style={move}>
         <Person x={pole + (narrow ? 66 : 92)} />
         {depth !== null && depth > 0 && (
@@ -148,7 +150,7 @@ function Drawing({ depth, fresh, usual, width, height, moving, words }: { depth:
 }
 
 export function Scene({ snow }: { snow: Snow }) {
-  const { t, day, num, depth, say } = useWords(snow);
+  const { t, day, num, say } = useWords(snow);
   const { ref, width } = useWidth();
   const narrow = width > 0 && width < 760;
   const height = narrow ? Math.round(width * 0.92) : Math.min(600, Math.round(width * 0.52));
@@ -176,6 +178,8 @@ export function Scene({ snow }: { snow: Snow }) {
     }
     return out;
   }, [snow, index]);
+  const [opened] = useState(() => Date.now());
+  const behind = opened - snow.date(snow.today).getTime() > 36 * 3_600_000;
   const kind = value === null ? 'none' : index === snow.today ? 'last' : 'past';
   return (
     <div ref={ref}>
@@ -190,7 +194,7 @@ export function Scene({ snow }: { snow: Snow }) {
                 width={width}
                 height={height}
                 moving={!still && playing === null}
-                words={{ usual: t('snow.usual'), depth: depth(value) }}
+                words={t('snow.usual')}
               />
               {value === null && <p className={css.unknown}>{t('snow.unknownLong')}</p>}
             </div>
@@ -198,7 +202,7 @@ export function Scene({ snow }: { snow: Snow }) {
               <section className={css.card} data-kind={index === snow.today ? 'today' : undefined}>
                 <p className={css.tag}>{t(`snow.kind.${kind}`)}</p>
                 <h3 className={css.day}>{day(index)}</h3>
-                {value !== null && <p className={css.area}>{value === 0 ? t('snow.bareShort') : `${num(value)} cm`}</p>}
+                {value !== null && <p className={css.area}>{value === 0 ? t('snow.bareShort') : t('lake.cm', { v: num(value) })}</p>}
                 {fresh !== null && value !== null && <p>{fresh > 0 ? t('snow.freshLong', { v: num(fresh) }) : t('snow.noFresh')}</p>}
                 {mean !== null && <p>{t('snow.mean', { v: num(mean, 1) })}</p>}
               </section>
@@ -237,7 +241,7 @@ export function Scene({ snow }: { snow: Snow }) {
           </div>
           <div className={css.notes}>
             <p>
-              <strong>{t('snow.measured')}</strong> {t('snow.lastIs', { day: day(snow.today) })}
+              <strong>{t('snow.measured')}</strong> {t('snow.lastIs', { day: day(snow.today) })}{behind && ` ${t('snow.behind')}`}
               {snow.entity !== null && (
                 <>
                   {' '}

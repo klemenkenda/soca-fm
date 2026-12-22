@@ -121,14 +121,15 @@
     "preset": {
       "last": "Last value, {{day}}",
       "most": "Deepest snow, {{day}} ({{v}} cm)",
-      "least": "Winter with the least, {{winter}} (at most {{v}} cm)"
+      "least": "Least snow: {{winter}}, never above {{v}} cm"
     },
     "measured": "The depth of the snow is measured at the station by the hut.",
-    "lastIs": "The last value we have is of {{day}}; it is not today's.",
+    "lastIs": "The last value we have is of {{day}}.",
+    "behind": "That is not today's: the values reach us a day or more late.",
     "more": "All about the station",
     "how": "ARSO's station Kredarica stands at 2513 m. The depth is read once a day, most likely at 7 in the morning; new snow is what fell in the 24 hours before. Since about 1985 depths are mostly rounded to 5 cm, so small differences mean nothing.",
     "zero": "“No snow cover” means that the ground at the station was not covered without a break. Patches may have been left, and snow may have lain elsewhere.",
-    "sceneNote": "The pole, the snow at the pole, the person (175 cm) and the usual range are to one scale. The hut is a smaller one than the real house, and like the mountain, its white and the falling flakes it is scenery. The wind makes the snow very uneven: a few metres away it can be much deeper or thinner.",
+    "sceneNote": "The pole, the snow at the pole, the person (175 cm) and the usual range are to one scale. The hut and the mountain are scenery, not a likeness: the real house is larger. The white of the mountain and the falling flakes are scenery too. The wind makes the snow very uneven: a few metres away it can be much deeper or thinner.",
     "noForecast": "There is no forecast here. One would need the snowfall of a weather model for this height and a model of settling and melting, tested on these seven decades.",
     "winterLabel": "Depth of the snow in the winter {{winter}}, and in all others",
     "winterSays": "In the winter {{winter}} the snow was deepest on {{day}}: {{v}} cm.",
@@ -153,7 +154,7 @@
     "coverDays": "Days",
     "freshSum": "All new snow, cm",
     "times": "The deepest snow of a winter was {{a}} cm on average in the winters beginning in 1961 to 1990, and {{b}} cm in those of 1991 to 2020.",
-    "timesCover": "The longest unbroken snow cover lasted {{a}} days, and later {{b}}.",
+    "timesCover": "The longest unbroken snow cover of a winter lasted {{a}} days on average in the first of these periods, and {{b}} in the second.",
     "timesCare": "Single winters differ by far more than these two means, so this alone does not prove a change. We also do not know whether the place of measuring ever moved.",
     "sameLabel": "Depth of the snow on {{date}} in every year",
     "sameSays": "On {{date}}, year by year. Choose a year to see that day above.",
@@ -1809,7 +1810,7 @@
       "exposure_ranking": "Most exposed municipalities",
       "exposure_buildings": "Single buildings",
       "lake": "Lake Cerknica",
-      "snow": "Snow at Kredarica",
+      "snow": "Snow on Kredarica",
       "buoy": "Buoy Vida"
     },
     "counts": {

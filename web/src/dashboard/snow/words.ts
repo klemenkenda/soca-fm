@@ -10,7 +10,7 @@ export function useWords(snow: Snow) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const day = (i: number, dateStyle: 'long' | 'medium' = 'long') => new Intl.DateTimeFormat(locale(lang), { dateStyle, timeZone: 'UTC' }).format(snow.date(i));
-  const num = (v: number, digits = 0) => formatNumber(v, lang, digits);
+  const num = (v: number, digits = 0) => formatNumber(v, lang, digits).replace(/^-/, '−');
   const depth = (v: number | null) => (v === null ? t('snow.unknown') : v === 0 ? t('snow.bare') : t('snow.deep', { v: num(v) }));
   const say = (i: number) => {
     const fresh = snow.fresh[i];

@@ -2262,3 +2262,16 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 - **Three kinds of days look different.** The past; today, with the newest reading; and the days ahead, violet and dashed, the water striped where only a higher level would reach. Without a forecast the slider ends today and says so.
 - **What is not known stays empty.** Days without a level are hatched on the slider and grey in the drawing, and play runs through them. Above the highest level seen from space there is no area. Below 250 cm there is no outline: specks show how much water there is, not where.
 - **Scenery is named as scenery**: hills, trees, reeds, birds and the colours of the floor.
+
+## D-149: The snow on Kredarica has a dashboard, counted by winters (2026-12-22)
+
+**Context.** ARSO's daily depth and new snow at Kredarica (2513 m) go back to 1955, with 50 days missing, all in autumn 1955. The owner asked for a dashboard like those of the buoy Vida and Lake Cerknica: the snow growing and melting, this winter against all others.
+
+- **A winter runs from August to July** and is named by both years. The deepest snow mostly comes in March to May, and some lies into July. A winter that is not over, or lacks more than 60 days, is drawn but not ranked.
+- **The drawing has one scale for what is measured**: the pole, the snow at the pole, a person of 175 cm and the usual range. The hut, the mountain and the falling flakes are scenery, and the page says so.
+- **Zero is called "no snow cover"**, not "0 cm": it means no continuous cover at the station.
+- **No trend is claimed.** The page gives the means of the winters beginning in 1961-1990 and 1991-2020, and says that single winters differ far more and that we do not know whether the place of measuring ever moved. Depths are rounded to 5 cm since about 1985.
+- **No forecast.** It would need the snowfall of a weather model for this height and a model of settling and melting, tested on this record.
+- **Whole series by the day are a route of their own** (`/series/days`), general and not made for this page, so that the next dashboard with a slider through time needs no new one.
+
+**Consequences.** The page is as fresh as the daily archive we hold, and says the date of the last value.
