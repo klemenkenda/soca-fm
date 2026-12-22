@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Kredarica plays smoothly on slow devices too (code)
+
+- When frames come late, the picture of the hut is drawn more lightly, step by step: fewer flakes, fewer points, numbers that change less often. It goes back only after a while. Date and number formats are made once instead of for every text.
+- Measured in a test browser with the processor slowed 4 times, on a phone's size, in Play: 51 to 55 frames a second instead of 13 to 30.
+- The cellar before the hut lies in a slope of snow instead of standing out of it like a block.
+- To deploy: pull, web build.
+
 ## 2026-12-22: Kredarica: the real hut, with snow, sun and what is usual, D-149 (code)
 
 - The scene of `/dashboards/kredarica` is a photograph of the hut (Bojan Marušič, CC0) in which the snow stands as deep as measured, on the ground, the mountain and the roof. Snowfall, clouds, sun and thaw follow the measurements of the day and blend from one day to the next.
