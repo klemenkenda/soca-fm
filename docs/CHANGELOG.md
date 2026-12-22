@@ -11,11 +11,19 @@ Times are local (CET) unless marked UTC.
 - API: `plant_kind` and `power_mw` of an entity, `kinds` of the two types of plants, `plant` and `mw` in the tiles. No stored value changes.
 - To deploy: pull, `jobs restart api`, then the web build. No migration. The tiles are made when asked for; the web asks for them under a new address, so copies kept by browsers do no harm.
 
+## 2026-12-23: Kredarica plays smoothly on slow devices too (code)
+
+- When frames come late, the picture of the hut is drawn more lightly, step by step: fewer flakes, fewer points, numbers that change less often. It goes back only after a while. Date and number formats are made once instead of for every text.
+- Measured in a test browser with the processor slowed 4 times, on a phone's size, in Play: 51 to 55 frames a second instead of 13 to 30.
+- The cellar before the hut lies in a slope of snow instead of standing out of it like a block.
+- Tests of the web app that failed on a busy computer: the code of a page and the slow first look for a role no longer use up the second that a page has to appear.
+
 ## 2026-12-22: The page of a place: long lists folded, air apart from sea (code)
 
 - More than 12 series of one quantity stand behind one line with their number and the time of the newest value: the 42 current series of the buoy Vida no longer push the rest away. Where a place measures in more than one setting (air, sea, rivers), each has a heading.
 - The chart that is open at first is of a series that still reports, where there is one.
 - The pages of Vida and of Lake Cerknica lead to their dashboards. On that of Vida, the sentence about the storms counts those that are listed, and a part whose newest value is marked as invalid says so (the air sensor). A page left open fetches new daily values, and the dashboard is no longer marked as a draft, as saved in the editor.
+
 - To deploy: pull, web build.
 
 ## 2026-12-23: The loader ticks off the working copy of the radiation readings (code)

@@ -1,5 +1,5 @@
 // The snow at the hut: a photograph in which it rises and sinks with the slider, against a pole with metres.
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { Attribution } from '../../components/Attribution';
@@ -11,6 +11,7 @@ import { useStill } from '../through/still';
 import { Timeline } from '../through/Timeline';
 import { choose, useChosen, useSilentSince, winterSlot, type Snow } from './data';
 import { Hut } from './Hut';
+import { LEVELS, pace } from './pace';
 import own from './snow.module.css';
 import { useMeasured } from './weather';
 import { useWords, winterName } from './words';
@@ -39,8 +40,23 @@ export function Scene({ snow }: { snow: Snow }) {
   }, [snow]);
   const here = usual[winterSlot(snow.date(index))] ?? null;
   // Play from the last day shows the winter with the most snow, from its first month on
-  const player = usePlay(snow, index, choose, marks.most ? marks.most.from + 60 : 0);
-  const { playing, go } = player;
+  // while it plays, the numbers change only as often as this device can follow; the picture glides by itself
+  const told = useRef(0);
+  const tell = useCallback(
+    (i: number | null) => {
+      const time = performance.now();
+      if (i !== null && i < snow.today && time - told.current < LEVELS[pace.level]!.words) return;
+      told.current = time;
+      choose(i);
+    },
+    [snow],
+  );
+  const player = usePlay(snow, index, tell, marks.most ? marks.most.from + 60 : 0);
+  const { playing } = player;
+  const go = (i: number | null) => {
+    told.current = 0;
+    player.go(i);
+  };
   const others = useMemo(() => {
     const d = snow.date(index);
     const out = [];
@@ -104,7 +120,7 @@ export function Scene({ snow }: { snow: Snow }) {
           <p className={own.credit}>
             <a href="https://commons.wikimedia.org/wiki/File:Kredarica_2.jpg">{t('snow.photo')}</a>
           </p>
-          <Controls days={snow} index={index} player={player} />
+          <Controls days={snow} index={index} player={{ ...player, go }} />
           <Timeline
             days={snow}
             index={index}

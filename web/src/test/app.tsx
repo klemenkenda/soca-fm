@@ -1,5 +1,5 @@
 // The whole application in a test: a router in memory and an API that answers from a table.
-import { render } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 
 import { createApp } from '../app';
@@ -28,8 +28,17 @@ export function stubApi(answers: Record<string, Answer>) {
   return calls;
 }
 
+let looked = false;
+
 export async function renderApp(at = '/', pages: Page[] = PAGES, lang = 'en') {
   await i18n.changeLanguage(lang);
   const app = createApp(pages, (routes) => createMemoryRouter(routes, { initialEntries: [at] }));
-  return { ...app, ...render(app.element) };
+  const view = render(app.element);
+  // `findBy…` gives a page one second, and that second is for the page. Two slow things of the test itself would use it
+  // up on a busy computer: loading the code of a page that is fetched when it is opened, and the first look for a role
+  // in a file, which alone can take longer than a second.
+  await act(() => vi.dynamicImportSettled());
+  if (!looked) screen.queryByRole('link', { name: 'warm up' });
+  looked = true;
+  return { ...app, ...view };
 }
