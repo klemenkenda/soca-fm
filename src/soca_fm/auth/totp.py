@@ -1,6 +1,6 @@
 """The second factor (plan 17 step 9): a six-digit code from an authenticator app, RFC 6238.
 
-For the roles ``operator`` and ``admin``, and optional (D-109): a person sets it up on the page of the
+For the roles ``operator`` and ``admin``, and optional (D-110): a person sets it up on the page of the
 own account. Who has done so gives a code at every login, whichever way they came; until then the
 session acts as an ``analyst`` (``Access.pending_role`` says what it waits for): it sees what the
 person's grants allow and can change nothing an operator or admin can. With the setting

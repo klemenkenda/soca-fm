@@ -1781,7 +1781,20 @@ The owner: "road segments do not show in my objects chart, it says that 155,357 
 
 The owner decided so when the sections of D-107 were on the map. The table with their lines came under the terms of NAP's B2B registration, and no public licence was found. The class of these entities is `restricted`: a person sees them, their names and their lines after logging in, when the account's `data_class` allows it. The positions of NAP's stations, car parks and charging sites stay public, as before. To open them again: one line in `registry/normalise.py`, once NAP's terms are known to allow it.
 
-## D-109: The second factor is optional, and is set up with a QR code (2026-12-22)
+## D-109: atena takes over single feeds that sentinel cannot get (2026-12-22)
+
+On 21 December the ssh key of sentinel stopped working at 22:29. The weather of ARSO comes over atena since ARSO's server does not answer sentinel, so it stopped, until 00:07. atena stood by, as D-023 has it, for a sentinel that is silent as a whole; this one was collecting everything else. The owner had expected atena to step in.
+
+**Decision.** Sentinel's supervisor names the live feeds it has not got for 1.5 of their periods, of the services atena stands by for (only `arso_live` today), and `/api/v1/ready` gives them as `hand_over`. atena, which asks that address every 2 minutes, runs the service with those feeds only, and stops when they are no longer named.
+
+- **Sentinel decides**, because it knows why a feed is missing. Nothing is handed over while ARSO refuses sentinel or drops it through atena too (the pause of the gate, `_arso_net`), so that atena is not blocked as well, nor while a person has paused the job.
+- **Not both all the time**: ARSO blocks who asks too often, and atena is the way round it.
+- **How a poll gets into the archive** is unchanged: `pull_backup` takes what falls into a hole of sentinel's own polls (D-023). It needs the same ssh key. Without it the polls wait on atena, for up to 14 days.
+- When the site does not answer, atena stays with what it was last told, until after about 8 minutes it takes over everything.
+
+**What it does not do.** The first 45 minutes of a failure stay a hole of up to an hour or so for weather and rivers: the feeds show only the present.
+
+## D-110: The second factor is optional, and is set up with a QR code (2026-12-22)
 
 The owner: "currently, we do not need 2FA, there is no emergency, so this should be optional". Changes D-039 and the last word of D-097 on it.
 

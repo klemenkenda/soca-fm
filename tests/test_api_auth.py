@@ -35,7 +35,7 @@ def world(db_schema, monkeypatch):
     sep = "&" if "?" in db_schema.url else "?"
     monkeypatch.setenv("SOCA_FM_DATABASE_URL", f"{db_schema.url}{sep}options=-csearch_path%3D{db_schema.name},public")
     monkeypatch.setenv("SOCA_FM_SITE_URL", SITE)
-    monkeypatch.setenv("SOCA_FM_REQUIRE_SECOND_FACTOR", "1")  # the strict way; without it: the test of D-109
+    monkeypatch.setenv("SOCA_FM_REQUIRE_SECOND_FACTOR", "1")  # the strict way; without it: the test of D-110
     for name in ("GOOGLE", "GITHUB"):
         monkeypatch.setenv(f"SOCA_FM_{name}_CLIENT_ID", f"{name.lower()}-client")
         monkeypatch.setenv(f"SOCA_FM_{name}_CLIENT_SECRET", f"{name.lower()}-secret")

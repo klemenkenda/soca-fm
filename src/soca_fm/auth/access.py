@@ -63,7 +63,7 @@ WITHOUT_SECOND_FACTOR = "analyst"
 
 
 def second_factor_required() -> bool:
-    """Whether these roles need one even when the person has set none up (D-109: not by default)."""
+    """Whether these roles need one even when the person has set none up (D-110: not by default)."""
     return config.value("SOCA_FM_REQUIRE_SECOND_FACTOR").lower() not in ("", "0", "false", "no")
 
 

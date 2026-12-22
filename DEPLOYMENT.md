@@ -313,7 +313,7 @@ Once per installation:
 | **Incident: cut all access now** | `python -m soca_fm.auth logout-all` (ends every session, revokes every API token). The whole procedure: `docs/INCIDENT.md` |
 
 - A role says what one may do; a grant says what one may see. A new account sees what the public sees.
-- **`operator` and `admin` can set up a second factor** (D-109): an authenticator app on the phone (any that does TOTP), from the page My account, with a QR code. Every login of that person then asks for the six-digit code at `/login/code`. `SOCA_FM_REQUIRE_SECOND_FACTOR=1` makes it a must for both roles, at once and also for sessions that are open. Until the code is given the session is that of an `analyst`. The machine's clock must be right to within half a minute, or codes are refused.
+- **`operator` and `admin` can set up a second factor** (D-110): an authenticator app on the phone (any that does TOTP), from the page My account, with a QR code. Every login of that person then asks for the six-digit code at `/login/code`. `SOCA_FM_REQUIRE_SECOND_FACTOR=1` makes it a must for both roles, at once and also for sessions that are open. Until the code is given the session is that of an `analyst`. The machine's clock must be right to within half a minute, or codes are refused.
 - Switching an account off ends its sessions and stops its tokens at once. The last admin cannot be switched off.
 - If the admin's provider account is lost: switch the account off in the database as the owner role (`UPDATE app_user SET enabled = false WHERE role = 'admin'`), then run `bootstrap-admin` again.
 - Everything above is written to `audit_log`. The read-only role cannot read accounts, identities, sessions, invitations, tokens or grants.
@@ -566,7 +566,7 @@ Ubuntu 20.04, 16 cores, 125 GB RAM, no NVIDIA driver, clock in UTC. We have no r
 What it does:
 
 - **Parallel polling** of `nap`, `traffic_nap` and `plants_live`. Every 30 minutes sentinel's job `pull_backup` fetches only the polls sentinel missed.
-- **Standby** for `arso_live`: it starts only when sentinel has been silent for about 8 minutes.
+- **Standby** for `arso_live`: it runs when sentinel has been silent for about 8 minutes (all feeds), and since D-109 also for single feeds that sentinel, though running, has not got for 1.5 of their periods (weather and rivers 45 minutes, air 9 hours). Sentinel says which in `hand_over` of `/api/v1/ready`; atena asks every 2 minutes and stops when sentinel has them again. `pull_backup` fills the hole. Nothing is handed over while ARSO refuses sentinel (`data\_cache\arso_net.json`, `paused_until`) or while the job is paused.
 - **Alert** by e-mail when sentinel is down.
 - **Way round ARSO blocks:** when ARSO does not answer sentinel, requests go through an ssh tunnel over atena. Nothing is installed there for this.
 - It also holds the old IJS crawls read by the `atena` source (D-026). Treat them as read-only.

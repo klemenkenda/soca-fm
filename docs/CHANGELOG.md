@@ -24,6 +24,11 @@ Times are local (CET) unless marked UTC.
 - Zagorje, LJ Bežigrad, MB Titova, CE bolnica, NG Grčna and Koper had no forecast of PM10: `eea_aq` has two hourly series for each, one that ended years ago (2008 to 2011) and one that runs, and of several none was used. Now the one still measured when the live series began is used, if there is exactly one. Checked on sentinel from 11 to 18 December: 168 hours at each station, correlation 1.000 with the live values, mean difference 0.25 µg/m³ (rounding).
 - To deploy: pull and restart the forecast job.
 
+## 2026-12-22: atena takes over single feeds of ARSO (code)
+
+- Until now atena collected `arso_live` only when sentinel was silent as a whole. Now sentinel hands over the feeds it has not got for 1.5 of their periods, and takes them back when it has them (D-109). New field `hand_over` in `GET /api/v1/ready`.
+- To deploy: pull on sentinel, `jobs restart api`; pull on atena. The supervisors start again by themselves. No migration, `web/` need not be built (only its types changed).
+
 ## 2026-12-22 00:20: Plan 16, year calendars and the board's six hours deployed on sentinel
 
 - `main` at `21035e4`: `python -m soca_fm.api.dashboards sync` (`air` and `energy` changed), `npm run build`. Checked as a visitor: both calendars get their days (352 and 366), `/board` and `/situation` load without errors. Interventions are not shown to visitors, so the six hours are checked by tests only.

@@ -52,7 +52,7 @@ State of each control: **have** (in the code or on the machines today), **part 1
 
 | Path | Control | State |
 |---|---|---|
-| Taking over the person's Google or GitHub account | We depend on the provider here. Second factor of our own (TOTP) for `operator` and `admin`, optional since D-109: without one, the provider's account or the password alone opens the role; sessions end after 12 idle hours and after 7 days | part 2 (`auth/totp.py`; not yet tried with a real app); part 1 (session limits) |
+| Taking over the person's Google or GitHub account | We depend on the provider here. Second factor of our own (TOTP) for `operator` and `admin`, optional since D-110: without one, the provider's account or the password alone opens the role; sessions end after 12 idle hours and after 7 days | part 2 (`auth/totp.py`; not yet tried with a real app); part 1 (session limits) |
 | Guessing a password, or trying ones leaked elsewhere | At least 10 characters and not a common one; ten tries a minute per address and ten in a quarter of an hour per account; the same answer and the same work for a name that does not exist; a second factor for `operator` and `admin`. Passwords are not checked against lists of leaked ones | D-097 (`auth/passwords.py`) |
 | Reading passwords from a copy of the database | Salted scrypt, 32 MB for one guess | D-097 |
 | Taking a released GitHub user name, or an e-mail address | Accounts are bound to the provider's permanent id, never to a name or address; identities are never linked by e-mail | part 1 |
