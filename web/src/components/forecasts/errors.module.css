@@ -1,0 +1,23 @@
+.graphs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 14px; margin: 0 0 12px; }
+.graph { margin: 0; padding: 12px 14px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.graph figcaption { display: grid; align-content: start; gap: 2px; min-height: 62px; font-size: 13px; color: var(--muted); }
+.graph figcaption b { font-size: 14px; font-weight: 600; color: var(--fg); }
+.graph svg { display: block; width: 100%; height: auto; overflow: visible; }
+.graph text { font-size: 10.5px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.graph text[data-value] { font-size: 11.5px; font-weight: 600; fill: var(--fg); }
+.grid { stroke: var(--line); stroke-width: 1; }
+.at { stroke: var(--line-strong); stroke-width: 1; }
+.model { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.dot { fill: var(--accent); stroke: var(--panel-solid); stroke-width: 2; }
+.guess { fill: none; stroke: var(--dim); stroke-width: 2; stroke-dasharray: 5 4; }
+.guessDot { fill: var(--dim); stroke: var(--panel-solid); stroke-width: 2; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0 0 12px; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+.legend li { display: flex; align-items: center; gap: 8px; }
+.legend svg { width: 26px; height: 8px; }
+.table { margin: 0 0 16px; font-size: 13px; }
+.table summary { cursor: pointer; color: var(--accent); }
+.scroll { overflow-x: auto; }
+.table table { margin-top: 8px; border-collapse: collapse; }
+.table th, .table td { padding: 5px 18px 5px 0; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.table th { font-weight: 500; color: var(--muted); }
+.table td { font-variant-numeric: tabular-nums; }

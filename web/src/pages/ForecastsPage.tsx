@@ -20,6 +20,8 @@ import type { OfficialHazard } from '../components/board/official';
 import { Expected } from '../components/alerts/Expected';
 import { Attribution } from '../components/Attribution';
 import { Answer, NoData } from '../components/states';
+import { ErrorGraphs, rough } from '../components/forecasts/ErrorGraphs';
+import { DepthPairs, inOrder, isDepth, Wells, type Order } from '../components/forecasts/Wells';
 import { SmallCurve } from '../components/status/SmallCurve';
 import { StateIcon } from '../components/status/StateIcon';
 import css from '../components/status/status.module.css';
@@ -60,7 +62,7 @@ export function ForecastsPage() {
               {HAZARDS_OF[group.id] && <OfficialWarnings hazards={HAZARDS_OF[group.id]} />}
               <Expected group={group.id} most={30} />
               <GroupFacts group={group} />
-              <GroupSeries key={group.id} group={group.id} />
+              <GroupSeries key={group.id} group={group.id} daily={group.step_s >= 86400} />
             </>
           );
         }}
@@ -92,47 +94,27 @@ export function GroupFacts({ group }: { group: ForecastGroup }) {
         {'. '}
         {t(`forecast.modelShort.${group.model}`, { defaultValue: '' })}
       </p>
-      {group.skill.length > 0 && (
-        <>
-          <p>{t('forecasts.skill')}</p>
-          <ul className={css.skill}>
-            {group.skill.map((s) => (
-              <li key={s.lead_bucket}>
-                <b>{`${formatNumber(100 * s.skill, lang, 0)} %`}</b>
-                <span>{t(`forecast.leads.${s.lead_bucket}`)}</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      <ErrorGraphs errors={group.errors} daily={group.step_s >= 86400} />
     </section>
   );
 }
 
-/** How good the forecasts of a series were on history: R2, then the error in its unit and in percent. */
+/** How far off the forecasts of a series were on history, in its unit; R2 for those who read it. */
 function Accuracy({ accuracy, unit }: { accuracy: ForecastSeriesItem['accuracy']; unit: string | null | undefined }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  if (accuracy?.rmse == null) return <span className={page.sub}>{t('forecasts.notTried')}</span>;
-  const rmse = `${formatNumber(Number(accuracy.rmse.toPrecision(2)), lang, 3)} ${formatUnit(unit)}`;
+  if (accuracy?.mae == null) return <span className={page.sub}>{t('forecasts.notTried')}</span>;
   return (
     <>
-      {accuracy.r2 != null && <span className={css.r2}>{`R² ${r2Text(accuracy.r2, lang, t)}`}</span>}
-      <span className={page.sub}>{t('forecasts.rmse', { value: rmse })}</span>
-      {accuracy.share != null && (
-        <span className={page.sub}>
-          {t('forecasts.share', {
-            share: `${formatNumber(100 * accuracy.share, lang, accuracy.share < 0.1 ? 1 : 0)} %`,
-          })}
-        </span>
-      )}
+      <span className={css.r2}>{`± ${rough(accuracy.mae, lang)} ${formatUnit(unit)}`}</span>
+      {accuracy.r2 != null && <span className={page.sub}>{`R² ${r2Text(accuracy.r2, lang, t)}`}</span>}
     </>
   );
 }
 
 const SHOWN = 100;
 
-function GroupSeries({ group }: { group: string }) {
+function GroupSeries({ group, daily }: { group: string; daily: boolean }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const series = useForecastSeries(group);
@@ -142,6 +124,7 @@ function GroupSeries({ group }: { group: string }) {
   const [search, setSearch] = useState('');
   const [quantity, setQuantity] = useState('');
   const [all, setAll] = useState(false);
+  const [order, setOrder] = useState<Order>('place');
   const nameOf = (code: string | null | undefined) =>
     code ? (quantities.data?.get(code)?.name ?? plainCode(code)) : '';
   return (
@@ -153,8 +136,12 @@ function GroupSeries({ group }: { group: string }) {
             (!quantity || s.quantity === quantity) &&
             `${s.place ?? ''} ${s.name ?? ''}`.toLocaleLowerCase(lang).includes(search.trim().toLocaleLowerCase(lang)),
         );
-        const rows = all ? found : found.slice(0, SHOWN);
+        const wells = data.items.filter(isDepth);
+        const sorted = order === 'place' ? found : inOrder(found, order);
+        const rows = all ? sorted : sorted.slice(0, SHOWN);
         return (
+          <>
+          {wells.length > 0 && <Wells wells={wells} />}
           <section className={page.section} aria-label={t('forecasts.series')}>
             <div className={css.filters}>
               <input
@@ -174,6 +161,15 @@ function GroupSeries({ group }: { group: string }) {
                   {codes.map((code) => (
                     <option key={code} value={code}>
                       {nameOf(code)}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {wells.length > 0 && (
+                <select value={order} aria-label={t('wells.order')} onChange={(e) => setOrder(e.target.value as Order)}>
+                  {(['place', 'rise', 'fall'] as const).map((o) => (
+                    <option key={o} value={o}>
+                      {t(`wells.orders.${o}`)}
                     </option>
                   ))}
                 </select>
@@ -214,6 +210,9 @@ function GroupSeries({ group }: { group: string }) {
                             )}
                           </td>
                           <td>
+                            {isDepth(s) ? (
+                              <DepthPairs well={s} />
+                            ) : (
                             <dl className={css.pairs}>
                               <dt>{t('forecasts.now')}</dt>
                               <dd title={s.measured_at ? formatTime(s.measured_at, lang) : undefined}>
@@ -225,6 +224,7 @@ function GroupSeries({ group }: { group: string }) {
                                 {s.highest_at && <small>{formatTime(s.highest_at, lang)}</small>}
                               </dd>
                             </dl>
+                            )}
                           </td>
                           <td>
                             <Accuracy accuracy={s.accuracy} unit={s.unit} />
@@ -241,9 +241,10 @@ function GroupSeries({ group }: { group: string }) {
                 {t('forecasts.showAll', { n: formatNumber(found.length, lang) })}
               </button>
             )}
-            <p className={css.reading}>{t('forecasts.accuracyNote')}</p>
+            <p className={css.reading}>{t(daily ? 'forecasts.accuracyNoteDaily' : 'forecasts.accuracyNote')}</p>
             <Attribution credits={data.attribution} />
           </section>
+          </>
         );
       }}
     </Answer>

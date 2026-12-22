@@ -4079,7 +4079,7 @@
       },
       "ForecastAccuracy": {
         "additionalProperties": false,
-        "description": "How good the model was on history (back-tests), over the first 24 hours of its forecasts.",
+        "description": "How good the model was on history (back-tests), over the first 24 hours of its forecasts; for a group with\na value a day, over the days 4 to 7.",
         "properties": {
           "first": {
             "format": "date",
@@ -4279,6 +4279,66 @@
         "title": "ForecastCurves",
         "type": "object"
       },
+      "ForecastError": {
+        "additionalProperties": false,
+        "properties": {
+          "lead_bucket": {
+            "description": "First hour of the range of lead times.",
+            "title": "Lead Bucket",
+            "type": "integer"
+          },
+          "mae": {
+            "description": "Mean absolute error on history, in `unit`: the median over the series.",
+            "title": "Mae",
+            "type": "number"
+          },
+          "mae_reference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same of the reference model, on the same forecasts.",
+            "title": "Mae Reference"
+          },
+          "n_series": {
+            "title": "N Series",
+            "type": "integer"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "lead_bucket",
+          "mae",
+          "n_series"
+        ],
+        "title": "ForecastError",
+        "type": "object"
+      },
       "ForecastEvaluation": {
         "additionalProperties": false,
         "properties": {
@@ -4338,6 +4398,14 @@
             ],
             "description": "The scheduler's own words; operators only.",
             "title": "Detail"
+          },
+          "errors": {
+            "description": "How far off the forecasts usually were, in real units.",
+            "items": {
+              "$ref": "#/components/schemas/ForecastError"
+            },
+            "title": "Errors",
+            "type": "array"
           },
           "every_s": {
             "anyOf": [
@@ -4445,6 +4513,11 @@
             "title": "State",
             "type": "string"
           },
+          "step_s": {
+            "description": "The time between two values. From a day on, a value is the mean of the step before it.",
+            "title": "Step S",
+            "type": "number"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -4458,8 +4531,10 @@
           "model",
           "models",
           "reference",
+          "step_s",
           "horizon_s",
-          "skill"
+          "skill",
+          "errors"
         ],
         "title": "ForecastGroup",
         "type": "object"
@@ -4727,6 +4802,52 @@
               }
             ],
             "title": "In 6H"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last value of the median curve: where it ends.",
+            "title": "Last"
+          },
+          "last_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last At"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
           },
           "measured": {
             "anyOf": [
@@ -10699,6 +10820,18 @@
       "SeriesForecast": {
         "additionalProperties": false,
         "properties": {
+          "beside": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When `group` is null: a series of the same quantity at the same place that is forecast.",
+            "title": "Beside"
+          },
           "evaluation": {
             "items": {
               "$ref": "#/components/schemas/ForecastEvaluation"
@@ -18558,7 +18691,7 @@
     },
     "/api/v1/forecasts/{group}/series": {
       "get": {
-        "description": "Per series the newest measurement and the median of the forecast: in 6 hours, in 24 hours, and the\nhighest value it reaches, with the accuracy of the model on history. The whole curve is at `/series/{series_id}/forecast`.",
+        "description": "Per series the newest measurement and the median of the forecast: in 6 hours, in 24 hours, and the\nhighest and the last value it reaches, with the accuracy of the model on history. The whole curve is at `/series/{series_id}/forecast`.",
         "operationId": "forecast_series_api_v1_forecasts__group__series_get",
         "parameters": [
           {

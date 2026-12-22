@@ -14,6 +14,16 @@ export function SeriesForecast({ series }: { series: Series }) {
   const lang = i18n.language;
   const answer = useForecast(series.series_id);
   const data = answer.data;
+  // the live feed of a well is not forecast, but the hourly readings of the same well are
+  if (data?.beside != null)
+    return (
+      <section className={page.section} aria-label={t('forecast.title')}>
+        <h2>{t('forecast.title')}</h2>
+        <p className={css.summary}>
+          {t('forecast.beside')} <Link to={`/series/${data.beside}`}>{t('forecast.besideLink')}</Link>
+        </p>
+      </section>
+    );
   // most series are not forecast: then the page says nothing about forecasts
   if (!data || (!data.forecast && data.evaluation.length === 0)) return null;
   const unit = formatUnit(series.unit);

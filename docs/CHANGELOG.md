@@ -136,6 +136,13 @@ sentinel at `92e9574`: API restarted, `public` made, web built. `/dashboards/pub
 - `meteoalarm` also runs on atena; `pull_backup` takes over the changes sentinel missed.
 - After the pull on sentinel: `jobs restart arso_live` and `jobs restart api`, then pull on atena. Until sentinel's next poll of the air (every 6 hours) atena collects the two air feeds once, because their age is not known yet.
 
+## 2026-12-22: Plan 13, groundwater on the Forecasts page, and errors that can be read (code)
+
+- Asked by the owner. Groundwater (its forecasts are PR #219): a map of where the water rises and falls in seven days, and per well the depth now, in seven days and the change; it can be ordered by the change. The mean of a day is drawn in the middle of the day.
+- The live feed of a well has no forecast; its page now leads to the hourly readings that have one (`beside` in `/series/{id}/forecast`).
+- For every group the percentages against the reference are replaced by graphs of the usual error in the unit of what is measured, by lead time, beside that of a simple guess (`errors` in `/forecasts`), with a sentence that says what it is. In the list each place has its mean error and R².
+- To deploy: pull, `jobs restart api`, `npm run build` in `web`. No migration.
+
 ## 2026-12-22: Plan 13, PM10 at six more stations is forecast (code)
 
 - Zagorje, LJ Bežigrad, MB Titova, CE bolnica, NG Grčna and Koper had no forecast of PM10: `eea_aq` has two hourly series for each, one that ended years ago (2008 to 2011) and one that runs, and of several none was used. Now the one still measured when the live series began is used, if there is exactly one. Checked on sentinel from 11 to 18 December: 168 hours at each station, correlation 1.000 with the live values, mean difference 0.25 µg/m³ (rounding).

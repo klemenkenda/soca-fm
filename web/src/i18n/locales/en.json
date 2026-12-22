@@ -247,6 +247,8 @@
   "forecast": {
     "title": "Forecast",
     "run": "{{model}}, issued {{issued}}, reaching to {{to}}.",
+    "beside": "This series has no forecast of its own, but the same quantity at the same place has one.",
+    "besideLink": "See the forecast",
     "band": "Its curve is in the chart above.",
     "none": "No current forecast of the model {{model}} is stored for this series.",
     "origin": {
@@ -1497,6 +1499,31 @@
     },
     "openForecasts": "See the forecasts"
   },
+  "wells": {
+    "title": "Where the water will rise and fall",
+    "counts": "In seven days the water is expected higher at {{rise}} wells and lower at {{fall}}; at {{steady}} the change is under {{cm}} cm.",
+    "mapLabel": "Map of the wells by the change expected in seven days",
+    "order": "Order",
+    "orders": {
+      "place": "By name",
+      "rise": "Rising most first",
+      "fall": "Falling most first"
+    },
+    "now": "Depth now",
+    "in7days": "In 7 days",
+    "water": "Water",
+    "above": "{{value}} above the surface",
+    "same": "no change",
+    "higher": "{{value}} higher",
+    "lower": "{{value}} lower",
+    "classes": {
+      "fallMuch": "lower by {{large}} cm or more",
+      "fall": "lower by {{small}} to {{large}} cm",
+      "steady": "under {{small}} cm either way",
+      "rise": "higher by {{small}} to {{large}} cm",
+      "riseMuch": "higher by {{large}} cm or more"
+    }
+  },
   "forecasts": {
     "title": "Forecasts",
     "lead": "What the models expect in the next hours and days. Open a place to see the whole curve with its band.",
@@ -1505,6 +1532,7 @@
     "series": "Places",
     "group": {
       "rivers": "Rivers",
+      "groundwater": "Groundwater",
       "air": "Air quality",
       "sea": "Sea",
       "power": "Electricity",
@@ -1512,7 +1540,17 @@
     },
     "newest": "The newest is of {{time}}.",
     "noRun": "No forecast has been made yet.",
-    "skill": "On history the error was this much smaller than that of a simple reference (the same hour one cycle earlier):",
+    "usualError": "Usual error.",
+    "usualErrorIs": "How far the forecasts were from what was later measured, on average, when tried on history. An error of 10 cm means that the forecast usually missed by about 10 cm, up or down. Lower is better, and it grows the further ahead a forecast looks. The dashed line is a simple guess: the gap between the lines is what the model adds. The numbers are those of a middling place: half of the places do better, half worse.",
+    "ours": "our forecast",
+    "guess": "simple guess: the same as one cycle earlier (a day, for electricity a week)",
+    "guessDaily": "simple guess: nothing changes",
+    "offBy": "off by {{value}}",
+    "guessOffBy": "simple guess {{value}}",
+    "graphOf": "{{quantity}}: the usual error by how far ahead the forecast looks",
+    "rmse": "RMSE {{value}}",
+    "share": "mean error {{share}}",
+    "ahead": "Looking ahead",
     "search": "Find a place",
     "place": "Place",
     "quantity": "Quantity",
@@ -1526,10 +1564,9 @@
     "curveOf": "{{place}}, {{quantity}}: a week measured and the forecast",
     "values": "Measured and expected",
     "accuracy": "Accuracy on history",
-    "accuracyNote": "The accuracy is that of the first 24 hours of a forecast, tried on history. R² is 1 for a perfect forecast and 0 for one no better than the mean of the series. RMSE is the usual size of the error. The error in percent is of the mean measured value; levels and temperatures have none, because their zero is a convention.",
+    "accuracyNote": "The accuracy is how far off the first 24 hours of a forecast were on average, tried on history. R² is 1 for a perfect forecast and 0 for one no better than the mean of the series.",
+    "accuracyNoteDaily": "The accuracy is how far off the days 4 to 7 of a forecast were on average, tried on history. R² is 1 for a perfect forecast and 0 for one no better than the mean of the series.",
     "notTried": "not tried on history yet",
-    "rmse": "RMSE {{value}}",
-    "share": "mean error {{share}}",
     "model": "The values are predicted by the model",
     "seriesCount_one": "{{count}} series",
     "seriesCount_other": "{{count}} series"

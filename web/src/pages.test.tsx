@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { placed } from './components/SeriesChart';
 import en from './i18n/locales/en.json';
 import sl from './i18n/locales/sl.json';
 import { ANONYMOUS, person, renderApp, stubApi } from './test/app';
@@ -232,6 +233,27 @@ test('a forecast series shows the newest run of one model and how good the model
   expect(rows[1]).toHaveTextContent('82 %');
   expect(rows[2]).toHaveTextContent('-20 %'); // and worse beyond six hours
   expect(within(live!).getAllByRole('row')[1]).toHaveTextContent('+50 %');
+});
+
+test('the live feed of a well leads to the readings of the well that are forecast', async () => {
+  stubApi({
+    ...BASE,
+    'GET /api/v1/series/2': { body: { ...SERIES, latest: LATEST, attribution: [CREDIT], meta: {} } },
+    'GET /api/v1/series/2/data': { body: DATA },
+    'GET /api/v1/series/2/rules': { body: { series_id: 2, items: [] } },
+    'GET /api/v1/series/2/forecast': {
+      body: { series_id: 2, group: null, model: null, models: [], reference: 'seasonal_naive', beside: 7, forecast: null, evaluation: [] },
+    },
+  });
+  await renderApp('/series/2');
+  const part = within(await screen.findByRole('region', { name: 'Forecast' }));
+  expect(part.getByRole('link', { name: 'See the forecast' })).toHaveAttribute('href', '/series/7');
+});
+
+test('the mean of a day lies in the middle of the day over hourly readings', () => {
+  expect(placed('2026-12-23T00:00:00Z', '1 days 00:00:00', 3600)).toBe('2026-12-22T12:00:00.000Z');
+  expect(placed('2026-12-23T00:00:00Z', '1 days 00:00:00', 86400)).toBe('2026-12-23T00:00:00Z');
+  expect(placed('2026-12-23T01:00:00Z', '0 days 01:00:00', 3600)).toBe('2026-12-23T01:00:00Z');
 });
 
 test('a series that nothing forecasts says nothing about forecasts', async () => {

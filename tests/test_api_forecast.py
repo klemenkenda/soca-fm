@@ -178,7 +178,7 @@ def test_a_station_we_do_not_forecast_has_the_weather_of_the_nearest_grid_point(
     assert ours["weather_km"] is None and ours["forecast"]["kind"] == "baseline"
 
 
-def test_another_model_may_be_asked_for_and_what_is_not_forecast_says_so(app, forecasts, insider):  # noqa: F811
+def test_another_model_may_be_asked_for_and_what_is_not_forecast_says_so(app, forecasts, insider, twin):  # noqa: F811
     anybody = TestClient(app)
     other = ok(anybody.get(V1 + f"/series/{PM10}/forecast", params={"model": "seasonal_naive"}), models.SeriesForecast)
     assert other["model"] == "seasonal_naive" and other["forecast"]["values"][0]["p50"] == 31.0
@@ -191,6 +191,18 @@ def test_another_model_may_be_asked_for_and_what_is_not_forecast_says_so(app, fo
     assert anybody.get(V1 + "/series/999999/forecast").status_code == 404
     assert insider.get(V1 + f"/series/{INTERNAL}/forecast").status_code == 200
 
+    # the same quantity at the same place is forecast: the answer leads there, unless the reader may not see it
+    assert none["beside"] is None
+    with twin.connect() as conn:
+        conn.execute("UPDATE series s SET entity_id = o.entity_id, quantity_id = o.quantity_id FROM series o "
+                     "WHERE s.series_id = 14 AND o.series_id = %s", [PM10])  # fmt: skip
+    app.state.cache.clear()
+    assert ok(anybody.get(V1 + "/series/14/forecast"), models.SeriesForecast)["beside"] == PM10
+    with twin.connect() as conn:
+        conn.execute("UPDATE series SET access_class = 'internal' WHERE series_id = %s", [PM10])
+    app.state.cache.clear()
+    assert ok(anybody.get(V1 + "/series/14/forecast"))["beside"] is None
+
 
 def test_the_groups_are_listed_with_their_state_and_what_they_say(app, forecasts, twin):  # noqa: F811
     anybody = TestClient(app)
@@ -199,6 +211,9 @@ def test_the_groups_are_listed_with_their_state_and_what_they_say(app, forecasts
     assert air["last"].startswith("2026-12-16T06:20") and air["reason"] == "late"
     # 1 - 3.5/4 in the first six hours, twice as bad as the reference after them; live scores are left out
     assert [(x["lead_bucket"], round(x["skill"], 3)) for x in air["skill"]] == [(1, 0.125), (7, -1.0)]
+    # in the unit of what is measured: (10 * 2 + 30 * 4) / 40, beside the reference on the same forecasts
+    assert [(x["lead_bucket"], x["mae"], x["mae_reference"]) for x in air["errors"]] == [(1, 3.5, 4.0), (7, 6.0, 3.0)]
+    assert air["step_s"] == 3600
     said = ok(anybody.get(V1 + "/forecasts/air/series"), models.ForecastSeriesList)
     (row,) = said["items"]
     assert row["series_id"] == PM10 and row["in_6h"] is None  # it reaches three hours
@@ -208,6 +223,7 @@ def test_the_groups_are_listed_with_their_state_and_what_they_say(app, forecasts
             now = dt.datetime(2026, 12, 16, at, 20, tzinfo=dt.UTC)
             (r,) = by_group.series(conn, Access.system(), "air", "persistence", [PM10], now)[1]
             assert (r["highest"], r["highest_at"] and r["highest_at"].astimezone(dt.UTC).hour) == said
+            assert (r["last"], r["last_at"] and r["last_at"].astimezone(dt.UTC).hour) == ((21.0, 9) if at < 12 else (None, None))
     good = row["accuracy"]
     assert (good["n"], good["first"], good["last"]) == (
         60,
@@ -225,6 +241,11 @@ def test_the_groups_are_listed_with_their_state_and_what_they_say(app, forecasts
     assert small["start"].startswith("2026-12-09T06:00") and {len(curve[k]) for k in ("past", "p10", "p50")} == {112}
     # 07, 08 and 09 h: two of them in the first three hours after the issue, one in the next
     assert curve["p50"][55:59] == [None, 21.0, 21.0, None] and curve["p90"][56] == 26.0
+
+    # the mean of a day is labelled by its end and drawn in its middle: 09 h of the 16th lies on 21 h of the 15th
+    with store_db.connect() as conn:
+        (day,) = by_group.curves(conn, Access.system(), "air", "persistence", [PM10], dt.timedelta(days=1))[1]
+    assert day["p50"][51:54] == [None, 21.0, 21.0]
 
     with twin.connect() as conn:
         conn.execute("UPDATE series SET access_class = 'internal' WHERE series_id = %s", [PM10])
