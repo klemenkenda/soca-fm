@@ -2319,6 +2319,42 @@
             ],
             "title": "Parent Id"
           },
+          "plant_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "solar",
+                  "wind",
+                  "hydro",
+                  "pumped",
+                  "thermal",
+                  "nuclear",
+                  "biomass",
+                  "biogas",
+                  "waste",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a power plant: what makes the electricity; `other` also when it is not known.",
+            "title": "Plant Kind"
+          },
+          "power_mw": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a power plant: its power, where the register has it.",
+            "title": "Power Mw"
+          },
           "type": {
             "examples": [
               "station"
@@ -2437,6 +2473,42 @@
               }
             ],
             "title": "Parent Id"
+          },
+          "plant_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "solar",
+                  "wind",
+                  "hydro",
+                  "pumped",
+                  "thermal",
+                  "nuclear",
+                  "biomass",
+                  "biogas",
+                  "waste",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a power plant: what makes the electricity; `other` also when it is not known.",
+            "title": "Plant Kind"
+          },
+          "power_mw": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a power plant: its power, where the register has it.",
+            "title": "Power Mw"
           },
           "relations": {
             "default": [],
@@ -2561,6 +2633,15 @@
             "description": "What it is on a map: point, line or polygon.",
             "title": "Geom Kind",
             "type": "string"
+          },
+          "kinds": {
+            "default": [],
+            "description": "Of the two types of power plants: how many of each kind.",
+            "items": {
+              "$ref": "#/components/schemas/PlantKindCount"
+            },
+            "title": "Kinds",
+            "type": "array"
           },
           "n": {
             "description": "Entities of this type that the caller sees; 0 also when there are some that they may not see.",
@@ -9496,6 +9577,42 @@
         "title": "Place",
         "type": "object"
       },
+      "PlantKindCount": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "solar",
+              "wind",
+              "hydro",
+              "pumped",
+              "thermal",
+              "nuclear",
+              "biomass",
+              "biogas",
+              "waste",
+              "other"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "n_placed": {
+            "title": "N Placed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "n",
+          "n_placed"
+        ],
+        "title": "PlantKindCount",
+        "type": "object"
+      },
       "PolygonFootprint": {
         "additionalProperties": false,
         "description": "A shape drawn by the user, at most 2000 km2.",
@@ -9943,6 +10060,30 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "plant_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "solar",
+                  "wind",
+                  "hydro",
+                  "pumped",
+                  "thermal",
+                  "nuclear",
+                  "biomass",
+                  "biogas",
+                  "waste",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a power plant, as in `Entity`.",
+            "title": "Plant Kind"
           },
           "type": {
             "examples": [

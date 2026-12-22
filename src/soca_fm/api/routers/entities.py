@@ -116,7 +116,7 @@ def entity_types(request: Request, db: Database, access: Caller, lang: Lang) -> 
         )
         items = [
             {
-                **{k: r[k] for k in ("code", "geom_kind", "critical", "n", "n_placed")},
+                **{k: r[k] for k in ("code", "geom_kind", "critical", "n", "n_placed", "kinds")},
                 "name": named(r, lang),
                 "sources": sorted(o for o in r["origins"] if o in ids),
             }

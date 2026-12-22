@@ -12,6 +12,8 @@ import { Attribution } from '../components/Attribution';
 import { EntityDrawer } from '../components/map/EntityDrawer';
 import { corners, FIRST, GROUPS, lookOf, SECTIONS_FROM, type Look } from '../components/map/entityKinds';
 import { glyphOf, type Glyph } from '../components/map/glyphs';
+import { GlyphPath, PlantSign, TypeWord } from '../components/map/PlantSign';
+import { PLANT_KINDS, PLANT_TYPES, typeWord, type PlantKind } from '../components/map/plants';
 import own from '../components/map/entityMap.module.css';
 import { FLOODS_FROM, floodTiles, type Flood } from '../components/map/floodZones';
 import { BASEMAPS, LeafletMap, resolve, tipOf, type Basemap } from '../components/map/Leaflet';
@@ -19,7 +21,7 @@ import css from '../components/map/map.module.css';
 import { useEntityLayer } from '../components/map/useEntityLayer';
 import { VectorTiles } from '../components/map/vectorTiles';
 import { Answer } from '../components/states';
-import { formatCount, plainCode } from '../format';
+import { formatCount, formatNumber, plainCode } from '../format';
 import { useTheme } from '../hooks';
 import { Icon } from '../shell/icons';
 import { placeName } from '../placeName';
@@ -32,6 +34,8 @@ const LATER: [key: string, types: string[]][] = [
   ['soca-objects-lakes', ['water_body']],
   ['soca-objects-plants', ['small_power_plant', 'airfield']],
 ];
+/** the kinds of power plants that somebody switched off */
+const PLANTS_OFF_KEY = 'soca-objects-plants-off';
 const BASE_KEY = 'soca-objects-base';
 const NETWORKS = ['roads', 'rivers'] as const;
 type Network = (typeof NETWORKS)[number];
@@ -55,12 +59,21 @@ function readOn(): Set<string> {
       const on = new Set(JSON.parse(saved) as string[]);
       // who switched everything off wants an empty map
       if (on.size > 0) for (const [key, types] of LATER) if (!localStorage.getItem(key)) types.forEach((x) => on.add(x));
-      return on;
+      return PLANT_TYPES.some((x) => on.has(x)) ? changed(on, PLANT_TYPES, true) : on; // one switch for both
     }
   } catch {
     // what is saved cannot be read: start as a first visit
   }
   return new Set(FIRST);
+}
+
+function readPlantsOff(): Set<PlantKind> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PLANTS_OFF_KEY) ?? '[]') as PlantKind[];
+    return new Set(saved.filter((k) => PLANT_KINDS.includes(k)));
+  } catch {
+    return new Set();
+  }
 }
 
 /** The same set with some members put in or taken out. */
@@ -80,12 +93,7 @@ function Sign({ look, kind, glyph }: { look: Look; kind: string; glyph?: Glyph }
   return (
     <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" className={own.sign}>
       {glyph ? (
-        <path
-          d={glyph.d}
-          fill={look.colour}
-          fillRule={glyph.odd ? 'evenodd' : 'nonzero'}
-          transform={`translate(8 8) scale(${7.2 / glyph.half}) translate(${-glyph.x} ${-glyph.y})`}
-        />
+        <GlyphPath glyph={glyph} colour={look.colour} />
       ) : kind === 'line' ? (
         <path d="M1 12 6 5l4 5 5-7" fill="none" stroke={look.colour} strokeWidth="2.2" strokeDasharray={dash} />
       ) : kind === 'polygon' ? (
@@ -128,6 +136,8 @@ export function EntityMapPage() {
   const base = useMapBase();
 
   const [on, setOn] = useState(readOn);
+  const [plantsOff, setPlantsOff] = useState(readPlantsOff);
+  const [plantsOpen, setPlantsOpen] = useState(true);
   const [networks, setNetworks] = useState<Set<Network>>(new Set());
   const [flood, setFlood] = useState<Flood | null>(null);
   const [folded, setFolded] = useState<Set<string>>(new Set(['measuring']));
@@ -140,10 +150,25 @@ export function EntityMapPage() {
     localStorage.setItem(ON_KEY, JSON.stringify([...on]));
     for (const [key] of LATER) localStorage.setItem(key, '1');
   }, [on]);
+  useEffect(() => localStorage.setItem(PLANTS_OFF_KEY, JSON.stringify([...plantsOff].sort())), [plantsOff]);
   useEffect(() => localStorage.setItem(BASE_KEY, basemap), [basemap]);
 
   const byCode = useMemo(() => new Map((types.data?.items ?? []).map((x) => [x.code, x])), [types.data]);
   const nameOf = useCallback((code: string) => byCode.get(code)?.name ?? plainCode(code), [byCode]);
+  // the two types of power plants are one line of the list, which opens into the kinds
+  const plants = useMemo(() => {
+    const both = PLANT_TYPES.flatMap((c) => byCode.get(c) ?? []);
+    const count = new Map<PlantKind, number>();
+    for (const k of both.flatMap((x) => x.kinds ?? [])) if (k.n_placed > 0) count.set(k.code, (count.get(k.code) ?? 0) + k.n_placed);
+    const add = (n: (x: EntityType) => number) => both.reduce((s, x) => s + n(x), 0);
+    return { n: add((x) => x.n), placed: add((x) => x.n_placed), count, kinds: PLANT_KINDS.filter((k) => count.has(k)) };
+  }, [byCode]);
+  const plantsOn = PLANT_TYPES.some((c) => on.has(c)) ? plants.kinds.filter((k) => !plantsOff.has(k)) : [];
+  /** Shows these kinds of plants and no others; of none the types are off, and all kinds come back with them. */
+  const showPlants = (kinds: PlantKind[]) => {
+    setPlantsOff(new Set(kinds.length > 0 ? plants.kinds.filter((k) => !kinds.includes(k)) : []));
+    setOn((o) => changed(o, PLANT_TYPES, kinds.length > 0));
+  };
   const groups = useMemo(() => {
     const some = (types.data?.items ?? []).filter((x) => x.n > 0);
     return GROUPS.map((g) => {
@@ -164,7 +189,11 @@ export function EntityMapPage() {
   );
   // only types that have places are asked for, in a fixed order: the same choice is the same address
   const shown = useMemo(() => [...on].filter((c) => (byCode.get(c)?.n_placed ?? 0) > 0).sort(), [on, byCode]);
-  const total = shown.reduce((n, c) => n + byCode.get(c)!.n_placed, 0);
+  const hidden = shown.some((c) => PLANT_TYPES.includes(c))
+    ? [...plantsOff].reduce((n, k) => n + (plants.count.get(k) ?? 0), 0)
+    : 0;
+  const total = shown.reduce((n, c) => n + byCode.get(c)!.n_placed, 0) - hidden;
+  const off = [...plantsOff].sort().join(',');
   const credits = useMemo(() => {
     const names = new Set(shown.flatMap((c) => byCode.get(c)!.sources ?? []));
     for (const n of types.data?.networks ?? [])
@@ -189,7 +218,7 @@ export function EntityMapPage() {
   // when another type is switched on
   const list = (areas: boolean) => shown.filter((c) => (lookOf(c).group === 'areas') === areas).join(',');
   const areas = useEntityLayer(map, list(true), { dark, chosen: selected, zIndex: 3 });
-  const things = useEntityLayer(map, list(false), { dark, chosen: selected, zIndex: 4 });
+  const things = useEntityLayer(map, list(false), { dark, chosen: selected, zIndex: 4, plantsOff: off });
   const thingAt = useCallback(
     (m: L.Map, where: L.LatLng) => things.layer.current?.at(m, where) ?? areas.layer.current?.at(m, where) ?? null,
     [things.layer, areas.layer],
@@ -241,7 +270,8 @@ export function EntityMapPage() {
         map.getContainer().style.cursor = found ? 'pointer' : '';
         if (!found) return void tip.remove();
         const type = String(found.props.type);
-        const lines = [placeName(String(found.props.name ?? ''), t), nameOf(type)];
+        const lines = [placeName(String(found.props.name ?? ''), t), typeWord(t, type, found.props.plant as string | undefined, nameOf)];
+        if (typeof found.props.mw === 'number') lines.push(t('entityMap.megawatts', { n: formatNumber(found.props.mw, lang, 3) }));
         if (type === 'supply_area') lines.push(t('entityMap.supplyHint'));
         tip.setLatLng(latlng).setContent(tipOf(lines)).addTo(map);
       });
@@ -259,16 +289,17 @@ export function EntityMapPage() {
       map.off('mousemove', over).off('mouseout movestart', out).off('click', click);
       out();
     };
-  }, [map, nameOf, pick, thingAt, t]);
+  }, [map, nameOf, pick, thingAt, t, lang]);
 
   // a chosen object is brought into view, and its type is shown while it is chosen
   const entity = useEntity(selected ?? 0, lang, selected != null);
-  const { lat, lon, type } = entity.data ?? {};
+  const { lat, lon, type, plant_kind: kind } = entity.data ?? {};
   const comesAndGoes = entity.data?.attrs.water_today === true;
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the type is known only once the answer is here
-    if (selected != null && type) setOn((o) => (o.has(type) ? o : changed(o, [type], true)));
-  }, [type, selected]);
+    if (selected != null && type) setOn((o) => (o.has(type) ? o : changed(o, PLANT_TYPES.includes(type) ? PLANT_TYPES : [type], true)));
+    if (selected != null && kind) setPlantsOff((o) => (o.has(kind) ? changed(o, [kind], false) : o));
+  }, [type, kind, selected]);
   useEffect(() => {
     if (!map || lat == null || lon == null) return;
     // the water of such a lake is to be seen, not only where the lake is
@@ -331,7 +362,9 @@ export function EntityMapPage() {
               <li key={e.entity_id}>
                 <button type="button" aria-pressed={e.entity_id === selected} onClick={() => pick(e.entity_id)}>
                   <span className={css.srcName}>{placeName(e.name, t)}</span>
-                  <span className={css.n}>{nameOf(e.type)}</span>
+                  <span className={css.n}>
+                    <TypeWord type={e.type} kind={e.plant_kind} nameOf={nameOf} />
+                  </span>
                 </button>
               </li>
             ))}
@@ -383,6 +416,61 @@ export function EntityMapPage() {
                     {isOpen && (
                       <ul className={own.types}>
                         {g.types.map((x) => (
+                          PLANT_TYPES.includes(x.code) && plants.kinds.length > 0 ? (
+                            x.code === g.types.find((y) => PLANT_TYPES.includes(y.code))?.code && (
+                              <li key="plants">
+                                <div className={own.plants}>
+                                  <button
+                                    type="button"
+                                    className={css.twisty}
+                                    aria-expanded={plantsOpen}
+                                    aria-label={`${t(plantsOpen ? 'map.collapse' : 'map.expand')}: ${t('entityMap.plants')}`}
+                                    onClick={() => setPlantsOpen((o) => !o)}
+                                  >
+                                    <span data-open={plantsOpen || undefined}>›</span>
+                                  </button>
+                                  <label className={css.check}>
+                                    <input
+                                      type="checkbox"
+                                      checked={plantsOn.length > 0}
+                                      ref={(el) => {
+                                        if (el) el.indeterminate = plantsOn.length > 0 && plantsOn.length < plants.kinds.length;
+                                      }}
+                                      onChange={(e) => showPlants(e.target.checked ? plants.kinds : [])}
+                                    />
+                                    <span className={css.srcName}>{t('entityMap.plants')}</span>
+                                    <span className={css.n}>{formatCount(plants.placed, lang)}</span>
+                                  </label>
+                                </div>
+                                {plantsOpen && (
+                                  <ul className={own.kinds}>
+                                    {plants.kinds.map((k) => (
+                                      <li key={k}>
+                                        <label className={css.check}>
+                                          <input
+                                            type="checkbox"
+                                            checked={plantsOn.includes(k)}
+                                            onChange={(e) =>
+                                              showPlants(e.target.checked ? [...plantsOn, k] : plantsOn.filter((y) => y !== k))
+                                            }
+                                          />
+                                          <PlantSign kind={k} />
+                                          <span className={css.srcName}>{t(`plantKinds.${k}`)}</span>
+                                          <span className={css.n}>{formatCount(plants.count.get(k)!, lang)}</span>
+                                        </label>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                )}
+                                <p className={own.lack}>{t('entityMap.plantsHint')}</p>
+                                {plants.placed < plants.n && (
+                                  <p className={own.lack}>
+                                    {t('entityMap.unplaced', { n: formatCount(plants.n - plants.placed, lang) })}
+                                  </p>
+                                )}
+                              </li>
+                            )
+                          ) : (
                           <li key={x.code}>
                             <label className={css.check} data-off={x.n_placed === 0 || undefined}>
                               <input
@@ -407,6 +495,7 @@ export function EntityMapPage() {
                               </p>
                             )}
                           </li>
+                          )
                         ))}
                       </ul>
                     )}

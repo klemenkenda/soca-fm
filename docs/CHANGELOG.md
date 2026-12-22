@@ -13,6 +13,13 @@ Times are local (CET) unless marked UTC.
 - Power cuts stay for those with a grant, tested for each phase.
 - To deploy: pull, `jobs restart api`, web build. No migration.
 
+## 2026-12-23: An icon for every kind of power plant, D-163 (code)
+
+- On the map of objects the 859 power plants are told apart: 713 solar, 119 hydro, 16 wind, 3 thermal, 3 waste, 2 biogas, 1 biomass, 1 pumped storage (Avče), 1 nuclear (Krško). Each kind has an icon and a colour of its own and a switch in the list, with one switch for all.
+- The same icon and word stand in the popup, the search, the catalogue and on the page of the plant, with the power where the register has it (64 plants).
+- API: `plant_kind` and `power_mw` of an entity, `kinds` of the two types of plants, `plant` and `mw` in the tiles. No stored value changes.
+- To deploy: pull, `jobs restart api`, then the web build. No migration. The tiles are made when asked for; the web asks for them under a new address, so copies kept by browsers do no harm.
+
 ## 2026-12-23: Kredarica plays smoothly on slow devices too (code)
 
 - When frames come late, the picture of the hut is drawn more lightly, step by step: fewer flakes, fewer points, numbers that change less often. It goes back only after a while. Date and number formats are made once instead of for every text.
