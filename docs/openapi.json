@@ -8330,16 +8330,31 @@
             "title": "Database",
             "type": "boolean"
           },
-          "hand_over": {
+          "feeds_age_s": {
             "additionalProperties": {
-              "items": {
-                "type": "string"
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
-              "type": "array"
+              "type": "object"
             },
-            "description": "Live feeds this machine cannot get at the moment, by service: the second machine collects them.",
-            "title": "Hand Over",
+            "description": "Seconds since this machine last stored values of a live feed, by service and feed; null: never. Only the services the second machine stands by for: it collects what is too old here.",
+            "title": "Feeds Age S",
             "type": "object"
+          },
+          "feeds_paused": {
+            "description": "Of these services those that nobody shall collect at the moment.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Feeds Paused",
+            "type": "array"
           },
           "last_loaded": {
             "anyOf": [

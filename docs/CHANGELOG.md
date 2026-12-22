@@ -19,6 +19,13 @@ Times are local (CET) unless marked UTC.
 
 - `main` at `355b110`: `jobs restart forecast`, between two issue times. Compared before and after: of 3,920 series only the six have another history. Their first forecast is that of 02:20 UTC.
 
+## 2026-12-22: atena judges by sentinel's data; the official warnings on both machines (D-116)
+
+- atena no longer waits for sentinel to name what it is missing: it reads how long ago sentinel last stored values of each ARSO feed, and collects what is too old. A raw answer without values no longer counts.
+- `/api/v1/ready`: `feeds_age_s` and `feeds_paused` in place of `hand_over`.
+- `meteoalarm` also runs on atena; `pull_backup` takes over the changes sentinel missed.
+- After the pull on sentinel: `jobs restart arso_live` and `jobs restart api`, then pull on atena. Until sentinel's next poll of the air (every 6 hours) atena collects the two air feeds once, because their age is not known yet.
+
 ## 2026-12-22: Plan 13, PM10 at six more stations is forecast (code)
 
 - Zagorje, LJ Bežigrad, MB Titova, CE bolnica, NG Grčna and Koper had no forecast of PM10: `eea_aq` has two hourly series for each, one that ended years ago (2008 to 2011) and one that runs, and of several none was used. Now the one still measured when the live series began is used, if there is exactly one. Checked on sentinel from 11 to 18 December: 168 hours at each station, correlation 1.000 with the live values, mean difference 0.25 µg/m³ (rounding).

@@ -1783,6 +1783,8 @@ The owner decided so when the sections of D-107 were on the map. The table with 
 
 ## D-109: atena takes over single feeds that sentinel cannot get (2026-12-22)
 
+*Who decides, and by what, was changed the same day by D-116.*
+
 On 21 December the ssh key of sentinel stopped working at 22:29. The weather of ARSO comes over atena since ARSO's server does not answer sentinel, so it stopped, until 00:07. atena stood by, as D-023 has it, for a sentinel that is silent as a whole; this one was collecting everything else. The owner had expected atena to step in.
 
 **Decision.** Sentinel's supervisor names the live feeds it has not got for 1.5 of their periods, of the services atena stands by for (only `arso_live` today), and `/api/v1/ready` gives them as `hand_over`. atena, which asks that address every 2 minutes, runs the service with those feeds only, and stops when they are no longer named.
@@ -1793,3 +1795,18 @@ On 21 December the ssh key of sentinel stopped working at 22:29. The weather of 
 - When the site does not answer, atena stays with what it was last told, until after about 8 minutes it takes over everything.
 
 **What it does not do.** The first 45 minutes of a failure stay a hole of up to an hour or so for weather and rivers: the feeds show only the present.
+
+## D-116: atena judges by sentinel's data, and collects the official warnings too (2026-12-22)
+
+With D-109 sentinel named the feeds it was missing. The owner called that bad design: a sentinel that is wrong about itself gets no help. It was also wrong in one case: a stored raw answer counted as "got the feed", even when no value could be read from it. The owner asked for a check of whether sentinel gets data, not whether the machine is up; for ARSO not to be polled by both all the time; and for the live sources that cannot be had later to run on atena too.
+
+**Decision.**
+
+- The poller notes when values of a feed were last stored. `/api/v1/ready` gives these ages as they are (`feeds_age_s`), without the supervisor or the database. **atena decides**: more than 1.5 periods without values, and it collects that feed. This replaces `hand_over`.
+- If atena cannot learn the ages four times in a row (about 8 minutes), it collects everything it stands by for. "Not known" counts as "not collected".
+- What stays from D-109: nobody asks in sentinel's place while ARSO refuses it or a person paused the job (`feeds_paused`).
+- **`meteoalarm` runs on both machines.** A warning that is replaced or withdrawn leaves the feed at once. Its files are kept only when something changed, so `pull_backup` compares the messages, not the times, and takes over the changes sentinel missed, half an hour after they were seen.
+
+**Looked at and left on sentinel**, because an outage loses nothing that cannot be fetched afterwards: `sos112_live` (the list goes back a day and a half, and the archive has every incident), `radioaktivnost_live` (the archive takes any dates), `lightning` (EUMETSAT's archive), `ecmwf_opendata` (runs of July 2026 were still in the bucket), `arso_potresi` (a window of 30 days), `goriva` (a public hourly archive). The preliminary hourly series of the 112 list would keep a hole after an outage of more than a day and a half.
+
+**What it does not do.** Weather and rivers show only the present, so a failure of sentinel's polls alone still costs up to about 45 minutes of them, and an outage of the machine about 8.

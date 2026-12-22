@@ -198,6 +198,7 @@ class Poller:
         if df.empty:
             return 0
         self._stage(feed, df, fetched)
+        fstate["got"] = fetched.timestamp()  # values, not only an answer: atena goes by this (jobs/report.py)
         self._meta(feed, spec, metas, fstate)
         return len(df)
 

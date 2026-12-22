@@ -565,8 +565,9 @@ Ubuntu 20.04, 16 cores, 125 GB RAM, no NVIDIA driver, clock in UTC. We have no r
 
 What it does:
 
-- **Parallel polling** of `nap`, `traffic_nap` and `plants_live`. Every 30 minutes sentinel's job `pull_backup` fetches only the polls sentinel missed.
-- **Standby** for `arso_live`: it runs when sentinel has been silent for about 8 minutes (all feeds), and since D-109 also for single feeds that sentinel, though running, has not got for 1.5 of their periods (weather and rivers 45 minutes, air 9 hours). Sentinel says which in `hand_over` of `/api/v1/ready`; atena asks every 2 minutes and stops when sentinel has them again. `pull_backup` fills the hole. Nothing is handed over while ARSO refuses sentinel (`data\_cache\arso_net.json`, `paused_until`) or while the job is paused.
+- **Parallel polling** of `nap`, `traffic_nap`, `plants_live` and `meteoalarm` (the official warnings, D-116). Every 30 minutes sentinel's job `pull_backup` fetches only the polls sentinel missed.
+- **Standby** for `arso_live`, by feed: atena asks `/api/v1/ready` every 2 minutes how long ago sentinel last stored **values** of each feed (`feeds_age_s`), and collects a feed itself when that is more than 1.5 of its periods (weather and rivers 45 minutes, air 9 hours), until sentinel gets it again. Whether sentinel or its supervisor is up does not matter for this. When atena cannot learn the ages for about 8 minutes, it collects all four feeds. `pull_backup` fills the hole. Services in `feeds_paused` are left alone: ARSO refuses sentinel (`data\_cache\arso_net.json`, `paused_until`), or a person paused the job.
+- **Not collected on atena**, because it can all be downloaded later: `sos112_live`, `radioaktivnost_live`, `lightning`, `ecmwf_opendata` and the sources with a period of six hours or more.
 - **Alert** by e-mail when sentinel is down.
 - **Way round ARSO blocks:** when ARSO does not answer sentinel, requests go through an ssh tunnel over atena. Nothing is installed there for this.
 - It also holds the old IJS crawls read by the `atena` source (D-026). Treat them as read-only.
