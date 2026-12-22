@@ -24,7 +24,7 @@ settlement,Settlement,Naselje,polygon,false
 watercourse,Watercourse,Vodotok,line,false
 river_reach,River reach,Odsek vodotoka,line,false
 catchment,Catchment,Porečje,polygon,false
-water_body,Water body,Vodno telo,polygon,false
+water_body,Lake or pond,Jezero ali ribnik,polygon,false
 dam,Dam,Pregrada,point,true
 reservoir,Reservoir,Zadrževalnik,polygon,false
 flood_defence,Flood defence,Protipoplavni objekt,line,false
