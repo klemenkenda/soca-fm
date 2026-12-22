@@ -81,6 +81,7 @@ DEFAULT_START = {"archive": "1950-01-01", "aq": "2013-06-01", "prevruns": "2024-
 # The last window of a plan that reaches the present is open (the provider adds to it). It is asked for
 # once and not again, as before: a refresh costs quota (D-009 and the daily limit), so it is by --force.
 REFRESH_OPEN = dt.timedelta(days=36500)
+SETTLE = dt.timedelta(days=7)  # as long as a window is open (``plan``); the archive is five days behind
 log = logging.getLogger(__name__)
 
 SPEC = Connector(
@@ -164,7 +165,11 @@ def plan(product: str, opts: Options) -> list[Chunk]:
         span = batch[0].id if len(batch) == 1 else f"{batch[0].id}-{batch[-1].id}"
         for k, (a, b) in enumerate(windows):
             name = f"{api}_{models.replace(',', '+')}_{span}_" + (f"{a:%Y%m}" if heavy else f"{a.year}")
-            out.append(Chunk(name, a, b, k == len(windows) - 1 and b >= opts.today - dt.timedelta(days=7), batch))
+            out.append(
+                Chunk(
+                    name, a, b, k == len(windows) - 1 and b >= opts.today - dt.timedelta(days=7), batch, settle=SETTLE
+                )
+            )
     return out
 
 

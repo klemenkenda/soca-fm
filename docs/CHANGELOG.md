@@ -10,6 +10,12 @@ Times are local (CET) unless marked UTC.
 - Left out, and said so on the page: currents at 20 to 22 m, high waves without wind, air values that cannot be.
 - To deploy: pull, `jobs restart api` (the new kind of widget), web build, `python -m soca_fm.api.dashboards sync`. The long views need the daily values since 2008 (`python -m soca_fm.store.maintenance aggregates`).
 
+## 2026-12-22: The end of a year no longer freezes half a file, D-135 (code)
+
+- A part of an archive that was fetched before its last day is asked for once more after it. Without this the last two weeks of 2026 would have been missing for good in six sources. No old file is asked for again (dry run on sentinel, reading only).
+- The page Download of history counts such a part as missing.
+- To deploy: a pull; the supervisor reloads itself; a web build for the legend of that page. The queue then asks once more for 36 parts (28 MB) by 15 January, 137 of ARSO in February (142 MB of files,
+  of which only the last weeks are fetched) and 6 (9 MB) by May. Sources with a daily job complete their parts themselves.
 ## 2026-12-22: Operations: how the download of history goes, and what is missing (code)
 
 - New tab History (`/ops/history`, `GET /api/v1/ops/history`): the unfinished sources on top, a bar per product and a strip of years with what is here, missing, not closed yet and what the provider does not have; below them the ones whose progress nobody can count, and the finished ones. The table of downloads has moved there from Jobs and logs.

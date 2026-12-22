@@ -313,7 +313,7 @@ def series_meta(df: pd.DataFrame) -> list[SeriesMeta]:
 
 def plan(product: str, opts: Options) -> list[Chunk]:
     """One chunk per run (day and hour): ``run_<YYYYMMDD><HH>``. A run is stored as issued and never
-    changes, so every chunk is closed."""
+    changes, so every chunk is closed, and has no end: it is whole on its own day."""
     # to today: a run of today that is not in the bucket yet is asked again at the next run (SKIPPED)
     start, end = opts.start or START, opts.end or opts.today
     hours = [int(h) for h in opts.hours.split(",")]
@@ -321,7 +321,7 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     out, day = [], start
     while day <= end:
         fresh = recent if day >= opts.today - RECENT else []
-        out += [Chunk(f"run_{day:%Y%m%d}{h:02d}", day, day, False, (day, h)) for h in sorted({*hours, *fresh})]
+        out += [Chunk(f"run_{day:%Y%m%d}{h:02d}", day, None, False, (day, h)) for h in sorted({*hours, *fresh})]
         day += dt.timedelta(days=1)
     return out
 

@@ -57,6 +57,31 @@ def test_what_is_missing_is_what_the_supervisor_counts(raw):
     assert chunks.detail("x", parts)["missing"] == total - done - still_open == 1
 
 
+def test_a_closed_part_without_its_last_days_is_missing_here_and_for_the_supervisor(raw):
+    """D-135: files of 18 December, seen in January, and one that cannot be had whole yet."""
+    dec18, jan3 = dt.datetime(2026, 12, 18, 12).timestamp(), dt.date(2027, 1, 3)
+    late = dt.timedelta(days=60)
+    parts = [
+        year("cut", 2026),
+        year("whole", 2026),
+        year("later", 2026, settle=late),
+        year("not_yet", 2026, settle=late),
+        year("old", 2025),
+        year("now", 2027, open=True),
+    ]
+    for name in ("cut", "later", "old"):
+        write("x", name)
+        os.utime(common.out_path("x", name), (dec18, dec18))
+    write("x", "whole")
+    t = dt.datetime(2027, 1, 2, 12).timestamp()
+    os.utime(common.out_path("x", "whole"), (t, t))
+    d = chunks.detail("x", parts, today=jan3)
+    done, total, still_open = chunks.progress("x", parts, today=jan3)
+    assert (d["here"], d["open"], d["missing"]) == (3, 2, 1) == (done, still_open, total - done - still_open)
+    assert d["years"] == [[2025, 1, 1, 0, 0], [2026, 4, 2, 0, 1], [2027, 1, 0, 0, 1]]
+    assert [c.name for c in chunks.todo("x", parts, today=jan3) if c.name == "cut"] == ["cut"]
+
+
 def test_a_part_of_several_years_and_one_without_dates(raw):
     write("x", "all")
     d = chunks.detail("x", [year("all", 2019, 2021), Chunk("station_7")])
