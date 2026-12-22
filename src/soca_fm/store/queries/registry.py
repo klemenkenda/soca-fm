@@ -46,7 +46,7 @@ def sources(conn: Conn, access: Access, *, name: str | None = None) -> list[Row]
     from them its road sections with single readings. The values and the time span are of both."""
     query = f"""
         SELECT so.source_id, so.name, so.title, so.domain, so.publisher, so.landing_url, so.licence,
-               so.licence_url, so.attribution, so.access_class,
+               so.licence_url, so.attribution, so.access_class, coalesce(so.meta->'citations', '[]') AS citations,
                coalesce(n.n_series, 0) AS n_series, coalesce(n.n_road_sections, 0) AS n_road_sections, coalesce(n.n_obs, 0) AS n_obs, n.first_ts, n.last_ts
         FROM source so
         LEFT JOIN (SELECT s.source_id, count(*) FILTER (WHERE {_IS_SERIES}) AS n_series,

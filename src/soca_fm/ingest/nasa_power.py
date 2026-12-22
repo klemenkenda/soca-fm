@@ -33,7 +33,7 @@ PROVENANCE = dict(
     attribution="The data was obtained from the National Aeronautics and Space Administration (NASA) Langley "
     "Research Center's Prediction Of Worldwide Energy Resources (POWER) project funded through the "
     "NASA Earth Science Division. Data reference: 'The data was obtained from the POWER Project's "
-    "Daily <version> version on <YYYY/MM/DD>' (access dates: provenance records).",
+    "Daily data[ on <fetched>]'",
     checked="2026-12-19",
 )
 

@@ -11,6 +11,23 @@ Times are local (CET) unless marked UTC.
 - The page says when the last value is four or more days old, and since when the station's live values are missing.
 - To deploy: pull, web build.
 
+## 2026-12-22: The 16-bit numbers are on the list for the hardening (plan)
+
+- Plan 20 has a new item, by the owner's decision: the numbers of sources, quantities and forecast models go from 16 to 32 bits, with the columns concerned, their sizes and how to do it. Until then numbers are only spent on what is new (#282) and a check warns in time (#297).
+- Rule for new tables in plan 00: a generated id is at least `integer`.
+
+## 2026-12-22: Products of large sources with their DOIs on Data and licences (code)
+
+- Google Earth Engine, Copernicus Marine, the Copernicus Climate Data Store and the published datasets said "product DOIs below" where nothing was listed. The page now lists each product we hold files of, with its authors and DOI; the sentences point there. Where our records name no DOI (Sentinel-1 and Sentinel-5P), it says so.
+- All 34 DOIs were asked at doi.org on 22 December and carry the titles we have. Not listed, as we hold no files of them: the sea level forecast of Copernicus Marine and the CAMS reanalyses.
+- Deploy: restart the API, build the web, in any order; the registry job writes the lists at its next run.
+
+## 2026-12-22: Credits with real dates in place of placeholders (code)
+
+- The credits of 13 sources said `<date of the file>`, `[year]`, `<code>` and the like. The registry now fills in dates, years and table names from the files we hold at every sync (`registry/credits.py`), so they follow new downloads; what is not known is left out.
+- Beside data only the credit that belongs to them is shown: the landslide map of DRSV only with landslides, the tables of Eurostat and SURS only on the page Data and licences, which has every credit in full.
+- Tests: no placeholder in any credit, with files and without, nor in the texts of the site. Deploy: restart the API and the registry job runs by itself within 30 minutes (until then the old texts stay); no migration.
+
 ## 2026-12-22: A warning before the numbers of a table run out (code)
 
 - The scheduler asks once an hour how far every counter of ids is, against the largest number of its column: a warning from 70 %, critical from 90 %, in Operations and on the system page. When the counters may not be read, it says so.

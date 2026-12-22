@@ -2480,6 +2480,11 @@
   "licences": {
     "title": "Podatki in licence",
     "lead": "Čigavi so podatki na tej strani in pod kakšnimi pogoji se smejo uporabljati.",
+    "cited_one": "{{count}} izdelek in kako ga navesti",
+    "cited_two": "{{count}} izdelka in kako ju navesti",
+    "cited_few": "{{count}} izdelki in kako jih navesti",
+    "cited_other": "{{count}} izdelkov in kako jih navesti",
+    "noDoi": "(DOI ni najden)",
     "source": "Vir",
     "credit": "Navedba vira",
     "licence": "Licenca",

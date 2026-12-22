@@ -79,3 +79,14 @@ p.sub { color: var(--dim); font-size: 12.5px; }
 .placeCell { display: inline-flex; align-items: center; gap: 6px; }
 .mapLink { display: inline-grid; place-items: center; width: 22px; height: 22px; color: var(--muted); border-radius: 4px; }
 .mapLink:hover { color: var(--accent); background: var(--chip); }
+
+/* a long address may break: it must not push the licence out of sight */
+.credit {
+  min-width: 18rem;
+  overflow-wrap: anywhere;
+}
+
+.credit ul {
+  margin: var(--space-2, 8px) 0 0;
+  padding-left: 1.2rem;
+}

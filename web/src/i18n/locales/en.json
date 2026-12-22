@@ -2390,6 +2390,9 @@
   "licences": {
     "title": "Data and licences",
     "lead": "Whose the data on this site are, and on what terms they may be used.",
+    "cited_one": "{{count}} product and how to cite it",
+    "cited_other": "{{count}} products and how to cite them",
+    "noDoi": "(no DOI found)",
     "source": "Source",
     "credit": "Credit",
     "licence": "Licence",
