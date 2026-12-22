@@ -10,7 +10,7 @@ import flow from '../components/catalogue/catalogue.module.css';
 import { Download } from '../components/Download';
 import { SeriesTable } from '../components/SeriesTable';
 import { Answer } from '../components/states';
-import { creditOf } from '../components/Attribution';
+import { creditOf, SourceNote } from '../components/Attribution';
 import { formatCount, formatDay, formatNumber, plainCode } from '../format';
 import css from './page.module.css';
 
@@ -94,6 +94,7 @@ export function Source() {
                 </>
               )}
             </dl>
+            <SourceNote source={data.name} />
             <section className={css.section}>
               <h2>{t('source.variables')}</h2>
               <Answer query={catalogue} isEmpty={(c) => !c.variables?.length}>

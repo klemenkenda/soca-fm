@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: The Italian gauges in the web application (code)
+
+- Wherever values of `pc_fvg` are shown, the credit says that they are not validated; the pages of the source and of its series say what cannot be compared. The Rivers dashboard goes on below the border: level of the Soča at Savogna d'Isonzo, discharge of the Natisone at Cividale. The days above a source's variables no longer cover each other when it is a day old.
+- To deploy: pull, web build, then `python -m soca_fm.api.dashboards sync`.
+
 ## 2026-12-22: Rivers and sea across the Italian border (code)
 
 - New source `pc_fvg`: gauges of Friuli Venezia Giulia's civil protection, among them the Soča below the border, every 15 minutes (D-128). New quantity `sea_level_igm`.

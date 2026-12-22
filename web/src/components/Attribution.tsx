@@ -10,9 +10,9 @@ function webAddress(url: string | null | undefined): string | undefined {
   return url && /^https?:\/\//i.test(url) ? url : undefined;
 }
 
-/** Whom to name. The words "Data sources" are before it already, so a provider's own "Vir:" or "Source:" is left out. */
+/** Whom to name. The words "Data sources" are before it already, so a provider's own "Vir:", "Fonte:" or "Source:" is left out. */
 export function creditOf(credit: { attribution?: string | null; title?: string; publisher?: string | null }): string {
-  return (credit.attribution ?? credit.publisher ?? credit.title ?? '').replace(/^\s*(viri?|sources?)\s*:\s*/i, '');
+  return (credit.attribution ?? credit.publisher ?? credit.title ?? '').replace(/^\s*(viri?|fonte|sources?)\s*:\s*/i, '');
 }
 
 /** The name of a licence without its explanation, which the page Data and licences has in full. */
@@ -21,6 +21,20 @@ export function shortLicence(licence: string): string {
   if (named) return named;
   const first = licence.split(/[;:(]|\. |, /)[0]!.trim();
   return first.length >= 4 ? first : licence;
+}
+
+/** Sources whose publisher does not check the readings: said beside the name wherever the data is shown. */
+const UNVALIDATED = new Set(['pc_fvg']);
+
+/** What a reader has to know before comparing the values of a source; nothing for most sources. */
+export function SourceNote({ source }: { source: string }) {
+  const { t } = useTranslation();
+  const note = t(`sourceNote.${source}`, { defaultValue: '' });
+  return note ? (
+    <p className={css.note} role="note">
+      {note}
+    </p>
+  ) : null;
 }
 
 type Credits = Schemas['Credit'][];
@@ -92,6 +106,7 @@ function Named({ credits }: { credits: Credits | undefined }) {
               ) : (
                 <span title={credit.licence ?? undefined}>{licence}</span>
               ))}
+            {UNVALIDATED.has(credit.source) && ` (${t('attribution.unvalidated')})`}
           </span>
         );
       })}

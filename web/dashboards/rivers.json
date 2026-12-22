@@ -18,7 +18,7 @@
       {
         "id": "alerts",
         "x": 0,
-        "y": 21,
+        "y": 26,
         "w": 12,
         "h": 4
       },
@@ -67,7 +67,7 @@
       {
         "id": "note",
         "x": 0,
-        "y": 25,
+        "y": 30,
         "w": 12,
         "h": 2
       },
@@ -75,6 +75,20 @@
         "id": "rain",
         "x": 6,
         "y": 16,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "savogna",
+        "x": 0,
+        "y": 21,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "natisone",
+        "x": 6,
+        "y": 21,
         "w": 6,
         "h": 5
       }
@@ -122,14 +136,26 @@
       },
       "note": {
         "type": "text",
-        "md_en": "**How to read this.** The Sava from top to bottom: Radovljica, Litija, Čatež. The dashed part of a curve is our own forecast, not an official one. A big discharge is not a flood: the lines across a chart are ARSO's high-water levels of that place. The list of open warnings also holds other hazards than rivers.",
-        "md_sl": "**Kako brati.** Sava od zgoraj navzdol: Radovljica, Litija, Čatež. Črtkani del krivulje je naša napoved, ne uradna. Velik pretok še ni poplava: črte čez graf so visokovodne vrednosti ARSO za tisti kraj. Seznam odprtih opozoril vsebuje tudi druge nevarnosti, ne le rek."
+        "md_en": "**How to read this.** The Sava from top to bottom: Radovljica, Litija, Čatež. The dashed part of a curve is our own forecast, not an official one. A big discharge is not a flood: the lines across a chart are ARSO's high-water levels of that place. The list of open warnings also holds other hazards than rivers. The two Italian gauges are automatic readings that nobody has validated; no high-water levels are known for them, and the level at Savogna counts from that gauge's own zero.",
+        "md_sl": "**Kako brati.** Sava od zgoraj navzdol: Radovljica, Litija, Čatež. Črtkani del krivulje je naša napoved, ne uradna. Velik pretok še ni poplava: črte čez graf so visokovodne vrednosti ARSO za tisti kraj. Seznam odprtih opozoril vsebuje tudi druge nevarnosti, ne le rek. Italijanski postaji dajeta samodejne, nepreverjene meritve; visokovodne vrednosti zanju niso znane, vodostaj v Sovodnjah pa se šteje od ničle tamkajšnjega vodomera."
       },
       "rain": {
         "type": "map",
         "quantity": "precipitation",
         "title_en": "Rain at the stations",
         "title_sl": "Padavine na postajah"
+      },
+      "savogna": {
+        "type": "timeseries",
+        "series_key": "pc_fvg:165:water_level_cm",
+        "title_en": "Soča below the border (Savogna d'Isonzo): level",
+        "title_sl": "Soča pod mejo (Sovodnje ob Soči): vodostaj"
+      },
+      "natisone": {
+        "type": "timeseries",
+        "series_key": "pc_fvg:35:discharge_m3s",
+        "title_en": "Natisone/Nadiža at Cividale: discharge",
+        "title_sl": "Nadiža v Čedadu: pretok"
       }
     }
   }
