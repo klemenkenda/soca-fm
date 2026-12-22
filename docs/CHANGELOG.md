@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: The value before the newest is never a hidden one (code)
+
+- `prev_value` of the API ignored the flag: for the buoy Vida it still gave 65.35 °C and 409 % humidity. The loader now keeps the last value that is not hidden. No page, rule or alert uses the field.
+- To deploy: pull, `jobs restart loader`. Rows of running series correct themselves; 9 rows of series that ended or pause stay as they are.
+
 ## 2026-12-22: The API goes on hearing the loader when a source is new (code)
 
 - When the loader named a source registered after the API had started, the API's listener waited for itself for ever. From then on new values showed only when the kept answers ran out: after 15 seconds for the latest values, 10 for alerts, 30 for an open range of a series. A restart of the API helped until the next new source.

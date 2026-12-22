@@ -64,7 +64,7 @@ from soca_fm.registry import series as registry_series
 from soca_fm.registry import sources as registry_sources
 
 from . import db
-from .flags import flag_of
+from .flags import MASKING, flag_of
 
 log = logging.getLogger(__name__)
 UTC = dt.UTC
@@ -306,7 +306,8 @@ SELECT coalesce(sum(added), 0)::bigint, coalesce(sum(written), 0)::bigint FROM n
 _OVERWRITE = """UPDATE SET value = EXCLUDED.value, flag = EXCLUDED.flag
      WHERE obs.value IS DISTINCT FROM EXCLUDED.value OR obs.flag <> EXCLUDED.flag"""
 # The newest row with a value per series; the one before it becomes prev_*. Written only when it
-# is newer than what is there, or the same instant with another value.
+# is newer than what is there, or the same instant with another value. A newest value whose flag
+# hides it does not become the one before: that keeps the last one a reader may see.
 _LATEST = """
 INSERT INTO series_latest AS l (series_id, ts, value, flag, prev_ts, prev_value, updated_at)
 SELECT series_id, ts, value, flag, prev_ts, prev_value, now() FROM (
@@ -317,11 +318,23 @@ SELECT series_id, ts, value, flag, prev_ts, prev_value, now() FROM (
    ORDER BY series_id, ts DESC) new
 ON CONFLICT (series_id) DO UPDATE SET
   ts = EXCLUDED.ts, value = EXCLUDED.value, flag = EXCLUDED.flag, updated_at = now(),
-  prev_ts = CASE WHEN EXCLUDED.ts = l.ts THEN l.prev_ts WHEN EXCLUDED.prev_ts >= l.ts THEN EXCLUDED.prev_ts ELSE l.ts END,
+  prev_ts = CASE WHEN EXCLUDED.ts = l.ts THEN l.prev_ts WHEN EXCLUDED.prev_ts >= l.ts THEN EXCLUDED.prev_ts
+                 WHEN l.flag = ANY(%(masking)s) THEN l.prev_ts ELSE l.ts END,
   prev_value = CASE WHEN EXCLUDED.ts = l.ts THEN l.prev_value WHEN EXCLUDED.prev_ts >= l.ts THEN EXCLUDED.prev_value
-                    ELSE l.value END
+                    WHEN l.flag = ANY(%(masking)s) THEN l.prev_value ELSE l.value END
 WHERE EXCLUDED.ts > l.ts
    OR (EXCLUDED.ts = l.ts AND (EXCLUDED.value IS DISTINCT FROM l.value OR EXCLUDED.flag <> l.flag))
+"""
+# After a load with hidden values: a value before the newest that is hidden now gives way to the last
+# one before it that is not, at most 30 days back; without one there is none.
+_PREV_HIDDEN = """
+UPDATE series_latest l SET (prev_ts, prev_value) = (
+  SELECT o.ts, o.value FROM obs o
+   WHERE o.series_id = l.series_id AND o.ts < l.prev_ts AND o.ts >= l.prev_ts - interval '30 days'
+     AND o.value IS NOT NULL AND o.flag <> ALL(%(masking)s)
+   ORDER BY o.ts DESC LIMIT 1)
+WHERE l.series_id IN (SELECT series_id FROM _obs WHERE flag = ANY(%(masking)s))
+  AND EXISTS (SELECT FROM obs p WHERE p.series_id = l.series_id AND p.ts = l.prev_ts AND p.flag = ANY(%(masking)s))
 """
 # only what is missing: a conflict would use up a number of the smallint `model_id` at every load
 _FC_MODELS = """
@@ -405,7 +418,10 @@ def _store_obs(conn: Conn, t: Any, overwrite: bool) -> tuple[int, int]:
     # decompress what it compares; its limit of 100,000 tuples per transaction would refuse the file.
     conn.execute("SET LOCAL timescaledb.max_tuples_decompressed_per_dml_transaction = 0")
     row = conn.execute(_UPSERT.format(action=_OVERWRITE if overwrite else "NOTHING"), {"lag": SERIES_LAG}).fetchone()
-    conn.execute(_LATEST)
+    masking = {"masking": list(MASKING)}
+    conn.execute(_LATEST, masking)
+    if pc.any(pc.is_in(t.column("flag"), pa.array(MASKING, t.column("flag").type))).as_py():
+        conn.execute(_PREV_HIDDEN, masking)
     assert row is not None
     return int(row[0]), int(row[1])
 
