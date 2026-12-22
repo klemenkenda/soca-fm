@@ -33,7 +33,7 @@ PROVENANCE = dict(
     "varstva); the page of the electronic publication says '©2012 ZZZS Vse pravice pridržane'.",
     licence_short="not stated",
     licence_url="https://api.zzzs.si/ZZZS/pao/bpi.nsf/index",
-    attribution="ZZZS and NIJZ, Register izvajalcev zdravstvene dejavnosti (RIZDDZ), <date of the data>",
+    attribution="ZZZS and NIJZ, Register izvajalcev zdravstvene dejavnosti (RIZDDZ)[, <date>]",
     notes="Addresses as text, no coordinates; the importer places them with GURS's register of addresses.",
     watch=["licence of the electronic publication: ask ZZZS or NIJZ"],
     checked="2026-12-21",

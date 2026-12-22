@@ -40,6 +40,14 @@ From plans 13, 16 and 18, 2026-12-22 (the owner: what needs people to use the sy
 - [ ] **30 days of probe data meet the availability target** (plan 18). *Brief form, in plan 18: the probe runs and its first day is read.*
 - [ ] **The old site retired two weeks after the cut-over** (plan 18): a waiting time, not a test.
 
+From the operation, 2026-12-22 (the owner):
+
+- [ ] **The numbers of sources, quantities and forecast models from 16 to 32 bits** (`source.source_id`, `quantity.quantity_id`, `model.model_id`). `smallint` ends at 32,767. On 2026-12-22 the quantities were about three days from it, the sources about ten and the models some two weeks, because every sync and every run spent numbers for nothing.
+  - *Columns that refer to them:* `series.source_id` and `quantity_id`, `event.source_id`, `ingest_file.source_id`, `source_grant.source_id`, `forecast_run.model_id`, `forecast_score.model_id`. The observations and the forecast values hold none of the three, so no compressed chunk should be concerned. The largest tables are `event` (1.6 GB with its indexes), `series` (345 MB) and `forecast_score` (167 MB), measured on 2026-12-22.
+  - *How:* the migration rewrites these tables and locks them meanwhile. First list them anew with their size, compressed chunks and dependent views, functions and constraints; rehearse on a copy and write down the time; then in a quiet hour with a fresh dump, the owner present.
+  - *What stays `smallint`:* flags, quantiles, classes, levels and years. They have few values, and in the observations every byte counts.
+  - *Brief form, done: numbers are only spent on what is new (#282); a check warns at 70 % (#297). On 2026-12-22 the highest numbers were 16,653 for quantities, 6,329 for sources and 1,628 for models, with 134, 59 and 10 rows.*
+
 ## B. Checks of the same kind in other plans
 
 Found by reading every plan's acceptance checks on 2026-12-20. They are listed here so that they are in one place; **each stays in its own plan until that plan's session or the owner moves it** under the rules above. The plans not yet started (11 to 16, 18, 19) should be written to close on the brief form from the start.

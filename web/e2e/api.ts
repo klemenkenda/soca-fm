@@ -885,6 +885,7 @@ function snow(table: Record<string, Answer>) {
   const first = Date.UTC(1955, 0, 1);
   const n = Math.round((Date.UTC(2026, 11, 16) - first) / 86_400_000) + 1;
   const every = (f: (i: number) => number) => Array.from({ length: n }, (_, i) => Math.round(f(i)));
+  table['GET /api/v1/series/by-key'] = { body: { ...SERIES, latest: LATEST, attribution: [CREDIT], meta: {} } };
   const parts = { sneg_skupni: every((i) => Math.max(0, 100 + 200 * Math.cos(((i - 100) / 365.25) * 2 * Math.PI))), sneg_novi: every((i) => (i % 9 ? 0 : 20)), t2m_klima: every((i) => (i % 21) - 12) };
   table['GET /api/v1/series/days'] = {
     body: {

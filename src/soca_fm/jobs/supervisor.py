@@ -39,6 +39,8 @@ CLOCK_WARN_S, CLOCK_CRIT_S = 30, 120
 LAG_EVERY_S, LAG_MIN = 60, 15  # notices that wait for the loader longer than 15 min are a problem
 TAKE_OVER = 1.5  # atena collects a feed sentinel has no values of for this many periods (D-116)
 BLIND = 4  # asked so often (~8 minutes) without learning what sentinel has: all feeds
+COUNT_EVERY_S = 3600
+COUNT_WARN, COUNT_CRIT = 0.7, 0.9  # how much of the numbers a column has room for are given out
 DB_EVERY_S, DB_FAILS = 60, 3  # the database is asked once a minute; three silent minutes are a problem
 log = logging.getLogger("soca_fm.jobs")
 
@@ -96,6 +98,60 @@ def database_problem(url: str, timeout: int = 5) -> str | None:
             else ""
         )
         return f"{type(e).__name__}{': ' + why if why else ''}"
+
+
+# Every counter that belongs to a column, against the largest number the counter and the column's type allow.
+_COUNTERS = """
+SELECT t.relname || '.' || a.attname,
+       CASE WHEN has_sequence_privilege(s.oid, 'SELECT') THEN coalesce(pg_sequence_last_value(s.oid), 0) END,
+       least(q.seqmax, CASE a.atttypid WHEN 'smallint'::regtype THEN 32767 WHEN 'integer'::regtype THEN 2147483647
+                                       ELSE q.seqmax END)
+  FROM pg_class s
+  JOIN pg_sequence q ON q.seqrelid = s.oid
+  JOIN pg_depend d ON d.objid = s.oid AND d.classid = 'pg_class'::regclass AND d.refclassid = 'pg_class'::regclass
+                  AND d.refobjsubid > 0 AND d.deptype IN ('a', 'i')
+  JOIN pg_class t ON t.oid = d.refobjid
+  JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = d.refobjsubid
+ WHERE s.relnamespace = current_schema()::regnamespace
+ ORDER BY 1
+"""
+
+
+def counters(url: str, timeout: int = 5) -> list[tuple[str, int | None, int]] | None:
+    """(table.column, the last number given or None if we may not read it, the largest there is).
+    None when the database does not answer: that is another check's to say."""
+    try:
+        import psycopg
+
+        with psycopg.connect(url, connect_timeout=timeout) as conn:
+            return conn.execute(_COUNTERS).fetchall()
+    except (ImportError, psycopg.Error, OSError) as e:
+        log.warning("the counters of the database could not be read: %s", type(e).__name__)
+        return None
+
+
+def counter_problem(found: list[tuple[str, int | None, int]]) -> dict[str, dict]:
+    """A counter at its end stops every insert into its table, so it is said in time."""
+    if hidden := [name for name, last, _ in found if last is None]:
+        return {
+            "counters": {
+                "level": "warning",
+                "title": "The counters of the database cannot be read",
+                "text": f"No right to read {len(hidden)} of {len(found)}: the migration that gives it has not run.",
+            }
+        }
+    full = sorted(((last or 0) / top, name, last, top) for name, last, top in found)[::-1]
+    full = [x for x in full if x[0] >= COUNT_WARN]
+    if not full:
+        return {}
+    return {
+        "counters": {
+            "level": "critical" if full[0][0] >= COUNT_CRIT else "warning",
+            "title": f"The numbers of {full[0][1]} are running out",
+            "text": "; ".join(f"{name}: {last:,} of {top:,} ({share:.0%})" for share, name, last, top in full)
+            + ". When they are used up, nothing new can be written to the table.",
+        }
+    }
 
 
 def next_due(s: Service, j: dict, now: float) -> float:
@@ -235,6 +291,7 @@ class Supervisor:
         self.web_fails, self.free_gb = 0, None
         self.db_at, self.db_fails, self.db_why = 0.0, 0, None
         self.lag_at, self.lag = 0.0, (0, 0.0)
+        self.count_at, self.counts = 0.0, {}
         self.clock_at, self.clock = 0.0, None
         self.boot = C.booted()
         self.machine = Machine()
@@ -530,6 +587,7 @@ class Supervisor:
             out.update(self.check_database(now))
             if "database" not in out:
                 out.update(self.check_loader(now))
+                out.update(self.check_counters(now))
             out.update(self.check_atena(now))
             out.update(arso_route(now))
         else:
@@ -581,6 +639,15 @@ class Supervisor:
                 "nothing is loaded into the store meanwhile.",
             }
         }
+
+    def check_counters(self, now: float) -> dict:
+        """Once an hour; when it cannot ask, what it found last stands."""
+        url = C.setting("SOCA_FM_DATABASE_URL")
+        if url and now - self.count_at > COUNT_EVERY_S:
+            self.count_at, found = now, counters(url)
+            if found is not None:
+                self.counts = counter_problem(found)
+        return self.counts if url else {}
 
     def check_loader(self, now: float) -> dict:
         """Notices that wait for the loader too long (plan 11, step 4): files are collected, the store falls behind."""
