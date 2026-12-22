@@ -1,8 +1,9 @@
 """Rivers and sea just across the Italian border: the gauges of Friuli Venezia Giulia's civil protection.
 
 API: https://monitor.protezionecivile.fvg.it/api (JSON, no auth, described at /api/apidocs/index.html).
-  The Soča below the border (Savogna d'Isonzo, Gradisca, Pieris, Turriaco), the Natisone (Nadiža), the
-  Judrio (Idrija), the Fella and the Slizza near Tarvisio, and the tide gauges from Grado to Muggia.
+  The Soča below the border (Gorizia, Gradisca, Pieris, Turriaco), the Vipava at Savogna d'Isonzo, the
+  Natisone (Nadiža), the Judrio (Idrija), the Fella and the Slizza near Tarvisio, and the tide gauges from
+  Grado to Muggia. The API names no river: a gauge named after a place need not stand on its largest river.
 
   gauges   every 15 minutes: water level, discharge, water temperature, sea level
   waves    every hour: the two wave buoys off Grado; half-hourly at best, with holes of hours, and the
@@ -74,6 +75,19 @@ SENSORS = {"gauges": (LEVEL, DISCHARGE, TEMPERATURE, SEA_LEVEL), "waves": (50, 5
 OVERLAP = {"gauges": pd.Timedelta(hours=1), "waves": pd.Timedelta(hours=4)}  # how late a reading may come
 # tide gauges, sea thermometers and buoys; any other station with a sea level or waves counts as one too
 SEA = {68, 92, 212, 502, 533, 575, 576, 626, 644}
+# the river a gauge stands on: the named river within 250 m of it in OpenStreetMap (2026-12-22)
+RIVERS = {
+    35: "Natisone (Nadiža)",
+    66: "Isonzo (Soča)",
+    67: "Isonzo (Soča)",
+    86: "Natisone (Nadiža)",
+    115: "Isonzo (Soča)",
+    165: "Vipacco (Vipava)",
+    192: "Isonzo (Soča)",
+    571: "Slizza",
+    572: "Rio del Lago",
+    589: "Isonzo (Soča)",
+}
 SPEC = Connector(
     name=NAME,
     domain=DOMAIN,
@@ -138,6 +152,7 @@ def parse_measures(measures: list[dict], stations: dict[int, dict]) -> tuple[pd.
                     "country": "IT",
                     "kind": "sea" if station in sea else "surface",
                     "covariate_type": "past",
+                    **({"river": RIVERS[station]} if station in RIVERS else {}),
                     "timestamp_note": "UTC, the publisher's own time of reading; not validated",
                 },
             )
