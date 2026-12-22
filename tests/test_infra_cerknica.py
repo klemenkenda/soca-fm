@@ -117,3 +117,11 @@ def test_without_an_area_it_says_why():
     assert cerknica.now(342.0, LIVE, at + dt.timedelta(hours=6))["why_not"] == "old"
     high = cerknica.now(481.0, LIVE, at)
     assert high["why_not"] == "too_high" and high["area_m2"] is None and high["level_cm"] == 481
+
+
+def test_the_outline_is_that_of_the_level_and_none_where_it_is_uncertain():
+    at = LIVE + dt.timedelta(hours=1)
+    assert cerknica.now(342.0, LIVE, at)["outline"] == cerknica.outlines()[340]
+    assert cerknica.now(480.0, LIVE, at)["outline"] == cerknica.outlines()[480]
+    low = cerknica.now(249.0, LIVE, at)
+    assert low["outline"] is None and low["area_m2"] > 0 and low["outline_from_cm"] == 250

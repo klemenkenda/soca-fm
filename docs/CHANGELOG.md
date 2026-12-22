@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: The water of Lake Cerknica on the map of objects (code)
+
+- The lake chosen on the map of objects: the water at today's level is filled, the largest extent is a dashed edge. Below 250 cm no outline, and the page says why. Tiles of entities have a new property `changes`.
+- To deploy: pull, `jobs restart api`, web build. After the lake itself is there.
+
 ## 2026-12-22: Lake Cerknica and its area now, D-143 (code)
 
 - The lake is an object like the others; its page says the area now as a range, calculated from the level at Dolenje Jezero. New job `cerknica`, every 30 minutes; new quantity `water_area`; new in the API: `GET /entities/{id}/water`. Without an area the page says why.

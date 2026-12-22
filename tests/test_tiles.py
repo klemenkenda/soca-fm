@@ -83,6 +83,16 @@ def test_entities_only_as_the_caller_may_see_them(map_data):
     assert b"LEKARNA CENTER" in only and b"MOST NA SAVI" not in only
 
 
+def test_a_lake_that_comes_and_goes_says_so(map_data):
+    lake = "INSERT INTO entity (type, name, geom, attrs) VALUES (%s, %s, ST_Multi(ST_MakeEnvelope(14.4, 46.0, 14.6, 46.1, 4326)), %s)"
+    map_data.execute(lake, ["municipality", "STALNO", "{}"])
+    asked = {"types": ["municipality"]}
+    yes = b'"\x02\x38\x01'  # a value of a tile: true
+    assert yes not in tiles.tile(map_data, Access.anonymous(), "entities", *Z7, **asked)
+    map_data.execute(lake, ["municipality", "PRESIHA", '{"water_today": true}'])
+    assert yes in tiles.tile(map_data, Access.anonymous(), "entities", *Z7, **asked)
+
+
 def test_types_asked_for_by_name_are_there_from_afar_and_areas_too(map_data):
     map_data.execute(
         "INSERT INTO entity (type, name, geom) VALUES ('municipality', 'OBČINA', ST_Multi(ST_MakeEnvelope(14.4, 46.0, 14.6, 46.1, 4326)))"

@@ -13703,6 +13703,24 @@
             "description": "The lower end of the range that held 9 of 10 errors.",
             "title": "Low M2"
           },
+          "outline": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "GeoJSON of the water at that level, calculated too; none below `outline_from_cm`.",
+            "title": "Outline"
+          },
+          "outline_from_cm": {
+            "description": "Below this level the lake is scattered water and gets no outline.",
+            "title": "Outline From Cm",
+            "type": "number"
+          },
           "top_cm": {
             "description": "The highest level at which the lake was seen from space.",
             "title": "Top Cm",
@@ -13740,6 +13758,7 @@
           }
         },
         "required": [
+          "outline_from_cm",
           "top_cm",
           "largest_m2",
           "images"

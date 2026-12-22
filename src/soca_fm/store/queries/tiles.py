@@ -119,6 +119,8 @@ def query(
     elif layer == "entities":
         source = "entity e JOIN entity_type t ON t.code = e.type"
         props = "e.entity_id AS id, e.type, e.name, e.geom_quality AS quality"
+        # a lake that comes and goes: its shape is only the largest extent
+        props += ", CASE WHEN e.attrs @> '{\"water_today\": true}' THEN true END AS changes"
         where = f"e.geom && b.env4326 AND {access.clause('e.access_class')}"
         if types:  # asked for by name: also areas, also from afar
             where += " AND e.type = ANY(%(types)s)"

@@ -27,6 +27,8 @@ export interface Style {
   dash?: number[];
   /** opacity of an area's inside; 0: the edge alone */
   fill: number;
+  /** hardly any inside, also when chosen: something else is drawn there */
+  hollow?: boolean;
   /** a point's symbol, drawn in place of the shape */
   glyph?: Glyph;
   /** where the symbol would be too small: a flat oval in place of the dot */
@@ -159,7 +161,7 @@ function draw(ctx: CanvasRenderingContext2D, things: Thing[], zoom: number, o: T
     }
     trace(t.parts, t.kind === 3);
     if (t.kind === 3 && (s.fill > 0 || chosen)) {
-      ctx.globalAlpha = chosen ? Math.max(0.3, s.fill) : s.fill;
+      ctx.globalAlpha = chosen && !s.hollow ? Math.max(0.3, s.fill) : s.fill;
       ctx.fillStyle = s.colour;
       ctx.fill('evenodd');
       ctx.globalAlpha = 1;
