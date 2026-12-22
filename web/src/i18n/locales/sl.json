@@ -752,6 +752,7 @@
   "entityMap": {
     "plants": "Elektrarne",
     "megawatts": "{{n}} MW",
+    "likely": "verjetna: v katastru do nje ne vodi noben daljnovod",
     "plantsHint": "Le del vseh: od sončnih elektrarn približno vsaka 90. Konec leta 2025 jih je bilo v Sloveniji 69.641 s 1.571 MW (Ministrstvo za okolje, podnebje in energijo).",
     "supplyHint": "Predpostavka: najbližja RTP distribucijskega podjetja, ne podatek upravljavca.",
     "title": "Zemljevid objektov",
@@ -803,6 +804,7 @@
       "address": "Naslov",
       "operator": "Upravljavec",
       "power": "Moč",
+      "certainty": "Zanesljivost",
       "publisher": "Podatek objavlja",
       "voltage": "Napetost",
       "length": "Dolžina",

@@ -27,7 +27,7 @@ function Facts({ data }: { data: Detail }) {
   const add = (key: string, value: unknown, unit = '', digits = 1) => {
     if (typeof value === 'number' && value > 0) facts.push([key, `${formatNumber(value, lang, digits)}${unit}`]);
     else if (typeof value === 'string' && value) facts.push([key, value]);
-    else if (Array.isArray(value) && value.length > 0) facts.push([key, value.join(', ')]);
+    else if (Array.isArray(value) && value.length > 0) facts.push([key, `${value.join(', ')}${unit}`]);
   };
   if (typeof register.kind === 'string' && register.kind !== 'lake' && !data.plant_kind) // which is what it is called above
     add('kind', t(`entityMap.kind.${register.kind}`, { defaultValue: plainCode(register.kind) }));
@@ -36,6 +36,7 @@ function Facts({ data }: { data: Detail }) {
   add('operator', register.operators ?? attrs.operator ?? attrs.franchise);
   add('power', register.power_mw, ' MW', 3);
   add('voltage', register.voltage_kv, ' kV', 0);
+  if (register.likely === true) add('certainty', t('entityMap.likely'));
   add('length', register.length_km ?? attrs.length_km, ' km');
   add('area', register.area_km2, ' km²');
   if (typeof register.area_m2 === 'number' && register.area_m2 > 0) add('area', formatArea(register.area_m2, lang));

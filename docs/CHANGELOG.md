@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Nine large substations that were missing, D-147 (code)
+
+- The yards of HE Mavčiče, HE Solkan, HE Doblar and HE Formin, RP Hudo, RTP Slovenska Bistrica, RTP Ruše (industrial zone), RTP Šoštanj, and as likely RTP Kobarid. `infra plants` now also adds the ties of lines to substations that are missing; it removes none.
+- To deploy: pull, `infra plants`, then `infra landslides`, `infra wildfire`, `infra exposure` and `infra dependencies`; `jobs restart api`, web build. No migration.
+
 ## 2026-12-23: Eurostat's datasets are asked for once a week (code)
 
 - New job `eurostat_refresh`, D-162: every seven days one request for the table of contents, then only the datasets updated since our copy, each whole. On 23 December five of our 15 were: electricity and gas supply, construction, retail trade, unemployment.
