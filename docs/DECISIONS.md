@@ -2033,7 +2033,7 @@ ARSO's gauges end at the border, and the Soča goes on. The civil protection of 
 - **Rule kind `jump`** (class `data`), judged at the value itself: a step of at least `least`, larger than k times the usual large step (the 99 % quantile of the steps of 7 days). It needs no expected band, so it comes before part A of the plan. It ends with a step back of at least half the size, near the old level, or after a day ("new level"). "Past the middle between the levels" was tried as the end and dropped: the hours of a day cross it.
 - **Not judged:** a step over missing values, and a series that rests more than half of the week (a pump, or the sun in winter).
 - **`jump_load`, warning**, for the consumption series. Production is left out: plants are switched on and off (gas 38 and coal 18 such steps in four years).
-- **`jump_power_source`, alarm**, one alert about the source when four or more of its series, production included, jump within an hour. The series keep their own alerts, so that their pages show them, but nobody is told of each.
+- **`jump_power_source`, alarm**, one alert about the source when four or more of its series, production included, jump within an hour. The series keep their own alerts in the list, but nobody is told of each. (The page of a series does not show alerts on its data yet.)
 - **The word is what happened, not why.** The alert does not claim a fault: a blackout would look alike. Telling them apart needs an independent source (part C, attribution).
 - **It never holds back a hazard alert** (plan 21, step 12).
 
@@ -2042,3 +2042,15 @@ ARSO's gauges end at the border, and the Soča goes on. The civil protection of 
 **What ELES corrected.** Before the rule was live (15:29 local time) ELES had replaced the zeros: 1,690 MW at 12:45 UTC, Krško at 700. The alarm was therefore seen in a dry run and a replay on the values as first published, not in the live table. The corrected values keep a smaller step in the same quarter of an hour, Elektro Ljubljana from 585 to 436 MW and all distribution networks from 1,449 to 1,166, and these two warnings are open. Whether the grid or the report made it is not known.
 
 **Known limits.** `least` is 100 MW for all, too much for a small network: of shifts of -50 % at Elektro Celje 48 % are found, of -30 % none. Smaller and slow changes are for the expected bands. The values themselves are not masked: charts and forecasts still read them.
+
+## D-132: Alerts on values that look wrong are a class of their own (2026-12-22)
+
+**Context.** The class `data` held two matters: that nothing comes (`stale`, `gap`) and that what comes looks wrong (`range`, `flatline`, `spike`, `jump`, `neighbour`). The owner looked for the warnings on ELES (D-130) and asked that they be told apart from "data is not coming". On sentinel 31 of the 37 open alerts of the class were silent sensors; the six others were lost among them.
+
+**Decision** (the owner's request; it replaces "no new alert class" of D-049).
+
+- **Class `values`** for the five kinds that judge a value; `data` keeps the two that judge whether there is one. The kind decides the class, and `rules.csv` is checked for it. Migration 0024 moves the rules and their alerts, past ones too.
+- **Seen by operators only**, as `data` and `system`: such an alert doubts a source and is no message to the public.
+- **Shown first.** The page Alerts opens for operators with hazards and unusual values; missing data and the system are a click away. The menu counts unusual values beside Alerts, and no longer among the troubles beside Operations.
+- **Subscriptions** name the class `values` for themselves. There were none when this was changed.
+- *Suspect* of plan 21 (a value outside its band, neighbours inside) will be of this class.

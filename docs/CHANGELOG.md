@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Alerts: values that look wrong apart from data that do not come, D-132 (code)
+
+- New class `values` beside `data`: a jump, a spike, a flat line, an impossible value, a value far from its neighbours. The page Alerts opens for operators with hazards and these; the silent sensors are one click away. A count of their own in the menu and on the operations page.
+- To deploy: pull, `alembic upgrade head` (0024), `rules sync`, `jobs restart rules` and `api`, web build.
+
 ## 2026-12-22: Plan 21 begun: a level that changes at once is an alert, D-130 (code)
 
 - At 13:45 ELES's report put most of its series at or near zero and left them there (Slovenia's consumption from 1,849 to 347 MW). No rule saw it. New rule kind `jump`: a warning for each consumption series of ELES, and one alarm for the source when four or more series jump within an hour.

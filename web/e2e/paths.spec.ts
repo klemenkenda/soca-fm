@@ -861,7 +861,7 @@ test('an impossible value is no alert on the map, and a notice says at how many 
   const wrong = (id: number, entity: number) => ({
     ...ALERT,
     alert_id: id,
-    class: 'data',
+    class: 'values',
     rule: 'range',
     subject: `series:${id}`,
     entity_id: entity,
@@ -881,7 +881,7 @@ test('an impossible value is no alert on the map, and a notice says at how many 
   await page.goto('/map');
   await expect(page.getByRole('note')).toContainText('At 2 places a value is not shown');
   await expect(page.getByText('impossible price')).toHaveCount(0);
-  await expect(page.getByRole('note').getByRole('link')).toHaveAttribute('href', '/alerts?class=data');
+  await expect(page.getByRole('note').getByRole('link')).toHaveAttribute('href', '/alerts?class=values');
   await expect(page.locator('.leaflet-alerts-pane [class*="alertMark"]')).toHaveCount(2); // the river, and what is expected
 });
 

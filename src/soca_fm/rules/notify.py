@@ -144,7 +144,7 @@ def subscribe(
     if channel not in CHANNELS:
         raise ValueError(f"channel {channel!r}: one of {', '.join(CHANNELS)}")
     if not set(classes) <= set(CLASSES) or min_level not in LEVELS or lang not in ("sl", "en"):
-        raise ValueError("classes of system|data|hazard, a level of info|warning|alarm, lang sl or en")
+        raise ValueError("classes of system|data|values|hazard, a level of info|warning|alarm, lang sl or en")
     if quiet is not None:
         _hhmm(quiet[0]), _hhmm(quiet[1])
     secret = secrets.token_hex(32) if channel == "webhook" else ""

@@ -4,8 +4,8 @@ Every function takes the caller's ``Access``. A caller sees an alert when
 
 - it may see the series and the entity the alert is about (an alert on a restricted series is as
   restricted as its values), and
-- the alert is a hazard, or the caller holds the scope ``ops``: system and data alerts are matters
-  of operation (a feed that went silent, a sensor out of range) and stay with the operators.
+- the alert is a hazard, or the caller holds the scope ``ops``: system, data and values alerts are
+  matters of operation (a feed that went silent, a sensor out of range) and stay with the operators.
 """
 
 from __future__ import annotations

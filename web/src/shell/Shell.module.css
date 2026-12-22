@@ -137,6 +137,7 @@
   text-align: center; color: #fff; background: var(--amber); border-radius: 999px; font-variant-numeric: tabular-nums;
 }
 .badge[data-of='official'] { color: var(--amber); background: var(--warn-wash); box-shadow: inset 0 0 0 1.5px var(--amber); }
+.badge[data-of='values'] { color: var(--amber); background: none; box-shadow: inset 0 0 0 1.5px var(--amber); border-radius: 5px; }
 .badge[data-of='expected'] { color: var(--amber); background: none; border: 1.5px dashed var(--amber); line-height: 17px; }
 .badge[data-of='incidents'] { color: var(--panel-solid); background: var(--fg); }
 .badge[data-of='faults'] { color: var(--fg); background: none; box-shadow: inset 0 0 0 1.5px var(--muted, currentColor); }

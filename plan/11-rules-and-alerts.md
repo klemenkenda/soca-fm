@@ -41,7 +41,8 @@ Rules are evaluated when data arrives, not when somebody opens a page. An alert 
 | Class | About | Examples | Default audience |
 |---|---|---|---|
 | `system` | Collection and the platform | feed silent, job failing, disk, database, loader lag, clock | the team |
-| `data` | A series looks wrong | flat line, spike, out of range, gap, drift against neighbours | the team; shown as a badge on the sensor |
+| `data` | A series does not come, or not whole | silence, gap | the team |
+| `values` | What comes looks wrong (D-132; one class with `data` until 2026-12-22, and in the text below) | flat line, spike, jump, out of range, drift against neighbours | the team; shown as a badge on the sensor |
 | `hazard` | The world | threshold exceeded, forecast to be exceeded, official warning in force | operators, subscribers |
 
 Levels: `info`, `warning`, `alarm`. The words "critical", "limit" and "alert_sources" disappear from code and data (limits become rules of level `info` that draw a line and open no notification).

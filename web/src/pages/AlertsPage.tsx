@@ -22,7 +22,7 @@ import page from './page.module.css';
 
 const STATES = ['open', 'closed', 'all'] as const;
 const LEVELS = ['any', 'warning', 'alarm'] as const;
-const CLASSES = ['hazard', 'data', 'system'] as const;
+const CLASSES = ['hazard', 'values', 'data', 'system'] as const;
 /** From this many places of one quantity in one region the alerts are one line. */
 const AREA_FROM = 3;
 const RANK: Record<string, number> = { info: 0, warning: 1, alarm: 2 };
@@ -55,7 +55,8 @@ export function AlertsPage() {
     : 'open';
   const level = (LEVELS as readonly string[]).includes(params.get('level') ?? '') ? params.get('level')! : 'any';
   // others than operators see the hazards only: the API refuses them the rest
-  const asked = (params.get('class') ?? 'hazard').split(',').filter((c) => (CLASSES as readonly string[]).includes(c));
+  // an operator is shown at first also what looks wrong, but not every sensor that is silent
+  const asked = (params.get('class') ?? 'hazard,values').split(',').filter((c) => (CLASSES as readonly string[]).includes(c));
   const classes = (operator ? asked : ['hazard']) as AlertFilter['classes'];
   const quantity = params.get('quantity') ?? '';
   const list = useAlertList(

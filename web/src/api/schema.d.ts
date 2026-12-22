@@ -1940,10 +1940,10 @@ export interface components {
             basis_url?: string | null;
             /**
              * Class
-             * @description hazard is for everybody; system and data for operators.
+             * @description hazard is for everybody, the others for operators: values (what comes looks wrong), data (nothing comes), system.
              * @enum {string}
              */
-            class: "system" | "data" | "hazard";
+            class: "system" | "data" | "values" | "hazard";
             /** Closed At */
             closed_at?: string | null;
             /** Entity Id */
@@ -2103,10 +2103,10 @@ export interface components {
             basis_url?: string | null;
             /**
              * Class
-             * @description hazard is for everybody; system and data for operators.
+             * @description hazard is for everybody, the others for operators: values (what comes looks wrong), data (nothing comes), system.
              * @enum {string}
              */
-            class: "system" | "data" | "hazard";
+            class: "system" | "data" | "values" | "hazard";
             /** Closed At */
             closed_at?: string | null;
             /** Entity Id */
@@ -6397,7 +6397,7 @@ export interface components {
              * Class
              * @enum {string}
              */
-            class: "system" | "data" | "hazard";
+            class: "system" | "data" | "values" | "hazard";
             /**
              * Compared
              * @description What the threshold is compared with, in the caller's language.
@@ -7229,8 +7229,8 @@ export interface operations {
             query?: {
                 /** @description `open`: open or acknowledged. */
                 state?: "open" | "closed" | "all";
-                /** @description Classes; may be repeated. system and data need the scope ops. */
-                class?: ("system" | "data" | "hazard")[] | null;
+                /** @description Classes; may be repeated. All but hazard need the scope ops. */
+                class?: ("system" | "data" | "values" | "hazard")[] | null;
                 /** @description At least this level. */
                 min_level?: ("info" | "warning" | "alarm") | null;
                 /** @description Code of a rule. */

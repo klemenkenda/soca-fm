@@ -357,6 +357,8 @@ def test_new_kinds_are_checked_in_the_table(tmp_path):
         ("spike_temperature", {"persist": "2"}, "persist"),
         ("spike_temperature", {"quantity": "*"}, "names its quantities"),
         ("gap", {"value": "2"}, "share"),
+        ("gap", {"class": "values"}, "class data"),
+        ("jump_load", {"class": "data"}, "class values"),
     ):
         with pytest.raises(ValueError, match=word):
             read(code, **change)
@@ -706,7 +708,7 @@ def test_a_flat_lined_sensor_above_a_threshold_is_a_data_alert_and_no_hazard(sto
     store.put("rad:1", [(0, 90), (30, 95)] + [(60 + 30 * i, 600) for i in range(14)])  # stuck for 6.5 h
     store.run(60 + 30 * 13 + 1)
     (a,) = store.alerts("a.state <> 'closed'")
-    assert (a["rule"], a["class"]) == ("flatline_dose", "data") and a["evidence"]["suppresses"] == [
+    assert (a["rule"], a["class"]) == ("flatline_dose", "values") and a["evidence"]["suppresses"] == [
         "dose_rate_alarm",
         "dose_rate_warning",
     ]
@@ -749,7 +751,7 @@ def test_an_implausible_or_masked_value_is_a_data_alert_at_most(store):
     store.put("rad:2", [(30, 700)], flag=4)  # the provider says: invalid
     store.run(31)
     (a,) = store.alerts()
-    assert (a["rule"], a["class"], a["subject"]) == ("range", "data", f"series:{store.ids['rad:1']}")
+    assert (a["rule"], a["class"], a["subject"]) == ("range", "values", f"series:{store.ids['rad:1']}")
     assert a["evidence"]["suppresses"] == ["dose_rate_alarm", "dose_rate_warning"]
     store.put("rad:1", [(60, 95)])
     store.run(61)
@@ -1107,7 +1109,7 @@ def test_a_jump_of_nine_degrees_is_a_spike_and_suppresses_nothing_else(store):
     store.put("t:jumpy", [((t - T0) / MIN, v) for t, v in zip(df["ts"], df["value"], strict=True)])
     store.run(0)
     (a,) = store.alerts("r.code = 'spike_temperature'")
-    assert a["class"] == "data" and a["state"] == "open" and a["evidence"]["jump"] == pytest.approx(9, abs=0.5)
+    assert a["class"] == "values" and a["state"] == "open" and a["evidence"]["jump"] == pytest.approx(9, abs=0.5)
     store.put("t:jumpy", [(10 * i, 2.0 + 0.05 * i) for i in range(1, 8)])  # an hour and more of calm
     store.run(70)
     assert [a["state"] for a in store.alerts("r.code = 'spike_temperature'")] == ["closed"]
@@ -1128,7 +1130,7 @@ def test_a_source_whose_series_all_jump_is_one_alarm(db_schema):
         store.put("e:0", [(15, 0)])  # one alone: its own warning, and somebody is told
         store.run(16)
         (a,) = store.alerts("r.kind = 'jump'")
-        assert (a["rule"], a["level"], a["class"]) == ("jump_load", "warning", "data") and a["evidence"]["to"] == 0
+        assert (a["rule"], a["level"], a["class"]) == ("jump_load", "warning", "values") and a["evidence"]["to"] == 0
         assert a["title"] == "Station e:0: Electric load: a sudden change of level"
         assert [w for w, _ in store.told()] == ["alert_opened"]
         for k in keys[1:5]:

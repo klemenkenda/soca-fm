@@ -170,7 +170,7 @@ SELECT series_id, ts, value FROM obs
 _SUSPECT = """
 SELECT a.series_id, a.alert_id, a.opened_at, a.evidence->>'run_start' AS run_start
   FROM alert a JOIN rule r USING (rule_id)
- WHERE a.state <> 'closed' AND a.class = 'data' AND r.kind = ANY(%s) AND a.series_id IS NOT NULL
+ WHERE a.state <> 'closed' AND a.class = 'values' AND r.kind = ANY(%s) AND a.series_id IS NOT NULL
 """
 
 

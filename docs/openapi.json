@@ -58,10 +58,11 @@
             "title": "Basis Url"
           },
           "class": {
-            "description": "hazard is for everybody; system and data for operators.",
+            "description": "hazard is for everybody, the others for operators: values (what comes looks wrong), data (nothing comes), system.",
             "enum": [
               "system",
               "data",
+              "values",
               "hazard"
             ],
             "title": "Class",
@@ -494,10 +495,11 @@
             "title": "Basis Url"
           },
           "class": {
-            "description": "hazard is for everybody; system and data for operators.",
+            "description": "hazard is for everybody, the others for operators: values (what comes looks wrong), data (nothing comes), system.",
             "enum": [
               "system",
               "data",
+              "values",
               "hazard"
             ],
             "title": "Class",
@@ -11056,6 +11058,7 @@
             "enum": [
               "system",
               "data",
+              "values",
               "hazard"
             ],
             "title": "Class",
@@ -13102,7 +13105,7 @@
             }
           },
           {
-            "description": "Classes; may be repeated. system and data need the scope ops.",
+            "description": "Classes; may be repeated. All but hazard need the scope ops.",
             "in": "query",
             "name": "class",
             "required": false,
@@ -13113,6 +13116,7 @@
                     "enum": [
                       "system",
                       "data",
+                      "values",
                       "hazard"
                     ],
                     "type": "string"
@@ -13123,7 +13127,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Classes; may be repeated. system and data need the scope ops.",
+              "description": "Classes; may be repeated. All but hazard need the scope ops.",
               "title": "Class"
             }
           },
