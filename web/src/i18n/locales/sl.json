@@ -1175,7 +1175,11 @@
   "alerts": {
     "title": "Odprta opozorila",
     "onMap": "Opozorila iz meritev",
-    "data": "Tudi opozorila o podatkih",
+    "data": "Tudi nenavadne vrednosti in manjkajoči podatki",
+    "values_one": "{{count}} nenavadna vrednost",
+    "values_two": "{{count}} nenavadni vrednosti",
+    "values_few": "{{count}} nenavadne vrednosti",
+    "values_other": "{{count}} nenavadnih vrednosti",
     "none": "Ni opozoril iz naših meritev.",
     "since": "odprto {{age}}",
     "count_one": "{{n}} odprto",
@@ -1191,7 +1195,7 @@
   "alertsPage": {
     "title": "Opozorila",
     "lead": "Opozorila na nevarnosti, ki so jih pravila odprla iz meritev: odprta in zaprta.",
-    "leadOperator": "Opozorila, ki so jih odprla pravila: nevarnosti, podatki in sistem. Odprto opozorilo potrdite z zapisom, kaj ste videli ali storili.",
+    "leadOperator": "Opozorila, ki so jih odprla pravila: nevarnosti, nenavadne vrednosti, manjkajoči podatki in sistem. Odprto opozorilo potrdite z zapisom, kaj ste videli ali storili.",
     "state": "Stanje",
     "states": {
       "open": "Odprta",
@@ -1207,7 +1211,8 @@
     "class": "Vrsta",
     "classes": {
       "hazard": "nevarnost",
-      "data": "podatki",
+      "values": "nenavadne vrednosti",
+      "data": "manjkajoči podatki",
       "system": "sistem"
     },
     "quantity": "Količina",
@@ -1285,7 +1290,8 @@
     "sensor": "en merilnik",
     "source": "cel vir ali sistem",
     "hazards": "Nevarnost",
-    "faults": "Težava z merilnikom"
+    "values": "Vrednosti so videti napačne",
+    "data": "Podatkov ni"
   },
   "indicator": {
     "none": "Ni česa našteti.",
@@ -1602,11 +1608,13 @@
       "rules_other": "Vključenih je {{count}} pravil."
     },
     "alerts": {
-      "data": "Opozorila o senzorjih",
+      "values": "Nenavadne vrednosti",
+      "data": "Manjkajoči podatki",
       "system": "Opozorila o virih"
     },
     "aboutAlerts": {
-      "data": "Senzorji, ki so utihnili, stojijo ali merijo nekaj nemogočega.",
+      "values": "Senzorji in viri, ki pošiljajo, a njihove vrednosti skačejo, stojijo ali niso mogoče.",
+      "data": "Senzorji, ki so utihnili ali jim manjka veliko vrednosti.",
       "system": "Viri in opravila, ki ne prinašajo, kar bi morali."
     },
     "openForecasts": "Poglej napovedi",

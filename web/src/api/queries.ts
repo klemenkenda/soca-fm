@@ -447,7 +447,7 @@ export function useForecast(id: number, enabled = true) {
 }
 
 export type Alert = Schemas['Alert'];
-type AlertClass = 'hazard' | 'data' | 'system';
+type AlertClass = 'hazard' | 'values' | 'data' | 'system';
 
 /** Thresholds that the forecasts expect to be passed, the soonest first. They have not happened. */
 export function useExpected(lang: string) {
@@ -460,7 +460,7 @@ export function useExpected(lang: string) {
   });
 }
 
-/** The open alerts of the given classes (data and system: operators only), alarms and newest first. */
+/** The open alerts of the given classes (all but hazard: operators only), alarms and newest first. */
 export function useAlerts(classes: AlertClass[], lang: string, enabled = true) {
   return useQuery({
     queryKey: ['alerts', classes.join(','), lang],

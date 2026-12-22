@@ -31,7 +31,7 @@ What plan 11 already covers and stays there: `stale`, `range`, `flatline`, `spik
 | **Expected band** | Quantiles of what a series usually shows in a slot: 1, 5, 25, 50, 75, 95, 99 % |
 | **Slot** | The part of the calendar a value is compared within (step 2) |
 | **Score** | How far outside the band: 0 at the median, 1 at the 5 or 95 % edge, signed |
-| **Suspect** | Outside the band while its neighbours are inside: class `data` |
+| **Suspect** | Outside the band while its neighbours are inside: class `values` (D-132; `data` below is the class of before) |
 | **Unusual** | Outside the band together with its neighbours, or explained by an event: class `hazard`, level `info` |
 
 "Anomaly" is the name of the plan and the package; alerts and pages say *suspect* or *unusual*, never "anomaly", because the two mean different things to the reader.

@@ -26,8 +26,9 @@ class Expectation(Model):
 
 class Alert(Model):
     alert_id: int
-    cls: Literal["system", "data", "hazard"] = Field(
-        alias="class", description="hazard is for everybody; system and data for operators."
+    cls: Literal["system", "data", "values", "hazard"] = Field(
+        alias="class",
+        description="hazard is for everybody, the others for operators: values (what comes looks wrong), data (nothing comes), system.",
     )
     level: Literal["info", "warning", "alarm"]
     state: Literal["open", "acknowledged", "closed"]
@@ -97,7 +98,7 @@ class Acknowledgement(Model):
 
 class SeriesRule(Model):
     rule: str = Field(examples=["pm10_1d_warning"])
-    cls: Literal["system", "data", "hazard"] = Field(alias="class")
+    cls: Literal["system", "data", "values", "hazard"] = Field(alias="class")
     level: Literal["info", "warning", "alarm"]
     alerts: bool = Field(description="False: a line on the chart only (a limit of level info).")
     value: float

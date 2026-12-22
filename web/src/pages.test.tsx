@@ -638,13 +638,15 @@ test('the alerts: open ones by level and kind; an operator acknowledges one with
   expect(await screen.findByText('2 alerts')).toBeInTheDocument();
   // the menu counts the open warnings, red when one is an alarm
   expect(within(screen.getByRole('navigation')).getByRole('link', { name: /Alerts/ })).toHaveTextContent('2');
+  // an operator is shown the values that look wrong too, and not every silent sensor
+  expect(calls.some((c) => new URL(c.url).searchParams.getAll('class').join() === 'hazard,values')).toBe(true);
   // filters are in the address, and ask the API
   await userEvent.click(screen.getByRole('button', { name: 'Alarms' }));
   expect(router.state.location.search).toBe('?level=alarm');
   await vi.waitFor(() => expect(calls.some((c) => new URL(c.url).searchParams.get('min_level') === 'alarm')).toBe(true));
-  await userEvent.click(screen.getByRole('button', { name: 'data' }));
+  await userEvent.click(screen.getByRole('button', { name: 'missing data' }));
   await vi.waitFor(() =>
-    expect(calls.some((c) => new URL(c.url).searchParams.getAll('class').join() === 'hazard,data')).toBe(true),
+    expect(calls.some((c) => new URL(c.url).searchParams.getAll('class').join() === 'hazard,values,data')).toBe(true),
   );
   // an alert opens to what it is based on, and is acknowledged with a note
   await userEvent.click(screen.getByRole('button', { name: /Litija: Discharge above the third/ }));

@@ -515,7 +515,6 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 - `store.read.read_series` and `resolution_for` take `access` (changing D-032, which left the check to the caller): a series the caller may not see gives no rows, as an unknown id does. The check is on the series' row in the registry, so it holds for the lake too. `store` types it against a protocol of its own and imports nothing from `auth`.
 - Whoever adds a table that holds accounts, secrets or grants adds it to `store/grants.py` `PRIVATE`.
 
-
 ## D-034: The API: what the first version of `/api/v1` is and where it differs from plan 08 (2026-12-20)
 
 **Context.** Plan 08 names the stack (FastAPI, sync handlers over `soca_fm.store`, an in-process cache, Caddy in front) and the endpoints. This is what was built first (steps A, B, C and E for the registry and the values) and what was decided on the way. Logging in is plan 17; the API was built beside it against an agreed interface.
@@ -1859,7 +1858,6 @@ The hourly record of ARSO's wells was read once, on 18 December. ARSO's pages ho
 
 **What it costs**: about 175 requests a day more to ARSO, of the 1,500 the archives may use.
 
-
 ## D-119: A citizen PM sensor in fog or at the top of its range is no measurement, and late days are judged too (2026-12-22)
 
 Sostro's citizen sensor (11115, an SDS011) read PM10 of 675 to 1,304 ug/m3 from 17 to 20 December, at humidity
@@ -2033,7 +2031,7 @@ ARSO's gauges end at the border, and the Soča goes on. The civil protection of 
 - **Rule kind `jump`** (class `data`), judged at the value itself: a step of at least `least`, larger than k times the usual large step (the 99 % quantile of the steps of 7 days). It needs no expected band, so it comes before part A of the plan. It ends with a step back of at least half the size, near the old level, or after a day ("new level"). "Past the middle between the levels" was tried as the end and dropped: the hours of a day cross it.
 - **Not judged:** a step over missing values, and a series that rests more than half of the week (a pump, or the sun in winter).
 - **`jump_load`, warning**, for the consumption series. Production is left out: plants are switched on and off (gas 38 and coal 18 such steps in four years).
-- **`jump_power_source`, alarm**, one alert about the source when four or more of its series, production included, jump within an hour. The series keep their own alerts, so that their pages show them, but nobody is told of each.
+- **`jump_power_source`, alarm**, one alert about the source when four or more of its series, production included, jump within an hour. The series keep their own alerts in the list, but nobody is told of each. (The page of a series does not show alerts on its data yet.)
 - **The word is what happened, not why.** The alert does not claim a fault: a blackout would look alike. Telling them apart needs an independent source (part C, attribution).
 - **It never holds back a hazard alert** (plan 21, step 12).
 
@@ -2053,3 +2051,15 @@ ARSO's gauges end at the border, and the Soča goes on. The civil protection of 
 - **From 2021 by default**, about 19 million values a year (113 million). All since 1992 would be several times that; whether to take it is for the owner: `geosphere history --start 1992-06-01`.
 - **Requests.** One of about 45 kB every 10 minutes (6.5 MB a day), and for the history two a month of data, at most 180 an hour; the provider allows 240.
 - **Not official** in the sense of the registry: no Slovenian threshold holds for them, so no hazard alert comes from them.
+
+## D-132: Alerts on values that look wrong are a class of their own (2026-12-22)
+
+**Context.** The class `data` held two matters: that nothing comes (`stale`, `gap`) and that what comes looks wrong (`range`, `flatline`, `spike`, `jump`, `neighbour`). The owner looked for the warnings on ELES (D-130) and asked that they be told apart from "data is not coming". On sentinel 31 of the 37 open alerts of the class were silent sensors; the six others were lost among them.
+
+**Decision** (the owner's request; it replaces "no new alert class" of D-049).
+
+- **Class `values`** for the five kinds that judge a value; `data` keeps the two that judge whether there is one. The kind decides the class, and `rules.csv` is checked for it. Migration 0024 moves the rules and their alerts, past ones too.
+- **Seen by operators only**, as `data` and `system`: such an alert doubts a source and is no message to the public.
+- **Shown first.** The page Alerts opens for operators with hazards and unusual values; missing data and the system are a click away. The menu counts unusual values beside Alerts, and no longer among the troubles beside Operations.
+- **Subscriptions** name the class `values` for themselves. There were none when this was changed.
+- *Suspect* of plan 21 (a value outside its band, neighbours inside) will be of this class.

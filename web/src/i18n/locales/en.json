@@ -1125,7 +1125,9 @@
   "alerts": {
     "title": "Open warnings",
     "onMap": "Warnings from measurements",
-    "data": "Also alerts on the data",
+    "data": "Also values that look wrong and data that do not come",
+    "values_one": "{{count}} value looks wrong",
+    "values_other": "{{count}} values look wrong",
     "none": "No warnings from our measurements.",
     "since": "opened {{age}}",
     "count_one": "{{n}} open",
@@ -1137,7 +1139,7 @@
   "alertsPage": {
     "title": "Alerts",
     "lead": "Warnings of hazards that the rules opened from the measurements: open ones and those that closed.",
-    "leadOperator": "The alerts the rules opened: hazards, the data and the system. An open alert is acknowledged with a note of what was seen or done.",
+    "leadOperator": "The alerts the rules opened: hazards, values that look wrong, data that do not come, and the system. An open alert is acknowledged with a note of what was seen or done.",
     "state": "State",
     "states": {
       "open": "Open",
@@ -1153,7 +1155,8 @@
     "class": "Kind",
     "classes": {
       "hazard": "hazard",
-      "data": "data",
+      "values": "unusual values",
+      "data": "missing data",
       "system": "system"
     },
     "quantity": "Quantity",
@@ -1225,7 +1228,8 @@
     "sensor": "one sensor",
     "source": "a whole source or the system",
     "hazards": "Hazard",
-    "faults": "Trouble with a sensor"
+    "values": "The values look wrong",
+    "data": "Data do not come"
   },
   "indicator": {
     "none": "Nothing to list.",
@@ -1532,11 +1536,13 @@
       "rules_other": "{{count}} rules are switched on."
     },
     "alerts": {
-      "data": "Alerts on sensors",
+      "values": "Values that look wrong",
+      "data": "Data that do not come",
       "system": "Alerts on sources"
     },
     "aboutAlerts": {
-      "data": "Sensors that went silent, stand still or measure something impossible.",
+      "values": "Sensors and sources that deliver, but whose values jump, stand still or are not possible.",
+      "data": "Sensors that went silent or miss many values.",
       "system": "Sources and jobs that do not bring what they should."
     },
     "openForecasts": "See the forecasts",
