@@ -15,6 +15,10 @@ Times are local (CET) unless marked UTC.
 - First forecast stored at 03:39: issue time 21 December 08:20 UTC, 95 wells, seven days. `persistence` and `seasonal_naive` have only the first days of most wells: their band needs 30 differences, and the hourly record is five weeks old. They fill by about 28 December.
 - Today's pages of the wells were asked at night, before the change, so in the forecast of 22 December half of the wells start from 20 December.
 
+## 2026-12-22 04:11: Deployed, RMSE by prediction horizon as a table, measured values until they end
+
+- PR #224: pulled aa76d65, `jobs restart api`, `npm run build`. `forecast` was not touched. Checked live: the tables of rivers, air and sea, the small map of the wells, the chart of one well.
+
 ## 2026-12-22 03:54: Deployed, groundwater on the Forecasts page and fewer false data warnings
 
 - PR #220: pulled 43ec3a6, `registry sync` (5,200 series rewritten in 46 s, 138 of them live series of wells), `jobs restart api`, `jobs restart rules`, `npm run build`. `forecast` was not touched.
