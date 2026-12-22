@@ -1,0 +1,73 @@
+name,sifra,station_name,water_body,lat,lon
+Hrastje (ŠM-1/2c)-Ljubljansko polje,pod01,Hrastje (ŠM-1/2c),Ljubljansko polje,,
+Levec (Le-2/01)-Spodnja Savinjska dolina,pod02,Levec (Le-2/01),Spodnja Savinjska dolina,,
+Lj-Mercator (De-2/05)-Ljubljansko polje,85004,Lj - Mercator (De-2/05),Ljubljansko polje,,
+Skakovci (3471)-Prekmursko polje,01005,Skakovci (3471),Prekmursko polje,46.70469244131309,16.04569925588904
+Rankovci (3370)-Prekmursko polje,01015,Rankovci (3370),Prekmursko polje,46.674284952547545,16.080778478833146
+Renkovci (0850)-Prekmursko polje,01045,Renkovci (0850),Prekmursko polje,46.6356179451238,16.296316500037356
+Zgornje Konjišče (S-0176)-Apaško polje,10005,Zgornje Konjišče (S-0176),Apaško polje,46.72040027051976,15.835564146679985
+Bohova (0890)-Dravsko polje,20020,Bohova (0890),Dravsko polje,46.50924437530024,15.653549849200383
+Zgornje Jablane (1600)-Dravsko polje,20050,Zgornje Jablane (1600),Dravsko polje,46.4007412395469,15.711221086509942
+Zgornje Grušovlje (0100)-Spodnja Savinjska dolina,30010,Zgornje Grušovlje (0100),Spodnja Savinjska dolina,46.27348182658585,15.106668373367993
+Šempeter (0840)-Spodnja Savinjska dolina,30025,Šempeter (0840),Spodnja Savinjska dolina,46.25546994765393,15.13381241417233
+Celje (0421)-Dolina Hudinje-Voglajne,25059,Celje (0421),Dolina Hudinje-Voglajne,46.24386924752282,15.289277544943161
+Drnovo (0241)-Krško polje,50010,Drnovo (0241),Krško polje,45.92438032782721,15.477885345008572
+Cerklje ob Krki (0111)-Krško polje,50061,Cerklje ob Krki (0111),Krško polje,45.89084291028098,15.522973326242887
+Kalce - Naklo (0460)-Območje Krakova,55080,Kalce - Naklo (0460),Območje Krakova,45.88247556265463,15.450077373956944
+Podgorica (1992)-Dolina Kamniške Bistrice,65065,Podgorica (1992),Dolina Kamniške Bistrice,46.09717984264581,14.598020033499136
+Moste (0590)-Kranjsko polje,70070,Moste (0590),Kranjsko polje,46.195678690942586,14.543519250751453
+Breg (S-3567)-Sorško polje,80020,Breg (S-3567),Sorško polje,46.210519249336365,14.389245813297393
+Moše (V-2079)-Kranjsko polje,70045,Moše (V-2079),Kranjsko polje,46.18421661547492,14.41066739754861
+Čatež (M-32)-Čateško polje,45030,Čatež (M-32),Čateško polje,45.89076282936835,15.620519487565822
+Kozarje (0300)-Ljubljansko barje,90040,Kozarje (0300),Ljubljansko barje,46.04304396956231,14.436064337120431
+Črna vas (1270)-Ljubljansko barje,90055,Črna vas (1270),Ljubljansko barje,46.001507792973776,14.47790564990116
+Vrtojba (0241)-Vipavsko - Soška dolina,95048,Vrtojba (0241),Vipavsko - Soška dolina,45.9146180123612,13.6365931032277
+Črna vas (G-12)-Ljubljansko barje,90051,Črna vas (G-12),Ljubljansko barje,45.99999358892522,14.468925286268416
+Volčja Draga (0640)-Vipavsko - Soška dolina,95035,Volčja Draga (0640),Vipavsko - Soška dolina,45.90138356803753,13.678512146167796
+Šempeter (0220)-Vipavsko - Soška dolina,95045,Šempeter (0220),Vipavsko - Soška dolina,45.923819931238,13.640509841035627
+Miren (0330)-Vipavsko - Soška dolina,95055,Miren (0330),Vipavsko - Soška dolina,45.89898265062825,13.610131196695006
+Voglje (Vog-2/14)-Kranjsko polje,70027,Voglje (Vog-2/14),Kranjsko polje,46.205714742558825,14.442419100254108
+Veščica (Ve-2/09)-Mursko polje,05081,Veščica (Ve-2/09),Mursko polje,46.52824546793064,16.25651282507781
+Zgornje Krapje (Kr-2/09)-Mursko polje,05051,Zgornje Krapje (Kr-2/09),Mursko polje,46.56353489270482,16.193585701696918
+Rakičan (Rak-2/09)-Prekmursko polje,01052,Rakičan (Rak-2/09),Prekmursko polje,46.651993766034074,16.19126800562734
+Odranci (Od-1/09)-Prekmursko polje,01060,Odranci (Od-1/09),Prekmursko polje,46.59237721559246,16.280134141687487
+Benica (Ben-2/14)-Prekmursko polje,01094,Benica (Ben-2/14),Prekmursko polje,46.50717018297126,16.509637036935608
+Gornji Lakoš (GLak-2/14)-Prekmursko polje,01092,Gornji Lakoš (GLak-2/14),Prekmursko polje,46.56125930283182,16.419829072036098
+Gančani (Gan-2/14)-Prekmursko polje,01037,Gančani (Gan-2/14),Prekmursko polje,46.62951794692421,16.236445085168697
+Lj - Vojkova (LjVo-2/14)-Ljubljansko polje,85069,Lj - Vojkova (LjVo-2/14),Ljubljansko polje,46.065497023902495,14.512144840119733
+Podgorje (Pod-1/14)-Dolina Kamniške Bistrice,65005,Podgorje (Pod-1/14),D. Kamniške Bistrice,46.210037602840686,14.591470605359506
+Mengeš (Men-2/14)-Dolina Kamniške Bistrice,65036,Mengeš (Men-2/14),D. Kamniške Bistrice,46.15996926325465,14.582781954075648
+Šenčur (Šen-2/13)-Kranjsko polje,70012,Šenčur (Šen-2/13),Kranjsko polje,46.25162467665473,14.406782878902261
+Naklo (Nak-2/13)-Strahinjsko-Nakelsko polje,73021,Naklo (Nak-2/13),Strahinjsko-Nakelsko polje,46.28247745174574,14.300048281288795
+Radovljica (Rad-2/13)-Radovljiško polje,72021,Radovljica (Rad-2/13),Radovljiško polje,46.35112546926152,14.18333320639444
+Iška Loka (Ilok-3/15)-Ljubljansko barje,90077,Iška Loka (Ilok-3/15),Ljubljansko barje,45.985767899033995,14.518068050268935
+Bevke (Bev-2/15)-Ljubljansko barje,90016,Bevke (Bev-2/15),Ljubljansko barje,45.97360898492607,14.367404096435353
+Žalec (Žal-1/14)-Spodnja Savinjska dolina,30032,Žalec (Žal-1/14),Spodnja Savinjska dolina,46.24912843374526,15.160534099138198
+Latkova vas (Lvas-2/14)-Dolina Bolske,35046,Latkova vas (Lvas-2/14),Dolina Bolske,46.24628917144681,15.089905129464949
+Trnava (Trn-2/14)-Dolina Bolske,35029,Trnava (Trn-2/14),Dolina Bolske,46.25788678739903,15.067160444325491
+Vihre (Vih-1/15)-Krško polje,50052,Vihre (Vih-1/15),Krško polje,45.91542099532358,15.525032326851468
+Žadovinek (Žad-1/15)-Krško polje,50013,Žadovinek (Žad-1/15),Krško polje,45.93109608957765,15.500165334320771
+Krška vas (Kvas-1/15)-Krško polje,50088,Krška vas (Kvas-1/15),Krško polje,45.89714664400709,15.56962861894279
+Spodnja Hajdina (SHaj-2/14)-Dravsko polje,20081,Spodnja Hajdina (SHaj-2/14),Dravsko polje,46.415112535445445,15.834550779914585
+Draženci (Dra-2/14)-Dravsko polje,20097,Draženci (Dra-2/14),Dravsko polje,46.37616049944282,15.84814662504835
+Bukovci (Buk-1/14)-Ptujsko polje,15032,Bukovci (Buk-1/14),Ptujsko polje,46.37897103664782,15.965360087982905
+Sobetinci (Sob-1/14)-Ptujsko polje,15021,Sobetinci (Sob-1/14),Ptujsko polje,46.40710028822139,15.967350360882268
+Drulovka (Dru-2/14)-Sorško polje,80012,Drulovka (Dru-2/14),Sorško polje,46.219182257513566,14.369361637354814
+Bled (Bled-2/13)-Blejska ravan,71021,Bled (Bled-2/13),Blejska ravan,46.38069561718392,14.11526375135825
+Domžale (Dom-2/14)-Dolina Kamniške Bistrice,65053,Domžale (Dom-2/14),Dolina Kamniške Bistrice,46.12563481522451,14.587795949675808
+Trboje (Trb-2/13)-Kranjsko polje,70036,Trboje (Trb-2/13),Kranjsko polje,46.19708052049671,14.419510314693408
+Cerklje (Cer-2/13)-Kranjsko polje,70017,Cerklje (Cer-2/13),Kranjsko polje,46.24663823169845,14.462005902011745
+Obrež (Obr-1/14)-Središko polje,17020,Obrež (Obr-1/14),Središko polje,46.39211877427958,16.23727026007315
+Mali Segovci (MSeg-1/14)-Apaško polje,10068,Mali Segovci (MSeg-1/14),Apaško polje,46.688392361405704,15.918052622255582
+Meja (Meja-2/13)-Sorško polje,80073,Meja (Meja-2/13),Sorško polje,46.174640566632355,14.382247524631822
+Parižlje (Par-1/14)-Dolina Bolske,35018,Parižlje (Par-1/14),Dolina Bolske,46.27856713634951,15.051611381043204
+Lj - Rakova Jelša (LjRJ-4/15)-Ljubljansko barje,90048,Lj - Rakova Jelša (LjRJ-4/15),Ljubljansko barje,,
+Dornava (Do-2/09)-Ptujsko polje,15011,Dornava (Do-2/09),Ptujsko polje,46.43232905247846,15.94552138264103
+Rogoza (Rog-1/11)-Dravsko polje,20022,Rogoza (Rog-1/11),Dravsko polje,46.5,15.68333
+Rače (Rač-1/11)-Dravsko polje,20031,Rače (Rač-1/11),Dravsko polje,46.45225,15.68095
+Starše (Sta-1/11)-Dravsko polje,20033,Starše (Sta-1/11),Dravsko polje,46.46583,15.76722
+Brunšvik (Bru-1/11)-Dravsko polje,20041,Brunšvik (Bru-1/11),Dravsko polje,46.44251771764187,15.718192892311594
+Kungota (Ku-2/09)-Dravsko polje,20066,Kungota (Ku-2/09),Dravsko polje,46.42438330892328,15.785270029876692
+Žepovci (Žep-1/11)-Apaško polje,10022,Žepovci (Žep-1/11),Apaško polje,46.69417,15.86972
+Črnci (Črn-1/11)-Apaško polje,10036,Črnci (Črn-1/11),Apaško polje,46.69444,15.89139
+Klariči (Br-4)-Brestovica - Timav,96002,Klariči (Br-4),Brestovica - Timav,45.81368249863335,13.59680363163095

@@ -32,6 +32,13 @@ sentinel at `027955c` (#209): web built, API restarted. Checked: 73 stations und
 
 sentinel at `b0d8273` (01:18: API restarted, `ops-collection` and `data-quality` made, `rivers` and `air` changed, web built) and at `ed83609` (01:35: `daily-situation` made).
 
+## 2026-12-22: groundwater live (D-118)
+
+- `arso_live` has a feed `wells`: the newest depth and temperature of about 70 wells, every 30 minutes, from one page. New service `arso_wells`: the hourly record of 127 wells, once a day.
+- An unchanged answer of ARSO no longer lets atena take a feed over.
+- D-116 was deployed on 22 December at 01:39 (sentinel) and 01:39 (atena). atena took all four feeds, and gave them back one by one as sentinel got them.
+- After the pull on sentinel: `jobs restart arso_live`; then pull on atena.
+
 ## 2026-12-22: Plan 16, a daily report on request (code)
 
 - `python -m soca_fm.reports daily [--to ADDRESS]`: prints the new public dashboard `daily-situation` with Edge or Chrome without a window, keeps it as `data/reports/daily/<day>.pdf` and mails it to the addresses given, each by itself. Without `--to` nothing is sent.

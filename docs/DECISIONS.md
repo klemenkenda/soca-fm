@@ -1845,3 +1845,16 @@ With D-109 sentinel named the feeds it was missing. The owner called that bad de
 - A correction ARSO makes to an hour it already published is no longer picked up, unless that hour is filled for another reason. ARSO's official daily statistics (`aq_daily`) stay as they were.
 
 **Consequences.** About 0.2 MB a day instead of 4.8 MB, and air quality at most about an hour behind ARSO. To deploy: pull, `jobs restart arso_live` right after one of its polls; the same pull on atena. No migration. The new feed's day tables are `aq_latest_<day>.parquet` beside `aq_<day>.parquet`; the series and their keys are the same.
+
+## D-118: Groundwater is a live source (2026-12-22)
+
+The hourly record of ARSO's wells was read once, on 18 December. ARSO's pages hold 30 days, and nothing in the schedule read them again. The owner: groundwater "should be a live service".
+
+**Decision.** Two ways, for two purposes.
+
+- **`wells`, a feed of `arso_live`, every 30 minutes, one request.** ARSO's map of the wells carries the newest reading of about 70 wells in the texts of its points. About half report every half hour, the others once a day. atena stands by for it like for the other feeds. Stored as depth from the surface in cm, negative below it, as the hourly pages have it. ARSO's map names the wells and not their codes, so `ingest/assets/arso_wells.csv` says which is which; a name that is not in it is logged. Two wells (Hrastje ŠM-1/2c, Levec Le-2/01) are not in the archive and have codes of ours, `pod01` and `pod02`.
+- **`arso_wells`, once a day (`arso_hydro --mode wells`)**: the page of every well that has one, 127 of about 580. It brings the full hourly record and the wells that are not on the map. It asks without queueing behind the archives, which take weeks, and only waits for its turn at the ARSO gate.
+
+**An unchanged answer counts as having the data** (`arso_live`). Since D-117 ARSO's feeds are asked "only if changed". The daily air values change once a day, so by D-116 atena would have collected them for most of every day.
+
+**What it costs**: about 175 requests a day more to ARSO, of the 1,500 the archives may use.

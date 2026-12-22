@@ -385,6 +385,10 @@ SPEC = Connector(
     name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE, lane="arso",
     products=[Product("archive", mode="backfill"),                    # one file per station, whole history
               Product("recent", mode="periodic"),                     # one file per station and run day
+              # the hourly record of every well that has such a page, before its 30 days are over (D-118)
+              Product("wells", mode="periodic", every=dt.timedelta(days=1), job="arso_wells", args="--mode wells",
+                      title="ARSO groundwater: hourly record of the wells", timeout=dt.timedelta(hours=10),
+                      late=dt.timedelta(days=4)),
               Product("stations", mode="import", chunked=False)],     # the station table and coordinates
     default=("archive",),
     options=[Opt("--kinds", default="surface,ground"),
@@ -489,16 +493,32 @@ def _chunks(product: str, st: pd.DataFrame, opts: Options) -> list[Chunk]:
     return [Chunk(f"{product}_{s['kind']}_{s['sifra']}{stamp}", item=s) for _, s in st.iterrows()]
 
 
+def _wells() -> pd.DataFrame:
+    """The wells with an hourly page: those a run of ``recent`` or ``wells`` found one for. The others
+    of the archive have none, and asking for 450 missing pages a day would be of no use."""
+    d = source_dir(NAME)
+    have = {p.name.split("_")[2] for p in d.glob("recent_ground_*_*.parquet")}
+    have |= {k.split(":")[3] for k in load_seen() if k.startswith("arso:hydro:ground:")}
+    st = _stations_offline(["ground"])
+    known = st[st["sifra"].astype(str).isin(have)]
+    rest = pd.DataFrame([{"sifra": s, "kind": "ground"} for s in sorted(have - set(known["sifra"].astype(str)))])
+    return pd.concat([known, rest], ignore_index=True) if len(rest) else known
+
+
 def plan(product: str, opts: Options) -> list[Chunk]:
     """archive: one file per station (``archive_<kind>_<sifra>``), asked once. recent: one file per
     station and run day (``recent_<kind>_<sifra>_<day>``) with the rows newer than those of the
     runs before it."""
+    if product == "wells":       # the same files as of "recent": a page asked today is not asked again
+        return _chunks("recent", _wells(), opts)
     return _chunks(product, _stations_offline(opts.get("kinds", "surface,ground").split(",")), opts)
 
 
 def run(product: str, opts: Options) -> list[str] | None:
     if opts.dry_run:
         return [] if product == "stations" else run_chunks(NAME, plan(product, opts), lambda c: None, opts)
+    if product == "wells":        # a live service: it does not queue behind the archives, only for its turn
+        return _run(product, opts, arso_session(pause=opts.get("pause", 15.0)), ["ground"])
     sess = arso_session(wait=True, pause=opts.get("pause", 15.0))   # paces every request; failures: rerun to resume
     kinds = opts.get("kinds", "surface,ground").split(",")
     wait_wfs = opts.get("wait_wfs", 0)
@@ -517,8 +537,12 @@ def run(product: str, opts: Options) -> list[str] | None:
 
 
 def _run(product: str, opts: Options, sess, kinds) -> list[str] | None:
-    with turn(NAME, yield_after=True):
-        st = _station_table(sess, kinds, refresh=(product == "stations"))
+    wells = product == "wells"
+    if wells:
+        product, st = "recent", _wells()
+    else:
+        with turn(NAME, yield_after=True):
+            st = _station_table(sess, kinds, refresh=(product == "stations"))
     if product == "stations":
         n = update_series_coords(st)
         have = st["lat"].notna()
@@ -530,6 +554,8 @@ def _run(product: str, opts: Options, sess, kinds) -> list[str] | None:
         return None
     todo = _chunks(product, st, opts)
     log.info("%d stations (%s), mode=%s", len(todo), ",".join(kinds), product)
+    if wells and not todo:
+        raise RuntimeError("no well with an hourly page is known: run --mode recent --kinds ground once")
     y0 = (opts.start.year if opts.start else FIRST_YEAR)
     y1 = (opts.end.year if opts.end else opts.today.year)
     fails = [0]
