@@ -12,6 +12,7 @@ import { Attribution } from '../components/Attribution';
 import { impossible, insteadOf } from '../components/possible';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
+import { WaterFacts } from '../components/WaterFacts';
 import {
   ageSeconds,
   formatAge,
@@ -24,6 +25,7 @@ import {
   seriesLabel,
 } from '../format';
 import { useNow } from '../hooks';
+import { placeName } from '../placeName';
 import css from './page.module.css';
 
 type SeriesWithLatest = Schemas['SeriesWithLatest'];
@@ -137,7 +139,7 @@ export function EntityPage() {
           const board = data.series.map((series) => DASHBOARDS[series.source]).find(Boolean);
           return (
             <>
-              <h1>{data.name}</h1>
+              <h1>{placeName(data.name, t)}</h1>
               <OfficialWarnings at={data} />
               {board && (
                 <p>
@@ -166,6 +168,7 @@ export function EntityPage() {
                     <dd>{data.attrs.water_body}</dd>
                   </>
                 )}
+                <WaterFacts type={data.type} attrs={data.attrs} />
                 {typeof data.attrs.country === 'string' && data.attrs.country !== 'SI' && (
                   <>
                     <dt>{t('entity.country')}</dt>
@@ -188,7 +191,7 @@ export function EntityPage() {
                           {t(`relation.${relation.type}.${relation.direction}`, {
                             defaultValue: plainCode(relation.type),
                           })}{' '}
-                          <Link to={`/entities/${relation.entity_id}`}>{relation.name}</Link>
+                          <Link to={`/entities/${relation.entity_id}`}>{placeName(relation.name, t)}</Link>
                         </span>
                       ))}
                     </dd>
@@ -264,7 +267,7 @@ export function EntityPage() {
                         <SeriesChart
                           key={open}
                           series={list.find((series) => series.series_id === open)!}
-                          label={`${data.name}: ${name(code)}`}
+                          label={`${placeName(data.name, t)}: ${name(code)}`}
                         />
                       </div>
                     )}

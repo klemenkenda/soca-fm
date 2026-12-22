@@ -11,6 +11,52 @@ Times are local (CET) unless marked UTC.
 - The page of Vida leads to its dashboard. There, the sentence about the storms counts those that are listed, and a part whose newest value is marked as invalid says so (the air sensor). A page left open fetches new daily values, and the dashboard is no longer marked as a draft, as saved in the editor.
 - To deploy: pull, web build.
 
+## 2026-12-22: The registry no longer runs out of numbers
+
+- The numbers of quantities, sources and forecast models (`smallint`, at most 32,767) were used up without need: each sync wrote every row with `INSERT … ON CONFLICT`, which takes a new number also when nothing changes. The highest number of a quantity was 14,090 for 133 quantities, rising by 133 at each of some 48 syncs a day: at that pace the registry would have stopped around 25 December, the sources a week later.
+- Rows that are there are now updated and only missing ones inserted (`registry/rows.py`; the same for models in `forecast/run.py` and `store/loader.py`). Numbers already given stay. Tests: a second sync leaves the counters where they were, and two at once make one row.
+- Still open: `series` has the same pattern with `integer` numbers (highest 27.2 million for 270,530 series on 22 December; at most some 9 million a day when all road counters are written at each sync, so 2.1 billion lasts for more than half a year). A check that warns in time for every counter follows.
+
+## 2026-12-22: ARSO rivers: only the hourly pages that are needed, D-141 (code)
+
+- `arso_hydro --mode recent` is no longer in the download queue: it asked 1,229 stations anew each day, 900 of them without such a page. New daily job `arso_rivers`: first the 194 gauges that have a page, once, then once a week those of which `arso_live` lacks a day (18 today).
+- The supervisor ends the process of a download that was taken out of the code. Before, it went on, also one that only waited in a queue.
+- To deploy: a pull; the supervisor reloads itself, ends the process that has waited for ARSO's gate since 21 December and starts the job. The first run takes about a day, since a page waits for each station and year of the weather archive.
+
+## 2026-12-22: Lakes are easier to find (code)
+
+- The type `water_body` is called "Lake or pond" / "Jezero ali ribnik"; it was "Water body" / "Vodno telo", which nobody took for lakes.
+- Lakes are on from the start on the map of objects, once also for those who had chosen their layers before (not where everything was off). They have a colour of their own, turquoise, and lie flat from afar; nearer they are filled in their outline.
+- A search for an object gives first those called just so, and among equals those with a place: "Bohinjsko jezero" had a traffic counter without a place first and the lake sixth. New in the API: `GET /entities?q=…&order=match`; without `order` nothing changes.
+- To deploy: pull, web build, `jobs restart api`; the new name comes with the next run of `registry` (every 30 minutes).
+
+## 2026-12-22: Air quality of EEA: the time label of the hourly series, D-140 (code)
+
+- EEA's hours are in UTC+1 and were read as UTC, so a value carries the end of its hour, not the start. The hourly series of `eea_aq` now say `period_end`; no value and no time is moved. Until now days above a limit and the history of the air forecasts counted these hours one hour late.
+- A note on the source: 2001 to 2004 are probably one hour later still; ozone of 2000 has no usable course of the day.
+- To deploy: pull; `python -c "from soca_fm.ingest import eea_aq; eea_aq.label_series()"` (or wait for the next run of the job); `python -m soca_fm.registry sync --source eea_aq`; web build. The back-tests of the air forecasts were made with the old label and have to be run again.
+
+## 2026-12-22: Road sections in the page's language (code)
+
+- Road sections of which only a number is known are called "Lokalna cesta, Celje" or "Regionalna cesta R1-201, Belca" on the Slovenian pages, in the titles of alerts and in their messages; until now "Local road near Celje" everywhere. Names that somebody gave stay. The database, the API and the downloads keep the names as they were.
+- To deploy: pull, web build, `jobs restart api` (the titles of alerts) and `jobs restart notify` (the messages).
+
+## 2026-12-22: Shared bikes, live (code)
+
+- New source `bike_share`: bikes and free docks at 358 stations of BicikeLJ, MBajk and the systems of Nomago Bikes, every 10 minutes; new type of object, bike-sharing station (D-139). The stations of the crawl of 2014 are objects too.
+- To deploy: pull, `jobs restart loader`, wait for the first load of `bike_share`, then `jobs restart registry` once and `jobs restart api`; a web build for the symbol and the names. The supervisor starts the loop `bike_share` (do not start it by hand).
+
+## 2026-12-22: The area of a lake on its page (code)
+
+- The page of a lake or a reservoir says what kind of water it is (lake or pond, oxbow, flooded pit, dry reservoir) and its area by the state water cadastre, in km², ha or m². The panel of the map of objects gives areas in the same units; until now they were all in m².
+- Lakes, reservoirs and dams without a name of their own ("Unnamed lake", "Earth dam") are called so in Slovenian on the Slovenian pages.
+- To deploy: pull and web build. The lakes come with `python -m soca_fm.infra lakes`; reservoirs show it at once.
+
+## 2026-12-22: Lakes as objects (code)
+
+- `python -m soca_fm.infra lakes`: the lakes of the state water cadastre as water bodies, and the gauges on them (D-136).
+- To deploy: pull; `python -m soca_fm.infra lakes` (reads the file `areas` that the reservoirs came from; without it first `python -m soca_fm.ingest drsv_hidro --layers areas`); `jobs restart api`.
+
 ## 2026-12-22: A citizen sensor that has failed opens no alert, D-138 (code)
 
 - Two weather chips of Sensor.Community (Deskle; Ljubljana, Štepanjsko naselje) send about -148 °C and 640 hPa. What a chip says in such a quarter hour is now flagged `invalid`, its humidity too, which no longer hides the PM measured beside it. The page of the place and of the series say that the value is not usable.
@@ -61,7 +107,7 @@ Times are local (CET) unless marked UTC.
 - Most shapes are from Maki and Temaki, map symbols in the public domain (CC0 1.0); their paths are in `glyphs.ts`, with the name of the original beside each. No new package.
 - Where places crowd, the rare types are drawn over the common ones, so that a power plant is not hidden by fire stations. The chosen object has a dark edge around the pale one.
 
-## 2026-12-22: Rivers in southern Austria, live (code)
+## 2026-12-22: Rivers in southern Austria, live (deployed on sentinel at 17:55)
 
 - New source `ehyd`: the discharge of the Drava, the Mura and their tributaries above the border, and the level of seven lakes in Carinthia (D-133).
 - To deploy: pull, `jobs restart loader`, wait for the first load of `ehyd`, then `jobs restart registry` once and `jobs restart api`; a web build for the name of the source. The supervisor starts the loop `ehyd` (do not start it by hand).

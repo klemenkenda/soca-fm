@@ -170,6 +170,7 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 | DRSI bicycle counters | `traffic --what bikes` | daily cyclists at ~36 sites | daily, 2025 | – | ✅ |
 | **NAP real-time traffic counters** | `traffic --what nap --loop-minutes 15` | vehicles/h, speed, gap, occupancy per lane, all DARS/DRSI counters | 5-min live only: **we build the archive** | NAP account (nap.si/en/registration) + per-dataset permission; OAuth2 bearer token | ✅ archiving every 15 min since 12-18 12:24 |
 | **Road counters 2014 and 2020** (IJS crawls) | `atena --what counters2020,bundle2014,miren` | vehicles/h, speed, gap per lane (2014 also occupancy); lane ids as in the NAP feed (`nap_series_id`) | 5 min, 2014-01 → 2014-10 and 2020-06-22 → 2020-08-21 | ssh to atena | 🧪 D-026 |
+| **Shared bikes** (BicikeLJ, MBajk, Nomago Bikes; D-139) | `bike_share` | bikes and free docks at 358 stations of 8 systems: BicikeLJ Ljubljana 88, MBajk Maribor 41, Kolesce (Celje and around) 101, Bicikel (Ljubljana and around) 82, Go2Go Nova Gorica 25 and Gorizia 3, Korobajk (Koroška) 11, Zanaprej (Zagorje) 7 | **10 min**; present state only, our archive starts when the job does; Ljubljana also 2014-01 → 2014-10 from `atena` (36 stations, linked by number and place) | – (Licence Ouverte 1.0; CC0 1.0) | T/P | ✅ seen live 2026-12-22 |
 | **Ljubljana mobility 2014** (IJS crawl) | `atena --what bundle2014` | Bicikelj bikes and free docks (36 stations), LPT free car-park spaces (16 car parks); raw: 18,014 DRSC traffic events | 2–5 min, 2014-01 → 2014-10 | ssh to atena | 🧪 D-026 |
 | **Fuel prices 2019–2020** (IJS crawl) | `atena --what goriva`, merged by `goriva` | price per station and fuel, extends `goriva:<station>:<fuel>` back | daily, 2019-01-29 → 2020-09-16 | ssh to atena | 🧪 D-026 |
 | SiStat motorway traffic | `sistat --tables 2284803S,2284804S` | monthly vehicles per motorway counting place | 2022→ | – | ✅ |
@@ -306,6 +307,7 @@ Notes:
 
 Checked 2026-12-19 against the page that states each licence. The source of truth is `PROVENANCE` in each module, rendered with links in [docs/PROVENANCE.md](docs/PROVENANCE.md) (D-021).
 
+- **Licence Ouverte 1.0** (name and date of the last update): BicikeLJ and MBajk (`bike_share`), "JCDecaux". **CC0 1.0**: Nomago Bikes (`bike_share`), nextbike.
 - **CC BY 4.0**:
   - ARSO: monitoring data listed on OPSI as "Priznanje avtorstva", attribution "Vir: ARSO". The ARSO pages themselves state no licence.
   - GeoSphere Austria (`geosphere`), "Datenquelle: GeoSphere Austria - https://data.hub.geosphere.at".

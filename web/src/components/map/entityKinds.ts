@@ -1,5 +1,5 @@
-// How each type of entity looks on the map of objects: the colour is its group's (the police alone have their
-// own, or they would drown among nine hundred fire stations), the shape its own within the group. A type the registry adds later falls into the last group until it is named here.
+// How each type of entity looks on the map of objects: the colour is its group's (the police have their own,
+// or they would drown among nine hundred fire stations, and the lakes, or they would be taken for dams), the shape its own within the group. A type the registry adds later falls into the last group until it is named here.
 export type Shape = 'circle' | 'square' | 'triangle' | 'diamond' | 'down' | 'cross' | 'hexagon' | 'ring';
 
 export interface Look {
@@ -9,6 +9,8 @@ export interface Look {
   shape: Shape;
   /** a broken line, for lines and edges of areas */
   dash?: number[];
+  /** from afar, where a symbol would be too small: lying flat, not a round dot */
+  flat?: boolean;
 }
 
 /** Groups in their order in the panel; the types of a group in the order of their shapes. */
@@ -56,6 +58,7 @@ export const GROUPS: { id: string; colour: string; types: string[] }[] = [
       'road_junction',
       'road_segment',
       'railway_segment',
+      'bike_station',
     ],
   },
   { id: 'public', colour: 'var(--cat-3)', types: ['school', 'kindergarten', 'public_building', 'telecom_site'] },
@@ -81,18 +84,19 @@ const DASHES: Record<string, number[]> = {
   admin_unit: [3, 3],
   statistical_region: [12, 4],
 };
-const OWN_COLOUR: Record<string, string> = { police_station: 'var(--obj-police)' };
+const OWN_COLOUR: Record<string, string> = { police_station: 'var(--obj-police)', water_body: 'var(--obj-lake)' };
+const FLAT = new Set(['water_body']);
 /** Zoom of the map from which every road section is drawn; from further only the greater roads. */
 export const SECTIONS_FROM = 12;
 
-/** What a visitor sees first: the places that matter in an emergency. */
-export const FIRST = ['fire_station', 'police_station', 'hospital', 'health_centre', 'power_plant', 'substation', 'dam', 'airport'];
+/** What a visitor sees first: the places that matter in an emergency, and the lakes, by which one finds one's way. */
+export const FIRST = ['fire_station', 'police_station', 'hospital', 'health_centre', 'power_plant', 'substation', 'dam', 'airport', 'water_body'];
 
 const looks = new Map<string, Look>(
   GROUPS.flatMap((g) =>
     g.types.map((type, i): [string, Look] => [
       type,
-      { group: g.id, colour: OWN_COLOUR[type] ?? g.colour, shape: SHAPES[i % SHAPES.length]!, dash: DASHES[type] },
+      { group: g.id, colour: OWN_COLOUR[type] ?? g.colour, shape: SHAPES[i % SHAPES.length]!, dash: DASHES[type], flat: FLAT.has(type) },
     ]),
   ),
 );

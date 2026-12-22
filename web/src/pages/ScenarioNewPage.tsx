@@ -13,6 +13,7 @@ import type { Point } from '../components/scenarios/ScenarioMap';
 import own from '../components/scenarios/scenarios.module.css';
 import { Answer, Loading } from '../components/states';
 import { plainCode } from '../format';
+import { placeName } from '../placeName';
 import css from './page.module.css';
 
 const ScenarioMap = lazy(() => import('../components/scenarios/ScenarioMap'));
@@ -42,7 +43,7 @@ function Centre({ id, onPick }: { id: number | null; onPick: (id: number | null)
           {found.data.items.map((e) => (
             <li key={e.entity_id}>
               <button type="button" onClick={() => onPick(e.entity_id)}>
-                {e.name}
+                {placeName(e.name, t)}
                 <small>{t(`entityType.${e.type}`, { defaultValue: plainCode(e.type) })}</small>
               </button>
             </li>
@@ -56,7 +57,7 @@ function Centre({ id, onPick }: { id: number | null; onPick: (id: number | null)
 function Chosen({ id, onRemove }: { id: number; onRemove: () => void }) {
   const { t, i18n } = useTranslation();
   const entity = useEntity(id, i18n.language);
-  const name = entity.data?.name ?? String(id);
+  const name = entity.data ? placeName(entity.data.name, t) : String(id);
   return (
     <div className={account.field}>
       {t('scenario.centre')}

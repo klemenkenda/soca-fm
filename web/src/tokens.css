@@ -49,7 +49,7 @@
   --ev-fire: #d6402f; --ev-nature: #2f7f9e; --ev-hazmat: #6f7d00; --ev-rescue: #1f6fd0; --ev-closure: #55636f; --ev-nuclear: #a8329f;
   /* earthquakes by magnitude: under 1, 1, 2, 3, from 4 on */
   --quake-1: #dcc48a; --quake-2: #e3a03c; --quake-3: #dd6a24; --quake-4: #bf2a2a; --quake-5: #6d1140;
-  --obj-police: #24428f; --snow: #4fb3cf;
+  --obj-police: #24428f; --obj-lake: #12b3cf; --snow: #4fb3cf;
   /* wind has a ramp of its own: blue is water */
   --wind-1: #e2dcf8; --wind-2: #c3b7f1; --wind-3: #a08fe9; --wind-4: #7f69e0; --wind-5: #5d44c9; --wind-6: #3c2a94;
   --map-land: #ffffff; --map-line: #dfe5ea; --map-edge: #9aa8b4; --map-river: #9cc6f2;
@@ -101,7 +101,7 @@
   --ev-warning: #f09a2e; --ev-roadworks: #3bbabc; --ev-outage: #9dbb3a; --ev-threshold: #5aa3f2;
   --ev-fire: #f0705f; --ev-nature: #5fb1d0; --ev-hazmat: #b3c13e; --ev-rescue: #64a4f0; --ev-closure: #a3b1bc; --ev-nuclear: #d678cd;
   --quake-1: #8d7c4f; --quake-2: #d99a3a; --quake-3: #ec7c38; --quake-4: #ee5a55; --quake-5: #f07ac0;
-  --obj-police: #5f7fdc; --snow: #8fd8ec;
+  --obj-police: #5f7fdc; --obj-lake: #45cbe3; --snow: #8fd8ec;
   --wind-1: #2c2750; --wind-2: #41377a; --wind-3: #5a4da8; --wind-4: #7a6bd4; --wind-5: #a093ec; --wind-6: #cdc5fa;
   --map-land: #16222c; --map-line: #24333f; --map-edge: #4e606e; --map-river: #2a5a8c;
   color-scheme: dark;

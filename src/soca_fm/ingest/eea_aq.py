@@ -17,6 +17,11 @@ Verification, ResultTime, DataCapture, FkObservationLog.
 Validity (1 valid, 2/3 valid with notes, -1 invalid, -99 maintenance) and
 Verification are kept as quality_flag "validity/verification" — never dropped.
 
+Start and End are in UTC+1 without saying so. Start is stored as if it were UTC, so the
+timestamp of an hourly value is the END of its hour in UTC, and the hourly series say
+``period_end`` (D-140). 2001-2004 are probably one hour later still. Daily values are
+stamped 00:00 of their date.
+
 Requires pyarrow to convert to tidy form (raw parquet is always stored).
 Station coordinates (--stations-only refreshes them without downloading data):
   1. EEA PanEuropean_metadata.csv (complete, but often 403/503), else
@@ -29,6 +34,7 @@ from __future__ import annotations
 
 import datetime as dt
 import io
+import json
 import logging
 
 import pandas as pd
@@ -197,8 +203,6 @@ def station_coords(sess, meta: pd.DataFrame | None = None) -> pd.DataFrame:
 
 def update_series_coords(st: pd.DataFrame) -> tuple[int, list[str]]:
     """Write coordinates/names into existing series metadata; returns (#series, codes still missing)."""
-    import json
-
     path = source_dir(NAME) / "series.jsonl"
     if not path.exists() or st.empty:
         return 0, []
@@ -242,6 +246,28 @@ def plan(product: str, opts: Options, sess=None) -> list[Chunk]:
     ]
 
 
+def time_label(sid: str) -> str | None:
+    """Only the hourly series were compared with ARSO's own feed; the others keep the default."""
+    return "period_end" if sid.endswith(":hour") else None
+
+
+def label_series() -> None:
+    """Write the time label into the series on disk: the files of finished years are never fetched
+    again, so ``meta_of`` does not reach their series. Writes nothing once all have it."""
+    path = source_dir(NAME) / "series.jsonl"
+    if not path.exists():
+        return
+    known = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    recs = [
+        {"series_id": m["series_id"], "time_label": want}
+        for m in known
+        if (want := time_label(m["series_id"])) and m.get("time_label") != want
+    ]
+    if recs:
+        write_series_meta(NAME, recs)
+        log.info("time label written into %d series", len(recs))
+
+
 def meta_of(sid: str, label: str) -> SeriesMeta:
     _, _, sp, pollutant, agg = sid.split(":")
     freq = {"hour": "1h", "day": "1D"}.get(agg, agg)
@@ -252,6 +278,7 @@ def meta_of(sid: str, label: str) -> SeriesMeta:
         variable=pollutant,
         unit="mg/m3" if pollutant == "CO" else "µg/m3",
         period=period(freq),
+        time_label=time_label(sid),
         time_source="feed",
         aliases={"station_code": "station_id", "pollutant": "variable"},
         extra={"dataset": label, "sampling_point": sp, "freq": freq},
@@ -279,6 +306,7 @@ def run(product: str, opts: Options) -> list[str] | None:
     chunks = plan(product, opts, sess)
     if opts.dry_run:
         return run_chunks(NAME, chunks, None, opts, refresh_open_after=REFRESH_OPEN)
+    label_series()
     if not opts.extra.get("_stations_listed"):  # once per command, whatever the number of datasets
         opts.extra["_stations_listed"] = True
         meta = station_metadata(sess)

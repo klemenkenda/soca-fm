@@ -14,6 +14,8 @@ from typing import Any
 
 import psycopg
 
+from . import rows
+
 # public: an open licence and nothing left to settle (PROVENANCE["watch"] is empty)
 # restricted: licence not stated, conditions to settle, or non-commercial use only: needs a login
 # internal: the team only
@@ -22,6 +24,7 @@ ACCESS: dict[str, tuple[str, str]] = {
     "arso_live": ("public", "CC BY 4.0, listed by ARSO on OPSI"),
     "arso_meteo": ("public", "CC BY 4.0, listed by ARSO on OPSI"),
     "cdse_stats": ("public", "Copernicus Sentinel data terms: free, full and open"),
+    "bike_share": ("public", "Licence Ouverte 1.0 (JCDecaux) and CC0 1.0 (nextbike), named in the feeds"),
     "cmems": ("public", "Copernicus Marine Service licence: free with attribution"),
     "copernicus_cds": ("public", "CC BY 4.0 (ERA5, CAMS) and the CEMS-FLOODS licence"),
     "ecmwf_opendata": ("public", "CC BY 4.0 and the ECMWF terms of use"),
@@ -131,27 +134,8 @@ def sync(conn: psycopg.Connection[Any], mods: dict[str, Any] | None = None) -> i
     n = 0
     for name, module in sorted((mods if mods is not None else modules()).items()):
         row = describe(name, module)
-        n += conn.execute(
-            """
-            INSERT INTO source AS s (name, title, domain, publisher, landing_url, licence, licence_url,
-                                     attribution, access_class, watch, meta)
-            VALUES (%(name)s, %(title)s, %(domain)s, %(publisher)s, %(landing_url)s, %(licence)s, %(licence_url)s,
-                    %(attribution)s, %(access_class)s, %(watch)s, %(meta)s::jsonb)
-            ON CONFLICT (name) DO UPDATE
-               SET title = EXCLUDED.title, domain = EXCLUDED.domain, publisher = EXCLUDED.publisher,
-                   landing_url = EXCLUDED.landing_url, licence = EXCLUDED.licence, licence_url = EXCLUDED.licence_url,
-                   attribution = EXCLUDED.attribution, access_class = EXCLUDED.access_class, watch = EXCLUDED.watch,
-                   meta = EXCLUDED.meta || jsonb_strip_nulls(jsonb_build_object('registry', s.meta->'registry',
-                                                                                'loader', s.meta->'loader',
-                                                                                'gaps', s.meta->'gaps'))
-             WHERE (s.title, s.domain, s.publisher, s.landing_url, s.licence, s.licence_url, s.attribution,
-                    s.access_class, s.watch, s.meta - 'registry' - 'loader' - 'gaps')
-                   IS DISTINCT FROM (EXCLUDED.title, EXCLUDED.domain, EXCLUDED.publisher, EXCLUDED.landing_url,
-                                     EXCLUDED.licence, EXCLUDED.licence_url, EXCLUDED.attribution,
-                                     EXCLUDED.access_class, EXCLUDED.watch, EXCLUDED.meta)
-            """,
-            row,
-        ).rowcount
+        row["meta"] = json.loads(row["meta"])
+        n += rows.write(conn, "source", "name", row, kept=("registry", "loader", "gaps"))
     return n
 
 

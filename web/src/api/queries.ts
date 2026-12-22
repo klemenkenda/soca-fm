@@ -201,9 +201,9 @@ export function downloadUrl(filter: SeriesFilter & { series?: number[] }): strin
 export function useEntitySearch(q: string, lang: string) {
   return useQuery({
     queryKey: ['entities', q, lang],
-    // asked without `format`, the answer is the JSON page, never GeoJSON
+    // asked without `format`, the answer is the JSON page, never GeoJSON; `match`: exact names first
     queryFn: () =>
-      unwrap(api.GET('/api/v1/entities', { params: { query: { q, limit: 50 } } })) as Promise<Schemas['EntityPage']>,
+      unwrap(api.GET('/api/v1/entities', { params: { query: { q, limit: 50, order: 'match' } } })) as Promise<Schemas['EntityPage']>,
     enabled: q.length >= 2,
     staleTime: 300_000,
   });

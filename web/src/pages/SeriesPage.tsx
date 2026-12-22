@@ -15,6 +15,7 @@ import { Answer } from '../components/states';
 import states from '../components/states.module.css';
 import { Value } from '../components/Value';
 import { formatCount, formatInstant, formatNumber, formatPeriod, formatUnit, plainCode, seriesLabel } from '../format';
+import { placeName } from '../placeName';
 import css from './page.module.css';
 
 export function SeriesPage() {
@@ -38,7 +39,7 @@ export function SeriesPage() {
           const code = data.quantity ?? data.variable ?? '';
           const quantity = quantities.data?.get(code)?.name ?? plainCode(code);
           const name = seriesLabel(data, quantity);
-          const lead = [data.place, name === quantity ? null : quantity].filter(Boolean).join(' · ');
+          const lead = [data.place && placeName(data.place, t), name === quantity ? null : quantity].filter(Boolean).join(' · ');
           const wrong = impossible(data.latest?.value, data.unit, quantities.data?.get(code));
           return (
             <>
@@ -91,7 +92,7 @@ export function SeriesPage() {
                     <>
                       <dt>{t('series.place')}</dt>
                       <dd className={css.placeCell}>
-                        <Link to={`/entities/${data.entity_id}`}>{data.place ?? t('series.openPlace')}</Link>
+                        <Link to={`/entities/${data.entity_id}`}>{data.place ? placeName(data.place, t) : t('series.openPlace')}</Link>
                         <Link to={`/map?place=${data.entity_id}`}>{t('explore.onMap')}</Link>
                       </dd>
                     </>

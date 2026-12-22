@@ -13,6 +13,7 @@ import css from '../pages/page.module.css';
 import { Icon } from '../shell/icons';
 import { Attribution } from './Attribution';
 import { Failed, Loading, NoData } from './states';
+import { placeName } from '../placeName';
 
 type List = UseInfiniteQueryResult<InfiniteData<Schemas['SeriesPage']>>;
 
@@ -102,16 +103,16 @@ export function SeriesTable({
                     {series.place ? (
                       <span className={css.placeCell}>
                         {series.entity_id != null ? (
-                          <Link to={`/entities/${series.entity_id}`}>{series.place}</Link>
+                          <Link to={`/entities/${series.entity_id}`}>{placeName(series.place, t)}</Link>
                         ) : (
-                          series.place
+                          placeName(series.place, t)
                         )}
                         {series.entity_id != null && (
                           <Link
                             className={css.mapLink}
                             to={`/map?place=${series.entity_id}`}
                             title={t('explore.onMap')}
-                            aria-label={t('explore.onMapOf', { place: series.place })}
+                            aria-label={t('explore.onMapOf', { place: placeName(series.place, t) })}
                           >
                             <Icon name="pin" size={14} />
                           </Link>

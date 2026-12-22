@@ -2102,6 +2102,19 @@ The end of a download is given as a span between its speed over the last day and
 
 **Left for later** (the owner's to decide): how often open parts are refreshed during the year.
 
+## D-136: Lakes from the state water cadastre (2026-12-22)
+
+**Context.** The owner missed lakes among the objects. The type `water_body` was there and empty; the register of water areas that gives the reservoirs (D-085) holds the lakes too, under CC BY 4.0.
+
+**Decision.**
+
+- **Lakes** are its areas of standing water called lake or pond, oxbow, intermittent lake or flooded pit, from 1 ha on, and those with a name of their own from 0.1 ha on, for the lakes in the mountains. "Ribnik" and the like are words, not names.
+- **One lake, one entity.** Along the shores the register has slivers with the lake's name; pieces of one name within 300 m are one lake.
+- **A gauge measures its lake** when the water it gives has the lake's name and lies within 300 m, or 2 km when only the gauge's settlement is known.
+- **Not taken over:** whether a lake is natural. The register says so of Velenjsko jezero, which lies where a mine sank.
+
+**Consequences.** 266 water bodies with 19.9 km2 in the register's file of 14 December 2026: 180 lakes and ponds, 45 oxbows, 41 flooded pits; 64 have a name of their own. **Lake Cerknica is not among them**: the register has no area for it. OpenStreetMap has it, in a layer of the extract that the connector `osm` does not fetch (`gis_osm_water_a_free_1`, 3.5 MB); taking it from there, under the ODbL and kept apart, is a later step. The lakes in Carinthia that `ehyd` measures are outside this register.
+
 ## D-137: The buoy Vida has a dashboard drawn for it, and three things in its data are left out (2026-12-22)
 
 **Context.** The place Vida has 65 series: 56 of NIB, 2 of ARSO and 7 old copies of ARSO's in `atena`. 42 of NIB's are one thing, the current east and north at 21 depths. A list of them tells nobody what the sea is like, and the owner asked for a dashboard with drawings.
@@ -2128,3 +2141,43 @@ The end of a download is given as a span between its speed over the last day and
 - When the sensor is repaired its values are shown again by themselves.
 
 **Not covered:** a humidity stuck at 100 % beside a plausible temperature and pressure (Ljubljana, Sostro, all of December) still hides the PM there.
+
+## D-139: Shared bikes are live from the open GBFS feeds, and the crawl of 2014 is their past (2026-12-22)
+
+**Context.** The twin had bikes and free docks of BicikeLJ from a crawl of 2014 and nothing since. Eight bike-sharing systems now publish the state of their stations openly (GBFS): new connector `bike_share`.
+
+**Decision.**
+
+- **Counts of stations only**, every 10 minutes: 358 stations, two series each, about 100,000 values a day. The feeds also list single bikes: these are not taken, since their movements are trips of people.
+- **The time is the feed's `last_updated`.** JCDecaux's `last_reported` stayed hours old at stations whose counts changed. When a feed stands still nothing is stored, so old counts get no new time.
+- **A station is an entity** of the new type `bike_station`. A closed one keeps its counts with the flag `closed`.
+- **2014 and today are the same quantities at the same entity**, but two series: they come from two sources, with twelve years between. A station of 2014 is today's when it has the same number and stood within 150 m; else it is one of its own. The crawl itself could not be compared here: its files are not on the machine this was written on.
+
+**Consequences.** No other archive of these systems was found, so 2015 to 2026 stay empty.
+
+## D-140: The hourly values of EEA carry the end of their hour (2026-12-22)
+
+**Context.** `eea_aq` stores the column `Start` of EEA's files as UTC, and its series passed as labelled by the start of the hour. Compared with ARSO's own feed, which gives the end of the hour in UTC, 41 of 75 series of 2026 agree best at exactly equal stamps. So `Start` is in UTC+1, and the stored stamp is the true end of the hour. The summer hours of citizen sensors and a file fetched on 22 December say the same.
+
+**Decision.**
+
+- **The label changes, not the data.** The hourly series say `period_end`. 11.6 million values keep their time, and the two sources still have equal stamps for equal hours.
+- **The label is written into series already on disk**, because the files of finished years are never fetched again.
+- **Daily series stay as they are**: they are stamped with their date. The 16 series EEA calls `var` were not compared and stay too.
+- **2001 to 2004 get a note, no correction.** They lie about one hour later than the years after, at nearly all stations, for a reason not known. Ozone of 2000 has no usable course of the day.
+
+**Consequences.** Days above a limit are counted from the right hours (2026: 98 station-days above 50 µg/m3 or 100, depending on the label; no station above 35 days). The air forecasts filled gaps of ARSO's feed with values one hour off; their back-tests have to be run again.
+
+## D-141: Hourly river pages only where the live feed has none (2026-12-22)
+
+**Context.** ARSO's pages with the last 30 days by the hour were a download of the queue, with one part per station and day. The plan so named 1,229 new parts each midnight and could never end; only 321 of the stations have such a page. At one request in 20 seconds or more it would have taken most of the 1,500 requests a day from the weather archive. What is really missing is small: 18 of 194 gauges are not in `arso_live`, and all lack some hours of 18 December.
+
+**Decision.**
+
+- **A job of its own, `arso_rivers`**, like that of the wells: it waits only for its turn between two units of the archives. One request to ARSO at a time and the pace stay.
+- **First every known page once**, for the hours of 18 December. Then **a gauge is due when it was not asked for a week and `arso_live` lacks a whole day of it**, two to eight days back. This is read from the files each day, not from a list: a gauge that drops out of the feed is taken up by itself, and all are when the feed itself was down for a day.
+- **The wells come first**: between 06:30 and 08:20 UTC the job asks nothing, since the forecast of groundwater needs the wells by then.
+- **A failed page is due again the next day.** The page holds 30 days and only rows newer than the stored ones are kept, so three lost weeks are made up.
+- **A download taken out of the code ends**, its process too.
+
+**Not covered:** gaps in `arso_live` shorter than a day, and gauges that get an hourly page later; `--mode recent --kinds surface` by hand finds those.

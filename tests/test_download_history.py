@@ -16,7 +16,7 @@ from soca_fm.jobs.services import lanes, slug
 NOW = 1_800_000_000.0
 METEO = "arso_meteo --dataset halfhourly --start 2015-01-01"
 MONTHLY = "arso_meteo --dataset monthly"
-HYDRO = "arso_hydro --mode recent"
+HYDRO = "arso_hydro --mode archive"
 STATIONS = "arso_hydro --mode stations --wait-wfs 12"
 
 

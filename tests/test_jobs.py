@@ -38,7 +38,7 @@ def test_the_connectors_declare_what_ran_before_plan_09():
     import json
     from pathlib import Path
     before = json.loads((Path(__file__).parent / "fixtures" / "scheduler_before_plan09.json").read_text(encoding="utf-8"))
-    now = {s.name: dataclasses.asdict(s) for s in SERVICES if s.name not in ("registry", "loader", "loader_reconcile", "lake", "api", "peer_status", "rules", "notify", "forecast", "event_counts", "meteoalarm", "scenarios", "arso_wells", "sensor_community_live", "pc_fvg", "geosphere", "ehyd")}   # new with plans 05, 06, 07, 08, 11, 12, 13, 14 and 15
+    now = {s.name: dataclasses.asdict(s) for s in SERVICES if s.name not in ("registry", "loader", "loader_reconcile", "lake", "api", "peer_status", "rules", "notify", "forecast", "event_counts", "meteoalarm", "scenarios", "arso_wells", "arso_rivers", "sensor_community_live", "pc_fvg", "geosphere", "ehyd", "bike_share")}   # new with plans 05, 06, 07, 08, 11, 12, 13, 14 and 15
     expected = {s["name"]: s for s in before["services"]}
     # changed on purpose since (D-092): the forecasts read the newest ECMWF run, so it is asked for every
     # half hour, to today, with the 12 UTC run of the last days
@@ -60,12 +60,26 @@ def test_the_connectors_declare_what_ran_before_plan_09():
     # Sentinel-1 and 5P come from Earth Engine (D-019)
     before["lanes"]["credentials:cdse"] = ["cdse_stats --products s2_ndvi"]
     before["lanes"]["noauth:geosphere"] = ["geosphere history"]  # new (D-131)
+    before["lanes"]["noauth:arso_hydro"].remove("arso_hydro --mode recent")   # the job arso_rivers now (D-141)
     del before["lanes"]["noauth:nib_buoy"]                       # a daily job now
     queues = lanes()
     assert {k: sorted(v) for k, v in queues.items()} == {k: sorted(v) for k, v in before["lanes"].items()}
     for key, cmds in before["lanes"].items():                    # one connector's commands keep their order
         for name in {c.split()[0] for c in cmds}:
             assert [c for c in queues[key] if c.split()[0] == name] == [c for c in cmds if c.split()[0] == name]
+
+
+def test_a_download_taken_out_of_the_code_ends_its_process(jobdir, monkeypatch):
+    """One that waits in a queue would otherwise start its work days after it was given up."""
+    s = S.Supervisor.__new__(S.Supervisor)
+    s.plan, s.procs, stopped = {"commands": {"kept": {}}}, {}, []
+    s.down = {"gone --a": {"state": "running", "last_start": 5.0, "pid": 7}, "ended --b": {"state": "idle", "last_start": 5.0}}
+    monkeypatch.setattr(S, "lanes", lambda: {})
+    monkeypatch.setattr(s, "replan", lambda now: None)
+    monkeypatch.setattr(s, "follow", lambda job, d, now: d["state"] == "running")
+    monkeypatch.setattr(s, "stop", lambda job, d: stopped.append((job, d["pid"])))
+    s.downloads(10.0)
+    assert stopped == [(S.slug("gone --a"), 7)] and s.down == {}
 
 
 def test_a_connector_that_cannot_be_loaded_is_a_critical_problem(jobdir, monkeypatch):

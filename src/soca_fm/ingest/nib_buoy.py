@@ -2,7 +2,7 @@
 
 The buoy is run by the National Institute of Biology, Marine Biology Station Piran
 (NIB MBP). ARSO republishes a few of its values as hydro station 9400 "OB Piran (NIB)"
-(hourly, last 30 days only, see arso_hydro --mode recent); NIB's own web app exports
+(hourly, last 30 days only, see arso_hydro --mode rivers); NIB's own web app exports
 the full archive as Excel:
 
   scalar  https://www.nib.si/mbp/static/buoy.web/gui/scalar2excel

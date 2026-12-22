@@ -3,6 +3,7 @@ monitoring_station,Monitoring station,Merilna postaja,point,false
 traffic_counter,Traffic counter,Števec prometa,point,false
 road_segment,Road segment,Cestni odsek,line,false
 car_park,Car park,Parkirišče,point,false
+bike_station,Bike-sharing station,Postaja za izposojo koles,point,false
 charging_site,Charging site,Polnilno mesto,point,false
 border_crossing,Border crossing,Mejni prehod,point,true
 power_plant,Power plant,Elektrarna,point,true
@@ -23,7 +24,7 @@ settlement,Settlement,Naselje,polygon,false
 watercourse,Watercourse,Vodotok,line,false
 river_reach,River reach,Odsek vodotoka,line,false
 catchment,Catchment,Porečje,polygon,false
-water_body,Water body,Vodno telo,polygon,false
+water_body,Lake or pond,Jezero ali ribnik,polygon,false
 dam,Dam,Pregrada,point,true
 reservoir,Reservoir,Zadrževalnik,polygon,false
 flood_defence,Flood defence,Protipoplavni objekt,line,false

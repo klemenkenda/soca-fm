@@ -22,10 +22,13 @@ import { Answer } from '../components/states';
 import { formatCount, plainCode } from '../format';
 import { useTheme } from '../hooks';
 import { Icon } from '../shell/icons';
+import { placeName } from '../placeName';
 
 type EntityType = Schemas['EntityType'];
 
 const ON_KEY = 'soca-objects-on';
+/** set once the lakes, which came later, were added to what somebody had chosen before */
+const LAKES_KEY = 'soca-objects-lakes';
 const BASE_KEY = 'soca-objects-base';
 const NETWORKS = ['roads', 'rivers'] as const;
 type Network = (typeof NETWORKS)[number];
@@ -43,7 +46,12 @@ function riverWidth(widthClass: number, zoom: number): number {
 function readOn(): Set<string> {
   try {
     const saved = localStorage.getItem(ON_KEY);
-    if (saved) return new Set(JSON.parse(saved) as string[]);
+    if (saved) {
+      const on = new Set(JSON.parse(saved) as string[]);
+      // who switched everything off wants an empty map
+      if (on.size > 0 && !localStorage.getItem(LAKES_KEY)) on.add('water_body');
+      return on;
+    }
   } catch {
     // what is saved cannot be read: start as a first visit
   }
@@ -123,7 +131,10 @@ export function EntityMapPage() {
     const b = localStorage.getItem(BASE_KEY);
     return b && b in BASEMAPS ? (b as Basemap) : 'muted'; // a quiet ground: the colours are the objects'
   });
-  useEffect(() => localStorage.setItem(ON_KEY, JSON.stringify([...on])), [on]);
+  useEffect(() => {
+    localStorage.setItem(ON_KEY, JSON.stringify([...on]));
+    localStorage.setItem(LAKES_KEY, '1');
+  }, [on]);
   useEffect(() => localStorage.setItem(BASE_KEY, basemap), [basemap]);
 
   const byCode = useMemo(() => new Map((types.data?.items ?? []).map((x) => [x.code, x])), [types.data]);
@@ -225,7 +236,7 @@ export function EntityMapPage() {
         map.getContainer().style.cursor = found ? 'pointer' : '';
         if (!found) return void tip.remove();
         const type = String(found.props.type);
-        const lines = [String(found.props.name ?? ''), nameOf(type)];
+        const lines = [placeName(String(found.props.name ?? ''), t), nameOf(type)];
         if (type === 'supply_area') lines.push(t('entityMap.supplyHint'));
         tip.setLatLng(latlng).setContent(tipOf(lines)).addTo(map);
       });
@@ -285,7 +296,7 @@ export function EntityMapPage() {
             {found.data.items.map((e) => (
               <li key={e.entity_id}>
                 <button type="button" aria-pressed={e.entity_id === selected} onClick={() => pick(e.entity_id)}>
-                  <span className={css.srcName}>{e.name}</span>
+                  <span className={css.srcName}>{placeName(e.name, t)}</span>
                   <span className={css.n}>{nameOf(e.type)}</span>
                 </button>
               </li>
