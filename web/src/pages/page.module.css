@@ -50,6 +50,7 @@
 .group > h3 { margin: 0 0 14px; font-size: 15px; font-weight: 650; }
 .card { padding: 22px 24px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .card + .card { margin-top: 16px; }
+.card > h2 { margin: 0 0 8px; font-size: 16px; font-weight: 650; }
 .cardHead { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: flex-end; justify-content: space-between; margin-bottom: 18px; }
 .log {
   margin: 0; padding: 14px 16px; max-height: 440px; overflow: auto; font-family: var(--mono);

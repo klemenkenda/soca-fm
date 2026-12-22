@@ -16,7 +16,7 @@ function Side({ run }: { run: ScenarioRun }) {
   const { t, i18n } = useTranslation();
   if (!run.summary) return null;
   return (
-    <section className={css.section}>
+    <section className={css.card}>
       <h2>
         <Link to={`/scenarios/${run.scenario_id}?run=${run.scenario_run_id}`}>{run.title}</Link>
       </h2>
@@ -87,14 +87,22 @@ export function ScenarioComparePage() {
                           {x.a.value == null || x.b.value == null
                             ? t('scenario.notTold')
                             : `${change(x.a.value, x.b.value, x.unit)} ${unitOf(x.unit)}`}
+                          {!!x.a.value && x.b.value != null && x.b.value !== x.a.value && (
+                            <span className={own.percent}>
+                              {x.b.value > x.a.value ? '+' : '−'}
+                              {formatNumber(Math.abs((100 * (x.b.value - x.a.value)) / x.a.value), lang, 0)} %
+                            </span>
+                          )}
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              <Side run={data.a} />
-              <Side run={data.b} />
+              <div className={own.sides}>
+                <Side run={data.a} />
+                <Side run={data.b} />
+              </div>
             </>
           )}
         </Answer>

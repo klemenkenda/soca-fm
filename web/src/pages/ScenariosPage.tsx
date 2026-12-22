@@ -5,7 +5,10 @@ import { Link } from 'react-router';
 import { useScenarios, useScenarioTypes } from '../api/scenarios';
 import { Answer } from '../components/states';
 import { formatTime, plainCode } from '../format';
+import own from '../components/scenarios/scenarios.module.css';
 import css from './page.module.css';
+
+const LEVEL: Record<string, string> = { done: 'ok', failed: 'critical' };
 
 export function ScenariosPage() {
   const { t, i18n } = useTranslation();
@@ -21,7 +24,7 @@ export function ScenariosPage() {
           <>
             {data.may_create && (
               <p>
-                <Link to="/scenarios/new">{t('scenario.new')}</Link>
+                <Link className={own.new} to="/scenarios/new">{t('scenario.new')}</Link>
               </p>
             )}
             {data.items.length === 0 ? (
@@ -44,7 +47,9 @@ export function ScenariosPage() {
                           <span className={css.sub}>{types.data?.kinds.get(s.type)?.name ?? plainCode(s.type)}</span>
                         </td>
                         <td>
-                          {s.last_run_status ? t(`scenario.status.${s.last_run_status}`) : t('scenario.notRun')}
+                          <span className={css.chip} data-level={LEVEL[s.last_run_status ?? '']}>
+                            {s.last_run_status ? t(`scenario.status.${s.last_run_status}`) : t('scenario.notRun')}
+                          </span>
                           {s.last_run_finished_at && (
                             <span className={css.sub}>{formatTime(s.last_run_finished_at, lang)}</span>
                           )}

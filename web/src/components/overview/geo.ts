@@ -62,6 +62,8 @@ export interface Classes {
   classOf: (value: number) => number;
 }
 
+/** Numbers of people: orange, since blue is water and most scenarios are floods. */
+export const PEOPLE = [1, 2, 3, 4, 5, 6].map((i) => `var(--heat-${i})`);
 export const WIND = [1, 2, 3, 4, 5, 6].map((i) => `var(--wind-${i})`);
 const SEQ = [1, 2, 3, 4, 5, 6].map((i) => `var(--seq-${i})`);
 
