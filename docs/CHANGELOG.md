@@ -21,6 +21,11 @@ Times are local (CET) unless marked UTC.
 - Beside data only the credit that belongs to them is shown: the landslide map of DRSV only with landslides, the tables of Eurostat and SURS only on the page Data and licences, which has every credit in full.
 - Tests: no placeholder in any credit, with files and without, nor in the texts of the site. Deploy: restart the API and the registry job runs by itself within 30 minutes (until then the old texts stay); no migration.
 
+## 2026-12-22: A warning before the numbers of a table run out (code)
+
+- The scheduler asks once an hour how far every counter of ids is, against the largest number of its column: a warning from 70 %, critical from 90 %, in Operations and on the system page. When the counters may not be read, it says so.
+- Migration 0025: the application role may read the counters (read only). Deploy: migrate, then restart the scheduler and the API; the web needs a build for the texts.
+
 ## 2026-12-22: Eight wind stations of NAP are in m/s, not km/h, D-153 (code)
 
 - The 16 series `nap:wind:1` to `nap:wind:8` (wind and gust, Vipava valley) were labelled km/h since the first value of 18 December, so they read 3.6 times too low. The values were always right as m/s: only the label changes, no stored value. No alert, forecast or dashboard used them.
