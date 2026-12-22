@@ -516,6 +516,34 @@ def test_arso_hydro_hourly_groundwater_is_relative_to_the_surface():
     assert ah._var("Nivo [m n.v.]") == "gw_level_m_asl"          # the archive keeps its name
 
 
+def test_arso_wells_asks_only_wells_with_a_page_and_does_not_queue_behind_archives(tmp_path, monkeypatch):
+    import contextlib
+    from soca_fm.ingest import arso_hydro as ah, cli, common
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path / "raw")
+    monkeypatch.setattr(common, "CACHE_DIR", tmp_path / "cache")
+    monkeypatch.setattr(common, "PROVENANCE_DIR", tmp_path / "_prov")
+    monkeypatch.setattr(ah, "arso_session", lambda **k: None)
+    monkeypatch.setattr(ah, "turn", lambda *a, **k: contextlib.nullcontext())
+
+    def never(*a, **k):
+        raise AssertionError("a live service waits for no archive")
+    monkeypatch.setattr(ah, "backfill", never)
+    _, opts = cli.parse_command(ah, ["--mode", "wells"])
+    with pytest.raises(RuntimeError):                                 # nothing known yet: said, not passed over
+        ah.run("wells", opts)
+    (tmp_path / "raw" / "arso_hydro").mkdir(parents=True, exist_ok=True)
+    for name in ("recent_ground_90040_20261218", "recent_surface_3850_20261218", "archive_ground_10001"):
+        (tmp_path / "raw" / "arso_hydro" / f"{name}.parquet").touch()
+    asked = []
+
+    def page(sess, kind, sifra):
+        asked.append((kind, sifra))
+        return pd.DataFrame({"series_id": f"arso:hydro:ground:{sifra}:gw_level_rel_surface_cm:hourly",
+                             "timestamp": pd.date_range("2026-12-20", periods=3, freq="h", tz="UTC"), "value": [-1.0, -2.0, -3.0]})
+    monkeypatch.setattr(ah, "fetch_recent", page)
+    assert ah.run("wells", opts) == [f"recent_ground_90040_{opts.today:%Y%m%d}"] and asked == [("ground", "90040")]
+
+
 def test_arso_hydro_recent_stores_only_new_rows(tmp_path, monkeypatch):
     """The page holds 30 days; a run stores the rows newer than those of the runs before it."""
     import contextlib

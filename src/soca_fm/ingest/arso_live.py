@@ -16,6 +16,9 @@ sub-daily data for the recent period (and going forward):
                                            → every 30 min (arso_meteo archive lags ~1 day)
   hydro  hidro_podatki_zadnji.xml          ~193 river/sea gauges, latest value
                                            → every 30 min (or arso_hydro --mode recent weekly)
+  wells  podzem_vode_amp/podt_30.html      ~70 wells, latest depth to the water and temperature, from the
+                                           texts of ARSO's map → every 30 min. The hourly record of every
+                                           well comes once a day with arso_hydro --mode wells
 
 Raw XML snapshots are kept under raw/arso_live/files/ and parsed to tidy frames.
   python -m soca_fm.ingest arso_live             keep running: every feed at its own interval
@@ -30,8 +33,12 @@ waits its turn at the ARSO gate (``_arso_net``).
 """
 from __future__ import annotations
 
+import csv
 import datetime as dt
+import html
 import logging
+import re
+from pathlib import Path
 
 import pandas as pd
 
@@ -72,13 +79,15 @@ FEEDS = {  # in the order of a round: aq_latest before aq, which fills what it m
     "aq_daily": "https://www.arso.gov.si/xml/zrak/ones_zrak_dnevni_podatki_zadnji.xml",
     "meteo": "https://meteo.arso.gov.si/uploads/probase/www/observ/surface/text/sl/observationAms_si_latest.xml",
     "hydro": "https://www.arso.gov.si/xml/vode/hidro_podatki_zadnji.xml",
+    # the map of the wells: the newest reading of each is in the text of its point (D-118)
+    "wells": "https://www.arso.gov.si/vode/podatki/podzem_vode_amp/podt_30.html",
 }
 AQ_VARS = ["pm10", "pm2.5", "no2", "nox", "o3", "so2", "co", "benzen"]
 AQ_DAILY_VARS = ["pm10_dnevna", "pm2.5_dnevna", "so2_dnevna", "no2_max_urna", "o3_max_urna", "so2_max_urna",
                  "o3_max_8urna", "co_max_8urna"]
 DAILY_STAT = {"dnevna": "mean", "max_urna": "max1h", "max_8urna": "max8h"}
 # aq is looked at every hour too, but asked for only when aq_latest missed an hour (``Live.fetch``)
-EVERY_MIN = {"aq_latest": 60, "aq": 60, "aq_daily": 360, "meteo": 30, "hydro": 30}
+EVERY_MIN = {"aq_latest": 60, "aq": 60, "aq_daily": 360, "meteo": 30, "hydro": 30, "wells": 30}
 HOUR = pd.Timedelta(hours=1)
 # rr_val is the rain of the station's own interval, mostly 10 min: polled every 30 min it misses the rest.
 # tp_12h_acc runs on from 06 or 18 UTC, so differences of it miss nothing between two polls.
@@ -193,6 +202,45 @@ def parse_hydro(root):
     return pd.DataFrame(rows, columns=["series_id", "timestamp", "value"]), list(meta.values())
 
 
+def well_codes() -> dict[str, dict]:
+    """{name on ARSO's map: the well}. The map names the wells, but not by the code of the archive."""
+    with (Path(__file__).parent / "assets" / "arso_wells.csv").open(encoding="utf-8", newline="") as f:
+        return {" ".join(r["name"].split()): r for r in csv.DictReader(f)}
+
+
+def parse_wells(page: str):
+    """The map of the wells -> the depth to the water (stored negative, in cm from the surface, like the
+    hourly pages of ``arso_hydro``) and its temperature. About half of the wells report every half hour,
+    the others once a day. Springs are left out: the feed of the rivers has them."""
+    rows, meta, codes = [], {}, well_codes()
+    points = re.findall(r'<area[^>]*\balt="([^"]*)"', page)
+    if not points:
+        raise ValueError("the map of the wells has no points")
+    for text in map(html.unescape, points):
+        name = " ".join(text.split("\n")[0].split())
+        when = re.search(r"(\d{1,2}\.\d{1,2}\.\d{4}) ob (\d{1,2}:\d{2})", text)
+        if not when or "izvirih" in text:             # "Trenutno ni podatkov", a spring
+            continue
+        if name not in codes:
+            log.warning("[%s] a well on ARSO's map is not in assets/arso_wells.csv: %s", NAME, name)
+            continue
+        w = codes[name]
+        ts = timeutil.cet_to_utc(pd.to_datetime(f"{when[1]} {when[2]}", format="%d.%m.%Y %H:%M"))
+        for var, unit, sign, pattern in (
+                ("gw_level_rel_surface_cm", "cm", -1, r"Globina do podzemne vode\s+(-?[\d.,]+)\s*cm"),
+                ("water_temp_c", "°C", 1, r"Temperatura podzemne vode\s+(-?[\d.,]+)\s*st")):
+            m = re.search(pattern, text)
+            val = _num(m[1]) if m else None
+            if val is None:
+                continue
+            sid = f"arso:hydro:ground:{w['sifra']}:{var}:live"
+            rows.append((sid, ts, sign * val))
+            meta[sid] = SeriesMeta(sid, domain="hydro", station_id=w["sifra"], station_name=w["station_name"],
+                                   lat=to_number(w["lat"]), lon=to_number(w["lon"]), variable=var, unit=unit,
+                                   extra={"water_body": w["water_body"], "kind": "ground"})
+    return pd.DataFrame(rows, columns=["series_id", "timestamp", "value"]), list(meta.values())
+
+
 PARSERS = {"aq_latest": parse_aq, "aq": parse_aq, "aq_daily": parse_aq_daily, "meteo": parse_meteo, "hydro": parse_hydro}
 
 
@@ -200,10 +248,11 @@ SPEC = Connector(
     name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE, lane="arso",
     # waits its turn behind ARSO backfills: wide limits per feed
     products=[Product("feeds", mode="poll", every=dt.timedelta(minutes=30), critical=True, job="arso_live", args="--loop",
-                      title="ARSO air quality, weather and rivers", hosts=("sentinel", "standby"),
+                      title="ARSO air quality, weather, rivers and groundwater", hosts=("sentinel", "standby"),
                       # aq is not watched: it is silent while aq_latest has every hour (D-117)
                       feeds={"aq_latest": dt.timedelta(minutes=180), "aq_daily": dt.timedelta(minutes=600),
-                             "meteo": dt.timedelta(minutes=150), "hydro": dt.timedelta(minutes=150)})],
+                             "meteo": dt.timedelta(minutes=150), "hydro": dt.timedelta(minutes=150),
+                             "wells": dt.timedelta(minutes=150)})],
     aliases=[Alias("--feeds", to="only"), Alias("--loop", to="none", takes_value=False)],
 )
 
@@ -219,6 +268,15 @@ class Live(Poller):
         self.versions: dict[str, str] = {}   # {feed: the ETag of its last answer}
         self.fill = True                     # aq is asked for once at the start: what was missed before it
         self.hour: pd.Timestamp | None = None  # the newest hour aq_latest brought
+        self.same = False                    # the last answer was "unchanged"
+
+    def poll_feed(self, feed: str, state: dict) -> int:
+        """An unchanged answer means that we have all there is: atena must not step in for it (D-116)."""
+        self.same = False
+        n = super().poll_feed(feed, state)
+        if self.same:
+            state["feeds"][feed]["got"] = state["feeds"][feed]["last"]
+        return n
 
     def fetch(self, feed: str) -> bytes | None:
         """The answer, or None when there is nothing new: unchanged (304), or aq with no hour to fill."""
@@ -230,6 +288,7 @@ class Live(Poller):
             with turn(NAME):          # every request to ARSO waits its turn
                 r = self.session.get(FEEDS[feed], timeout=120, headers=ask)
             if r.status_code == 304:
+                self.same = True
                 return None
             r.raise_for_status()
         except Exception:
@@ -255,10 +314,12 @@ class Live(Poller):
         self.hour = max(newest, self.hour) if self.hour is not None else newest
 
     def parse(self, feed: str, payload: bytes, fetched_at: pd.Timestamp):
+        if feed == "wells":
+            return parse_wells(payload.decode("utf-8", errors="replace"))
         return PARSERS[feed](xml_fromstring(payload))
 
     def raw_name(self, feed: str, fetched_at: pd.Timestamp) -> str:
-        return f"{feed}/{fetched_at:%Y%m%d}/{feed}_{fetched_at.strftime(self.stamp)}.xml.gz"
+        return f"{feed}/{fetched_at:%Y%m%d}/{feed}_{fetched_at.strftime(self.stamp)}.{"html" if feed == "wells" else "xml"}.gz"
 
 
 def run(product: str, opts: Options) -> list[str] | None:

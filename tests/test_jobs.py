@@ -38,7 +38,7 @@ def test_the_connectors_declare_what_ran_before_plan_09():
     import json
     from pathlib import Path
     before = json.loads((Path(__file__).parent / "fixtures" / "scheduler_before_plan09.json").read_text(encoding="utf-8"))
-    now = {s.name: dataclasses.asdict(s) for s in SERVICES if s.name not in ("registry", "loader", "loader_reconcile", "lake", "api", "peer_status", "rules", "notify", "forecast", "event_counts", "meteoalarm", "scenarios")}   # new with plans 05, 06, 07, 08, 11, 12, 13, 14 and 15
+    now = {s.name: dataclasses.asdict(s) for s in SERVICES if s.name not in ("registry", "loader", "loader_reconcile", "lake", "api", "peer_status", "rules", "notify", "forecast", "event_counts", "meteoalarm", "scenarios", "arso_wells")}   # new with plans 05, 06, 07, 08, 11, 12, 13, 14 and 15
     expected = {s["name"]: s for s in before["services"]}
     # changed on purpose since (D-092): the forecasts read the newest ECMWF run, so it is asked for every
     # half hour, to today, with the 12 UTC run of the last days
@@ -48,6 +48,9 @@ def test_the_connectors_declare_what_ran_before_plan_09():
     arso = expected["arso_live"]["feeds"]
     arso["aq_latest"] = 180.0
     del arso["aq"]
+    # (D-118): groundwater
+    arso["wells"] = 150.0
+    expected["arso_live"]["title"] = "ARSO air quality, weather, rivers and groundwater"
     assert now == expected
     queues = lanes()
     assert {k: sorted(v) for k, v in queues.items()} == {k: sorted(v) for k, v in before["lanes"].items()}
@@ -274,11 +277,11 @@ def test_atena_takes_over_when_sentinel_is_silent(jobdir, monkeypatch):
 
 
 def test_atena_judges_by_the_age_of_sentinels_data():
-    good = {"aq_latest": 50 * 60, "aq_daily": 5 * H, "meteo": 35 * 60, "hydro": 60}
+    good = {"wells": 60, "aq_latest": 50 * 60, "aq_daily": 5 * H, "meteo": 35 * 60, "hydro": 60}
     assert S.silent_feeds({"arso_live": good}, []) == {}                # a poll that is a little late is none
     assert S.silent_feeds({"arso_live": {**good, "meteo": 46 * 60}}, []) == {"arso_live": ["meteo"]}
     assert S.silent_feeds({"arso_live": {**good, "aq_latest": None}}, []) == {"arso_live": ["aq_latest"]}          # never got it
-    assert S.silent_feeds({"arso_live": {"meteo": 60}}, []) == {"arso_live": ["aq_latest", "aq_daily", "hydro"]}
+    assert S.silent_feeds({"arso_live": {"meteo": 60}}, []) == {"arso_live": ["aq_latest", "aq_daily", "hydro", "wells"]}
     assert S.silent_feeds({}, []) is None                               # sentinel does not say
     assert S.silent_feeds({"arso_live": {**good, "meteo": 9 * H}}, ["arso_live"]) == {} == S.silent_feeds({}, ["arso_live"])
 
@@ -403,7 +406,7 @@ def test_atena_asks_the_api_for_sentinels_sign_of_life_and_the_old_site_if_it_mu
         sup.ask_sentinel(1100.0)
         assert "supervisor has stopped" in sup.peer["why"] and sup.peer["fails"] == 1
         assert sup.peer["blind"] == 2                              # it said nothing of its data, twice
-        good = {"aq_latest": 60, "aq_daily": 60, "meteo": 60, "hydro": 60}
+        good = {"wells": 60, "aq_latest": 60, "aq_daily": 60, "meteo": 60, "hydro": 60}
         # the data decides, not the supervisor: it has stopped, but its job goes on and gets three feeds
         answers["/api/v1/ready"] = (200, {"supervisor_age_s": 9999, "feeds_age_s": {"arso_live": {**good, "meteo": 9 * H}}})
         sup.ask_sentinel(1200.0)
