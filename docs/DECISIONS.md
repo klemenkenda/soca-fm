@@ -1919,6 +1919,7 @@ wells with an hourly page that were in the archive the models learned from (at m
 - **The pages of the wells are asked between 06:40 and 08:10 UTC.** Half of the wells report once a day, at 06 UTC; asked
   at night, their last whole day was two days old.
 - **The height of the ground** (the pages give the depth, the models learned heights above the sea) is known to the centimetre for 65 wells, from the readings of summer 2020 (D-026). At the other 42 wells with a page the level counts as average for the well.
+  Tried on 70 days of 2024 and 2025 with the height taken away: 2.4, 6.3, 9.9 and 14.9 cm instead of 2.1, 5.4, 8.7 and 13.6.
 - The time stamp of a value is the end of its day, as for every group.
 
 **Not done**: fine-tuned Chronos-2, TFT, N-HiTS, TimesFM, river levels beside the wells, ECMWF's rain after day 4.
