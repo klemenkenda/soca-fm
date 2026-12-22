@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Shared bikes, live (code)
+
+- New source `bike_share`: bikes and free docks at 358 stations of BicikeLJ, MBajk and the systems of Nomago Bikes, every 10 minutes; new type of object, bike-sharing station (D-139). The stations of the crawl of 2014 are objects too.
+- To deploy: pull, `jobs restart loader`, wait for the first load of `bike_share`, then `jobs restart registry` once and `jobs restart api`; a web build for the symbol and the names. The supervisor starts the loop `bike_share` (do not start it by hand).
+
 ## 2026-12-22: The area of a lake on its page (code)
 
 - The page of a lake or a reservoir says what kind of water it is (lake or pond, oxbow, flooded pit, dry reservoir) and its area by the state water cadastre, in km², ha or m². The panel of the map of objects gives areas in the same units; until now they were all in m².
