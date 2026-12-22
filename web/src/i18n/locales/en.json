@@ -626,6 +626,7 @@
       "logHere": "The log of {{machine}}.",
       "standby": "takes over when sentinel is silent",
       "noData": "no data yet",
+      "runAge": "last run {{age}}",
       "dataAge": "data {{age}}",
       "every": "every {{period}}",
       "freshness": "Age of the newest data against its period",

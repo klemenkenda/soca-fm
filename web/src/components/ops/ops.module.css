@@ -57,6 +57,10 @@
 .boardRow[data-level='ok'] { border-left-color: var(--emerald); }
 .boardRow[data-level='warning'] { border-left-color: var(--amber); }
 .boardRow[data-level='critical'] { border-left-color: var(--rose); }
+.boardLog { margin: -4px 0 4px; padding: 10px 12px 12px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--cyan);
+  border-radius: 0 0 var(--radius-s) var(--radius-s); }
+.boardLog p { margin: 0 0 8px; }
+.logTail { max-height: 360px; overflow: auto; margin: 0; }
 .service { display: grid; gap: 2px; min-width: 0; }
 .service strong { font-weight: 600; font-size: 14px; }
 .service span { color: var(--dim); font-size: 12px; }

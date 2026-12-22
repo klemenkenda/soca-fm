@@ -652,6 +652,7 @@
       "logHere": "Dnevnik strežnika {{machine}}.",
       "standby": "prevzame, ko sentinel utihne",
       "noData": "še ni podatkov",
+      "runAge": "zadnji tek {{age}}",
       "dataAge": "podatki {{age}}",
       "every": "vsakih {{period}}",
       "freshness": "Starost najnovejših podatkov glede na njihov interval",
