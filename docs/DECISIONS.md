@@ -1923,3 +1923,9 @@ wells with an hourly page that were in the archive the models learned from (at m
 - The time stamp of a value is the end of its day, as for every group.
 
 **Not done**: fine-tuned Chronos-2, TFT, N-HiTS, TimesFM, river levels beside the wells, ECMWF's rain after day 4.
+
+## D-122: How long a scenario may take: 30 seconds for a municipality, two minutes for the country (2026-12-22)
+
+The owner: 5 seconds for the whole country beside 30 seconds for one town "is just wrong kpi". Plan 14 had it so because the country's standard zones were to be read from `exposure_static`. Type 1 computes them instead (D-098), since it also gives roads, ages and the list of facilities, which that table does not hold.
+
+**Decision.** One municipality under 30 s, the whole country under 2 minutes, which is also what the page tells the user. Measured on sentinel with the 100-year flood zone: Celje 2.3 s, the country 85 s. Results for the country are not computed in advance.

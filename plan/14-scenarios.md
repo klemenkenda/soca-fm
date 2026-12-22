@@ -4,9 +4,9 @@
 
 **Suggested model:** **Fable** for the design work in this plan: the specification of each scenario type, what it may claim, and the validation against past events. These are the places where a plausible-looking but wrong design does real harm. Opus for implementing the worker and the four types once specified. Sonnet for the API endpoints, result tables and export.
 
-## State (2026-12-21)
+## State (2026-12-22)
 
-Begun. Built in `src/soca_fm/scenarios/` (D-098): the framework of part A (types, worker, indicators, results, API) and **type 1** (part B, steps 8 to 11). It is shown as *experimental*: its validation (step 12) is not done.
+Begun; four of the six acceptance checks are met. The other two wait for types 2 to 4 and for the validation of type 1. Built in `src/soca_fm/scenarios/` (D-098): the framework of part A (types, worker, indicators, results, API) and **type 1** (part B, steps 8 to 11). It is shown as *experimental*: its validation (step 12) is not done.
 
 - **Not built:** types 2, 3 and 4, chaining (F), costs (no `unit_cost` table), PDF (with the page, plan 15). For type 2 the road network is there since D-059, without travel times. For type 3 the dependency model is agreed (D-089) and the cascade runs in memory (D-091); a scenario type around it is not written. For type 4 forecasts take weather since D-088; its gate (step 26) is not passed.
 - The design is `docs/SCENARIOS.md` (D-044), still to be reviewed by the owner. Where it differs from the steps below, it holds: indicators are named by what was counted, not "affected" or "isolated"; `load_unserved_mw` is dropped; each indicator says whether its rows may be added up; both cascade answers (with and without assumed links) are always computed.
@@ -89,10 +89,10 @@ A user states assumptions ("the Sava reaches its 100-year flood extent", "this b
 
 - [ ] Each type: unit tests on a synthetic mini-world (ten entities, a small graph, a square hazard polygon) with hand-computed expected indicators.
 - [ ] Types 1 and 2 validated against a past event with a written comparison; type 3 reviewed by a domain expert or labelled experimental; type 4 enabled only for groups that passed the sensitivity study (study report committed).
-- [ ] A run for a municipality-sized footprint completes in under 30 s; country-wide standard zones in under 5 s (from `exposure_static`).
-- [ ] Every result endpoint returns `assumptions`, `base_time`, `method_version`, `limits`; a test fails if a type omits `limits`.
-- [ ] Re-running a scenario with unchanged data gives identical results (determinism test).
-- [ ] No scenario endpoint is reachable without a login.
+- [x] A run for one municipality completes in under 30 s, for the whole country in under 2 minutes. *(2026-12-22 on sentinel, 100-year flood zone: Celje 2.3 s, the whole country 85 s. Until then the country was to take under 5 s, from `exposure_static`; changed by the owner, D-122.)*
+- [x] Every result endpoint returns `assumptions`, `base_time`, `method_version`, `limits`; a test fails if a type omits `limits`. *(The version is `method.version` in the summary. The worker refuses a result without limits: `test_nothing_is_kept_of_a_result_that_breaks_a_rule` in `tests/test_scenarios.py`.)*
+- [x] Re-running a scenario with unchanged data gives identical results (determinism test). *(`test_the_same_question_gives_the_same_answer`; on sentinel two runs of Celje, 2026-12-22, had the same rows.)*
+- [x] No scenario endpoint is reachable without a login. *(`test_who_may_do_what`, and `tests/test_access_rules.py` over all endpoints.)*
 
 ## Pitfalls
 
