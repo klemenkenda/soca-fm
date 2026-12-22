@@ -9,6 +9,11 @@ Times are local (CET) unless marked UTC.
 - The lake is an object like the others; its page says the area now as a range, calculated from the level at Dolenje Jezero. New job `cerknica`, every 30 minutes; new quantity `water_area`; new in the API: `GET /entities/{id}/water`. Without an area the page says why.
 - To deploy: pull, `registry sync`, `infra cerknica` once (the lake and its history since 1954, about 77,000 values), `python -m soca_fm.store.maintenance aggregates --from-day 2026-11-17` (five weeks, of all series, since the views know no single series; else the averages of the weeks before are missing from the charts of the new live series), `jobs restart api`, web build. The supervisor starts the new job by itself.
 
+## 2026-12-22: The API goes on hearing the loader when a source is new (code)
+
+- When the loader named a source registered after the API had started, the API's listener waited for itself for ever. From then on new values showed only when the kept answers ran out: after 15 seconds for the latest values, 10 for alerts, 30 for an open range of a series. A restart of the API helped until the next new source.
+- To deploy: pull, `jobs restart api`.
+
 ## 2026-12-22: The registry no longer runs out of numbers
 
 - The numbers of quantities, sources and forecast models (`smallint`, at most 32,767) were used up without need: each sync wrote every row with `INSERT … ON CONFLICT`, which takes a new number also when nothing changes. The highest number of a quantity was 14,090 for 133 quantities, rising by 133 at each of some 48 syncs a day: at that pace the registry would have stopped around 25 December, the sources a week later.
