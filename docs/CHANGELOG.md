@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Stations abroad are told apart (code)
+
+- `/latest` says the country of a place abroad. Rankings on the dashboards leave such places out; on the maps of a quantity they carry their country, and a station beyond the edge of the map no longer counts or stretches the scale. Where a station gives the mean wind and the gust at the same time, the map shows the mean.
+- To deploy: pull, `jobs restart api`, web build. Before the stations in Austria (`geosphere`) go live.
+
 ## 2026-12-22: The Italian gauges in the web application (code)
 
 - Wherever values of `pc_fvg` are shown, the credit says that they are not validated; the pages of the source and of its series say what cannot be compared. A new dashboard, Rivers and sea across the border, has the Soča at Gorizia, the Vipava at Savogna d'Isonzo, the Natisone, the Slizza, the sea level at Trieste and the waves off Grado. The days above a source's variables no longer cover each other when it is a day old.

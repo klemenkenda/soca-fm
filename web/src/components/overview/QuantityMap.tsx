@@ -8,7 +8,7 @@ import { useLatest, useMapBase, useQuantities, type LatestItem } from '../../api
 import { formatAge, formatNumber, formatUnit, plainCode } from '../../format';
 import { Attribution } from '../Attribution';
 import { impossible, LeftOut } from '../possible';
-import { barTop, diverging, plausible, sequential, WIND, type Classes } from './geo';
+import { barTop, diverging, inBox, plausible, sequential, WIND, type Classes } from './geo';
 import css from './overview.module.css';
 import { BAR_MAX, SloveniaMap, type Station } from './SloveniaMap';
 
@@ -45,6 +45,9 @@ function Legend({ classes, unit, digits }: { classes: Classes; unit: string; dig
 
 export type Placed = LatestItem & { lon: number; lat: number; value: number };
 
+/** Whether a place is in another country: on the map as a neighbour, but in no ranking of Slovenia. */
+export const abroad = (s: Pick<LatestItem, 'country'>) => s.country != null && s.country !== 'SI';
+
 /** The newest values that are of now, and apart from them those no weather explains (a broken sensor). */
 export function useNewest(layer: string) {
   const { i18n } = useTranslation();
@@ -79,7 +82,9 @@ export function QuantityMap({ quantity: layer }: { quantity: string }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const base = useMapBase();
-  const { latest, fresh, implausible, name } = useNewest(layer);
+  const { latest, fresh: everywhere, implausible, name } = useNewest(layer);
+  // a station beyond the edge of the map is not drawn, so it neither counts nor stretches the scale
+  const fresh = useMemo(() => everywhere.filter((s) => inBox(s.lon, s.lat)), [everywhere]);
   const classes = useMemo(() => {
     const values = fresh.map((s) => s.value);
     return DEGREES.has(layer) ? diverging(values) : sequential(values, layer.startsWith('wind') ? WIND : undefined);
@@ -98,7 +103,10 @@ export function QuantityMap({ quantity: layer }: { quantity: string }) {
     href: `/series/${s.series_id}`,
     tip: (
       <>
-        <b>{s.name}</b>
+        <b>
+          {s.name}
+          {abroad(s) && ` (${s.country})`}
+        </b>
         <span>
           {formatNumber(s.value, lang, digits)} {unit}
         </span>
@@ -153,6 +161,7 @@ export function QuantityMap({ quantity: layer }: { quantity: string }) {
                   <tr key={s.series_id}>
                     <td>
                       <Link to={`/series/${s.series_id}`}>{s.name}</Link>
+                      {abroad(s) && ` (${s.country})`}
                     </td>
                     <td className={css.num}>
                       {formatNumber(s.value, lang, digits)} {unit}

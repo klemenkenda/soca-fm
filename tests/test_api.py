@@ -738,6 +738,19 @@ def test_the_latest_value_of_a_quantity_at_every_entity(client):
     assert client.get(f"{V1}/series/99999999999").status_code == 404
 
 
+def test_the_newest_value_names_the_country_abroad_and_is_the_mean_not_the_gust(client, twin):
+    with twin.connect() as c:
+        c.execute("UPDATE entity SET attrs = attrs || '{\"country\": \"AT\"}' WHERE entity_id = 2")
+        # entity 1 gets a second series of the same quantity and time, with the lower number: a maximum
+        c.execute("UPDATE series SET statistic = 'max', official = false WHERE series_id = 1")
+        c.execute("UPDATE series SET entity_id = 1, official = false, statistic = 'mean' WHERE series_id = 3")
+        c.execute("UPDATE series_latest SET ts = (SELECT max(ts) FROM series_latest) WHERE series_id IN (1, 3)")
+    items = ok(client.get(f"{V1}/latest", params={"quantity": "air_temperature"}))["items"]
+    here = {i["entity_id"]: i for i in items}
+    assert here[2]["country"] == "AT" and here[1]["country"] is None
+    assert here[1]["series_id"] == 3  # the mean, though the maximum is as new and has the lower number
+
+
 def test_who_may_see_internal_data_sees_it_and_nobody_else_does(client, insider):
     # the anonymous caller asks first, so that a cached answer of the insider would show up as a leak
     for who, seen in ((client, False), (insider, True), (client, False)):

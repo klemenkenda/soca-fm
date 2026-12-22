@@ -35,7 +35,8 @@ def latest(
 ) -> Response:
     """One item per entity that measures the quantity: its newest value, when it was measured, how
     old that is, and the level of an open alert. Where an entity has several series of the quantity,
-    the official one is taken, else the freshest."""
+    the official one is taken, else the freshest. `country` is set for places abroad: leave them out
+    of anything said about Slovenia."""
     area = box(bbox)
 
     def build() -> tuple[Any, set[int]]:

@@ -1216,7 +1216,8 @@ export interface paths {
          * The latest value of a quantity at every entity
          * @description One item per entity that measures the quantity: its newest value, when it was measured, how
          *     old that is, and the level of an open alert. Where an entity has several series of the quantity,
-         *     the official one is taken, else the freshest.
+         *     the official one is taken, else the freshest. `country` is set for places abroad: leave them out
+         *     of anything said about Slovenia.
          */
         get: operations["latest_api_v1_latest_get"];
         put?: never;
@@ -4499,6 +4500,12 @@ export interface components {
              * @description The highest level of the alerts open on the series.
              */
             alert_level?: ("info" | "warning" | "alarm") | null;
+            /**
+             * Country
+             * @description Two letters, of a place known to be abroad.
+             * @example AT
+             */
+            country?: string | null;
             /** Entity Id */
             entity_id: number;
             /** Lat */
