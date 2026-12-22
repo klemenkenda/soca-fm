@@ -1880,9 +1880,21 @@
       "nuclear": "jedrski ali drug dogodek"
     },
     "risk": {
-      "flood": "poplavno ogroženih: {{n}}",
-      "landslide": "plazovno ogroženih: {{n}}",
-      "wildfire": "požarno ogroženih: {{n}}"
+      "flood": {
+        "Q10": "ogroženih ob 10-letni poplavi: {{n}}",
+        "Q100": "ogroženih ob 100-letni poplavi: {{n}}",
+        "Q500": "ogroženih ob 500-letni poplavi: {{n}}"
+      },
+      "landslide": {
+        "very_high": "zelo plazovno ogroženih: {{n}}",
+        "high": "močno plazovno ogroženih: {{n}}",
+        "medium": "srednje ali bolj plazovno ogroženih: {{n}}"
+      },
+      "wildfire": {
+        "very_high": "zelo požarno ogroženih: {{n}}",
+        "high": "močno požarno ogroženih: {{n}}",
+        "medium": "srednje ali bolj požarno ogroženih: {{n}}"
+      }
     },
     "loaded": "Podatki nazadnje osveženi: {{time}}",
     "marks": "Opozorila, dogodki in nevarnosti",
@@ -1912,7 +1924,7 @@
   },
   "live": {
     "title": "Stanje podrobno",
-    "lead": "Opozorila (ARSO, naša in napovedana), dogodki in nevarnosti s situacijske table ter podatki za njimi. Dogodki so iz zadnjih 24 ur.",
+    "lead": "Opozorila (ARSO, naša in napovedana) in dogodki s situacijske table, podatki za njimi ter kraji, kjer je v vsakem času ogroženih največ ljudi. Dogodki so iz zadnjih 24 ur.",
     "loggedOut": "Niste prijavljeni, zato manjkajo intervencije 112 in dogodki na cestah.",
     "list": "Kaj se dogaja",
     "show": "Prikaži",
@@ -1946,7 +1958,12 @@
     "noStations": "V bližini ni merilnega mesta z novimi podatki.",
     "atRisk": "Na nevarnih območjih v občini {{name}}",
     "km": "{{n}} km",
-    "issued": "Napoved izdana"
+    "issued": "Napoved izdana",
+    "extents": {
+      "flood": "Tabla ob rumenem opozorilu upošteva 10-letno poplavo, ob oranžnem 100-letno, ob rdečem 500-letno. To je naša izbira; ARSO ne pove, do kod bo voda segla.",
+      "landslide": "Tabla ob rumenem opozorilu za dež šteje najbolj plazovita pobočja, ob oranžnem in rdečem pa še manj plazovita. To je naša izbira, ne ARSO-va.",
+      "wildfire": "Tabla ob rumenem opozorilu za požar šteje najbolj ogrožene gozdove, ob oranžnem in rdečem pa še manj ogrožene. To je naša izbira, ne ARSO-va."
+    }
   },
   "provenance": {
     "title": "Od kod so podatki",
@@ -1972,15 +1989,15 @@
     "of": {
       "flood": {
         "title": "Karta poplav",
-        "how": "Območja, ki jih zalije 100-letna poplava. Karta pokriva le del države."
+        "how": "Območja, ki jih zalije 10-, 100- in 500-letna poplava. Karta pokriva le del države."
       },
       "landslide": {
         "title": "Opozorilna karta plazov",
-        "how": "Izdelal jo je Geološki zavod Slovenije v merilu 1 : 25.000, v šestih stopnjah; tu štejeta najvišji dve. Pokaže, kje se plaz lahko sproži, ne pa, kako daleč seže."
+        "how": "Izdelal jo je Geološki zavod Slovenije v merilu 1 : 25.000, v šestih stopnjah; štejeta najvišji dve, če v tabeli ne piše drugače. Pokaže, kje se plaz lahko sproži, ne pa, kako daleč seže."
       },
       "wildfire": {
         "title": "Požarna ogroženost gozdov",
-        "how": "Štiri stopnje iz desetletnih gozdnogospodarskih načrtov; tu štejeta najvišji dve. Pove, kakšen je gozd, ne pa, kako suh je danes. Stavba šteje, če je tak gozd bliže kot 100 m; to razdaljo smo izbrali mi."
+        "how": "Štiri stopnje iz desetletnih gozdnogospodarskih načrtov; štejeta najvišji dve, če v tabeli ne piše drugače. Pove, kakšen je gozd, ne pa, kako suh je danes. Stavba šteje, če je tak gozd bliže kot 100 m; to razdaljo smo izbrali mi."
       },
       "buildings": {
         "title": "Stavbe",

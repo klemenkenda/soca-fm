@@ -5,27 +5,24 @@ import {
   useAlerts,
   useBoardEvents,
   useExpected,
-  useExposure,
+  useExposures,
   useMapBase,
   useOfficialWarnings,
   type Alert,
   type EventItem,
-  type ExposureItem,
   type MapBase,
 } from '../../api/queries';
 import { useNow } from '../../hooks';
 import { glyphOf } from '../alerts/kinds';
 import { START } from '../exposure/choice';
 import { inBox } from '../overview/geo';
-import { centreOf, kindOf, SHOWN_TYPES, within, type Kind, type Risk } from './marks';
+import { centreOf, kindOf, SHOWN_TYPES, within, type Kind } from './marks';
 import { officialOf } from './official';
+import { EXTENT, mostAtRisk, RISKS, risksNow, strengths, type RowsOf } from './risks';
 
 const HOUR = 3_600_000;
 /** What began, or was first told, less than this ago is new. */
 const NEW = HOUR;
-/** So many municipalities a risk, those with the most people. */
-const EACH = 5;
-export const RISKS: Risk[] = ['flood', 'landslide', 'wildfire'];
 
 export type Municipality = MapBase['municipalities'][number];
 
@@ -43,10 +40,6 @@ export interface LiveEvent {
   fresh: boolean;
   /** the source says that it has ended */
   over: boolean;
-}
-export interface StandingRisk {
-  risk: Risk;
-  row: ExposureItem;
 }
 
 export const isUrgent = (a: Alert) => a.class === 'hazard' && a.level !== 'info' && glyphOf(a) === 'radiation';
@@ -74,9 +67,6 @@ export function useLive(lang: string) {
   const minute = Math.floor(now / 60_000) * 60_000; // what is new is judged by the minute
   const eventQuery = useBoardEvents(SHOWN_TYPES, since);
   const officialQuery = useOfficialWarnings(new Date(quarter).toISOString());
-  const flood = useExposure('flood', START.flood, 'municipality');
-  const landslide = useExposure('landslide', START.landslide, 'municipality');
-  const wildfire = useExposure('wildfire', START.wildfire, 'municipality');
 
   const municipalities = useMemo(
     () => new Map<number, Municipality>((base.data?.municipalities ?? []).map((m) => [m.entity_id, m])),
@@ -134,24 +124,26 @@ export function useLive(lang: string) {
     [eventQuery.data, centres, minute],
   );
 
-  const risks = useMemo(() => {
-    const rows = { flood: flood.data?.items, landslide: landslide.data?.items, wildfire: wildfire.data?.items };
-    const ranked = RISKS.map((risk) =>
-      (rows[risk] ?? [])
-        .filter((r) => (r.people ?? 0) > 0)
-        .sort((a, b) => b.people! - a.people!)
-        .slice(0, EACH),
-    );
-    // in turn, one of each risk, so that none takes the room of the others
-    return Array.from({ length: EACH }, (_, i) =>
-      RISKS.flatMap((risk, k): StandingRisk[] => {
-        const row = ranked[k]![i];
-        return row ? [{ risk, row }] : [];
-      }),
-    ).flat();
-  }, [flood.data, landslide.data, wildfire.data]);
+  const strong = useMemo(
+    () => strengths(centres, official, [...alerts, ...expected].map((a) => a.alert), municipalityAt),
+    [centres, official, alerts, expected, municipalityAt],
+  );
+  // the extent shown first, and those that what goes on stands for
+  const wanted = useMemo(
+    () =>
+      RISKS.flatMap((risk) =>
+        [...new Set([START[risk], ...[...strong[risk].values()].map((s) => EXTENT[risk][s])])].map((degree) => ({ risk, degree })),
+      ),
+    [strong],
+  );
+  const exposures = useExposures(wanted);
+  const { risks, nowAtRisk } = useMemo(() => {
+    const rowsOf: RowsOf = (risk, degree) =>
+      exposures.items[wanted.findIndex((x) => x.risk === risk && x.degree === degree)];
+    return { risks: mostAtRisk(rowsOf), nowAtRisk: risksNow(rowsOf, strong) };
+  }, [exposures.items, wanted, strong]);
 
-  const queries = [base, alertQuery, eventQuery, officialQuery, expectedQuery, flood, landslide, wildfire];
+  const queries = [base, alertQuery, eventQuery, officialQuery, expectedQuery, exposures];
   return {
     base: base.data,
     now,
@@ -159,7 +151,10 @@ export function useLive(lang: string) {
     expected,
     official,
     events,
+    /** the standing risks, whatever goes on */
     risks,
+    /** those that something going on makes matter */
+    nowAtRisk,
     centres,
     municipalities,
     municipalityAt,
