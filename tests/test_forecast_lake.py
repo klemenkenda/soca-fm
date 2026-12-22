@@ -73,9 +73,12 @@ def test_courses_of_earlier_years_start_from_a_similar_level_and_season():
     days = {dt.date(2000, 1, 1) + dt.timedelta(days=i): 200.0 for i in range(366 * 3)}
     days[dt.date(2001, 12, 20)] = 339.0
     days[dt.date(2001, 12, 21)] = 350.0
-    found = cerknica.courses(days, dt.date(2026, 12, 22), 340)
+    found = cerknica.courses(days, dt.date(2026, 12, 22), 340, dt.date(2026, 12, 23))
     assert [c["year"] for c in found] == [2001]
     assert found[0]["level_cm"][:2] == [350.0, 200.0] and len(found[0]["level_cm"]) == cerknica.COURSE
+    # after midnight the forecast is of the day before: its first day is today, and the like day stands for today
+    night = cerknica.courses(days, dt.date(2026, 12, 22), 340, dt.date(2026, 12, 22))
+    assert night[0]["level_cm"][:3] == [339.0, 350.0, 200.0]
 
 
 def test_the_area_of_a_forecast_holds_the_error_of_the_curve_too():
@@ -131,11 +134,12 @@ def test_the_outlook_is_the_newest_forecast_from_tomorrow_on_or_says_that_there_
     at = dt.datetime(2026, 12, 22, 9, tzinfo=dt.UTC)
     for i in range(90):  # the winter of 2010, and yesterday
         put(db, gauge["daily"], dt.datetime(2010, 12, 1, tzinfo=dt.UTC) + dt.timedelta(days=i), 340 - i)
-    put(db, gauge["daily"], dt.datetime(2026, 12, 21, tzinfo=dt.UTC), 320)
+    put(db, gauge["daily"], dt.datetime(2026, 12, 21, tzinfo=dt.UTC), 290)  # the lake is rising
+    db.execute("INSERT INTO series_latest (series_id, ts, value) VALUES (%s, %s, 320)", [gauge["live"], at])
     cerknica._level(db, True, at)
     none = cerknica.outlook(db, at)
     assert none["issued_at"] is None and none["days"] == []
-    assert [c["year"] for c in none["past"]] == [2010] and none["past"][0]["level_cm"][0] == 319
+    assert [c["year"] for c in none["past"]] == [2010] and none["past"][0]["level_cm"][0] == 319  # from 320, not 290
     model = db.execute(
         "INSERT INTO model (name, version, kind) VALUES ('lake_level', '1', 'statistical') RETURNING model_id"
     ).fetchone()[0]
@@ -154,7 +158,12 @@ def test_the_outlook_is_the_newest_forecast_from_tomorrow_on_or_says_that_there_
     assert got["issued_at"] == issued and got["rain_from"].startswith("2026-12-22T00") and got["rain_days"] == 7
     assert [d["day"].isoformat() for d in got["days"]] == ["2026-12-23", "2026-12-24"]  # from tomorrow on
     assert got["days"][0]["level_cm"] == [329, 339, 349] and len(got["days"][0]["area_m2"]) == 3
-    assert cerknica.outlook(db, at + dt.timedelta(hours=40))["days"] == []  # too old to be a forecast
+    assert got["past"][0]["level_cm"][0] == 319
+    night = at + dt.timedelta(hours=15)  # past midnight, the newest forecast is still that of the 22nd
+    db.execute("UPDATE series_latest SET ts = %s", [night])
+    assert cerknica.outlook(db, night)["past"][0]["level_cm"][:2] == [320, 319]  # the 23rd is today
+    late = cerknica.outlook(db, at + dt.timedelta(hours=55))
+    assert late["days"] == [] and late["past"] == []  # too old to be a forecast, or to say where the lake is
 
 
 @pytest.mark.parametrize(("mm", "low", "high"), [(0, 250, 319), (30, 380, 600)])

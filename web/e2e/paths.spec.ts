@@ -377,10 +377,112 @@ for (const motion of ['no-preference', 'reduce'] as const)
     await page.mouse.up();
   });
 
-for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica'])
+for (const motion of ['no-preference', 'reduce'] as const)
+  test(`the snow stands at the pole as deep as the day says, also in play, motion: ${motion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await serveApi(page, fromFile(board(answers(ANALYST)), 'kredarica'));
+    await page.goto('/dashboards/kredarica');
+    const snow = page.locator('section[data-type="snow"]').first();
+    const slider = snow.getByRole('slider');
+    await expect(slider).toHaveAttribute('aria-valuetext', /^16 December 2026/);
+    // the words and the drawing, taken in one frame: metres on the pole are 45 units apart
+    const both = () =>
+      snow.evaluate((el) => {
+        const said = Number(/(\d+) cm of snow/.exec(el.querySelector('[role=slider]')!.getAttribute('aria-valuetext')!)?.[1] ?? 0);
+        const g = [...el.querySelectorAll('svg g')].find((x) => (x as SVGElement).style.transform && x.querySelector('circle'))!;
+        return [said, Math.round((-new DOMMatrix(getComputedStyle(g).transform).m42 / 45) * 100)] as const;
+      });
+    await snow.getByRole('button', { name: /^Deepest snow/ }).click();
+    await expect.poll(both).toEqual([300, 300]);
+    await snow.getByRole('button', { name: /^Last value/ }).click();
+    // the first weeks of a winter are bare: at this pace they are soon over
+    await snow.getByRole('button', { name: '4 months/s' }).click();
+    await snow.getByRole('button', { name: 'Play', exact: true }).click();
+    const seen = new Set<number>();
+    for (let k = 0; k < 25; k++) {
+      const [said, drawn] = await both();
+      expect(Math.abs(said - drawn)).toBeLessThanOrEqual(1);
+      seen.add(said);
+      await page.waitForTimeout(60);
+    }
+    expect(seen.size).toBeGreaterThan(5);
+    await snow.getByRole('button', { name: 'Pause' }).click();
+  });
+
+for (const motion of ['no-preference', 'reduce'] as const)
+  test(`the coming days of the lake play one a second, with both shores, motion: ${motion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    const table = fromFile(board(answers(ANALYST)), 'lake-cerknica');
+    const key = 'GET /api/v1/lakes/cerknica/history';
+    const history = (table[key] as { body: Record<string, unknown> }).body;
+    const day = (n: number) => ({ day: `2026-12-${22 + n}`, level_cm: [340 - 12 * n, 340, 340 + 12 * n], area_m2: [9e6, 13e6, 16e6] });
+    table[key] = { body: { ...history, forecast: { issued_at: '2026-12-22T08:20:00Z', rain_from: null, rain_days: 2, days: [1, 2, 3].map(day), past: [] } } };
+    await serveApi(page, table);
+    await page.goto('/dashboards/lake-cerknica');
+    const lake = page.locator('section[data-type="lake"]').first();
+    await lake.locator('canvas').waitFor();
+    const violet = () =>
+      lake.locator('canvas').evaluate((c: HTMLCanvasElement) => {
+        const px = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+        let n = 0;
+        for (let i = 0; i < px.length; i += 4) if (px[i] === 92 && px[i + 1] === 52 && px[i + 2] === 190) n++;
+        return n;
+      });
+    /** When each day was first seen, in ms. */
+    const watch = (ms: number) =>
+      lake.evaluate(
+        (el, time) =>
+          new Promise<[string, number][]>((done) => {
+            const seen: [string, number][] = [];
+            const start = performance.now();
+            const look = () => {
+              const named = el.querySelector('h3')!.textContent!;
+              if (seen.at(-1)?.[0] !== named) seen.push([named, performance.now() - start]);
+              if (performance.now() - start < time) requestAnimationFrame(look);
+              else done(seen);
+            };
+            requestAnimationFrame(look);
+          }),
+        ms,
+      );
+    await expect(lake.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+    expect(await violet()).toBe(0); // today is known: no range
+    await lake.getByRole('button', { name: 'Play the coming days' }).click();
+    const seen = await watch(3600);
+    expect(seen.map((s) => s[0])).toEqual(['22 December 2026', '23 December 2026', '24 December 2026', '25 December 2026']);
+    for (const k of [2, 3]) {
+      expect(seen[k]![1] - seen[k - 1]![1]).toBeGreaterThan(800);
+      expect(seen[k]![1] - seen[k - 1]![1]).toBeLessThan(1500);
+    }
+    expect(await violet()).toBeGreaterThan(200);
+    await expect(lake.getByText('Forecast, 3 days ahead')).toBeVisible();
+    await expect(lake.getByText('rain is hardly foreseen this far ahead')).toBeVisible();
+    await expect(lake.getByRole('button', { name: 'Play the coming days' })).toBeVisible(); // it has stopped by itself
+    // from the past, at four months a second: at today it slows down
+    const slider = lake.getByRole('slider');
+    await slider.focus();
+    for (let k = 0; k < 13; k++) await page.keyboard.press('ArrowLeft');
+    await lake.getByText('4 months/s', { exact: true }).click();
+    await lake.getByRole('button', { name: 'Play', exact: true }).click();
+    const later = await watch(3000);
+    const at = (d: number) => later.find((s) => s[0] === `${d} December 2026`)?.[1] ?? NaN;
+    expect(at(23) - at(22)).toBeGreaterThan(800);
+    expect(at(24) - at(23)).toBeGreaterThan(800);
+  });
+
+test('without a forecast there is no play of the coming days', async ({ page }) => {
+  await serveApi(page, fromFile(board(answers(ANALYST)), 'lake-cerknica'));
+  await page.goto('/dashboards/lake-cerknica');
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play the coming days' })).toHaveCount(0);
+});
+
+for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica'])
   test(`the dashboard ${slug}, read to the end, makes no more than 15 API calls`, async ({ page }) => {
     const api = await serveApi(page, fromFile(board(answers(ANALYST)), slug));
     await page.goto(`/dashboards/${slug}`);
+    // the name of the document, never its address
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^\p{Lu}/u);
     const widgets = page.locator('section[data-type]');
     await expect(widgets.first()).toBeVisible();
     for (const widget of await widgets.all()) {

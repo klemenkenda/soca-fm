@@ -2203,7 +2203,7 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 - **The area** of each day comes from the curve of D-143. Its range holds the error of the level and that of the curve, taken as independent. Above 480 cm there is no area.
 - **A series of its own**, `soca:cerknica:level:daily`: ARSO's archive since 1954, then the mean of each whole local day of the live gauge. On the gauge's own series the scores of this forecast and of the river forecasts would overwrite each other.
 - **When the rain is late**, the newest earlier run is read: yesterday's reaches one day less far, so the last day is missing. Without any run there is no forecast, only the two reference models. A forecast older than 36 hours is not shown as one.
-- **Beyond the forecast: courses, not a forecast.** What the lake did in earlier years in the 60 days after a similar level (15 cm) at this time of the year (15 days).
+- **Beyond the forecast: courses, not a forecast.** What the lake did in earlier years in the 60 days after a similar level (15 cm) at this time of the year (15 days). Similar to the newest reading, on its day: at first it was the mean of the day before, and on 22 December, with the lake rising by 30 cm in a day, all courses lay too low.
 
 **Consequences.** `weather.py` gives the rain of a step as the growth of the sum over the whole step. Before, a step longer than the run's own got only its last interval; no group used that. The forecasts are scored each day like the others, against "as on the last day".
 
@@ -2262,6 +2262,33 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 - **Three kinds of days look different.** The past; today, with the newest reading; and the days ahead, violet and dashed, the water striped where only a higher level would reach. Without a forecast the slider ends today and says so.
 - **What is not known stays empty.** Days without a level are hatched on the slider and grey in the drawing, and play runs through them. Above the highest level seen from space there is no area. Below 250 cm there is no outline: specks show how much water there is, not where.
 - **Scenery is named as scenery**: hills, trees, reeds, birds and the colours of the floor.
+
+## D-149: The snow on Kredarica has a dashboard, counted by winters (2026-12-22)
+
+**Context.** ARSO's daily depth and new snow at Kredarica (2513 m) go back to 1955, with 50 days missing, all in autumn 1955. The owner asked for a dashboard like those of the buoy Vida and Lake Cerknica: the snow growing and melting, this winter against all others.
+
+- **A winter runs from August to July** and is named by both years. The deepest snow mostly comes in March to May, and some lies into July. A winter that is not over, or lacks more than 60 days, is drawn but not ranked.
+- **The drawing has one scale for what is measured**: the pole, the snow at the pole, a person of 175 cm and the usual range. The hut, the mountain and the falling flakes are scenery, and the page says so.
+- **Zero is called "no snow cover"**, not "0 cm": it means no continuous cover at the station.
+- **No trend is claimed.** The page gives the means of the winters beginning in 1961-1990 and 1991-2020, and says that single winters differ far more and that we do not know whether the place of measuring ever moved. Depths are rounded to 5 cm since about 1985.
+- **No forecast.** It would need the snowfall of a weather model for this height and a model of settling and melting, tested on this record.
+- **Whole series by the day are a route of their own** (`/series/days`), general and not made for this page, so that the next dashboard with a slider through time needs no new one.
+
+**Consequences.** The page is as fresh as the daily archive we hold, and says the date of the last value.
+
+## D-152: Free spaces at Ljubljana's car parks from the page of LPT, with a login only (2026-12-22)
+
+**Context.** The twin had no car park in Ljubljana. The city's company LPT shows the state of its car parks on a public page. It names no licence and no terms of use, its robots.txt allows everything, and there is no open feed.
+
+**Decision.**
+
+- **`restricted`** until LPT says otherwise, as for ELES and Borzen: the owner agreed on 2026-12-22. The car parks as objects are restricted too, with name and place only. An object has no source of its own, so an account that is cleared for restricted data sees that they exist without a grant for LPT, but no number.
+- **Only car parks that give a number** (24 of 51), and only the spaces for visitors. A word such as "free" or "open" is not made into a number.
+- **The page's clock is the time of a value.** It has no date, so a page that stands still stores nothing, and a clock over an hour old is an error.
+- **Places** come from LPT's pages, for four car parks from OpenStreetMap (marked in `coord_source`). PH Kolezija, PH Rog and Pokopališče Polje are given by neither and have no position.
+- **2014 is a step of its own.** The crawl of 16 car parks was never loaded (`atena`, `bundle2014`). Its car parks have other numbers; which is which today is to be checked before the two are joined.
+
+**Consequences.** No history between 2014 and the first run. A change of the page's layout stops the source with an error instead of giving wrong counts.
 
 ## D-151: The daily values of 13 main weather stations are asked for every day (2026-12-22)
 

@@ -154,6 +154,13 @@ class LakeWidget(Widget):
     view: Literal["scene", "weeks", "sameday", "year", "years"] = "scene"
 
 
+class SnowWidget(Widget):
+    """The snow at Kredarica: growing and melting at the hut since 1955, or one of the pictures that go with it."""
+
+    type: Literal["snow"]
+    view: Literal["scene", "winter", "winters", "sameday", "years"] = "scene"
+
+
 class TextWidget(Widget):
     """Words: paragraphs, headings, lists, bold and links in Markdown; never HTML."""
 
@@ -179,6 +186,7 @@ AnyWidget = Annotated[
     | ExposureBuildingsWidget
     | BuoyWidget
     | LakeWidget
+    | SnowWidget
     | TextWidget,
     Field(discriminator="type"),
 ]

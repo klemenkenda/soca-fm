@@ -1,18 +1,16 @@
 // The lake itself: its floor as it lies between the hills, filling and emptying with the slider below it.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router';
 
 import { Attribution } from '../../components/Attribution';
-import board from '../dashboard.module.css';
 import { useWidth } from '../buoy/parts';
-import { choose, presets, useChosen, yearsOn, type Lake, type Moment } from './data';
+import { Controls, usePlay } from '../through/play';
+import { useStill } from '../through/still';
+import { Timeline } from '../through/Timeline';
+import { choose, presets, useChosen, type Lake, type Moment } from './data';
 import { cast, paint, useFloor, type View, type Water } from './floor';
 import css from './lake.module.css';
-import { Timeline } from './Timeline';
 import { useWords } from './words';
-
-/** Days a second while it plays. */
-const SPEEDS = [7, 30, 120];
 
 export const waterOf = (lake: Lake, level: number | null, between?: [number, number] | null): Water => ({
   level,
@@ -20,18 +18,6 @@ export const waterOf = (lake: Lake, level: number | null, between?: [number, num
   certain: lake.raw.outline_from_cm,
   share: Math.min(1, (lake.areaAt(level)?.area ?? 0) / (lake.areaAt(lake.raw.outline_from_cm)?.area || 1)),
 });
-
-function useStill() {
-  const [still, set] = useState(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
-  useEffect(() => {
-    const q = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    if (!q?.addEventListener) return;
-    const hear = () => set(q.matches);
-    q.addEventListener('change', hear);
-    return () => q.removeEventListener('change', hear);
-  }, []);
-  return still;
-}
 
 /** The floor on a canvas. A jump to another day is a short rise or fall; in play every day is drawn as it is. */
 function Water3D({ lake, moment, width, height, narrow, still }: { lake: Lake; moment: Moment; width: number; height: number; narrow: boolean; still: boolean }) {
@@ -151,44 +137,10 @@ export function Scene({ lake }: { lake: Lake }) {
   const index = useChosen(lake);
   const m = lake.at(index);
   const still = useStill();
-  const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState(SPEEDS[1]!);
   const marks = useMemo(() => presets(lake), [lake]);
-  // the next page begins with today again
-  useEffect(() => () => choose(null), []);
-
-  // years without a level go by faster: there is nothing to see in them, but they are not left out
-  const now = useRef(index);
-  useEffect(() => {
-    now.current = index;
-  }, [index]);
-  useEffect(() => {
-    if (!playing) return;
-    let [frame, last, rest] = [0, performance.now(), 0];
-    const step = (time: number) => {
-      const i = now.current;
-      rest += (Math.min(100, time - last) / 1000) * speed * (lake.level(i) === null ? 6 : 1);
-      last = time;
-      const by = Math.floor(rest);
-      if (by > 0) {
-        rest -= by;
-        choose(Math.min(lake.end, i + by));
-      }
-      if (i + by >= lake.end) setPlaying(false);
-      else frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
-  }, [playing, speed, lake]);
-  const go = (i: number | null) => {
-    setPlaying(false);
-    choose(i);
-  };
-  const play = () => {
-    // from today there is little or nowhere to go, and the year before was not published: it shows how the flood came
-    if (!playing && index >= lake.today) choose(Math.max(0, marks.flood - 180));
-    setPlaying(!playing);
-  };
+  // the year before today was not published: Play from today shows how the flood came
+  const player = usePlay(lake, index, choose, marks.flood - 180);
+  const { playing, go } = player;
 
   const month = m.date.getUTCMonth() + 1;
   const loose = m.level !== null && m.level < lake.raw.outline_from_cm;
@@ -199,9 +151,15 @@ export function Scene({ lake }: { lake: Lake }) {
           <div className={css.scene} data-narrow={narrow || undefined}>
             <div className={css.picture} style={{ height }}>
               <Land part="behind" />
-              <Water3D lake={lake} moment={m} width={width} height={height} narrow={narrow} still={still || playing} />
+              <Water3D lake={lake} moment={m} width={width} height={height} narrow={narrow} still={still || playing !== null} />
               <Land part="before" />
               {m.level === null && <p className={css.unknown}>{t('lake.noLevel')}</p>}
+              {m.kind === 'future' && (
+                <p className={css.ahead}>
+                  <strong>{t('lake.aheadSign', { count: index - lake.today })}</strong>
+                  {index > lake.rainEnds && <span>{t('lake.rainShort')}</span>}
+                </p>
+              )}
             </div>
             <div className={css.cards} aria-live={playing ? 'off' : 'polite'}>
               <section className={css.card} data-kind={m.kind}>
@@ -209,8 +167,11 @@ export function Scene({ lake }: { lake: Lake }) {
                 <h3 className={css.day}>{day(m.date)}</h3>
                 {m.level !== null && (
                   <p>
-                    {t('lake.level')} <strong>{t('lake.cm', { v: num(m.level, 0) })}</strong>
-                    {m.between && ` (${num(m.between[0], 0)}–${num(m.between[1], 0)})`}
+                    {t('lake.level')}{' '}
+                    <span className={css.whole}>
+                      <strong>{t('lake.cm', { v: num(m.level, 0) })}</strong>
+                      {m.between && ` (${num(m.between[0], 0)}–${num(m.between[1], 0)})`}
+                    </span>
                   </p>
                 )}
                 {m.kind === 'today' && lake.raw.ts && (
@@ -236,29 +197,17 @@ export function Scene({ lake }: { lake: Lake }) {
             </div>
           </div>
 
-          <div className={css.controls}>
-            <button type="button" className={css.play} onClick={play} aria-pressed={playing}>
-              <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
-                <path d={playing ? 'M5 3h4v14H5zM11 3h4v14h-4z' : 'M5 2.500 17 10 5 17.500z'} fill="currentColor" />
-              </svg>
-              {t(playing ? 'lake.pause' : 'lake.play')}
-            </button>
-            <div className={board.segment} role="group" aria-label={t('lake.speed')}>
-              {SPEEDS.map((s) => (
-                <button key={s} type="button" aria-pressed={speed === s} onClick={() => setSpeed(s)}>
-                  {t(`lake.speeds.${s}`)}
-                </button>
-              ))}
-            </div>
-            <div className={css.steps} role="group" aria-label={t('lake.step')}>
-              <button type="button" onClick={() => go(yearsOn(lake, index, -1))}>{t('lake.yearBack')}</button>
-              <button type="button" onClick={() => go(Math.max(0, index - 1))}>{t('lake.dayBack')}</button>
-              <button type="button" onClick={() => go(Math.min(lake.end, index + 1))}>{t('lake.dayOn')}</button>
-              <button type="button" onClick={() => go(yearsOn(lake, index, 1))}>{t('lake.yearOn')}</button>
-            </div>
-          </div>
-
-          <Timeline lake={lake} index={index} onChoose={go} say={say} />
+          <Controls days={lake} index={index} player={player} />
+          <Timeline
+            days={lake}
+            index={index}
+            onChoose={go}
+            say={(i) => say(lake.at(i))}
+            label={t('lake.slider')}
+            highest={660}
+            gap={(from, to) => t('lake.gap', { from, to })}
+            none={t(width < 600 ? 'lake.noneShort' : 'lake.none')}
+          />
 
           <div className={css.presets}>
             <button type="button" onClick={() => go(null)} aria-pressed={index === lake.today}>{t('lake.preset.today')}</button>

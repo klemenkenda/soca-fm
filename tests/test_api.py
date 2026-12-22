@@ -1106,6 +1106,35 @@ def test_the_area_of_a_lake_that_comes_and_goes(client):
     assert client.get(f"{V1}/entities/1/water").status_code == 404
 
 
+def test_whole_series_come_by_the_day_and_without_what_the_caller_may_not_see(client):
+    from soca_fm.store import db as store_db
+
+    address = f"{V1}/series/days?key=d:one&key=d:closed&key=d:two&key=d:none"
+    assert client.get(address).status_code == 404
+    with store_db.use(None) as conn:
+        source = conn.execute(
+            "INSERT INTO source (name, title, domain, access_class) VALUES ('d', 'd', 'weather', 'public') RETURNING source_id"
+        ).fetchone()[0]
+        for key, access, rows in (
+            ("d:two", "public", [("2024-02-28T00:00Z", 1)]),
+            ("d:closed", "restricted", [("2024-02-20T00:00Z", 987654)]),
+            # two readings of a day are one value; a day without any stays empty
+            ("d:one", "public", [("2024-02-29T06:00Z", 10), ("2024-02-29T18:00Z", 20), ("2024-03-02T00:00Z", 0)]),
+        ):
+            series = conn.execute(
+                "INSERT INTO series (key, source_id, unit, access_class) VALUES (%s, %s, 'cm', %s) RETURNING series_id",
+                [key, source, access],
+            ).fetchone()[0]
+            for ts, value in rows:
+                conn.execute("INSERT INTO obs (series_id, ts, value) VALUES (%s, %s, %s)", [series, ts, value])
+        conn.commit()
+    got = ok(TestClient(create_app(listen=False)).get(address), models.SeriesDays)
+    assert got["first"] == "2024-02-28" and [s["key"] for s in got["series"]] == ["d:one", "d:two"]
+    assert [s["values"] for s in got["series"]] == [[None, 15, None, 0], [1, None, None, None]]
+    assert got["attribution"] and "987654" not in json.dumps(got)
+    assert client.get(f"{V1}/series/days").status_code == 422
+
+
 def test_the_history_of_the_lake_leaves_its_gap_and_ends_with_the_readings(client):
     from soca_fm.store import db as store_db
 

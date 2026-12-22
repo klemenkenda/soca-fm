@@ -10,6 +10,29 @@ Times are local (CET) unless marked UTC.
 - The first run also brings the days since 16 December.
 - To deploy: pull. The scheduler reloads itself and starts the job, which waits for its time of day. No migration.
 
+## 2026-12-22: Snow on Kredarica, a dashboard with every day since 1955, D-149 (code)
+
+- `/dashboards/kredarica`, public: the snow at the hut against a pole with metres, with a slider and Play; one winter against all others; the deepest snow of every winter; the chosen date in every year; all days at a glance. It uses the daily values we hold and says the date of the last one.
+- `GET /api/v1/series/days?key=…` gives up to four whole series by the day in one answer.
+- The slider, Play and the picture of all days, made for Lake Cerknica, are parts of their own now (`web/src/dashboard/through/`); nothing changes on that page.
+- To deploy: pull, `jobs restart api`, web build.
+
+## 2026-12-22: Car parks of Ljubljana, live, D-152 (code)
+
+- New source `lpt_parking`: free spaces at 24 car parks of LPT, every 10 minutes, with a login only, since LPT states no licence. Three of them have no position yet.
+- To deploy: pull, `jobs restart loader`, wait for the first load of `lpt_parking`, then `jobs restart registry` once and `jobs restart api`; web build for the names. The supervisor starts the loop `lpt_parking` (do not start it by hand). No migration.
+
+## 2026-12-22: Lake Cerknica: play of the coming days (code)
+
+- A button of its own plays the forecast from today to its last day, one day a second; without a forecast it is not there. Play from the past slows to the same pace when it reaches today. Two violet lines show the lowest and the highest shore expected, and the picture itself says "Forecast" and, after the seventh day, that rain is hardly foreseen.
+- The lines of the earlier years begin with their own level and are no longer joined to today's.
+- To deploy: pull, web build.
+
+## 2026-12-22: Lake Cerknica, the courses of earlier years begin at the level of now (code)
+
+- They were matched to the mean of the day before and drawn from the newest reading, so on a day when the lake rose by 30 cm they lay too low, and a day late. Now they are matched to the newest reading. The forecast itself was not affected.
+- To deploy: pull, `jobs restart api`.
+
 ## 2026-12-22: Small power plants and airfields on the map of objects, D-144 (code)
 
 - `python -m soca_fm.infra plants`: 9 more large plants, positions for TE Šoštanj, TE-TOL, PE Brestanica and ČHE Avče, the airports Portorož and Cerklje ob Krki; and as new types that are not critical some 830 small plants and 36 airfields. Connector `osm` has a new product `power` (by hand, a download of 0.3 GB of which 0.5 MB stays), which needs the new extra `osm`.
