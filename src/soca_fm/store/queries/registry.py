@@ -13,6 +13,7 @@ from typing import Any
 import psycopg
 from psycopg.rows import dict_row
 
+from . import plants
 from .access import Access
 
 Conn = psycopg.Connection[Any]
@@ -160,7 +161,8 @@ def entities(
         params["word"] = q.strip()
     query = f"""
         SELECT e.entity_id, e.type, e.name, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat, e.geom_quality,
-               e.elevation_m, e.parent_id{", ST_AsGeoJSON(e.geom, 6) AS geometry" if geometry else ""}
+               e.elevation_m, e.parent_id, {plants.kind()} AS plant_kind,
+               {plants.power()} AS power_mw{", ST_AsGeoJSON(e.geom, 6) AS geometry" if geometry else ""}
         FROM (SELECT e.* FROM entity e WHERE {" AND ".join(where)} ORDER BY {order} LIMIT %(limit)s) e
         CROSS JOIN LATERAL (SELECT {_POINT.format(g="e.geom")} AS pt) p
         ORDER BY {order}
@@ -176,14 +178,21 @@ def entity_types(conn: Conn, access: Access) -> list[Row]:
         conn,
         f"""
         SELECT t.code, t.name_en, t.name_sl, t.geom_kind, t.critical, coalesce(n.n, 0) AS n,
-               coalesce(n.n_placed, 0) AS n_placed, coalesce(n.origins, '{{}}') AS origins
+               coalesce(n.n_placed, 0) AS n_placed, coalesce(n.origins, '{{}}') AS origins,
+               coalesce(k.kinds, '[]') AS kinds
         FROM entity_type t
         LEFT JOIN (SELECT e.type, count(*) AS n, count(e.geom) AS n_placed,
                           array_remove(array_agg(DISTINCT split_part(e.attrs->>'origin', ':', 1))
                                        || array_agg(DISTINCT e.attrs->'register'->>'source'), NULL) AS origins
                    FROM entity e WHERE {access.clause("e.access_class")} GROUP BY e.type) n ON n.type = t.code
+        LEFT JOIN (SELECT type, jsonb_agg(jsonb_build_object('code', kind, 'n', n, 'n_placed', n_placed)
+                                          ORDER BY n DESC, kind) AS kinds
+                   FROM (SELECT e.type, {plants.kind()} AS kind, count(*) AS n, count(e.geom) AS n_placed
+                         FROM entity e WHERE e.type = ANY(%(plants)s) AND {access.clause("e.access_class")}
+                         GROUP BY 1, 2) x GROUP BY type) k ON k.type = t.code
         ORDER BY t.code
         """,
+        {"plants": list(plants.TYPES)},
     )
 
 
@@ -211,7 +220,8 @@ def entity(conn: Conn, access: Access, entity_id: int) -> Row | None:
         conn,
         f"""
         SELECT e.entity_id, e.type, e.name, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat, e.geom_quality, e.elevation_m,
-               e.parent_id, e.valid_from, e.valid_to, e.access_class, e.attrs, ST_AsGeoJSON(e.geom, 6) AS geometry
+               e.parent_id, e.valid_from, e.valid_to, e.access_class, e.attrs, ST_AsGeoJSON(e.geom, 6) AS geometry,
+               {plants.kind()} AS plant_kind, {plants.power()} AS power_mw
         FROM entity e CROSS JOIN LATERAL (SELECT {_POINT.format(g="e.geom")} AS pt) p
         WHERE e.entity_id = %(id)s AND {access.clause("e.access_class")}
         """,
@@ -227,10 +237,10 @@ def entity(conn: Conn, access: Access, entity_id: int) -> Row | None:
     out["relations"] = _rows(
         conn,
         f"""
-        SELECT r.type, 'out' AS direction, o.entity_id, o.name, o.type AS entity_type, r.weight
+        SELECT r.type, 'out' AS direction, o.entity_id, o.name, o.type AS entity_type, r.weight, {plants.kind("o")} AS plant_kind
         FROM relation r JOIN entity o ON o.entity_id = r.dst_id WHERE r.src_id = %(id)s AND {seen}
         UNION ALL
-        SELECT r.type, 'in', o.entity_id, o.name, o.type, r.weight
+        SELECT r.type, 'in', o.entity_id, o.name, o.type, r.weight, {plants.kind("o")}
         FROM relation r JOIN entity o ON o.entity_id = r.src_id WHERE r.dst_id = %(id)s AND {seen}
         ORDER BY 1, 2, 3 LIMIT 500
         """,

@@ -9,6 +9,7 @@ import { useEntity, useEventsNear, useMe, useQuantities } from '../api/queries';
 import { hasRole } from '../auth';
 import { OfficialWarnings } from '../components/alerts/OfficialWarnings';
 import { Attribution } from '../components/Attribution';
+import { TypeWord } from '../components/map/PlantSign';
 import { impossible, insteadOf } from '../components/possible';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
@@ -152,7 +153,15 @@ export function EntityPage() {
               )}
               <dl className={css.facts}>
                 <dt>{t('entity.type')}</dt>
-                <dd>{t(`entityType.${data.type}`, { defaultValue: plainCode(data.type) })}</dd>
+                <dd>
+                  <TypeWord type={data.type} kind={data.plant_kind} />
+                </dd>
+                {data.power_mw != null && (
+                  <>
+                    <dt>{t('entityMap.fact.power')}</dt>
+                    <dd>{t('entityMap.megawatts', { n: formatNumber(data.power_mw, lang, 3) })}</dd>
+                  </>
+                )}
                 {data.lat != null && data.lon != null && (
                   <>
                     <dt>{t('entity.position')}</dt>
