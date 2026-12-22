@@ -2179,7 +2179,7 @@ The end of a download is given as a span between its speed over the last day and
 - **Objects close together are one plant**: 1,850 solar objects become 712 places.
 - **No owners.** The connector drops the tag `operator`. A small hydropower plant keeps its name only when it begins with a settlement or watercourse within 5 km, since many are called after a family; a name with a sole trader's in it is dropped. A plant without a name is called after its settlement, with a number where there are several, which it keeps.
 - **Not taken:** emergency generators, plants that give only heat, what is disused, what has no kind.
-- **The whole extract is read once and thrown away** (0.3 GB, by hand); half a megabyte stays. ODbL: everything of it has the origin `osm:<id>`.
+- **The whole extract is read once and thrown away** (0.3 GB, by hand, at most once a month and only when there is a newer one); half a megabyte stays. ODbL: everything of it has the origin `osm:<id>`.
 
 **Consequences.** The map says that it shows about 1 in 90 solar plants (69,641 with 1,571 MW at the end of 2025, by the ministry). The three airports the cadastre has no name for get the names people know, and a nameless hydropower plant is called MHE, not HE: "HE Cerkno" was a small one, 2 km from the plant of that name.
 

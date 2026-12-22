@@ -10,7 +10,7 @@ Attributes: ``osm_id``, ``fclass`` (the kind of place, e.g. ``fire_station``), `
 (D-101): the data are under the ODbL (share-alike) and must stay separable.
 
 Product ``power``: power plants and airfields, which the shapefiles lack. They are only in the whole extract
-(``slovenia-latest.osm.pbf``, 0.3 GB, checked against its MD5), which is read once and thrown away; what is kept is
+(``slovenia-latest.osm.pbf``, 0.3 GB, checked against its MD5), which is read once and thrown away, at most once a month; what is kept is
 ``raw/osm/files/power_<yyyymmdd>.jsonl`` (about 0.5 MB): kind of object, id, a few tags, the middle and how far
 the outline reaches from it. The tag ``operator`` is left out: for small plants it is often a person. Needs the
 extra ``osm`` (``pip install -e ".[osm]"``). The importer is ``soca_fm.infra.plants``.
@@ -59,6 +59,7 @@ PROVENANCE = dict(
 
 URL = "https://download.geofabrik.de/europe/slovenia/slovenia-latest-free.shp.zip"
 PBF = "https://download.geofabrik.de/europe/slovenia-latest.osm.pbf"
+MONTH = dt.timedelta(days=30)  # the least age of the plants and airfields on disk before 0.3 GB are fetched again
 TAGS = re.compile(r"(plant|generator)(:.*)?|power|aeroway|name|location|disused|abandoned|icao")
 LAYERS = {"points": "gis_osm_pois_free_1", "areas": "gis_osm_pois_a_free_1"}
 PARTS = (".shp", ".dbf")
@@ -173,14 +174,23 @@ def read_power(path: Path) -> list[dict[str, Any]]:
     return out
 
 
-def run_power(sess: Any) -> list[str]:
+def run_power(force: bool = False) -> list[str]:
+    """Not when the newest file is younger than ``MONTH`` (then nothing is asked at all), nor when the server has
+    no newer extract than the one on disk. ``--force`` fetches in any case."""
+    held = max((p.name for p in (source_dir(NAME) / "files").glob("power_*.jsonl")), default=None)
+    if held and not force:
+        age = dt.datetime.now(dt.UTC) - dt.datetime.strptime(held, "power_%Y%m%d.jsonl").replace(tzinfo=dt.UTC)
+        if age < MONTH:
+            log.info("[%s] %s is %d days old: a new one after %d", NAME, held, age.days, MONTH.days)
+            return []
+    sess = get_session()
     import osmium  # noqa: F401  before 0.3 GB are fetched for nothing
 
     head = sess.head(PBF, allow_redirects=True, timeout=60)
     head.raise_for_status()
     day = parsedate_to_datetime(head.headers["Last-Modified"]).astimezone(dt.UTC)
     name = f"power_{day:%Y%m%d}.jsonl"
-    if (source_dir(NAME) / "files" / name).exists():
+    if (source_dir(NAME) / "files" / name).exists() and not force:
         log.info("[%s] %s is on disk already", NAME, name)
         return []
     r = sess.get(PBF + ".md5", timeout=60)
@@ -206,9 +216,9 @@ def run(product: str, opts: Options) -> list[str]:
     """Fetch the layers if the newest extract is not on disk. Returns the file names written."""
     if opts.dry_run:
         return [product]
-    sess = get_session()
     if product == "power":
-        return run_power(sess)
+        return run_power(opts.force)
+    sess = get_session()
     head = sess.head(URL, allow_redirects=True, timeout=60)
     head.raise_for_status()
     name = file_name(head.url)

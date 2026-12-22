@@ -4,6 +4,7 @@ the importer ``soca_fm.infra.plants``. The files here are hand-made and tiny; no
 from __future__ import annotations
 
 import csv
+import datetime as dt
 import hashlib
 import json
 
@@ -71,6 +72,15 @@ def test_the_extract_is_read_and_only_what_is_needed_is_kept(tmp_path, monkeypat
     assert osm.run("power", Options()) == ["power_20261222.jsonl"]
     assert osm.run("power", Options()) == [] and len(asked) == 2  # the checksum and the file, once
     folder = tmp_path / "raw" / "osm" / "files"
+    young = folder / f"power_{dt.datetime.now(dt.UTC) - dt.timedelta(days=20):%Y%m%d}.jsonl"
+    keep = young.exists()
+    young.touch()
+    monkeypatch.setattr(osm, "get_session", lambda: pytest.fail("asked for a file that is younger than a month"))
+    assert osm.run("power", Options()) == []
+    monkeypatch.setattr(osm, "get_session", Session)
+    if not keep:
+        young.unlink()
+    assert osm.run("power", Options(force=True)) == ["power_20261222.jsonl"] and len(asked) == 4
     text = (folder / "power_20261222.jsonl").read_text(encoding="utf-8")
     assert "Novak" not in text and "phone" not in text
     rows = {r["id"]: r for r in map(json.loads, text.splitlines())}
