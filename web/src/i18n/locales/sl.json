@@ -462,6 +462,7 @@
     "range": "Približno {{area}} (med {{low}} in {{high}})",
     "how": "Izračunali smo jo iz vodostaja v Dolenjem Jezeru, ni izmerjena.",
     "fitted": "Izračun in njegov razpon temeljita na satelitskih posnetkih od {{first}} do {{last}} (število: {{n}}). Decembra 2026 je bilo vode več, kot je sprva kazal izračun, vzroka pa ne poznamo; tudi ti posnetki so zato zajeti v razpon, ki na novejših še ni preizkušen.",
+    "other": "Verjetno je prenizka: karta ZRC SAZU (2026), narisana tudi po višini tal in 13 vodomernih mestih, kaže pri vodostajih od 140 do 420 cm za 1,5 do 2,4 km² več, nad tem pa do 4,3 km² več. Morda upošteva tudi vodo pod rastlinami, ki je sateliti ne vidijo.",
     "summer": "Od maja do septembra je manj zanesljiva: uporabljeni so le posnetki od oktobra do aprila, ker poleti rastline zakrivajo vodo.",
     "why": {
       "old": "Zdaj ni znana: zadnji vodostaj v Dolenjem Jezeru je izmerjen {{age}}, iz vodostaja, starejšega od 6 ur, pa površine ne računamo.",

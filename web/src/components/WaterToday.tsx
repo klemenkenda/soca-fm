@@ -77,6 +77,7 @@ export function WaterToday({ data }: { data: Detail }) {
                 })}
               </span>
             )}
+            {known && <span className={css.sub}>{t('waterToday.other')}</span>}
             {known && month >= 5 && month <= 9 && <span className={css.sub}>{t('waterToday.summer')}</span>}
             <span className={css.sub}>{t('waterToday.gap', { top: water.top_cm })}</span>
           </dd>

@@ -31,6 +31,7 @@ test('the area now comes with its range, says that it is calculated, and from wh
   expect(fact('Area now')).toMatch(/^About 13\.9 km² \(between 11\.1 km² and 15\.3 km²\)/);
   expect(fact('Area now')).toMatch(/not measured/);
   expect(fact('Area now')).toMatch(/54 satellite images.*December 2026.*used for the range too/);
+  expect(fact('Area now')).toMatch(/Probably too low: a map by ZRC SAZU/);
   expect(fact('Area now')).toMatch(/January 2025/);
   expect(fact('Kind of water')).toBe('intermittent lake');
   expect(fact('Largest extent')).toMatch(/^17\.2 km²/);

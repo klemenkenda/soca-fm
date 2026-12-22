@@ -185,9 +185,13 @@ def long_frame(model: str, issue_time: pd.Timestamp, fc: QuantileForecast) -> pd
 
 
 # ------------------------------------------------------------------ the store
+# the model as it is, or made: an upsert alone would use up a number of the smallint `model_id` at every forecast
 _MODEL = """
-INSERT INTO model (name, version, kind) VALUES (%s, %s, %s)
-ON CONFLICT (name, version) DO UPDATE SET kind = EXCLUDED.kind RETURNING model_id
+WITH n (name, version, kind) AS (VALUES (%s::text, %s::text, %s::text)),
+had AS (UPDATE model m SET kind = n.kind FROM n WHERE m.name = n.name AND m.version = n.version RETURNING m.model_id),
+made AS (INSERT INTO model (name, version, kind) SELECT name, version, kind FROM n WHERE NOT EXISTS (SELECT FROM had)
+         ON CONFLICT (name, version) DO UPDATE SET kind = EXCLUDED.kind RETURNING model_id)
+SELECT model_id FROM had UNION ALL SELECT model_id FROM made
 """
 _RUN = """
 INSERT INTO forecast_run (model_id, issue_time, inputs) VALUES (%s, %s, '{}')

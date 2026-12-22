@@ -2178,9 +2178,24 @@ The end of a download is given as a span between its speed over the last day and
 - **Its area is three derived series**: the area and both ends of the range that holds 9 of 10 errors on years not used for the fit. Never one number alone, always with its time and "calculated by us, not measured".
 - **By the day since 1954, and at the times of the gauge since 17 November 2026.** Between them nothing: ARSO has not published the levels of 2025 to 16 November 2026. The zero of the gauge has very probably not moved since 1954 (the study); that the lake bed is the same is assumed.
 - **The page says that the images of December 2026 were used for the range**, so the range is not tested on newer ones. Where there is no area it says why: an old level, one too high, or none.
+- **The page says that the area is probably too low.** An independent map by ZRC SAZU (January 2026) has 1.5 to 2.4 km² more at 140 to 420 cm, above our range at most of those levels (the study has the table).
 - **No area above 480 cm**: no scene was seen there. That leaves out 568 of 25,754 days, the highest floods (61 days in 2014).
 - **May to September** the page says that it is less certain: satellites cannot check it, since plants hide the water.
 - **The curve is a file in the repository**, made by `scripts/build_cerknica.py`. The server fetches no scenes.
 - The series belong to the source `arso_hydro`: silence is noticed at the gauge, not twice.
 
 **Consequences.** After a new curve, or when ARSO publishes another year: `soca_fm.infra cerknica --again`. The averages by hour and day of years before the last month are not filled by themselves: the pages read the daily series as they are, but who asks the API for averages before 2008 gets none until `store.maintenance aggregates` has run over those years. **The outline** is that of the nearest 10 cm of level, from the level at which each pixel turned to water on the images; from 250 cm on, since below it the lake is scattered water (overlap with the images 0.49, above it 0.85).
+
+## D-141: Hourly river pages only where the live feed has none (2026-12-22)
+
+**Context.** ARSO's pages with the last 30 days by the hour were a download of the queue, with one part per station and day. The plan so named 1,229 new parts each midnight and could never end; only 321 of the stations have such a page. At one request in 20 seconds or more it would have taken most of the 1,500 requests a day from the weather archive. What is really missing is small: 18 of 194 gauges are not in `arso_live`, and all lack some hours of 18 December.
+
+**Decision.**
+
+- **A job of its own, `arso_rivers`**, like that of the wells: it waits only for its turn between two units of the archives. One request to ARSO at a time and the pace stay.
+- **First every known page once**, for the hours of 18 December. Then **a gauge is due when it was not asked for a week and `arso_live` lacks a whole day of it**, two to eight days back. This is read from the files each day, not from a list: a gauge that drops out of the feed is taken up by itself, and all are when the feed itself was down for a day.
+- **The wells come first**: between 06:30 and 08:20 UTC the job asks nothing, since the forecast of groundwater needs the wells by then.
+- **A failed page is due again the next day.** The page holds 30 days and only rows newer than the stored ones are kept, so three lost weeks are made up.
+- **A download taken out of the code ends**, its process too.
+
+**Not covered:** gaps in `arso_live` shorter than a day, and gauges that get an hourly page later; `--mode recent --kinds surface` by hand finds those.
