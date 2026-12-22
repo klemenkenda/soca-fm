@@ -1,11 +1,14 @@
 """Offline tests of the contract form of sensor_community, eea_aq and nib_buoy (plan 09 D)."""
+import contextlib
 import datetime as dt
 import json
+import os
 
 import pandas as pd
 import pytest
 
 from soca_fm.ingest import cli, common, eea_aq, nib_buoy, sensor_community
+from soca_fm.ingest.chunks import Chunk
 from soca_fm.ingest.contract import default_options
 
 TODAY = dt.date(2026, 12, 20)
@@ -255,3 +258,50 @@ def test_live_is_a_loop_of_its_own_and_the_archive_stays_the_default():
     svc = {s.name: s for s in services.SERVICES}
     assert svc["sensor_community_live"].kind == "loop" and svc["sensor_community_live"].args.endswith("sensor_community live")
     assert svc["sensor_community"].args.endswith("soca_fm.ingest sensor_community")
+
+
+def _nib(rows):
+    return pd.DataFrame([(f"nib:buoy:vida:{v}:30min", pd.Timestamp(t, tz="UTC"), x, None) for v, t, x in rows],
+                        columns=["series_id", "timestamp", "value", "quality_flag"])
+
+
+def test_nib_broken_air_sensor_hides_both_its_values_and_nothing_else():
+    df = nib_buoy.mask_broken_air(_nib([
+        ("air_temp_c", "2026-11-12 04:00", 13.6), ("rh_pct", "2026-11-12 04:00", 87.0),
+        ("air_temp_c", "2026-11-12 18:00", 8.8), ("rh_pct", "2026-11-12 18:00", 135.2),      # 8.8 alone looks right
+        ("air_temp_c", "2026-11-12 19:00", 9.0), ("rh_pct", "2026-11-12 19:00", 101.0),      # fog is no failure
+        ("wind_speed_ms", "2026-11-12 18:00", 3.0)]))
+    assert list(df["quality_flag"].fillna("")) == ["", "", "invalid", "invalid", "", "", ""]
+
+
+def test_nib_daily_run_asks_only_for_the_days_since_and_loses_nothing(raw, monkeypatch):
+    monkeypatch.setattr(common, "PROVENANCE_DIR", raw / "prov")
+    monkeypatch.setattr(nib_buoy, "_session", lambda: object())
+    monkeypatch.setattr(nib_buoy, "RateLimiter", lambda s: contextlib.nullcontext())
+    asked, answer = [], {}
+    monkeypatch.setattr(nib_buoy, "fetch", lambda sess, g, a, b, depths=None: asked.append(a) or b"PK")
+    monkeypatch.setattr(nib_buoy, "parse", lambda content, g: (answer["df"], []))
+    old = _nib([("air_temp_c", "2026-01-05 12:00", 5.0), ("air_temp_c", "2026-11-19 00:00", 42.7),
+                ("rh_pct", "2026-11-19 00:00", 407.1), ("air_temp_c", "2026-12-17 23:30", 1.0)])
+    common.save_frame(old, "nib_buoy", "air_2026")
+    path = common.out_path("nib_buoy", "air_2026")
+
+    def run(**kw):
+        os.utime(path, (1, 1))
+        opts = default_options(nib_buoy.SPEC, today=dt.date.today(), only=("air",), start=dt.date(2026, 1, 1), **kw)
+        monkeypatch.setattr(nib_buoy, "plan", lambda *a: [Chunk("air_2026", dt.date(2026, 1, 1), dt.date(2026, 12, 21),
+                                                              True, "air")])
+        nib_buoy.run("archive", opts)
+        return pd.read_parquet(path)
+    monkeypatch.setattr(nib_buoy, "_span", lambda y, now, since=None, real=nib_buoy._span:
+                        real(y, dt.datetime(2026, 12, 22, 9), since))
+    answer["df"] = _nib([("air_temp_c", "2026-12-17 23:30", 1.5), ("air_temp_c", "2026-12-22 07:00", 3.0)])
+    df = run()
+    assert asked == ["2026-12-11T00:00:00"]                          # 18 December 00:30 local, less seven days
+    v = df[df["series_id"].str.contains("air_temp")]
+    assert list(v["value"]) == [5.0, 42.7, 1.5, 3.0]                 # corrected and new; the old ones stay
+    assert list(v["quality_flag"].fillna("")) == ["", "invalid", "", ""]      # an old file gets the flag as well
+    answer["df"] = _nib([])
+    assert len(run()) == len(df)                                     # nothing new: the file stays
+    answer["df"] = _nib([("air_temp_c", "2026-01-05 12:00", 5.0)])
+    assert len(run(force=True)) == 1 and asked[-1] == "2026-01-01T00:00:00"
