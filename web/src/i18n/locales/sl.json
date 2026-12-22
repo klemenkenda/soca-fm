@@ -1290,6 +1290,7 @@
       "traffic": "Štetje prometa (DRSI, DARS)",
       "copernicus_cds": "Reanaliza in poplave (Copernicus)",
       "ecmwf_opendata": "Vremenska napoved (ECMWF)",
+      "power_cuts": "Izklopi elektrike (distributerji)",
       "sos112": "Intervencije (112)",
       "cdse_stats": "Sateliti po regijah (Copernicus)",
       "modis_ornl": "Rastje in toplota (MODIS)",
@@ -1345,6 +1346,10 @@
       "2015_2024": "2015–2024"
     },
     "seriousOnly": "samo z mrtvimi ali hudo poškodovanimi",
+    "cutNoEnd": "konec ni znan",
+    "cutsMore": "in še {{n}}",
+    "cutsHidden": "Izklope vidijo samo prijavljeni z dostopom do njih. Če ni nič narisano, to ne pomeni, da izklopov ni.",
+    "cutsMissing": "Izklopi, ki trajajo ali so napovedani, pri podjetjih Elektro Maribor, Gorenjska in Primorska. Območji Elektra Ljubljana in Elektra Celje manjkata: prazen zemljevid tam ne pomeni, da izklopov ni.",
     "policeUntil": "Policijski podatki o nesrečah od {{from}} do {{to}}: policija jih objavi z nekajmesečnim zamikom.",
     "eventsUnplaced": "Brez kraja jih je {{n}}; teh na zemljevidu ni.",
     "fields": "Po vsej državi",
