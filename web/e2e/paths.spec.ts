@@ -177,9 +177,6 @@ test('official warnings are on the map, with the forecasts of rivers and in oper
   await page.goto('/forecasts?group=rivers');
   await expect(warnings).toContainText('Floods: Upper Sava');
   await expect(warnings).not.toContainText('Avalanches');
-  await page.goto('/ops');
-  await page.getByRole('button', { name: /Official warnings of ARSO 2 official warnings/ }).click();
-  await expect(page.getByRole('complementary').getByText('Avalanches')).toBeVisible();
   expect(api.unexpected).toEqual([]);
 });
 

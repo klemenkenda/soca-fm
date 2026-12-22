@@ -17,10 +17,7 @@ import {
 import { hasRole } from '../auth';
 import { OpsTabs } from '../components/ops/parts';
 import { AlertList } from '../components/alerts/AlertList';
-import { OfficialWarnings } from '../components/alerts/OfficialWarnings';
-import { useOfficial } from '../components/alerts/useOfficial';
 import { Expected } from '../components/alerts/Expected';
-import { glyphOf, HAZARDS } from '../components/alerts/kinds';
 import { FAMILIES, familyOf } from '../components/catalogue/fields';
 import { Failed, Loading } from '../components/states';
 import { StateIcon } from '../components/status/StateIcon';
@@ -72,8 +69,8 @@ export function StatusPage() {
   const me = useMe();
   const operator = hasRole(me.data, 'operator');
   const expected = useExpected(lang);
-  const official = useOfficial();
-  const alerts = useAlerts(operator ? ['hazard', 'data', 'system'] : ['hazard'], lang);
+  // the situation itself (official warnings, hazards) is on the pages Slovenia now and Alerts
+  const alerts = useAlerts(['data', 'system'], lang, operator);
   const [params, setParams] = useSearchParams();
   const open = params.get('open');
   const show = (id: string | null) => {
@@ -165,7 +162,6 @@ export function StatusPage() {
   });
 
   const openAlerts = alerts.data?.items ?? [];
-  const hazards = openAlerts.filter((a) => a.class === 'hazard');
   const levelOf = (items: typeof openAlerts): State =>
     !alerts.data
       ? 'unknown'
@@ -174,41 +170,6 @@ export function StatusPage() {
         : items.length > 0
           ? 'warning'
           : 'ok';
-  // what ARSO says comes first
-  const said: Tile[] = [
-    {
-      id: 'now.official',
-      name: t('official.title'),
-      state: official.query.isError
-        ? 'unknown'
-        : official.groups.some(([o]) => o!.severity === 3)
-          ? 'critical'
-          : official.groups.length > 0
-            ? 'warning'
-            : 'ok',
-      note: official.groups.length > 0 ? t('official.count', { count: official.groups.length }) : undefined,
-      details: official.groups.length > 0 ? <OfficialWarnings /> : <p className={css.about}>{t('official.none')}</p>,
-    },
-  ];
-  const nature: Tile[] = HAZARDS.flatMap((kind) => {
-    const items = hazards.filter((a) => glyphOf(a) === kind);
-    if (kind === 'other' && items.length === 0) return [];
-    return {
-      id: `now.${kind}`,
-      name: t(`status.nature.${kind}`),
-      state: levelOf(items),
-      note: items.length > 0 ? t('alerts.count', { count: items.length, n: items.length }) : undefined,
-      details: (
-        <>
-          {items.length > 0 ? <AlertList items={items} /> : <p className={css.about}>{t('alerts.none')}</p>}
-          <p className={css.link}>
-            <Link to="/alerts">{t('status.openAlerts')}</Link>
-          </p>
-        </>
-      ),
-    };
-  });
-
   // what the rules found wrong with sensors and sources is for operators
   const faults: Tile[] = !operator
     ? []
@@ -244,7 +205,6 @@ export function StatusPage() {
   });
 
   const groups: { id: string; tiles: Tile[]; more?: string }[] = [
-    { id: 'now', tiles: [...said, ...nature] },
     { id: 'forecasts', tiles: forecasts },
     ...STAGES.map((stage) => ({
       id: stage,
