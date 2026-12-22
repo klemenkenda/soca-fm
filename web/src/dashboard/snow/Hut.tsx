@@ -9,6 +9,7 @@ import holdUrl from './hold.webp';
 import lightUrl from './light.webp';
 import peakUrl from './peak.webp';
 import roofUrl from './roof.webp';
+import { LEVELS, pace } from './pace';
 import own from './snow.module.css';
 import skyUrl from './sky.webp';
 import summerUrl from './summer.webp';
@@ -226,17 +227,21 @@ export function Hut({ snow, measured, index, speed, still, width, height, norms,
     let drawn: number | null = null;
     let whitened: number | null = null;
     let turn = 0;
+    let share: number = LEVELS[pace.level]!.flakes;
     let [frame, last, seen] = [0, 0, true];
     const show = (w: Weather, time: number) => {
       // the two snows take turns, so that a frame is never late
       const both = drawn === null || live.current.still || (w.depth === aim.current?.depth && w.peak === aim.current.peak);
-      turn = 1 - turn;
-      if ((both || turn) && ctx && cover && image && (drawn === null || Math.abs(drawn - w.depth) > 0.2 || (w.depth === 0) !== (drawn === 0))) {
+      const { every, flakes: most } = LEVELS[pace.level]!;
+      turn = (turn + 1) % every;
+      // flakes come and go one by one, also when the level changes
+      share += (most - share) * 0.05;
+      if ((both || turn === 0) && ctx && cover && image && (drawn === null || Math.abs(drawn - w.depth) > 0.2 || (w.depth === 0) !== (drawn === 0))) {
         paint(cover, image.data, drawn, w.depth);
         ctx.putImageData(image, 0, 0);
         drawn = w.depth;
       }
-      if ((both || !turn) && far && cover && white && (whitened === null || Math.abs(whitened - w.peak) > 0.4 || (w.peak === 0) !== (whitened === 0))) {
+      if ((both || turn === every >> 1) && far && cover && white && (whitened === null || Math.abs(whitened - w.peak) > 0.4 || (w.peak === 0) !== (whitened === 0))) {
         whiten(cover, white.data, whitened, w.peak);
         far.putImageData(white, 0, 0);
         whitened = w.peak;
@@ -268,11 +273,11 @@ export function Hut({ snow, measured, index, speed, still, width, height, norms,
       flying.clearRect(0, 0, cw, ch);
       const s = time / 1000;
       if (w.falling > 0.01) {
-        const most = width < 500 ? 330 : FLAKES.length;
-        for (let i = 0; i < most; i++) {
+        const all = (width < 500 ? 330 : FLAKES.length) * share;
+        for (let i = 0; i < all; i++) {
           const f = FLAKES[i]!;
           // each comes and goes by itself: more snow means more of them
-          const there = smooth(f.when * 0.92, f.when * 0.92 + 0.12, w.falling);
+          const there = smooth(f.when * 0.92, f.when * 0.92 + 0.12, w.falling) * Math.min(1, (all - i) / 12);
           if (there <= 0) continue;
           const speedOf = 0.045 + 0.15 * f.near;
           const y = (f.y + s * speedOf) % 1;
@@ -315,6 +320,7 @@ export function Hut({ snow, measured, index, speed, still, width, height, norms,
       frame = 0;
       const [to, { still: calm, playing }] = [aim.current, live.current];
       if (!to) return;
+      if (pace.frame(time - last)) size();
       const gone = Math.min(100, time - last);
       last = time;
       const w = (now.current ??= { ...to });
@@ -331,6 +337,14 @@ export function Hut({ snow, measured, index, speed, still, width, height, norms,
       const moves = !calm && (w.falling > 0.01 || w.thaw > 0.05 || (w.sun > 0.05 && w.depth > 3));
       if (seen && (!there || moves)) frame = requestAnimationFrame(step);
     };
+    // only the sharpness of the flakes changes: the same frame draws them again
+    const size = () => {
+      if (!air.current) return;
+      const dense = Math.min(LEVELS[pace.level]!.points, window.devicePixelRatio || 1);
+      air.current.width = Math.round(width * dense);
+      air.current.height = Math.round(height * dense);
+    };
+    size();
     const wake = () => {
       if (frame || !seen) return;
       last = performance.now();
@@ -354,7 +368,6 @@ export function Hut({ snow, measured, index, speed, still, width, height, norms,
     };
   }, [cover, width, height, scale, left]);
 
-  const dense = Math.min(1.5, window.devicePixelRatio || 1);
   const y = (cm: number) => GROUND - up(cm);
   const x = (at: number) => (at - left) * scale;
   // as wide as a finger on every screen
@@ -373,7 +386,7 @@ export function Hut({ snow, measured, index, speed, still, width, height, norms,
         <div ref={grey} className={own.grey} style={{ opacity: 0 }} />
         <div ref={haze} className={own.haze} style={{ opacity: 0 }} />
       </div>
-      <canvas ref={air} width={Math.round(width * dense)} height={Math.round(height * dense)} className={css.floor} />
+      <canvas ref={air} className={css.floor} />
       <svg className={own.stage} style={{ width: W * scale, height: H * scale, left: -left * scale }} viewBox={`0 0 ${W} ${H}`}>
         <defs>
           <pattern id="snow-usual" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">

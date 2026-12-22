@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router';
 import i18n from '../../i18n';
 import { choose, dateAt, KEYS, meanOf, Snow, winterSlot, type Record3 } from './data';
 import { All, Ranking, SameDay, Winter } from './Pictures';
+import { LEVELS, Pace } from './pace';
 import { rankOf, Scene } from './Scene';
 import { daylight, NOTHING, reach, weatherAround, weatherOf } from './weather';
 
@@ -77,6 +78,25 @@ describe('the snow at Kredarica', () => {
     expect(screen.getByText('No depth is known for this day.')).toBeInTheDocument();
     act(() => choose(index(2001, 9, 1)));
     expect(screen.getByText('no snow cover')).toBeInTheDocument();
+  });
+  it('draws more lightly at once when frames are late, and finely again only after a while', () => {
+    const p = new Pace();
+    const run = (ms: number, seconds: number) => { for (let t = 0; t < seconds * 1000; t += ms) p.frame(ms); };
+    run(16.7, 20);
+    expect(p.level).toBe(0);
+    p.frame(5000); // a tab that was hidden
+    expect(p.level).toBe(0);
+    run(60, 1);
+    expect(p.level).toBeGreaterThan(0);
+    run(60, 3);
+    expect(p.level).toBe(LEVELS.length - 1);
+    run(16.7, 3);
+    expect(p.level).toBe(LEVELS.length - 1);
+    run(16.7, 5);
+    expect(p.level).toBe(LEVELS.length - 2);
+    // the next step back takes longer
+    run(16.7, 8);
+    expect(p.level).toBe(LEVELS.length - 2);
   });
   it('says in words where a depth stands among the other years', () => {
     const others = Array.from({ length: 71 }, (_, i) => i);

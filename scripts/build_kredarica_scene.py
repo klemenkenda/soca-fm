@@ -176,12 +176,14 @@ def main(source, folder):
     stones = np.clip(gaussian_filter(np.abs(lum - gaussian_filter(lum, 5 * K)), 1.2 * K) * 9, 0, 1.6)
     stand = np.clip(4 + 3 * noise(4, 1.5) + 11 * stones, 1, 45)
     rags, drift = noise(3, 1.5), noise(26, 40)
+    # beside the cellar's door the snow slopes down from the terrace
+    slope = np.maximum(smooth(612, 588, xx), smooth(642, 700, xx))
     for points, top, base in WALLS:
         up = (along(base) - yy * K) / (METRE * K) * 100
         under = (yy * K - along(top)) / (METRE * K) * 100
         # snow drifts up against a wall, hangs over its edge and sticks between the stones
         up = np.minimum(up * (0.40 + 0.34 * smooth(25, 110, up)) - 9 - 7 * drift + 5 * rags, 14 + 2.3 * np.clip(under, 0, None) + 6 * rags)
-        up = up * (1 - 0.6 * np.maximum(smooth(465, 522, xx) * (xx < 540), smooth(606, 566, xx) * (xx > 540)))
+        up = up * (1 - np.maximum(0.6 * smooth(465, 522, xx) * (xx < 540), 0.9 * slope * (xx > 540)))
         stand = np.where(area(points, 0.2) > 0.5, np.maximum(up, 3), stand)
     even = gaussian_filter1d(foot, 55 * K, mode="nearest")
     # one line at the pole and at the hut's near corner, so that the depth is right where it is read

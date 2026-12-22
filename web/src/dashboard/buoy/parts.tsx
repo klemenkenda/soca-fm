@@ -2,7 +2,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { locale } from '../../format';
+import { dateFormat } from '../../format';
 import css from './buoy.module.css';
 
 /** The width of an element, so that a chart is drawn point for point and its words keep their size on a telephone. */
@@ -125,10 +125,10 @@ export function Key({ items }: { items: { name: string; colour: string; kind?: '
 
 /** "Jan", "feb.": the names of the months along a year. */
 export const monthName = (month: number, lang: string) =>
-  new Intl.DateTimeFormat(locale(lang), { month: 'short', timeZone: 'UTC' }).format(Date.UTC(2024, month, 15));
+  dateFormat(lang, { month: 'short', timeZone: 'UTC' }).format(Date.UTC(2024, month, 15));
 /** "29 June": a date that every year has. */
 export const dateName = (slot: number, lang: string) =>
-  new Intl.DateTimeFormat(locale(lang), { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(Date.UTC(2024, 0, 1 + slot));
+  dateFormat(lang, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(Date.UTC(2024, 0, 1 + slot));
 
 /** A line through what is there: it breaks where values are missing. */
 export function line(points: ([number, number] | null)[]): string {
