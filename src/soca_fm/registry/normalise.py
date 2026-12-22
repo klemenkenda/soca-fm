@@ -397,6 +397,10 @@ _COUNTRIES = {
     "IT": "Italy",
     "EU": "European Union",
 }
+# The travel time of a road section is there only when a car happened to drive over it: single readings, not a
+# time series (the owner, 2026-12-22, D-126). They are kept as rows of ``series`` but never counted or listed as such.
+ROAD_READINGS = "nap:fcd:"
+READING = "reading"
 _NUTS3 = re.compile(r"^SI0\d\d$")
 _NAP_PLACES = {
     "weather_dars": ("monitoring_station", "road_weather"),
@@ -687,6 +691,8 @@ def normalise(source: str, record: dict[str, Any], table: Any = None) -> NormalR
     if not sem["matched"] and not dataset_record:
         review.append("no row in the semantic table")
     kind = "metadata" if dataset_record else (sem["kind"] or "measured")
+    if key.startswith(ROAD_READINGS):
+        kind = READING
 
     said_unit = sem["unit"] if lookup_meta is m else "cm"
     u, known = unit(said_unit)

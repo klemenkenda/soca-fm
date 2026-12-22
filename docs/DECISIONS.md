@@ -1976,3 +1976,12 @@ Measured on 22 December, 03:20 to 03:55 UTC, every five minutes: the report was 
 - The report's address is remembered for a day, and found again at once when a query fails. Finding it costs 140 kB, more than ten times the data. For the same reason the report is not asked first whether it has news.
 - Traffic, compressed: about 2.5 MB a day, before about 5 MB.
 - `publication_lag.eles_slovenija` in the forecasts stays 3 h: the models were tested with it.
+
+## D-126: The travel times of road sections are readings, not time series (2026-12-22)
+
+The owner saw the number of time series grow with every download: 170,431 on 20 December, 239,511 on the 22nd. About 53,000 of the new ones were road sections of NAP's floating-car data. "These are not time series, the roads."
+
+- **What they are.** NAP gives the travel time of a section only when a car drove over it. Half of the 156,504 sections had one or two values in four days, 9 % had twenty or more. No section is there twice: each number has its own line in NAP's table, which knows 781,496.
+- **Decision.** They get the kind `reading` in the registry (`normalise.ROAD_READINGS`). They are not counted as series, not in the catalogue, not in the list of series and not on the map of measurements. Beside the number of series the first page counts what is no series: events, buildings, places and facilities, road sections (the owner). The data flow page has them as records already. A section still shows its readings on its own page.
+- **Nothing is moved or deleted.** They stay rows of `series` and `obs`, and new ones are still added. A table of their own waits for the slow-traffic layer, which will say what it must answer (`PLAN.md` §7a).
+- **Counter lanes, motorway travel times, parking and charging sites stay series**: they are measured at a fixed place all the time.

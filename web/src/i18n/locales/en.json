@@ -97,6 +97,10 @@
     "lag": "Loader lag",
     "sources": "Sources",
     "series": "Time series",
+    "events": "Events",
+    "buildings": "Buildings",
+    "places": "Places and facilities",
+    "roadSections": "Road sections with travel times",
     "values": "Measurements",
     "partPublic": "You see the data that is open to everybody. Log in to see the rest.",
     "partRole": "You see the part of the data your account is allowed to see.",
@@ -707,6 +711,7 @@
         "statistic": "Statistics",
         "satellite": "Satellite values",
         "metadata": "Descriptions",
+        "reading": "Single road readings",
         "event": "Events",
         "other": "Other",
         "register": "Places, buildings, zones"

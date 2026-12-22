@@ -14,7 +14,7 @@ Columns:  source, variable, long_name, quantity, quantity_code, unit, setting, o
     metadata); ``valid_min``/``valid_max`` are the physically plausible range for Slovenia in
     that unit — values outside are treated as errors (missing-value codes, typos, glitches);
   * ``outdoor``: yes / no / empty (not a physical sensor: grid, market, statistics, calendar);
-  * ``kind``: measured, model, forecast, satellite, derived, statistic, metadata.
+  * ``kind``: measured, model, forecast, satellite, derived, statistic, metadata (and ``reading``, set by the registry: D-126).
 
 The variable of a series is the first of variable/pollutant/param/band/statistic in its
 metadata, else the last part of its series_id — the same rule the sensor explorer uses.

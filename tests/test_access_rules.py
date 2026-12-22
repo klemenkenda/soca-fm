@@ -89,7 +89,7 @@ NO_ACCESS = {
     ),
     "soca_fm.store.queries.system.loader_state": "when the loader last finished a file: one time stamp, no rows",
     "soca_fm.store.queries.registry.totals": (
-        "how many sources, series and values there are in all, three numbers and no row or name: the first page says "
+        "how many sources, series, values, events, places, buildings and road sections there are in all, numbers and no row or name: the first page says "
         "which part of the whole the caller sees (owner, 2026-12-20)"
     ),
 }

@@ -168,7 +168,7 @@ EXPECTED = {
         True,
         "db",
     ),
-    "nap:fcd:71:travelTime": ("travel_time", "s", "instant", None, "instant", "feed", "measured", False, "db"),
+    "nap:fcd:71:travelTime": ("travel_time", "s", "instant", None, "instant", "feed", "reading", False, "db"),
     "nap:ev:SI*EVT*P256P:total": (
         "charging_points",
         "{count}",
@@ -352,6 +352,7 @@ def test_series_met_in_data_without_metadata():
     assert n.needs_review and n.review[-1].startswith("registered from data")
     n = normalise.from_key("traffic", "nap:counter:0209-11:veh_per_h")
     assert n.place.xref == ("nap_counter", "0209") and n.quantity_code == "traffic_flow"
+    assert normalise.from_key("nap", "nap:fcd:123:travelTime").kind == "reading"  # also before its metadata is read
     n = normalise.from_key("nap", "nap:something:never:seen")
     assert n.needs_review and n.quantity_code is None
 

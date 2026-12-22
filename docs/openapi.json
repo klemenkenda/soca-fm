@@ -6901,7 +6901,7 @@
         "additionalProperties": false,
         "properties": {
           "kind": {
-            "description": "measured, forecast, model, satellite, statistic, derived or metadata.",
+            "description": "measured, forecast, model, satellite, statistic, derived, metadata or reading (single readings).",
             "title": "Kind",
             "type": "string"
           },
@@ -11430,8 +11430,14 @@
           },
           "n_obs": {
             "default": 0,
-            "description": "Values in those series.",
+            "description": "Values in those series and road sections.",
             "title": "N Obs",
+            "type": "integer"
+          },
+          "n_road_sections": {
+            "default": 0,
+            "description": "Road sections with single travel times, there only when a car drove over them. They are no series and are not in `n_series`; their values are in `n_obs`.",
+            "title": "N Road Sections",
             "type": "integer"
           },
           "n_series": {
@@ -11570,8 +11576,14 @@
           },
           "n_obs": {
             "default": 0,
-            "description": "Values in those series.",
+            "description": "Values in those series and road sections.",
             "title": "N Obs",
+            "type": "integer"
+          },
+          "n_road_sections": {
+            "default": 0,
+            "description": "Road sections with single travel times, there only when a car drove over them. They are no series and are not in `n_series`; their values are in `n_obs`.",
+            "title": "N Road Sections",
             "type": "integer"
           },
           "n_series": {
@@ -12448,18 +12460,54 @@
       "Totals": {
         "additionalProperties": false,
         "properties": {
+          "buildings": {
+            "default": 0,
+            "description": "Buildings of the cadastre.",
+            "examples": [
+              1173376
+            ],
+            "title": "Buildings",
+            "type": "integer"
+          },
+          "events": {
+            "default": 0,
+            "description": "Events: accidents, interventions, lightning, warnings.",
+            "examples": [
+              1844000
+            ],
+            "title": "Events",
+            "type": "integer"
+          },
           "observations": {
-            "description": "Values in all those series.",
+            "description": "Values in all those series and road sections.",
             "examples": [
               1250000000
             ],
             "title": "Observations",
             "type": "integer"
           },
+          "places": {
+            "default": 0,
+            "description": "Places and facilities: stations, settlements, bridges, plants, ...",
+            "examples": [
+              31000
+            ],
+            "title": "Places",
+            "type": "integer"
+          },
+          "road_sections": {
+            "default": 0,
+            "description": "Road sections with single travel times: not counted as series.",
+            "examples": [
+              156000
+            ],
+            "title": "Road Sections",
+            "type": "integer"
+          },
           "series": {
             "description": "Series in the registry, of every class.",
             "examples": [
-              182775
+              83000
             ],
             "title": "Series",
             "type": "integer"
@@ -20944,7 +20992,7 @@
             }
           },
           {
-            "description": "measured, model, forecast, satellite, derived or statistic.",
+            "description": "measured, model, forecast, satellite, derived, statistic or reading.",
             "in": "query",
             "name": "kind",
             "required": false,
@@ -20957,7 +21005,7 @@
                   "type": "null"
                 }
               ],
-              "description": "measured, model, forecast, satellite, derived or statistic.",
+              "description": "measured, model, forecast, satellite, derived, statistic or reading.",
               "title": "Kind"
             }
           },

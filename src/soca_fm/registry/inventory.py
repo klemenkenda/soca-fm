@@ -20,7 +20,7 @@ QUERY = """
 SELECT so.name, so.access_class, coalesce(s.n, 0), coalesce(s.n_obs, 0), s.first_ts, s.last_ts,
        coalesce(e.n, 0), coalesce(f.n, 0), coalesce(f.bytes, 0)
 FROM source so
-LEFT JOIN (SELECT source_id, count(*) AS n, sum(coalesce(n_obs, 0))::bigint AS n_obs, min(first_ts) AS first_ts,
+LEFT JOIN (SELECT source_id, count(*) FILTER (WHERE kind IS DISTINCT FROM 'reading') AS n, sum(coalesce(n_obs, 0))::bigint AS n_obs, min(first_ts) AS first_ts,
                   max(last_ts) AS last_ts FROM series GROUP BY 1) s USING (source_id)
 LEFT JOIN (SELECT source_id, count(*) AS n FROM event GROUP BY 1) e USING (source_id)
 LEFT JOIN (SELECT source_id, count(DISTINCT path) AS n, sum(bytes)::bigint AS bytes FROM ingest_file

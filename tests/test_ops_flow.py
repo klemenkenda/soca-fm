@@ -18,6 +18,7 @@ SERIES = [
     {"source": "arso_meteo", "backend": "lake", "kind": "model", "access_class": "public", "series": 2, "records": 300},
     {"source": "eles", "backend": "db", "kind": "measured", "access_class": "restricted", "series": 3, "records": 100},
     {"source": "eles", "backend": "db", "kind": "metadata", "access_class": "restricted", "series": 1, "records": 1},
+    {"source": "eles", "backend": "db", "kind": "reading", "access_class": "restricted", "series": 7, "records": 0},
     {"source": "hidden", "backend": "db", "kind": "measured", "access_class": "internal", "series": 1, "records": 999},
 ]
 EVENTS = [{"source": "eles", "access_class": "restricted", "records": 50}]

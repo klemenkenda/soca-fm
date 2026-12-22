@@ -27,7 +27,7 @@ def series(
     quantity: Annotated[str | None, Query(description="A quantity code.", examples=["discharge"])] = None,
     entity: Annotated[int | None, Query(description="An entity id.")] = None,
     kind: Annotated[
-        str | None, Query(description="measured, model, forecast, satellite, derived or statistic.")
+        str | None, Query(description="measured, model, forecast, satellite, derived, statistic or reading.")
     ] = None,
     official: Annotated[bool | None, Query(description="Measured by the responsible authority.")] = None,
     q: Annotated[
