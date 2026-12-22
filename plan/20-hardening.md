@@ -46,7 +46,7 @@ Found by reading every plan's acceptance checks on 2026-12-20. They are listed h
 
 Reboots and deliberate faults:
 
-- [ ] **Reboot of sentinel** (plan 01, repeated in plan 04): all services back without a login, time to recovery recorded. Already moved once, to the phase 1 gate; it needs the owner at the machine (autologon and the lock task).
+- [x] **Reboot of sentinel** (plan 01, repeated in plan 04): all services back without a login, time to recovery recorded. *(2026-12-21, by an unplanned reboot: services after 54 s, database after 2 min 37 s; plan 01.)*
 - [ ] **Killing the rules engine** (plan 18): the dead-man alert within 5 minutes.
 - [ ] **Reboot of the twin's host** (plan 18): everything back within 5 minutes without a login; the outside probe records the gap.
 

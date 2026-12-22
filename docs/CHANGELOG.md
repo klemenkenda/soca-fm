@@ -45,6 +45,11 @@ sentinel at `92e9574`: API restarted, `public` made, web built. `/dashboards/pub
 - Zagorje, LJ Bežigrad, MB Titova, CE bolnica, NG Grčna and Koper had no forecast of PM10: `eea_aq` has two hourly series for each, one that ended years ago (2008 to 2011) and one that runs, and of several none was used. Now the one still measured when the live series began is used, if there is exactly one. Checked on sentinel from 11 to 18 December: 168 hours at each station, correlation 1.000 with the live values, mean difference 0.25 µg/m³ (rounding).
 - To deploy: pull and restart the forecast job.
 
+## 2026-12-22 01:08: atena takes over single feeds of ARSO, deployed on both machines
+
+- PR #194: pull on sentinel and `jobs restart api`; pull on atena. No hand-over has happened yet.
+- The reboot of sentinel on 21 December (down between 06:57:58 and 07:04:50, not a clean shutdown, cause not known) is recorded as the reboot test of plans 01 and 04: everything came back without a person.
+
 ## 2026-12-22: atena takes over single feeds of ARSO (code)
 
 - Until now atena collected `arso_live` only when sentinel was silent as a whole. Now sentinel hands over the feeds it has not got for 1.5 of their periods, and takes them back when it has them (D-109). New field `hand_over` in `GET /api/v1/ready`.
