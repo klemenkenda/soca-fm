@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Small power plants and airfields on the map of objects, D-144 (code)
+
+- `python -m soca_fm.infra plants`: 9 more large plants, positions for TE Šoštanj, TE-TOL, PE Brestanica and ČHE Avče, the airports Portorož and Cerklje ob Krki; and as new types that are not critical some 830 small plants and 36 airfields. Connector `osm` has a new product `power` (by hand, a download of 0.3 GB of which 0.5 MB stays), which needs the new extra `osm`.
+- Maribor, Novo mesto and Ljubljana airports were called after the villages they lie in.
+- To deploy: pull, `uv pip install -e ".[osm]"`, `ingest osm power`, `infra utilities --layers power,airports --again`, `infra plants`, then `infra landslides`, `infra wildfire`, `infra exposure` and `infra dependencies` (15 new critical places); `jobs restart api`, web build. No migration.
+
 ## 2026-12-22: Lake Cerknica: the coming days on its dashboard (code)
 
 - The slider goes on into the days of the forecast (D-146), each with its range; from the eighth day on the page says that rain is hardly foreseen. A new picture, the coming weeks: the forecast, and what the lake did in earlier years from a similar level, named as past years and not as a forecast.
