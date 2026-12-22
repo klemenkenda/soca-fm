@@ -2200,6 +2200,20 @@ The end of a download is given as a span between its speed over the last day and
 
 **Not covered:** gaps in `arso_live` shorter than a day, and gauges that get an hourly page later; `--mode recent --kinds surface` by hand finds those.
 
+## D-145: Power cuts from the distributors' own pages, with a login only (2026-12-22)
+
+**Context.** Nobody publishes Slovenia's power cuts as open data. The five distributors show them on their pages. Gorenjska and Primorska allow non-commercial use; Maribor allows use within the law, with the source named; Ljubljana and Celje forbid copying and passing on without their written permission.
+
+**Decision.**
+
+- **Maribor, Gorenjska and Primorska are read; Ljubljana and Celje are not**, until they permit it. The map says so, since an empty area would read as "no cuts".
+- **The source is `restricted`**: the same rule holds in the API, on the map, in counts and downloads.
+- **No house numbers.** They are dropped in the connector, before the first file is written, and so is the name of a station's branch, which can be a house. The street or settlement stays.
+- **Planned and unplanned are types of their own**, apart from `grid_outage`, which is ENTSO-E's power stations and lines.
+- **A cut that leaves the list** ends then, or is deleted when it had not begun. Each distributor has files of its own, so that a silent site ends nothing.
+
+**Consequences.** No history before the first run. The number of customers cut off is not known: nobody states it.
+
 ## D-148: Lake Cerknica has a dashboard with one slider from 1954 into the days ahead (2026-12-22)
 
 **Context.** The area of the lake is known by the day since 1954 (D-143), and the owner asked for a dashboard with a slider through time, the future included.

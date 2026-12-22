@@ -1246,6 +1246,7 @@
       "traffic": "Traffic counts (DRSI, DARS)",
       "copernicus_cds": "Reanalysis and floods (Copernicus)",
       "ecmwf_opendata": "Weather forecast (ECMWF)",
+      "power_cuts": "Power cuts (distributors)",
       "sos112": "Emergency interventions (112)",
       "cdse_stats": "Satellites by region (Copernicus)",
       "modis_ornl": "Vegetation and heat (MODIS)",
@@ -1297,6 +1298,9 @@
       "2015_2024": "2015–2024"
     },
     "seriousOnly": "only with dead or badly injured",
+    "cutNoEnd": "end not known",
+    "cutsMore": "and {{n}} more",
+    "cutsMissing": "Cuts that last or are announced, from Elektro Maribor, Gorenjska and Primorska. The areas of Elektro Ljubljana and Elektro Celje are missing: an empty map there does not mean that there are no cuts.",
     "policeUntil": "Police accidents from {{from}} to {{to}}: the police publish them months later.",
     "eventsUnplaced": "{{n}} of them have no place and are not on the map.",
     "fields": "Over the whole country",

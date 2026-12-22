@@ -12,6 +12,7 @@ import {
   useEntity,
   useEventDensities,
   useMe,
+  usePowerCuts,
   useEventSummary,
   useEventTypes,
   useLatest,
@@ -22,6 +23,7 @@ import {
   useMapTraffic,
   useQuantities,
   useSources,
+  type EventItem,
   type LongPeriod,
   type MapSite,
 } from '../api/queries';
@@ -87,6 +89,7 @@ const EVENT_LAYERS = [
   'official_warning',
   'roadworks',
   'grid_outage',
+  'power_cut',
 ];
 /** How far back the event layers go: the last days from the summary, longer from one answer per layer. */
 const EVENT_PERIODS = ['day', 'week', 'month', 'year', 'years3', 'all'] as const;
@@ -503,6 +506,14 @@ export function MapPage() {
     for (const c of summary.data?.cells ?? []) by.set(groupOf(c.type), (by.get(groupOf(c.type)) ?? 0) + c.n);
     return by;
   }, [summary.data, groupOf]);
+  const cuts = usePowerCuts(!long);
+  const unplacedCuts = cuts.data?.filter((e) => e.lon == null).length ?? 0;
+  const cutLine = (e: EventItem) => {
+    const a = e.attrs as { station?: string; places?: string[]; town?: string; reason?: string; distributor?: string };
+    const where = a.station ?? [a.places?.join(', '), a.town].filter(Boolean).join(', ');
+    const until = e.t_end ? formatInstant(e.t_end, lang) : t('map.cutNoEnd');
+    return `${eventName(e.type)}: ${where}, ${formatInstant(e.t_start, lang)} – ${until}${a.reason ? ` (${a.reason})` : ''}, ${a.distributor}`;
+  };
   const cells: HeatCell[] = useMemo(() => {
     const found: { lon: number; lat: number; group: string; n: number; magnitude?: number | null }[] = [];
     if (long) {
@@ -511,7 +522,7 @@ export function MapPage() {
       const by = new Map<string, (typeof found)[number]>();
       for (const c of summary.data?.cells ?? []) {
         const group = groupOf(c.type);
-        if (!heat.has(group)) continue;
+        if (!heat.has(group) || group === 'power_cut') continue; // the cuts of now and later: below
         const k = `${group}|${c.lon}|${c.lat}`;
         const cell = by.get(k) ?? { lon: c.lon, lat: c.lat, group, n: 0, magnitude: null };
         cell.n += c.n;
@@ -528,7 +539,24 @@ export function MapPage() {
       else counts.set(c.group, [c.n]);
     }
     const top = new Map([...counts].map(([group, n]) => [group, busy(n)]));
-    return found.map((c) => ({
+    const now: HeatCell[] = [];
+    if (!long && heat.has('power_cut')) {
+      const size = summary.data?.cell_deg ?? 0.05;
+      const by = new Map<string, { x: number; y: number; list: EventItem[] }>();
+      for (const e of cuts.data ?? []) {
+        if (e.lon == null || e.lat == null) continue;
+        const [x, y] = [Math.floor(e.lon / size), Math.floor(e.lat / size)];
+        const cell = by.get(`${x}|${y}`) ?? { x, y, list: [] };
+        cell.list.push(e);
+        by.set(`${x}|${y}`, cell);
+      }
+      for (const { x, y, list } of by.values()) {
+        const lines = list.slice(0, 5).map(cutLine);
+        if (list.length > 5) lines.push(t('map.cutsMore', { n: formatNumber(list.length - 5, lang) }));
+        now.push({ lon: x * size, lat: y * size, colour: eventColour('power_cut'), strength: 1, tip: lines });
+      }
+    }
+    return now.concat(found.map((c) => ({
       lon: c.lon,
       lat: c.lat,
       colour: c.group === 'earthquake' ? quakeColour(c.magnitude) : eventColour(c.group),
@@ -538,13 +566,14 @@ export function MapPage() {
         t('overview.eventCount', { count: c.n, n: formatNumber(c.n, lang) }),
         c.magnitude != null ? `${t('overview.magnitude')} ${c.n > 1 ? '≤ ' : ''}${formatNumber(c.magnitude, lang, 1)}` : '',
       ].filter(Boolean),
-    }));
+    })));
     // eventName reads types.data, which groupOf already follows
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [summary.data, long, densityData, heat, groupOf, t, lang]);
+  }, [summary.data, long, densityData, heat, groupOf, cuts.data, t, lang]);
   const cellDeg = (long ? densityData.find(Boolean)?.cell_deg : summary.data?.cell_deg) ?? 0.05;
   /** What is known of a layer's number: of a long period only once the layer is on. */
-  const totalOf = (g: string) => (long ? densityData.find((d) => d?.type === g)?.n : (eventTotals.get(g) ?? 0));
+  const totalOf = (g: string) =>
+    long ? densityData.find((d) => d?.type === g)?.n : g === 'power_cut' ? (cuts.data?.length ?? 0) : (eventTotals.get(g) ?? 0);
   const police = long ? densityData.find((d) => d?.type === 'traffic_accident') : undefined;
   const picture = useMemo(
     () =>
@@ -899,6 +928,12 @@ export function MapPage() {
                   <span className={css.n}>{totalOf(g) === undefined ? '' : formatCount(totalOf(g)!, lang)}</span>
                 </label>
                 {g === 'earthquake' && heat.has(g) && <QuakeLegend />}
+                {g === 'power_cut' && heat.has(g) && (
+                  <p className={css.hint}>
+                    {t('map.cutsMissing')}
+                    {unplacedCuts > 0 && ` ${t('map.eventsUnplaced', { n: formatNumber(unplacedCuts, lang) })}`}
+                  </p>
+                )}
                 {g === 'traffic_accident' && long && heat.has(g) && (
                   <label className={`${css.check} ${css.sub}`}>
                     <input type="checkbox" checked={seriousOnly} onChange={(e) => setSeriousOnly(e.target.checked)} />
