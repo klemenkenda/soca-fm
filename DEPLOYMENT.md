@@ -132,7 +132,7 @@ One supervisor runs every live source, the unfinished one-off downloads and the 
 
 - **What runs and how often** is declared by each connector in its `SPEC` (`src/soca_fm/ingest/<name>.py`): a product with a `job` is a service, `downloads` are the commands of the download queue. `src/soca_fm/jobs/services.py` builds the list from them and adds the five services of the system (`dashboard`, `pull_backup`, `registry`, `lake`, `backup`). A connector that cannot be imported raises a critical alert.
 - **Start:** the Windows task `SOCA-FM supervisor` starts at boot without a login, and checks every 5 minutes. Install or repair it with `scripts\sentinel\install_supervisor.ps1`. The older task `SOCA-FM arso_potresi` is disabled and no longer needed.
-- **Tested:** after killing all processes, everything was back in 133 s. A real reboot has not been tested.
+- **Tested:** after killing all processes, everything was back in 133 s. After the reboot of 2026-12-21 (not a planned one) all services were started 54 s after Windows, and the database was in use after 2 min 37 s.
 - **Alerts** go by e-mail (`mail.ijs.si`, STARTTLS) to `SOCA_FM_ALERT_TO`, and are listed on the application's page Operations.
 - **The machine record** (`data\jobs\machine.json`, D-054): every 30 s the supervisor writes, from a thread of its own, the hardware, the use of processor, memory and every fixed disk (C:, D:, E: on sentinel), the processes of its jobs, Python processes of the project it did not start, and the eight processes holding the most memory (that ranking every 5 minutes: on Windows asking every process takes seconds). A point every 5 minutes is kept for a day. It needs `psutil`; without it only the disks are recorded.
 - **atena on the same page:** the job `peer_status` asks atena over ssh every 5 minutes (`python -m soca_fm.jobs.machine` there) and keeps the answer in `data\jobs\peer_machine.json`, with the reason when atena does not answer.
@@ -251,7 +251,7 @@ python -m alembic upgrade head                 # the schema
 python -m soca_fm.store.admin check
 ```
 
-**After a reboot the database is down** until Docker Desktop runs: it lives in the owner's session and does not start by itself. Log in, start Docker Desktop, and the container comes back (`unless-stopped`). The scheduler asks the database once a minute and opens the critical problem "The database does not answer" after three silent minutes. Starting Docker also starts containers of other projects that open ports to the network; stop those that are not needed.
+**After a reboot the database comes back by itself**, seen on 2026-12-21: the account signs in automatically, the screen is locked, Docker Desktop starts with the session and the container with it (`unless-stopped`). It depends on that sign-in: if it fails, the database is down until somebody logs in and Docker Desktop runs. The scheduler asks the database once a minute and opens the critical problem "The database does not answer" after three silent minutes. Starting Docker also starts containers of other projects that open ports to the network; stop those that are not needed.
 
 **Over ssh** `docker pull` fails ("A specified logon session does not exist"): Docker's credential store needs the owner's session. For public images point `DOCKER_CONFIG` at a folder whose `config.json` holds one made-up entry under `auths`, which keeps Docker away from the store; `D:\Users\Klemen\soca-fm-scratch\docker-anon` is such a folder. Starting and stopping containers works without it.
 

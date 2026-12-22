@@ -261,7 +261,7 @@ None of these blocks research use, but each must be settled before the corpus, o
 
 **Alternatives.** One Windows task per source (no view of feeds, no shared queue for downloads); a workflow system such as Airflow or Prefect (a server and database to maintain for about 20 jobs).
 
-**Tested on 2026-12-19.** Killed poller: back after 7 s. Supervisor, pollers and web site killed: all back after 133 s, started by the Windows task alone. A real reboot of sentinel has not been tested.
+**Tested on 2026-12-19.** Killed poller: back after 7 s. Supervisor, pollers and web site killed: all back after 133 s, started by the Windows task alone. *(2026-12-21: sentinel rebooted without warning; all services were started 54 s after Windows.)*
 
 ## D-025: Emergency interventions from the 112 system SPIN (2026-12-19)
 
@@ -336,7 +336,7 @@ A Windows folder reaches a Linux container through a file-sharing layer; Postgre
 - Docker's disk image was not moved to E:. That would put every container of the machine on the slow disk, and it is a setting of the machine, not of this project.
 
 **Consequences.**
-- **The database does not come back after a reboot until Docker Desktop is started in the owner's session.** Collection does not depend on it (PLAN.md §2), and the scheduler raises a `database` alert. The reboot test of the phase 1 gate will show this. The ways out are the native service described in plan 04 or the Linux host of plan 18.
+- *(Since 2026-12-21 the account signs in by itself and Docker Desktop starts with it, so the database came back alone after a reboot, in under three minutes. What follows holds when that sign-in fails.)* **The database does not come back after a reboot until Docker Desktop is started in the owner's session.** Collection does not depend on it (PLAN.md §2), and the scheduler raises a `database` alert. The reboot test of the phase 1 gate will show this. The ways out are the native service described in plan 04 or the Linux host of plan 18.
 - Starting Docker Desktop also starts six containers of other projects that are set to restart always; they open ports to the network (see the change log of 2026-12-20).
 - The volume shares C: with Windows (about 1,000 GB free on 2026-12-20). The store is expected to need 15 to 60 GB; plan 06 watches it during the backfill.
 - Moving later is a dump and a restore: rehearsed at 2 million rows in 5.4 s and 7.9 s.
