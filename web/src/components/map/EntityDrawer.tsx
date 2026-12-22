@@ -8,6 +8,7 @@ import { useEntity } from '../../api/queries';
 import { formatArea, formatNumber, plainCode } from '../../format';
 import { Attribution } from '../Attribution';
 import { Answer } from '../states';
+import { WaterOnMap } from '../WaterToday';
 import { placeName } from '../../placeName';
 import own from './entityMap.module.css';
 import css from './map.module.css';
@@ -98,6 +99,7 @@ export function EntityDrawer({ id, onClose, nameOf, onPick }: Choice & { id: num
             </p>
             {data.lat == null && <p className={css.hint}>{t('entityMap.noPlace')}</p>}
             <Facts data={data} />
+            <WaterOnMap data={data} />
             <Ties ties={data.relations ?? []} nameOf={nameOf} onPick={onPick} />
             <Attribution credits={data.attribution} />
           </>

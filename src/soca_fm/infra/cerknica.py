@@ -4,7 +4,8 @@
   that satellites saw, since it has no fixed one. The two gauges in it get the relation ``measures``.
 - **The area is calculated, not measured**: from the level at Dolenje Jezero (ARSO 5680), by a curve fitted on clear
   Sentinel-2 scenes of October to April (``assets/cerknica.json``, made by ``scripts/build_cerknica.py``). Three series
-  say it: the area, and the ends of the range that holds 9 of 10 errors on years not used for the fit. They stand
+  say it: the area, and the ends of the range that holds 9 of 10 errors on years not used for the fit, its upper end
+  reaching at least to an independent map (ZRC SAZU, 2026), which has more water than our curve. They stand
   once by the day (``daily``, from ARSO's validated archive) and once at the times of the gauge (``live``).
 - **No value** where the gauge has none (ARSO publishes none of 2025-01-01 to 2026-11-16) and above ``top_cm``, where
   no scene was seen.
@@ -106,14 +107,7 @@ def area(level: Any) -> Any:
 def now(level: float | None, ts: dt.datetime | None, at: dt.datetime) -> dict[str, Any]:
     """The area at the newest level in m2, or why there is none: ``no_level``, ``old`` or ``too_high``."""
     c = calibration()
-    out: dict[str, Any] = {
-        "level_cm": level,
-        "ts": ts,
-        "area_m2": None,
-        "low_m2": None,
-        "high_m2": None,
-        "why_not": None,
-    }
+    out: dict[str, Any] = {"level_cm": level, "ts": ts, "area_m2": None, "low_m2": None, "high_m2": None, "why_not": None, "outline": None}  # fmt: skip
     if level is None or ts is None:
         out["why_not"] = "no_level"
     elif at - ts > FRESH:
@@ -122,7 +116,9 @@ def now(level: float | None, ts: dt.datetime | None, at: dt.datetime) -> dict[st
         out["why_not"] = "too_high"
     else:
         out.update(zip(("area_m2", "low_m2", "high_m2"), (area([level])[0] * 1e6).round().tolist(), strict=True))
-    return {**out, "top_cm": c["top_cm"], "largest_m2": c["extent_ha"] * 10_000,
+        if level >= c["certain_from_cm"]:
+            out["outline"] = outlines()[round(level / 10) * 10]
+    return {**out, "top_cm": c["top_cm"], "outline_from_cm": c["certain_from_cm"], "largest_m2": c["extent_ha"] * 10_000,
             "images": {"n": c["dates"], "first": c["first"], "last": c["last"]}}  # fmt: skip
 
 

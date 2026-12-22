@@ -81,6 +81,7 @@ was dry, 13 gauges, and Planet images of 258 days. Area in ha, against our curve
 | Ours | 39 | 123 | 477 | 954 | 1,374 | 1,640 | 1,673 | 1,703 |
 | Our range, high end | 103 | 198 | 638 | 1,130 | 1,514 | 1,717 | 1,717 | 1,717 |
 
+- After this comparison the upper end of our range was raised to theirs; the table shows it as it was.
 - Theirs is higher at every level, and from 120 cm on above our range everywhere but at 280 and 320 cm. It may be water under plants, which our images do not show; not proven.
 - The four scenes of December 2026, all above our curve, lie nearer to theirs (1,646, 1,514, 1,178 and 1,038 ha seen at 371, 342,
   305 and 296 cm). So those scenes may not have been the odd ones.

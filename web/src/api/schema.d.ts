@@ -7550,6 +7550,18 @@ export interface components {
              */
             low_m2?: number | null;
             /**
+             * Outline
+             * @description GeoJSON of the water at that level, calculated too; none below `outline_from_cm`.
+             */
+            outline?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Outline From Cm
+             * @description Below this level the lake is scattered water and gets no outline.
+             */
+            outline_from_cm: number;
+            /**
              * Top Cm
              * @description The highest level at which the lake was seen from space.
              */

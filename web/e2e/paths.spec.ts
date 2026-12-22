@@ -1000,3 +1000,39 @@ test('an impossible value leaves a gap in the chart, a note says so, and the axi
   await expect(page.locator('.uplot canvas')).toBeVisible();
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/gap.png', fullPage: true });
 });
+
+test('the map draws the water of a lake that comes and goes, and none where it is uncertain', async ({ page }) => {
+  const table = answers();
+  const ring = [[14.33, 45.77], [14.4, 45.77], [14.41, 45.73], [14.36, 45.72], [14.33, 45.77]];
+  const water = {
+    level_cm: 342, ts: new Date().toISOString(), area_m2: 13_940_000, low_m2: 11_100_000, high_m2: 15_340_000, why_not: null,
+    outline: { type: 'MultiPolygon', coordinates: [[ring]] }, outline_from_cm: 250, top_cm: 480, largest_m2: 17_170_000,
+    images: { n: 54, first: '2018-04-21', last: '2026-12-12' }, attribution: [],
+  };
+  table['GET /api/v1/entities/types'] = {
+    body: {
+      items: [{ code: 'water_body', name: 'Lake or pond', geom_kind: 'polygon', critical: false, n: 1, n_placed: 1, sources: [] }],
+      networks: [], attribution: [],
+    },
+  };
+  table['GET /api/v1/entities/5'] = {
+    body: {
+      entity_id: 5, type: 'water_body', name: 'Cerkniško jezero', lon: 14.37, lat: 45.75, geom_quality: 'exact', access_class: 'public',
+      attrs: { water_today: true, register: { kind: 'intermittent' } }, xrefs: [], series: [], relations: [], attribution: [],
+    },
+  };
+  table['GET /api/v1/entities/5/water'] = { body: water };
+  await serveApi(page, table);
+  await page.goto('/objects?entity=5');
+  const drawer = page.getByRole('complementary', { name: 'The chosen object' });
+  await expect(drawer).toContainText('About 13.9 km² (between 11.1 km² and 15.3 km²)');
+  await expect(drawer).toContainText('not measured');
+  const drawn = page.locator('.leaflet-water-today-pane path');
+  await expect(drawn).toHaveCount(1);
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/lake.png' });
+
+  table['GET /api/v1/entities/5/water'] = { body: { ...water, level_cm: 220, outline: null } };
+  await page.reload();
+  await expect(drawer).toContainText('Below 250 cm');
+  await expect(drawn).toHaveCount(0);
+});

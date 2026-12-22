@@ -9,7 +9,8 @@ folder holds are not fetched again; the rest come from the open copy of Sentinel
 and ``cerknica_outlines.geojson`` (the largest extent and the outline every 10 cm from ``CERTAIN`` on).
 
 Water is a pixel dark in the infrared: B11 < 0.08 and B08 < 0.12. The range holds 9 of 10 errors on years that were
-not used for the fit, among the ``NEAR`` dates nearest in level.
+not used for the fit, among the ``NEAR`` dates nearest in level; its upper end reaches at least to the area that an
+independent map gives (``MAP``), which is larger than ours at every level.
 """
 
 from __future__ import annotations
@@ -30,6 +31,9 @@ GRID = 10  # m, the pixel
 TOP = 480  # cm: above it no scene was seen
 CERTAIN = 250  # cm: below it the lake is scattered water and its outline is poor
 NEAR = 15
+# ha at 0, 20, ... 480 cm: M. Blatnik (2026), Porocilo o analizi velikosti Cerkniskega jezera, ZRC SAZU, table 2
+MAP = [0, 0, 61, 62, 64, 68, 122, 193, 274, 303, 335, 415, 527, 689, 970, 1177, 1332, 1558, 1701, 1790, 1843, 1910, 1996,
+       2069, 2135]  # fmt: skip
 BAD = [0, 1, 3, 8, 9, 10, 11]  # classes of the scene map: no data, cloud, shadow, snow
 ASSETS = Path(__file__).parent.parent / "src" / "soca_fm" / "infra" / "assets"
 
@@ -113,6 +117,7 @@ def main(levels: str, folder: str) -> None:
     low = np.maximum.accumulate((mid + [min(np.quantile(e, 0.05), 0) for e in near]).clip(0))
     high = np.maximum.accumulate((mid + [max(np.quantile(e, 0.95), 0) for e in near]).clip(None, most))
     np.minimum(low, mid, out=low), np.maximum(high, mid, out=high)
+    high = np.maximum(high, np.interp(x, np.arange(len(MAP)) * 20, MAP))
     rows = [[int(a), *(round(float(v)) for v in r)] for a, *r in zip(x, mid, low, high, strict=True)]
     about = {"dates": len(h), "first": table["date"].iloc[0], "last": table["date"].iloc[-1], "extent_ha": round(float(most)),
              "mean_error_ha": round(float(np.abs(error).mean())), "certain_from_cm": CERTAIN, "top_cm": TOP}  # fmt: skip

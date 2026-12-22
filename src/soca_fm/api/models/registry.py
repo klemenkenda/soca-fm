@@ -304,6 +304,10 @@ class WaterNow(Model):
     why_not: Literal["no_level", "old", "too_high"] | None = Field(
         None, description="Why there is no area: no level, one older than 6 hours, or one above `top_cm`."
     )
+    outline: dict[str, Any] | None = Field(
+        None, description="GeoJSON of the water at that level, calculated too; none below `outline_from_cm`."
+    )
+    outline_from_cm: float = Field(description="Below this level the lake is scattered water and gets no outline.")
     top_cm: float = Field(description="The highest level at which the lake was seen from space.")
     largest_m2: float = Field(description="The largest extent seen.")
     images: WaterImages
