@@ -861,7 +861,7 @@ export function indicator(code: string) {
   return { ...about, value: 2, of: 3, computed_at: new Date().toISOString(), items: places, items_total: 3, attribution: [CREDIT] };
 }
 
-/** Lake Cerknica: a level for every day since 1954 but for the years without one, and a forecast of three days. */
+/** Lake Cerknica: a level for every day since 1954 but for the years without one and no forecast. */
 function lake(table: Record<string, Answer>) {
   const first = Date.UTC(1954, 0, 1);
   const n = Math.round((Date.UTC(2026, 11, 22) - first) / 86_400_000) + 1;
@@ -870,13 +870,12 @@ function lake(table: Record<string, Answer>) {
     const t = first + i * 86_400_000;
     return t >= from && t < to ? null : Math.round(260 + 180 * Math.cos((i / 365.25) * 2 * Math.PI) + 60 * Math.sin(i / 97));
   });
-  const ahead = (day: string, level: number) => ({ day, level_cm: [level - 20, level, level + 25], area_m2: [9e6, 13e6, 16e6] });
   table['GET /api/v1/lakes/cerknica/history'] = {
     body: {
       entity_id: 1, first: '1954-01-01', levels, ts: '2026-12-22T19:00:00Z', level_cm: 342, outline_from_cm: 250, top_cm: 480, largest_m2: 17_170_000,
       curve: [[0, 11, 0, 75], [250, 384, 266, 544], [350, 1472, 1260, 1612], [480, 1703, 1491, 1717]],
       images: { n: 54, first: '2018-04-21', last: '2026-12-12' }, attribution: [CREDIT],
-      forecast: { issued_at: '2026-12-22T19:30:00Z', days: [ahead('2026-12-23', 350), ahead('2026-12-24', 352), ahead('2026-12-25', 346)], past: [] },
+      forecast: null,
     },
   };
 }

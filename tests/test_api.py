@@ -1110,7 +1110,9 @@ def test_the_history_of_the_lake_leaves_its_gap_and_ends_with_the_readings(clien
 
     assert client.get(f"{V1}/lakes/cerknica/history").status_code == 404
     with store_db.use(None) as conn:
-        source = conn.execute("INSERT INTO source (name, title, domain, access_class) VALUES ('h', 'h', 'hydro', 'public') RETURNING source_id").fetchone()[0]
+        source = conn.execute(
+            "INSERT INTO source (name, title, domain, access_class) VALUES ('h', 'h', 'hydro', 'public') RETURNING source_id"
+        ).fetchone()[0]
         for step, rows in {
             "daily": [("2024-12-30T00:00Z", 257), ("2024-12-31T00:00Z", 255)],
             # 23:30 UTC is already the next day here; an invalid reading counts for nothing

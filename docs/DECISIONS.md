@@ -2200,7 +2200,7 @@ The end of a download is given as a span between its speed over the last day and
 
 **Not covered:** gaps in `arso_live` shorter than a day, and gauges that get an hourly page later; `--mode recent --kinds surface` by hand finds those.
 
-## D-144: Lake Cerknica has a dashboard with one slider from 1954 into the days ahead (2026-12-22)
+## D-148: Lake Cerknica has a dashboard with one slider from 1954 into the days ahead (2026-12-22)
 
 **Context.** The area of the lake is known by the day since 1954 (D-143), and the owner asked for a dashboard with a slider through time, the future included.
 

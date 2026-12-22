@@ -88,6 +88,7 @@
     "of": "od {{total}}"
   },
   "lake": {
+    "about": "Kako je izračunano in kaj je narisano",
     "forecast": "napoved, 9 od 10 primerov",
     "cm": "{{v}} cm",
     "view": {

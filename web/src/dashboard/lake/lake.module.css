@@ -49,6 +49,7 @@
 .handle circle { fill: var(--fg); stroke: var(--panel); stroke-width: 2; }
 .notes { margin-top: 12px; font-size: 12.5px; line-height: 1.5; color: var(--muted); max-width: 900px; }
 .notes p { margin: 0 0 5px; }
+.notes summary { width: fit-content; margin-bottom: 5px; cursor: pointer; }
 .notes strong { color: var(--fg); }
 
 .read { margin: 0 0 8px; min-height: 38px; font-size: 13.5px; line-height: 1.45; }

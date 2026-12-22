@@ -629,7 +629,9 @@ def by_code(conn: Conn, access: Access, scheme: str, code: str) -> int | None:
     return int(found[0]["entity_id"]) if found else None
 
 
-def level_by_day(conn: Conn, access: Access, daily: list[str], readings: list[str]) -> tuple[dict[Any, float], set[int]]:
+def level_by_day(
+    conn: Conn, access: Access, daily: list[str], readings: list[str]
+) -> tuple[dict[Any, float], set[int]]:
     """({day: value}, sources): the daily series as they are, and where they end the mean of the readings of a local day."""
     rows = _rows(
         conn,

@@ -105,6 +105,10 @@ test('the slider begins today, moves by keys, and says every day in words', asyn
   expect(slider).toHaveAttribute('aria-valuetext', expect.stringMatching(/^22 December 2023: level 342 cm, about .* \(between .* and .*\)/));
   expect(screen.getByText('The area is calculated by us from the level at Dolenje Jezero, not measured.')).toBeInTheDocument();
   expect(screen.getByText(/There is no forecast of the lake yet/)).toBeInTheDocument();
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Play' })); // from today: how the flood came
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Pause' }));
+  expect(slider).toHaveAttribute('aria-valuetext', expect.stringMatching(/^\d+ June 2022/));
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Today' }));
   fireEvent.keyDown(slider, { key: 'ArrowRight' }); // without a forecast there is nothing after today
   expect(slider).toHaveAttribute('aria-valuetext', expect.stringContaining('22 December 2023'));
   fireEvent.keyDown(slider, { key: 'PageDown' });

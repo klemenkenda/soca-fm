@@ -167,8 +167,8 @@ export function Scene({ lake }: { lake: Lake }) {
     choose(i);
   };
   const play = () => {
-    // from the end there is nowhere to go: it begins four years back
-    if (!playing && index >= lake.end) choose(yearsOn(lake, lake.today, -4));
+    // from today there is little or nowhere to go, and the year before was not published: it shows how the flood came
+    if (!playing && index >= lake.today) choose(Math.max(0, marks.flood - 180));
     setPlaying(!playing);
   };
 
@@ -259,15 +259,8 @@ export function Scene({ lake }: { lake: Lake }) {
 
           <div className={css.notes}>
             <p>
-              <strong>{t('lake.calculated')}</strong> {t('waterToday.other')}
+              <strong>{t('lake.calculated')}</strong>
               {!loose && m.level !== null && ` ${t('lake.tooSmall')}`}
-            </p>
-            {m.kind === 'future' && <p>{t('lake.aheadNote')}</p>}
-            {loose && <p>{t('lake.loose', { from: lake.raw.outline_from_cm })}</p>}
-            {m.level !== null && month >= 5 && month <= 9 && <p>{t('waterToday.summer')}</p>}
-            {!lake.raw.forecast && <p>{t('lake.noForecast')}</p>}
-            <p>
-              {t('lake.sceneNote')}
               {lake.raw.entity_id != null && (
                 <>
                   {' '}
@@ -275,6 +268,15 @@ export function Scene({ lake }: { lake: Lake }) {
                 </>
               )}
             </p>
+            {m.kind === 'future' && <p>{t('lake.aheadNote')}</p>}
+            {loose && <p>{t('lake.loose', { from: lake.raw.outline_from_cm })}</p>}
+            <details>
+              <summary>{t('lake.about')}</summary>
+              <p>{t('waterToday.other')}</p>
+              {m.level !== null && month >= 5 && month <= 9 && <p>{t('waterToday.summer')}</p>}
+              {!lake.raw.forecast && <p>{t('lake.noForecast')}</p>}
+              <p>{t('lake.sceneNote')}</p>
+            </details>
           </div>
           <Attribution credits={lake.raw.attribution ?? []} />
         </>
